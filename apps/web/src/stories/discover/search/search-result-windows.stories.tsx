@@ -61,9 +61,7 @@ const firstWindow: NonNullable<Story['play']> = async ({ args, canvasElement }) 
   const small = args.dataset === 'sample';
   await expectWindow(args, region, 0, small ? 4 : 10, small ? null : 10);
   if (small) {
-    const title = within(region)
-      .getByRole('link', { name: fixtureWindowTitle(3) })
-      .querySelector('span')!;
+    const title = within(region).getByRole('heading', { name: fixtureWindowTitle(3) });
     expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight);
   }
 };
@@ -91,6 +89,8 @@ export const TemporarilyEmptyWindow: Story = {
     const region = await searchStoryResults(canvasElement);
     await expect(within(region).findByText(m.search_recovery_sparse())).resolves.toBeVisible();
     await expectWindow(args, region, searchWindowGap, 0, 2 * searchWindowGap);
+    await expect(within(region).getByRole('link', { name: m.discovery_restart_action() })).toBeVisible();
+    await expect(within(region).queryByRole('link', searchPageAction(m.search_window_first()))).toBeNull();
     await expect(within(region).queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
   },
 };
@@ -122,7 +122,7 @@ export const WindowNavigation: Story = {
     const canvas = within(region);
     const page = within(canvasElement);
     const progress = { name: m.route_loading_page() };
-    const title = { exact: true, selector: '[data-content-item-slot="title"] span' };
+    const title = { exact: true, selector: '[data-content-item-slot="title"]' };
     await expectWindow(args, region, 0, 10, 10);
     for (const start of [10, 20]) {
       const more = canvas.getByRole('link', searchPageAction(m.search_window_next()));
@@ -139,6 +139,7 @@ export const WindowNavigation: Story = {
         release();
       }
       await expectWindow(args, region, start, 10, start + 10);
+      await waitFor(() => expect(region.querySelector('[data-search-results]')).toHaveFocus());
       const first = canvas.queryByRole('link', searchPageAction(m.search_window_first()));
       if (start === 10) await expect(first).toBeNull();
       else await expect(first).toBeVisible();

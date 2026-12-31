@@ -5,12 +5,17 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { discoveryCollectionHref } from './discovery-public-links';
 import type { SearchRecoveryState } from './search-recovery';
+import type { SearchWindowNavigation } from './search-window';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 type MessageOptions = { locale: (typeof locales)[number] };
 
 function messageOptions(locale: string): MessageOptions {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
+}
+
+export function searchRecoveryRestarts(state: SearchRecoveryState | undefined) {
+  return !!state && ['restart', 'invalid-cursor', 'sparse', 'exhausted'].includes(state.status);
 }
 
 /** Callers may omit locale so existing ambient selection stays compatible. */
@@ -143,6 +148,7 @@ export function SearchRecovery({
   state,
   retryHref,
   restartHref,
+  windowNavigation,
   onRetry,
   onRestart,
   locale,
@@ -155,6 +161,7 @@ export function SearchRecovery({
   state: SearchRecoveryState;
   retryHref: string;
   restartHref: string;
+  windowNavigation?: SearchWindowNavigation | undefined;
   onRetry?: (() => void) | undefined;
   onRestart?: () => void;
   locale?: string;
@@ -166,7 +173,7 @@ export function SearchRecovery({
   if (state.status === 'ready') return null;
   const options = locale === undefined ? undefined : messageOptions(locale);
   const retry = ['index-not-ready', 'source-not-ready', 'unavailable'].includes(state.status);
-  const restart = ['restart', 'invalid-cursor', 'sparse', 'exhausted'].includes(state.status);
+  const restart = searchRecoveryRestarts(state);
   let description =
     waiting && retry
       ? m.search_recovery_wait({}, options)
@@ -221,7 +228,13 @@ export function SearchRecovery({
         {m.discovery_restart_action({}, options)}
       </Button>
     ) : (
-      <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+      <a
+        href={restartHref}
+        className={buttonVariants({ variant: 'outline' })}
+        data-window-action={windowNavigation ? 'first' : undefined}
+        aria-disabled={windowNavigation?.busy || undefined}
+        onClick={(event) => windowNavigation?.activate(event, undefined, 'first')}
+      >
         {m.discovery_restart_action({}, options)}
       </a>
     );

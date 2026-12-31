@@ -224,9 +224,12 @@ test('released group Continue, Previous, First and native open/back each read on
   expect(reads.at(-1)!.request.cursor).toBeUndefined();
   await click('next');
   await finish(page('third'));
+  expect(link('first')).toBeNull();
+  await click('next');
+  await finish(page(null));
   await click('first');
   await finish();
-  expect(reads).toHaveLength(5);
+  expect(reads).toHaveLength(6);
   for (const read of reads)
     expect({ ...read.request, cursor: undefined }).toEqual({ ...reads[0]!.request, cursor: undefined });
   const edition = host.querySelector<HTMLAnchorElement>('a[href*="/subjects/"]')!;
@@ -238,7 +241,7 @@ test('released group Continue, Previous, First and native open/back each read on
     router.history.back();
     await window.happyDOM.whenAsyncComplete();
   });
-  expect(reads).toHaveLength(6);
+  expect(reads).toHaveLength(7);
   expect(host.textContent).not.toContain('Current edition');
   await finish();
   expect(host.textContent).toContain(m.release_search_window_current({ number: '1' }, { locale: 'en' }));
@@ -246,7 +249,7 @@ test('released group Continue, Previous, First and native open/back each read on
   expect(envelope).not.toContain('Current edition');
   expect(envelope).not.toContain('csrf');
   await click('next');
-  expect(reads).toHaveLength(7);
+  expect(reads).toHaveLength(8);
   await finish(page(null));
   expect(link('next')).toBeNull();
   expect(document.activeElement === host.querySelector('[data-release-group-results]')).toBe(true);
