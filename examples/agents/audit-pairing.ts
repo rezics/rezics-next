@@ -31,15 +31,20 @@ type Path = Branch & {
 // A link set is a union of possible calls. Split alternatives and optional steps at the input
 // boundary (including supporting reads) before consulting Auth. Each row is one conjunction.
 const branch = (selection: string, ...operations: string[]): Branch => ({ selection, operations });
+const presence = ['library_entry:list', 'copy:list', 'progress_session:list'] as const;
 const everything = (selection: string, ...operations: string[]): Branch => ({
   selection,
   operations,
-  action: ['library_record.list', 'collection:read'],
+  action: ['library_record.list', 'collection:read', ...presence],
 });
 
-// The table tools each have one grant path. An earlier save repeats the private note read.
+// Repeated requests to the same operation can use one grant path.
 function singleSelection(name: string) {
   switch (name) {
+    case 'follow_target':
+      return 'current handle or author ID followed by handle';
+    case 'subject_contexts':
+      return 'active editorial Contexts';
     case 'knowledge_tables':
       return 'table summaries';
     case 'knowledge_table':
@@ -52,6 +57,67 @@ function singleSelection(name: string) {
     default:
       return 'host links';
   }
+}
+
+// A route's primary action alone cannot reopen a protected Post in its containing Realm.
+const discussionAction = (operation: string, ...extra: string[]): ActionCheck => [
+  operation,
+  'board:read',
+  'realm:read',
+  'thread:read',
+  'post:read',
+  ...extra,
+];
+function discussion(selection: string, operation: string, ...extra: string[]): Branch {
+  return { ...branch(selection, operation), action: discussionAction(operation, ...extra) };
+}
+
+// The source can disclose personal facts even when the caller supplied no filter.
+function privateMembership(operation: string, links: string[]): Branch[] {
+  return [
+    { ...branch('private State list', ...links), action: [operation, 'collection:read', 'library_entry:list'] },
+    {
+      ...branch('private Everything or owner population', ...links),
+      action: [operation, 'collection:read', ...presence],
+    },
+  ];
+}
+
+// Saved predicates require point reads. Executing them also checks the corresponding lists.
+function savedRule(operation: string, links: string[]): Branch[] {
+  const condition = (selection: string, family: string, ...more: string[]): Branch => {
+    const families = [family, ...more];
+    const lists = operation === 'collection_member.list' ? families.map((name) => name + ':list') : [];
+    return {
+      ...branch('saved rule with ' + selection, ...links),
+      action: [operation, family + ':read', ...more.map((name) => name + ':read'), ...lists],
+    };
+  };
+  return [
+    condition('state or label', 'library_entry'),
+    condition('holding', 'copy'),
+    condition('session', 'progress_session'),
+    condition('presence', 'library_entry', 'copy', 'progress_session'),
+    { ...branch('geographic rule', ...links), action: [operation, 'geo:read'] },
+  ];
+}
+
+// The stored filter still governs disclosure on the initial status read and every outcome page.
+function operationReview(selection: string, ...operations: string[]): Branch[] {
+  const filtered = (condition: string, action: string, ...more: string[]): Branch => {
+    const check = (operation: string): ActionCheck => [operation, action, ...more];
+    return {
+      ...branch(selection + ' (' + condition + ')', ...operations),
+      action: check('library_operation.get'),
+      ...(operations.includes('library_operation.outcomes') && { also: [check('library_operation.outcomes')] }),
+    };
+  };
+  return [
+    branch(selection, ...operations),
+    filtered('holding filter', 'copy:list'),
+    filtered('session filter', 'progress_session:list'),
+    filtered('presence filter or private Everything', ...presence),
+  ];
 }
 
 function reading() {
@@ -69,6 +135,7 @@ function reading() {
       branch(kind, ...identity, operation),
       branch(kind + ' with includeLibrary', ...books, operation),
     ]),
+    ...privateMembership('collection_member.list', [...identity, 'collection_member.list']),
     everything('shelf / owned / planned', ...books),
     branch('next', ...books, 'collection.list', 'collection_member.list'),
     branch('continuations', ...books, 'subject.links'),
@@ -153,7 +220,12 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       });
     }
     case 'library_operation_get':
-      return [branch('status', 'library_operation.get'), branch('review with destination', ...links)];
+      return [
+        ...operationReview('status', 'library_operation.get'),
+        ...operationReview('review with destination', ...links),
+      ];
+    case 'library_operation_outcomes':
+      return operationReview('outcomes', ...links);
     case 'library_hosted_bookmarks':
       return [branch('directory', 'passage_bookmarks.directory'), branch('edition', 'passage_bookmarks.list')];
     case 'library_hosted_bookmark_preview':
@@ -218,17 +290,25 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       return [
         { ...branch('private reading marker', ...links), action: ['collection_member.update', 'collection:read'] },
       ];
+    case 'collection_create':
+      return [branch('curated or no private conditions', ...links), ...savedRule('collection.create', links)];
+    case 'collection_rule_get':
+      return [branch('no private conditions', ...links), ...savedRule('collection_rule.get', links)];
+    case 'collection_rule_update':
+      return [branch('no private conditions', ...links), ...savedRule('collection_rule.update', links)];
     case 'collection_member_list': {
       const filter = (selection: string, action: string, ...more: string[]): Branch => ({
         ...branch(selection, ...links),
         action: ['collection_member.list', action, ...more],
       });
       return [
-        branch('without private filters', ...links),
+        branch('curated or released list without private filters', ...links),
         filter('state or label', 'library_entry:list'),
         filter('holding', 'copy:list'),
         filter('session', 'progress_session:list'),
-        filter('presence', 'library_entry:list', 'copy:list', 'progress_session:list'),
+        filter('presence', ...presence),
+        ...privateMembership('collection_member.list', links),
+        ...savedRule('collection_member.list', links),
       ];
     }
     case 'studio_placement':
@@ -281,6 +361,7 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       return [
         branch('catalogue', ...links),
         { ...branch('Collection filter', ...links), action: ['subject.facets', 'collection:read'] },
+        ...privateMembership('subject.facets', links),
       ];
     case 'subject_candidates':
     case 'subject_terms_review':
@@ -291,6 +372,32 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
       return;
     case 'subject_proposal_status':
       return [branch('revision', 'subject.read_revision'), branch('current evidence', ...links)];
+    case 'author_discussions':
+      return [discussion('opening', 'author_threads.list'), discussion('reply', 'author_posts.list')];
+    case 'subject_discussions':
+      return [discussion('discussion or question', 'subject_community.list', 'subject:read')];
+    case 'subject_discussion_search':
+      return [discussion('discussion or question', 'subject_community.search_discussions', 'subject:read')];
+    case 'realm_discussions':
+      return [
+        discussion('public directory', 'realm.public_discussion_classifications', 'subject:read'),
+        branch('private directory', 'realm.discussion_classifications'),
+      ];
+    case 'realm_discussion_search':
+      return [
+        discussion('public directory', 'realm.public_discussion_search', 'subject:read'),
+        branch('private directory', 'realm.discussion_search'),
+      ];
+    case 'discussion_read':
+      return [discussion('current Thread', 'thread.reading_page')];
+    case 'discussion_post':
+      return [
+        {
+          ...branch('locate and reopen the Post', 'post.locate', 'thread.reading_page'),
+          action: discussionAction('post.locate'),
+          also: [discussionAction('thread.reading_page')],
+        },
+      ];
     case 'discussion_destination':
       return [branch('Global or Realm rules', 'realm.home'), branch('Realm opening form', ...links)];
     case 'discussion_prepare': {
@@ -307,11 +414,8 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
     case 'collection_designation_put':
     case 'library_hosted_chapters':
     case 'library_reading_summary':
-    case 'author_discussions':
     case 'follow_set':
     case 'thread_watch_set':
-    case 'realm_discussions':
-    case 'realm_discussion_search':
       return links.map((id) => branch(id, id));
     default:
       return;

@@ -61,16 +61,56 @@ test('additional private reads and edit advice follow independent approvals on t
   expect(personalAgentActions([...collections, ...progress], members)).toEqual([
     'collection:read',
     'progress_session:list',
+    'progress_session:read',
   ]);
   expect(personalAgentActions([...collections, ...library], members)).toEqual([
     'collection:read',
     'copy:list',
+    'copy:read',
     'library_entry:list',
+    'library_entry:read',
   ]);
   const report = 'library_reading_insights.report';
   expect(personalAgentActions(progress, report)).not.toContain('copy:list');
   expect(personalAgentActions([...progress, ...library], report)).toContain('copy:list');
   expect(personalAgentActions(PERSONAL_AGENT_SCOPES, report)).not.toContain('rating:vote');
+});
+
+test('saving and reviewing a rule can inspect only the approved private families', () => {
+  const editor = ['agent_collections:read', 'agent_collections:write'];
+  const library = [...editor, 'agent_library:read'];
+  const progress = [...editor, 'agent_progress:read'];
+  const rules = ['collection.create', 'collection_rule.get', 'collection_rule.update'];
+  for (const operation of rules) {
+    const base = operation === 'collection.create' ? 'collection:create' : 'collection:update';
+    expect(personalAgentActions([...editor, 'agent_library:write', 'agent_progress:write'], operation)).toEqual([base]);
+    expect(personalAgentActions(library, operation)).toEqual([base, 'copy:read', 'library_entry:read']);
+    expect(personalAgentActions(progress, operation)).toEqual([base, 'progress_session:read']);
+  }
+  for (const operation of [...rules, 'collection_member.list'])
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, operation)).not.toContain('geo:read');
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'collection.update')).toEqual(['collection:update']);
+});
+
+test('private Collection populations require explicit family reads even for unfiltered discovery', () => {
+  const library = ['agent_library:read', 'agent_collections:read'];
+  const both = [...library, 'agent_progress:read'];
+  expect(personalAgentActions(library, 'library_record.list')).not.toContain('progress_session:list');
+  expect(personalAgentActions(both, 'library_record.list')).toContain('progress_session:list');
+  const facets = 'subject.facets';
+  const subjects = ['agent_subjects:read'];
+  expect(personalAgentActions([...subjects, ...library], facets)).not.toContain('progress_session:list');
+  expect(personalAgentActions([...subjects, 'agent_library:read', 'agent_progress:read'], facets)).not.toContain(
+    'copy:list',
+  );
+  expect(personalAgentActions([...subjects, ...both], facets)).toEqual([
+    'collection:read',
+    'copy:list',
+    'library_entry:list',
+    'progress_session:list',
+    'subject:read',
+  ]);
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'subject.search')).not.toContain('progress_session:list');
 });
 
 test('only a joint Library and progress grant can read ordered shelves and FULL assignments by label', () => {
@@ -86,6 +126,16 @@ test('only a joint Library and progress grant can read ordered shelves and FULL 
   for (const id of ['library_shelf.summary', 'library_shelf.types'])
     expect(personalAgentActions(joint, id)).not.toContain('progress_session:list');
   expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'library_entry.list')).not.toContain('rating:vote');
+});
+
+test('a captured query keeps copy and progress disclosure separate on both operation reads', () => {
+  const read = ['agent_library:read', 'agent_collections:read'];
+  for (const operation of ['library_operation.get', 'library_operation.outcomes']) {
+    expect(personalAgentActions(read, operation)).toContain('copy:list');
+    expect(personalAgentActions([...read, 'agent_feeds:read'], operation)).not.toContain('progress_session:list');
+    expect(personalAgentActions([...read, 'agent_progress:read'], operation)).toContain('progress_session:list');
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, operation)).not.toContain('rating:vote');
+  }
 });
 
 test('first-reading history guards require a progress read on each authorized write, independent of feed access', () => {
@@ -133,6 +183,15 @@ test('goal edit advice depends on write approval and bookmark reads stay separat
   expect(personalAgentActions(read, 'passage_bookmarks.save')).toBeUndefined();
   expect(personalAgentActions(edit, 'passage_bookmarks.list')).toEqual(['progress_session:list']);
   expect(personalAgentAllows(PERSONAL_AGENT_SCOPES, 'passage_bookmarks.remove')).toBe(false);
+});
+
+test('public identity and editorial discovery never inherit profile editing or Context restoration', () => {
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'account.read_public_identity')).toEqual([
+    'account:read_public_identity',
+  ]);
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'context.list')).toEqual(['context:read']);
+  for (const operation of ['author_threads.list', 'author_posts.list'])
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, operation)).not.toContain('account:update');
 });
 
 test('even all personal scopes exclude public endorsements and inbox-wide acknowledgements', () => {

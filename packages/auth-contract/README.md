@@ -9,9 +9,25 @@ The separate Node entry `@rezics/auth-contract/dpop` signs and verifies [install
 [personal host](src/personal-agent.ts). A personal capability authorizes only named operations.
 Kernel selects the native actions for each operation. An owner check on a private manuscript
 requires both read and revision authority even for a preview. Command IDs still require write
-approval. Optional private filters consult only lists the user has approved. Collection
+approval. Optional private filters consult only data the user has approved. Collection
 editing excludes public endorsements. Inbox acknowledgements cover a single notice.
 The native admission port receives the verified client ID on every live check.
+
+[Discussion discovery](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion)
+checks the containing board and Realm again when reopening a Post. Community read access
+can resolve a public author for a follow. Joining discussions to a Subject or browsing a
+public Realm directory also requires Subject reads. Private classifications, profile edits
+and posting remain outside those grants. Catalogue discovery can list active editorial
+Contexts without opening Context policy or restoring a deleted Context.
+
+[Saved Collection rules](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#save-a-dynamic-rule)
+check private entry, copy and session reads on creation, review and replacement.
+Executing a saved rule checks the corresponding lists too. Private Everything can disclose
+all three families even without a filter. Geographic access remains separate.
+
+[Library operation reviews](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#review-and-execute-a-bulk-change)
+combine Collection and Library reads. Both status and outcome requests can check copies.
+Session and presence filters require the separate progress permission on both requests.
 
 ## Boundaries
 

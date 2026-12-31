@@ -49,6 +49,21 @@ test('offline paths separate optional sources, paired restrictions and extra hos
   expect(report.separateHosts.some((host) => host.tools.includes('discussion_publish'))).toBe(true);
 });
 
+test('community discovery separates author lookup, joint Subject reads and private classifications', () => {
+  const community = ['agent_community:read'];
+  const joint = ['agent_community:read', 'agent_subjects:read'];
+  expect(scopes('subject_contexts')).toEqual(['agent_subjects:read']);
+  expect(scopes('follow_target')).toEqual(community);
+  for (const kind of ['opening', 'reply']) expect(path('author_discussions', kind).scopes).toEqual(community);
+  for (const name of ['subject_discussions', 'subject_discussion_search']) expect(scopes(name)).toEqual(joint);
+  for (const name of ['realm_discussions', 'realm_discussion_search']) {
+    expect(tool(name).pairing.status).toBe('partial');
+    expect(path(name, 'public directory').scopes?.toSorted()).toEqual(joint);
+    expect(path(name, 'private directory').outside).toEqual(path(name, 'private directory').operations);
+  }
+  expect(scopes('discussion_post')).toEqual(community);
+});
+
 test('related Book arrivals use Subject links and forward evidence independently of revision watches', () => {
   const links = ['subject.get', 'subject.links', 'subject.relations'];
   expect(path('changes_check', 'related_books')).toMatchObject({ operations: links, scopes: ['agent_subjects:read'] });
@@ -115,6 +130,58 @@ test('restoring an entry checks the current Subject separately from the status a
     scopes: [...both, 'agent_subjects:read'],
   });
   expect(report.pairing.manualOnly).toContain('library_operation_restore_entry');
+});
+
+test('reviewing session and presence filters requires progress on both status and outcome reads', () => {
+  const basic = ['agent_library:read', 'agent_collections:read'];
+  const progress = ['agent_library:read', 'agent_progress:read', 'agent_collections:read'];
+  expect(path('library_operation_get', 'status (holding filter)').scopes).toEqual(basic);
+  expect(path('library_operation_get', 'review with destination (session filter)')).toMatchObject({
+    operations: ['collection.get', 'library_operation.get'],
+    scopes: progress,
+  });
+  expect(path('library_operation_outcomes', 'outcomes (presence filter or private Everything)')).toMatchObject({
+    action: ['library_operation.get', 'library_entry:list', 'copy:list', 'progress_session:list'],
+    also: [['library_operation.outcomes', 'library_entry:list', 'copy:list', 'progress_session:list']],
+    scopes: progress,
+  });
+});
+
+test('saved rules need only their own families before member execution, and never geographic access', () => {
+  const read = 'agent_collections:read';
+  const write = 'agent_collections:write';
+  const library = 'agent_library:read';
+  const progress = 'agent_progress:read';
+  expect(path('collection_create', 'saved rule with state or label').scopes).toEqual([library, write]);
+  expect(path('collection_rule_get', 'saved rule with session').scopes).toEqual([progress, read]);
+  expect(path('collection_rule_update', 'saved rule with holding').scopes).toEqual([library, read, write]);
+  expect(path('collection_member_list', 'saved rule with presence')).toMatchObject({
+    scopes: [library, progress, read],
+    action: [
+      'collection_member.list',
+      'library_entry:read',
+      'copy:read',
+      'progress_session:read',
+      'library_entry:list',
+      'copy:list',
+      'progress_session:list',
+    ],
+  });
+  for (const name of ['collection_create', 'collection_rule_get', 'collection_rule_update', 'collection_member_list'])
+    expect(path(name, 'geographic rule').missingAction).toBe('geo:read');
+});
+
+test('an unfiltered private population contributes its own permissions to reading choices and facet values', () => {
+  for (const name of ['collection_member_list', 'subject_facets', 'reading_choices']) {
+    const base = ['agent_collections:read', ...(name === 'collection_member_list' ? [] : ['agent_subjects:read'])];
+    expect(path(name, 'private State list').scopes).toEqual(['agent_library:read', ...base]);
+    expect(path(name, 'private Everything or owner population').scopes).toEqual([
+      'agent_library:read',
+      'agent_progress:read',
+      ...base,
+    ]);
+  }
+  expect(path('subject_search', 'Collection filter').scopes).toEqual(['agent_collections:read', 'agent_subjects:read']);
 });
 
 test('table citations need note reads while plain table reads and a creation receipt stay independent', () => {

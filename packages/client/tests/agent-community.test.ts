@@ -3,7 +3,7 @@ import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-cont
 import { PAGE_GLOBAL_CONTEXT as global } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import type { CommunitySelection } from '../src/agent/community.ts';
-import { rezicsAgent } from '../src/agent/index.ts';
+import { rezicsAgent, type PersonalAgentSession } from '../src/agent/index.ts';
 import { json } from './recording-client.ts';
 
 const id = () => Bun.randomUUIDv7();
@@ -32,6 +32,20 @@ function transport(...responses: Response[]) {
   return { fetch: fetcher, sent };
 }
 
+function session(scopes: string[], fetch: typeof globalThis.fetch): PersonalAgentSession {
+  return {
+    origin,
+    accountId,
+    clientId: PERSONAL_AGENT_CLIENT_ID,
+    sessionId: id(),
+    expiresAt: Date.now() + 60_000,
+    scopes,
+    isActive: () => true,
+    allows: (operation) => personalAgentAllows(scopes, operation),
+    fetch,
+  };
+}
+
 test('a paired sidebar editor can inspect delivery preferences without receiving a notification write', async () => {
   const scopes = ['agent_feeds:read', 'agent_feeds:write', 'agent_community:read', 'agent_community:write'];
   const { sent, fetch } = transport(
@@ -46,17 +60,7 @@ test('a paired sidebar editor can inspect delivery preferences without receiving
     topics: ['community', 'feeds'],
     access: 'draft',
     host: { authorize: () => true },
-    personalSession: {
-      origin,
-      accountId,
-      clientId: PERSONAL_AGENT_CLIENT_ID,
-      sessionId: id(),
-      expiresAt: Date.now() + 60_000,
-      scopes,
-      isActive: () => true,
-      allows: (operation) => personalAgentAllows(scopes, operation),
-      fetch,
-    },
+    personalSession: session(scopes, fetch),
   });
   expect(await paired.call('notification_preferences', {})).toMatchObject({
     editable: false,
@@ -110,6 +114,56 @@ function reading() {
   };
   return { page, reply, threadId, boardId, cursor };
 }
+
+test('paired discovery can reopen a protected reply but cannot request private Realm classifications', async () => {
+  const { page, reply, threadId, cursor } = reading();
+  const realmId = id();
+  const subjectId = id();
+  const place = { kind: 'realm', id: realmId, visibility: 'protected' };
+  const thread = {
+    ...page.thread,
+    placeId: realmId,
+    visibility: 'protected',
+    firstPost: { ...page.thread.firstPost, visibility: 'protected' },
+    card: { state: 'current', currentness: page.currentness },
+  };
+  const entry = { kind: 'discussion', source: 'realm', context: { place, subject: { id: subjectId } }, thread };
+  const match = { kind: 'reply', threadId, postId: reply.id, revisionId: reply.revisionId, excerpt: 'Reply' };
+  const { sent, fetch } = transport(
+    json(200, { entries: [entry], next: null }),
+    json(200, { matches: [match], coverage: 'current', nextCursor: null }),
+    json(200, { cursor }),
+    json(200, { ...page, thread, replies: { items: [{ ...reply, visibility: 'protected' }], next: null } }),
+  );
+  const input = { subjectId, selection: { kind: 'discussion' } };
+  const scopes = ['agent_subjects:read', 'agent_community:read'];
+  for (const scope of scopes) {
+    const partial = rezicsAgent({ topics, personalSession: session([scope], fetch) });
+    await expect(partial.call('subject_discussions', input)).rejects.toThrow('disabled');
+    await expect(partial.call('realm_discussions', { realmId, directory: 'public' })).rejects.toThrow('disabled');
+  }
+  const agent = rezicsAgent({ topics, personalSession: session(scopes, fetch) });
+  for (const tool of ['realm_discussions', 'realm_discussion_search']) {
+    expect(await agent.call('rezics_capabilities', { tool })).toMatchObject({
+      inputSchema: { properties: { directory: { const: 'public' } } },
+    });
+    const request = { realmId, directory: 'private', ...(tool.endsWith('search') && { phrase: 'Reply' }) };
+    await expect(agent.call(tool, request)).rejects.toThrow('Invalid arguments');
+  }
+  expect(sent).toHaveLength(0);
+  expect(await agent.call('subject_discussions', input)).toMatchObject({ items: [{ threadId, place }] });
+  expect(await agent.call('subject_discussion_search', { ...input, phrase: 'Reply' })).toMatchObject({
+    matches: [match],
+  });
+  expect(await sent[1]!.json()).toEqual({ selection: input.selection, phrase: 'Reply' });
+  const result = await agent.call('discussion_post', { threadId, postId: reply.id, revisionId: reply.revisionId });
+  expect(result).toMatchObject({
+    placeId: realmId,
+    authorId: reply.authorId,
+    visibility: 'protected',
+    text: 'Reply',
+  });
+});
 
 test('opted-in search carries the original filters through an empty private search page and never puts the phrase in a URL', async () => {
   const placeId = id();
@@ -527,7 +581,12 @@ test('a handle reassigned between identity reads cannot supply another accountâ€
     json(200, { accounts: [author] }),
     json(200, { accounts: [current] }),
   );
-  const agent = rezicsAgent({ ...selected, fetch });
+  const agent = rezicsAgent({
+    topics,
+    access: 'draft',
+    host: { authorize: () => true },
+    personalSession: session(['agent_community:read'], fetch),
+  });
   const input = { authorId: author.id };
   await expect(agent.call('follow_target', input)).rejects.toThrow('author');
   expect(await agent.call('follow_target', input)).toEqual({
@@ -535,6 +594,9 @@ test('a handle reassigned between identity reads cannot supply another accountâ€
     handle: author.handle,
     targetId: current.subject.id,
   });
+  await expect(agent.call('follow_set', { targetId: current.subject.id, following: true, key: id() })).rejects.toThrow(
+    'disabled',
+  );
   expect(sent.map((request) => new URL(request.url).search)).toEqual([
     '?ids=' + author.id,
     '?handle=writer',
