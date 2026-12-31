@@ -1448,7 +1448,41 @@ BEGIN
       SELECT principal_kind,principal_id,client_id,requested_by,transaction_id INTO attribution
         FROM editorial.write_basis WHERE partition_no=NEW.partition_no AND position=NEW.position;
       IF NOT FOUND THEN
-        IF (CASE
+        -- The subject here is the originating event UUID. Bind it to the
+        -- native cursor mutation, even on a gate completed during admission.
+        IF writer IN ('com.rezics.content.review-discovery.opened.v1',
+                      'com.rezics.content.review-discovery.progress.v1') THEN
+          IF to_regclass('content.review_discovery_work') IS NOT NULL
+             AND NEW.subject=NEW.data->>'id' AND NEW.subject ~ '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' THEN
+            EXECUTE $review$
+              SELECT EXISTS (SELECT FROM content.review_discovery_work w
+                WHERE w.route=$1*16 AND w.id=$2::uuid AND w.origin->>'id'=$2
+                  AND w.origin->>'partition'=$1::text AND w.xmin=pg_current_xact_id()::xid
+                  AND CASE WHEN $4 THEN w.version=1 AND NOT w.complete
+                            AND $3=jsonb_build_object('route',w.route,'id',w.id)
+                      ELSE w.version>1 AND $3=jsonb_build_object('route',w.route,'id',w.id,
+                           'version',w.version::text,'complete',w.complete) END)
+            $review$ INTO bound USING NEW.partition_no,NEW.subject,NEW.data,
+              writer='com.rezics.content.review-discovery.opened.v1';
+            IF bound THEN variant_name:='technical'; END IF;
+          END IF;
+        ELSIF writer='com.rezics.content.review-discovery.changed.v1' THEN
+          IF to_regclass('content.review_discovery_change') IS NOT NULL AND NEW.subject IS NULL
+             AND jsonb_typeof(NEW.data->'ids')='array' THEN
+            -- Match at most one 100-thread page at the exact committed frontier.
+            EXECUTE $review$
+              SELECT EXISTS (SELECT FROM content.review_discovery_frontier f
+                WHERE f.route=$1*16 AND f.xmin=pg_current_xact_id()::xid
+                  AND jsonb_array_length($2->'ids') BETWEEN 1 AND 100
+                  AND $2=jsonb_build_object('partition',$1,'through',f.position::text,'origin',$2->'origin',
+                    'ids',(SELECT jsonb_agg(c.thread_id ORDER BY c.position)
+                           FROM content.review_discovery_change c WHERE c.partition_no=$1
+                             AND c.position BETWEEN f.position-LEAST(100,jsonb_array_length($2->'ids'))+1 AND f.position
+                             AND c.origin=$2->'origin' AND c.xmin=pg_current_xact_id()::xid)))
+            $review$ INTO bound USING NEW.partition_no,NEW.data;
+            IF bound THEN variant_name:='technical'; END IF;
+          END IF;
+        ELSIF (CASE
           WHEN writer IN ('com.rezics.rating.public_figure.changed.v1','com.rezics.rating.realm_rank.changed.v1',
                           'com.rezics.library.subject.listed.v1') THEN NEW.subject=NEW.data->>'subjectId'
           WHEN writer='com.rezics.content.post.erased.v1' THEN
