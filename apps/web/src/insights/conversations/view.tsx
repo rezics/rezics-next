@@ -1,12 +1,11 @@
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
-import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Menu } from '@rezics/ui/menu';
 import { FilterButton } from '@rezics/ui/filter-panel';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link, useRouter } from '@tanstack/react-router';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { productName } from '../../shell/product-navigation';
 import { m } from '../../paraglide/messages.js';
@@ -159,101 +158,32 @@ function PageLinks({
   const { kind, cursor, order } = page.selection;
   if (!cursor && !page.next) return null;
   const entry = router.state.location.state.__TSR_key;
-  const previous = frontier?.previous;
 
   function guard(event: MouseEvent<HTMLElement>) {
     if (!current() || entry !== router.history.location.state.__TSR_key) event.preventDefault();
   }
 
-  function move(event: MouseEvent<HTMLAnchorElement>, direction: 'previous' | 'next') {
-    guard(event);
-    const link = event.currentTarget;
-    const href = link.getAttribute('href');
-    if (
-      !href ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.shiftKey ||
-      (link.target && link.target !== '_self') ||
-      link.hasAttribute('download')
-    )
-      return;
-    const stop = frontier?.track(direction, href, choice, event.detail === 0 ? link.ownerDocument : undefined);
-    if (!stop) return;
-    event.preventDefault();
-    void router.navigate({ href }).finally(stop);
-  }
-
-  if (frontier && frontier.trail.page !== null) {
-    return (
-      <div className="border-t" onClickCapture={guard} onAuxClick={guard} onContextMenu={guard}>
-        <VisitedPageNavigation
-          section={m.rwcreatorreply_pages()}
-          trail={frontier.trail}
-          current={cursor ?? undefined}
-          offered={page.next}
-          href={(target) =>
-            router.buildLocation({
-              to: path,
-              search: target === undefined ? { kind, order } : { kind, order, cursor: target },
-            }).publicHref
-          }
-          onMove={({ href, trigger, keyboard }, target, direction) => {
-            if (!current() || entry !== router.history.location.state.__TSR_key) return;
-            const stop = frontier.track(direction, href, choice, keyboard ? trigger.ownerDocument : undefined, target);
-            if (stop) void router.navigate({ href }).finally(stop);
-          }}
-        />
-      </div>
-    );
-  }
-
   return (
-    <PageNavigation className="border-t" aria-label={m.rwcreatorreply_pages()}>
-      {cursor && previous !== null && (
-        <Link to={path} search={{ kind, order }} preload={false} className={pageActionClass} onClick={guard}>
-          {m.board_directory_restart()}
-        </Link>
-      )}
-      {previous !== undefined && (
-        <Link
-          to={path}
-          search={previous === null ? { kind, order } : { kind, order, cursor: previous }}
-          preload={false}
-          className={pageActionClass}
-          rel="prev"
-          onClick={(event) => move(event, 'previous')}
-          onAuxClick={guard}
-          onContextMenu={guard}
-        >
-          <ChevronLeft aria-hidden className="size-4 rtl:rotate-180" />
-          {m.rwauthorfrontier_previous()}
-        </Link>
-      )}
-      <PagePosition aria-current={cursor && previous !== null ? undefined : 'page'}>
-        {cursor && previous !== null
-          ? m.subject_connections_current_page()
-          : m.library_window_number({ page: cursor ? 2 : 1 })}
-      </PagePosition>
-      {page.next && (
-        <Link
-          to={path}
-          search={{ kind, order, cursor: page.next }}
-          preload={false}
-          className={pageActionClass}
-          rel="next"
-          onClick={(event) => move(event, 'next')}
-          onAuxClick={guard}
-          onContextMenu={guard}
-        >
-          {m.threads_next_page()}
-          <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
-        </Link>
-      )}
-    </PageNavigation>
+    <div className="border-t" onClickCapture={guard} onAuxClick={guard} onContextMenu={guard}>
+      <VisitedPageNavigation
+        section={m.rwcreatorreply_pages()}
+        trail={frontier?.trail}
+        current={cursor ?? undefined}
+        offered={page.next}
+        href={(target) =>
+          router.buildLocation({
+            to: path,
+            search: target === undefined ? { kind, order } : { kind, order, cursor: target },
+          }).publicHref
+        }
+        onMove={({ href, trigger, keyboard }, target, direction) => {
+          if (!current() || entry !== router.history.location.state.__TSR_key) return;
+          if (!frontier) return false;
+          const stop = frontier.track(direction, href, choice, keyboard ? trigger.ownerDocument : undefined, target);
+          if (stop) void router.navigate({ href }).finally(stop);
+        }}
+      />
+    </div>
   );
 }
 

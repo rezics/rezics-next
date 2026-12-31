@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../stories/support/visited-page-name';
 import { chooseSelectValue, expectSelectValue } from '../../stories/support/select-option';
 import { fromPlainText } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
@@ -617,6 +618,34 @@ export const StudioToReplies: Story = {
 
 export const DiscussionArchive: Story = {
   loaders: [load('archive')],
+};
+
+export const ResumedArchive: Story = {
+  tags: ['interaction'],
+  loaders: [load('archive', path + '?cursor=' + encodeURIComponent(continuation))],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    const next = await page.findByRole('link', { name: visitedPageName('next') });
+    await expect(next.closest('nav')?.querySelector('[aria-current="page"]')).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const previous = await page.findByRole('link', { name: visitedPageName('previous') });
+    await expect(previous).toHaveAttribute(
+      'href',
+      expect.stringContaining('cursor=' + encodeURIComponent(continuation)),
+    );
+    await userEvent.click(previous);
+    await expect(await page.findByRole('link', { name: visitedPageName('next') })).toBeVisible();
+    await userEvent.click(page.getByRole('link', { name: visitedPageName('first') }));
+    await expect(await page.findByRole('link', { name: visitedPageName(2) })).toBeVisible();
+    await expect((loaded.source as Fixture).reads.map((row) => row.cursor)).toEqual([
+      continuation,
+      archiveEnd,
+      continuation,
+      null,
+    ]);
+  },
 };
 
 export const CountUnavailableOnReturn: Story = {
