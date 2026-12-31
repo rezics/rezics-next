@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { storyVisitor, useStoryMember } from '../../support/visitor';
 import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
@@ -303,9 +304,9 @@ export const AdditionalContent: Story = {
       const labels = [gameSummary(id, getLocale()).label.value, gameSummary(id).label.value];
       return group().findByRole('link', { name: (label) => labels.includes(label) }, { timeout: 15000 });
     };
-    await userEvent.click(await group().findByRole('button', { name: m.work_parts_more() }));
+    await userEvent.click(await group().findByRole('button', { name: visitedPageName('next') }));
     await findAddon(gameAddOns[20]!.id);
-    await userEvent.click(group().getByRole('button', { name: m.work_parts_more() }));
+    await userEvent.click(group().getByRole('button', { name: visitedPageName('next') }));
     const item = await findAddon(last.id);
     const target = new URL(item.getAttribute('href')!, document.baseURI);
     await expect(target.pathname).toBe(subjectHref({ id: last.id, label: item.textContent! }, getLocale()).href);
@@ -875,7 +876,7 @@ export const ReleasePageInteraction: Story = {
     await waitFor(() => expect(filters).toHaveFocus());
     await userEvent.type(controls.getByRole('searchbox'), 'reissue');
     await expect(controls.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 0, total: 2 }));
-    const next = page.getByRole('link', { name: m.subject_connections_next() });
+    const next = page.getByRole('link', { name: visitedPageName('next') });
     next.focus();
     await userEvent.keyboard('{Enter}');
     const name = gameSummary(gameReleases[3]!.id, getLocale()).label.value;
@@ -891,17 +892,17 @@ export const ReleasePageInteraction: Story = {
     await expect(restored.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 2 }));
     await expect(restored.getByText(language)).toBeVisible();
     await expect(restored.getByText('Windows')).toBeVisible();
-    await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
+    await userEvent.click(page.getByRole('link', { name: visitedPageName('next') }));
     await page.findByText(m.public_read_sparse(), {}, wait);
-    await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
+    await userEvent.click(page.getByRole('link', { name: visitedPageName('next') }));
     await page.findByText(m.favorites_filter_count({ shown: 0, total: 2 }), {}, wait);
     await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
-    // A returned reading must still know how to cross the sparse window in reverse.
-    for (const number of [3, 2]) {
-      await userEvent.click(page.getByRole('link', { name: m.subject_connections_previous() }));
-      await page.findByText(m.subject_connections_page_status({ page: number }), {}, wait);
-      await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
-    }
+    // Skip the sparse page using the exact address retained across a detail visit.
+    const earlier = page.getByRole('link', { name: visitedPageName(2) });
+    await expect(earlier).toHaveAttribute('href', next.getAttribute('href'));
+    await userEvent.click(earlier);
+    await page.findByRole('status', { name: m.library_window_number({ page: 2 }) }, wait);
+    await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
     await expect(page.getByRole('link', reissue)).toBeVisible();
   },
 };

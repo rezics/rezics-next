@@ -105,13 +105,11 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
   return {
     arrival: back && 'arrival' in back ? back.arrival : undefined,
     turn: back && 'turn' in back ? back.turn : undefined,
-    previous(event: MouseEvent<HTMLAnchorElement>, turn: PageTurn) {
-      const href = ordinaryLink(event)?.getAttribute('href');
+    previous(href: string, turn: PageTurn) {
       const origin = router?.history.location.state.__TSR_key;
-      if (!href || !scope || !origin) return;
+      if (!href || !scope || !origin) return false;
       // A first page has no continuation token. Reopen its actual route under the current reader.
       // Pin the private handoff to the replacement entry, never to a shareable address.
-      event.preventDefault();
       const visit: Visit = { scope, origin, revision: browserSessionOwner.getSnapshot().revision, turn };
       visits.set(router, visit);
       if (router.history.location.href === href) visit.destination = origin;
@@ -119,6 +117,7 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
         if (location.href === href && location.state.__TSR_key) visit.destination = location.state.__TSR_key;
       });
       void router.navigate({ href, replace: true }).finally(unsubscribe);
+      return true;
     },
     open(event: MouseEvent<HTMLAnchorElement>, row: Membership, selection: EditionSelection | undefined) {
       const href = ordinaryLink(event)?.getAttribute('href');

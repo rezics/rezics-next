@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -7,7 +8,7 @@ import { creditAssertion } from '../../../features/catalogue/credit-inspection/m
 import { qualifiedNotes } from '../../../subject/qualified-relations';
 import type { Item, RowValue } from '../../../features/pages/overview-context';
 import { qualifiedStatement, qualifiedRealm, qualifiedSubject } from '../../../kernel/fake/qualified-relations';
-import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
@@ -137,10 +138,15 @@ function Visit({
     node: castNode,
     cursor: 'cast-window-2',
     hasPrevious: true,
-    previousCursor: null,
-    previousHref: restartHref,
+    pages: {
+      section: 'Voice credits',
+      locale,
+      current: 'cast-window-2',
+      offered: undefined,
+      trail: { page: 2, prior: [undefined] },
+      href: () => restartHref,
+    },
     returnHistory: [null],
-    previousHistory: [],
     returnState,
     restartHref,
   };
@@ -149,6 +155,7 @@ function Visit({
       <AppShell>
         <div className="mx-auto w-full max-w-5xl space-y-6 bg-background p-4 text-foreground sm:p-8">
           <h1 className="text-3xl font-semibold [overflow-wrap:anywhere]">{value.subjectLabel}</h1>
+          <h2 className="text-xl font-semibold">{m.subject_cast()}</h2>
           <WorkCastWindow items={items} value={value} label="Voice credits" navigation={navigation} />
         </div>
       </AppShell>
@@ -202,7 +209,7 @@ export const CurrentTargetReturn: Story = {
     await expect(canvasElement.ownerDocument.activeElement).toBe(
       canvasElement.querySelector(`li[data-statement="${id(40)}"]`),
     );
-    await expect(canvas.getByRole('link', { name: m.work_cast_previous_window() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: visitedPageName('previous') })).toHaveAttribute(
       'href',
       expect.stringContaining('node=cast'),
     );
@@ -212,7 +219,7 @@ export const ChangedRowAfterReturn: Story = {
   args: { scenario: 'changed' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.work_cast_window_changed());
+    await expect(canvas.getByRole('status', { name: '' })).toHaveTextContent(m.work_cast_window_changed());
     await expect(canvas.getByRole('link', { name: m.subject_relation_restart() })).toHaveAttribute(
       'href',
       expect.stringContaining('node=cast'),
@@ -224,7 +231,7 @@ export const RetiredContextReading: Story = {
   args: { scenario: 'retired-context' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.work_cast_window_changed());
+    await expect(canvas.getByRole('status', { name: '' })).toHaveTextContent(m.work_cast_window_changed());
     await expect(canvas.getByRole('link', { name: m.subject_relation_restart() })).toHaveAttribute(
       'href',
       expect.stringContaining('node=cast'),
@@ -240,15 +247,21 @@ export const CurrentRetryAfterReadFailure: Story = {
   render: () => (
     <PageStory
       visitor="Signed Out"
-      path={`${subjectHref(qualifiedSubject, getLocale()).href}?realm=${qualifiedRealm}`}
+      path={subjectViewHref(qualifiedSubject, getLocale(), 'credits', `realm=${qualifiedRealm}`)}
     />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.subject_connections_next() }));
+    const next = await canvas.findByRole('link', { name: visitedPageName('next') });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
     const retry = await canvas.findByRole('link', { name: m.subject_section_retry() });
-    await userEvent.click(retry);
+    await expect(retry).toHaveFocus();
+    await expect(retry).toHaveAttribute('href', expect.stringContaining('cursor=retry-cast-once'));
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('status', { name: m.library_window_number({ page: 2 }) });
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="continue-group"]')).toBeNull());
     await expect(canvasElement.querySelector('[data-slot="work-cast-window"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-node="cast"] :is(h1,h2)')).toHaveFocus();
   },
 };

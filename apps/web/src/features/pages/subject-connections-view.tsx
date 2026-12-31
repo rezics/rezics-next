@@ -584,6 +584,9 @@ function ConnectionsReading({
                 </>
               ) : (
                 <div role="alert" tabIndex={-1} data-connections-recovery={group} className="space-y-3">
+                  {position?.failed && position.page !== undefined && position.history.length > 0 && (
+                    <p>{m.subject_connections_page_status({ page: position.page }, o)}</p>
+                  )}
                   <p>{failure(section && !section.ok ? (section.status ?? 503) : 503)}</p>
                   <Button
                     variant="outline"
