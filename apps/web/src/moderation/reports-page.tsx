@@ -42,6 +42,7 @@ type ModerationReportsViewProps = {
   reports: Report[];
   targets: ModerationTarget[];
   revisions?: ReportedRevision[];
+  cursor?: string | undefined;
   next: string | null;
   tab?: 'reports' | 'appeals';
   threadId?: string;
@@ -68,6 +69,7 @@ function ReportsView({
   reports,
   targets,
   revisions = [],
+  cursor,
   next,
   tab = 'reports',
   threadId,
@@ -276,6 +278,7 @@ function ReportsView({
         targets={targets}
         revisions={revisions}
         onAction={onAction}
+        cursor={cursor}
         next={next}
         {...(onNext ? { onNext } : {})}
         state={retired ? 'loading' : state}

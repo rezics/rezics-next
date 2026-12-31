@@ -6,6 +6,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { PageStory } from '../../page';
 import { queueViewports } from '../moderation/fixtures';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { workbenchQueueHref, workbenchSearch } from '../../../moderation/workbench-queue/scope';
 
@@ -66,10 +67,10 @@ export const Loaded: Story = {
     await expect(submission.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
     await expect(await submission.findByRole('link', { name: 'Night Train — illustrated edition' })).toBeVisible();
     if (toggle) await userEvent.click(toggle);
-    await userEvent.click(view.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName(2) }));
     if (toggle)
       await userEvent.click(await view.findByRole('button', { name: m.moderation_reports_tab(), expanded: false }));
-    await userEvent.click(await view.findByRole('button', { name: m.moderation_workbench_first() }));
+    await userEvent.click(await view.findByRole('button', { name: visitedPageName(1) }));
     await expect(await view.findByRole('link', { name: 'Night Train — illustrated edition' })).toBeVisible();
   },
 };
@@ -96,7 +97,7 @@ export const UncertainVisibility: Story = {
     const retry = await canvas.findByRole('button', { name: m.moderation_queue_retry_action() });
     const toggle = canvas.queryByRole('button', { name: m.moderation_reports_tab(), expanded: false });
     if (toggle) await userEvent.click(toggle);
-    await expect(canvas.getByRole('button', { name: m.threads_next_page() })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName(2) })).toHaveAttribute('aria-disabled', 'true');
     await expect(canvas.getByRole('button', { name: m.catalogue_reports_account_reports() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(shortenIdentifier(reports[1]!.id)) }));
     await expect(await canvas.findByText('The bridges of the north coast')).toBeVisible();

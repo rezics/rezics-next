@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { sendModerationReportAction } from './actions';
 import { m } from '../paraglide/messages.js';
+import { visitedPageName } from '../stories/support/visited-page-name';
 import { BoardReportQueue, type ReportQueueAction, type ReportQueueProps } from './board-report-queue';
 import {
   moderationQueueFixture,
@@ -332,14 +333,35 @@ export const RetryConfirmed: Story = {
     await expect(calls[1]![0]).toEqual(calls[0]![0]);
   },
 };
+function SparseQueue(args: ReportQueueProps) {
+  const [cursor, setCursor] = useState<string | undefined>();
+  return (
+    <BoardReportQueue
+      {...args}
+      queueIdentity="sparse"
+      cursor={cursor}
+      reports={cursor ? [postReport] : []}
+      next={cursor ? null : (args.next ?? null)}
+      onNext={(next) => {
+        args.onNext?.(next);
+        setCursor(next);
+      }}
+      onRestart={() => setCursor(undefined)}
+    />
+  );
+}
+
 export const EmptyWithNext: Story = {
+  render: (args) => <SparseQueue {...args} />,
   tags: ['interaction'],
   args: { reports: [], targets: [], revisions: [], next: 'sealed+continuation==', onNext: fn() },
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.moderation_reports_empty())).toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName(2) }));
     await expect(args.onNext).toHaveBeenCalledWith('sealed+continuation==');
+    await expect(await view.findByRole('button', { name: m.moderation_queue_review() })).toBeVisible();
+    await expect(view.getByRole('button', { name: visitedPageName(1) })).toBeVisible();
   },
 };
 export const Loading: Story = { args: { state: 'loading' } };

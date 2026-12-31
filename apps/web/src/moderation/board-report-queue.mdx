@@ -58,7 +58,9 @@ new endpoints, background work or per-card discovery reads.
 <Canvas of={Queue.BulkPartial} />
 <Canvas of={Queue.BulkUncertain} />
 
-An empty page with a continuation still offers Next page. Loading and error states withhold report details.
+An empty page still offers its authorized continuation. The injected queue keeps page positions only for the same
+queue identity. Choosing a page uses the existing departure decision before replacing any review or bulk selection.
+Loading and error states withhold report details.
 
 <Canvas of={Queue.Open} />
 <Canvas of={Queue.Resolved} />

@@ -18,6 +18,10 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { ManuscriptAppeals } from './manuscript-appeals';
 import { accountHref, subjectHref } from '../subject/subject-href';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail } from '../search/visited-pages';
+import { privateReaderSessionSource } from './private-reader-lifetime';
 import {
   actOnCatalogueReport,
   type CatalogueReportActionInput,
@@ -72,7 +76,8 @@ export type CatalogueReportsViewProps = {
   isCurrent?: () => boolean;
   queue?: WorkbenchSearch;
   exact?: boolean;
-  hasCursor?: boolean;
+  cursor?: string | undefined;
+  trail?: PageTrail;
   page: CatalogueReportsPageState;
   onSelect: (reportId: string) => void;
   onReason: (reason: string) => void;
@@ -206,7 +211,8 @@ function CatalogueReview({
   isCurrent,
   queue,
   exact,
-  hasCursor,
+  cursor,
+  trail,
   onSelect,
   onReason,
   onAct,
@@ -314,33 +320,21 @@ function CatalogueReview({
     </Button>
   );
   const continuation = page.next;
-  const pagination =
-    !exact && (hasCursor || continuation) ? (
-      <div className="flex flex-wrap gap-2">
-        {hasCursor ? (
-          <Button
-            type="button"
-            className={control}
-            variant="outline"
-            disabled={unsettled || appealUnresolved}
-            onClick={onRestart}
-          >
-            {m.moderation_workbench_first()}
-          </Button>
-        ) : null}
-        {continuation ? (
-          <Button
-            type="button"
-            className={control}
-            variant="outline"
-            disabled={unsettled || appealUnresolved}
-            onClick={() => onNext(continuation)}
-          >
-            {m.threads_next_page()}
-          </Button>
-        ) : null}
-      </div>
-    ) : null;
+  const pagination = !exact ? (
+    <VisitedPageNavigation
+      current={cursor}
+      offered={continuation}
+      trail={trail}
+      section={m.moderation_reports_heading()}
+      busy={unsettled || appealUnresolved}
+      onSelect={(target) => {
+        if (isCurrent?.() === false) return;
+        const move = () => (target === undefined ? onRestart() : onNext(target));
+        if (dirty) departure.requestNavigation(move);
+        else move();
+      }}
+    />
+  ) : null;
 
   return (
     <section
@@ -959,13 +953,32 @@ export function CatalogueReportsCurrent({
     };
   }, [journey]);
   if (cache !== original.cache || initial !== original.initial) journey.retire();
+  const session = privateReaderSessionSource(cache);
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      session.id,
+      session.snapshot(),
+      initial.readerOrigin?.subject,
+      getLocale(),
+      initial.targetKind ?? 'subject',
+    ]),
+    initial.cursor ?? undefined,
+    page.next,
+    page.state === 'loading'
+      ? 'pending'
+      : page.state === 'loaded' && initial.reportId == null && journey.isCurrent()
+        ? 'ready'
+        : 'reset',
+    'catalogue-reports',
+  );
   return (
     <CatalogueReportsView
       page={page}
       readerOrigin={initial.readerOrigin}
       isCurrent={journey.isCurrent}
       exact={initial.reportId != null}
-      hasCursor={initial.cursor != null}
+      cursor={initial.cursor ?? undefined}
+      trail={trail}
       {...(queue ? { queue } : {})}
       onSelect={(id) => void journey.select(id)}
       onReason={journey.changeReason}

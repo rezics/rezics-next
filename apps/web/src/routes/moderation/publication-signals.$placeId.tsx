@@ -2,7 +2,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { bindPrivateReaderRoute } from '../../moderation/private-reader-navigation';
-import { createPrivateReaderLifetime } from '../../moderation/private-reader-lifetime';
+import { createPrivateReaderLifetime, privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
+import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
 import { markPublicationSignalReviewed } from '../../moderation/publication-signals/action';
 import {
   publicationSignalsReadKey,
@@ -63,9 +64,24 @@ function PlacePublicationSignals() {
       : read.page.state === 'ready' && !current()
         ? { state: 'loading' as const }
         : read.page;
+  const session = router.isServer ? undefined : privateReaderSessionSource(client);
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      session?.id,
+      session?.snapshot(),
+      read.readerOrigin?.subject,
+      read.locale,
+      publicationSignalsReadKey({ ...read.input, cursor: undefined }),
+    ]),
+    read.input.cursor,
+    page.state === 'ready' ? page.nextCursor : null,
+    page.state === 'ready' ? 'ready' : page.state === 'loading' ? 'pending' : 'reset',
+    'publication-signals',
+  );
   return (
     <PublicationSignalsView
       key={read.readerBinding?.id}
+      trail={trail}
       {...read.input}
       page={page}
       isCurrent={current}

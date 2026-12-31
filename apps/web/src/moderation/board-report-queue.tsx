@@ -1,4 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -26,6 +28,7 @@ export type ReportQueueProps = {
   targets: ResolvedReportTarget[];
   revisions?: ReportedRevision[];
   onAction: ReportQueueAction;
+  cursor?: string | undefined;
   next?: string | null;
   onNext?: (cursor: string) => void;
   state?: ReportReadState;
@@ -63,6 +66,7 @@ function ReportQueue(props: ReportQueueProps) {
     previous.props.queueIdentity !== props.queueIdentity ||
     previous.props.bulkEnabled !== props.bulkEnabled ||
     previous.props.state !== props.state ||
+    previous.props.cursor !== props.cursor ||
     previous.props.next !== props.next
   ) {
     const old = previous?.controller.getSnapshot();
@@ -98,6 +102,8 @@ function QueueGeneration({
   targets,
   revisions = emptyRevisions,
   onAction,
+  queueIdentity,
+  cursor,
   next,
   onNext,
   state = 'ready',
@@ -110,6 +116,18 @@ function QueueGeneration({
 }: ReportQueueProps & { controller: ReportsBulkAction }) {
   const selectionId = useId();
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const trail = useAdmittedPageTrail(
+    queueIdentity ?? '',
+    cursor,
+    next ?? null,
+    !queueIdentity || snapshot.retired
+      ? 'reset'
+      : state === 'loading'
+        ? 'pending'
+        : state === 'ready'
+          ? 'ready'
+          : 'reset',
+  );
   const { requestNavigation } = useAuthoringDeparture(
     controller.needsDecision,
     controller.unresolved,
@@ -217,18 +235,19 @@ function QueueGeneration({
           {next ? <p className="text-sm text-muted-foreground">{m.moderation_queue_empty_next()}</p> : null}
         </ContentItemFrame>
       )}
-      {next && !snapshot.retired ? (
+      {!snapshot.retired && (next || (cursor && onRestart)) ? (
         <div className="flex flex-wrap justify-end">
-          <Button
-            className="ui-control"
-            variant="outline"
-            onClick={() => {
+          <VisitedPageNavigation
+            current={cursor}
+            trail={trail}
+            offered={next}
+            section={m.moderation_reports_tab()}
+            busy={(!onNext && !!next) || (!!cursor && !onRestart)}
+            onSelect={(target) => {
               if (!controller.isCurrent()) return;
-              requestNavigation(() => onNext?.(next));
+              requestNavigation(() => (target === undefined ? onRestart?.() : onNext?.(target)));
             }}
-          >
-            {m.threads_next_page()}
-          </Button>
+          />
         </div>
       ) : null}
     </section>

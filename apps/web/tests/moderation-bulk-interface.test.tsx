@@ -1,4 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
+import { pageButton } from './support/visited-page';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -435,7 +436,7 @@ test('Stay retains exact loaded selection and review; Cancel and Clear stay loca
       await user.click(boxes[2]!);
     });
     await act(async () => user.click(button(host, m.moderation_bulk_review())));
-    await act(async () => user.click(button(host, m.threads_next_page())));
+    await act(async () => user.click(pageButton(host, 2)!));
     expect(departure(host).textContent).toContain(m.moderation_review_leave_unsaved());
     await act(async () => user.click(button(departure(host), m.thread_authoring_stay())));
     expect(otherReason.value).toBe('Another local review.');
@@ -450,7 +451,7 @@ test('Stay retains exact loaded selection and review; Cancel and Clear stay loca
     await act(async () => user.click(button(host, m.moderation_bulk_select_loaded())));
     await act(async () => user.click(button(host, m.moderation_bulk_review())));
     await act(async () => user.click(button(host, m.moderation_bulk_confirm({ count: 3 }))));
-    await act(async () => user.click(button(host, m.threads_next_page())));
+    await act(async () => user.click(pageButton(host, 2)!));
     expect(departure(host).textContent).toContain(m.moderation_review_leave_pending());
     await act(async () => user.click(button(departure(host), m.thread_authoring_leave())));
     await act(async () => release());
