@@ -76,6 +76,10 @@ export type CollectionMemberDraft = {
   ordinalKey: string;
 };
 
+export type CollectionMemberEdit =
+  | { note: string | null; destination?: never }
+  | { destination: ReadingDestination | null; note?: never };
+
 export type MemberPosition = { kind: 'after'; memberId: string } | { kind: 'first' } | { kind: 'last' };
 
 export type MemberNeighbors = { before: string | null; after: string | null };

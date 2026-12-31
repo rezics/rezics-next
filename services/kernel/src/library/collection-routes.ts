@@ -2173,7 +2173,8 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         headers: headers(),
         body: strict(
           t.Union([
-            t.Object({ note: nullableString, destination: t.Optional(t.Union([destinationSchema, t.Null()])) }, closed),
+            t.Object({ note: nullableString }, closed),
+            t.Object({ destination: t.Union([destinationSchema, t.Null()]) }, closed),
             t.Object(
               {
                 readingRevision,

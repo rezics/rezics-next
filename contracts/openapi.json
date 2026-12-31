@@ -111850,6 +111850,21 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "note"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
                       "destination": {
                         "additionalProperties": false,
                         "properties": {
@@ -111919,16 +111934,10 @@
                           "object",
                           "null"
                         ]
-                      },
-                      "note": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
                       }
                     },
                     "required": [
-                      "note"
+                      "destination"
                     ],
                     "type": "object"
                   },
