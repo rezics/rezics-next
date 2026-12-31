@@ -13,6 +13,7 @@ import {
 import { prepareDiscussionViews } from '../../../kernel/fake/discussion-views';
 import { japaneseEdition, linkedModel } from '../../../kernel/fake/realm-discovery';
 import {
+  interfaceRealmAddress,
   interfaceRealmId,
   interfaceRealmDiscussionThreads,
   participationAccountId,
@@ -181,6 +182,36 @@ const editionQuestions = {
 } satisfies ManagedFilters;
 export const EditionQuestions: Story = {
   render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
+};
+export const QuestionListContinuation: Story = {
+  ...EditionQuestions,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('link', { name: 'Long chapters lose their final paragraph' }));
+    const group = await waitFor(() => {
+      const root = context.canvasElement.querySelector<HTMLElement>('[data-slot="other-questions"]');
+      expect(root?.querySelector('summary')).toBeVisible();
+      return root!;
+    });
+    await userEvent.click(group.querySelector('summary')!);
+    const next = await within(group).findByRole('link', { name: visitedPageName(2) });
+    await expect(next).toHaveAttribute(
+      'href',
+      managedHref('/' + getLocale() + '/realms/' + interfaceRealmId, {
+        ...editionQuestions,
+        cursor: 'more_discussions',
+      }),
+    );
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: 'The glossary repeats the first entry' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
+      'href',
+      managedHref('/' + getLocale() + '/realms/by-address/' + interfaceRealmAddress, editionQuestions),
+    );
+  },
 };
 // Open the real reader in a second preview so inspecting a result keeps the editor mounted.
 function questionTabPath(path = new URLSearchParams(window.location.search).get('inspect')) {

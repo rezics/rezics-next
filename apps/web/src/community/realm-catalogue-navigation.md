@@ -201,6 +201,10 @@ revision. Signed-in readers can check their explicit unread boundary without mov
 page even when the current window is empty. The Thread breadcrumb restores the private selection, cursor
 and disclosed discussion row. A missing row returns focus to the results heading.
 
+**Other questions in this list** reads the same filtered window from an open question. Page links open the full
+list while keeping the Subject, answer filters and sort order. Only an admitted continuation carries its page
+position to the matching directory. A direct cursor supplies no rank.
+
 A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
 in a visible title or opening. [Search replies](../../../../services/kernel/src/content/managed-search.md#search-replies-privately)
 covers the full selection with a separate private phrase. Results open the reply in context or its
