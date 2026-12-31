@@ -65,6 +65,8 @@ export function composeCommunityDomainPorts(): void {
     readRealmOwnershipRoles: nativeAccessRealmOwnership.readRealmOwnershipRoles,
     readAppliedRealmErasureSuccession: nativeAccessRealmOwnership.readAppliedRealmErasureSuccession,
     readErasureStatus: nativeAccessErasure.readErasureStatus,
+    openLocatorWork: nativeAccessErasure.openLocatorWork,
+    completeLocatorWork: nativeAccessErasure.completeLocatorWork,
     acknowledgeErasure: nativeAccessErasure.acknowledgeErasure,
     resolveRetention: nativeAccessErasure.resolveRetention,
     recordLateErasureItem: nativeAccessErasure.recordLateErasureItem,
