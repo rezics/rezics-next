@@ -24,6 +24,35 @@ reservations in [Realm Subject discussion](../../test/content/realm-subject-disc
 [publication controls](../../test/content/publication-place-controls.test.ts) and
 [new-thread media](../../test/content/new-thread-media.test.ts).
 
+## Confirm a personal publication
+
+A caller can bind approval to one direct account discussion by sending a closed `precondition` object.
+Keep the approved text, visibility, terms, classification choices, destination and author together.
+
+- For `POST /v1/threads`, send `authorId` and `realmHeadRevisionId` inside `precondition`. Keep
+  `placeId` on the opening. Use the exact active Realm head, or explicit `null` for Global.
+- For `POST /v1/threads/{id}/posts`, keep `boardId` and `parentId` on the reply. Include both fields
+  from the opening precondition plus `placeId`, `openingRevisionId`, `parentRevisionId`,
+  `boardSecurityRevision`, `threadSecurityRevision` and `parentSecurityRevision` in `precondition`.
+  Copy the security revisions as decimal strings from the reading page and selected Post. A reply
+  to the opening uses its revision twice. Preserve protected visibility if the Thread, opening or
+  selected parent is protected.
+
+The author ID must match the authenticated account. Approval grants no authority. Omit the object for
+ordinary publishing, delegated or external contributions, drafts, polls, fiction and reviews.
+Normal access, moderation, participation, reply locks, classification and slow mode still apply.
+An authorized retry with the same key and request can return the committed receipt after an edit.
+Changing the review on that key conflicts with the receipt (`422`). A fresh comparison failure returns
+`412 precondition_failed` with no publication. Reopen the current destination before approving another command.
+
+The [command guard](publication-precondition.ts) compares the selected rows in the serializable Thread
+transaction after authorization and receipt lookup. It holds the active Realm head and publication policy
+through commit. A reply also holds the Thread and the exact opening and parent Post heads and revisions.
+Different logical partitions require active homes on one database node under the placement lock.
+If the placement check fails, the command returns `503 partition_unavailable`. The Thread remains the only
+write home. Separate databases cannot share these row locks. See the
+[mounted publication cases](../../test/content/publication-precondition.test.ts).
+
 ## Subject community feed
 
 `GET /v1/subjects/{id}/community` pages the current Subject's discussion openings, reviews, questions

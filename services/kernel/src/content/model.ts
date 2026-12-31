@@ -171,6 +171,7 @@ export type BoardRecord = Omit<BoardView, 'community'>;
 export type PublishingAs = Readonly<{ accountId: ContentId; grantId: ContentId }>;
 
 export type ThreadInput = Readonly<{
+  precondition?: import('./schemas.ts').OpeningReview;
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
   externalContribution?: Readonly<{ provider: 'telegram'; userId: string }>;
@@ -190,6 +191,7 @@ export type ThreadInput = Readonly<{
   poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
 export type PostInput = Readonly<{
+  precondition?: import('./schemas.ts').ReplyReview;
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
   externalContribution?: Readonly<{ provider: 'telegram'; userId: string }>;

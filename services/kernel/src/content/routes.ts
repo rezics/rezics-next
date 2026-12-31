@@ -1173,7 +1173,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         detail: {
           operationId: 'thread.create',
           description:
-            'Create a thread and opening post. Publishing as another account requires a grant and a public discussion.',
+            'Create a thread and opening post. Publishing as another account requires a grant and a public discussion. For a reviewed personal discussion, precondition binds the author and Realm head (null in Global). A stale review fails with 412 on a fresh command.',
           'x-authority-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
@@ -1406,7 +1406,8 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'post.create',
-          description: 'Reply to a thread. Publishing as another account requires a grant and a public discussion.',
+          description:
+            'Reply to a thread. Publishing as another account requires a grant and a public discussion. A reviewed personal reply requires boardId and parentId with precondition. Supply the current place, author, Realm head (null in Global), opening and parent revisions, and Board, thread and parent security revisions. A stale review fails with 412 on a fresh command.',
           'x-authority-resource-types': ['content.thread'],
           'x-exposure': 'public',
           'x-action': 'post:create',
