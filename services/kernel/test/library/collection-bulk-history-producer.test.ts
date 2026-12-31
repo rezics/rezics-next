@@ -136,8 +136,9 @@ async function expectTargetHistory(
   expect(namespace).toBe('rk1');
   const receiptToken = Buffer.from(token!, 'base64url').toString('hex');
   const outbox = await f.pool.query<{ position: string; event_seq: number }>(
-    `SELECT position::text AS position,event_seq FROM core.outbox
-     WHERE partition_no=$1 AND transaction_id=$2 ORDER BY event_seq`,
+    `SELECT o.position::text AS position,o.event_seq FROM core.outbox o
+     JOIN editorial.write_basis b USING(partition_no,epoch,position)
+     WHERE o.partition_no=$1 AND b.transaction_id=$2 ORDER BY o.event_seq`,
     [partition, transactionId],
   );
   const candidates = await f.pool.query<{
