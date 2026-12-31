@@ -34,7 +34,7 @@ missing next log envelope, regressed checkpoint or unknown prepared count needs 
   invalidate that comparison. Start with fresh observations after any such change.
 - For a continuously backlogged interval, use arrivals (`appended`), completions (`advanced`),
   outstanding work (`remaining`) and elapsed time in the [capacity model](../../../../scripts/performance/README.md#mixed-record-placement).
-  Convert microseconds to milliseconds and keep work units identical. Recheck the limiting resource
+  Pass `elapsedUs` unchanged as `windowUs` and use log positions throughout. Recheck the limiting resource
   and oldest unfinished operation separately. A positive drain rate under one load cannot price another.
 
 ## Capture during an authorized maintenance window
