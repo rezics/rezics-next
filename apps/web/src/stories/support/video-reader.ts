@@ -1,10 +1,11 @@
 import { walkthroughVideo } from '../../kernel/fake/software-showcase';
 import { animeEpisodes, animeSubjectMap } from '../../kernel/fixtures/anime-showcase';
-import { gameId, gameSubjectMap } from '../../kernel/fixtures/game-showcase';
+import { gameSubjectMap } from '../../kernel/fixtures/game-showcase';
 import type { VideoReader } from '../../video/sources';
+import { trailerStream } from './harbour-lights';
 import { sampleStream } from './video-stream';
 
-export const trailerStream = sampleStream(gameId(930));
+export { trailerStream };
 
 const streams = new Map(
   [trailerStream, ...animeEpisodes.slice(11, 13).map(({ id }) => sampleStream(id))].map((stream) => [

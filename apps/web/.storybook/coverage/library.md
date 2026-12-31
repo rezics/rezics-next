@@ -214,7 +214,7 @@ The shelf shows a summary. These examples supply the Continue region with positi
 ### Video positions
 
 The [trailer](subjects.md#video-works-and-placements) has separate positions for different cuts.
-Start the online test stream and resume at the saved time. Seeking leaves the private position unchanged until Save position.
+Play the local Harbour Lights trailer and resume at 00:42.137. Seeking leaves the private position unchanged until Save position.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |

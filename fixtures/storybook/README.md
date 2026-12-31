@@ -71,12 +71,26 @@ at 390 px and 1280 px. The same landscape print can be a portrait jacket and a f
   that image. Keep product routes on their existing media resolver.
 - [Audio samples](../../apps/web/src/stories/support/audio-samples.ts) describe two CC0 field recordings.
   The [listening story](../../apps/web/src/music/open-music.stories.tsx) requests MP3 ranges on demand.
-  [Video playback](../../apps/web/src/stories/support/video-stream.ts) uses Apple's Bip Bop test stream
+  The [quality demo](../../apps/web/src/stories/support/video-stream.ts) uses Apple's Bip Bop test stream
   with a [local playlist](../../apps/web/.storybook/media/video/play/storybook/master.m3u8).
   Load large media on interaction and avoid autoplay with sound.
 - [Local assets](../../apps/web/src/stories/catalogue/files-and-evidence/local-assets.stories.tsx)
   imports the credited Fox GLB on the model inspection path. A self-contained file exercises textures,
   joints and clips through the normal file picker without fetching remote dependencies.
+
+## Harbour Lights
+
+The [watch story](../../apps/web/.storybook/coverage/subjects.md#video-works-and-placements)
+plays a silent 66-second cut of the eleven original Harbour Lights gallery illustrations.
+The [local fixture](../../apps/web/src/stories/support/harbour-lights.ts) pairs each
+six-second still with a preview and a line of narrative in English, Simplified Chinese
+and Traditional Chinese. Two shorter cuts reference the same video fragments and have
+their own posters. No media provider is needed.
+
+Run `bash fixtures/storybook/harbour-lights.sh` at the repository root with FFmpeg 9 and
+libx264 to regenerate the playlists, video fragments, posters and previews. Keep the
+[WebVTT files](../../apps/web/.storybook/media/video/play/harbour-lights) and chapter
+times in sync when changing the order or duration.
 
 ## Recreate a shared print
 

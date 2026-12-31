@@ -8,15 +8,20 @@ A pattern demonstrates only its own controls.
 ## Video works and placements
 
 Start on the work or on a gallery entry. Storybook supplies the source list and playback grant.
-Play on REZICS loads a [text playlist](../media/video/play/storybook/master.m3u8) that selects three
-AVC renditions and stereo AAC from [Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/).
-The segments require network access. The [local poster](../media/video/play/storybook/t6-1.jpg) is a JPEG
-of the [observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
-Chapters and the [English](../media/video/play/storybook/t5-1.vtt) and
-[Traditional Chinese](../media/video/play/storybook/t7-1.vtt) caption tracks are illustrative.
-On Video Work, expand the description. Check the chapter row without preview images and open
-See all before playing. Switch to Transcript and select a timestamp with playback paused.
-Change theater mode, then fold the description. Play, scroll past the picture and follow a reviews link.
+On Video Work and Video Transcript, open Chapters before playing the
+[Harbour Lights trailer](../media/video/play/harbour-lights/master.m3u8). Compare the four
+thumbnails with the frames at 00:00, 00:12, 00:30 and 00:48. Open Transcript, select 00:36
+and switch back to Chapters. The beacon scene should stay selected. Try English, Simplified
+Chinese and Traditional Chinese. The silent cut, captions and images all load from Storybook.
+[Recreate the cut](../../../../fixtures/storybook/README.md#harbour-lights).
+
+The separate gallery quality example loads three AVC renditions and stereo AAC from
+[Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/). Its
+[playlist](../media/video/play/storybook/master.m3u8) needs network access to play.
+The [poster](../media/video/play/storybook/t6-1.jpg) comes from the
+[observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
+
+On Video Work, change theater mode and toggle the description. Play, scroll past the picture and follow a reviews link.
 Return with the miniplayer.
 Check the same route with automatic minimization disabled. For automatic system picture in picture use
 a standalone HTTPS canvas with browser permission. Use Stream Failure to exercise recovery without a provider. The game story checks that expansion keeps the selected frame.

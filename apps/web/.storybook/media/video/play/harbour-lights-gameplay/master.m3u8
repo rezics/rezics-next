@@ -1,0 +1,15 @@
+#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-MAP:URI="../harbour-lights/t1-0.m4s"
+#EXTINF:6,
+../harbour-lights/t1-8.m4s
+#EXTINF:6,
+../harbour-lights/t1-9.m4s
+#EXTINF:6,
+../harbour-lights/t1-10.m4s
+#EXTINF:6,
+../harbour-lights/t1-11.m4s
+#EXT-X-ENDLIST
