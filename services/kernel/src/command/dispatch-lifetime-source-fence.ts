@@ -48,7 +48,7 @@ export function sourceFenceCheckpoint(accountId: string) {
 }
 
 /** Fixed compact JSON payload lengths derived in docs/source-fences.md. */
-export const SOURCE_FENCE_BINDING_BYTES = 176;
+export const SOURCE_FENCE_BINDING_BYTES = 195;
 export const SOURCE_FENCE_COMMAND_DISPATCH_CONTROLS = Object.freeze({
   accountSelection: price(0, 0, 0, 36),
   checkout: price(0, 0, 0, 0),
@@ -61,7 +61,7 @@ export const SOURCE_FENCE_COMMAND_DISPATCH_CONTROLS = Object.freeze({
   eventValidation: price(0, 0, 0, 2), // existing catalogue validation payload
   finalStatementTimeout: price(0, 0, 1, 12),
   noEffectFence: price(1, 1, 1, 105, 1),
-  eventFence: price(2, 2, 1, 231, 1), // 176 bindings + 55 returned projection
+  eventFence: price(2, 2, 1, 250, 1), // 195 bindings + 55 returned projection
   finalize: price(0, 0, 0, 0),
   commit: price(0, 0, 1, 0),
   cleanupRollback: price(0, 0, 1, 0),

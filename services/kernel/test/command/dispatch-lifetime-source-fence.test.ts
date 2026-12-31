@@ -88,7 +88,7 @@ function fixture(statements = 8, id = account) {
         nativePoints: 2,
         witnessKeys: 0,
         statements,
-        bytes: 448,
+        bytes: 467,
         emptySeeks: 1,
       },
     },
@@ -187,7 +187,7 @@ test('Source native component and exact catalogue event commit once at the same 
     transactionId: outcome.transactionId,
   });
   const stored = await admin.query(
-    'SELECT event_seq,event_count,type,subject,data,id FROM core.outbox WHERE partition_no=$1 AND position=$2',
+    'SELECT event_seq,event_count,type,subject,data,id,history_roles FROM core.outbox WHERE partition_no=$1 AND position=$2',
     [partition, outcome.position.toString()],
   );
   expect(stored.rows).toHaveLength(1);
@@ -197,6 +197,7 @@ test('Source native component and exact catalogue event commit once at the same 
     type,
     subject: null,
     data: {},
+    history_roles: 0,
   });
   expect(stored.rows[0].id).toMatch(/^[0-9a-f-]{36}$/);
   expect(texts(observer).filter((sql) => sql === eventFence)).toHaveLength(1);
@@ -827,7 +828,7 @@ test('independent literal branch derivation uses max alternatives plus disjoint 
     eventValidation: [0, 0, 0, 2, 0],
     finalStatementTimeout: [0, 0, 1, 12, 0],
     noEffectFence: [1, 1, 1, 105, 1],
-    eventFence: [2, 2, 1, 231, 1],
+    eventFence: [2, 2, 1, 250, 1],
     finalize: [0, 0, 0, 0, 0],
     commit: [0, 0, 1, 0, 0],
     cleanupRollback: [0, 0, 1, 0, 0],
@@ -857,7 +858,7 @@ test('independent literal branch derivation uses max alternatives plus disjoint 
     nativePoints: 2,
     witnessKeys: 0,
     statements: 7,
-    bytes: 448,
+    bytes: 467,
     emptySeeks: 1,
   });
   expect(allowance.branches.noEffect.work).toEqual({
@@ -875,14 +876,14 @@ test('independent literal branch derivation uses max alternatives plus disjoint 
   expect(allowance.cleanup).toEqual(allowance.components.cleanupRollback);
   expect(allowance.total.engineRequests).toBe(0);
   const id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
-  const encoded = [{ ...event(id), id }];
-  expect(Buffer.byteLength(JSON.stringify(encoded))).toBe(108);
+  const encoded = [{ ...event(id), id, historyRoles: 0 }];
+  expect(Buffer.byteLength(JSON.stringify(encoded))).toBe(125);
   expect(Buffer.byteLength(JSON.stringify([4095, JSON.stringify(encoded), id, null, null]))).toBe(
     SOURCE_FENCE_BINDING_BYTES,
   );
-  expect(SOURCE_FENCE_BINDING_BYTES).toBe(176);
+  expect(SOURCE_FENCE_BINDING_BYTES).toBe(195);
   expect(Buffer.byteLength(JSON.stringify([{ epoch: 2147483647, position: '9223372036854775807' }]))).toBe(55);
-  expect(allowance.components.eventFence.work.bytes).toBe(231);
+  expect(allowance.components.eventFence.work.bytes).toBe(250);
   expect(Object.isFrozen(allowance)).toBe(true);
   expect(Object.isFrozen(allowance.components.eventFence.work)).toBe(true);
 });

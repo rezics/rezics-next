@@ -69,14 +69,14 @@ as well as its grant, original scheduling and invocation multiplicities. This Co
 | eventValidation             | Existing compiled catalogue validator's fixed JSON payload                                  | 0 / 0 / 0 / 2 / 0                               |
 | finalStatementTimeout       | Same immutable deadline                                                                     | 0 / 0 / 1 / 12 / 0                               |
 | noEffectFence (alternative) | Partition PK SHARE probe, null receipt                                                      | 1 / 1 / 1 / 105 / 1                              |
-| eventFence (alternative)    | Partition point UPDATE and one outbox INSERT; 176 binding + 55 projection bytes             | 2 / 2 / 1 / 231 / 1                              |
+| eventFence (alternative)    | Partition point UPDATE and one outbox INSERT; 195 binding + 55 projection bytes             | 2 / 2 / 1 / 250 / 1                              |
 | finalize                    | Actual History finalizer with absent source and source-set associations                     | 0 / 0 / 0 / 0 / 0                                |
 | commit                      | Native COMMIT including failed/lost response                                                | 0 / 0 / 1 / 0 / 0                                |
 | cleanupRollback             | Separately held, one-shot ROLLBACK on the exact client                                      | 0 / 0 / 1 / 0 / 0                                |
 
 Safe assembly: sum the common controls, then add **one** supported branch. The no-effect branch has 2 rows,
 1 point, 7 statements, 205 bytes and 1 empty seek. The event branch has 3 rows, 2 points, 7 statements,
-448 bytes and 1 empty seek. `effect` is their coordinate-wise maximum, **not their sum**; `total = effect + cleanup`
+467 bytes and 1 empty seek. `effect` is their coordinate-wise maximum, **not their sum**; `total = effect + cleanup`
 has 8 statements and otherwise the event branch dimensions. Owners atomically reserve this complete `total`
 from the same genuine original before checkout, keeping cleanup disjoint from effect authority. Body SQL and
 Source/Library whole-original multiplicities must be composed separately using their delivered declarations;
@@ -84,9 +84,10 @@ unavailable declarations are never zero and this export supplies no invented bod
 
 Bytes use the existing compact payload boundary (fixed SQL, framing and empty control results excluded).
 The generated event and transaction IDs are the only UUIDs in the event and its binding.
-The JSON event array is **108 bytes**, including the 41-byte type, fixed property names, punctuation,
-empty object and generated UUID. The binding tuple
-`[partition, JSON.stringify(events), transactionId, null, null]` uses at most **176 bytes** across
+The JSON event array is **125 bytes**, including the 41-byte type, fixed property names, punctuation,
+empty object, generated UUID and `historyRoles: 0` for this subject-free technical event. The receipt
+is null, so no `historyKindId` or receipt role count is bound. The binding tuple
+`[partition, JSON.stringify(events), transactionId, null, null]` uses at most **195 bytes** across
 partitions 0–4095. This includes the JSON string delimiters and escaped quotes emitted by Reylo.
 `SOURCE_FENCE_BINDING_BYTES` exports that bound. SQL null basis and receipt remain null parameters. `fence.sql` returns only epoch/int64 decimal position, at most **55 bytes**
 for the one-row array. It cannot return `node` or `moved_to`. The actual native fence still inserts one outbox
