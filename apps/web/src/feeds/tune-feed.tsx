@@ -8,6 +8,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { HostedReviewGroup, usePaymentPending } from '../ai/hosted-review';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, removeFeedPreferences } from './model';
@@ -48,26 +49,7 @@ function Direction({ review, children }: { review: boolean; children: ReactNode 
   return review ? <NativeDisclosure label={m.feeds_tune_open()}>{children}</NativeDisclosure> : children;
 }
 
-export function TuneFeed({
-  review,
-  rule,
-  trial,
-  items,
-  previous,
-  initialOrder,
-  manual,
-  elsewhere,
-  reservation,
-  editReservation,
-  selected,
-  interests,
-  hasLearning,
-  clearLearning,
-  home,
-  busy,
-  close,
-  apply,
-}: {
+type TuneProps = {
   review: boolean;
   rule: Tuning;
   trial: 'active' | 'saved' | undefined;
@@ -86,7 +68,47 @@ export function TuneFeed({
   busy: boolean;
   close: () => void;
   apply: (once: Tuning | undefined, order: string[], nextId?: string, committed?: Tuning) => void;
-}) {
+};
+
+export function TuneFeed(props: TuneProps) {
+  const { busy: writing } = useContext(SidebarContext);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !writing) props.close();
+      }}
+    >
+      <DialogContent className="group/tune max-h-[90dvh] overflow-y-auto scroll-pb-32 max-sm:has-[[data-model-assist][open]]:scroll-pb-4 sm:max-w-xl [&>[role=status]]:pe-11">
+        <HostedReviewGroup>
+          <TuneDraft {...props} />
+        </HostedReviewGroup>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TuneDraft({
+  review,
+  rule,
+  trial,
+  items,
+  previous,
+  initialOrder,
+  manual,
+  elsewhere,
+  reservation,
+  editReservation,
+  selected,
+  interests,
+  hasLearning,
+  clearLearning,
+  home,
+  busy,
+  close,
+  apply,
+}: TuneProps) {
+  const payment = usePaymentPending();
   const { settings, save, busy: writing } = useContext(SidebarContext);
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
@@ -182,7 +204,8 @@ export function TuneFeed({
     exclude: m.feeds_tune_exclude(),
     homeOnly: m.feeds_tune_only(),
   };
-  const locked = busy || writing || stale;
+  const unavailable = busy || writing || stale;
+  const locked = unavailable || payment;
   useEffect(() => {
     const input = onlyInput.current;
     const word = focusPhrase.current;
@@ -200,6 +223,7 @@ export function TuneFeed({
   const full = feedLimitReached(settings);
   const disabled = locked || pendingIntent || !valid || ((duplicate || !!existing) && !name) || (duplicate && full);
   function change(patch: Partial<typeof edit>) {
+    if (payment) return;
     if (patch.today !== undefined) setUntil(new Date().setHours(24, 0, 0, 0));
     setEdit((previous) => ({ ...previous, ...patch }));
     setError('');
@@ -209,7 +233,12 @@ export function TuneFeed({
     return (
       <label key={key} className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere">
         <span>{labels[key]}</span>
-        <Input value={edit[key]} maxLength={800} onChange={(event) => change({ [key]: event.target.value })} />
+        <Input
+          value={edit[key]}
+          disabled={payment}
+          maxLength={800}
+          onChange={(event) => change({ [key]: event.target.value })}
+        />
       </label>
     );
   }
@@ -287,48 +316,58 @@ export function TuneFeed({
     } else apply(undefined, order, duplicate ? mixId : undefined, draft);
   }
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !writing) close();
-      }}
-    >
-      <DialogContent className="group/tune max-h-[90dvh] overflow-y-auto scroll-pb-32 max-sm:has-[[data-model-assist][open]]:scroll-pb-4 sm:max-w-xl">
-        <DialogTitle>
-          {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
-          {existing && !duplicate ? ' · ' + existing.title : ''}
-          {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
-        </DialogTitle>
-        <DialogDescription>
-          {m.feeds_tune_scope()} {home?.stream === 'home' && m.feeds_tune_home_scope()}
-        </DialogDescription>
-        {mode === 'remove' && existing ? (
-          <>
-            <p className="text-sm wrap-anywhere">{m.feeds_delete_confirm({ name: existing.title })}</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setMode('edit')}>
-                {m.action_cancel()}
-              </Button>
-              <Button variant="destructive" disabled={locked} onClick={() => void commit()}>
-                {m.library_collection_delete()}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <fieldset disabled={locked} className="grid min-w-0 gap-3 text-sm">
-              {(duplicate || existing) && (
-                <label className="grid gap-1">
-                  {m.library_label_name()}
-                  <Input
-                    ref={nameInput}
-                    value={title}
-                    maxLength={80}
-                    onChange={(event) => setTitle(event.target.value)}
-                  />
-                </label>
-              )}
-              {selected && (
+    <>
+      <DialogTitle>
+        {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
+        {existing && !duplicate ? ' · ' + existing.title : ''}
+        {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
+      </DialogTitle>
+      <DialogDescription>
+        {m.feeds_tune_scope()} {home?.stream === 'home' && m.feeds_tune_home_scope()}
+      </DialogDescription>
+      {mode === 'remove' && existing ? (
+        <>
+          <p className="text-sm wrap-anywhere">{m.feeds_delete_confirm({ name: existing.title })}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setMode('edit')}>
+              {m.action_cancel()}
+            </Button>
+            <Button variant="destructive" disabled={locked} onClick={() => void commit()}>
+              {m.library_collection_delete()}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <fieldset
+            disabled={unavailable && !payment}
+            className="grid min-w-0 gap-3 text-sm"
+            onToggle={(event) => {
+              const section = event.target;
+              // Folding either parent of the review should leave a visible way back.
+              if (
+                payment &&
+                section instanceof HTMLDetailsElement &&
+                !section.open &&
+                (section.matches('[data-model-assist]') || section.querySelector('[data-model-assist]'))
+              )
+                section.closest('[role=dialog]')?.scrollTo({ top: 0 });
+            }}
+          >
+            {(duplicate || existing) && (
+              <label className="grid gap-1">
+                {m.library_label_name()}
+                <Input
+                  ref={nameInput}
+                  disabled={payment}
+                  value={title}
+                  maxLength={80}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </label>
+            )}
+            {selected && (
+              <fieldset disabled={payment} className="min-w-0">
                 <ItemFeedback
                   selected={selected}
                   match={current}
@@ -338,61 +377,65 @@ export function TuneFeed({
                   home={recommendations}
                   edit={edit}
                 />
-              )}
-              <Direction review={review}>
-                <div className="grid gap-2">
-                  <label className="grid gap-1 font-medium">
-                    {m.feeds_tune_intent()}
-                    <Textarea
-                      spellCheck={false}
-                      value={intent}
-                      maxLength={1000}
-                      rows={2}
-                      placeholder={m.feeds_tune_example()}
-                      onChange={(event) => {
-                        setIntent(event.target.value);
-                        setPendingIntent(!!event.target.value.trim());
-                        setError('');
-                        setModel(undefined);
-                      }}
-                    />
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => propose(parseDirection(intent))}
-                      disabled={!intent.trim()}
-                    >
-                      {m.feeds_tune_parse()}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        const example = m.feeds_tune_example();
-                        setIntent(example);
-                        propose(parseDirection(example));
-                      }}
-                    >
-                      {m.feeds_tune_demo()}
-                    </Button>
-                  </div>
-                  {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
-                  <ModelAssist
-                    draftKey={JSON.stringify([edit, locked])}
-                    intent={intent}
-                    items={items}
-                    onApply={(suggestion) => {
-                      propose(suggestion);
-                      setModel({ key: signature, order: suggestion.order });
+              </fieldset>
+            )}
+            <Direction review={review}>
+              <div className="grid gap-2">
+                <label className="grid gap-1 font-medium">
+                  {m.feeds_tune_intent()}
+                  <Textarea
+                    spellCheck={false}
+                    value={intent}
+                    readOnly={payment}
+                    maxLength={1000}
+                    rows={2}
+                    placeholder={m.feeds_tune_example()}
+                    onChange={(event) => {
+                      setIntent(event.target.value);
+                      setPendingIntent(!!event.target.value.trim());
+                      setError('');
+                      setModel(undefined);
                     }}
                   />
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => propose(parseDirection(intent))}
+                    disabled={payment || !intent.trim()}
+                  >
+                    {m.feeds_tune_parse()}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={payment}
+                    onClick={() => {
+                      const example = m.feeds_tune_example();
+                      setIntent(example);
+                      propose(parseDirection(example));
+                    }}
+                  >
+                    {m.feeds_tune_demo()}
+                  </Button>
                 </div>
-                <div className="grid gap-2">{(['more', 'less', 'today', 'keep'] as const).map(phraseField)}</div>
-              </Direction>
+                {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
+                <ModelAssist
+                  draftKey={JSON.stringify([draft.id, mode, title, edit, learning, unavailable]) + signature}
+                  intent={intent}
+                  items={items}
+                  onApply={(suggestion) => {
+                    propose(suggestion);
+                    setModel({ key: signature, order: suggestion.order });
+                  }}
+                />
+              </div>
+              <div className="grid gap-2">{(['more', 'less', 'today', 'keep'] as const).map(phraseField)}</div>
+            </Direction>
+            <fieldset disabled={payment} className="grid min-w-0 gap-3">
               <div className="grid gap-2">
                 {phraseField('exclude')}
                 <p className="text-xs text-muted-foreground">{m.feeds_tune_phrases()}</p>
@@ -434,7 +477,11 @@ export function TuneFeed({
                   </>
                 )}
                 <label className="flex min-h-9 items-center gap-2">
-                  <Checkbox checked={edit.variety} onCheckedChange={(checked) => change({ variety: !!checked })} />
+                  <Checkbox
+                    disabled={payment}
+                    checked={edit.variety}
+                    onCheckedChange={(checked) => change({ variety: !!checked })}
+                  />
                   {m.feeds_tune_variety()}
                 </label>
               </div>
@@ -442,6 +489,7 @@ export function TuneFeed({
               <NativeDisclosure label={m.feeds_tune_options()}>
                 <div className="grid gap-2 py-2">
                   <ChoiceField<Tuning['learning']>
+                    disabled={payment}
                     label={m.feeds_tune_learning()}
                     value={learning}
                     onValueChange={setLearning}
@@ -494,144 +542,145 @@ export function TuneFeed({
                   </Button>
                 </div>
               </NativeDisclosure>
-              {items.length > 0 && page && (
-                <div
-                  ref={previewRef}
-                  tabIndex={-1}
-                  role="region"
-                  aria-label={m.editor_preferences_preview()}
-                  aria-live="polite"
-                  className="grid scroll-mb-16 gap-1 border-t pt-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <strong>{m.editor_preferences_preview()}</strong>
-                    <span className="text-xs text-muted-foreground">
-                      {m.feeds_tune_count({ visible: preview.length, total: items.length })}
-                    </span>
-                  </div>
-                  {!preview.length && <p className="text-sm">{m.feeds_tune_filtered()}</p>}
-                  <ol className="list-inside list-decimal">
-                    {preview.slice(0, 4).map((item) => (
-                      <li className="truncate py-0.5" key={item.id}>
-                        <bdi>{item.title}</bdi>
-                        {draft.weights && !order.length && (
-                          <span dir="ltr" className="ms-2 text-xs text-muted-foreground tabular-nums">
-                            {page.matches.get(item.id)?.score.toFixed(2)}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                  {order.length > 0 && <p className="text-xs text-muted-foreground">{m.feeds_tune_order()}</p>}
-                  {unchanged && <p className="text-xs text-muted-foreground">{m.feeds_tune_unchanged()}</p>}
-                </div>
-              )}
             </fieldset>
-            <div className="flex flex-wrap items-center gap-1">
-              {!duplicate && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={locked}
-                  onClick={() => {
-                    change({ ...fields(defaults(id)), today: '', homeOnly: '' });
-                    setLearning('off');
-                    setIntent('');
-                    setPendingIntent(false);
-                  }}
-                >
-                  {m.editor_preferences_reset()}
-                </Button>
-              )}
-              {existing && !duplicate && (
-                <Button size="sm" variant="ghost" disabled={locked} onClick={() => setMode('remove')}>
-                  {m.library_collection_delete()}
-                </Button>
-              )}
-              {trial === 'active' && !duplicate && (
-                <Button size="sm" variant="ghost" disabled={locked} onClick={() => apply(undefined, [])}>
-                  {m.feeds_tune_undo()}
-                </Button>
-              )}
-              {home && save && !duplicate && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="ms-auto"
-                  disabled={locked}
-                  onClick={() => {
-                    originalOnly.current = edit.homeOnly;
-                    const retained = terms(edit.homeOnly).filter(
-                      (word) => !rule.homeOnly?.some((s) => normalize(s) === normalize(word)),
-                    );
-                    setEdit({ ...edit, homeOnly: retained.join(', ') });
-                    setMode('new');
-                    setTitle('');
-                  }}
-                >
-                  {m.feeds_tune_new()}
-                </Button>
-              )}
-            </div>
-            <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4 max-sm:group-has-[[data-model-assist][open]]/tune:static">
-              {overlaps.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="link"
-                  className="h-auto min-h-9 w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
-                  onClick={() => {
-                    onlyInput.current?.focus();
-                    onlyInput.current?.scrollIntoView({ block: 'center' });
-                  }}
-                >
-                  <TriangleAlert aria-hidden />
-                  {m.feeds_tune_only_hidden()}
-                </Button>
-              )}
+            {items.length > 0 && page && (
+              <div
+                ref={previewRef}
+                tabIndex={-1}
+                role="region"
+                aria-label={m.editor_preferences_preview()}
+                aria-live="polite"
+                className="grid scroll-mb-16 gap-1 border-t pt-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <strong>{m.editor_preferences_preview()}</strong>
+                  <span className="text-xs text-muted-foreground">
+                    {m.feeds_tune_count({ visible: preview.length, total: items.length })}
+                  </span>
+                </div>
+                {!preview.length && <p className="text-sm">{m.feeds_tune_filtered()}</p>}
+                <ol className="list-inside list-decimal">
+                  {preview.slice(0, 4).map((item) => (
+                    <li className="truncate py-0.5" key={item.id}>
+                      <bdi>{item.title}</bdi>
+                      {draft.weights && !order.length && (
+                        <span dir="ltr" className="ms-2 text-xs text-muted-foreground tabular-nums">
+                          {page.matches.get(item.id)?.score.toFixed(2)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                {order.length > 0 && <p className="text-xs text-muted-foreground">{m.feeds_tune_order()}</p>}
+                {unchanged && <p className="text-xs text-muted-foreground">{m.feeds_tune_unchanged()}</p>}
+              </div>
+            )}
+          </fieldset>
+          <div className="flex flex-wrap items-center gap-1">
+            {!duplicate && (
               <Button
+                size="sm"
                 variant="ghost"
-                disabled={writing}
+                disabled={locked}
                 onClick={() => {
-                  if (!duplicate) return close();
-                  setEdit({ ...edit, homeOnly: originalOnly.current });
-                  setMode('edit');
-                  setTitle(existing?.title ?? '');
+                  change({ ...fields(defaults(id)), today: '', homeOnly: '' });
+                  setLearning('off');
+                  setIntent('');
+                  setPendingIntent(false);
                 }}
               >
-                {m.action_cancel()}
+                {m.editor_preferences_reset()}
               </Button>
-              {!duplicate && (
-                <Button
-                  variant="outline"
-                  disabled={locked || pendingIntent || !valid}
-                  onClick={() => apply(draft, order)}
-                >
-                  {m.feeds_tune_once()}
-                </Button>
-              )}
-              {save && (
-                <Button disabled={disabled} onClick={() => void commit()}>
-                  {duplicate ? m.feeds_new() : m.library_copy_save()}
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-        {(stale || error || !valid || (full && duplicate)) && (
-          <p className="text-sm text-destructive" role="alert">
-            {stale
-              ? m.sidebar_save_error()
-              : conflict
-                ? m.feeds_tune_only_conflict()
-                : !valid
-                  ? m.feeds_tune_limits()
-                  : full && duplicate
-                    ? m.feeds_limit()
-                    : error}
-          </p>
-        )}
-      </DialogContent>
-    </Dialog>
+            )}
+            {existing && !duplicate && (
+              <Button size="sm" variant="ghost" disabled={locked} onClick={() => setMode('remove')}>
+                {m.library_collection_delete()}
+              </Button>
+            )}
+            {trial === 'active' && !duplicate && (
+              <Button size="sm" variant="ghost" disabled={locked} onClick={() => apply(undefined, [])}>
+                {m.feeds_tune_undo()}
+              </Button>
+            )}
+            {home && save && !duplicate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ms-auto"
+                disabled={locked}
+                onClick={() => {
+                  originalOnly.current = edit.homeOnly;
+                  const retained = terms(edit.homeOnly).filter(
+                    (word) => !rule.homeOnly?.some((s) => normalize(s) === normalize(word)),
+                  );
+                  setEdit({ ...edit, homeOnly: retained.join(', ') });
+                  setMode('new');
+                  setTitle('');
+                }}
+              >
+                {m.feeds_tune_new()}
+              </Button>
+            )}
+          </div>
+          <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4 max-sm:group-has-[[data-model-assist][open]]/tune:static">
+            {overlaps.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="link"
+                className="h-auto min-h-9 w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
+                disabled={payment}
+                onClick={() => {
+                  onlyInput.current?.focus();
+                  onlyInput.current?.scrollIntoView({ block: 'center' });
+                }}
+              >
+                <TriangleAlert aria-hidden />
+                {m.feeds_tune_only_hidden()}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              disabled={writing || (duplicate && payment)}
+              onClick={() => {
+                if (!duplicate) return close();
+                setEdit({ ...edit, homeOnly: originalOnly.current });
+                setMode('edit');
+                setTitle(existing?.title ?? '');
+              }}
+            >
+              {m.action_cancel()}
+            </Button>
+            {!duplicate && (
+              <Button
+                variant="outline"
+                disabled={locked || pendingIntent || !valid}
+                onClick={() => apply(draft, order)}
+              >
+                {m.feeds_tune_once()}
+              </Button>
+            )}
+            {save && (
+              <Button disabled={disabled} onClick={() => void commit()}>
+                {duplicate ? m.feeds_new() : m.library_copy_save()}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      {(stale || error || !valid || (full && duplicate)) && (
+        <p className="text-sm text-destructive" role="alert">
+          {stale
+            ? m.sidebar_save_error()
+            : conflict
+              ? m.feeds_tune_only_conflict()
+              : !valid
+                ? m.feeds_tune_limits()
+                : full && duplicate
+                  ? m.feeds_limit()
+                  : error}
+        </p>
+      )}
+    </>
   );
 }
