@@ -5,6 +5,7 @@ import { nativeQueryValues } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';
 import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
 import { partitionOf } from '../route/route.ts';
+import { verifyRatingErasureDone } from '../rating/erasure-status.ts';
 import copy from './account-erasure-copy.sql';
 import lock from './account-erasure-custody-lock.sql';
 import read from './account-erasure-custody-read.sql';
@@ -67,6 +68,47 @@ export async function advanceSemanticErasureCustody(
   const { route, accountId, at, version } = current;
   const barrier = { accountId, accountRoute: route, version, at };
   const context = { deadline: Date.now() + 5_000 };
+  if (current.ratingRepairs) {
+    const partition = partitionOf(route);
+    const page = await runCommand(pool, { maintenance: true, partition, ...context }, async (tx) => {
+      // The Rating writer has fenced votes and released both the frame and
+      // its repair receipt. Never discard a foreign prepare or a live drain
+      // on the strength of the voter-home observation alone.
+      if (!(await verifyRatingErasureDone(tx, accountId)).done) return noEffect(false);
+      const removed = await tx.query(
+        `WITH selected AS MATERIALIZED (
+           SELECT o.partition_no,o.obligation_id
+           FROM semantic.identity_rating_repair_obligation o
+           JOIN semantic.erasure_progress p ON p.account_id=o.voter_id AND p.route/16=o.partition_no
+           JOIN semantic.erasure_fence f USING(route,account_id,at)
+           JOIN access.erasure a USING(route,account_id,at)
+           JOIN core.partition h ON (h.partition_no,h.node::text,h.epoch)=(o.partition_no,o.owner_node,o.owner_epoch)
+           WHERE (o.partition_no,o.voter_id)=($1::integer,$2::uuid)
+             AND (p.route,p.job_id,p.workflow_id)=($3::integer,$4::uuid,$5::text)
+             AND p.partition_no=4096 AND p.state='pending-shared-custody' AND NOT p.custody_complete
+             AND p.source_protocol=1 AND p.source_version=a.version
+             AND h.write_state='active' AND h.moved_to IS NULL
+           ORDER BY o.page_id LIMIT 1 FOR UPDATE OF o,p,f
+         )
+         DELETE FROM semantic.identity_rating_repair_obligation o USING selected s
+         WHERE (o.partition_no,o.obligation_id)=(s.partition_no,s.obligation_id)
+           AND o.state='bound' AND o.receipt_transaction_id IS NOT NULL AND o.prepare_homes='[]'::jsonb
+           AND NOT (o.later_vote OR o.later_change)
+           AND NOT EXISTS(SELECT FROM semantic.identity_rating_repair_handoff h
+             WHERE (h.partition_no,h.obligation_id)=(s.partition_no,s.obligation_id))
+           AND NOT EXISTS(SELECT FROM semantic.identity_rating_repair_prepare q
+             WHERE (q.partition_no,q.obligation_id)=(s.partition_no,s.obligation_id))`,
+        [partition, accountId, route, jobId, workflowId],
+      );
+      if (removed.rowCount !== 1) return noEffect(false);
+      await tx.query('UPDATE semantic.erasure_progress SET applied=true WHERE route=$1::integer AND job_id=$2::uuid', [
+        route,
+        jobId,
+      ]);
+      return { value: true, events: semanticErasureProgressEvents(jobId) };
+    });
+    return page.value ? advancing : waiting;
+  }
   const source = await advanceSubjectErasureSourceProof({ pool }, barrier, context);
   if (source.status !== 'complete') return source.status === 'progress' ? advancing : waiting;
   // The account checkpoint follows a separate source-home commit. Check the actual terminal home.

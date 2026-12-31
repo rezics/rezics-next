@@ -14,6 +14,8 @@ SELECT e.version, e.at::text, p.route, p.account_id::text AS "accountId", p.appl
               WHERE r.account_id=p.account_id AND r.access_origin) AS "accessOrigin",
        EXISTS(SELECT FROM semantic.erasure_shared_custody r
               WHERE r.account_id=p.account_id AND r.field_origin) AS "fieldOrigin",
+       EXISTS(SELECT FROM semantic.identity_rating_repair_obligation o
+              WHERE (o.partition_no,o.voter_id)=(p.route/16,p.account_id)) AS "ratingRepairs",
        c.partition_no AS "copyHome", c.role AS "copyRole", a.outcome
 FROM semantic.erasure_progress p
 JOIN access.erasure e USING (route, account_id, at)
