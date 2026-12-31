@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, useMemo, type ReactNode } from 'react';
@@ -224,7 +225,9 @@ test('the shelf recovers lost confirmation, refreshes a competing move and expos
   });
   await click(m.library_entry_reading_close());
   const selectionActions = () =>
-    Array.from(host.querySelectorAll('[data-slot="selection-bar"] button'), (button) => button.getAttribute('aria-label'));
+    Array.from(host.querySelectorAll('[data-slot="selection-bar"] button'), (button) =>
+      button.getAttribute('aria-label'),
+    );
   expect(selectionActions()).toContain(m.library_selection_clear());
   expect(host.textContent).toContain(m.library_consolidation_destination({ name: alternative.name }));
   expect(host.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(5);
@@ -235,7 +238,7 @@ test('the shelf recovers lost confirmation, refreshes a competing move and expos
   await act(async () => {
     (reopened[0] as unknown as HTMLInputElement).click();
   });
-  await click(m.library_more());
+  await act(async () => numberedPageButton(window.document as unknown as Document, 2).click());
   expect(window.document.body.textContent).toContain(m.library_labels_unavailable());
   await click(m.subject_view_retry());
   expect(catalogueCalls).toEqual([
