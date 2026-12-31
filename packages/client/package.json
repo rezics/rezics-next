@@ -12,6 +12,7 @@
     "./automation": "./src/automation.ts",
     "./device": "./src/device.ts",
     "./personal-agent": "./src/personal-agent.ts",
+    "./agent-starts": "./src/agent-starts.ts",
     "./reading-shelf": "./src/reading-shelf.ts",
     "./read-next": "./src/read-next.ts",
     "./book-transfer": "./src/book-transfer/index.ts",
