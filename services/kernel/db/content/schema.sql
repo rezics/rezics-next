@@ -5767,7 +5767,6 @@ CREATE TABLE content.conversation_activity_episode (
     repair_through_post_id uuid,
     repair_pending_since timestamp with time zone,
     repair_restarts bigint,
-    repair_missing_publication boolean DEFAULT false CONSTRAINT conversation_activity_episo_repair_missing_publication_not_null NOT NULL,
     repair_source_epoch integer,
     repair_source_position bigint,
     CONSTRAINT conversation_activity_episode_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
@@ -13329,7 +13328,7 @@ CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_ac
 -- Name: conversation_activity_public_latest_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode USING btree (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE ((included_generation IS NOT NULL) AND (contributed_at IS NOT NULL));
+CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode USING btree (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE (included_generation IS NOT NULL);
 
 
 --
