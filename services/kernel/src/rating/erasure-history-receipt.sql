@@ -8,4 +8,17 @@ WHERE r.partition_no=:partition_no::integer AND r.principal_kind='account'
   AND r.principal_id=:principal_id::uuid AND r.command_kind=:command_kind::text
   AND r.idempotency_key=:storage_key::text AND r.history_kind_id=:kind_id::integer
   AND r.history_roles=:owner_count::integer
+  AND (r.command_kind NOT IN ('rating.segment.page','rating.voter-realm.membership') OR (
+    r.history_roles=1
+    AND NOT EXISTS (
+      SELECT FROM editorial.write_basis w WHERE (w.partition_no,w.position)=(r.partition_no,r.position)
+    )
+    AND EXISTS (
+      SELECT FROM access.erasure e JOIN access.account a USING(route,account_id)
+      WHERE e.route=get_byte(uuid_send(r.principal_id),10)*256+get_byte(uuid_send(r.principal_id),11)
+        AND e.account_id=r.principal_id AND (e.route >> 4)=r.partition_no
+        AND e.version=1 AND a.state='deleted' AND a.authn_fenced
+      FOR SHARE OF e,a
+    )
+  ))
 LIMIT 1 FOR SHARE OF r,p;

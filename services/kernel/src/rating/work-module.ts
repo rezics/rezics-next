@@ -90,7 +90,7 @@ export function ratingWorkDeclarations() {
       },
       {
         name: 'rating.erasure',
-        start: ({ context, capabilities }) => startRatingErasure(context.pool, capabilities),
+        start: ({ context, capabilities, counter }) => startRatingErasure(context.pool, capabilities, counter),
       },
       {
         name: 'rating.classification-ballot-relay',

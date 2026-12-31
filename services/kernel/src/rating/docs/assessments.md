@@ -122,17 +122,16 @@ the original response only after current admission, even if a later command has 
 
 ## Cost: lifecycle cleanup
 
-- Touches: The Access lifecycle command locks one actor primary key, writes eligibility/generation/`cleanup_pending`,
-  then the shared event fence (partition, one cleanup outbox row, receipt). Each cleanup command re-locks that actor,
-  seeks the `(route, actor, generation)` obligation prefix (`LIMIT 51`), and either updates at most 50 exact ballots
-  plus a continuation event or, on an empty page, writes `cleanup_pending=false` and one terminal cleanup event. The
-  follow-up envelope is a no-effect command: actor lock, no-effect fence (partition share and receipt), no domain row
-  and no outbox append. Exact replay of lifecycle, empty cleanup or the follow-up is receipt lookup then commit.
-- Bound: One actor key per command, charged as the original actor under the current request deadline
-  (`deadlineFor` inherits an enclosing request, otherwise a fresh 2s envelope per source envelope). Empty, follow-up
-  and replay do not rescan unrelated ballots or write `cleanup_pending` again. The empty write uses the event fence;
-  the follow-up uses the no-effect fence; replay writes neither. Unrelated actors and ballot history do not expand
-  the selected actor's empty/replay path.
+- The actor tuple orders Access transitions by source epoch and position. Each accepted transition advances
+  eligibility and generation. A verified deletion locks the actual Access deletion and publishes only an empty
+  progress marker. Other transitions enqueue actor-scoped cleanup in the same transaction.
+- Cleanup claims a source epoch, position and event index on that actor before reading the indexed generation
+  prefix (limit 51). At most 50 updated ballots produce one actor-scoped event each, plus a continuation when
+  needed. A final empty page clears the pending bit and emits a terminal cleanup event. Its follow-up is a
+  no-effect command. The target contribution independently orders source revisions before changing counts.
+- The service creates no user response receipt. An exact retry observes the stored watermark, so an earlier
+  cleanup cannot consume a later page. Each command has one actor key and a bounded event fan-out under the
+  enclosing request deadline or a fresh two-second envelope deadline.
 - Growth check: `test/rating/classification-ballot.test.ts` pins empty emission, follow-up no-effect and repeated
   empty/replay on one actor with no ballots. Native 256/1024/4096 remain with the withdraw/cleanup growth obligation.
 

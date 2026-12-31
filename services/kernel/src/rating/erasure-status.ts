@@ -60,7 +60,7 @@ export async function acknowledgeRatingErasurePage(
       if (removed === null) return noEffect(null);
       return {
         value: null,
-        events: [{ type: 'com.rezics.rating.erasure-page.applied.v1', subject: voterId, data: { voterId, pageId } }],
+        events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }],
       };
     },
   );

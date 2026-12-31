@@ -1,3 +1,8 @@
+import {
+  declareVoterEvents,
+  RetiredRatingProjection,
+  voterProjectionAuthorization,
+} from './history-voter-projection.ts';
 import { coordinateRatingEffect } from './effect-source.ts';
 import { noEffect, runCommand, currentCommand, type CommandTransaction } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
@@ -17,7 +22,6 @@ import deleteRealm from './voter-realm-delete.sql';
 import promoteRealm from './voter-realm-promote.sql';
 import ensureVoterState from './voter-state-ensure.sql';
 import readVoterState from './voter-state-read.sql';
-import erased from './erasure-blocked.sql';
 import { advanceRatingSource, ratingSourcePosition } from './realm-rank-delivery.ts';
 
 export const VOTER_REALM_CAP = 100;
@@ -92,6 +96,7 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
         pool,
         {
           maintenance: true,
+          authorization: voterProjectionAuthorization(voterId),
           principal: { kind: 'account', id: voterId },
           partition: partitionOf(route),
           receipt: {
@@ -103,9 +108,6 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
           },
         },
         async (tx, { transactionId }) => {
-          const barrier = await erased.run(tx, { route, voter_id: voterId });
-          if (!barrier) throw new Error('Missing rating membership fence');
-          if (barrier.erased) return noEffect(null);
           if (
             !(await advanceRatingSource(
               tx,
@@ -114,8 +116,10 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
               [voterId, realmId],
               ratingSourcePosition(event, realmId),
             ))
-          )
-            return { value: null, events: [] };
+          ) {
+            await declareVoterEvents(tx, voterId, [], 'rating.voter-realm.membership');
+            return noEffect(null);
+          }
           const row = await readRealm.run(tx, parameters(address));
           const changedRealms = new Set<string>([realmId]);
           if (!row && role === 'member') {
@@ -153,16 +157,17 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
               });
             }
           }
-          return {
-            value: null,
-            events: [...changedRealms].map((changedRealmId) => ({
-              type: CHANGED,
-              subject: voterId,
-              data: { voterId, realmId: changedRealmId },
-            })),
-          };
+          const events = [...changedRealms].map((changedRealmId) => ({
+            type: CHANGED,
+            subject: voterId,
+            data: { voterId, realmId: changedRealmId },
+          }));
+          await declareVoterEvents(tx, voterId, events, 'rating.voter-realm.membership');
+          return { value: null, events };
         },
-      );
+      ).catch((error: unknown) => {
+        if (!(error instanceof RetiredRatingProjection)) throw error;
+      });
     },
   });
 }

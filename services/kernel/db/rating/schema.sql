@@ -624,8 +624,12 @@ CREATE TABLE rating.classification_ballot_actor (
     cleanup_pending boolean NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
+    cleanup_epoch integer DEFAULT 0 NOT NULL,
+    cleanup_position bigint DEFAULT 0 NOT NULL,
+    cleanup_event_seq integer DEFAULT 0 NOT NULL,
     CONSTRAINT classification_ballot_actor_check CHECK ((route = ((get_byte(uuid_send(actor_id), 10) * 256) + get_byte(uuid_send(actor_id), 11)))),
     CONSTRAINT classification_ballot_actor_check1 CHECK (((NOT eligible) OR (NOT tombstoned))),
+    CONSTRAINT classification_ballot_actor_cleanup_check CHECK (((cleanup_epoch >= 0) AND (cleanup_position >= 0) AND (cleanup_event_seq >= 0) AND (cleanup_event_seq <= 999))),
     CONSTRAINT classification_ballot_actor_generation_check CHECK ((generation > 0)),
     CONSTRAINT classification_ballot_actor_source_epoch_check CHECK ((source_epoch >= 0)),
     CONSTRAINT classification_ballot_actor_source_position_check CHECK ((source_position >= 0))
@@ -692,6 +696,29 @@ CREATE TABLE rating.collection_reset (
 
 
 --
+-- Name: erasure_dispatch; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.erasure_dispatch (
+    route integer NOT NULL,
+    voter_id uuid NOT NULL,
+    transition_id uuid NOT NULL,
+    dispatch_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    populations uuid[] NOT NULL,
+    phase text DEFAULT 'starting'::text NOT NULL,
+    population_index integer DEFAULT 0 NOT NULL,
+    delivery jsonb,
+    delivery_at timestamp with time zone,
+    due timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    turn bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT erasure_dispatch_delivery_check CHECK ((((delivery IS NULL) = (delivery_at IS NULL)) AND ((delivery IS NULL) OR ((phase = 'paging'::text) AND (octet_length((delivery)::text) <= 1048576))))),
+    CONSTRAINT erasure_dispatch_phase_check CHECK ((phase = ANY (ARRAY['starting'::text, 'paging'::text, 'finishing'::text]))),
+    CONSTRAINT erasure_dispatch_population_check CHECK (((cardinality(populations) >= 1) AND (cardinality(populations) <= 101) AND (population_index >= 0) AND (population_index < cardinality(populations)))),
+    CONSTRAINT erasure_dispatch_route_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11))))
+);
+
+
+--
 -- Name: erasure_page; Type: TABLE; Schema: rating; Owner: -
 --
 
@@ -708,6 +735,19 @@ CREATE TABLE rating.erasure_page (
     CONSTRAINT erasure_page_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11)))),
     CONSTRAINT erasure_page_role_partition_check CHECK (((role_partition >= 0) AND (role_partition <= 4096))),
     CONSTRAINT erasure_page_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: erasure_population; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.erasure_population (
+    route integer NOT NULL,
+    population_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
+    finished boolean DEFAULT false NOT NULL,
+    CONSTRAINT erasure_population_route_check CHECK ((route = ((get_byte(uuid_send(population_id), 10) * 256) + get_byte(uuid_send(population_id), 11))))
 );
 
 
@@ -1480,11 +1520,35 @@ ALTER TABLE ONLY rating.collection_reset
 
 
 --
+-- Name: erasure_dispatch erasure_dispatch_dispatch_id_key; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.erasure_dispatch
+    ADD CONSTRAINT erasure_dispatch_dispatch_id_key UNIQUE (dispatch_id);
+
+
+--
+-- Name: erasure_dispatch erasure_dispatch_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.erasure_dispatch
+    ADD CONSTRAINT erasure_dispatch_pkey PRIMARY KEY (route, voter_id);
+
+
+--
 -- Name: erasure_page erasure_page_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
 --
 
 ALTER TABLE ONLY rating.erasure_page
     ADD CONSTRAINT erasure_page_pkey PRIMARY KEY (route, voter_id, page_id);
+
+
+--
+-- Name: erasure_population erasure_population_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.erasure_population
+    ADD CONSTRAINT erasure_population_pkey PRIMARY KEY (route, population_id, dispatch_id);
 
 
 --
@@ -1799,6 +1863,13 @@ CREATE INDEX collection_change_after ON rating.collection_change USING btree (po
 --
 
 CREATE INDEX collection_reset_after ON rating.collection_reset USING btree (scope, population_id, stamp);
+
+
+--
+-- Name: erasure_dispatch_due_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX erasure_dispatch_due_idx ON rating.erasure_dispatch USING btree (due, route, voter_id);
 
 
 --

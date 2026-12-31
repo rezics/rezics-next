@@ -1,3 +1,12 @@
+import {
+  declareVoterEvents,
+  RetiredRatingProjection,
+  voterProjectionAuthorization,
+} from './history-voter-projection.ts';
+import { jsonParameter } from '../database/json.ts';
+import type { TerminalLease } from './erasure-dispatch.ts';
+import lockTerminal from './erasure-dispatch-lock.sql';
+import saveTerminal from './erasure-dispatch-save.sql';
 import { coordinateRatingEffect } from './effect-source.ts';
 import { nativeRatingWorkflows } from './adapters/workflows.ts';
 import {
@@ -306,6 +315,7 @@ export async function processRatingSegmentPage(
   input: RatingSegmentJob & { after: SegmentCursor | null; cleanupId?: string },
   ratingCounter?: RatingCounter,
   capabilities?: RatingCapabilities,
+  terminal?: TerminalLease,
 ): Promise<SegmentPageResult> {
   const { voterRoute } = validateJob(input);
   validateCursor(input.after);
@@ -315,7 +325,20 @@ export async function processRatingSegmentPage(
     isRatingRekeyJob(input)
       ? { voterId: input.voterId, direction: 'rekey', at: input.at, allowMissing, votes }
       : { voterId: input.voterId, direction: input.direction, votes };
-  const pageCommand = { maintenance: true as const, partition: partitionOf(voterRoute) };
+  if (
+    terminal &&
+    (ratingCounter ||
+      !isRatingEligibilityJob(input) ||
+      input.direction !== 'removing' ||
+      terminal.route !== voterRoute ||
+      terminal.voter_id !== input.voterId)
+  )
+    throw new TypeError('Invalid Rating terminal dispatch');
+  const pageCommand = {
+    maintenance: true as const,
+    partition: partitionOf(voterRoute),
+    ...(!terminal && { authorization: voterProjectionAuthorization(input.voterId) }),
+  };
   const options = ratingCounter
     ? {
         ...pageCommand,
@@ -343,6 +366,7 @@ export async function processRatingSegmentPage(
           events: [{ type: SEGMENT_PAGE, subject: input.voterId, data: empty }],
         };
 
+      if (row.purgeVotes !== Boolean(terminal)) throw new TypeError('Rating purge requires its original source');
       const cursor = cursorOf(row.cursorQuestionId, row.cursorTargetId);
       if (cursor !== null && input.after !== null && compare(cursor, input.after) < 0)
         throw new Error('Rating eligibility checkpoint is ahead of its voter cursor');
@@ -358,7 +382,10 @@ export async function processRatingSegmentPage(
         route: voterRoute,
         voterId: input.voterId,
         after: cursor,
-        limit: RATING_SEGMENT_PAGE_SIZE,
+        // A terminal turn bounds destination work too, even for 100 Realms.
+        limit: terminal
+          ? Math.max(1, Math.floor(RATING_SEGMENT_PAGE_SIZE / input.populations.length))
+          : RATING_SEGMENT_PAGE_SIZE,
         direction: input.direction,
         limitKey: null,
       });
@@ -437,8 +464,8 @@ export async function processRatingSegmentPage(
       }
 
       if (row.purgeVotes) {
-        // A full cleanup page leaves the vote cursor unchanged. Give the next step
-        // its own receipt key so replay cannot strand any of the three queues.
+        // A full cleanup page leaves the vote cursor unchanged. The dispatch
+        // turn still advances so the next worker can resume all three queues.
         const more = () => ({
           value: { cursor, cleanupId: command.transactionId, done: false, eventData: empty, nextJobs: [] },
           events: [{ type: SEGMENT_PAGE, subject: input.voterId, data: empty }],
@@ -621,10 +648,56 @@ export async function processRatingSegmentPage(
     };
   };
   const outcome = await (capabilities?.command ?? runCommand)(pool, options, async (tx, command) => {
-    // A crash before foreground delivery replays the exact page and its native source position.
+    if (terminal) {
+      const state = await lockTerminal.run(tx, terminal);
+      if (
+        !state ||
+        state.phase !== 'paging' ||
+        state.delivery !== null ||
+        state.transitionId !== input.transitionId ||
+        state.questionId !== (input.after?.questionId ?? null) ||
+        state.targetId !== (input.after?.targetId ?? null) ||
+        !isRatingEligibilityJob(input) ||
+        state.populations.length !== input.populations.length ||
+        state.populations.some((id, index) => id !== input.populations[index])
+      )
+        throw new Error('Rating terminal claim changed');
+    }
     const result = await producePage(tx, command);
-    return { ...result, value: { ...result.value, eventTime: authoritativeTimeValue(command.time) } };
+    const eventTime = authoritativeTimeValue(command.time);
+    if (terminal) {
+      // A deleted user has no credential, replay receipt or private outbox
+      // event. Keep the exact page at the source until every receiver commits.
+      const page = result.value.eventData;
+      if (
+        result.events.length !== 1 ||
+        result.events[0]?.type !== SEGMENT_PAGE ||
+        (page.votes.length !== 0) !== (page.erasurePageId === command.transactionId) ||
+        page.direction !== 'removing' ||
+        page.voterId !== terminal.voter_id ||
+        result.value.nextJobs.length
+      )
+        throw new Error('Unexpected Rating terminal page effects');
+      const saved = await saveTerminal.run(tx, {
+        ...terminal,
+        phase: result.value.done ? 'finishing' : 'paging',
+        population_index: 0,
+        delivery: jsonParameter(page.votes.length ? page : null),
+        delivery_at: page.votes.length ? eventTime : '',
+      });
+      if (!saved) throw new Error('Stale Rating terminal page');
+      return {
+        value: { ...result.value, eventTime },
+        events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }],
+      };
+    }
+    await declareVoterEvents(tx, input.voterId, result.events, ratingCounter ? 'rating.segment.page' : undefined);
+    return { ...result, value: { ...result.value, eventTime } };
+  }).catch((error: unknown) => {
+    if (!terminal && error instanceof RetiredRatingProjection) return null;
+    throw error;
   });
+  if (outcome === null) return { cursor: input.after, done: true, eventData: data([]), nextJobs: [] };
   if (!outcome) throw new Error('Voter partition is unavailable while paging rating votes');
   if (ratingCounter) {
     await applyRatingSegmentPageEvent(

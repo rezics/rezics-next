@@ -6,11 +6,14 @@ import {
   authoritativeTimeValue,
   DEFAULT_REQUEST_DEADLINE_MS,
   type CommandEvent,
+  type CommandTransaction,
 } from '../command/command.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
-import { createHash } from 'node:crypto';
-import canonicalize from 'canonicalize';
+import { bindCommandHistoryEvidence, declareEventHistory } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
+import claimCleanup from './classification-ballot-cleanup-claim.sql';
+import tombstone from './erasure-tombstone.sql';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { ACCESS_EVENTS } from '../access/events.ts';
@@ -96,20 +99,6 @@ function routeOfRequired(id: string): number {
   return route;
 }
 
-function receiptKey(event: CloudEvent, envelope: Envelope): string {
-  return createHash('sha256')
-    .update(canonicalize([event.source, event.id, envelope.epoch, envelope.position.toString()])!)
-    .digest('hex');
-}
-
-function receiptDigest(event: CloudEvent, envelope: Envelope): Buffer {
-  return createHash('sha256')
-    .update(
-      canonicalize([event.type, event.subject ?? null, event.data, envelope.epoch, envelope.position.toString()])!,
-    )
-    .digest();
-}
-
 function validateEnvelope(envelope: Envelope): void {
   if (
     !Number.isInteger(envelope.partition) ||
@@ -128,27 +117,27 @@ function validateEventAddress(event: CloudEvent, envelope: Envelope): void {
     throw new TypeError('Classification ballot event source does not match its envelope');
 }
 
-function commandFrame(
-  partition: number,
-  event: CloudEvent,
-  envelope: Envelope,
-  actorAccountId: string,
-  kind: string,
-  deadline: number,
-  clock?: () => Date,
-) {
-  return {
-    maintenance: true as const,
-    principal: { kind: 'account' as const, id: actorAccountId },
-    partition,
-    deadline,
-    ...(clock ? { clock } : {}),
-    receipt: {
-      kind,
-      key: receiptKey(event, envelope),
-      digest: receiptDigest(event, envelope),
-    },
-  };
+// Lifecycle, cleanup and projection are ordered native receivers. The
+// service has no human principal and does not issue a user response receipt.
+function commandFrame(partition: number, deadline: number, clock?: () => Date) {
+  return { maintenance: true as const, partition, deadline, clock };
+}
+
+async function declareBallotEvents(tx: CommandTransaction, accountId: string, events: readonly CommandEvent[]) {
+  const accounts = [{ accountRoute: routeOfRequired(accountId), accountId, roles: ACCOUNT_ROLE_BITS.actor }];
+  bindCommandHistoryEvidence(tx, accounts);
+  await declareEventHistory(
+    tx,
+    events.map((event) => {
+      if (
+        (event.type !== CLASSIFICATION_BALLOT_CLEANUP && event.type !== CLASSIFICATION_BALLOT_CHANGED) ||
+        (event.data as { actorId?: string }).actorId !== accountId
+      )
+        throw new TypeError('Unbound classification ballot projection');
+      return { artifactType: 'outbox-event/v1', accounts };
+    }),
+  );
+  return { value: null, events };
 }
 
 async function ensureActorState(tx: Parameters<typeof actorStateRead.run>[0], actorId: string): Promise<ActorState> {
@@ -178,49 +167,47 @@ async function applyLifecycle(
   const route = routeOfRequired(accountId);
   if (event.subject !== accountId || partitionOf(route) !== envelope.partition)
     throw new TypeError('Account lifecycle event has an invalid classification ballot home');
-  await (capabilities?.command ?? runCommand)(
-    pool,
-    commandFrame(
-      envelope.partition,
-      event,
-      envelope,
-      accountId,
-      'rating.classification-ballot.lifecycle',
-      deadline,
-      clock,
-    ),
-    async (tx) => {
-      const state = await actorStateLifecycle.run(tx, {
-        route,
-        actor_id: accountId,
-        eligible: type === REINSTATED,
-        tombstoned: type === TOMBSTONED,
-        cleanup_pending: type !== TOMBSTONED,
-        source_epoch: envelope.epoch,
-        source_position: envelope.position.toString(),
-      });
-      if (!state) return noEffect(null);
-      // A tombstone is permanent. The native erasure job removes every slot,
-      // including withdrawn ballots and orphaned target contributions. Do not
-      // send a private assessment through the ordinary suspension projector.
-      if (type === TOMBSTONED)
-        return { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
-      return {
-        value: null,
-        events: [
-          {
-            type: CLASSIFICATION_BALLOT_CLEANUP,
-            subject: accountId,
-            data: { actorId: accountId, generation: String(state.generation) },
-          },
-        ],
-      };
-    },
-  );
+  await (capabilities?.command ?? runCommand)(pool, commandFrame(envelope.partition, deadline, clock), async (tx) => {
+    if (type === TOMBSTONED) {
+      if (
+        !(await tombstone.run(tx, {
+          route,
+          account_id: accountId,
+          epoch: envelope.epoch,
+          position: envelope.position.toString(),
+          event_id: event.id,
+        }))
+      )
+        throw new TypeError('Missing original classification tombstone');
+    } else if (!(await ratingProjectionOpen(tx, accountId, 'actor'))) return noEffect(null);
+    const state = await actorStateLifecycle.run(tx, {
+      route,
+      actor_id: accountId,
+      eligible: type === REINSTATED,
+      tombstoned: type === TOMBSTONED,
+      cleanup_pending: type !== TOMBSTONED,
+      source_epoch: envelope.epoch,
+      source_position: envelope.position.toString(),
+    });
+    if (!state) return noEffect(null);
+    // A tombstone is permanent. The native erasure job removes every slot,
+    // including withdrawn ballots and orphaned target contributions. Do not
+    // send a private assessment through the ordinary suspension projector.
+    if (type === TOMBSTONED)
+      return { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
+    return declareBallotEvents(tx, accountId, [
+      {
+        type: CLASSIFICATION_BALLOT_CLEANUP,
+        subject: accountId,
+        data: { actorId: accountId, generation: String(state.generation) },
+      },
+    ]);
+  });
 }
 
 async function applyCleanup(
   pool: Pool,
+  eventSeq: number,
   event: CloudEvent,
   envelope: Envelope,
   deadline: number,
@@ -240,76 +227,74 @@ async function applyCleanup(
     BigInt(data.generation) > MAX_BIGINT
   )
     throw new TypeError('Classification ballot cleanup has an invalid actor home');
-  await (capabilities?.command ?? runCommand)(
-    pool,
-    commandFrame(
-      envelope.partition,
-      event,
-      envelope,
-      data.actorId,
-      'rating.classification-ballot.cleanup',
-      deadline,
-      clock,
-    ),
-    async (tx) => {
-      const state = await ensureActorState(tx, data.actorId);
-      if (state.generation !== data.generation || !state.cleanup_pending) return noEffect(null);
-      if (state.tombstoned) {
-        // A cleanup already queued at deletion must never republish a ballot.
-        await cleanupDone.run(tx, { route, actor_id: data.actorId, generation: data.generation });
-        return { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
-      }
-      const page = (await cleanupPage.run(tx, {
-        route,
-        actor_id: data.actorId,
-        generation: data.generation,
-      })) as Array<{
-        subjectId: string;
-        associationId: string;
-        bindingHash: Uint8Array;
-        assessment: Assessment;
-        falsePositive: boolean;
-      }>;
-      const selected = page.slice(0, PAGE_SIZE);
-      const changed = selected.length
-        ? await cleanupUpdate.run(tx, {
-            route,
-            actor_id: data.actorId,
-            generation: data.generation,
-            eligible: state.eligible,
-            subject_ids: selected.map(({ subjectId }) => subjectId),
-            association_ids: selected.map(({ associationId }) => associationId),
-          })
-        : [];
-      const events: CommandEvent[] = changed.map((row) => ({
-        type: CLASSIFICATION_BALLOT_CHANGED,
-        subject: String(row.subjectId),
-        data: {
-          actorId: data.actorId,
-          subjectId: String(row.subjectId),
-          associationId: String(row.associationId),
-          bindingHash: Buffer.from(row.bindingHash as Uint8Array).toString('hex'),
-          assessment: row.assessment as Assessment,
-          falsePositive: Boolean(row.falsePositive),
-          revision: String(row.revision),
-          eligibilityGeneration: data.generation,
+  await (capabilities?.command ?? runCommand)(pool, commandFrame(envelope.partition, deadline, clock), async (tx) => {
+    if (!(await ratingProjectionOpen(tx, data.actorId, 'actor'))) return noEffect(null);
+    const state = await ensureActorState(tx, data.actorId);
+    if (state.generation !== data.generation || !state.cleanup_pending) return noEffect(null);
+    if (state.tombstoned) {
+      // A cleanup already queued at deletion must never republish a ballot.
+      await cleanupDone.run(tx, { route, actor_id: data.actorId, generation: data.generation });
+      return { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
+    }
+    const claim = await claimCleanup.run(tx, {
+      route,
+      actor_id: data.actorId,
+      generation: data.generation,
+      epoch: envelope.epoch,
+      position: envelope.position.toString(),
+      event_seq: eventSeq,
+    });
+    if (!claim) return noEffect(null);
+    const page = (await cleanupPage.run(tx, {
+      route,
+      actor_id: data.actorId,
+      generation: data.generation,
+    })) as Array<{
+      subjectId: string;
+      associationId: string;
+      bindingHash: Uint8Array;
+      assessment: Assessment;
+      falsePositive: boolean;
+    }>;
+    const selected = page.slice(0, PAGE_SIZE);
+    const changed = selected.length
+      ? await cleanupUpdate.run(tx, {
+          route,
+          actor_id: data.actorId,
+          generation: data.generation,
           eligible: state.eligible,
-        },
-      }));
-      const cleanup: CommandEvent = {
-        type: CLASSIFICATION_BALLOT_CLEANUP,
-        subject: data.actorId,
-        data: { actorId: data.actorId, generation: data.generation },
-      };
-      if (page.length > PAGE_SIZE) events.push(cleanup);
-      else {
-        // cleanupDone writes cleanup_pending; an empty page is still a domain write.
-        await cleanupDone.run(tx, { route, actor_id: data.actorId, generation: data.generation });
-        if (events.length === 0) events.push(cleanup);
-      }
-      return { value: null, events };
-    },
-  );
+          subject_ids: selected.map(({ subjectId }) => subjectId),
+          association_ids: selected.map(({ associationId }) => associationId),
+        })
+      : [];
+    const events: CommandEvent[] = changed.map((row) => ({
+      type: CLASSIFICATION_BALLOT_CHANGED,
+      subject: String(row.subjectId),
+      data: {
+        actorId: data.actorId,
+        subjectId: String(row.subjectId),
+        associationId: String(row.associationId),
+        bindingHash: Buffer.from(row.bindingHash as Uint8Array).toString('hex'),
+        assessment: row.assessment as Assessment,
+        falsePositive: Boolean(row.falsePositive),
+        revision: String(row.revision),
+        eligibilityGeneration: data.generation,
+        eligible: state.eligible,
+      },
+    }));
+    const cleanup: CommandEvent = {
+      type: CLASSIFICATION_BALLOT_CLEANUP,
+      subject: data.actorId,
+      data: { actorId: data.actorId, generation: data.generation },
+    };
+    if (page.length > PAGE_SIZE) events.push(cleanup);
+    else {
+      // cleanupDone writes cleanup_pending; an empty page is still a domain write.
+      await cleanupDone.run(tx, { route, actor_id: data.actorId, generation: data.generation });
+      if (events.length === 0) events.push(cleanup);
+    }
+    return declareBallotEvents(tx, data.actorId, events);
+  });
 }
 
 async function applyChanged(
@@ -350,16 +335,8 @@ async function applyChanged(
   const next = { assessment: data.assessment, falsePositive: data.falsePositive, eligible: data.eligible };
   await (capabilities?.command ?? runCommand)(
     pool,
-    commandFrame(
-      partitionOf(subjectRoute),
-      event,
-      envelope,
-      data.actorId,
-      'rating.classification-ballot.project',
-      deadline,
-      clock,
-    ),
-    async (tx, context) => {
+    commandFrame(partitionOf(subjectRoute), deadline, clock),
+    async (tx) => {
       if (!(await ratingProjectionOpen(tx, data.actorId, 'actor'))) return noEffect(null);
       const address = {
         route: subjectRoute,
@@ -436,7 +413,6 @@ async function applyChanged(
         events: [
           {
             type: CLASSIFICATION_AGGREGATE_CHANGED,
-            subject: data.subjectId,
             data: {
               subjectId: data.subjectId,
               associationId: data.associationId,
@@ -459,13 +435,13 @@ async function applyEnvelope(
   validateEnvelope(envelope);
   const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   await withRequestDeadline(deadline, async () => {
-    for (const event of envelope.events) {
+    for (const [eventSeq, event] of envelope.events.entries()) {
       validateEventAddress(event, envelope);
       if (ACTOR_LIFECYCLE.has(event.type)) await applyLifecycle(pool, event, envelope, deadline, clock, capabilities);
       else if (event.type === CLASSIFICATION_BALLOT_CHANGED)
         await applyChanged(pool, event, envelope, deadline, clock, capabilities);
       else if (event.type === CLASSIFICATION_BALLOT_CLEANUP)
-        await applyCleanup(pool, event, envelope, deadline, clock, capabilities);
+        await applyCleanup(pool, eventSeq, event, envelope, deadline, clock, capabilities);
     }
   });
 }

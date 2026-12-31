@@ -9,11 +9,11 @@ import { createClassificationBallotRelay } from '../../src/rating/classification
 import { CLASSIFICATION_BALLOT_CHANGED } from '../../src/rating/events.ts';
 import { advanceRatingErasure } from '../../src/rating/erasure-worker.ts';
 import { readRatingErasureDone } from '../../src/rating/erasure-status.ts';
-import acknowledgePage from '../../src/rating/erasure-status-ack.sql';
+import acknowledgePage from '../../src/rating/erasure-dispatch-ack.sql';
 import deletePopulationVote from '../../src/rating/population-vote-delete.sql';
 import { applyRatingChanges, applyRatingSegmentPageEvent } from '../../src/rating/aggregate-effect.ts';
 import { createVoterEligibilityEffect, readRatingEligibilityJob } from '../../src/rating/eligibility.ts';
-import { processRatingSegmentPage, type SegmentCursor } from '../../src/rating/segment-job.ts';
+import { advanceRatingTerminalDispatch } from '../../src/rating/erasure-dispatch.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { newId, PARTITIONS, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -224,19 +224,19 @@ test('rating erasure status is done only after every vote, population vote and v
   await deletePersona({ version: 1, pool: db.pool, auth }, voter);
   expect((await status()).done).toBe(false);
   const tombstone = await db.admin.query(
-    `SELECT id::text, recorded_at::text AS time, data FROM core.outbox
+    `SELECT id::text, recorded_at::text AS time, data, partition_no,epoch,position::text AS position FROM core.outbox
      WHERE subject=$1 AND type='com.rezics.access.account-tombstoned.v1' ORDER BY position DESC LIMIT 1`,
     [voter.accountId],
   );
   const event = (data: unknown, type: string): CloudEvent => ({
     specversion: '1.0',
     id: crypto.randomUUID(),
-    source: 'urn:rezics:kernel',
+    source: 'urn:rezics:log:' + tombstone.rows[0].partition_no + '.' + tombstone.rows[0].epoch,
     subject: voter.accountId,
     time: at,
     type,
     datacontenttype: 'application/json',
-    sequence: '1',
+    sequence: tombstone.rows[0].position,
     data,
   });
   await createVoterEligibilityEffect(db.pool).run({
@@ -244,37 +244,85 @@ test('rating erasure status is done only after every vote, population vote and v
     id: tombstone.rows[0].id,
     time: tombstone.rows[0].time,
   });
-  const job = await readRatingEligibilityJob(db.pool, { voterId: voter.accountId });
-  expect(job).not.toBeNull();
-  let after: SegmentCursor | null = null;
-  let cleanupId: string | undefined;
+  // A stale eligibility notification cannot enqueue a second ordinary job.
+  expect(await readRatingEligibilityJob(db.pool, { voterId: voter.accountId })).toBeNull();
+  const tick = () => advanceRatingTerminalDispatch(db.pool, async (_client, id) => countingKey(id));
   const pages: CloudEvent[] = [];
-  for (;;) {
+  let realmDeletes = 0;
+  let failedDelivery = false;
+  let failedAck = false;
+  let sharedVotes = 0;
+  for (let turn = 0; turn < 64; turn++) {
+    const delivery = (
+      await db.admin.query(
+        `SELECT delivery,phase,delivery_at::text AS at
+       FROM rating.erasure_dispatch WHERE route=$1 AND voter_id=$2`,
+        [route, voter.accountId],
+      )
+    ).rows[0];
+    if (!delivery) break;
+    expect((await status()).done).toBe(false);
+    const body = delivery.delivery;
+    const fail = body && (!failedDelivery || !failedAck);
     const trace = observeSql(db.pool);
-    let result;
     try {
-      result = await processRatingSegmentPage(db.pool, { ...job!, after, ...(cleanupId && { cleanupId }) });
+      if (fail) {
+        const statement = failedDelivery ? acknowledgePage.sql : deletePopulationVote.sql;
+        const error = failedDelivery ? 'Erasure acknowledgement interrupted' : 'Population removal interrupted';
+        trace.armFault({
+          match: { statement, occurrence: failedDelivery ? 1 : 2 },
+          boundary: 'before',
+          error: new Error(error),
+        });
+        await expect(tick()).rejects.toThrow(error);
+      } else expect(await tick()).toBe(true);
     } finally {
       await trace.close();
     }
-    const realmDeletes = trace.records.filter((record) => record.statement.includes('DELETE FROM rating.voter_realm'));
-    for (const deletion of realmDeletes) expect(deletion.statement).toContain('LIMIT 100');
-    pages.push(event(result.eventData, 'com.rezics.rating.segment.page.v1'));
-    expect((await status()).done).toBe(false);
-    if (pages.length === 1) {
-      // A source commit can outlive the durable worker's checkpoint. Its event
-      // and witness remain the delivery authority when that page is redriven.
-      const replay = await processRatingSegmentPage(db.pool, { ...job!, after });
-      expect(replay.cursor).toEqual(result.cursor);
-      expect(replay.eventData.votes).toEqual([]);
-      expect(replay.done).toBe(false);
+    for (const row of trace.records.filter((r) => r.statement.includes('DELETE FROM rating.voter_realm'))) {
+      expect(row.statement).toContain('LIMIT 100');
+      realmDeletes++;
     }
-    for (const vote of result.eventData.votes) expect(vote.questionId).toBe(STANDARD_QUESTION_ID);
-    if (result.done) break;
-    if (cleanupId) expect(result.cleanupId).not.toBe(cleanupId);
-    cleanupId = result.cleanupId;
-    after = result.cursor;
+    if (!body) continue;
+    if (fail) {
+      // Simulate lease expiry after a lost acknowledgement. The exact page
+      // stays at the deleted voter's home until the replacement turn commits.
+      const retried = await db.admin.query(
+        `UPDATE rating.erasure_dispatch d SET due=statement_timestamp()
+           WHERE d.route=$1 AND d.voter_id=$2 AND EXISTS (
+             SELECT FROM rating.erasure_page p WHERE p.route=d.route AND p.voter_id=d.voter_id
+               AND p.page_id=$3 AND NOT p.terminal
+           ) RETURNING delivery`,
+        [route, voter.accountId, body.erasurePageId],
+      );
+      expect(retried.rows).toEqual([{ delivery: body }]);
+      if (failedDelivery) failedAck = true;
+      else failedDelivery = true;
+      continue;
+    }
+    for (const vote of body.votes) expect(vote.questionId).toBe(STANDARD_QUESTION_ID);
+    sharedVotes += body.votes.length;
+    pages.push({ ...event(body, 'com.rezics.rating.segment.page.v1'), time: delivery.at });
   }
+  expect(failedDelivery && failedAck).toBe(true);
+  expect(sharedVotes).toBe(targets.length);
+  expect(realmDeletes).toBeGreaterThanOrEqual(3);
+  expect(
+    (
+      await db.admin.query('SELECT 1 FROM rating.erasure_dispatch WHERE route=$1 AND voter_id=$2', [
+        route,
+        voter.accountId,
+      ])
+    ).rows,
+  ).toEqual([]);
+  expect(
+    (
+      await db.admin.query(
+        `SELECT FROM rating.population_pending WHERE population_id=ANY($1::uuid[]) AND pending_jobs>0`,
+        [populations],
+      )
+    ).rows,
+  ).toEqual([]);
   expect(
     (await db.admin.query('SELECT 1 FROM rating.vote WHERE route=$1 AND voter_id=$2', [route, voter.accountId])).rows,
   ).toHaveLength(0);
@@ -289,60 +337,10 @@ test('rating erasure status is done only after every vote, population vote and v
     'SELECT page_id::text FROM rating.erasure_page WHERE route=$1 AND voter_id=$2 AND NOT terminal',
     [route, voter.accountId],
   );
-  expect(witnesses.rows.map((row) => row.page_id).sort()).toEqual(
-    pages
-      .flatMap((page) => {
-        const { erasurePageId } = page.data as { erasurePageId?: string };
-        return erasurePageId ? [erasurePageId] : [];
-      })
-      .sort(),
-  );
-  // Apply out of order, including the final empty page, so completion cannot rely on queue order.
-  for (const page of pages.toReversed()) {
-    if (page === pages[1]) {
-      const trace = observeSql(db.pool);
-      trace.armFault({
-        match: { statement: deletePopulationVote.sql, occurrence: 2 },
-        boundary: 'before',
-        error: new Error('Population removal interrupted'),
-      });
-      try {
-        await expect(
-          applyRatingSegmentPageEvent(db.pool, async (_client, id) => countingKey(id), page),
-        ).rejects.toThrow('Population removal interrupted');
-      } finally {
-        await trace.close();
-      }
-      expect((await status()).done).toBe(false);
-      const { erasurePageId } = page.data as { erasurePageId: string };
-      expect(
-        (
-          await db.admin.query(
-            'SELECT 1 FROM rating.erasure_page WHERE route=$1 AND voter_id=$2 AND page_id=$3 AND NOT terminal',
-            [route, voter.accountId, erasurePageId],
-          )
-        ).rows,
-      ).toHaveLength(1);
-    }
-    if (page === pages[0]) {
-      const trace = observeSql(db.pool);
-      trace.armFault({
-        match: { statement: acknowledgePage.sql },
-        boundary: 'before',
-        error: new Error('Erasure acknowledgement interrupted'),
-      });
-      try {
-        await expect(
-          applyRatingSegmentPageEvent(db.pool, async (_client, id) => countingKey(id), page),
-        ).rejects.toThrow('Erasure acknowledgement interrupted');
-      } finally {
-        await trace.close();
-      }
-      expect((await status()).done).toBe(false);
-    }
+  expect(witnesses.rows).toEqual([]);
+  // Out-of-order historical retries still target their exact revision.
+  for (const page of pages.toReversed())
     await applyRatingSegmentPageEvent(db.pool, async (_client, id) => countingKey(id), page);
-    if (page !== pages[0]) expect((await status()).done).toBe(false);
-  }
   expect(
     (await db.admin.query('SELECT 1 FROM rating.population_vote WHERE voter_id=$1', [voter.accountId])).rows,
   ).toHaveLength(0);
@@ -422,7 +420,6 @@ test('rating erasure status is done only after every vote, population vote and v
     ).rows,
   ).toEqual([{ count: '4' }]);
 
-  expect(pages.filter((page) => (page.data as { votes: unknown[] }).votes.length === 0)).toHaveLength(3);
   await applyRatingSegmentPageEvent(db.pool, async (_client, id) => countingKey(id), pages[0]!);
   await applyRatingSegmentPageEvent(
     db.pool,
@@ -446,34 +443,55 @@ test('a tombstoned account without votes still needs its persisted terminal purg
   await deletePersona({ version: 1, pool: db.pool, auth }, voter);
   expect(await readRatingErasureDone({ pool: db.pool }, voter.accountId)).toEqual({ done: false, hadVotes: false });
   const tombstone = await db.admin.query(
-    `SELECT id::text, recorded_at::text AS time, data FROM core.outbox
+    `SELECT id::text, recorded_at::text AS time, data, partition_no,epoch,position::text AS position FROM core.outbox
      WHERE subject=$1 AND type='com.rezics.access.account-tombstoned.v1' ORDER BY position DESC LIMIT 1`,
     [voter.accountId],
   );
   const event: CloudEvent = {
     specversion: '1.0',
     id: tombstone.rows[0].id,
-    source: 'urn:rezics:kernel',
+    source: 'urn:rezics:log:' + tombstone.rows[0].partition_no + '.' + tombstone.rows[0].epoch,
     subject: voter.accountId,
     time: tombstone.rows[0].time,
     type: 'com.rezics.access.account-tombstoned.v1',
     datacontenttype: 'application/json',
-    sequence: '1',
+    sequence: tombstone.rows[0].position,
     data: tombstone.rows[0].data,
   };
   const effect = createVoterEligibilityEffect(db.pool);
   await effect.run(event);
   expect((await readRatingErasureDone({ pool: db.pool }, voter.accountId)).done).toBe(false);
-  const job = await readRatingEligibilityJob(db.pool, { voterId: voter.accountId });
-  expect(job).not.toBeNull();
-  const terminal = await processRatingSegmentPage(db.pool, { ...job!, after: null });
-  expect(terminal.done).toBe(true);
-  expect(terminal.eventData.votes).toEqual([]);
+  expect(await readRatingEligibilityJob(db.pool, { voterId: voter.accountId })).toBeNull();
+  const tick = () =>
+    advanceRatingTerminalDispatch(db.pool, async () => {
+      throw new Error('Empty voter has no controller work');
+    });
+  expect(await tick()).toBe(true);
+  await effect.run(event);
+  expect(await tick()).toBe(true);
+  expect((await readRatingErasureDone({ pool: db.pool }, voter.accountId)).done).toBe(false);
+  expect(await tick()).toBe(true);
+  expect(await tick()).toBe(false);
   await finishTargets(voter.accountId);
   expect(await readRatingErasureDone({ pool: db.pool }, voter.accountId)).toEqual({ done: true, hadVotes: false });
   await effect.run(event);
-  await processRatingSegmentPage(db.pool, { ...job!, after: null });
+  expect(await tick()).toBe(false);
   expect(await readRatingErasureDone({ pool: db.pool }, voter.accountId)).toEqual({ done: true, hadVotes: false });
+  expect(
+    (
+      await db.admin.query(
+        `SELECT command_kind FROM core.receipt WHERE principal_id=$1 AND command_kind LIKE 'rating.%'`,
+        [voter.accountId],
+      )
+    ).rows,
+  ).toEqual([]);
+  expect(
+    (
+      await db.admin.query(`SELECT type FROM core.outbox WHERE subject=$1 AND type LIKE 'com.rezics.rating.%'`, [
+        voter.accountId,
+      ])
+    ).rows,
+  ).toEqual([]);
 });
 
 test('absence and an obsolete terminal witness cannot complete a different persisted transition', async () => {

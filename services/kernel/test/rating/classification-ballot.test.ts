@@ -605,31 +605,35 @@ test('lifecycle cleanup of an actor with no ballots still emits a command event'
     [route, actorId],
   );
   expect(actor.rows).toEqual([{ cleanup_pending: false, generation: '1' }]);
-  const cleanups = await database.admin.query<{ generation: string }>(
-    `SELECT data->>'generation' AS generation FROM core.outbox
+  const cleanups = await database.admin.query<{
+    generation: string;
+    position: string;
+    event_seq: number;
+    epoch: number;
+    history_roles: number;
+  }>(
+    `SELECT data->>'generation' AS generation,position::text, event_seq, epoch, history_roles FROM core.outbox
      WHERE partition_no = $1 AND type = $2 AND subject = $3
      ORDER BY position, event_seq`,
     [partition, CLASSIFICATION_BALLOT_CLEANUP, actorId],
   );
-  expect(cleanups.rows).toEqual([{ generation: '1' }, { generation: '1' }]);
-  const receipts = await database.admin.query<{ command_kind: string; n: number }>(
-    `SELECT command_kind, count(*)::int AS n FROM core.receipt
-     WHERE partition_no = $1 AND principal_id = $2::uuid
-       AND command_kind IN (
-         'rating.classification-ballot.lifecycle',
-         'rating.classification-ballot.cleanup'
-       )
-     GROUP BY command_kind ORDER BY command_kind`,
-    [partition, actorId],
+  expect(cleanups.rows.map(({ generation, history_roles }) => ({ generation, history_roles }))).toEqual([
+    { generation: '1', history_roles: 1 },
+    { generation: '1', history_roles: 1 },
+  ]);
+  const first = cleanups.rows[0]!;
+  const checkpoint = await database.admin.query(
+    `SELECT cleanup_epoch,cleanup_position::text,cleanup_event_seq
+     FROM rating.classification_ballot_actor WHERE route=$1 AND actor_id=$2`,
+    [route, actorId],
   );
-  expect(receipts.rows).toEqual([
-    { command_kind: 'rating.classification-ballot.cleanup', n: 2 },
-    { command_kind: 'rating.classification-ballot.lifecycle', n: 1 },
+  expect(checkpoint.rows).toEqual([
+    { cleanup_epoch: first.epoch, cleanup_position: first.position, cleanup_event_seq: first.event_seq },
   ]);
   await driveWorker([partition]);
   expect(await cleanupObservation(partition, actorId, route)).toEqual({
     events: 2,
-    receipts: 3,
+    receipts: 0,
     pending: false,
   });
   const originRow = origin.rows[0];
@@ -641,7 +645,7 @@ test('lifecycle cleanup of an actor with no ballots still emits a command event'
   await driveWorker([partition]);
   expect(await cleanupObservation(partition, actorId, route)).toEqual({
     events: 2,
-    receipts: 3,
+    receipts: 0,
     pending: false,
   });
 });

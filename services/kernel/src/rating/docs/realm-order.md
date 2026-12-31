@@ -165,10 +165,10 @@ including allow-missing re-key delivery, cannot recreate a physically erased con
 earlier. An erasure delivered before its vote still commits the fence. Identity removals already retain explicit
 null contribution rows with ordered revisions, so late original-position events cannot restore an alias score.
 
-Erasure uses its existing page witness and aggregate effect as the retry authority. After components and native
-population-total deliveries commit, the effect drains only that page's exact standard-question figure keys and
-checks that their pending marks have cleared before acknowledging the native page. Interrupted publication or
-acknowledgment retains the witness; replay recovers it even if component work is already applied. The existing
+Erasure retains its original page at the voter home. After component and population-total deliveries commit,
+the dispatcher drains that page's exact standard-question figure keys and checks that their pending marks
+have cleared before acknowledging the native page. Interrupted publication or acknowledgment retains
+the page for replay even if component work has already been applied. The existing
 terminal status therefore includes figure/rank convergence for newly applied erasure pages. This does not retrofit
 already acknowledged erasures or recover deliveries removed before installation of the revision fence.
 

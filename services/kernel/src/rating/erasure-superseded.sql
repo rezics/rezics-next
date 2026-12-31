@@ -10,6 +10,7 @@ WHERE v.route=:route::integer AND v.voter_id=:voter_id::uuid
   AND e.version=1 AND a.authn_fenced AND a.state='deleted'
   AND v.state='ineligible' AND p.page_id=v.transition_id AND p.terminal
   AND p.role_generation IS NOT NULL
+  AND NOT EXISTS(SELECT FROM rating.erasure_dispatch d WHERE d.route=v.route AND d.voter_id=v.voter_id)
   AND NOT EXISTS(SELECT FROM rating.erasure_page b
     WHERE b.route=v.route AND b.voter_id=v.voter_id AND NOT b.terminal)
 LIMIT 1;
