@@ -2,7 +2,9 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { HostedAction, HostedOffers } from '../ai/hosted';
+import { usePaymentPending } from '../ai/hosted-review';
 import { ModelExchange } from '../ai/model-exchange';
 import { m } from '../paraglide/messages.js';
 import {
@@ -21,35 +23,51 @@ export type ModelAssistProps = {
   onApply: (suggestion: ModelSuggestion) => void;
 };
 
+type Exchange = { input: ReturnType<typeof modelInput>; key: string };
+
 function PromptControls({
   input,
   onApply,
+  retired,
 }: {
-  input: ReturnType<typeof modelInput>;
+  input: Exchange['input'];
   onApply: ModelAssistProps['onApply'];
+  retired: boolean;
 }) {
   const [ticket] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]!.toString(16).padStart(8, '0'));
   const [hosted, setHosted] = useState<ModelSuggestion>();
   const { request, items } = input;
+  const task = { purpose: 'feed_tuning' as const, request, items, ticket };
+  const pending = usePaymentPending();
+  // An on-device request can finish after payment starts. The hosted reply can outlive its batch.
+  const live = useRef({ pending, retired });
+  useLayoutEffect(() => {
+    live.current = { pending, retired };
+  }, [pending, retired]);
   function accept(answer: string) {
+    if (live.current.pending || live.current.retired) return false;
     const suggestion = readSuggestion(answer, ticket, input);
     if (!suggestion) return false;
     onApply(suggestion);
     return true;
   }
   return (
-    <>
-      <ModelExchange
-        task={{ purpose: 'feed_tuning', request, items, ticket }}
-        constraint={responseConstraint}
-        accept={accept}
-        acceptHosted={(answer) => {
+    <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+      <fieldset className="min-w-0" disabled={pending} hidden={retired}>
+        <HostedOffers value={false}>
+          <ModelExchange task={task} constraint={responseConstraint} accept={accept} />
+        </HostedOffers>
+      </fieldset>
+      <HostedAction
+        task={task}
+        accept={(answer) => {
+          if (live.current.retired) return false;
           const suggestion = readSuggestion(answer, ticket, input);
           if (suggestion) setHosted(suggestion);
           return !!suggestion;
         }}
       />
-      {hosted && (
+      {hosted && !retired && !pending && (
         <Button
           type="button"
           className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal wrap-anywhere"
@@ -58,19 +76,31 @@ function PromptControls({
           {m.ai_exchange_paid_preview()}
         </Button>
       )}
-    </>
+    </div>
   );
 }
 
-export function ModelAssist({ intent, items, onApply, draftKey }: ModelAssistProps) {
+export function ModelAssist({ intent, items, onApply, draftKey = '' }: ModelAssistProps) {
   const [open, setOpen] = useState(false);
   const [rank, setRank] = useState(true);
+  const pending = usePaymentPending();
+  const [review, setReview] = useState<(Exchange & { replacedBy?: string }) | null>(null);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const id = useId();
   const input = open && intent.trim() ? modelInput(intent, rank ? items : []) : null;
+  const key = JSON.stringify([input, rank]) + draftKey;
+  const retired = !!review && (review.replacedBy !== undefined || review.key !== key);
+  // Preserve the exact task and its payment controls through background refreshes.
+  // If the batch changed, keep the receipt but never use that answer, even if the batch comes back.
+  useLayoutEffect(() => {
+    if (pending && !review && input) setReview({ input, key });
+    else if (pending && review && retired && review.replacedBy !== key) setReview({ ...review, replacedBy: key });
+    else if (!pending && review && review.replacedBy !== key) setReview(null);
+  }, [input, key, pending, retired, review]);
+  const exchange = review ?? (input && { input, key });
 
   function apply(suggestion: ModelSuggestion) {
-    if (!disclosure.current?.open) return;
+    if (pending || retired || !disclosure.current?.open) return;
     disclosure.current.open = false;
     disclosure.current.querySelector('summary')?.focus();
     onApply(suggestion);
@@ -84,22 +114,24 @@ export function ModelAssist({ intent, items, onApply, draftKey }: ModelAssistPro
       onToggle={(event) => {
         const section = event.currentTarget;
         if (event.target !== section) return;
+        if (pending) return;
         setOpen(section.open);
+        if (!section.open) setReview(null);
         if (section.open && intent.trim()) section.querySelector('summary')?.scrollIntoView({ block: 'start' });
       }}
     >
-      {open && !input && <p className="text-muted-foreground">{m.feeds_ai_describe()}</p>}
-      {input && (
+      {open && !exchange && <p className="text-muted-foreground">{m.feeds_ai_describe()}</p>}
+      {exchange && (
         <>
-          {items.length > 0 && (
+          {!retired && items.length > 0 && (
             <Field orientation="horizontal" className="mb-3 gap-2">
-              <Checkbox id={id} checked={rank} onCheckedChange={setRank} />
+              <Checkbox id={id} checked={rank} disabled={pending} onCheckedChange={setRank} />
               <FieldLabel htmlFor={id} className="min-h-9 cursor-pointer leading-snug">
                 {m.feeds_ai_include({ count: Math.min(modelItemLimit, items.length) })}
               </FieldLabel>
             </Field>
           )}
-          <PromptControls key={JSON.stringify([input, draftKey])} input={input} onApply={apply} />
+          <PromptControls key={exchange.key} input={exchange.input} retired={retired} onApply={apply} />
         </>
       )}
     </NativeDisclosure>
