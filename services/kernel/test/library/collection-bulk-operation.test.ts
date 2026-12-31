@@ -10,6 +10,7 @@ import { executeCollectionAddTarget, executeStatusTarget } from '../../src/libra
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { workStepDeadline } from '../../src/library/command-support.ts';
+import { LibraryNotFoundError } from '../../src/library/collection-command-work.ts';
 import { createCollectionCommands } from '../../src/library/collections.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryTypes, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
@@ -148,9 +149,14 @@ test('loss of current consent between the effect and Subject restorations stops 
 
 test('cancellation and expiry close pending targets without changing entries; query capture stays unavailable', async () => {
   const a = await entry();
-  const cancelled = await preview([a.subjectId]);
-  await bulk.confirm(f.owner.actor, cancelled.value.operation.id, key());
-  await bulk.cancel(f.owner.actor, cancelled.value.operation.id, key());
+  const previewKey = key(), confirmKey = key(), cancelKey = key();
+  const cancelled = await preview([a.subjectId], previewKey);
+  const cancelledId = cancelled.value.operation.id;
+  await bulk.confirm(f.owner.actor, cancelledId, confirmKey);
+  await bulk.cancel(f.owner.actor, cancelledId, cancelKey);
+  expect((await preview([a.subjectId], previewKey)).replayed).toBe(true);
+  expect((await bulk.confirm(f.owner.actor, cancelledId, confirmKey)).replayed).toBe(true);
+  expect((await bulk.cancel(f.owner.actor, cancelledId, cancelKey)).replayed).toBe(true);
   await runCollectionBulkPage(dependencies(), {
     route: cancelled.value.operation.route,
     operationId: cancelled.value.operation.id,
@@ -189,9 +195,17 @@ test('cancellation and expiry close pending targets without changing entries; qu
   expect((await f.commands.readEntry(f.owner.actor, a.subjectId)).revision).toBe(a.revision);
   expect((await f.send('owner', 'POST', `/v1/libraryOperations/${httpOperation.id}:confirm`, {})).status).toBe(200);
   const late = () => new Date(Date.now() + 49 * 3600000);
+  const retired = createCollectionBulkOperations({ ...dependencies(), clock: late });
+  await expect(retired.get(f.owner.actor, expired.value.operation.id)).rejects.toBeInstanceOf(LibraryNotFoundError);
   await expect(
-    createCollectionBulkOperations({ ...dependencies(), clock: late }).get(f.owner.actor, expired.value.operation.id),
-  ).rejects.toThrow();
+    retired.preview(f.owner.actor, {
+      action: 'set_status',
+      state: 'completed',
+      selection: { kind: 'explicit', targets: [{ subjectId: a.subjectId }] },
+    }, previewKey),
+  ).rejects.toBeInstanceOf(LibraryNotFoundError);
+  await expect(retired.confirm(f.owner.actor, cancelledId, confirmKey)).rejects.toBeInstanceOf(LibraryNotFoundError);
+  await expect(retired.cancel(f.owner.actor, cancelledId, cancelKey)).rejects.toBeInstanceOf(LibraryNotFoundError);
   // Indexed cleanup drains private manifest rows and finally removes their root.
   for (let n = 0; n < 10; n++)
     await expireCollectionBulkPage({ pool: f.pool, clock: late }, expired.value.operation.route);
