@@ -322,7 +322,8 @@ Use [`subject_search`](../../apps/web/public/agents/skills/rezics-subjects/SKILL
 with a required Collection filter in one `rezicsAgent` instance. Bind its origin and viewer
 for the session. A token callback can renew credentials for that same `accountId`. Replace
 the dispatcher when the viewer changes. A callback without a bound account and a host using
-`subjectSearchLifetime: 'call'` retain direct paging only.
+`dispatcherLifetime: 'call'` retain direct paging only. The single-command CLI uses that mode.
+Keep a single SDK dispatcher or MCP session for private search and Studio review visits.
 
 In session mode every opening has a fresh private [Search visit](../../docs/capabilities/search/sources.md#ordered-visitor-results).
 The dispatcher holds up to 12 active positions. Each holds the request digest, visit and exact

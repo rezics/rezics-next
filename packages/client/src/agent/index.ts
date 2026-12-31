@@ -95,8 +95,8 @@ export interface RezicsAgentOptions extends AgentOptions {
   topics?: readonly (typeof agentTopics)[number][];
   /** Permit the selected Library host to receive a private export under a write grant. */
   allowLibraryExport?: boolean;
-  /** A single-call host cannot retain private Collection search positions between invocations. */
-  subjectSearchLifetime?: 'session' | 'call';
+  /** Single-call hosts cannot retain private search or document review positions. */
+  dispatcherLifetime?: 'session' | 'call';
 }
 
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
@@ -206,7 +206,7 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
     if (enabled('subjects')) {
       // A token provider may refresh credentials for one fixed reader. Never sample it to identify a visit.
       const direct =
-        options.subjectSearchLifetime === 'call' || (typeof options.token === 'function' && !options.accountId);
+        options.dispatcherLifetime === 'call' || (typeof options.token === 'function' && !options.accountId);
       const mode = direct ? 'direct' : options.token || paired ? 'account' : 'guest';
       tools.push(...subjectTools(context, options.topics?.includes('library') === true, mode));
     }
@@ -219,7 +219,7 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
     if (options.topics?.includes('library')) tools.push(...libraryTools(context, options.allowLibraryExport === true));
     // A token alone would still personalize Home. Require the full private grant for any account configuration.
     if (enabled('feeds')) tools.push(...feedTools(context, personal));
-    if (options.topics?.includes('studio')) tools.push(...studioTools(context));
+    if (options.topics?.includes('studio')) tools.push(...studioTools(context, options.dispatcherLifetime));
     if (options.topics?.includes('collections')) tools.push(...collectionsTools(context));
     if (options.topics?.includes('community'))
       tools.push(...communityTools(context, options.origin, options.communitySelection, personal));

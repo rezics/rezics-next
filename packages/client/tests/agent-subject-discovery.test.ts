@@ -316,7 +316,7 @@ test('a single-call host retains native direct paging and directs ordered visits
       json(200, { subjects: [], next: null }),
       refusal('unsupported_query'),
     ],
-    { subjectSearchLifetime: 'call' },
+    { dispatcherLifetime: 'call' },
   );
   expect(await read()).toMatchObject({ nextCursor: 'direct' });
   expect(await read({ cursor: 'direct' })).toMatchObject({ nextCursor: null });

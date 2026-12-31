@@ -39,8 +39,8 @@ if (import.meta.main) {
         throw new AgentError('Set REZICS_AGENT_ACTIVITY to this host’s private log.');
       console.log(JSON.stringify(recentActivity(path), null, 2));
     } else if (!(await personalAgentCommand(process.argv.slice(2)))) {
-      const subjectSearchLifetime = process.argv[2] === 'mcp' ? 'session' : 'call';
-      await run(rezicsAgent({ ...(await optionsFromEnvironment()), guides, subjectSearchLifetime }), host);
+      const dispatcherLifetime = process.argv[2] === 'mcp' ? 'session' : 'call';
+      await run(rezicsAgent({ ...(await optionsFromEnvironment()), guides, dispatcherLifetime }), host);
     }
   } catch (error) {
     console.error(JSON.stringify(errorData(error)));
