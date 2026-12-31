@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { draftChoices } from './draft-choices';
@@ -113,9 +114,11 @@ async function prepare(scenario: Scenario): Promise<Prepared> {
   let pageCalls = 0;
   const port: StudioPort = {
     isCurrent: () => true,
-    async documents() {
-      pageCalls++;
-      if (scenario === 'unavailable-retry' && pageCalls === 1) return failed('unavailable');
+    async documents({ cursor }) {
+      if (scenario === 'unavailable-retry') {
+        if (cursor === null) return ok({ items: [], nextCursor: 'opaque/+drafts?next' });
+        if (cursor !== 'opaque/+drafts?next' || ++pageCalls === 1) return failed('unavailable');
+      }
       return ok({ items: documents, nextCursor: null });
     },
     async open({ postId: selectedId }) {
@@ -432,14 +435,19 @@ export const UnavailableRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await openDraftNavigation(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.studio_workspace_next() }));
-    const retry = (
-      await canvas.findAllByRole('button', {
-        name: m.own_drafts_retry({}, { locale: getLocale() }),
-      })
-    )[0]!;
-    await userEvent.click(retry);
-    await waitFor(() => expect(canvas.getByText(m.studio_workspace_empty_page())).toBeVisible());
+    const next = await canvas.findByRole('button', { name: visitedPageName(2) });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const retry = await canvas.findByRole('button', { name: m.own_drafts_retry() });
+    await waitFor(() => expect(retry).toHaveFocus());
+    await expect(next.closest('nav')?.querySelector('[aria-current="page"]')).toHaveTextContent('1');
+    await userEvent.keyboard('{Enter}');
+    const first = await canvas.findByRole('button', { name: visitedPageName(1) });
+    const drafts = within(first.closest('section')!);
+    await expect(drafts.getByText(m.studio_workspace_empty_page())).toBeVisible();
+    await expect(drafts.getByRole('heading')).toHaveFocus();
+    await userEvent.click(first);
+    await expect(await canvas.findByRole('button', { name: visitedPageName(2) })).toBeVisible();
   },
 };
 

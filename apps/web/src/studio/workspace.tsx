@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../search/visited-pages';
 import { ResourceDetailsDialog } from '../resource-details';
 import { fullDateTime } from '../threads/byline-time';
 import {
@@ -211,6 +213,9 @@ function StudioWorkbenchVisit({
   const focusPreview = useRef(false);
   const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
+  const draftListHeading = useRef<HTMLHeadingElement>(null);
+  const retryDraftPage = useRef<HTMLButtonElement>(null);
+  const draftPageFocus = useRef<{ pages: CursorPage[]; trigger: HTMLButtonElement } | null>(null);
   const enterCreation = startCreating && input.canCreateDraft && !input.initialSelection;
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>(enterCreation ? 'create' : 'document');
   const [creationVisited, setCreationVisited] = useState(enterCreation);
@@ -511,6 +516,22 @@ function StudioWorkbenchVisit({
     },
     [navigationFocus],
   );
+
+  function loadDraftPage(pages: CursorPage[], trigger: HTMLButtonElement, keyboard: boolean) {
+    if (blocked || !controller.current() || controller.snapshot().documentPages !== state.documentPages) return;
+    draftPageFocus.current = keyboard ? { pages, trigger } : null;
+    void controller.loadDocuments(pages);
+  }
+  useLayoutEffect(() => {
+    const pending = draftPageFocus.current;
+    if (!pending || state.operation) return;
+    if (state.documentPages !== pending.pages && state.failedDocumentPages !== pending.pages) return;
+    draftPageFocus.current = null;
+    const active = pending.trigger.ownerDocument.activeElement;
+    if (active !== pending.trigger && active !== pending.trigger.ownerDocument.body) return;
+    if (state.documentPages === pending.pages) revealNavigationFocus(draftListHeading.current)?.focus();
+    else if (state.failedDocumentPages === pending.pages) navigationFocus(retryDraftPage.current)?.focus();
+  }, [state.documentPages, state.failedDocumentPages, state.operation, navigationFocus, revealNavigationFocus]);
 
   useEffect(() => {
     const closeController = controller.connect();
@@ -873,7 +894,8 @@ function StudioWorkbenchVisit({
               {m.studio_release_region({}, options)}
             </Button>
           ) : null}
-          {creatingDiscussion && (selected || draftDocuments.length || state.documents.nextCursor) ? (
+          {creatingDiscussion &&
+          (selected || draftDocuments.length || state.documents.nextCursor || state.documentPages.at(-1)?.cursor) ? (
             <Button
               type="button"
               variant="ghost"
@@ -953,11 +975,6 @@ function StudioWorkbenchVisit({
                 onClick={() => void controller.retry()}
               >
                 {m.studio_workspace_retry({}, options)}
-              </Button>
-            ) : null}
-            {!unresolved && state.failedDocumentCursor ? (
-              <Button className="ui-control" type="button" variant="outline" onClick={() => void controller.retry()}>
-                {m.own_drafts_retry({}, { locale: getLocale() })}
               </Button>
             ) : null}
           </div>
@@ -1058,7 +1075,7 @@ function StudioWorkbenchVisit({
           ) : null}
           {!chapterOnly ? (
             <section aria-label={draftHeading} className="studio-stack">
-              <h2>{draftHeading}</h2>
+              <h2 ref={draftListHeading} tabIndex={-1}>{draftHeading}</h2>
               {input.profile.kind === 'book' && !manuscriptHref ? (
                 <p className="studio-help">{m.studio_workspace_book_drafts_help({}, options)}</p>
               ) : null}
@@ -1094,17 +1111,25 @@ function StudioWorkbenchVisit({
                 ) : (
                   <p>{m.studio_workspace_empty_page({}, options)}</p>
                 ))}
-              {state.documents.nextCursor ? (
+              <VisitedPageNavigation
+                section={draftHeading}
+                busy={blocked}
+                locale={locale}
+                {...cursorPageNavigation(state.documentPages, state.documents.nextCursor, loadDraftPage)}
+              />
+              {state.failedDocumentPages ? (
                 <Button
-                  className="ui-control"
+                  ref={retryDraftPage}
                   type="button"
                   variant="outline"
+                  className="ui-control"
                   disabled={blocked}
-                  onClick={() => void controller.loadDocuments()}
+                  onClick={(event) => {
+                    if (state.failedDocumentPages)
+                      loadDraftPage(state.failedDocumentPages, event.currentTarget, !event.detail);
+                  }}
                 >
-                  {controller.failedPageCursor() === state.documents.nextCursor
-                    ? m.own_drafts_retry({}, { locale: getLocale() })
-                    : m.studio_workspace_next({}, options)}
+                  {m.own_drafts_retry({}, options)}
                 </Button>
               ) : null}
             </section>
