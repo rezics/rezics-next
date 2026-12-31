@@ -22,7 +22,7 @@ import {
 } from './manuscript-commands.ts';
 import { findOpenings, readDiscovery, setDiscovery } from './manuscript-discovery.ts';
 import { readPublicManuscriptOpening } from './manuscript-disclosure.ts';
-import { listManuscriptPage, readManuscriptDocument } from './manuscript-reads.ts';
+import { listManuscriptPage, readManuscriptDocument, reviewManuscriptDocument } from './manuscript-reads.ts';
 import { manuscriptSchemas } from './manuscript-schemas.ts';
 import { readManuscriptOrder, readManuscriptTitle, writeManuscriptEdit } from './manuscript-editor.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
@@ -60,7 +60,7 @@ function expectedRevision(request: Request) {
 function retainAuthorRequest(deps: HostedCommandDependencies, request: Request, actor: AccountActor, deadline: number) {
   // Scalar query parsing keeps only the last value. An exact selection must be unambiguous.
   const search = new URL(request.url).searchParams;
-  for (const key of ['revisionId', 'cursor', 'limit', 'focus'])
+  for (const key of ['revisionId', 'view', 'compareRevisionId', 'cursor', 'limit', 'focus'])
     if (search.getAll(key).length > 1) throw new ProblemError('invalid_request');
 
   const authorization = request.headers.get('authorization');
@@ -626,15 +626,30 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
       async ({ actor, params: { catalogueId, documentId }, query, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const confirm = retainAuthorRequest(deps, request, actor, job.deadline);
+        const { view, revisionId, compareRevisionId } = query;
+        const context = { actor, deadline: job.deadline };
+        if (view === 'review') {
+          if (revisionId === undefined) throw new ProblemError('invalid_request');
+          const result = await operation(() =>
+            admission.run('normal', job, () =>
+              reviewManuscriptDocument(deps, catalogueId, documentId, revisionId, compareRevisionId, context),
+            ),
+          );
+          confirm();
+          session.record(sessionPosition(result.anchor));
+          set.headers['cache-control'] = 'private, no-store';
+          return { items: result.value.map((item) => ({ ...item, subjectIds: [...item.subjectIds] })) };
+        }
+        if (compareRevisionId !== undefined) throw new ProblemError('invalid_request');
         const result = await operation(() =>
           admission.run('normal', job, () =>
-            readManuscriptDocument(deps, catalogueId, documentId, query.revisionId, { actor, deadline: job.deadline }),
+            readManuscriptDocument(deps, catalogueId, documentId, revisionId, context),
           ),
         );
         confirm();
         session.record(sessionPosition(result.anchor));
         set.headers['cache-control'] = 'private, no-store';
-        if (query.revisionId === undefined) set.headers.etag = JSON.stringify(result.value.headRevisionId);
+        if (revisionId === undefined) set.headers.etag = JSON.stringify(result.value.headRevisionId);
         return { ...result.value, subjectIds: [...result.value.subjectIds] };
       },
     )

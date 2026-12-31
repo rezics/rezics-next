@@ -91,11 +91,45 @@ type RevisionRow = StoredByline & {
   visibility: ManuscriptVisibility;
   revision_id: string;
   title: string;
-  body: Buffer;
   sha256: string;
   licence: string;
   subject_ids: string[];
 };
+
+// A review reads only immutable identities and currently disclosable metadata.
+// Keep both projections on the same live head and revision predicates.
+const revisionFields = `h.head_revision_id, h.visibility, h.security_revision, r.revision_id,
+  content.manuscript_title_value(r.route,r.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title,
+  encode(r.body_sha256,'hex') AS sha256, r.licence, r.subject_ids, r.byline_claim_id, r.byline_subject_id, r.byline_label`;
+const revisionSource = `FROM (${ownedHead}) h
+  JOIN content.manuscript_revision r ON r.route=$1 AND r.catalogue_id=$2 AND r.document_id=$4
+  WHERE ${availableRevision}`;
+
+function revisionDetails(
+  { actor, versions, titles, publication }: Selection,
+  catalogueId: string,
+  documentId: string,
+  row: RevisionRow,
+  exact: boolean,
+  accountLabel: string | null,
+): Omit<ManuscriptView, 'body'> {
+  versions.set(documentId, row.security_revision);
+  if (documentId === catalogueId && exact) titles.set(row.revision_id, row.title);
+  return {
+    authorId: actor.accountId,
+    catalogueId,
+    documentId,
+    revisionId: row.revision_id,
+    headRevisionId: row.head_revision_id,
+    ...(documentId === catalogueId ? { ...publication, byline: savedByline(row) } : {}),
+    ...(accountLabel ? { accountLabel } : {}),
+    visibility: row.visibility,
+    title: row.title,
+    sha256: row.sha256,
+    licence: row.licence,
+    subjectIds: row.subject_ids,
+  };
+}
 
 export async function readManuscriptDocument(
   deps: HostedDependencies,
@@ -104,49 +138,47 @@ export async function readManuscriptDocument(
   revisionId: string | undefined,
   context: ReadContext,
 ): Promise<Anchored<ManuscriptView>> {
-  const result = await ownerRead(
-    deps,
-    catalogueId,
-    context,
-    async ({ client, actor, route, versions, titles, publication }) => {
-      if (routeOf(documentId) !== route || (revisionId !== undefined && routeOf(revisionId) !== route))
-        throw new ContentNotFoundError();
-      const { rows } = await client.query<RevisionRow>(
-        `SELECT h.head_revision_id, h.visibility, h.security_revision, r.revision_id,
-              content.manuscript_title_value(r.route,r.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title, r.body,
-              encode(r.body_sha256,'hex') AS sha256, r.licence, r.subject_ids, r.byline_claim_id, r.byline_subject_id, r.byline_label
-       FROM (${ownedHead}) h
-       JOIN content.manuscript_revision r ON r.route=$1 AND r.catalogue_id=$2 AND r.document_id=$4
-         AND r.revision_id=COALESCE($5::uuid,h.head_revision_id)
-       WHERE ${availableRevision}`,
-        [route, catalogueId, actor.accountId, documentId, revisionId ?? null],
-      );
-      if (!rows[0]) throw new ContentNotFoundError();
-      versions.set(documentId, rows[0].security_revision);
-      if (documentId === catalogueId && revisionId !== undefined) titles.set(rows[0].revision_id, rows[0].title);
-      const accountLabel = documentId === catalogueId ? await accountBylineLabel(client, actor.accountId) : null;
-      return { row: rows[0], authorId: actor.accountId, publication, accountLabel };
-    },
-  );
-  const { row, authorId } = result.value;
-  return {
-    anchor: result.anchor,
-    value: {
-      authorId,
-      catalogueId,
-      documentId,
-      revisionId: row.revision_id,
-      headRevisionId: row.head_revision_id,
-      ...(documentId === catalogueId ? { ...result.value.publication, byline: savedByline(row) } : {}),
-      ...(result.value.accountLabel ? { accountLabel: result.value.accountLabel } : {}),
-      visibility: row.visibility,
-      title: row.title,
-      body: verifiedManuscriptBody(row.body, row.sha256),
-      sha256: row.sha256,
-      licence: row.licence,
-      subjectIds: row.subject_ids,
-    },
-  };
+  const result = await ownerRead(deps, catalogueId, context, async (selection) => {
+    const { client, actor, route } = selection;
+    if (routeOf(documentId) !== route || (revisionId !== undefined && routeOf(revisionId) !== route))
+      throw new ContentNotFoundError();
+    const { rows } = await client.query<RevisionRow & { body: Buffer }>(
+      `SELECT ${revisionFields}, r.body ${revisionSource} AND r.revision_id=COALESCE($5::uuid,h.head_revision_id)`,
+      [route, catalogueId, actor.accountId, documentId, revisionId ?? null],
+    );
+    const row = rows[0];
+    if (!row) throw new ContentNotFoundError();
+    const label = documentId === catalogueId ? await accountBylineLabel(client, actor.accountId) : null;
+    const details = revisionDetails(selection, catalogueId, documentId, row, revisionId !== undefined, label);
+    return { details, body: row.body };
+  });
+  const { details, body } = result.value;
+  return { anchor: result.anchor, value: { ...details, body: verifiedManuscriptBody(body, details.sha256) } };
+}
+
+export async function reviewManuscriptDocument(
+  deps: HostedDependencies,
+  catalogueId: string,
+  documentId: string,
+  revisionId: string,
+  compareRevisionId: string | undefined,
+  context: ReadContext,
+) {
+  const ids = compareRevisionId === undefined ? [revisionId] : [revisionId, compareRevisionId];
+  return ownerRead(deps, catalogueId, context, async (selection) => {
+    const { client, actor, route } = selection;
+    if (routeOf(documentId) !== route || ids.some((id) => routeOf(id) !== route)) throw new ContentNotFoundError();
+    const { rows } = await client.query<RevisionRow>(
+      `SELECT ${revisionFields} ${revisionSource} AND r.revision_id=ANY($5::uuid[])`,
+      [route, catalogueId, actor.accountId, documentId, ids],
+    );
+    const label = documentId === catalogueId ? await accountBylineLabel(client, actor.accountId) : null;
+    return ids.map((id) => {
+      const row = rows.find((item) => item.revision_id === id);
+      if (!row) throw new ContentNotFoundError();
+      return revisionDetails(selection, catalogueId, documentId, row, true, label);
+    });
+  });
 }
 
 type PageRow = {

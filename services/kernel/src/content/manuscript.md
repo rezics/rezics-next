@@ -136,7 +136,7 @@ On success retain the ordinary `rezics-session-token` for subsequent requests.
 | `manuscript.create_document` | `POST /{catalogueId}/documents`                       | 201, chapter receipt  |
 | `manuscript.revise_document` | `PUT /{catalogueId}/documents/{documentId}`           | 200, document receipt |
 | `manuscript.set_visibility`  | `PUT /{catalogueId}/visibility`                       | 200, opening receipt  |
-| `manuscript.get_document`    | `GET /{catalogueId}/documents/{documentId}`           | 200, document view    |
+| `manuscript.get_document`    | `GET /{catalogueId}/documents/{documentId}`           | 200, view or review   |
 | `manuscript.list_documents`  | `GET /{catalogueId}/documents`                        | 200, chapter drafts   |
 | `manuscript.list_revisions`  | `GET /{catalogueId}/documents/{documentId}/revisions` | 200, revision history |
 
@@ -206,6 +206,27 @@ The server checks the stored bytes against the digest and canonical serializatio
 An unavailable author read returns 404. Missing authentication returns 401, insufficient creation scope
 returns 403 and malformed fields or validators return 400.
 
+### Rechecking an exact review
+
+Use `view=review` with `revisionId` to check whether the author can still read an exact
+save. Add `compareRevisionId` to check the other side of a comparison in the same
+selection. Both IDs belong to the requested document. Each parameter may appear
+once. Missing the first ID or sending the second outside review mode returns 400.
+
+The response contains `items` in request order, one per requested ID. Each has all
+the document view fields except `body`. There is no edit tag. If the head or either
+selected revision is withheld, the whole request returns 404. The same author,
+opening, restriction, title and final version checks apply to both selections.
+[Exact selection and access](../../test/content/manuscript-http.test.ts) ·
+[Restricted history](../../test/content/manuscript-protection.test.ts) ·
+[Title erasure](../../test/content/manuscript-title-erasure.test.ts)
+
+A host reviewing a previously validated snapshot must match the current author,
+catalogue, document, revision and stored digest on every page. Use the current
+metadata even if the body digest matches. A head check alone cannot confirm that
+a historical revision is still available. Review mode never accepts a digest as
+a selector or reconstructs missing content.
+
 ### Browsing drafts and history
 
 Each query parameter, including `revisionId` on an exact read, can occur only once. Both lists take optional
@@ -260,9 +281,15 @@ one public identity lookup. Neither operation enumerates an account's other name
 
 ### Get a document
 
-- Touches: Retained opening authority, one live document head and one selected revision with current restrictions.
-- Bound: Keyed lookups including one final document version check and at most one 2 MiB body for digest and canonical validation.
-- Growth check: Compare latest, early exact, missing and denied selections as history and unrelated drafts grow.
+- The full read selects one live head and one revision under retained opening authority.
+  It validates at most one 2 MiB canonical body and performs one final document version check.
+- A review selects the same live head and one or two keyed revisions in one statement,
+  with zero bodies. Both selections share one final document version check and at most
+  two opening title checks. No list or history walk is needed.
+- Compare latest, early exact, paired, missing and denied selections as history and
+  unrelated drafts grow. A [Studio visit](../../../../apps/web/public/agents/skills/rezics-studio/SKILL.md#continue-a-long-review)
+  loads at most two bodies and compares the pair once. Later windows need one review
+  request and up to 20 blocks or change entries per page.
 
 ### List chapter drafts
 

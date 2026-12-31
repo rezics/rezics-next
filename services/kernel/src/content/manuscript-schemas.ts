@@ -60,7 +60,14 @@ function buildManuscriptSchemas() {
     closed,
   );
   const ManuscriptVisibilitySchema = t.Object({ visibility }, closed);
-  const ManuscriptSelectionSchema = t.Object({ revisionId: t.Optional(HostedIdSchema) }, closed);
+  const ManuscriptSelectionSchema = t.Object(
+    {
+      revisionId: t.Optional(HostedIdSchema),
+      view: t.Optional(t.Literal('review')),
+      compareRevisionId: t.Optional(HostedIdSchema),
+    },
+    closed,
+  );
   const PublicManuscriptOpeningSchema = t.Object(
     {
       ...ManuscriptInputSchema.properties,
@@ -69,7 +76,7 @@ function buildManuscriptSchemas() {
     },
     closed,
   );
-  const ManuscriptViewSchema = t.Object(
+  const documentView = t.Object(
     {
       ...ManuscriptInputSchema.properties,
       ...HostedDocumentTargetSchema.properties,
@@ -84,6 +91,10 @@ function buildManuscriptSchemas() {
     },
     closed,
   );
+  const ManuscriptViewSchema = t.Union([
+    documentView,
+    t.Object({ items: t.Array(t.Omit(documentView, ['body'], closed), { minItems: 1, maxItems: 2 }) }, closed),
+  ]);
   const ManuscriptPageQuerySchema = t.Object(
     {
       cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),

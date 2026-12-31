@@ -1,10 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { rezicsAgent, type PersonalAgentSession } from '../src/agent/index.ts';
-import { hostedOccurrenceId } from '../src/hosted-book.ts';
+import * as hostedBook from '../src/hosted-book.ts';
 import { json } from './recording-client.ts';
 
 function routed() {
@@ -53,9 +53,9 @@ function session(
   };
 }
 
-function saved(revisionId: string, ending: string) {
+function saved(revisionId: string, ending: string, repeated = 'Wait.', count = 20) {
   let i = 0;
-  const body = fromPlainText([...Array(20).fill('Wait.'), ending].join('\n'), 'blocks', () => 'p' + ++i);
+  const body = fromPlainText([...Array(count).fill(repeated), ending].join('\n'), 'blocks', () => 'p' + ++i);
   const sha256 = createHash('sha256').update(serializeDocument(body)).digest('hex');
   return {
     ...address,
@@ -69,15 +69,20 @@ function saved(revisionId: string, ending: string) {
   };
 }
 
+function evidence(...saves: ReturnType<typeof saved>[]) {
+  return json(200, { items: saves.map(({ body: _body, ...selection }) => selection) });
+}
+
 test('only a selected author host can follow sparse inventory and read beyond the first window of an exact save', async () => {
   const cursor = 'withheld.20';
   const source = saved(revisionId, 'The last page.');
   const selected = { ...address, revisionId, sha256: source.sha256 };
+  const current = { ...source, headRevisionId: routed() };
   const { sent, agent } = transport(
     json(200, { items: [], nextCursor: cursor }),
     json(200, { items: [{ ...selected, title: metadata.title, updatedAt: '2026-01-01T00:00:00Z' }], nextCursor: null }),
     json(200, source, { etag: JSON.stringify(revisionId) }),
-    json(200, { ...source, headRevisionId: routed() }),
+    evidence(current),
     json(200, { ...source, revisionId: routed() }),
     json(200, { ...source, body: saved(revisionId, 'Another ending.').body }),
   );
@@ -88,19 +93,117 @@ test('only a selected author host can follow sparse inventory and read beyond th
   expect(await reader.call('studio_documents', { catalogueId })).toEqual({ items: [], nextCursor: cursor });
   expect(await reader.call('studio_documents', { catalogueId, cursor })).toMatchObject({ items: [selected] });
   expect(new URL(sent[1]!.url).searchParams.get('cursor')).toBe(cursor);
-  expect(await reader.call('studio_document', address)).toMatchObject({ nextBlock: 20, revisionId });
+  const first = (await reader.call('studio_document', address)) as { visit: string };
+  expect(first).toMatchObject({ nextBlock: 20, revisionId, visit: expect.any(String) });
+  const next = { ...selected, visit: first.visit, fromBlock: 20 };
   await expect(reader.call('studio_document', { ...address, fromBlock: 20 })).rejects.toThrow();
-  expect(await reader.call('studio_document', { ...selected, fromBlock: 20 })).toMatchObject({
+  await expect(reader.call('studio_document', { ...selected, fromBlock: 20 })).rejects.toThrow('visit');
+  await expect(agent('read').call('studio_document', next)).rejects.toThrow('visit');
+  expect(await reader.call('studio_document', next)).toMatchObject({
     revisionId,
+    headRevisionId: current.headRevisionId,
     blocks: [source.body.doc.content![20]],
     nextBlock: null,
   });
-  expect(sent[3]!.url).toBe(
-    host.origin + '/v1/manuscripts/' + catalogueId + '/documents/' + documentId + '?revisionId=' + revisionId,
-  );
+  const point = new URL(sent[3]!.url);
+  expect(point.pathname).toBe('/v1/manuscripts/' + catalogueId + '/documents/' + documentId);
+  expect(Object.fromEntries(point.searchParams)).toEqual({ view: 'review', revisionId });
   await expect(reader.call('studio_document', selected)).rejects.toThrow('selection');
   await expect(reader.call('studio_document', selected)).rejects.toThrow('selection');
   expect(sent).toHaveLength(6);
+});
+
+test('a retained comparison pages one change index, refreshes both disclosures and stops on later revocation', async () => {
+  const opening = { catalogueId, documentId: catalogueId };
+  const after = { ...saved(routed(), 'Final.', 'Later.', 40), ...opening, accountLabel: 'Writer' };
+  const before = { ...saved(revisionId, 'End.', 'Earlier.', 40), ...opening, headRevisionId: after.revisionId };
+  const headRevisionId = routed();
+  const earlier = { ...before, title: '', headRevisionId };
+  const later = { ...after, accountLabel: 'Current name', headRevisionId };
+  const pair = { ...opening, beforeRevisionId: revisionId, afterRevisionId: after.revisionId };
+  const { sent, fetch } = transport(
+    json(200, before),
+    json(200, after),
+    evidence(before, after),
+    evidence(earlier, later),
+    evidence(later),
+    evidence(earlier, later),
+    json(404, {
+      ...PROBLEMS.not_found,
+      code: 'not_found',
+      type: PROBLEM_TYPE_BASE + 'not_found',
+      effect_status: 'not_applied',
+      request_id: crypto.randomUUID(),
+    }),
+  );
+  const personalSession = session(fetch, host.accountId, ['agent_studio:read'], 'manuscript.get_document');
+  const { call } = rezicsAgent({ topics, personalSession });
+  const comparisons = spyOn(hostedBook, 'manuscriptBlockChanges');
+  try {
+    const first = (await call('studio_diff', pair)) as { visit: string };
+    expect(first).toMatchObject({ edited: 41, nextOffset: 20, visit: expect.any(String) });
+    const { visit } = first;
+    const next = { ...pair, visit, offset: 20 };
+    expect(await call('studio_diff', next)).toMatchObject({
+      before: { title: '', headRevisionId },
+      after: { byline: { label: 'Current name' }, headRevisionId },
+      edited: 41,
+      nextOffset: 40,
+      visit,
+    });
+    const side = { ...opening, revisionId: after.revisionId, sha256: after.sha256, fromBlock: 40, visit };
+    expect(await call('studio_document', side)).toMatchObject({ blocks: [after.body.doc.content![40]], visit });
+    expect(await call('studio_diff', { ...next, offset: 40 })).toMatchObject({
+      items: [{ before: { index: 40, text: 'End.' }, after: { index: 40, text: 'Final.' } }],
+      nextOffset: null,
+    });
+    await expect(call('studio_diff', next)).rejects.toThrow();
+    await expect(call('studio_document', side)).rejects.toThrow('visit');
+    expect(comparisons).toHaveBeenCalledTimes(1);
+    const both = { view: 'review', revisionId, compareRevisionId: after.revisionId };
+    expect(sent.map((r) => Object.fromEntries(new URL(r.url).searchParams))).toEqual([
+      { revisionId },
+      { revisionId: after.revisionId },
+      both,
+      both,
+      { view: 'review', revisionId: after.revisionId },
+      both,
+      both,
+    ]);
+  } finally {
+    comparisons.mockRestore();
+  }
+});
+
+test('an expired visit and a different digest cannot expose retained blocks or trigger an implicit full read', async () => {
+  const save = saved(revisionId, 'Original.');
+  const pin = { ...address, revisionId, sha256: save.sha256 };
+  const { sent, agent, fetch } = transport(
+    json(200, save),
+    evidence({ ...save, sha256: saved(revisionId, 'Different.').sha256 }),
+    json(200, save),
+    json(200, save),
+  );
+  const { call } = agent('read');
+  const first = (await call('studio_document', pin)) as { visit: string };
+  const next = { ...pin, fromBlock: 20, visit: first.visit };
+  await expect(call('studio_document', next)).rejects.toThrow('selection');
+  await expect(call('studio_document', next)).rejects.toThrow('visit');
+  const restarted = (await call('studio_document', { ...next, visit: 'start' })) as { visit: string };
+  expect(restarted).toMatchObject({ blocks: [save.body.doc.content![20]], visit: expect.any(String) });
+  try {
+    setSystemTime(new Date(Date.now() + 16 * 60_000));
+    await expect(call('studio_document', { ...next, visit: restarted.visit })).rejects.toThrow('visit');
+  } finally {
+    setSystemTime();
+  }
+  const cli = rezicsAgent({ ...host, topics, fetch, dispatcherLifetime: 'call' });
+  expect(await cli.call('studio_document', { ...next, visit: 'start' })).toMatchObject({
+    blocks: [save.body.doc.content![20]],
+    visit: null,
+    continuation: expect.stringContaining('MCP'),
+  });
+  expect(sent).toHaveLength(4);
 });
 
 test('creating a Book and a private chapter never publishes or retries a stale full replacement', async () => {
@@ -166,6 +269,7 @@ test('a private edit changes just the selected repeated paragraph and replays wi
     json(200, receipt),
     json(200, previous),
     json(200, changed),
+    evidence({ ...previous, headRevisionId: changed.revisionId }, changed),
   );
   await expect(agent('draft').call('studio_edit', edit)).rejects.toThrow();
   expect(await agent('draft').call('studio_edit', edit)).toEqual(receipt);
@@ -466,7 +570,7 @@ test('a first release keeps the exact draft and null prior selection on recovery
     expectedPublicationId: null,
     mode: 'whole',
   };
-  const locator = { catalogueId, stageId: await hostedOccurrenceId(catalogueId, intent.key) };
+  const locator = { catalogueId, stageId: await hostedBook.hostedOccurrenceId(catalogueId, intent.key) };
   const stage = {
     ...retained.stage,
     locator,

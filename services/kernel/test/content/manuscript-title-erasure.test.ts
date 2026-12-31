@@ -6,7 +6,7 @@ import {
   reviseManuscriptDocument,
   setManuscriptVisibility,
 } from '../../src/content/manuscript-commands.ts';
-import { readManuscriptDocument } from '../../src/content/manuscript-reads.ts';
+import { readManuscriptDocument, reviewManuscriptDocument } from '../../src/content/manuscript-reads.ts';
 import { readManuscriptTitle, writeManuscriptEdit } from '../../src/content/manuscript-editor.ts';
 import { eraseManuscriptTitlePage } from '../../src/content/manuscript-title-erasure.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -93,6 +93,14 @@ test('erasing an editor clears inherited private titles and keeps the author’s
     expect(await read()).toMatchObject({ title: '', body: draft.body });
     expect((await read(edited)).title).toBe('');
     expect((await read(published.revisionId)).title).toBe(released);
+    const review = await reviewManuscriptDocument(deps, id, id, edited, published.revisionId, {
+      actor: author,
+      deadline: context().deadline,
+    });
+    expect(review.value.map(({ revisionId, title }) => [revisionId, title])).toEqual([
+      [edited, ''],
+      [published.revisionId, released],
+    ]);
     await expect(save(stale)).rejects.toBeInstanceOf(RevisionPreconditionError);
 
     // Enter the participant at the exact manuscript step after the preceding phases.

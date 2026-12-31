@@ -50,6 +50,12 @@ For example, compare a chapter in the outline with its latest private save, then
 one paragraph by its block ID. Check the saved version before changing a placement.
 If the chapter appears twice, choose which occurrence should use the correction.
 
+For a long read or comparison, keep one agent session open. The host holds only one
+active review in memory and drops it after 15 idle minutes. Each page rechecks access
+to the selected versions, even when a newer save exists. A single CLI call can show one
+window or the complete document. Keep the exact version IDs to resume after closing
+the session.
+
 An [assigned title editor](#get-help-with-a-draft-title) can give their agent the Book ID
 from the editing link. The agent can read just the draft title and submit the exact change
 the editor approves. Check the current title again after saving. As the author, you can
