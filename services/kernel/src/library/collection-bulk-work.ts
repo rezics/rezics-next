@@ -4,11 +4,18 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
-import { authoritativeTimeValue, CommandUnavailableError, noEffect, runCommand } from '../command/command.ts';
+import {
+  authoritativeTimeValue,
+  CommandUnavailableError,
+  noEffect,
+  runCommand,
+  type AuthoritativeTime,
+} from '../command/command.ts';
 import { shareAccount } from './access-port.ts';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
 import { createInitiatorRestorer } from './access-port.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
+import type { DurableInitiatorReader, DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import { readMembershipWorkConfig } from './access-port.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Access } from '../request/access.ts';
@@ -275,6 +282,27 @@ async function markReconciling(
   return result.value;
 }
 
+/** Only the immutable creation proof is shared between restorations for a target.
+ * Each action still checks its own receipt, consent, actor and resource. A retry
+ * has a fresh live time and must verify the manifest again. */
+function targetRuntime(deps: Dependencies, action: OperationView['action']): BulkDependencies {
+  const verified = new WeakMap<AuthoritativeTime, DurableInitiatorRecord>();
+  const readInitiator: DurableInitiatorReader = async (client, anchor, time) => {
+    authoritativeTimeValue(time);
+    const prior = verified.get(time);
+    if (prior) return isDeepStrictEqual(prior.operation, anchor) ? structuredClone(prior) : null;
+    const record = await readCollectionBulkInitiator(client, anchor, time);
+    if (record) verified.set(time, structuredClone(record));
+    return record;
+  };
+  return {
+    ...deps,
+    // Library deletion independently rechecks its source under the effect lock.
+    readInitiator: action === 'remove_from_library' ? readCollectionBulkInitiator : readInitiator,
+    initiators: createInitiatorRestorer({ ...deps, readOperation: readInitiator }),
+  };
+}
+
 /** One bounded page. Workflow inputs contain locators only, never an actor or selection. */
 export async function runCollectionBulkPage(deps: Dependencies, input: CollectionBulkInput): Promise<boolean> {
   if (routeOf(input.operationId) !== input.route) throw new TypeError('Invalid bulk operation locator');
@@ -301,11 +329,6 @@ export async function runCollectionBulkPage(deps: Dependencies, input: Collectio
   });
   if (!loaded || loaded.operation.phase === 'preview' || loaded.targets.length === 0) return false;
   const { key, operation, targets } = loaded;
-  const runtime: BulkDependencies = {
-    ...deps,
-    readInitiator: readCollectionBulkInitiator,
-    initiators: createInitiatorRestorer({ ...deps, readOperation: readCollectionBulkInitiator }),
-  };
   const commandFor = (row: (typeof targets)[number]): TargetCommand => {
     const target = { ...row.target, operationId: key.operationId, ordinal: row.ordinal };
     return {
@@ -335,6 +358,7 @@ export async function runCollectionBulkPage(deps: Dependencies, input: Collectio
     for (const row of targets) {
       const command = commandFor(row);
       if (!isRemote(command)) continue;
+      const runtime = targetRuntime(deps, operation.request.action);
       const recovered = await reconcileBulkTarget(runtime, command);
       if (recovered?.kind === 'terminal') {
         if (!(await acknowledgeCollectionBulkOutcome(runtime, recovered.evidence))) return false;
@@ -367,6 +391,7 @@ export async function runCollectionBulkPage(deps: Dependencies, input: Collectio
   }
   for (const row of targets) {
     const command = commandFor(row);
+    const runtime = targetRuntime(deps, operation.request.action);
     if (isRemote(command)) {
       const marked = await markReconciling(runtime, key, Number(command.target.ordinal), 'dependency_unavailable');
       if (marked === null) return false;

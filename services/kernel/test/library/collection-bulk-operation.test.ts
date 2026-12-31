@@ -60,13 +60,15 @@ function plannedStateFilter(): string {
   return JSON.stringify({ owner: { state: { profileId, stateSetId: stateSet.id, in: ['planned'] } } });
 }
 
-test('preview is inert, confirmation binds stored peers, and changed entries are skipped individually', async () => {
-  const a = await entry(),
+test('confirmation checks each stored Subject independently of its entry revision and its siblings', async () => {
+  const hidden = await entry(),
+    a = await entry(),
     b = await entry();
   const requestKey = key(),
-    created = await preview([a.subjectId, b.subjectId, a.subjectId], requestKey);
+    targets = [hidden.subjectId, a.subjectId, b.subjectId, a.subjectId],
+    created = await preview(targets, requestKey);
   const id = created.value.operation.id;
-  expect((await preview([a.subjectId, b.subjectId, a.subjectId], requestKey)).value.operation.id).toBe(id);
+  expect((await preview(targets, requestKey)).value.operation.id).toBe(id);
   expect(created.value.operation.phase).toBe('preview');
   await runCollectionBulkPage(dependencies(), { route: created.value.operation.route, operationId: id });
   expect((await f.commands.readEntry(f.owner.actor, a.subjectId)).revision).toBe(a.revision);
@@ -78,18 +80,52 @@ test('preview is inert, confirmation binds stored peers, and changed entries are
   );
   await bulk.confirm(f.owner.actor, id, key());
   await bulk.confirm(f.owner.actor, id, key());
+  const withheld = await f.send('steward', 'POST', `/v1/subjects/${hidden.subjectId}:hide`, {
+    reason: 'Subject withdrawn after bulk confirmation',
+  });
+  expect(withheld.status).toBe(200);
   const input = { route: created.value.operation.route, operationId: id };
   await runCollectionBulkPage(dependencies(), input);
   await runCollectionBulkPage(dependencies(), input); // lost step response / duplicate wakeup
-  const page = await bulk.outcomes(f.owner.actor, id, {});
-  expect(page.outcomes.map((row) => [row.state, row.reason])).toEqual([
+  const rows = await withConnection(f.pool, (tx) =>
+    pageCollectionBulkManifest(tx, { ...input, accountId: f.owner.actor.accountId, limit: 3 }),
+  );
+  expect(rows.map((row) => [row.state, row.reason])).toEqual([
+    ['denied', 'target_denied'],
     ['applied', null],
     ['conflict', 'revision_mismatch'],
   ]);
+  await expect(bulk.outcomes(f.owner.actor, id, {})).rejects.toThrow();
+  const page = await bulk.outcomes(f.owner.actor, id, { state: 'applied' });
+  expect(page.outcomes.map((row) => row.subjectId)).toEqual([a.subjectId]);
   expect((await f.commands.readEntry(f.owner.actor, a.subjectId)).revision).toBe(a.revision + 1);
-  expect((await bulk.get(f.owner.actor, id)).operation.summary).toEqual({ changed: 1, unchanged: 0, failed: 1 });
+  expect((await bulk.get(f.owner.actor, id)).operation.summary).toEqual({ changed: 1, unchanged: 0, failed: 2 });
   await expect(bulk.get(f.other.actor, id)).rejects.toThrow();
   await expect(bulk.outcomes(f.owner.actor, id, { cursor: 'invented' })).rejects.toThrow();
+});
+
+test('loss of current consent between the effect and Subject restorations stops the operation', async () => {
+  const first = await entry(),
+    next = await entry();
+  const { operation } = (await preview([first.subjectId, next.subjectId])).value;
+  await bulk.confirm(f.owner.actor, operation.id, key());
+  const runtime = dependencies();
+  let consent = true;
+  await runCollectionBulkPage(
+    {
+      ...runtime,
+      async readConsent() {
+        if (!consent) return null;
+        consent = false;
+        return runtime.readConsent();
+      },
+    },
+    { route: operation.route, operationId: operation.id },
+  );
+  const { outcomes } = await bulk.outcomes(f.owner.actor, operation.id, {});
+  expect(outcomes.map((row) => row.reason)).toEqual(['authority_lost', 'authority_lost']);
+  for (const item of [first, next])
+    expect((await f.commands.readEntry(f.owner.actor, item.subjectId)).revision).toBe(item.revision);
 });
 
 test('cancellation and expiry close pending targets without changing entries; query capture stays unavailable', async () => {

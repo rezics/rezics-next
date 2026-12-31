@@ -12,6 +12,7 @@ import { applyCollectionBulkTarget, readCollectionBulk } from './collection-bulk
 import { bulkHash, BULK_CHANGED_EVENT } from './collection-bulk-operation.ts';
 import { admitEntryAttempt } from './entry-lifecycle.ts';
 import { readLibraryProfileSource } from './profile-source.ts';
+import { restoreBulkSubjectReader } from './collection-bulk-subject.ts';
 import { hasEntryState } from './profile.ts';
 import { updateEntryState } from './entry-store.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
@@ -145,10 +146,14 @@ export async function executeCollectionBulkStatus(
             );
             const evidence = await native.prepare?.(attempt);
             await admitEntryAttempt(deps, actor, 'library_entry:update', attempt, command.deadline);
-            const source = await readLibraryProfileSource(
-              { ...deps, actor, at: attempt.time, deadline: command.deadline },
-              target.subjectId,
-            );
+            const reader =
+              target.expected.kind === 'present' ? await restoreBulkSubjectReader(deps, command, attempt) : null;
+            const source = reader
+              ? await readLibraryProfileSource(
+                  { ...deps, actor: reader, at: attempt.time, deadline: command.deadline, attempt },
+                  target.subjectId,
+                )
+              : null;
             const accountKind =
               requestedState === 'in_progress' && source?.kind === 'supported'
                 ? await followAccountKind(deps.pool, source.subjectId, command.deadline)

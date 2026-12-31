@@ -32,7 +32,8 @@ import {
   pageCollectionBulkManifest,
   readCollectionBulk,
 } from './collection-bulk-store.ts';
-import { resolveSubject, type ResolvedSubject } from './subject-anchor.ts';
+import { resolveBulkSubject } from './collection-bulk-subject.ts';
+import type { ResolvedSubject } from './subject-anchor.ts';
 import type {
   AttemptResult,
   BulkDependencies,
@@ -57,11 +58,6 @@ type Prepared = {
 
 class EvidenceMissingError extends Error {}
 class OperationStoppedError extends Error {}
-
-function capturedSubject(target: SubjectTarget): Omit<SubjectTarget, 'operationId' | 'ordinal'> {
-  const { operationId: _operationId, ordinal: _ordinal, ...captured } = target;
-  return captured;
-}
 
 function sameJson(left: unknown, right: unknown): boolean {
   const a = canonicalize(left),
@@ -145,7 +141,7 @@ async function verifyPersistedTarget(
     if (
       !row ||
       row.ordinal !== command.target.ordinal ||
-      !sameJson(row.target, capturedSubject(command.target)) ||
+      !sameJson(row.target, command.target) ||
       !sameJson(row.receipt, command.receipt)
     )
       throw new EvidenceMissingError();
@@ -213,7 +209,7 @@ export async function reconcileCollectionAddTarget(
     if (
       !manifest ||
       manifest.ordinal !== target.ordinal ||
-      !sameJson(manifest.target, capturedSubject(target)) ||
+      !sameJson(manifest.target, target) ||
       !sameJson(manifest.receipt, command.receipt)
     )
       return { kind: 'stop', reason: 'evidence_missing' };
@@ -329,19 +325,7 @@ export async function executeCollectionAddTarget(
         context: { pool: dependencies.pool, deadline: command.deadline, partition: partitionOf(collectionRoute) },
       });
       const accessProof = await currentAccess.prepare!(attempt);
-      let subject: ResolvedSubject | null;
-      try {
-        subject = await resolveSubject(
-          { pool: dependencies.pool, access: dependencies.access, clock: dependencies.clock },
-          actor,
-          target.subjectId,
-          attempt.time,
-          { pool: dependencies.pool, deadline: command.deadline },
-        );
-      } catch (error) {
-        if (!(error instanceof GrantDeniedError)) throw error;
-        subject = null;
-      }
+      const subject = await resolveBulkSubject(dependencies, command, attempt);
       // Remote targets carry both observations from the verified source. A local effect reads its locked header.
       const remote =
         collectionRoute === sourceRoute
@@ -492,7 +476,7 @@ export async function executeCollectionAddTarget(
               operation.request.action !== 'add_to_collection' ||
               operation.request.collectionId !== target.collectionId ||
               row.target.kind !== 'subject' ||
-              !sameJson(row.target, capturedSubject(target)) ||
+              !sameJson(row.target, target) ||
               !sameJson(row.receipt, command.receipt) ||
               operation.sourceDigest !== command.sourceDigest
             )

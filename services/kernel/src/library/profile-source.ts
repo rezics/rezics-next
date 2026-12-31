@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { readAccount, deadlineClient } from './access-port.ts';
+import { readAccount, deadlineClient, commandAccessContext } from './access-port.ts';
 import {
   AccessUnavailableError,
   classifyUnavailability,
@@ -7,7 +7,7 @@ import {
   throwAccessUnavailable,
 } from '../access/unavailable.ts';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
+import { authoritativeTimeValue, type AuthoritativeTime, type CommandAttempt } from '../command/command.ts';
 import { accessCheck } from '../request/access-check.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
@@ -30,6 +30,7 @@ export type LibraryProfileSourceDependencies = {
   actor: Actor;
   at: AuthoritativeTime;
   deadline: number;
+  attempt?: CommandAttempt;
 };
 type Source = { subjectId: string; requestedSubjectId: string | null; component: SubjectComponent };
 export type LibraryProfileAnchor = Source & { acceptingType: string; identityEpoch: bigint };
@@ -161,7 +162,9 @@ export async function readLibraryProfileAnchorObservation(deps: LibraryProfileSo
     const before = await readProfileMapping(pool, subjectId);
     if (before.state !== 'mapped') return null;
     const work = currentCommandWorkAssociation()?.access;
-    const context = { pool, deadline, time: at, ...(work ? { work } : {}) };
+    if (deps.attempt && deps.attempt.time !== at) throw new TypeError('Foreign Library profile attempt');
+    const base = { pool, deadline, time: at, ...(work ? { work } : {}) };
+    const context = deps.attempt ? commandAccessContext(base, deps.attempt) : base;
     const resolved = await resolveSubject({ pool, access }, actor, subjectId, at, context);
     if (!resolved || resolved.subjectId !== before.terminal) return null;
     const route = routeOf(resolved.subjectId)!;
