@@ -68,8 +68,8 @@ async function seed(tag: string, from: number, to: number, expired: boolean) {
       [...range, tag],
     );
   await db.admin.query(
-    `INSERT INTO auth_device_authorization(device_hash,user_hash,dpop_jkt,requested_scope,expires_at,next_poll_at)
-    SELECT $3||'-device-'||i,$3||'-user-'||i,repeat('x',43),'app_data:read',${at},now()
+    `INSERT INTO auth_device_authorization(client_id,device_hash,user_hash,dpop_jkt,requested_scope,expires_at,next_poll_at)
+    SELECT 'rezics-library',$3||'-device-'||i,$3||'-user-'||i,repeat('x',43),'app_data:read',${at},now()
     FROM generate_series($1::int,$2::int) i`,
     [...range, tag],
   );

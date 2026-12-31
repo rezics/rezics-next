@@ -101,6 +101,7 @@ export function AuthStory({
   grants = defaultGrants,
   onConsent,
   onRenamePasskey,
+  onReduceDevice,
   sharing,
   returning,
   returningSubmitted,
@@ -110,6 +111,7 @@ export function AuthStory({
   sharing?: SharingTransport;
   onConsent?: (client: string, retained: string[]) => void;
   onRenamePasskey?: (id: string, name: string) => boolean;
+  onReduceDevice?: (id: string, scopes: string[]) => boolean;
   grants?: Pick<GrantedConsent, 'client_id' | 'display_name' | 'granted'>[];
   returning?: 'delete' | 'organization';
   returningSubmitted?: boolean;
@@ -145,6 +147,12 @@ export function AuthStory({
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       const path = url.pathname;
+      if (path === '/device/reduce' && onReduceDevice) {
+        const { session_id, scopes } = JSON.parse(String(init?.body));
+        return onReduceDevice(session_id, scopes)
+          ? Response.json({ status: 'reduced' })
+          : Response.json({ error: 'stale_review' }, { status: 409 });
+      }
       if (path === '/passkeys/rename' && onRenamePasskey) {
         const { id, name, reviewed_account_id } = JSON.parse(String(init?.body));
         return reviewed_account_id === storyAccount && onRenamePasskey(id, name)
@@ -218,7 +226,7 @@ export function AuthStory({
     return () => {
       globalThis.fetch = originalFetch;
     };
-  }, [mode, returning, grants, onConsent, onRenamePasskey, sharing]);
+  }, [mode, returning, grants, onConsent, onRenamePasskey, onReduceDevice, sharing]);
   return <AuthShell>{children}</AuthShell>;
 }
 

@@ -52,6 +52,7 @@ export const AUTH_PAGE_OPERATION_SCOPES = Object.freeze({
 });
 
 export * from './device.ts';
+export * from './personal-agent.ts';
 
 export interface AccessAccount {
   accountId: string;
@@ -324,7 +325,12 @@ interface SharedAccessPorts
     work: (organization: import('./developer.ts').DeveloperOrganization, recheck: () => Promise<void>) => Promise<T>,
   ): Promise<T>;
   /** Native live admission for a verified human's device authorization. This grants no resource authority. */
-  canUseDeviceAuthorization?(input: { accountId: string; authnEpoch: number; deadline: number }): Promise<boolean>;
+  canUseDeviceAuthorization?(input: {
+    clientId: import('./device.ts').DeviceClientId;
+    accountId: string;
+    authnEpoch: number;
+    deadline: number;
+  }): Promise<boolean>;
   /** Deleted and fenced accounts only. Ordinary reads stay empty for those rows. */
   readErasureAccount?(accountId: string): Promise<AccessAccount | null>;
   /** Private pending read bound to the exact verified native registration command. */

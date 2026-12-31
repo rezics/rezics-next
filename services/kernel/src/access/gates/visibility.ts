@@ -1,3 +1,4 @@
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../unavailable.ts';
 import type { Pool } from 'pg';
 import { remaining } from '../deadline.ts';
@@ -145,7 +146,11 @@ function scoped(actor: Actor, operation: ExposureOperation, group: string): bool
 
 async function discover(input: DiscoveryInput): Promise<readonly ExposureOperation[]> {
   const catalogue = mountedExposureCatalogue(input.routes);
-  const operations = catalogue.operations;
+  const { viewer } = input;
+  const operations =
+    viewer.kind === 'account' && viewer.clientId === PERSONAL_AGENT_CLIENT_ID
+      ? catalogue.operations.filter((op) => personalAgentAllows(viewer.scopes, op.operationId))
+      : catalogue.operations;
   const scopedActions = new Map<string, string>();
   for (const operation of operations) {
     for (const group of exposureGroups(operation)) {

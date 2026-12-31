@@ -3,7 +3,8 @@ import {
   DEVICE_STATUS_PATH,
   deviceStatusBinding,
   isInteractiveAuthenticationMethods,
-  isLibraryDeviceScopeSet,
+  isDeviceClientId,
+  isDeviceScopeSet,
 } from '@rezics/auth-contract';
 import { createHash } from 'node:crypto';
 import type { JWTPayload } from 'jose';
@@ -15,7 +16,7 @@ import { deviceStatusWork } from './authentication-work.ts';
 
 const digest = /^[A-Za-z0-9_-]{43}$/;
 
-/** Only for an already verified public Library device JWT. A cached signature never caches a live decision. */
+/** Only for an already verified public device JWT. A cached signature never caches a live decision. */
 export async function activeDevice(
   config: AuthenticationConfig,
   payload: JWTPayload,
@@ -48,7 +49,8 @@ export async function activeDevice(
     !sid ||
     sid.length > 1024 ||
     typeof scope !== 'string' ||
-    !isLibraryDeviceScopeSet(scope.split(' ')) ||
+    !isDeviceClientId(payload.client_id) ||
+    !isDeviceScopeSet(payload.client_id, scope.split(' ')) ||
     !isInteractiveAuthenticationMethods(amr) ||
     Object.hasOwn(payload, 'requested_by')
   )
@@ -73,7 +75,15 @@ export async function activeDevice(
     const key = await verifyDPoP(proof, resource.method, target, token);
     if (!key) throw new AuthenticationError(401, 'DPoP error="invalid_dpop_proof"');
     if (key.jkt !== jkt) return false;
-    const body = JSON.stringify({ grant_id, device_check, binding, exp, replay: key.replay });
+    const body = JSON.stringify({
+      client_id: payload.client_id,
+      catalogue: context.operationId === 'openapi.read',
+      grant_id,
+      device_check,
+      binding,
+      exp,
+      replay: key.replay,
+    });
     bytes += Buffer.byteLength(body);
     if (bytes > statusWork.bytes) return false;
     const deadline = Math.min(context.deadline, Date.now() + 3000);

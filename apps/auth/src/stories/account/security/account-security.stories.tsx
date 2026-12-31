@@ -1,3 +1,4 @@
+import { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_NAME, type SecurityPageSession } from '@rezics/auth-contract';
 import { useRef } from 'react';
 import { SecurityPage } from '../../../routes/security';
 import { PasskeyEnrollmentView } from '../../../passkey-enrollment-view';
@@ -56,6 +57,67 @@ export const Owner = {
     </AuthStory>
   ),
 };
+function PersonalConnectionsExample() {
+  const rows = useRef<SecurityPageSession[]>([
+    otherSessionsInitial.page.sessions.rows[0]!,
+    ...['a', 'b'].map((letter): SecurityPageSession => ({
+      id: `4ae9c813-6d9c-45b2-${letter}6e9-b5a16197990c`,
+      client_id: PERSONAL_AGENT_CLIENT_ID,
+      client_display_name: PERSONAL_AGENT_NAME,
+      current: false,
+      created_at: '2026-10-30T09:30:00Z',
+      expires_at: '2026-11-29T09:30:00Z',
+      device: {
+        name: 'Reading desk',
+        scopes: ['agent_memos:create', 'agent_memos:read'],
+        lifetime: 'extended',
+      },
+      user_agent: null,
+      revoke: 'allowed',
+    })),
+  ]);
+  const snapshot = () => ({
+    ...otherSessionsInitial.page,
+    sessions: { ...otherSessionsInitial.page.sessions, rows: rows.current },
+  });
+  return (
+    <AuthStory
+      onReduceDevice={(id, scopes) => {
+        if (!rows.current.some((row) => row.id === id && row.device)) return false;
+        rows.current = rows.current.map((row) =>
+          row.id === id && row.device ? { ...row, device: { ...row.device, scopes } } : row,
+        );
+        return true;
+      }}
+    >
+      <SecurityPage
+        identitySource={identitySource}
+        initial={{ ...otherSessionsInitial, sessions: rows.current, page: snapshot() }}
+        inventorySource={emptyInventory}
+        securitySource={{
+          act: async (target) => {
+            if (target.kind !== 'session' || !rows.current.some((row) => row.id === target.id && row.device))
+              return { kind: 'failure' };
+            rows.current = rows.current.filter((row) => row.id !== target.id);
+            return { kind: 'accepted' };
+          },
+          read: async (target) => ({
+            kind: 'ready',
+            sessions: rows.current,
+            passkeys: null,
+            page: snapshot(),
+            presence: rows.current.some((row) => row.id === target.id) ? 'present' : 'absent',
+          }),
+        }}
+      />
+    </AuthStory>
+  );
+}
+
+export const PersonalAgentConnections = {
+  render: () => <PersonalConnectionsExample />,
+};
+
 function ProviderRemovalExample() {
   const linked = useRef(true);
   const social: SocialTransport = {

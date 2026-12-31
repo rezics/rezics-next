@@ -1,3 +1,4 @@
+import { PERSONAL_AGENT_SCOPES } from './personal-agent.ts';
 import { DEVICE_NAME_LIMIT, LIBRARY_DEVICE_SCOPES } from './device.ts';
 
 /** Native private read contracts; lengths are UTF-16 code units, counts are entries. */
@@ -50,7 +51,12 @@ const session = object({
   revoke: advice,
   device: object({
     name: s(DEVICE_NAME_LIMIT),
-    scopes: array(LIBRARY_DEVICE_SCOPES.length, s(Math.max(...LIBRARY_DEVICE_SCOPES.map((scope) => scope.length)))),
+    lifetime: s(8),
+    scopes: Math.max(
+      ...[LIBRARY_DEVICE_SCOPES, PERSONAL_AGENT_SCOPES].map((ceiling) =>
+        array(ceiling.length, s(Math.max(...ceiling.map((scope) => scope.length)))),
+      ),
+    ),
   }),
 });
 const inventory = (rows: number) => object({ kind: s(5), rows, limit: 2, truncated: 5 });

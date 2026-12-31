@@ -4,8 +4,11 @@ import { passkeyRecovery } from './passkey-recovery.ts';
 import { installBootstrap, type Bootstrap } from './bootstrap-passkey.ts';
 import { accountMail } from './recovery-kit.ts';
 import {
-  DEVICE_AUTHORIZATION_CLIENT_ID,
-  LIBRARY_DEVICE_SCOPES,
+  type DeviceClientId,
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_NAME,
+  deviceScopeCeiling,
+  isDeviceClientId,
   isRecoveryResponseProjection,
   isInteractiveAuthenticationMethods,
   isSignInAuthenticationMethods,
@@ -664,7 +667,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           selected.method === 'private_key_jwt' ||
           selected.method === 'operator' ||
           !sameScopeSet(selected.scopes, [...AUTH_READING_PREVIEW_SCOPES]))) ||
-      (selected.clientId === DEVICE_AUTHORIZATION_CLIENT_ID && !selected.deviceEvidence)
+      (isDeviceClientId(selected.clientId) && !selected.deviceEvidence)
     )
       throw new Denied();
     const client = await clientFor(selected.clientId);
@@ -742,17 +745,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       if (changed.status !== 'applied') throw new Denied(503);
     });
   }
-  async function readDeviceClient() {
+  async function readDeviceClient(clientId: DeviceClientId) {
     const client = (
       await database.query<{ scopes: string[]; display_name: string | null }>(
         `SELECT c.scopes,CASE WHEN c.display_name_writer=1 THEN c.display_name END AS display_name
          FROM auth_client c JOIN auth_client_coverage v USING (client_id)
          WHERE c.client_id=$1 AND c.first_party AND NOT c.disabled AND NOT c.erasure_fenced AND v.ready
            AND NOT EXISTS (SELECT 1 FROM auth_client_reduction r WHERE r.client_id=c.client_id)`,
-        [DEVICE_AUTHORIZATION_CLIENT_ID],
+        [clientId],
       )
     ).rows[0];
-    if (!client || !sameScopeSet(client.scopes, LIBRARY_DEVICE_SCOPES)) return null;
+    if (!client || !sameScopeSet(client.scopes, deviceScopeCeiling(clientId))) return null;
+    if (clientId === PERSONAL_AGENT_CLIENT_ID && client.display_name !== PERSONAL_AGENT_NAME) return null;
     return {
       displayName: securityDisplay(client.display_name, securityResponseLimits.displayName) ?? 'REZICS Library',
     };
@@ -1066,11 +1070,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   }
 
   function isBrowserSession(proof: SessionProof) {
-    return proof.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID && isSignInAuthenticationMethods(proof.amr);
+    return !isDeviceClientId(proof.client_id) && isSignInAuthenticationMethods(proof.amr);
   }
   function isInteractiveDeviceSource(proof: SessionProof) {
     return (
-      proof.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID &&
+      !isDeviceClientId(proof.client_id) &&
       proof.amr.some((method) => method === 'pwd' || method === 'pop' || method === 'hwk')
     );
   }
@@ -1088,6 +1092,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return { id, proof };
   }
   async function mintDeviceSession(
+    clientId: DeviceClientId,
     source: { id: string; proof: SessionProof },
     recheckPlatform: () => Promise<void>,
     consume: () => Promise<void>,
@@ -1096,20 +1101,19 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     establish: (id: string) => Promise<DeviceTokens>,
   ) {
     const ctx = await getContext();
-    const clientId = DEVICE_AUTHORIZATION_CLIENT_ID;
     const accountId = source.proof.account_id;
     const epoch = source.proof.authn_epoch;
     const authTime = source.proof.auth_time;
     const methods = source.proof.amr.join(' ');
-    // The empty Library consent marker enrolls this owner in the shared client reduction barrier.
+    // The empty device consent marker enrolls this owner in the shared client reduction barrier.
     await withIssuance(clientId, async () => {
-      if (!(await readDeviceClient())) throw new Denied();
-      await materialize(accountId, clientId, [...LIBRARY_DEVICE_SCOPES], true);
+      if (!(await readDeviceClient(clientId))) throw new Denied();
+      await materialize(accountId, clientId, [...deviceScopeCeiling(clientId)], true);
     });
     await recheckPlatform();
     return withIssuance(clientId, () =>
       runWithTransaction(ctx.adapter, async () => {
-        if (!(await readDeviceClient())) throw new Denied();
+        if (!(await readDeviceClient(clientId))) throw new Denied();
         const consent = await database.query(
           `SELECT 1 FROM auth_consent WHERE account_id=$1 AND client_id=$2
            AND cardinality(scopes)=0 AND pending_scopes IS NULL AND pending_reference IS NULL`,
@@ -1137,7 +1141,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const expiresAt = new Date((Math.floor(Date.now() / 1000) + lifetime) * 1000);
         const session = await sessionBinding(
           { clientId, scopes: scope, subjectId: accountId, epoch, authTime, deviceEvidence: source.proof },
-          () => ctx.internalAdapter.createSession(accountId, false, { expiresAt, userAgent: 'REZICS Library' }, true),
+          () =>
+            ctx.internalAdapter.createSession(
+              accountId,
+              false,
+              { expiresAt, userAgent: clientId === PERSONAL_AGENT_CLIENT_ID ? PERSONAL_AGENT_NAME : 'REZICS Library' },
+              true,
+            ),
         );
         if (!session) throw new Denied();
         if (installation)
@@ -1229,7 +1239,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const unreviewed =
         includeActivity &&
         firstParty &&
-        human.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID &&
+        !isDeviceClientId(human.client_id) &&
         isInteractiveAuthenticationMethods(human.amr)
           ? await securityActivityPending(database, human.account_id)
           : null;
@@ -2585,8 +2595,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   });
   async function interactiveViewer(headers: Headers) {
     const proof = await humanProof(headers);
-    if (!isInteractiveAuthenticationMethods(proof.amr) || proof.client_id === DEVICE_AUTHORIZATION_CLIENT_ID)
-      throw new Denied(403);
+    if (!isInteractiveAuthenticationMethods(proof.amr) || isDeviceClientId(proof.client_id)) throw new Denied(403);
     const client = await clientFor(proof.client_id);
     if (!client.first_party) throw new Denied(403);
     return { proof, id: proofSources.get(proof)!.id };
@@ -3473,6 +3482,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         if (
           id === WEBSITE_CLIENT_ID ||
           id === VAULT_WEB_CLIENT_ID ||
+          (id === PERSONAL_AGENT_CLIENT_ID &&
+            (!input.firstParty ||
+              displayName !== PERSONAL_AGENT_NAME ||
+              !sameScopeSet(granted, deviceScopeCeiling(id)))) ||
           isDeveloperClientId(id) ||
           granted.includes('media:complete')
         )
@@ -3501,6 +3514,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (previous && input.mode === 'create-or-match') {
             if (
               previous.first_party !== input.firstParty ||
+              (id === PERSONAL_AGENT_CLIENT_ID && previous.display_name !== PERSONAL_AGENT_NAME) ||
               new Set(previous.scopes).size !== granted.length ||
               previous.scopes.some((scope) => !granted.includes(scope))
             )
@@ -4122,7 +4136,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           const sessions = await database.query(
             `SELECT s.id,s."clientId" AS client_id,CASE WHEN c.display_name_writer=1 THEN c.display_name END AS client_display_name,
                     s."createdAt" AS created_at,s."expiresAt" AS expires_at,
-                    s."userAgent" AS user_agent,s.id=$2 AS current,s.device_name,
+                    s."userAgent" AS user_agent,s.id=$2 AS current,s.device_name,s.agent_lifetime,
                     CASE WHEN s.device_name IS NOT NULL THEN s."grantedScope" END AS device_scopes
              FROM session s LEFT JOIN auth_client c ON c.client_id=s."clientId"
              WHERE s."userId"=$1 AND s."expiresAt">CURRENT_TIMESTAMP

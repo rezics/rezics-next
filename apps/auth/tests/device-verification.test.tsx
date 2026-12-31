@@ -11,6 +11,7 @@ creationFixture();
 const userCode = 'BCDFG-HJKLM';
 const review = {
   review: 'issuer-review-handle',
+  clientId: 'rezics-library',
   clientName: 'REZICS Library',
   accountLabel: 'first@example.test',
   deviceName: 'Living room',
@@ -166,4 +167,55 @@ test('the unnamed CLI approval shows only its short read session', async () => {
   expect(host.textContent).toContain(m.auth_device_once());
   expect(host.textContent).not.toContain(m.auth_device_renewable());
   expect(host.textContent).not.toContain(review.deviceName);
+});
+
+const agentReview = {
+  ...review,
+  clientId: 'rezics-personal-agent',
+  clientName: 'REZICS Personal Agent',
+  deviceName: 'Reading desk',
+  scopes: ['agent_memos:create', 'agent_memos:read'],
+  lifetimes: ['once', 'session', 'day', 'extended'],
+};
+
+test('a stale agent review does not carry a long-lived choice into the next request', async () => {
+  let stale = true;
+  const calls = serve({
+    inspection: () => Response.json(agentReview),
+    decision: () => (stale ? Response.json({}, { status: 409 }) : Response.json({ status: 'approved' })),
+  });
+  const { host } = await mountPage(<DeviceVerificationPage />);
+  await inspect(host);
+  expect(host.textContent).toContain(m.auth_agent_memos_create());
+  expect(host.textContent).not.toContain(m.auth_device_renewable());
+  const long = [...host.querySelectorAll('label')].find(
+    (label) => label.textContent === m.auth_agent_lifetime_extended(),
+  );
+  await flush(() => long!.querySelector<HTMLElement>('[role="radio"]')!.click());
+  expect(host.textContent).toContain(m.auth_agent_extended_hint());
+  await flush(() => button(host, m.auth_consent_approve())!.click());
+  expect(calls.at(-1)?.body).toEqual({ review: agentReview.review, decision: 'approve', lifetime: 'extended' });
+  stale = false;
+  await inspect(host);
+  expect(host.textContent).toContain(m.auth_agent_once_hint());
+  await flush(() => button(host, m.auth_consent_approve())!.click());
+  expect(calls.at(-1)?.body).toEqual({ review: agentReview.review, decision: 'approve', lifetime: 'once' });
+  expect(host.querySelector('a[href="/security#devices"]')).not.toBeNull();
+});
+
+test('reject an agent review with no host, a Library scope or an unrecognized lifetime', async () => {
+  let invalid: unknown;
+  serve({ inspection: () => Response.json(invalid) });
+  const { host } = await mountPage(<DeviceVerificationPage />);
+  for (const change of [
+    { deviceName: null },
+    { scopes: ['library_entry:list'] },
+    { lifetimes: undefined },
+    { lifetimes: ['once', 'session', 'day', 'forever'] },
+  ]) {
+    invalid = { ...agentReview, ...change };
+    await inspect(host);
+    expect(button(host, m.auth_consent_approve())).toBeUndefined();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_device_unavailable());
+  }
 });

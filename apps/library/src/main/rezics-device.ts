@@ -1,14 +1,14 @@
-import { isDeviceName, isLibraryDeviceScopeSet, LIBRARY_DEVICE_SCOPES } from '@rezics/auth-contract';
+import { isDeviceName, isLibraryDeviceScopeSet } from '@rezics/auth-contract';
 import type { LauncherOptions } from '@rezics/launcher-core';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  createRezicsDeviceClient,
+  createLibraryDeviceClient,
   deviceAccess,
-  validGrant,
+  validLibraryDeviceGrant,
   type DeviceGrant,
-} from '../../scripts/rezics-device-authorization';
+} from '@rezics/client/device';
 import type { DeviceRequest, DeviceState, RezicsDeviceApi } from '../shared/rezics-device';
 import type { RezicsShelfOptions } from './rezics-shelf';
 
@@ -67,9 +67,9 @@ function approvalFailure(error: unknown) {
   return new Error('Could not sign in. Check your connection and the REZICS issuer and try again.');
 }
 
-export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typeof createRezicsDeviceClient>[3]) {
+export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typeof createLibraryDeviceClient>[3]) {
   const { secretStorage, dataDir, catalogUrl, issuer, fetcher } = options;
-  const client = () => createRezicsDeviceClient(issuer, catalogUrl, fetcher, time);
+  const client = () => createLibraryDeviceClient(issuer, catalogUrl, fetcher, time);
   const path = join(dataDir, 'rezics-device.vault');
   const listeners = new Set<() => void>();
   let loading: Promise<void> | undefined;
@@ -110,7 +110,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
           saved.catalog !== catalog ||
           saved.profile !== dataDir ||
           !deviceName(saved.name) ||
-          !validGrant(saved.grant, LIBRARY_DEVICE_SCOPES)
+          !validLibraryDeviceGrant(saved.grant)
         )
           throw new Error();
         if (saved.grant.refreshUntil <= Date.now()) {

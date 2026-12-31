@@ -94,6 +94,25 @@ This selection grants no member, publishing or automation rights. It sends no Re
 reading history or account identity to the app. Removing a shortcut leaves individual connections
 unchanged. Each person controls their own sign-in and sharing.
 
+## Personal agent connections
+
+[Connect a trusted personal host](../../../examples/agents/personal.md) from your terminal. Enter the
+code in Auth and verify the signed-in account, **REZICS Personal Agent**, the host-supplied name and
+each requested permission. Approve one request within five minutes, eight hours, one day or up to 90 days
+with a 30-day idle limit. A tool that reads several pages uses several requests. Reviewing the live
+operation catalogue does not spend the one-request approval.
+
+Auth registers `rezics-personal-agent` separately from Library. Each connection is a proof-bound
+session for the approving human. It confers no standing account-wide consent or access to hosted
+inference. Developer Connect continues to share only the approved claims. Product gates and the
+person’s current authority still apply.
+
+Use **Security → Devices and sessions** to inspect, narrow or end access. Compare the reference with
+`rezics-agent status` to distinguish hosts with the same label. Earlier broader tokens stop working
+after a reduction. Revocation stops renewal and new requests immediately, including from a lost host.
+Requests already admitted may finish. Other hosts stay connected.
+See the [issuer contract](../../../services/auth/device-authorization.md#personal-agents).
+
 ## Library device authorization
 
 REZICS Library and its headless CLI share the public first-party client `rezics-library`. A trusted operator

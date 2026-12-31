@@ -231,8 +231,18 @@ See [Recovery](registration.md#recovery) for shared advice and bounds.
 
 Device verification uses the ordinary sign-in and account chooser with a fixed return to `/device`. The person
 enters the code from the device after signing in. The page submits the code in a same-origin POST and displays
-the issuer's account, application and exact permissions before offering explicit approval or decline. Named
-requests show the supplied device label in isolated text with the idle and absolute renewal limits. Unnamed
-CLI requests show the five-minute limit. Only the issuer's supported scope sets pass the review parser. The review
-handle stays in mounted memory. Account switching requires code entry again. A lost decision reply shows a
-generic unknown outcome and directs the person to check the initiating device.
+the issuer's account, registered application and exact permissions before offering explicit approval or decline.
+The issuer's client ID selects the scope set. REZICS Library shows its renewal terms for named devices and the
+five-minute limit for its unnamed command. The review handle stays in mounted memory. Account switching requires
+code entry again. A lost decision reply directs the person to check the initiating device.
+
+[REZICS Personal Agent](../../examples/agents/personal.md) requires a host name. The host supplies that label
+and may pass private results to a model. Compare the name, account and permissions with the command you started.
+Each fresh review starts at **One request**. It expires in five minutes and the first admitted operation consumes
+it even on failure. Discovery and connection status checks do not consume it. For a task that needs several
+requests, choose **8 hours** or **24 hours**. **Up to 90 days** requires renewal within each 30-day idle period.
+The browser sends the selected duration only with approval. If any duration is unknown or missing, start a new
+review. Decline a broader request and run the command again with fewer permissions.
+
+After approval, return to the host to complete the connection. The same page links to
+[Devices and sessions](security.md#review-sessions-and-devices) to check or end access.

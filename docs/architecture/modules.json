@@ -253,10 +253,6 @@
       "exclude": ["**/fixture.json", "**/fixtures/**", "**/test/**", "**/tests/**"]
     },
     {
-      "path": "apps/library/scripts/rezics-device-authorization.ts",
-      "extensions": [".ts"]
-    },
-    {
       "path": "apps/local-editor/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
       "exclude": [
@@ -5088,17 +5084,12 @@
       "id": "library-desktop",
       "kind": "adapter",
       "owner": "launcher",
-      "paths": [
-        "apps/library/scripts/rezics-device-authorization.ts",
-        "apps/library/src/**",
-        "examples/launcher/extensions/*/manifest.json"
-      ],
+      "paths": ["apps/library/src/**", "examples/launcher/extensions/*/manifest.json"],
       "publicEntries": ["@rezics/library/host"],
       "allowedDependencies": [
         "library-contract",
         "library-core",
         "auth-contract",
-        "auth-request-proofs",
         "client",
         "composition",
         "distribution",
@@ -5891,6 +5882,8 @@
         "@rezics/client",
         "@rezics/client/account-key",
         "@rezics/client/automation",
+        "@rezics/client/device",
+        "@rezics/client/personal-agent",
         "@rezics/client/chapter-discovery",
         "@rezics/client/distribution",
         "@rezics/client/collection-designation",
@@ -5921,6 +5914,7 @@
         "benchmark-tasks",
         "access-policy",
         "auth-contract",
+        "auth-request-proofs",
         "bounds",
         "composition",
         "conversation-export",

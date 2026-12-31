@@ -13,7 +13,9 @@ import {
 import { readNativePermissionAccount } from './account-authority.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
 import {
-  DEVICE_AUTHORIZATION_CLIENT_ID,
+  PERSONAL_AGENT_CLIENT_ID,
+  isDeviceClientId,
+  personalAgentActions,
   MAX_CONSENTED_SCOPES,
   MAX_CONSENTED_SCOPE_OCTETS,
 } from '@rezics/auth-contract';
@@ -490,7 +492,14 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       if (protectedHeader.typ !== 'at+jwt' || typeof protectedHeader.kid !== 'string' || !protectedHeader.kid)
         throw invalid();
       claims(payload, config, at, scopeClaimLimit);
-      if (payload.client_id === DEVICE_AUTHORIZATION_CLIENT_ID) {
+      let scopes = payload.scope ? (payload.scope as string).split(' ') : [];
+      if (payload.client_id === PERSONAL_AGENT_CLIENT_ID) {
+        // No mounted operation means no authority (including direct ports and upgraded sockets).
+        const actions = context.operationId && personalAgentActions(scopes, context.operationId);
+        if (!actions || !dpopRequest) throw invalid();
+        scopes = actions;
+      }
+      if (isDeviceClientId(payload.client_id)) {
         if (!dpopRequest || !(await activeDevice(config, payload, context, dpopRequest, token))) throw invalid();
       } else if (dpopRequest || Object.hasOwn(payload, 'cnf')) throw invalid();
       const accountId = payload.sub!;
@@ -545,7 +554,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
         kind: 'account',
         accountId,
         clientId: payload.client_id as string,
-        scopes: Object.freeze(payload.scope ? (payload.scope as string).split(' ') : []),
+        scopes: Object.freeze(scopes),
         requestedBy,
         authnEpoch: payload.authn_epoch as number,
       });

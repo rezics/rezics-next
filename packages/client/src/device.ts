@@ -1,16 +1,21 @@
 import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
-import type { DeviceAccess } from '@rezics/launcher-core';
 import {
-  DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
-  DEVICE_AUTHORIZATION_SCOPES as scopes,
-  isLibraryDeviceScopeSet,
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  DEVICE_AUTHORIZATION_SCOPES,
+  PERSONAL_AGENT_CLIENT_ID,
+  type DeviceClientId,
+  type PersonalAgentLifetime,
+  isDeviceName,
+  isDeviceScopeSet,
+  isPersonalAgentLifetime,
+  personalAgentLifetimeSeconds,
 } from '@rezics/auth-contract';
 import { setTimeout as delay } from 'node:timers/promises';
 
 type ProofKey = Awaited<ReturnType<typeof createProofKey>>;
 
 /** Sign the final Kernel URL and method after client path rewriting, including each retry. */
-export function deviceAccess(origin: string, token: string, key: ProofKey): DeviceAccess {
+export function deviceAccess(origin: string, token: string, key: ProofKey) {
   return {
     token,
     signedFetch(fetcher = fetch) {
@@ -21,6 +26,7 @@ export function deviceAccess(origin: string, token: string, key: ProofKey): Devi
           throw new Error('Untrusted REZICS API target.');
         const method = (init?.method ?? source?.method ?? 'GET').toUpperCase();
         const headers = new Headers(init?.headers ?? source?.headers);
+        headers.delete('cookie');
         headers.set('authorization', 'DPoP ' + token);
         headers.set('dpop', await signDPoP(key, method, url, token));
         return fetcher(source ?? url.href, {
@@ -42,6 +48,7 @@ const developmentResource = 'https://api.rezics.test';
 const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
 const requestTimeout = 10_000;
 const responseLimit = 16_384;
+const idleLimit = 30 * 24 * 60 * 60;
 
 type Timing = {
   now(): number;
@@ -146,7 +153,34 @@ function readAccessToken(reply: Record<string, unknown>, expected: readonly stri
   return access_token;
 }
 
-export function createRezicsDeviceClient(
+/** Only Library has a short, unnamed read command. */
+export function createLibraryDeviceClient(
+  issuerSetting: string | undefined,
+  catalogSetting: string,
+  fetcher?: typeof fetch,
+  time?: Timing,
+) {
+  const { named, authorize } = deviceClient(
+    DEVICE_AUTHORIZATION_CLIENT_ID,
+    issuerSetting,
+    catalogSetting,
+    fetcher,
+    time,
+  );
+  return { ...named, authorize };
+}
+
+export function createPersonalAgentClient(
+  issuerSetting?: string,
+  catalogSetting = productionResource,
+  fetcher?: typeof fetch,
+  time?: Timing,
+) {
+  return deviceClient(PERSONAL_AGENT_CLIENT_ID, issuerSetting, catalogSetting, fetcher, time).named;
+}
+
+function deviceClient(
+  clientId: DeviceClientId,
   issuerSetting: string | undefined,
   catalogSetting: string,
   fetcher: typeof fetch = fetch,
@@ -203,6 +237,7 @@ export function createRezicsDeviceClient(
       const remaining = expiresAt - time.now();
       if (remaining <= 0) break;
       const pollTimeout = AbortSignal.timeout(Math.min(requestTimeout, Math.ceil(remaining)));
+      const sentAt = Date.now();
       const poll = await post(
         '/token',
         { grant_type: deviceGrant, device_code: offer.deviceCode },
@@ -223,7 +258,7 @@ export function createRezicsDeviceClient(
         interval *= 2;
         continue;
       }
-      if (poll.ok) return { reply, key };
+      if (poll.ok) return { reply, key, sentAt };
       if (reply.error === 'authorization_pending') continue;
       if (reply.error === 'slow_down') {
         interval += 5_000;
@@ -238,6 +273,7 @@ export function createRezicsDeviceClient(
   }
 
   async function authorize(showCode: (code: string, uri: string) => void, signal: AbortSignal) {
+    const scopes = DEVICE_AUTHORIZATION_SCOPES;
     const { reply, key } = await exchange({ scope: scopes.join(' ') }, showCode, signal);
     const token = readAccessToken(reply, scopes);
     return {
@@ -248,27 +284,33 @@ export function createRezicsDeviceClient(
 
   async function approveDevice(
     name: string,
-    requested: string[],
+    requested: readonly string[],
     showCode: (code: string, uri: string) => void,
     signal: AbortSignal,
   ) {
-    const { reply, key } = await exchange({ scope: requested.join(' '), device_name: name }, showCode, signal);
-    return readSession(reply, requested, key);
+    if (!isDeviceName(name) || !isDeviceScopeSet(clientId, requested))
+      throw new Error('Choose a device name and permissions for this application.');
+    const scopes = [...requested];
+    const { reply, key, sentAt } = await exchange({ scope: scopes.join(' '), device_name: name }, showCode, signal);
+    return readSession(clientId, reply, scopes, key, sentAt);
   }
 
   async function renewDevice(previous: DeviceGrant) {
+    const sentAt = Date.now();
+    if (!validGrant(previous, clientId) || previous.refreshUntil <= sentAt)
+      throw new Error('Device access could not be renewed.');
     // A lost response can mean rotation succeeded. Never replay the old refresh token.
     const response = await post(
       '/token',
       { grant_type: 'refresh_token', refresh_token: previous.refresh },
       AbortSignal.timeout(requestTimeout),
       previous.key,
-    );
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
+    ).catch(() => undefined);
+    if (!response?.ok) {
+      await response?.body?.cancel().catch(() => {});
       throw new Error('Device access could not be renewed.');
     }
-    return readSession(await readReply(response), previous.scopes, previous.key, previous);
+    return readSession(clientId, await readReply(response), previous.scopes, previous.key, sentAt, previous);
   }
 
   async function revoke(token: string, hint: 'access_token' | 'refresh_token', key: ProofKey) {
@@ -282,26 +324,63 @@ export function createRezicsDeviceClient(
     if (!response?.ok) throw new Error('Could not confirm REZICS session revocation.');
   }
 
-  return {
-    authorize,
-    revoke: (grant: DeviceGrant) => revoke(grant.refresh, 'refresh_token', grant.key),
+  const named = {
+    async revoke(grant: DeviceGrant) {
+      if (!validGrant(grant, clientId)) throw new Error('Invalid device grant.');
+      return revoke(grant.refresh, 'refresh_token', grant.key);
+    },
     approveDevice,
     renewDevice,
     origin: issuer.origin,
     catalog: new URL(catalogSetting).origin,
+    resource,
   };
+  return { named, authorize };
 }
 
 export type DeviceGrant = {
+  // Library owns its existing vault shape. The separate agent store requires all three agent fields.
+  clientId?: typeof PERSONAL_AGENT_CLIENT_ID;
   key: ProofKey;
   accountId: string;
   grantId: string;
   refresh: string;
   refreshUntil: number;
+  lifetime?: PersonalAgentLifetime;
+  approvedUntil?: number;
   scopes: string[];
 };
 
-export function validGrant(grant: DeviceGrant, allowed: readonly string[]) {
+export function validLibraryDeviceGrant(value: unknown): value is DeviceGrant {
+  return validGrant(value, DEVICE_AUTHORIZATION_CLIENT_ID);
+}
+
+export function validPersonalAgentGrant(
+  value: unknown,
+): value is DeviceGrant & { lifetime: PersonalAgentLifetime; approvedUntil: number } {
+  return validGrant(value, PERSONAL_AGENT_CLIENT_ID);
+}
+
+function validGrant(value: unknown, clientId: DeviceClientId): value is DeviceGrant {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const grant = value as DeviceGrant;
+  if (!Number.isSafeInteger(grant.refreshUntil)) return false;
+  if (clientId === PERSONAL_AGENT_CLIENT_ID) {
+    const { lifetime, approvedUntil } = grant;
+    const now = Date.now();
+    if (
+      grant.clientId !== PERSONAL_AGENT_CLIENT_ID ||
+      !isPersonalAgentLifetime(lifetime) ||
+      typeof approvedUntil !== 'number' ||
+      !Number.isSafeInteger(approvedUntil) ||
+      approvedUntil <= 0 ||
+      approvedUntil % 1000 !== 0 ||
+      approvedUntil > now + personalAgentLifetimeSeconds(lifetime) * 1000 ||
+      grant.refreshUntil > approvedUntil ||
+      grant.refreshUntil > now + idleLimit * 1000
+    )
+      return false;
+  } else if ('clientId' in grant || 'lifetime' in grant || 'approvedUntil' in grant) return false;
   return (
     grant.key?.kty === 'EC' &&
     grant.key.crv === 'P-256' &&
@@ -312,16 +391,16 @@ export function validGrant(grant: DeviceGrant, allowed: readonly string[]) {
     /^[a-z0-9_-]{43}$/iu.test(grant.grantId) &&
     typeof grant.refresh === 'string' &&
     /^[a-z0-9._-]{32,256}$/iu.test(grant.refresh) &&
-    Number.isSafeInteger(grant.refreshUntil) &&
-    isLibraryDeviceScopeSet(grant.scopes) &&
-    grant.scopes.every((scope) => allowed.includes(scope))
+    isDeviceScopeSet(clientId, grant.scopes)
   );
 }
 
 function readSession(
+  clientId: DeviceClientId,
   reply: Record<string, unknown>,
   allowed: readonly string[],
   key: ProofKey,
+  sentAt: number,
   previous?: DeviceGrant,
 ) {
   const { account_id, grant_id, refresh_token, refresh_expires_in, expires_in, scope } = reply;
@@ -331,20 +410,40 @@ function readSession(
     typeof grant_id !== 'string' ||
     typeof refresh_token !== 'string' ||
     typeof scope !== 'string' ||
-    !isSecondCount(refresh_expires_in, 2_592_000) ||
+    !isSecondCount(refresh_expires_in, idleLimit) ||
     !isSecondCount(expires_in, 300)
   )
     throw invalid;
-  const grant = {
+  const grant: DeviceGrant = {
     key,
     accountId: account_id,
     grantId: grant_id,
     refresh: refresh_token,
-    refreshUntil: Date.now() + refresh_expires_in * 1000,
+    refreshUntil: sentAt + refresh_expires_in * 1000,
     scopes: scope.split(' '),
   };
+  if (clientId === PERSONAL_AGENT_CLIENT_ID) {
+    const { agent_lifetime: lifetime, approval_expires_at: absolute } = reply;
+    if (
+      !isPersonalAgentLifetime(lifetime) ||
+      typeof absolute !== 'number' ||
+      !Number.isSafeInteger(absolute) ||
+      absolute * 1000 <= Date.now() ||
+      refresh_expires_in > absolute - Math.floor(sentAt / 1000) ||
+      expires_in > refresh_expires_in ||
+      (previous && (previous.lifetime !== lifetime || previous.approvedUntil !== absolute * 1000))
+    )
+      throw invalid;
+    grant.clientId = clientId;
+    grant.lifetime = lifetime;
+    grant.approvedUntil = absolute * 1000;
+    // Preserve the browser decision. Only extended access has a sliding idle deadline.
+    grant.refreshUntil = Math.min(grant.refreshUntil, grant.approvedUntil);
+    if (previous && lifetime !== 'extended') grant.refreshUntil = Math.min(grant.refreshUntil, previous.refreshUntil);
+  }
   if (
-    !validGrant(grant, allowed) ||
+    !validGrant(grant, clientId) ||
+    grant.scopes.some((scope) => !allowed.includes(scope)) ||
     (previous
       ? previous.accountId !== account_id || previous.grantId !== grant_id || previous.refresh === refresh_token
       : grant.scopes.length !== allowed.length)
@@ -352,5 +451,5 @@ function readSession(
     throw invalid;
   const token = readAccessToken(reply, grant.scopes);
   if (token === refresh_token) throw invalid;
-  return { grant, token, expiresAt: Date.now() + expires_in * 1000 };
+  return { grant, token, expiresAt: Math.min(grant.refreshUntil, sentAt + expires_in * 1000) };
 }

@@ -1,7 +1,9 @@
+import { PERSONAL_AGENT_CLIENT_ID, type PersonalAgentLifetime } from '@rezics/auth-contract';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { type FormEvent, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { AgentLifetime } from './agent-lifetime';
 import { ErrorAlert } from './alert';
 import { AuthActions, AuthHelp, AuthTask, AuthTaskSection } from './auth-task-view';
 import { AuthButton as Button, authLinkClass } from './button';
@@ -24,7 +26,7 @@ type Page =
   | { kind: 'checking' | 'viewer-unavailable' | 'signed-out' | 'forbidden' }
   | { kind: 'code'; issue?: CodeIssue; pending?: boolean }
   | { kind: 'review'; value: DeviceReview; pending?: DeviceDecision }
-  | { kind: 'outcome'; status: Outcome };
+  | { kind: 'outcome'; status: Outcome; agent: boolean };
 
 function issueMessage(issue: CodeIssue) {
   switch (issue) {
@@ -39,10 +41,10 @@ function issueMessage(issue: CodeIssue) {
   }
 }
 
-function outcomeMessage(status: Outcome) {
+function outcomeMessage(status: Outcome, agent: boolean) {
   switch (status) {
     case 'approved':
-      return m.auth_device_approved();
+      return agent ? m.auth_agent_approved() : m.auth_device_approved();
     case 'denied':
       return m.auth_device_denied();
     case 'unknown':
@@ -53,6 +55,7 @@ function outcomeMessage(status: Outcome) {
 export function DeviceVerificationPage() {
   const [page, setPage] = useState<Page>({ kind: 'checking' });
   const [code, setCode] = useState('');
+  const [lifetime, setLifetime] = useState<PersonalAgentLifetime>('once');
   const current = useRef(page);
   const active = useRef<AbortController | null>(null);
   const hidden = useRef(false);
@@ -103,7 +106,8 @@ export function DeviceVerificationPage() {
       if (input.current) input.current.value = '';
       flushSync(() => {
         setCode('');
-        if (state.kind === 'review' && state.pending) show({ kind: 'outcome', status: 'unknown' });
+        if (state.kind === 'review' && state.pending)
+          show({ kind: 'outcome', status: 'unknown', agent: state.value.clientId === PERSONAL_AGENT_CLIENT_ID });
         else if (state.kind !== 'outcome') show({ kind: 'checking' });
       });
     };
@@ -139,6 +143,7 @@ export function DeviceVerificationPage() {
     if (result.kind === 'review' || result.kind === 'signed-out' || result.kind === 'forbidden') {
       if (input.current) input.current.value = '';
       setCode('');
+      setLifetime('once');
       show(result.kind === 'review' ? result : { kind: result.kind });
     } else {
       show({ kind: 'code', issue: result.kind });
@@ -151,14 +156,16 @@ export function DeviceVerificationPage() {
     const controller = start();
     if (!controller) return;
     show({ ...review, pending: decision });
-    const result = await decideDevice(review.value.review, decision, controller.signal);
+    const agent = review.value.clientId === PERSONAL_AGENT_CLIENT_ID;
+    const result = await decideDevice(review.value.review, decision, controller.signal, agent ? lifetime : undefined);
     if (!finish(controller)) return;
-    if (result.kind === 'approved' || result.kind === 'denied') show({ kind: 'outcome', status: result.kind });
-    else if (result.kind === 'unavailable') show({ kind: 'outcome', status: 'unknown' });
+    if (result.kind === 'approved' || result.kind === 'denied') show({ kind: 'outcome', status: result.kind, agent });
+    else if (result.kind === 'unavailable') show({ kind: 'outcome', status: 'unknown', agent });
     else if (result.kind === 'signed-out' || result.kind === 'forbidden') show({ kind: result.kind });
     else show({ kind: 'code', issue: result.kind });
   }
 
+  const agentReview = page.kind === 'review' && page.value.clientId === PERSONAL_AGENT_CLIENT_ID;
   return (
     <AuthPage heading={m.auth_device_heading()}>
       <AuthTask>
@@ -223,24 +230,24 @@ export function DeviceVerificationPage() {
                 <strong className="wrap-anywhere">
                   <bdi>{page.value.deviceName}</bdi>
                 </strong>
-                <p className="text-sm">{m.auth_device_renewable()}</p>
+                <p className="text-sm">{agentReview ? m.auth_agent_trust() : m.auth_device_renewable()}</p>
               </div>
             ) : (
               <p>{m.auth_device_once()}</p>
             )}
-            {page.value.scopes.length > 0 ? (
-              <ul aria-label={m.auth_consent_heading()} className="grid min-w-0 gap-2">
-                {page.value.scopes.map((scope) => (
-                  <li key={scope} className="grid min-w-0 gap-1 rounded-lg border border-border p-3">
-                    <Permission scope={scope} compact />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{m.auth_consent_empty()}</p>
-            )}
+            <ul aria-label={m.auth_consent_heading()} className="grid min-w-0 divide-y">
+              {page.value.scopes.map((scope) => (
+                <li key={scope} className="grid min-w-0 gap-1 py-2 first:pt-0 last:pb-0">
+                  <Permission scope={scope} compact />
+                </li>
+              ))}
+            </ul>
             <p className="text-sm text-muted-foreground">{m.auth_device_scope_limit()}</p>
-            <p className="text-sm font-medium">{m.auth_device_review_hint()}</p>
+            {agentReview ? (
+              <AgentLifetime value={lifetime} change={setLifetime} disabled={Boolean(page.pending)} />
+            ) : (
+              <p className="text-sm font-medium">{m.auth_device_review_hint()}</p>
+            )}
             <AuthActions>
               <Button
                 onClick={() => void decide('approve')}
@@ -268,8 +275,13 @@ export function DeviceVerificationPage() {
         {page.kind === 'outcome' ? (
           <AuthTaskSection>
             <p role="status" ref={resultMessage} tabIndex={-1}>
-              {outcomeMessage(page.status)}
+              {outcomeMessage(page.status, page.agent)}
             </p>
+            {page.agent && page.status !== 'denied' ? (
+              <a href="/security#devices" className={authLinkClass('default')}>
+                {m.auth_agent_review_access()}
+              </a>
+            ) : null}
             {page.status === 'unknown' ? null : (
               <AuthActions>
                 <Button variant="outline" onClick={() => void readViewer()}>

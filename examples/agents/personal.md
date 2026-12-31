@@ -1,0 +1,142 @@
+# Connect your own agent
+
+Use a trusted host to read private data or change it with your approval. For example, let one assistant
+search your memos and save a new one without giving it permission to revise older entries. You can end
+that connection from another device, even if you lose the host.
+
+## Install the host
+
+From a trusted [Bun workspace](../../docs/development/README.md#commands), run these commands in your
+own terminal. The example uses a private POSIX directory. Keep it outside the checkout, shared folders
+and model-accessible paths. The connection file contains a private signing key and rotating credential.
+The local SQLite store enforces owner-only access and does **not** encrypt the file. Use a protected
+volume or supply a secure store to the [SDK](#use-your-own-host).
+
+```sh
+bun examples/agents/install.ts
+export PATH="$HOME/.local/bin:$PATH"
+umask 077
+PRIVATE="$HOME/.local/state/rezics/reading-desk"
+mkdir -p "$PRIVATE"
+export REZICS_AGENT_SESSION="$PRIVATE/session.sqlite"
+rezics-agent connect --name "Reading desk" --scope agent_memos:read --scope agent_memos:create
+```
+
+The installer writes `rezics-agent` to `~/.local/bin`, or to an absolute directory supplied as its
+single argument. It refuses to replace an existing executable. Keep this checkout and Bun installed.
+The launcher returns to the trusted checkout and disables automatic dotenv loading. For direct use,
+substitute `bun examples/agents/cli.ts` for `rezics-agent` from the checkout root. For example, a read-only
+connection starts with `bun examples/agents/cli.ts connect --name "Reading desk" --scope agent_memos:read`.
+
+## Check the request
+
+1. In your browser open the displayed Auth address, normally `https://auth.rezics.com/device`.
+   Enter the code from **your own terminal** within ten minutes. Do not send it to a model or another person.
+2. Check the signed-in account, **REZICS Personal Agent**, the host name and every permission.
+   The host chose the name. It may pass results to a model. Decline unexpected requests. If you need
+   fewer permissions, decline and start a smaller request.
+3. Select a duration and approve. Wait for the original terminal to show your account ID, session ID,
+   permissions, current expiry and absolute deadline. If you already know the account ID, set
+   `REZICS_ACCOUNT_ID` before connecting to reject and revoke a different approval.
+
+| Choice | When access ends |
+| --- | --- |
+| One request, the default | After the first admitted Kernel request or five minutes, whichever comes first. Reading the live OpenAPI catalogue and checking status do not spend it. The host treats a sent request as spent even if it fails. |
+| 8 hours | Eight hours after redemption, including time away. |
+| 24 hours | One day after redemption. |
+| Up to 90 days | After 30 days without renewal or 90 days since redemption. Renewing cannot move the final deadline. |
+
+A tool may need several requests. Reading another page, writing after a lookup and checking a saved
+revision each need another request. Choose a longer duration for that work and narrow the host's
+[tool permissions](approval.md) to the task and exact resources you approved.
+
+## Use the connection
+
+```sh
+rezics-agent status
+export REZICS_AGENT_TOPICS=knowledge
+```
+
+Compare the account and session IDs with **Account → Security → Devices and sessions**. Pin the expected
+account with `REZICS_ACCOUNT_ID` for future runs. Do not combine this session with another credential,
+publisher, or endpoint override. Choose `read` for reads or `draft` for private edits with `REZICS_AGENT_ACCESS`.
+The host checks its own policy in addition to the browser grant. Follow the [approval guide](approval.md)
+to prepare a proposal for the exact tools and inputs. Review it in your own terminal before handing
+the session to an assistant. The model cannot call `connect`, choose the session path or approve itself.
+
+```sh
+export REZICS_AGENT_ACCESS=draft
+bun examples/agents/approve.ts "$PRIVATE/proposal.json" "$PRIVATE/policy.json" 15
+export REZICS_AGENT_POLICY_FILE="$PRIVATE/policy.json"
+export REZICS_AGENT_ACTIVITY="$PRIVATE/activity.sqlite"
+rezics-agent tools
+```
+
+The optional `REZICS_AGENT_ACTIVITY` file holds activity metadata in a separate private store.
+Use `rezics-agent activity` to review it.
+
+For example, approve `knowledge_memo_search` for the selected query. To save a new memo, choose draft
+access and approve `knowledge_memo_create` with its exact body and a fresh command key. Keep the key
+and input together to reconcile an uncertain result. Run only the commands you approved.
+
+```sh
+echo '{"q":"reading list","limit":5}' | rezics-agent knowledge_memo_search
+echo '{"key":"01952dda-bd8f-7bf3-b008-551040fa7a84","markdown":"Reading list for Friday"}' | rezics-agent knowledge_memo_create
+```
+
+For MCP start `rezics-agent mcp` with the same trusted environment and policy. Keep the connection file,
+access records and private results out of shared logs. For local development only, supply both loopback
+HTTP origins with `REZICS_AUTH_ORIGIN` and `REZICS_ORIGIN` when connecting. Unset them afterwards.
+The saved connection fixes the issuer and Kernel pair.
+
+## Select permissions
+
+Repeat `--scope` once per permission. `rezics-agent connect --help` lists them all. Writes can
+return the affected record. Request reads separately to inspect other records or confirm a result.
+
+| Permission | What it permits |
+| --- | --- |
+| `agent_memos:read`, `agent_memos:create`, `agent_memos:revise` | Search and read private memos and versions, create new memos or revise existing ones independently. Add Subject reads to resolve or add catalogue links. |
+| `agent_notes:read`, `agent_notes:create`, `agent_notes:revise` | Inspect notebooks, document history and links, add notebooks or notes, or edit and organize notes. Other collaborators may see edits to shared material. |
+| `agent_library:read`, `agent_library:write` | Read entries, labels and copies, or update entries, visibility and annotations and add or edit copies. Include collection reads for Everything. |
+| `agent_progress:read`, `agent_progress:write` | Read progress, diary, journal, hosted chapters and saved places, or start and update sessions, journals and places. Continue needs both Library and progress reads. |
+| `agent_collections:read`, `agent_collections:write` | Read collections, history, rules and previews, or create lists and change their entries, rules and visibility. Public lists can expose changes. Reviewing a Library operation also needs Library reads. |
+| `agent_subjects:read` | Search Subjects, inspect catalogue revisions and definitions, and read public notes and conversations. Personal search filters need the corresponding Library or collection read. |
+| `agent_studio:read`, `agent_studio:write` | Inspect manuscripts, chapter drafts and history, or edit chapters, title and order. Publishing a release is separate. |
+| `agent_chats:read`, `agent_chats:write` | Read your conversations and drafts or prepare and edit a private transcript. Sharing requires a separate flow. |
+| `agent_community:read`, `agent_community:write` | Read discussions, notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
+| `agent_feeds:read`, `agent_feeds:write` | Read preferences and signed-in feeds, including progress shown there. Changing the sidebar requires both permissions. |
+
+The [operation list](../../packages/auth-contract/src/personal-agent.ts) is a ceiling. Every call still
+needs the relevant platform feature, account and resource permissions. A narrower host policy can hide
+more tools. Personal connections exclude delegated publishing, billing, account administration, generic
+bulk changes, exports and permanent deletion.
+
+## Review, recover or disconnect
+
+- `rezics-agent status` checks the live account and current permissions with Auth. Opening a new process
+  or checking status rotates the saved credential. Run one owner command at a time per file.
+- In **Devices and sessions**, match the session ID as names can repeat. Expand the permissions to
+  remove one. Earlier broader access stops working. Restart the host to adopt the reduced permissions.
+  Increasing access or extending the final deadline requires a new approval.
+- `rezics-agent disconnect` revokes just this session and clears the local record after Auth responds.
+  Alternatively sign out the selected session in Security, even from another device. Requests already
+  admitted may finish. The host may retain data it has already received.
+- After an interrupted connection, review Security for an untracked session. After an uncertain renewal,
+  the host refuses to replay the credential. Retry `disconnect` or sign out the matching session in
+  Security before reconnecting. If the private file is missing or unreadable, revoke the old session
+  in Security and choose a new private file. Deleting a file alone does not revoke access.
+
+## Use your own host
+
+Import `connectPersonalAgent`, `resumePersonalAgent` and `disconnectPersonalAgent` from
+`@rezics/client/personal-agent`. Use a dedicated `PersonalSessionStore` whose synchronous `load()`
+returns `{version, value}` with `null` for an empty record. Its durable `save(version, value)` must commit
+only on that exact version and increment the version by one, including when clearing the record.
+Use [the owner terminal](personal.ts) and [private storage](reader-store.ts) as examples.
+
+Use only the returned session's `origin`, `accountId` and signed `fetch` for Kernel calls. Filter tools by
+`allows(operationId)` and check `isActive()` before work. These are local checks. Kernel independently
+checks each admitted request with [Auth](../../services/auth/device-authorization.md#personal-agents).
+Only Auth and the trusted host handle device credentials. Keep that store and transport inaccessible to
+model-supplied arguments.

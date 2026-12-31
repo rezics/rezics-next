@@ -50,6 +50,12 @@ evidence. The separate `@rezics/client/inference` client requires a host-reviewe
 [quote and exact approval](../../services/kernel/src/ai/README.md#calling-sequence).
 There is no model-callable spending tool.
 
+[Connect a personal host](../../examples/agents/personal.md) with `@rezics/client/personal-agent`.
+The trusted host keeps one private credential and signing key per account connection and gives its
+tools only the account-bound transport. The lower-level `@rezics/client/device` entry provides separate
+Library and personal clients for the [issuer protocol](../../services/auth/device-authorization.md).
+Keep both entries in the trusted process.
+
 Use [the shared Catalogue adapter](src/distribution.ts) through `@rezics/client/distribution`
 for file and package reads. Web, CLI and the Subjects tools use one typed transport with the
 [portable distribution library](../distribution/README.md). Only the Kernel receives requests.

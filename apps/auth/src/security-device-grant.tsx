@@ -15,6 +15,7 @@ export function SecurityDeviceGrant({
   sessionId,
   viewerId,
   device,
+  subject,
   disabled,
   begin,
   reduced,
@@ -23,6 +24,7 @@ export function SecurityDeviceGrant({
   sessionId: string;
   viewerId: string;
   device: NamedDevice;
+  subject: string;
   disabled: boolean;
   begin(): Lease | null;
   reduced(scopes: string[]): void;
@@ -30,7 +32,8 @@ export function SecurityDeviceGrant({
 }) {
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
-  const [unknown, setUnknown] = useState(false);
+  const [result, setResult] = useState<'reduced' | 'unknown' | null>(null);
+  const unknown = result === 'unknown';
   const active = useRef<Review | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   useLayoutEffect(
@@ -82,10 +85,11 @@ export function SecurityDeviceGrant({
       response.body.status === 'reduced'
     ) {
       setOpen(false);
+      setResult('reduced');
       reduced(scopes);
     } else {
       // A missing acknowledgement cannot distinguish a stale review from a lost reply.
-      setUnknown(true);
+      setResult('unknown');
     }
   }
 
@@ -97,21 +101,30 @@ export function SecurityDeviceGrant({
         variant="outline"
         className="justify-self-start"
         aria-expanded={open}
-        aria-label={m.auth_inventory_review_named({ name: device.name })}
+        aria-label={m.auth_inventory_review_named({ name: subject })}
         aria-disabled={Boolean(review)}
-        onClick={() => !active.current && setOpen(!open)}
+        onClick={() => {
+          if (active.current) return;
+          if (!unknown) setResult(null);
+          setOpen(!open);
+        }}
       >
         {device.scopes.length === 1
           ? m.auth_inventory_permission({ count: 1 })
           : m.auth_inventory_permissions({ count: device.scopes.length })}
       </Button>
+      {result === 'reduced' ? (
+        <p role="status" className="text-sm">
+          {m.auth_device_reduced()}
+        </p>
+      ) : null}
       {unknown ? <ErrorAlert>{m.auth_device_reduction_unknown()}</ErrorAlert> : null}
       {review ? (
         review.sending ? (
           <p role="status">{m.auth_inventory_loading()}</p>
         ) : (
           <SecurityActionReview
-            title={m.auth_inventory_review_named({ name: device.name })}
+            title={m.auth_inventory_review_named({ name: subject })}
             consequence={<p>{m.auth_device_reduction_hint()}</p>}
             confirmLabel={m.auth_inventory_reduce()}
             confirm={() => void confirm(review)}

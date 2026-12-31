@@ -82,7 +82,7 @@ keeps the online results and explains that it could not check installations.
 ## Credential boundary
 
 [Electron main](../../../apps/library/src/main/rezics-device.ts) owns polling, token rotation, renewal
-and revocation. The [device client](../../../apps/library/scripts/rezics-device-authorization.ts) requires
+and revocation. The [device client](../../../packages/client/src/device.ts) requires
 the production pair `https://auth.rezics.com` and `https://api.rezics.com`. For development configure
 both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints. Main opens only the exact
 issuer `/device` address. Neither code travels in that URL.
@@ -108,7 +108,7 @@ signals. [Cloud actions](cloud-sync.md) must still check those signals before ap
 Use the synthetic issuer and Library fixtures from the repository root.
 
 ```sh
-bun test ./apps/library/src/main/rezics-device.test.ts ./apps/library/src/renderer/library-mode.test.tsx ./apps/library/src/main/rezics-shelf.test.ts ./apps/library/src/renderer/rezics-shelf.test.tsx ./apps/library/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
+bun test ./apps/library/src/main/rezics-device.test.ts ./apps/library/src/renderer/library-mode.test.tsx ./apps/library/src/main/rezics-shelf.test.ts ./apps/library/src/renderer/rezics-shelf.test.tsx ./packages/client/tests/device.test.ts ./packages/launcher-core/test/rezics-library.test.ts
 ```
 
 For release qualification use two admitted test accounts and a protected Windows profile. Check temporary

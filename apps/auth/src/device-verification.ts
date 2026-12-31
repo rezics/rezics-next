@@ -1,4 +1,13 @@
-import { DEVICE_AUTHORIZATION_SCOPES, isDeviceName, isLibraryDeviceScopeSet } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_SCOPES,
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_LIFETIMES,
+  isDeviceClientId,
+  isDeviceName,
+  isDeviceScopeSet,
+  type DeviceClientId,
+  type PersonalAgentLifetime,
+} from '@rezics/auth-contract';
 import { authPostBounded } from './api';
 import { loadSignInPage } from './signin-page';
 
@@ -8,6 +17,7 @@ export const deviceSwitchAccountHref = `${deviceLoginHref}&prompt=select_account
 
 export type DeviceReview = {
   review: string;
+  clientId: DeviceClientId;
   clientName: string;
   accountLabel: string;
   deviceName: string | null;
@@ -41,8 +51,14 @@ export async function decideDevice(
   review: string,
   decision: DeviceDecision,
   signal: AbortSignal,
+  lifetime?: PersonalAgentLifetime,
 ): Promise<Failure | { kind: 'approved' | 'denied' }> {
-  const result = await authPostBounded('/device/verify/decide', { review, decision }, responseBytes, signal);
+  const result = await authPostBounded(
+    '/device/verify/decide',
+    { review, decision, ...(decision === 'approve' && lifetime && { lifetime }) },
+    responseBytes,
+    signal,
+  );
   if (!result.ok) return failure(result.status);
   const status = decision === 'approve' ? 'approved' : 'denied';
   if (record(result.body) && result.body.status === status) return { kind: status };
@@ -51,19 +67,32 @@ export async function decideDevice(
 
 function parseReview(value: unknown): DeviceReview | null {
   if (!record(value)) return null;
-  const { review, clientName, accountLabel, deviceName, scopes } = value;
+  const { review, clientId, clientName, accountLabel, deviceName, scopes, lifetimes } = value;
   if (
     !nonEmptyString(review, 4096) ||
     !nonEmptyString(clientName, 100) ||
     !nonEmptyString(accountLabel, 300) ||
-    !isLibraryDeviceScopeSet(scopes) ||
-    (deviceName === null
-      ? scopes.length !== DEVICE_AUTHORIZATION_SCOPES.length ||
-        !DEVICE_AUTHORIZATION_SCOPES.every((scope) => scopes.includes(scope))
-      : !isDeviceName(deviceName))
+    !isDeviceClientId(clientId) ||
+    !isDeviceScopeSet(clientId, scopes) ||
+    (deviceName !== null && !isDeviceName(deviceName))
   )
     return null;
-  return { review, clientName, accountLabel, deviceName, scopes };
+  if (clientId === PERSONAL_AGENT_CLIENT_ID) {
+    if (
+      deviceName === null ||
+      !Array.isArray(lifetimes) ||
+      lifetimes.length !== PERSONAL_AGENT_LIFETIMES.length ||
+      !PERSONAL_AGENT_LIFETIMES.every((choice, index) => lifetimes[index] === choice)
+    )
+      return null;
+  } else if (
+    lifetimes !== undefined ||
+    (deviceName === null &&
+      (scopes.length !== DEVICE_AUTHORIZATION_SCOPES.length ||
+        !DEVICE_AUTHORIZATION_SCOPES.every((scope) => scopes.includes(scope))))
+  )
+    return null;
+  return { review, clientId, clientName, accountLabel, deviceName, scopes };
 }
 
 function failure(status: number): Failure {

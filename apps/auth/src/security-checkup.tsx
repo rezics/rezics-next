@@ -17,7 +17,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { linkSection } from './social';
 import { AccountTaskLink } from './account-task-link';
 import { m } from './paraglide/messages.js';
-import type { SecurityPageEnvelope } from '@rezics/auth-contract';
+import { PERSONAL_AGENT_CLIENT_ID, type SecurityPageEnvelope } from '@rezics/auth-contract';
 
 /** The target is absent from the initial loading document. Do not replay the jump on refresh or return. */
 export function useSecurityEntry(ready: boolean) {
@@ -66,6 +66,8 @@ function passkeySummary(inventory: SecurityPageEnvelope['passkeys']) {
 function sessionSummary(inventory: SecurityPageEnvelope['sessions']) {
   if (inventory.kind !== 'ready') return m.auth_security_checkup_unavailable();
   if (inventory.truncated) return m.auth_security_checkup_incomplete();
+  if (inventory.rows.some((row) => row.client_id === PERSONAL_AGENT_CLIENT_ID))
+    return m.auth_agent_sessions({ count: inventory.rows.length });
   return m.auth_security_checkup_sessions({ count: inventory.rows.length });
 }
 

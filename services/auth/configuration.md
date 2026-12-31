@@ -194,8 +194,9 @@ Only trusted application code may call the internal effects:
   A match preserves all existing metadata; a mismatch rolls back without writes.
   The decision reads the committed client under that lock, including a concurrent
   insertion. A refused match does not open a consent transition or block later
-  client reduction. Startup repeats the same three exact-key registry probes
-  independently of unrelated clients; management-client registration is separate.
+  client reduction. Startup probes each built-in client by its exact key independently of unrelated clients.
+  The native device binding enables [personal agent registration](device-authorization.md#personal-agents).
+  Its reserved name and permission ceiling must also match. Library registration remains separate.
   Invalid modes are refused. Omitting the mode retains the ordinary upsert behavior.
 
 These are in-process methods, with no internal HTTP authorization endpoint.

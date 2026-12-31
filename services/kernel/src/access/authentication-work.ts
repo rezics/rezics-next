@@ -72,7 +72,7 @@ const checkout: AccessWork = Object.freeze({
   emptySeeks: 0,
 });
 
-/** One embedded public key proof, four SHA-256 values and expiration, one bodyless issuer verdict. */
+/** One embedded public key proof, client and catalogue flag, four SHA-256 values and expiration, one bodyless issuer verdict. */
 export function deviceStatusWork(): AccessWork {
   return memoizedValue(deviceStatusWork, () =>
     Object.freeze({
@@ -80,7 +80,7 @@ export function deviceStatusWork(): AccessWork {
       points: 2,
       witnesses: 0,
       rows: 1,
-      bytes: 272 + proofLimit,
+      bytes: 336 + proofLimit,
       emptySeeks: 0,
     }),
   );

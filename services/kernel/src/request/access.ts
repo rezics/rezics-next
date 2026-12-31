@@ -122,6 +122,8 @@ export type AccessContext = {
 };
 
 export type AuthenticationContext = Pick<AccessContext, 'pool' | 'deadline'> & {
+  /** Server-selected mounted route, before any query or body selection. */
+  operationId?: string;
   /** The inbound HTTP lifetime, when resolving a bearer actor for a request. */
   signal?: AbortSignal;
 };
