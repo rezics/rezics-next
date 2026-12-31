@@ -58,8 +58,10 @@ function PromptControls({
           <ModelExchange task={task} constraint={responseConstraint} accept={accept} />
         </HostedOffers>
       </fieldset>
+      {retired && <p role="status">{m.feeds_changed()}</p>}
       <HostedAction
         task={task}
+        retired={retired}
         accept={(answer) => {
           if (live.current.retired) return false;
           const suggestion = readSuggestion(answer, ticket, input);
@@ -84,18 +86,18 @@ export function ModelAssist({ intent, items, onApply, draftKey = '' }: ModelAssi
   const [open, setOpen] = useState(false);
   const [rank, setRank] = useState(true);
   const pending = usePaymentPending();
-  const [review, setReview] = useState<(Exchange & { replacedBy?: string }) | null>(null);
+  const [review, setReview] = useState<(Exchange & { retired?: true }) | null>(null);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const id = useId();
   const input = open && intent.trim() ? modelInput(intent, rank ? items : []) : null;
   const key = JSON.stringify([input, rank]) + draftKey;
-  const retired = !!review && (review.replacedBy !== undefined || review.key !== key);
+  const retired = !!review && (review.retired === true || review.key !== key);
   // Preserve the exact task and its payment controls through background refreshes.
   // If the batch changed, keep the receipt but never use that answer, even if the batch comes back.
   useLayoutEffect(() => {
     if (pending && !review && input) setReview({ input, key });
-    else if (pending && review && retired && review.replacedBy !== key) setReview({ ...review, replacedBy: key });
-    else if (!pending && review && review.replacedBy !== key) setReview(null);
+    else if (review && retired && !review.retired) setReview({ ...review, retired: true });
+    else if (!pending && review && !retired) setReview(null);
   }, [input, key, pending, retired, review]);
   const exchange = review ?? (input && { input, key });
 

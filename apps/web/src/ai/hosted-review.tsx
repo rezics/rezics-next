@@ -71,6 +71,7 @@ type ReviewProps = HostedSession & {
   accept: (text: string) => boolean;
   back?: () => void;
   unavailableMessage?: string | undefined;
+  retired?: boolean;
 };
 
 const reviewButton =
@@ -226,10 +227,28 @@ export function HostedPrompt({ prompt }: { prompt: string }) {
   );
 }
 
-export function HostedReview({ accountId, task, request, current, accept, back, unavailableMessage }: ReviewProps) {
+export function HostedReview({
+  accountId,
+  task,
+  request,
+  current,
+  accept,
+  back,
+  unavailableMessage,
+  retired = false,
+}: ReviewProps) {
   const prompt = inferencePrompt(task);
   const [review, setReview] = useState<Review>({ kind: 'ready' });
   const [busy, setBusy] = useState<'run' | 'quote' | null>(null);
+  // A retry can be the first delivery. Retire permission to dispatch independently of the
+  // reader session, which still has to receive a settlement for an already sent command.
+  const retiredTask = useRef(retired);
+  useLayoutEffect(() => {
+    retiredTask.current = retired;
+    if (retired && !busy && review.kind === 'lost') {
+      setReview({ kind: 'unconfirmed', quoteId: review.quote.quoteId });
+    }
+  }, [retired, busy, review]);
   const keepReview = useContext(HostedReviewActive);
   const active = busy === 'run' || review.kind === 'receipt' || review.kind === 'lost' || review.kind === 'unconfirmed';
   useLayoutEffect(() => {
@@ -269,16 +288,16 @@ export function HostedReview({ accountId, task, request, current, accept, back, 
   }, [id, protect, track]);
   useLayoutEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (review.kind !== 'quoted') return;
+    if (retired || review.kind !== 'quoted') return;
     const timer = setTimeout(() => setExpired(true), Math.max(0, Date.parse(review.quote.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
-  }, [review]);
+  }, [review, retired]);
   useEffect(() => {
     if (review.kind !== 'ready' && !result.current?.closest('details:not([open])')) result.current?.focus();
-  }, [review]);
+  }, [review, retired]);
 
   async function submit(quote?: InferenceQuote) {
-    if (pending.current || another || !current()) return;
+    if (pending.current || another || retiredTask.current || !current()) return;
     if (review.kind === 'quoted' && quote && !(Date.parse(quote.expiresAt) > Date.now())) {
       setExpired(true);
       return;
@@ -288,7 +307,7 @@ export function HostedReview({ accountId, task, request, current, accept, back, 
     setBusy(quote ? 'run' : 'quote');
     try {
       const promptFingerprint = await inferencePromptFingerprint(prompt).catch(() => null);
-      if (controller.signal.aborted || !current()) return;
+      if (controller.signal.aborted || retiredTask.current || !current()) return;
       if (!promptFingerprint || (quote && promptFingerprint !== quote.promptFingerprint)) {
         setReview(
           review.kind === 'lost'
@@ -311,7 +330,7 @@ export function HostedReview({ accountId, task, request, current, accept, back, 
       if (controller.signal.aborted || !current()) return;
       if (reply.kind === 'receipt' && quote && reply.receipt.quoteId === quote.quoteId) {
         let accepted = false;
-        if (reply.receipt.status === 'captured' && !reply.replayed && reply.text !== null) {
+        if (!retiredTask.current && reply.receipt.status === 'captured' && !reply.replayed && reply.text !== null) {
           try {
             accepted = accept(reply.text);
           } catch {
@@ -361,7 +380,8 @@ export function HostedReview({ accountId, task, request, current, accept, back, 
   const amount = price && assetAmount(getLocale(), price, price.maximum);
   return (
     <div className="min-w-0 space-y-3 text-sm leading-relaxed wrap-anywhere">
-      {review.kind !== 'receipt' &&
+      {!retired &&
+        review.kind !== 'receipt' &&
         review.kind !== 'unavailable' &&
         review.kind !== 'unconfirmed' &&
         review.kind !== 'stale' &&
@@ -386,6 +406,8 @@ export function HostedReview({ accountId, task, request, current, accept, back, 
             <QuoteReference id={review.quoteId} />
             <WalletLink />
           </div>
+        ) : retired && busy !== 'run' ? (
+          <WalletLink />
         ) : review.kind === 'unavailable' || review.kind === 'stale' ? (
           <div>
             <p role="status">
