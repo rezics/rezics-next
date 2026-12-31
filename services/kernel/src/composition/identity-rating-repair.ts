@@ -1,11 +1,12 @@
 import type { Pool } from 'pg';
-import { currentCommand, runCommand, type CommandEvent } from '../command/command.ts';
+import { currentCommand, noEffect, runCommand } from '../command/command.ts';
 import { bindRatingIdentityProducer } from '../rating/index.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
   continueIdentityRatingRepair,
   createIdentityRatingRepairProducer,
-  IDENTITY_RATING_REPAIR_CONTINUATION,
+  drainIdentityRatingRepair,
+  type IdentityRatingRepairWake,
   type IdentityRatingRepairDrain,
   type IdentityRatingRepairProducer,
 } from '../semantic/identity-rating-repair-producer.ts';
@@ -45,91 +46,17 @@ type CustodyRow = {
   drainReceiptId: string | null;
 };
 
-function continuation(partition: number, obligationId: string, kind: 'prepare' | 'drain' = 'drain'): CommandEvent {
-  return {
-    type: IDENTITY_RATING_REPAIR_CONTINUATION,
-    data: { partition, voterPartition: partition, obligationId, kind, originals: [] },
-  };
-}
-
-function eventsOf(
-  partition: number,
-  obligationId: string,
-  emitted: readonly CommandEvent[] | undefined,
-  kind: 'prepare' | 'drain',
-): CommandEvent[] {
-  return emitted?.length ? [...emitted] : [continuation(partition, obligationId, kind)];
-}
-
 /** Drain later_change/later_vote on the installed producer in an owner command. */
 export async function drainInstalledIdentityRatingRepair(
   pool: Pool,
   partition: number,
 ): Promise<IdentityRatingRepairDrain> {
-  const producer = identityRatingRepairProducer();
-  return (
-    await runCommand(pool, { maintenance: true, partition }, async (tx) => {
-      const drained = await producer.drain(tx);
-      return {
-        value: drained,
-        events: eventsOf(partition, currentCommand(tx).transactionId, drained.events, 'drain'),
-      };
-    })
-  ).value;
+  return drainIdentityRatingRepair(pool, partition, identityRatingRepairProducer());
 }
 
 /** Continue one prepare/handoff or drain using the installed producer instance. */
-export async function continueInstalledIdentityRatingRepair(
-  pool: Pool,
-  data: Readonly<{
-    partition: number;
-    voterPartition: number;
-    obligationId: string;
-    kind: 'prepare' | 'drain';
-    originals: readonly string[];
-  }>,
-): Promise<void> {
-  const producer = identityRatingRepairProducer();
-  if (data.kind === 'drain') {
-    await drainInstalledIdentityRatingRepair(pool, data.partition);
-    return;
-  }
-  const prepared = await runCommand(pool, { maintenance: true, partition: data.partition }, async (tx) => {
-    const authority = await producer.prepare(tx, {
-      obligationId: data.obligationId,
-      voterPartition: data.voterPartition,
-      originals: data.originals,
-    });
-    return {
-      value: authority,
-      events: eventsOf(
-        data.partition,
-        data.obligationId,
-        authority.status === 'pending' ? authority.events : undefined,
-        'prepare',
-      ),
-    };
-  });
-  const current = prepared.value;
-  if (current.status !== 'current') return;
-  await runCommand(pool, { maintenance: true, partition: data.voterPartition }, async (tx) => {
-    const handed = await producer.handoff(tx, {
-      obligationId: data.obligationId,
-      home: data.partition,
-      originals: data.originals,
-      mappings: current.mappings,
-      ...(current.extraHomes ? { extraHomes: current.extraHomes } : {}),
-    });
-    return {
-      value: handed,
-      events: eventsOf(
-        data.voterPartition,
-        data.obligationId,
-        handed.status === 'pending' ? handed.events : undefined,
-        'prepare',
-      ),
-    };
-  });
+export async function continueInstalledIdentityRatingRepair(pool: Pool, data: IdentityRatingRepairWake): Promise<void> {
+  return continueIdentityRatingRepair(pool, data, identityRatingRepairProducer());
 }
 
 /** Independent Semantic obligation readback for a voter's installed repair receipts. */
@@ -180,7 +107,7 @@ export async function holdInstalledIdentityRatingRepairPartition(
   await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     const transactionId = currentCommand(tx).transactionId;
     await body(producer, transactionId);
-    return { value: null, events: [continuation(partition, transactionId)] };
+    return noEffect(null);
   });
 }
 

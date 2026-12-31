@@ -21,6 +21,7 @@ import {
   IDENTITY_EPOCH_ADMITTED,
   IDENTITY_EPOCH_HOME_AVAILABLE,
   IDENTITY_RATING_REPAIR_CONTINUATION,
+  IDENTITY_RATING_REPAIR_WAKE,
 } from './events.ts';
 import { wakeIdentityEpochAdmissionWaiters } from './identity-epoch-admission.ts';
 import { registerIdentityEpochCoordinator, resumeIdentityEpochJob } from './identity-epoch-coordinator.ts';
@@ -137,15 +138,17 @@ export function createSemanticWorkModule(
         },
         coordinateSemanticEffect(context.pool, {
           name: 'identity_rating_repair_continuation',
-          types: [IDENTITY_RATING_REPAIR_CONTINUATION],
+          types: [IDENTITY_RATING_REPAIR_CONTINUATION, IDENTITY_RATING_REPAIR_WAKE],
           run: async (event) => {
             const data = event.data as {
               partition: number;
               voterPartition: number;
               obligationId: string;
               kind: 'prepare' | 'drain';
-              originals: string[];
+              originals?: string[];
             };
+            if ((event.type === IDENTITY_RATING_REPAIR_CONTINUATION) !== Array.isArray(data.originals))
+              throw new TypeError('Mismatched Rating repair event scope');
             await continueIdentityRatingRepair(context.pool, data);
           },
         }),

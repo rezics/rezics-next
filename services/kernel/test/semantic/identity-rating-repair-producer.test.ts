@@ -3,11 +3,15 @@ import { createHash } from 'node:crypto';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
-import { IDENTITY_EPOCH_PROGRESS } from '../../src/semantic/events.ts';
+import {
+  IDENTITY_EPOCH_PROGRESS,
+  IDENTITY_RATING_REPAIR_CHECKPOINT,
+  IDENTITY_RATING_REPAIR_WAKE,
+} from '../../src/semantic/events.ts';
 import {
   createIdentityRatingRepairProducer,
   identityRatingRepairMappingDigest,
-  IDENTITY_RATING_REPAIR_CONTINUATION,
+  continueIdentityRatingRepair,
   type IdentityRatingRepairPage,
 } from '../../src/semantic/identity-rating-repair-producer.ts';
 import {
@@ -221,7 +225,17 @@ test('foreign homes prepare and handoff then hold exact terminals', async () => 
       if (authority.status !== 'pending') throw new Error(authority.status);
       expect(authority.reason).toBe('semantic-cross-home-repair-preparing');
       expect(authority.obligationId).toBeTruthy();
-      expect(authority.events?.some((event) => event.type === IDENTITY_RATING_REPAIR_CONTINUATION)).toBe(true);
+      expect(authority.events).toEqual([
+        {
+          type: IDENTITY_RATING_REPAIR_WAKE,
+          data: {
+            partition: foreignPartition,
+            voterPartition: homePartition,
+            kind: 'prepare',
+            obligationId: authority.obligationId,
+          },
+        },
+      ]);
       return {
         value: authority.obligationId!,
         events: authority.events ?? [
@@ -229,34 +243,41 @@ test('foreign homes prepare and handoff then hold exact terminals', async () => 
         ],
       };
     });
-    const prepared = await runCommand(db.pool, { maintenance: true, partition: foreignPartition }, async (tx) => {
-      const authority = await commandProducer.prepare(tx, {
-        obligationId: held.value,
-        voterPartition: homePartition,
-        originals: [foreign],
-      });
-      expect(authority.status).toBe('current');
-      return {
-        value: authority,
-        events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: foreignPartition, generation: '1' } }],
-      };
-    });
-    const preparedAuthority = prepared.value;
-    expect(preparedAuthority.status).toBe('current');
-    if (preparedAuthority.status !== 'current') throw new Error('expected prepared mappings');
-    await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
-      const handed = await commandProducer.handoff(tx, {
-        obligationId: held.value,
-        home: foreignPartition,
-        originals: [foreign],
-        mappings: preparedAuthority.mappings,
-      });
-      expect(handed.status).toBe('pending');
-      return {
-        value: handed,
-        events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition: homePartition, generation: '1' } }],
-      };
-    });
+    const data = {
+      partition: foreignPartition,
+      voterPartition: homePartition,
+      kind: 'prepare' as const,
+      obligationId: held.value,
+    };
+    await expect(continueIdentityRatingRepair(db.pool, { ...data, obligationId: newId(voterRoute) })).rejects.toThrow(
+      'Missing native Rating repair obligation',
+    );
+    await expect(continueIdentityRatingRepair(db.pool, { ...data, originals: [local] })).rejects.toThrow(
+      'exact source selection',
+    );
+    const committed = async () =>
+      (
+        await db.admin.query(
+          `SELECT type,data,subject,history_roles FROM core.outbox
+            WHERE type IN ($1,$2) ORDER BY position,event_seq`,
+          [IDENTITY_RATING_REPAIR_WAKE, IDENTITY_RATING_REPAIR_CHECKPOINT],
+        )
+      ).rows;
+    await continueIdentityRatingRepair(db.pool, data);
+    const original = await committed();
+    expect(original.filter(({ type }) => type === IDENTITY_RATING_REPAIR_WAKE)).toEqual([
+      { type: IDENTITY_RATING_REPAIR_WAKE, data, subject: null, history_roles: 0 },
+    ]);
+    expect(original.filter(({ type }) => type === IDENTITY_RATING_REPAIR_CHECKPOINT)).toEqual(
+      Array.from({ length: 2 }, () => ({
+        type: IDENTITY_RATING_REPAIR_CHECKPOINT,
+        data: {},
+        subject: null,
+        history_roles: 0,
+      })),
+    );
+    await continueIdentityRatingRepair(db.pool, data);
+    expect(await committed()).toEqual(original);
     await runCommand(db.pool, { maintenance: true, partition: homePartition }, async (tx) => {
       const authority = await commandProducer.hold(tx, selected);
       expect(authority.status).toBe('current');

@@ -97,6 +97,8 @@ export const IDENTITY_EPOCH_BOOTSTRAP = 'com.rezics.semantic.identity-epoch.boot
 export const IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED = 'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1' as const;
 export const IDENTITY_RATING_REPAIR_CONTINUATION =
   'com.rezics.semantic.identity-rating-repair.continuation.v1' as const;
+export const IDENTITY_RATING_REPAIR_WAKE = 'com.rezics.semantic.identity-rating-repair.wake.v1' as const;
+export const IDENTITY_RATING_REPAIR_CHECKPOINT = 'com.rezics.semantic.identity-rating-repair.checkpoint.v1' as const;
 
 export const RECORD_DELETED = 'com.rezics.semantic.record.deleted.v1' as const;
 export const RECORD_RESTORED = 'com.rezics.semantic.record.restored.v1' as const;
@@ -279,6 +281,16 @@ export const SEMANTIC_EVENTS = {
   ),
   [IDENTITY_EPOCH_PROGRESS]: Type.Object(
     { partition: Type.Integer({ minimum: 0, maximum: 4095 }), generation: Type.String({ pattern: '^[1-9][0-9]*$' }) },
+    { additionalProperties: false },
+  ),
+  [IDENTITY_RATING_REPAIR_CHECKPOINT]: Type.Object({}, { additionalProperties: false }),
+  [IDENTITY_RATING_REPAIR_WAKE]: Type.Object(
+    {
+      partition: Type.Integer({ minimum: 0, maximum: 4095 }),
+      voterPartition: Type.Integer({ minimum: 0, maximum: 4095 }),
+      obligationId: UUID,
+      kind: Type.Union([Type.Literal('prepare'), Type.Literal('drain')]),
+    },
     { additionalProperties: false },
   ),
   [IDENTITY_RATING_REPAIR_CONTINUATION]: Type.Object(

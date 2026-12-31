@@ -112,8 +112,8 @@ export function SEMANTIC_HISTORY_SOURCES(): readonly HistoryFamilySource[] {
   return memoizedValue(SEMANTIC_HISTORY_SOURCES, () =>
     Object.freeze([
       ...responses.map((producer) => ({ artifactType: 'command-receipt/v1' as const, producer, version: 1 })),
-      // The continuation has both user and maintenance writers. Each original
-      // must prove its own role scope before the receiving slot is usable.
+      // Only the original voter command can carry the selected originals.
+      // Maintenance wakes carry coordinates and recover those originals locally.
       ...[...semanticEvents(), IDENTITY_RATING_REPAIR_CONTINUATION].map((producer) => ({
         artifactType: 'outbox-event/v1' as const,
         producer,
