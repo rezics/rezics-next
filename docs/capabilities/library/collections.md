@@ -101,30 +101,29 @@ Check current membership and disclosure, including deleted label parents, to rej
 
 ## Lists in Web
 
-The Lists start at `/collections` keeps [public discovery](../../../apps/web/src/library/public-collection-discovery.md)
-anonymous. The scoped search covers public Collections. Opening a pasted list or entry uses the site's link parser
-and the current locale. Only the Collection ID, optional exact occurrence and layout enter the destination.
-Do not forward pasted URLs, use a server lookup for arbitrary links or treat a valid address as access.
+The Lists page at `/collections` keeps [public discovery](../../../apps/web/src/library/public-collection-discovery.md)
+anonymous. Search covers public Collections. Use the site’s link parser for pasted lists or entries.
+Open them in the current locale with only the Collection ID, optional exact occurrence and layout.
+Never forward pasted URLs, look up arbitrary links on the server or infer access from a valid address.
 
-**My lists** at `/collections/mine` requires sign-in. It uses the same account and operation checks,
-private page read, title-prefix search, pins, layout and continuation as **My collections** in Library.
-Show manually arranged Collections in their native order. The owner's current window can contain
-only built-ins or rules and still have a next page. Do not scan for a fuller page or infer a global count.
-Library still offers its full directory. A list opened from **My lists** can return to the same page
-and layout, including after creation, editing or a refused read. The directory checks the current
-account and fresh rows before refocusing the exact list. A newly created guide might fall outside
-that page. Keep the page in that case and return focus to **New list** if it is available.
+**My lists** at `/collections/mine` requires sign-in. Reuse the account and operation checks, private
+page read, title-prefix search, pins, layout and continuation from **My collections** in Library.
+Show manual Collections in native order. Even a window of only built-ins or rules can have a next page.
+Never scan for more rows or infer a global count. Library retains its full directory.
 
-A title search and its cursor stay off guide and creation links. One same-tab visit remembers the
-directory for the same viewer. A new tab or discarded visit gets a clean My lists link. Browser Back
-can still reopen the original directory history entry. On a dedicated Lists site, a legacy Library
-return falls back to My lists without transferring the query to Main. Choosing Library directly
-still opens its own directory.
+Return from a list to the same **My lists** page and layout, even after creation, editing or a refused
+read. Check the current account and fresh rows before refocusing that list. If a new guide falls
+outside the page, keep the page and focus **New list** when available.
 
-Creation uses its own operation admission, independently of public discovery. Opening **New list** from
-Lists returns the newly created Collection to this workspace. Keep each draft in its current viewer
-lifetime. Staying after a departure prompt retains the draft. An uncertain command must recover its
-original result before submitting a different intent. A discarded draft cannot be reopened from a link.
+Keep title searches and cursors off guide and creation links. Remember the directory for one same-tab
+visit by the same viewer. New tabs and discarded visits get a clean My lists link. Browser Back can
+reopen the original directory entry. On a dedicated Lists site, legacy Library returns open My lists
+without sending the query to Main. Choosing Library directly opens its own directory.
+
+Check creation permission separately from public discovery. Opening **New list** from Lists returns
+the new Collection to that workspace. Keep drafts within the current viewer lifetime. Staying at a departure
+prompt retains the draft. Links cannot reopen discarded drafts. Recover an uncertain command’s original
+result before submitting a different intent.
 
 ## Curate exact occurrences
 
@@ -355,18 +354,18 @@ against the private copy. A new selection creates a separate list and preserves 
 
 ### Preview, publish and discover
 
-**Preview this page** shows the current draft title, description, intended visibility and the remaining
-entries on the loaded editor page. Reuse the existing member rows with their complete available notes.
-Withheld items remain unavailable. Closing the preview keeps the editor and returns focus to the opener.
-This view has no publishing action and makes no public disclosure claim. After saving, **Visitor view**
-shows only the admitted anonymous page. **Copy list link** there shares the canonical Collection URL
-without an editor, cursor, filter or private return address.
+**Preview this page** shows the draft title, description, intended visibility and the loaded page’s
+remaining entries in draft order. Reuse the reader’s released presentation, cover ratio fallback and
+member rows with complete available notes. Withheld items stay unavailable. Removing an occurrence
+preserves the configured cover and mixed presentation. Closing preview keeps the editor and refocuses
+the opener.
 
-The owner preview respects draft occurrence order and removals, with the reader’s released
-presentation and cover ratio fallback. Removing a preview occurrence leaves the configured cover
-and mixed presentation intact. Public ranked reads use one complete current publication for
-occurrence IDs, order, description, covers and notes. Rows link to the exact Collection and
-occurrence fragment.
+Preview cannot publish or establish public disclosure. After saving, **Visitor view** shows only the
+page admitted to anonymous readers. **Copy list link** shares its canonical Collection URL without
+an editor, cursor, filter or private return address.
+
+Public ranked reads take occurrence IDs, order, description, covers and notes from one complete current
+publication. Rows link to the exact Collection and occurrence fragment.
 
 Public discovery keeps canonical filters and cursors in the address. Search matches, orders and
 pages the results. Commerce supplies only current public summaries. A readable unlisted Collection
@@ -376,38 +375,36 @@ owns export visibility, scope and limits.
 
 ### Share a public occurrence
 
-Sharing from a public curated occurrence links to the Collection ID and exact occurrence ID in the path.
-The visit reads the current live occurrence and its resource under anonymous admission. It then rechecks the Collection
-and exact member before returning the row. Each occurrence keeps its own link. The landing displays that
-occurrence's note once as part of the row, with any [scheduled prompt](#reading-club-schedules) folded. Inspect opens the other member details. The landing
-carries its exact address through resource return and reads one occurrence without paging or a retained cursor.
-The Collection title links to the ordinary list.
+Each public curated occurrence has a link with the Collection ID and exact occurrence ID in the path.
+Read only that one live occurrence and its resource under anonymous admission, without paging or retaining a cursor.
+Recheck the Collection and member before returning the row. Show its note once, with any
+[scheduled prompt](#reading-club-schedules) folded. **Inspect** opens other member details.
+Preserve this address on return from the resource. The Collection title opens the ordinary list.
 
-Unlisting, withdrawal, deletion or lost source disclosure conceals the exact landing under the same anonymous
-policy for every reader. The response is private and no-store. A restored document repeats admission before showing
-the occurrence again.
+Unlisting, withdrawal, deletion or lost source disclosure hides the landing from everyone under the
+same anonymous policy. Responses are private and no-store. Restored documents must repeat admission
+before showing the occurrence.
 
-When opening a work from an unfiltered public guide, **Back to collection** and browser Back
-return to the original page and focus the same occurrence after a fresh read. A curator may
-have moved it while the reader was away. If that page no longer contains the occurrence,
-including after a cursor restart, **Find this entry in the Collection** opens its current
-surroundings. Keep the supplied page links usable even on an empty page. Never select another
-copy of the work or search successive pages for the missing one.
+From a work opened through an unfiltered public guide, **Back to collection** and browser Back
+reread the original page and focus the same occurrence. If the occurrence is absent, even after a
+cursor restart, **Find this entry in the Collection** opens its current surroundings. Keep page links
+usable on empty pages. Never substitute another copy or scan successive pages.
 
-That action and the same link on the exact landing each request
+On either the original page or the exact landing, activating **Find this entry in the Collection** requests
 `GET /v1/collections/:collectionId/members/:memberId/context` under the same anonymous public admission.
-Only the Collection ID, occurrence ID and optional display layout go into the localized Web link.
-The request runs on activation. The missing-entry message alone establishes no visibility.
-The ordered window contains the exact occurrence and up to four live positions on each side, using the existing
-curated order index. Current source admission can omit neighbors. When only the requested entry
-remains visible, show its complete note without assigning it first place. A reader can open the
-previous or next visible entry within this window. Each link opens the neighboring occurrence under a
-fresh point read. Without a visible neighbor, offer the ordinary list without claiming it has ended.
-The read releases its Collection snapshot
-before resolving targets, then revalidates the Collection, order and exact bounded rows. A missing or
-undisclosed anchor conceals the whole window. Any ranked publication reader needs the exact occurrence in its
-currently selected complete publication. The installed dynamic publication reader exposes Subjects and has no
-occurrence IDs, so those addresses receive the same concealed result.
+The localized Web link carries only the Collection ID, occurrence ID and optional layout. The missing-entry
+message alone establishes no visibility.
+
+Use the existing curated order index to read the exact occurrence and up to four live positions on each side.
+Release the Collection snapshot before resolving targets, then revalidate the Collection, order and exact
+bounded rows. Current source admission can hide neighbors. A missing or undisclosed anchor hides the
+whole window. Ranked readers require the occurrence in the currently selected complete publication.
+The installed dynamic publication reader exposes Subjects without occurrence IDs, so it conceals these
+addresses too.
+
+Open each previous or next visible entry in this window with a fresh point read. If only the requested
+entry is visible, show its complete note without assigning it first place and offer the ordinary list
+without claiming it has ended.
 
 The [occurrence-sharing study](../../research/membership-and-ownership/sharing-placements.md) examines this
 case from the reader’s side.
@@ -429,15 +426,17 @@ The native first/last neighbor seek excludes the moved occurrence, including sin
 duplicate-subject cases. Existing authorization, owner/partition fences, no-effect evidence, session recording and
 bounded order placement/repair remain authoritative. There is no global rank, scan or new index.
 
-The curated editor offers explicit immediate Move to start/end actions for a disclosed occurrence only when
-`collection_member.move` is exposed and current edit authority is available. Save or cancel metadata/member drafts
-first. Arrows and dragging retain their staged loaded-page semantics and later-page first-row guard. One captured
-occurrence, placement and immutable idempotency key blocks competing writes until resolved. An uncertain result
-retains that exact request for explicit retry. Page, authorization and actor changes fence its use. A definitive
-refusal offers a current-page/access read before another move. A confirmed move refreshes one bounded native page
-through the page callback, with only the source's existing one-time stale-cursor restart. A failed refresh retains
-the acknowledged move and offers read recovery without issuing another mutation or claiming its global location
-has been loaded. Intervening pages are never fetched.
+In the curated editor, offer immediate Move to start/end only for a disclosed occurrence with current
+edit authority and an exposed `collection_member.move`. Save or cancel metadata and member drafts first. Arrows and
+dragging still stage changes on the loaded page and protect the first row on later pages.
+
+Capture one occurrence, placement and immutable idempotency key. Block competing writes until resolved.
+An uncertain move keeps that exact request for explicit retry. Page, authorization and actor changes
+fence its use. On definitive refusal, offer to reread the current page and access before another move.
+
+After confirmation, refresh one bounded native page through the page callback. Allow only the source’s
+existing one-time stale-cursor restart. Never fetch intervening pages. On refresh failure, retain the
+acknowledgement and retry only the read. Do not claim the move’s global location has loaded.
 
 For a move or copy between Collections, [placement browsing](../../../apps/web/src/library/collections/editor/collection-placement-journey.md)
 owns destination and anchor selection, exact occurrence review and native transfer recovery. Keep
