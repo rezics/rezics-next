@@ -124,19 +124,37 @@ return the affected record. Request reads separately to inspect other records or
 | `agent_memos:read`, `agent_memos:create`, `agent_memos:revise` | Search and read private memos and versions, create new memos or revise existing ones independently. Add Subject reads to resolve or add catalogue links. |
 | `agent_notes:read`, `agent_notes:create`, `agent_notes:revise` | Inspect notebooks, document history and links, add notebooks or notes, or edit and organize notes. Other collaborators may see edits to shared material. |
 | `agent_tables:read`, `agent_tables:create`, `agent_tables:revise` | List and read private research tables, create one or replace the contents of an existing table. These permissions are separate from notebook access. Even a change to one row uses a full versioned replacement. Keep the host approval specific to the reviewed change. |
-| `agent_library:read`, `agent_library:write` | Read entries, labels, personal annotations and copies, or change entries, visibility, notes, priorities and copies. Restoring a status keeps its audience, including public visibility. Setting `in_progress` in a regular edit can also start a private follow. Include collection reads for Everything. |
+| `agent_library:read`, `agent_library:write` | Read entries, labels, personal annotations and copies, or change entries, visibility, notes, priorities and copies. Restoring a status keeps its audience, including public visibility. Setting `in_progress` in a regular edit can also start a private follow. Include Collection and progress reads for Everything. |
 | `agent_progress:read`, `agent_progress:write` | Read progress, diary, journal, your feedback, hosted chapters, yearly goals, bookmarks and saved places. Writes cover sessions, diary, journals, private feedback, yearly goals, saving bookmarks and updating places. Share and withdraw answers in the native editor. Continue needs both Library and progress reads. |
 | `agent_collections:read`, `agent_collections:write` | Read collections, history, rules and previews, or create lists and change their entries, rules and visibility. Public lists can expose changes. Official endorsement requires a separate publishing decision. Reviewing a Library operation also needs Library reads. |
-| `agent_subjects:read` | Search Subjects, inspect catalogue revisions and definitions, and read public notes and conversations. Personal search filters need the corresponding Library or collection read. |
+| `agent_subjects:read` | Search Subjects, look up active editorial Contexts, inspect revisions and definitions, and read public notes and conversations. Personal search filters need the corresponding Library or collection read. |
 | `agent_studio:read`, `agent_studio:write` | Inspect manuscripts, chapter drafts and history, or edit chapters, title and order. Publishing a release is separate. |
 | `agent_chats:read`, `agent_chats:write` | Read your conversations and drafts or prepare and edit a private transcript. Sharing requires a separate flow. |
-| `agent_community:read`, `agent_community:write` | Read discussions, notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
+| `agent_community:read`, `agent_community:write` | Read discussions by place or author, resolve a public follow target, inspect notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
 | `agent_feeds:read`, `agent_feeds:write` | Read preferences and signed-in feeds, including progress shown there. Changing the sidebar requires both permissions. |
+
+For [discussions by Subject](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion)
+or a public Realm directory, allow both Subject and community reads. Private Realm classifications
+require a separate channel. Opening a protected reply still requires current access to its board
+and Realm. To follow an author, verify the current handle and use the `targetId` returned by
+`follow_target`. Resolving an author ID takes two requests. Following requires separate write approval.
 
 For a [status restore](library-entries.md#restore-a-prior-status), allow both Library reads
 and writes. If access to the Subject requires a separate catalogue permission, include
 `agent_subjects:read`. The current profile must still admit the old status. The operation
 keeps the audience and leaves follows alone. Only a regular entry edit can start a follow.
+
+For [saved Collection rules](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#save-a-dynamic-rule),
+add Library reads for state, label or holding conditions, progress reads for sessions and
+both for presence. Paging a private owner query also needs both, even without those conditions.
+Geographic rules and private Liked lists stay outside pairing.
+
+To inspect an [existing Library operation](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#review-and-execute-a-bulk-change),
+allow Library and Collection reads. Library reads cover copies. Add progress reads if the
+selection depended on sessions or presence, including private Everything. The service
+rechecks the original filter and current access before disclosing status or outcomes.
+Use the account's own review for private Liked or a source whose original permissions
+cannot be established.
 
 Ordered shelves and FULL assignments by label need both Library and progress reads.
 Personal score order needs separate rating access and stays outside pairing. Use the

@@ -221,7 +221,7 @@ allow(
 allow('agent_collections:read', ['collection:create'], 'collection.plan_preview', 'collection.copy_preview');
 allow(
   ['agent_library:read', 'agent_collections:read'],
-  ['library_entry:list', 'collection:read', 'collection:update'],
+  ['library_entry:list', 'copy:list', 'collection:read', 'collection:update'],
   'library_operation.get',
   'library_operation.outcomes',
 );
@@ -267,6 +267,8 @@ allow(
   'conversation.subject',
   'benchmark.read',
 );
+// The directory discloses active labels. Retained Contexts require a separate restore action.
+allow('agent_subjects:read', ['context:read'], 'context.list');
 allow(
   'agent_subjects:read',
   ['definitions:read'],
@@ -330,9 +332,14 @@ allow(
   'thread.reading_positions',
 );
 allow('agent_community:read', ['follow:list', 'follow:read'], 'follow.list', 'follow.get', 'follow.records');
+allow('agent_community:read', ['account:read_public_identity'], 'account.read_public_identity');
+// Reopening a protected Post rechecks its containing Thread, board and Realm under the same reader.
+const discussionReader = ['realm:read', 'board:read', 'thread:read', 'post:read'];
 allow(
   'agent_community:read',
-  ['thread:read', 'post:read'],
+  discussionReader,
+  'author_threads.list',
+  'author_posts.list',
   'publication_place.threads',
   'publication_place.search_discussions',
   'thread.get',
@@ -343,6 +350,15 @@ allow(
   'post.locate',
   'post.revision',
   'post.history',
+);
+// These selections join discussions to catalogue evidence. Private classifications stay separate.
+allow(
+  ['agent_subjects:read', 'agent_community:read'],
+  ['subject:read', ...discussionReader],
+  'subject_community.list',
+  'subject_community.search_discussions',
+  'realm.public_discussion_classifications',
+  'realm.public_discussion_search',
 );
 allow('agent_community:read', ['realm:read'], 'realm.home');
 allow('agent_community:read', ['thread:watch'], 'thread.watch_state');
@@ -425,6 +441,22 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     actions.add('collection:read');
   if ((operation === 'subject.search' || operation === 'subject.facets') && scopes.includes('agent_library:read'))
     actions.add('library_entry:list');
+  // A stored rule checks each private family on create, review, replacement and execution.
+  // Reading members also checks the lists used to compute the page.
+  if (
+    ['collection.create', 'collection_rule.get', 'collection_rule.update', 'collection_member.list'].includes(operation)
+  ) {
+    if (scopes.includes('agent_library:read')) {
+      actions.add('library_entry:read');
+      actions.add('copy:read');
+    }
+    if (scopes.includes('agent_progress:read')) actions.add('progress_session:read');
+  }
+  // Facets can use a private Collection population. Direct Subject search excludes private dynamic lists.
+  if (operation === 'subject.facets' && scopes.includes('agent_collections:read')) {
+    if (scopes.includes('agent_library:read')) actions.add('copy:list');
+    if (scopes.includes('agent_progress:read')) actions.add('progress_session:list');
+  }
   // Owner filters and report cohorts can consult independent lists. Neither implies permission to read scores.
   if (operation === 'collection_member.list' || operation === 'library_reading_insights.report') {
     if (scopes.includes('agent_library:read')) {
@@ -432,14 +464,17 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
       actions.add('copy:list');
     }
   }
-  // Ordered shelves, FULL assignments by label and session filters disclose progress.
+  // Ordered shelves, FULL assignments by label, Everything and stored session filters disclose progress.
   // A guarded first reading checks the same history on start, completion and journal save.
   if (
     scopes.includes('agent_progress:read') &&
     [
       'collection_member.list',
+      'library_record.list',
       'library_entry.list',
       'library_label.assignment_list',
+      'library_operation.get',
+      'library_operation.outcomes',
       'progress_session.create',
       'progress_session.complete',
       'progress_session_journal.update',

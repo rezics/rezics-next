@@ -80,6 +80,13 @@ hours and can end sooner. Reading another page never extends it.
    a `subjectId` and no placement. Check one placement with `collection_member_get` and use
    `collection_member_context` for the neighborhood of an exact shared anchor.
 
+With a paired connection, request `agent_collections:read` to page members. A private
+State list also needs `agent_library:read`. Private Everything and saved queries over the
+owner's Library require both Library and progress reads, even on a BASIC page without an
+extra filter. A copy or a reading session alone can put a Book in that population.
+Private Liked stays outside pairing. An unfiltered public or unlisted release uses the
+published membership. Check the [rule permissions](#save-a-dynamic-rule) before filtering.
+
 ## Edit a curated list
 
 Create with `collection_create` and a `change` such as `{"title":"Rereads","visibility":"private"}`.
@@ -156,8 +163,21 @@ to `collection_create` with a fresh key and confirmation.
 Use `owner` for the owner's Library or `catalogue` for catalogue scope. Keep the entire native
 filter, including any `and`, `or`, `not`, `statement` or `saved` conditions. Find private label
 IDs with `collection_rule_labels`. A geographic `geo.window` requires a private catalogue rule.
-Only a radius supports `sort:"distance"`. Never drop a refused predicate, substitute a broader
-source or invent a missing count.
+Only a radius supports `sort:"distance"`. Geographic rules require a separately authorized
+account client. Never drop a refused predicate, substitute a broader source or invent a missing count.
+
+In a paired session, allow Collection writes to create a list, Collection reads to inspect a
+rule, and both to replace it. Add these reads for every condition in a new, stored or replacement
+rule and any extra member filter, including negated and saved conditions.
+
+| Condition | Additional permission |
+| --- | --- |
+| State, label or holding | `agent_library:read` |
+| Session | `agent_progress:read` |
+| Presence | Both Library and progress reads |
+
+The example above needs both reads. When paging results also check the permissions for the
+[source list](#find-the-list-and-the-exact-placement).
 
 Read `collection_rule_get` privately. Keep the accepted release, source generation and both
 revisions. For `collection_rule_update` send the full replacement `rule`, `collectionId`,
@@ -172,9 +192,19 @@ of dynamic results, `collection_publish_selected` makes the Collection **public*
 
 ## Review and execute a bulk change
 
-Ordinary paired connections can inspect an existing operation and its results with
-both Library and Collection reads. To create, confirm or cancel an operation from
-the host, use a separately authorized account client. A preview alone changes no entry.
+Paired connections need both `agent_library:read` and `agent_collections:read` for
+an existing operation and its outcomes. These cover entry, label and holding filters.
+Add `agent_progress:read` for session or presence filters, including inside a larger
+condition. Private Everything uses presence even without an extra filter.
+Current access to each source and destination still applies.
+
+Use the account's own review for private Liked, saved predicates and private dynamic
+rules whose original dependencies cannot be established. A released public or unlisted
+dynamic list can supply its unfiltered results. Filtering that list can use a private
+rule and require account review. A refused read leaves the outcome unknown.
+
+To create, confirm or cancel an operation from the host, use a separately authorized
+account client. A preview alone changes no entry.
 
 Use `library_operation_preview` with a new `key` and a `change`. Preview captures private
 review data. Execution requires a separate confirmation.

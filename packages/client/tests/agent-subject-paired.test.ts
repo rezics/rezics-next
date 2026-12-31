@@ -38,6 +38,24 @@ function paired(scopes: string[], ...responses: Response[]) {
   return { agent, sent };
 }
 
+test('paired Context discovery continues through empty pages and discloses only active labels', async () => {
+  const club = { id: id(), kind: 'community', labels: { en: 'Club' }, state: 'active' };
+  const { agent, sent } = paired(
+    subjects,
+    json(200, { contexts: [], next: 'later' }),
+    json(200, { contexts: [club], next: null }),
+    json(200, { contexts: [{ ...club, state: 'deleted' }], next: null }),
+  );
+  const input = { query: 'Cl', language: 'en' };
+  const first = (await agent.call('subject_contexts', input)) as { next: object };
+  expect(await agent.call('subject_contexts', first.next)).toEqual({
+    items: [{ id: club.id, kind: 'community', label: { text: 'Club', lang: 'en' } }],
+    next: null,
+  });
+  expect(Object.fromEntries(new URL(sent[1]!.url).searchParams)).toEqual({ query: 'Cl', cursor: 'later', limit: '20' });
+  await expect(agent.call('subject_contexts', input)).rejects.toThrow('Invalid editorial Context page');
+});
+
 test('paired evidence review retains an explicit adoption without reading Context policy or offering a write', async () => {
   const holder = (context: string) =>
     json(

@@ -41,16 +41,18 @@ const change = t.Union([
 
 export function viewTools(context: AgentContext, personal: boolean) {
   const access = personal ? 'private' : 'read';
+  const privateDirectory = personal && !context.paired;
   const directory = {
     realmId: id,
-    directory: personal ? t.Union([t.Literal('public'), t.Literal('private')]) : t.Literal('public'),
+    directory: privateDirectory ? t.Union([t.Literal('public'), t.Literal('private')]) : t.Literal('public'),
     selection: t.Optional(selection),
   };
   const views = () => context.kernel().accounts({ accountId: context.account() })['discussion-views'];
   return [
     tool(
       'realm_discussions',
-      'Read a Realm directory by classification, opening Subject, question and answer status. Select public or the separately authorized private directory. Keep the selection with nextCursor. Incomplete means partial.',
+      'Read a Realm directory by classification, opening Subject, question and answer status. Keep the selection with nextCursor. Incomplete means partial.' +
+        (privateDirectory ? ' Private directories require separate authorization.' : ' Select the public directory.'),
       t.Object({ ...directory, cursor }, closed),
       async ({ realmId, directory, selection, cursor }) => {
         requireOperations(
@@ -107,7 +109,7 @@ export function viewTools(context: AgentContext, personal: boolean) {
       },
       alternatives(access, [
         'realm.public_discussion_classifications',
-        ...(personal ? ['realm.discussion_classifications'] : []),
+        ...(privateDirectory ? ['realm.discussion_classifications'] : []),
       ]),
     ),
     tool(
@@ -127,7 +129,10 @@ export function viewTools(context: AgentContext, personal: boolean) {
             : result(await route.publicDiscussionSearch.post(body));
         return { realmId, directory, ...searchResult(page, query) };
       },
-      alternatives(access, ['realm.public_discussion_search', ...(personal ? ['realm.discussion_search'] : [])]),
+      alternatives(access, [
+        'realm.public_discussion_search',
+        ...(privateDirectory ? ['realm.discussion_search'] : []),
+      ]),
     ),
     tool(
       'discussion_views',

@@ -200,6 +200,10 @@ fields use `subject_facets` when `filterOperator` is `in`, or use `propertyId: "
 discover matching Types. A `range` filter uses dates or quantities with the released units.
 Preserve a required Collection or one top-level Realm in the filter. Private owner conditions
 cannot supply public facet choices. If a scoped read fails, keep its scope on retry.
+Paired facet reads over a private Collection also need the permissions for its
+[membership](../rezics-collections/SKILL.md#find-the-list-and-the-exact-placement).
+For results from a private dynamic list use `collection_member_list`. Direct `subject_search`
+does not accept that source.
 
 Add the selected Concept to the same query in `subject_search`. Then look for packages for a
 particular environment. Replace each placeholder with a UUID from the preceding reads.
@@ -398,7 +402,9 @@ Use its `reader`, when present, with the relevant Subject ID.
 
 The Global Context UUID is `00000000-0000-8000-8000-000000000000`. When available,
 use `subject_contexts` with a name prefix in `query` for visible editorial Contexts.
-Otherwise use the explicit Context UUID from the evidence. Keep the chosen UUID in
+A paired `agent_subjects:read` connection can find active labels. Pass `next` unchanged
+through empty pages. Discovery gives no access to editorial policy or deleted Contexts.
+If the tool is unavailable, use the Context UUID from the evidence. Keep that UUID in
 every read. Never silently replace an unavailable community reading with Global.
 
 For disclosed Global relation totals call `subject_counts` with `subjectId` and optionally
