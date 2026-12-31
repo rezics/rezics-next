@@ -55,6 +55,56 @@ function evidence(row: ChoiceEvidence) {
   return { book: identity, votes, ...match, preview: previewFacts(row) };
 }
 
+export async function readChoiceWindow(context: AgentContext, selection: ReadingSelection, accountBound: boolean) {
+  if (
+    (!accountBound && usesPersonalLibrary(selection)) ||
+    !canRead(context, sourceReads[selection.source.kind], selection.includeLibrary)
+  )
+    throw new AgentError('Check the host grant for this source and any requested personal facts.', {
+      code: 'access_required',
+      next: 'check_access',
+    });
+  try {
+    const page = await readReadingChoices(
+      context.kernel(),
+      selection,
+      accountBound ? { accountId: context.account() } : {},
+    );
+    return { ...page, matches: page.matches.map(evidence), uncertain: page.uncertain.map(evidence) };
+  } catch (error) {
+    if (
+      error instanceof ChoiceSourceError ||
+      error instanceof BookShelfError ||
+      error instanceof ReadNextError ||
+      error instanceof ReadingSignalsError
+    ) {
+      const { status } = error;
+      const retryAfterSeconds = error instanceof ChoiceSourceError ? error.retryAfterSeconds : undefined;
+      if (status === 401 || status === 403)
+        throw new AgentError('Check the host grant and current reader access.', {
+          code: 'access_required',
+          next: 'check_access',
+          status,
+        });
+      if (status === 202 || status === 429 || status === 503)
+        throw new AgentError('Wait before repeating this source window.', {
+          code: 'reading_source_busy',
+          next: 'retry_selection',
+          retryable: true,
+          status,
+          ...(retryAfterSeconds && { retryAfterSeconds }),
+        });
+      if (status === 400 || status === 409 || status === 422)
+        throw new AgentError('Review this source and start from its first window.', {
+          code: 'invalid_selection',
+          next: 'restart_selection',
+          status,
+        });
+    }
+    throw error;
+  }
+}
+
 // A reader's model can plan, rank and explain locally. No callable model tool can authorize platform spending.
 export function readingTools(context: AgentContext, accountBound: boolean) {
   // Each branch starts with its source read. Advertise only branches with all their supporting reads.
@@ -71,55 +121,7 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
       'reading_choices',
       'Check one selected source window against a plan. Use next as cursor even on empty results. Preserve the other fields. Follow retryAfterSeconds. Language outside plan is the label locale. Keep uncertain results separate from matches. Shortlist up to five. With equal evidence, show the best fit per verified book.workId before alternatives. Keep unlinked books distinct. Never treat silence as evidence of safety. Use only preview for a spoiler-free introduction. Each examinedSubjects row replaces its earlier result.',
       ReadingSelectionSchema,
-      async (selection) => {
-        if (
-          (!accountBound && usesPersonalLibrary(selection)) ||
-          !canRead(context, sourceReads[selection.source.kind], selection.includeLibrary)
-        )
-          throw new AgentError('Check the host grant for this source and any requested personal facts.', {
-            code: 'access_required',
-            next: 'check_access',
-          });
-        try {
-          const page = await readReadingChoices(
-            context.kernel(),
-            selection,
-            accountBound ? { accountId: context.account() } : {},
-          );
-          return { ...page, matches: page.matches.map(evidence), uncertain: page.uncertain.map(evidence) };
-        } catch (error) {
-          if (
-            error instanceof ChoiceSourceError ||
-            error instanceof BookShelfError ||
-            error instanceof ReadNextError ||
-            error instanceof ReadingSignalsError
-          ) {
-            const { status } = error;
-            const retryAfterSeconds = error instanceof ChoiceSourceError ? error.retryAfterSeconds : undefined;
-            if (status === 401 || status === 403)
-              throw new AgentError('Check the host grant and current reader access.', {
-                code: 'access_required',
-                next: 'check_access',
-                status,
-              });
-            if (status === 202 || status === 429 || status === 503)
-              throw new AgentError('Wait before repeating this source window.', {
-                code: 'reading_source_busy',
-                next: 'retry_selection',
-                retryable: true,
-                status,
-                ...(retryAfterSeconds && { retryAfterSeconds }),
-              });
-            if (status === 400 || status === 409 || status === 422)
-              throw new AgentError('Review this source and start from its first window.', {
-                code: 'invalid_selection',
-                next: 'restart_selection',
-                status,
-              });
-          }
-          throw error;
-        }
-      },
+      (selection) => readChoiceWindow(context, selection, accountBound),
       {
         access: accountBound ? 'private' : 'read',
         operations: branches.length ? [...new Set([...identityReads, ...branches.flat()])] : [],

@@ -1214,6 +1214,12 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             ...pageQuery(),
             ownerManagement: t.Optional(t.Boolean()),
             readNext: t.Optional(t.Boolean()),
+            readNextSubjectId: t.Optional(
+              t.String({
+                format: 'uuid',
+                description: 'With readNext only. Check this exact Subject for a live placement at the returned revision.',
+              }),
+            ),
             title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
             destinationType: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
             preview: t.Optional(t.Numeric({ minimum: 3, maximum: 3, multipleOf: 1 })),
@@ -1228,6 +1234,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               ownerManagement: t.Optional(t.Literal('owner')),
               ownerAccountId: t.Optional(id),
               readNext: t.Optional(t.Literal(true)),
+              readNextMembership: t.Optional(t.Object({ subjectId: id, present: t.Boolean() }, closed)),
             },
             closed,
           ),

@@ -618,7 +618,11 @@ test('Read next survives a rename, stays private and invalidates continuations a
   const manual = await collection();
   const selector = `/v1/collections?curatorAccountId=${owner}&ownerManagement=true&readNext=true&limit=1`;
   const read = () => request('GET', selector).then((response) => json<{ collections: CollectionView[] }>(response));
+  const probe = (id: string) => selector + '&readNextSubjectId=' + id;
   expect(await read()).toMatchObject({ readNext: true, collections: [], next: null });
+  expect(await json(await request('GET', probe(subjectId)))).toMatchObject({
+    readNextMembership: { subjectId, present: false },
+  });
   const draft = { title: manual.title, visibility: 'private', readNextFor: owner };
   await problem(await request('POST', '/v1/collections', draft, 'other'), 403, 'forbidden');
   const key = randomUUID();
@@ -640,6 +644,9 @@ test('Read next survives a rename, stays private and invalidates continuations a
   expect(collections).toMatchObject([{ id: queue.id, title: 'Next books', allowedVisibilityActions: [] }]);
   const revision = collections[0]!.revision;
   await problem(await request('GET', selector, undefined, 'other'), 404, 'not_found');
+  await problem(await request('GET', probe(subjectId), undefined, 'other'), 404, 'not_found');
+  await problem(await request('GET', probe(subjectId).replace('&readNext=true', '')), 400, 'invalid_request');
+  await problem(await request('GET', probe(unknown)), 404, 'not_found');
   await problem(await request('GET', members(queue.id), undefined, 'other'), 404, 'not_found');
   await problem(await request('PATCH', path(queue.id), { title: 'Changed', revision }, 'other'), 404, 'not_found');
   await problem(await request('PATCH', path(queue.id), { visibility: 'unlisted', revision }), 422, 'unsupported_query');
@@ -651,6 +658,14 @@ test('Read next survives a rename, stays private and invalidates continuations a
   await json(await request('POST', `${members(queue.id)}/${last.id}:move`, { after: null }));
   await problem(await request('GET', more), 409, 'stale_cursor');
   expect(await all(members(queue.id), 'members')).toEqual([last, first]);
+  await request('DELETE', `${members(queue.id)}/${first.id}`);
+  expect(await json(await request('GET', probe(subjectId)))).toMatchObject({
+    readNextMembership: { subjectId, present: true },
+  });
+  await request('DELETE', `${members(queue.id)}/${last.id}`);
+  expect(await json(await request('GET', probe(subjectId)))).toMatchObject({
+    readNextMembership: { subjectId, present: false },
+  });
 });
 
 test('exact Collection restore uses committed deletion metadata and preserves the retained record', async () => {

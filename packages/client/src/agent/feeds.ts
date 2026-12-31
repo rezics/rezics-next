@@ -109,7 +109,7 @@ function validSource(state: FeedPage['sources']['discovery'], requested: boolean
   return requested ? state === 'ready' || state === 'preparing' || state === 'unavailable' : state === 'not_requested';
 }
 
-function readPage(
+export function readFeedPage(
   page: FeedPage,
   query: { stream: 'home' | 'following'; mix?: 'explore'; cursor?: string },
   personal: boolean,
@@ -288,7 +288,7 @@ export function feedTools(context: AgentContext, personal: boolean) {
           query: { ...query, limit },
           ...(language ? { headers: { 'accept-language': language } } : {}),
         });
-        return readPage(result(response), query, personal, limit);
+        return readFeedPage(result(response), query, personal, limit);
       },
       { access: personal ? 'private' : 'read', operations: ['feed_item.list'] },
     ),

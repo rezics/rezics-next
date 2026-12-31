@@ -1,0 +1,416 @@
+import { expect, test } from 'bun:test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { emptyReadingPlan } from '@rezics/operations/reading-choice';
+import { previewRule, rezicsAgent, type RezicsAgentOptions, type RuleSelection } from '@rezics/client/agent';
+import { json } from './recording-client.ts';
+
+const origin = 'https://kernel.test';
+const accountId = crypto.randomUUID();
+const collectionId = crypto.randomUUID();
+const subjectId = crypto.randomUUID();
+const completed = crypto.randomUUID();
+const seriesId = crypto.randomUUID();
+const book = 'schema:Book';
+
+function host(serve: (request: Request) => Response, options: RezicsAgentOptions = {}) {
+  return rezicsAgent({
+    origin,
+    accountId,
+    token: 'test-only',
+    topics: ['rules'],
+    ...options,
+    fetch: (async (input, init) => serve(new Request(input, init))) as typeof fetch,
+  });
+}
+
+function identity(id: string, title: string) {
+  return json(200, {
+    subject: {
+      id,
+      type: book,
+      context: PAGE_GLOBAL_CONTEXT,
+      labels: { en: title },
+      statements: {},
+      resolution: {},
+      relationCounts: {},
+    },
+  });
+}
+
+function membership(position: number) {
+  return {
+    id: crypto.randomUUID(),
+    property: { id: 'wdt:P179', data_type: 'wikibase-item' },
+    rank: 'normal',
+    value: { type: 'value', content: seriesId },
+    qualifiers: [
+      { property: { id: 'schema:position', data_type: 'string' }, value: { type: 'value', content: String(position) } },
+    ],
+  };
+}
+
+const rule = { version: 1, kind: 'read_next', name: 'Sequel', language: 'en', plan: emptyReadingPlan() } as const;
+
+function reader() {
+  const revision = 101;
+  const state = { revision, present: false, started: false, missingProof: false };
+  const posts: Request[] = [];
+  const reference = membership(3);
+  const assertion = membership(4);
+  const link = {
+    property: 'wdt:P179',
+    statement: assertion.id,
+    assertion,
+    subject: subjectId,
+    type: book,
+    summary: { id: subjectId, type: book },
+  };
+  const serve = (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    const exact = searchParams.get('subjectId');
+    if (request.method === 'POST') {
+      posts.push(request);
+      state.revision++;
+      state.present = true;
+      return json(503, { detail: 'The append reply was lost' });
+    }
+    if (pathname === '/v1/collections') {
+      const target = searchParams.get('readNextSubjectId');
+      return json(200, {
+        readNext: true,
+        ownerManagement: 'owner',
+        ownerAccountId: accountId,
+        next: null,
+        collections: !state.revision
+          ? []
+          : [
+              {
+                id: collectionId,
+                curatorAccountId: accountId,
+                membershipKind: 'curated',
+                visibility: 'private',
+                revision: state.revision,
+              },
+            ],
+        ...(target && !state.missingProof && { readNextMembership: { subjectId: target, present: state.present } }),
+      });
+    }
+    if (pathname.endsWith('/libraryRecords')) {
+      const records = exact
+        ? state.started
+          ? [{ subjectId, subject: { id: subjectId }, revision: 1, state: 'paused' }]
+          : []
+        : [{ subjectId: completed, state: 'completed', subject: { id: completed, type: book } }];
+      return json(200, { records, next: null });
+    }
+    if (pathname.endsWith('/progressSessionDiscovery'))
+      return json(200, { viewerState: 'signed_in', progressSessions: [], next: null });
+    if (pathname.endsWith('/copies')) return json(200, { copies: [], next: null });
+    if (pathname.endsWith('/readingSignals')) return json(404, {});
+    if (pathname.endsWith('/relations'))
+      return json(200, {
+        freshness: { caught_up: true },
+        next: null,
+        relations: [{ target: seriesId, summary: { id: seriesId, type: 'schema:BookSeries' }, statement: reference }],
+      });
+    if (pathname.endsWith('/links'))
+      return json(200, { links: [link, link], freshness: { caught_up: true }, next: null });
+    return pathname.endsWith(completed) ? identity(completed, 'Estuary') : identity(subjectId, 'Harbour');
+  };
+  return { serve, state, posts };
+}
+
+test('a repeated sequel needs a current host selection and a lost append is reconciled without another placement', async () => {
+  const { serve, state, posts } = reader();
+  const preview = host(serve, { access: 'draft' });
+  await expect(preview.call('rule_apply', { confirmed: true })).rejects.toThrow('disabled');
+  await expect(preview.call('rule_preview', { rule: { ...rule, script: 'custom' } })).rejects.toThrow(
+    'Invalid arguments',
+  );
+  const page = await previewRule(preview, { rule });
+  if (page.kind !== 'read_next') throw new Error('Missing queue preview');
+  expect(page.effects).toHaveLength(1);
+  expect(page.effects[0]).toMatchObject({
+    completedSubjectId: completed,
+    subjectId,
+    seriesId,
+    position: 4,
+    revision: 101,
+  });
+  const key = crypto.randomUUID();
+  const selected: RuleSelection = {
+    origin,
+    accountId,
+    request: page.request,
+    key,
+    effect: page.effects[0]!,
+    expiresAt: Date.now() + 60_000,
+  };
+  const writer = () => host(serve, { access: 'draft', ruleSelection: selected });
+  expect(() => host(serve, { ruleSelection: selected, accountId: crypto.randomUUID() })).toThrow('host-selected');
+  expect(() => host(serve, { ruleSelection: { ...selected, sessionId: crypto.randomUUID() } })).toThrow(
+    'host-selected',
+  );
+  await expect(writer().call('rule_apply', { subjectId })).rejects.toThrow('Invalid arguments');
+  state.started = true;
+  await expect(writer().call('rule_apply', {})).rejects.toThrow('supporting evidence');
+  state.started = false;
+  state.revision++;
+  await expect(writer().call('rule_apply', {})).rejects.toThrow('supporting evidence');
+  state.revision--;
+  state.missingProof = true;
+  await expect(writer().call('rule_apply', {})).rejects.toThrow('exact book');
+  state.missingProof = false;
+  expect(posts).toHaveLength(0);
+  await expect(writer().call('rule_apply', {})).rejects.toThrow('reconciliation');
+  expect(await writer().call('rule_apply', {})).toMatchObject({ state: 'already_present', current: { subjectId } });
+  expect(await previewRule(preview, { rule })).toMatchObject({ alreadyQueued: [subjectId], effects: [] });
+  expect(posts).toHaveLength(1);
+  const post = posts[0]!;
+  expect(new URL(post.url).pathname).toBe('/v1/collections/' + collectionId + '/members');
+  expect(post.headers.get('if-match')).toBe('"101"');
+  expect(post.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+  expect(await post.json()).toEqual({ target: { family: 'subject', id: subjectId }, expectedVisibility: 'private' });
+});
+
+test('an interrupted first append replays creation at the original key before using revision one', async () => {
+  const { serve, state } = reader();
+  state.revision = 0;
+  const requests: Request[] = [];
+  const transport = (request: Request) => {
+    if (request.method !== 'POST') return serve(request);
+    requests.push(request);
+    if (new URL(request.url).pathname === '/v1/collections') {
+      state.revision = 1;
+      if (requests.length === 1) return json(503, {});
+      return json(201, {
+        collection: {
+          id: collectionId,
+          curatorAccountId: accountId,
+          visibility: 'private',
+          membershipKind: 'curated',
+          revision: 1,
+        },
+      });
+    }
+    state.revision = 2;
+    state.present = true;
+    return json(201, { member: { id: crypto.randomUUID(), subjectId } }, { 'Library-Collection-Revision': '2' });
+  };
+  const page = await previewRule(host(transport), { rule });
+  if (page.kind !== 'read_next') throw new Error('Missing initial preview');
+  expect(page.effects[0]).toMatchObject({ revision: 0, collectionId: null });
+  const key = crypto.randomUUID();
+  const selection = {
+    origin,
+    accountId,
+    request: page.request,
+    key,
+    effect: page.effects[0]!,
+    expiresAt: Date.now() + 60_000,
+  };
+  const apply = () => host(transport, { access: 'draft', ruleSelection: selection }).call('rule_apply', {});
+  await expect(apply()).rejects.toThrow('reconciliation');
+  expect(await apply()).toMatchObject({ state: 'confirmed', receipt: { collectionId, revision: 2 } });
+  expect(requests.map((req) => new URL(req.url).pathname)).toEqual([
+    '/v1/collections',
+    '/v1/collections',
+    '/v1/collections/' + collectionId + '/members',
+  ]);
+  expect(requests.every((req) => req.headers.get('idempotency-key') === JSON.stringify(key))).toBe(true);
+  expect(requests[2]!.headers.get('if-match')).toBe('"1"');
+});
+
+test('a private shelf revisits an empty page, withholds uncertain matches and fences the reviewed destination', async () => {
+  const request = {
+    rule: {
+      version: 1,
+      name: 'Only unread',
+      kind: 'curate',
+      source: { kind: 'shelf' },
+      language: 'en',
+      collectionId,
+      plan: { ...emptyReadingPlan(), unread: 'require' },
+    },
+  } as const;
+  let revision = 3;
+  const uncertain = crypto.randomUUID();
+  const sent: Request[] = [];
+  const serve = (input: Request) => {
+    sent.push(input);
+    const { pathname, searchParams } = new URL(input.url);
+    if (pathname.endsWith(collectionId))
+      return json(200, {
+        collection: {
+          id: collectionId,
+          curatorAccountId: accountId,
+          title: 'My list',
+          revision,
+          membershipKind: 'curated',
+          visibility: 'private',
+        },
+      });
+    if (pathname.endsWith('/libraryRecords')) {
+      if (searchParams.get('cursor') !== 'page/+2') return json(200, { records: [], next: 'page/+2' });
+      const records = [uncertain, subjectId].map((id) => ({ subjectId: id, subject: { id, type: book }, state: null }));
+      return json(200, { records, next: null });
+    }
+    if (pathname.endsWith('/progressSessionDiscovery'))
+      return searchParams.get('subjectId') === uncertain
+        ? json(403, {})
+        : json(200, { viewerState: 'signed_in', progressSessions: [], next: null });
+    if (pathname.endsWith('/copies')) return json(200, { copies: [], next: null });
+    if (pathname.endsWith('/readingSignals')) return json(404, {});
+    return identity(pathname.split('/').at(-1)!, 'Same title');
+  };
+  const first = await previewRule(host(serve), request);
+  expect(first).toMatchObject({ end: false, proposal: null });
+  const resumed = { ...request, checkpoint: first.checkpoint! };
+  await expect(previewRule(host(serve, { accountId: crypto.randomUUID() }), resumed)).rejects.toThrow('edited rule');
+  await expect(
+    previewRule(host(serve), { ...resumed, rule: { ...request.rule, plan: emptyReadingPlan() } }),
+  ).rejects.toThrow('edited rule');
+  expect(sent).toHaveLength(2);
+  expect(await previewRule(host(serve), resumed)).toMatchObject({
+    end: true,
+    uncertain: [{ book: { subjectId: uncertain } }],
+    proposal: { action: 'add_to_collection', collectionId, selection: { kind: 'explicit', targets: [{ subjectId }] } },
+  });
+  revision++;
+  await expect(previewRule(host(serve), resumed)).rejects.toThrow('destination');
+  expect(sent.every((request) => request.method === 'GET')).toBe(true);
+});
+
+test('Following keeps the unfiltered head across sparse pages, equal timestamps, lost access and a missing boundary', async () => {
+  const input = {
+    rule: { version: 1, name: 'Tides', kind: 'following', language: 'en', filters: { anyOf: ['tide'] } },
+  } satisfies Parameters<typeof previewRule>[1];
+  const occurredAt = '2026-12-01T00:00:00Z';
+  const activity = (id: string, title: string) => ({
+    id,
+    occurredAt,
+    source: 'following',
+    key: { kind: 'thread', id },
+    summary: { id, title },
+    destination: { kind: 'thread', id, title },
+  });
+  const old = activity('previous', 'Unrelated');
+  const newer = activity('newest', 'Unrelated');
+  const allowed = activity('second', 'Tide table');
+  const feed = (items: unknown[], next: string | null = null, following = 'ready') =>
+    json(200, {
+      feedItems: items,
+      next,
+      asOf: occurredAt,
+      sources: { discovery: 'not_requested', following, continue: 'not_requested' },
+    });
+  const first = await previewRule(
+    host(() => feed([old])),
+    input,
+  );
+  expect(first).toMatchObject({ state: 'baseline', items: [], end: true });
+  const visit = { ...input, checkpoint: first.checkpoint! };
+  const page = await previewRule(
+    host(() => feed([newer], 'more')),
+    visit,
+  );
+  expect(page).toMatchObject({ items: [], end: false });
+  const next = { ...input, checkpoint: page.checkpoint! };
+  await expect(
+    previewRule(
+      host(() => feed([], null, 'unavailable')),
+      next,
+    ),
+  ).rejects.toThrow('Following is unavailable');
+  const last = await previewRule(
+    host((request) => (new URL(request.url).searchParams.get('cursor') === 'more' ? feed([allowed, old]) : feed([]))),
+    next,
+  );
+  expect(last).toMatchObject({ items: [{ id: 'second' }], end: true });
+  const again = { ...input, checkpoint: last.checkpoint! };
+  expect(
+    await previewRule(
+      host(() => feed([newer, allowed])),
+      again,
+    ),
+  ).toMatchObject({ items: [], end: true });
+  expect(
+    await previewRule(
+      host(() => feed([allowed])),
+      again,
+    ),
+  ).toMatchObject({ state: 'review', checkpoint: null });
+});
+
+test('list monitors advance through moves and retain both a restoration and transfer without returning private notes', async () => {
+  const input = {
+    rule: { version: 1, name: 'New entries', kind: 'collection_additions', collectionId, currentTitles: 'private' },
+  } as const;
+  const occurrenceId = crypto.randomUUID();
+  const transferred = crypto.randomUUID();
+  const target = Bun.randomUUIDv7();
+  const history = (operations: string[]) => {
+    const throughChangeNo = String(operations.length);
+    const changes = operations
+      .map((operation, index) => ({
+        operation,
+        changeNo: String(index + 1),
+        memberRevision: String(index + 1),
+        occurrenceId: operation === 'transferred_in' ? transferred : occurrenceId,
+        recordedAt: '2026-12-02T00:00:00.000Z',
+        after: { note: 'A private note' },
+      }))
+      .reverse();
+    return json(200, {
+      collectionId,
+      changes,
+      next: null,
+      basis: { throughChangeNo, hadUnknownPrehistory: false, hadPrunedGaps: false },
+      coverage: {
+        retainedChanges: changes.length,
+        latestRecordedChangeNo: throughChangeNo,
+        firstRetainedChangeNo: '1',
+        hasPrunedGaps: false,
+        historyBeforeTracking: 'collection_created_after_installation',
+      },
+    });
+  };
+  const baseline = await previewRule(
+    host(() => history(['added'])),
+    input,
+  );
+  expect(baseline).toMatchObject({ state: 'baseline', end: true, items: [] });
+  const moved = await previewRule(
+    host(() => history(['added', 'moved'])),
+    { ...input, checkpoint: baseline.checkpoint! },
+  );
+  expect(moved).toMatchObject({ end: true, items: [], filtered: 1 });
+  const page = await previewRule(
+    host((request) => {
+      const { pathname, searchParams } = new URL(request.url);
+      if (pathname.endsWith('/structure-history'))
+        return history(['added', 'moved', 'deleted', 'restored', 'transferred_in']);
+      if (!pathname.endsWith(occurrenceId) || searchParams.get('ownerManagement') !== 'true') return json(404, {});
+      return json(200, {
+        collection: { id: collectionId },
+        member: {
+          id: occurrenceId,
+          target: { family: 'subject', id: target },
+          subjectId: target,
+          subject: { id: target, label: { value: 'Estuary', language: 'en' } },
+          note: 'A private note',
+        },
+      });
+    }),
+    {
+      ...input,
+      checkpoint: moved.checkpoint!,
+    },
+  );
+  if (page.kind !== 'collection_additions') throw new Error('Missing list results');
+  expect(page.filtered).toBe(1);
+  expect(page.items.map((item) => item.changeNo).sort()).toEqual(['4', '5']);
+  expect(page.items.find((item) => item.occurrenceId === occurrenceId)?.current?.title).toBe('Estuary');
+  expect(page.items.find((item) => item.occurrenceId === transferred)?.current).toBeNull();
+  expect(JSON.stringify(page)).not.toContain('A private note');
+});

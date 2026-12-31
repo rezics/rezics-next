@@ -128,7 +128,11 @@ export async function readContinuations(client: KernelClient, input: ChoiceWindo
     }
     result.books.push({
       ...projectChoiceBook(candidate),
-      reference: { subjectId: book.subjectId, title: book.title },
+      reference: {
+        subjectId: book.subjectId,
+        title: book.title,
+        ...(page.installment && { installment: page.installment }),
+      },
     });
   }
   // A completion may recur through both a status and a session. Retire a previous

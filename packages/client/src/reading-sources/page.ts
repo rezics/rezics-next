@@ -9,6 +9,7 @@ export const limit = 5;
 export type ChoiceWindow = BookSource & { cursor?: string };
 export type References = {
   rows: ({ subjectId: string; type?: string } | null)[];
+  installment?: { seriesId: string; position: number };
   next: string | null;
   retryAfterSeconds?: number;
 };
@@ -56,7 +57,7 @@ export type ChoiceBook = BookIdentity & {
   purchased: boolean | null;
   read: boolean | null;
   started: boolean | null;
-  reference?: { subjectId: string; title: string | null };
+  reference?: { subjectId: string; title: string | null; installment?: { seriesId: string; position: number } };
 };
 export type ChoiceSourcePage = {
   books: ChoiceBook[];

@@ -72,6 +72,7 @@ import {
   collectionDestinationPagePlan,
   collectionDirectoryPagePlan,
   collectionDirectoryRowPlan,
+  readNextMembershipPlan,
 } from './collection-directory-bounds.ts';
 import memberContext from './collection-reads-member-context.sql';
 import { isCatalogueTarget, readingDay, readingTarget, type CollectionReading } from '@rezics/operations/resource';
@@ -129,6 +130,7 @@ import readingMember from './collection-reading-member.sql';
 type CuratorPageOptions = {
   curatorAccountId: string | null;
   readNext?: boolean;
+  readNextSubjectId?: string;
   cursor?: string | null;
   limit?: number;
   ownerManagement?: boolean;
@@ -237,6 +239,7 @@ type CollectionDirectoryPage = {
   collections: CollectionResourceView[];
   next: string | null;
   readNext?: true;
+  readNextMembership?: { subjectId: string; present: boolean };
   ownerManagement?: 'owner';
   ownerAccountId?: string;
 };
@@ -1298,11 +1301,14 @@ export function createCollectionReads(
       'limit',
       'ownerManagement',
       'readNext',
+      'readNextSubjectId',
       'title',
       'destinationType',
     ]);
-    const { destinationType } = options;
+    const { destinationType, readNextSubjectId } = options;
     const readNext = options.readNext === true;
+    if (readNextSubjectId !== undefined && (!readNext || routeOf(readNextSubjectId) === null))
+      throw new ProblemError('invalid_request');
     if (
       readNext &&
       (publicOnly ||
@@ -1422,7 +1428,17 @@ export function createCollectionReads(
             row.state !== 'active')
         )
           throw notFound();
-        return { partition, collections: row ? [row] : [], next: null };
+        // Only the owner may ask. Compare the exact stored identity in the header's snapshot.
+        const match =
+          row && readNextSubjectId
+            ? await readNextMembershipPlan({ route, collection_id: row.id, subject_id: readNextSubjectId }).run(client)
+            : null;
+        return {
+          partition,
+          collections: row ? [row] : [],
+          next: null,
+          ...(readNextSubjectId && { readNextMembership: { subjectId: readNextSubjectId, present: !!match } }),
+        };
       }
       const parameters = {
         route,
@@ -1481,6 +1497,16 @@ export function createCollectionReads(
               : null,
       };
     });
+    if (readNextSubjectId) {
+      // Do not turn a withheld placement into a membership oracle. Require the same disclosure on a miss.
+      const [visible] = await readableMemberTargets(
+        dependencies,
+        viewer,
+        [{ family: 'subject', id: readNextSubjectId }],
+        deadline,
+      );
+      if (!visible) throw notFound();
+    }
     const collections: CollectionDirectoryPage['collections'] = [];
     for (const collection of shownLogical) {
       if (
@@ -1529,6 +1555,8 @@ export function createCollectionReads(
       next: result.next,
       collections,
       ...(readNext ? { readNext: true as const } : {}),
+      ...('readNextMembership' in result &&
+        result.readNextMembership && { readNextMembership: result.readNextMembership }),
       ...(ownerManagement ? { ownerManagement: 'owner' as const, ownerAccountId: curatorAccountId } : {}),
     };
     const presented = presentation ? await presentation.present(body) : body;
