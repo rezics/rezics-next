@@ -5,7 +5,6 @@ import { createOpenSearch } from '../../../src/search/opensearch.ts';
 import { readSearchConfig } from '../../../src/search/config.ts';
 import { subjectGenerations } from '../../../src/search/indices.ts';
 import { tree } from '../../../src/search/public-filter-codec.ts';
-import { PUBLIC_PREPARATION_WORKFLOW } from '../../../src/search/public-preparation-store.ts';
 import { createRatedSubjectSource } from '../../../src/search/rated-source.ts';
 import { discoveryConsumer, subjectConsumer } from '../../../src/search/consumer-name.ts';
 import {
@@ -410,13 +409,18 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
                     );
                     context.addEffects(effects);
                   },
+                  addNativeEffects(effects) {
+                    observations.registeredEffects[module.name]!.push(
+                      ...effects.map(({ name, types }) => ({ name, types: [...types] })),
+                    );
+                    context.addNativeEffects!(effects);
+                  },
                   addService(original, serviceOptions) {
                     // Search also owns retention/erasure services. Adopt only the actual
                     // runner returned by its post-launch starter, retaining every service.
                     const isRunner = (service: Awaited<ReturnType<typeof original>>) =>
                       module.name === 'search' && 'refresh' in service && typeof service.refresh === 'function';
-                    const capture =
-                      module.name === 'search' && serviceOptions?.servesOriginals ? subjectSchedule : undefined;
+                    const capture = module.name === 'search' ? subjectSchedule : undefined;
                     const start = async () => {
                       const ordinal = ++serviceOrdinal;
                       phase(`service:start module=${module.name} service=${ordinal}`);
@@ -443,7 +447,7 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
                       }
                       searchContext = context;
                       return slot.adopt(service, start);
-                    });
+                    }, serviceOptions);
                   },
                 });
                 phase(`register:ready module=${module.name}`);
@@ -498,89 +502,28 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
     } catch (error) {
       generations = { error: failure(error) };
     }
-    let workflows: unknown;
+    let preparation: unknown;
     try {
-      const sample = await context.client.listWorkflows({
-        workflowName: PUBLIC_PREPARATION_WORKFLOW,
-        limit: 8,
-        sortDesc: true,
-        loadInput: true,
-        loadOutput: false,
-      });
-      const matching = sample.filter((workflow) => {
-        const input = workflow.input?.[0];
-        return record(input) && input.prefix === config.prefix;
-      });
-      const entries = [];
-      for (const workflow of matching) {
-        let steps: unknown;
-        try {
-          steps = (await context.client.listWorkflowSteps(workflow.workflowID, { limit: 3 }))?.map((step) => ({
-            functionID: step.functionID,
-            name: step.name,
-            startedAt: step.startedAtEpochMs,
-            completedAt: step.completedAtEpochMs,
-            error: step.error === null ? null : failure(step.error),
-          }));
-        } catch (error) {
-          steps = { error: failure(error) };
-        }
-        entries.push({
-          workflowID: workflow.workflowID,
-          status: workflow.status,
-          queueName: workflow.queueName,
-          executorId: workflow.executorId,
-          createdAt: workflow.createdAt,
-          updatedAt: workflow.updatedAt,
-          dequeuedAt: workflow.dequeuedAt,
-          completedAt: workflow.completedAt,
-          delayUntil: workflow.delayUntilEpochMS,
-          recoveryAttempts: workflow.recoveryAttempts,
-          error: workflow.error == null ? null : failure(workflow.error),
-          steps,
-        });
-      }
-      // A bounded empty sample cannot establish that preparation was never scheduled.
-      workflows = { limit: 8, sampled: sample.length, mayBeTruncated: sample.length === 8, entries };
+      const entries = (
+        await context.pool.query(
+          `SELECT id,kind,revision::text,due_at::text,lease_until::text
+         FROM search.public_preparation WHERE partition_no=0 AND prefix=$1
+           AND kind IN ('population','repair')
+         ORDER BY GREATEST(due_at,lease_until),id LIMIT 8`,
+          [config.prefix],
+        )
+      ).rows;
+      preparation = { limit: 8, mayBeTruncated: entries.length === 8, entries };
     } catch (error) {
-      workflows = { error: failure(error) };
+      preparation = { error: failure(error) };
     }
-    const maintenance = await Promise.all(
-      (['PENDING', 'ENQUEUED'] as const).map(async (status) => {
-        try {
-          const sample = await context.client.listWorkflows({
-            queueName: 'maintenance',
-            status,
-            limit: 4,
-            sortDesc: false,
-            loadInput: false,
-            loadOutput: false,
-          });
-          return {
-            status,
-            mayBeTruncated: sample.length === 4,
-            entries: sample.map((workflow) => ({
-              name: workflow.workflowName,
-              executorId: workflow.executorId,
-              version: workflow.applicationVersion,
-              priority: workflow.priority,
-              createdAt: workflow.createdAt,
-              dequeuedAt: workflow.dequeuedAt,
-              delayUntil: workflow.delayUntilEpochMS,
-            })),
-          };
-        } catch (error) {
-          return { status, error: failure(error) };
-        }
-      }),
-    );
     let publication: unknown;
     try {
       publication = await inspectPublication(context.pool, config.prefix);
     } catch (error) {
       publication = { error: failure(error) };
     }
-    return { prefix: config.prefix, runner, generations, workflows, maintenance, publication };
+    return { prefix: config.prefix, runner, generations, preparation, publication };
   }
 
   function control(method: string, params: unknown): unknown | Promise<unknown> {

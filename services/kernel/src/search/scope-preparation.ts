@@ -359,8 +359,9 @@ export function createScopePreparation(
       scopeId: string,
       revision: string,
       env: Readonly<Record<string, string | undefined>>,
+      until?: number,
     ): Promise<string | null> {
-      const deadline = scopePreparationDeadline();
+      const deadline = scopePreparationDeadline(until);
       return withRequestDeadline(deadline, async () => {
         const work = new ScopeWork(scopeAllowance(100, scopeId));
         work.consume({ ...zeroScopeWork(), statements: 1, nativeRows: 1, bytes: 282624 });

@@ -4,7 +4,6 @@ import { createCatalogueDelivery } from './catalogue-delivery.ts';
 import { nextCatalogueHome, settleCatalogueWithdrawal } from './catalogue-receiver.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
-import type { WorkClient } from '../work/client.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { SubjectSourceKeyTraversal as SubjectSourceKeyPages } from '../semantic/subject-source-key-pages.ts';
 import type {
@@ -36,7 +35,6 @@ import {
 export type PublicPreparation = ReturnType<typeof createPublicPreparation>;
 export type PublicPreparationOptions = {
   pool: Pool;
-  work: WorkClient;
   search: OpenSearch;
   prefix: string;
   primaryShards?: number;
@@ -51,7 +49,7 @@ const publicationTurnsPerDelivery = 4;
 // Give verified progress a bounded start window within one delivery.
 const progressTurns = 64;
 const progressWindowMs = 2_000;
-// Reserve time inside the delivery for the frontier commit and successor enqueue.
+// Reserve time inside the delivery for the frontier commit.
 const preparationHandoffMs = 1000;
 
 const databaseLifetimeOptions = {
@@ -75,7 +73,7 @@ async function indexUuid(search: OpenSearch, index: string, signal?: AbortSignal
 
 /** Operational continuation only. Source/consumer producers own membership, repair and native publication evidence. */
 export function createPublicPreparation(options: PublicPreparationOptions) {
-  const store = createPublicPreparationStore(options.pool, options.work, options.prefix);
+  const store = createPublicPreparationStore(options.pool, options.prefix);
   const readRelease = (deadline: number) =>
     withBoundedReadConnection(options.pool, deadline, (client) => activeRelease(client), databaseLifetimeOptions);
   const searchWithin = (deadline: number): OpenSearch => ({
@@ -259,7 +257,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         } else locator = frontier;
       }
       const continueInline = ready && mayContinue(sourceAdvanced, coldPublication);
-      const revision = await store.advance(record, locator, delayMs, deliveryDeadline, continueInline);
+      const revision = await store.advance(record, locator, delayMs, deliveryDeadline);
       return continueInline ? (revision ?? undefined) : undefined;
     };
     const search = searchWithin(context.deadline);
@@ -446,7 +444,10 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         );
       });
     },
-    run(id: string, revision: string, deadline = deadlineFor(PUBLIC_PREPARATION_BUDGET_MS)): Promise<void> {
+    async run(...delivery: [] | [id: string, revision: string, deadline?: number]): Promise<boolean> {
+      let [id, revision] = delivery;
+      const deadline = delivery[2] ?? deadlineFor(PUBLIC_PREPARATION_BUDGET_MS);
+      let claimed = false;
       const context = {
         deadline: Math.min(
           deadline,
@@ -454,16 +455,22 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           Date.now() + PUBLIC_PREPARATION_BUDGET_MS,
         ),
       };
-      return track(context.deadline, async () => {
+      await track(context.deadline, async () => {
         const progressWindowEnd = Date.now() + progressWindowMs;
         let longestTurnMs = 0;
         let held: PreparationRecord | undefined;
         for (let turn = 1; !paused && !stopped; turn++) {
           const started = Date.now();
           const continuingLease = held !== undefined;
-          const record: PreparationRecord | null = held ?? (await store.claim(id, revision, context.deadline));
+          const record: PreparationRecord | null =
+            held ??
+            (id === undefined || revision === undefined
+              ? await store.claimDue(context.deadline)
+              : await store.claim(id, revision, context.deadline));
           held = undefined;
           if (!record) return;
+          claimed = true;
+          id = record.id;
           if (Number(record.expires_at) <= Date.now()) {
             if (
               record.locator.kind === 'repair' &&
@@ -578,7 +585,6 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                       : { ...locator, ...(retry && { retry }) },
                 retry?.delayMs ?? 0,
                 context.deadline,
-                inline,
               );
               if (inline && successor) next = successor;
             }
@@ -591,13 +597,13 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           }
         }
       });
+      return claimed;
     },
     discover(deadline = deadlineFor(30_000), active?: number | null) {
       if (active !== undefined)
         catalogue?.discover(active === null ? undefined : subjectIndexName(options.prefix, active));
       if (paused || stopped) return Promise.resolve();
       return track(deadline, async () => {
-        await store.due(deadline);
         if (paused || stopped || recoveringClose) return;
         // Closing can wait for a live reference. Keep that wait off the generation
         // discovery turn, but drain the worker-owned task on pause and shutdown.

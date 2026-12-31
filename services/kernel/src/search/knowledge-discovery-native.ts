@@ -1,11 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
-import type { Effect } from '../events/effects.ts';
-import type { KnowledgeDiscoverySelection, KnowledgeDiscoverySource } from '../content/index.ts';
+import type { NativeEffect } from '../events/effects.ts';
+import type { KnowledgeDiscoverySource } from '../content/index.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
-import { deadlineFor } from '../request/deadline.ts';
+import { cappedDeadlineFor, deadlineFor } from '../request/deadline.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import type { KnowledgeAssociation, KnowledgeDiscoveryStore } from './knowledge-discovery.ts';
+import admitSelection from './knowledge-discovery-admit.sql';
+import claimSelection from './knowledge-discovery-claim.sql';
+import finishSelection from './knowledge-discovery-finish.sql';
 import ensureSubjects from './knowledge-discovery-subjects.sql';
 import receivePublication from './knowledge-discovery-receive.sql';
 
@@ -149,41 +152,50 @@ export function createKnowledgeDiscoveryStore(pool: Pool): KnowledgeDiscoverySto
   };
 }
 
-/** Lock the selected Subjects in UUID order through commit. A replay advances only missing associations. */
-async function indexKnowledgePublication(
-  pool: Pool,
-  selection: KnowledgeDiscoverySelection,
-  deadline: number,
-): Promise<void> {
-  await withKnowledgeTransaction(pool, deadline, async (client) => {
-    const subjectIds = [...selection.subjectIds];
-    await ensureSubjects.run(client, { subject_ids: subjectIds });
-    await receivePublication.run(client, {
-      subject_ids: subjectIds,
-      document_id: selection.documentId,
-      publication_id: selection.publicationId,
-      revision_id: selection.revisionId,
-      published_at: selection.publishedAt,
-    });
-  });
-}
-
-export function knowledgeDiscoveryEffect(options: {
+export function createKnowledgeDiscoveryDelivery(options: {
   pool: Pool;
   source: () => KnowledgeDiscoverySource;
   deadlineNow: () => number;
-}): Effect {
-  return {
+}) {
+  const effect: NativeEffect = {
     name: 'search_knowledge_publication',
     types: ['com.rezics.content.knowledge.publication.changed.v1'],
-    async run(event) {
-      // The native event catalogue validates these identities before effect dispatch.
+    delivery: 'native',
+    async admit(client, event) {
+      // The native event catalogue validates the locators. A withdrawal is
+      // enforced by current Content visibility even with the receiver stopped.
       const data = event.data as { action: 'selected' | 'withdrawn'; documentId: string; publicationId: string };
-      if (data.action === 'withdrawn') return;
-      const deadline = deadlineFor(NATIVE_TURN_MS, options.deadlineNow);
-      const selection = await options.source().selected(data.documentId, data.publicationId, { deadline });
-      // Delayed adds cannot select an old publication. Any remaining older rows are nominations only.
-      if (selection) await indexKnowledgePublication(options.pool, selection, deadline);
+      if (data.action === 'selected')
+        await admitSelection.run(client, {
+          document_id: data.documentId,
+          publication_id: data.publicationId,
+        });
     },
   };
+  async function advance() {
+    const deadline = cappedDeadlineFor(NATIVE_TURN_MS, options.deadlineNow);
+    const next = await withKnowledgeConnection(options.pool, deadline, (client) => claimSelection.run(client, {}));
+    if (!next) return false;
+    const { document_id, publication_id, attempt } = next;
+    if (!attempt) throw new Error('Missing Knowledge discovery delivery');
+    // Delayed adds must select the exact current publication before writing any nominations.
+    const selection = await options.source().selected(document_id, publication_id, { deadline });
+    await withKnowledgeTransaction(options.pool, deadline, async (client) => {
+      if (!(await finishSelection.run(client, { document_id, publication_id, attempt })) || !selection) return;
+      if (selection.documentId !== document_id || selection.publicationId !== publication_id)
+        throw new Error('Knowledge discovery selection changed');
+      // Lock in UUID order. The queue entry commits with only the missing associations.
+      const subjectIds = [...selection.subjectIds];
+      await ensureSubjects.run(client, { subject_ids: subjectIds });
+      await receivePublication.run(client, {
+        subject_ids: subjectIds,
+        document_id,
+        publication_id,
+        revision_id: selection.revisionId,
+        published_at: selection.publishedAt,
+      });
+    });
+    return true;
+  }
+  return { effect, advance };
 }

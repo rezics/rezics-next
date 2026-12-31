@@ -96,14 +96,21 @@ export function reduceTrendingCandidates(
  * Stored members are never public and never an eligibility authority. No query text enters events.
  */
 export function trendingSearchStore(pool: Pool, clock: KernelClock = systemClock) {
-  const command = <T>(body: (tx: CommandTransaction, now: number) => Promise<{ changed: boolean; value: T }>) =>
-    runCommand(pool, { maintenance: true, partition: 0, clock }, async (tx) => {
-      const now = Date.parse(authoritativeTimeValue(currentCommand(tx).time));
-      const result = await body(tx, now);
-      return result.changed
-        ? { value: result.value, events: [{ type: TRENDING_CHANGED, data: {} }] }
-        : noEffect(result.value);
-    });
+  const command = <T>(
+    body: (tx: CommandTransaction, now: number) => Promise<{ changed: boolean; value: T }>,
+    deadline?: number,
+  ) =>
+    runCommand(
+      pool,
+      { maintenance: true, partition: 0, clock, ...(deadline !== undefined && { deadline }) },
+      async (tx) => {
+        const now = Date.parse(authoritativeTimeValue(currentCommand(tx).time));
+        const result = await body(tx, now);
+        return result.changed
+          ? { value: result.value, events: [{ type: TRENDING_CHANGED, data: {} }] }
+          : noEffect(result.value);
+      },
+    );
   return {
     async candidates(language: string, now: number): Promise<TrendingCandidate[]> {
       return withReadTransaction(pool, async (tx) => {
@@ -188,7 +195,7 @@ export function trendingSearchStore(pool: Pool, clock: KernelClock = systemClock
       });
     },
     /** Permanent minimal native barrier precedes paged removal; late deliveries cannot restore members. */
-    withdraw(kind: 'account' | 'source', identity: string) {
+    withdraw(kind: 'account' | 'source', identity: string, deadline?: number) {
       return command(async (tx, now) => {
         await tx.query(
           `INSERT INTO search.trending_blocked(route,kind,identity) VALUES(0,$1,$2) ON CONFLICT DO NOTHING`,
@@ -236,7 +243,7 @@ export function trendingSearchStore(pool: Pool, clock: KernelClock = systemClock
           changed: true,
           value: rows.rowCount === TRENDING.cleanup ? ('progress' as const) : ('complete' as const),
         };
-      });
+      }, deadline);
     },
     expire() {
       return command(async (tx, now) => {

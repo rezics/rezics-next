@@ -19,7 +19,7 @@ import { systemClock } from '../../src/clock.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
-import type { Effect } from '../../src/events/effects.ts';
+import type { Effect, NativeEffect } from '../../src/events/effects.ts';
 import { createImportIdentityDriver } from '../imports/identity-driver.ts';
 import { identitySupport } from '../imports/identity-fixture.ts';
 import { testReceiptKeys, testReceiptKeysEnv } from '../support/receipt-keys.ts';
@@ -105,7 +105,7 @@ test('production Search API and default Search module use their real configured 
     server = startServer(config);
 
     const workServices: Parameters<WorkContext['addService']>[0][] = [];
-    const effects: Effect[] = [];
+    const effects: (Effect | NativeEffect)[] = [];
     workClient = await createWorkClient(url, pool);
     await searchWorkModule.register({
       pool,
@@ -123,6 +123,9 @@ test('production Search API and default Search module use their real configured 
         throw new Error('Search source-fence registration does not consume worker authorization');
       },
       addEffects(registered) {
+        effects.push(...registered);
+      },
+      addNativeEffects(registered) {
         effects.push(...registered);
       },
       addService(start) {

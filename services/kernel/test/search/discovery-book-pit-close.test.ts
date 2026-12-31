@@ -79,7 +79,6 @@ test('a restarted Book expiry worker scrubs only its independently adopted prepa
   const worker = createPublicPreparation({
     pool,
     prefix: f.prefix,
-    work: {} as PublicPreparationOptions['work'],
     search: {} as OpenSearch,
     source: {} as PublicPreparationOptions['source'],
     listing: {} as PublicPreparationOptions['listing'],

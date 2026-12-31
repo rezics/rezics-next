@@ -1,12 +1,13 @@
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { subjectErasureSourceAdvanced } from '../semantic/account-erasure-source-progress.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerSearchErasureDelivery } from './erasure-delivery.ts';
+import recordAcknowledgement from './erasure-acknowledge.sql';
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import { ERASURE_PARTICIPANTS, acknowledgeErasure } from '../access/erasure.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { discardConnection, withConnection, withQueryAccounting } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
-import type { CloudEvent } from '../events/log.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
@@ -43,8 +44,6 @@ import { subjectListingSource } from '../library/listing-counts.ts';
 import { type HistoryBarrier } from '../history/contract/index.ts';
 import type { SearchNativePorts } from './native-ports.ts';
 
-const eventType = 'com.rezics.access.account-tombstoned.v1';
-const workflowName = 'search.erasure';
 const sourceChanged = Symbol('Search erasure Source changed');
 export type SearchErasurePendingReason =
   | 'source-unavailable'
@@ -260,29 +259,6 @@ function erasureSearch(search: OpenSearch, turn: ErasureTurn, work: ErasureWork)
   }
   return bounded;
 }
-/** A native envelope is a wakeup, never inventory, a receipt, or completion authority. */
-export function searchErasureAccount(event: CloudEvent): string {
-  const data = event.data;
-  if (event.type !== eventType || data === null || typeof data !== 'object' || !('accountId' in data))
-    throw new TypeError('Invalid Search erasure event');
-  const accountId = data.accountId;
-  const route = typeof accountId === 'string' ? routeOf(accountId) : null;
-  if (
-    typeof accountId !== 'string' ||
-    route === null ||
-    event.subject !== accountId ||
-    event.specversion !== '1.0' ||
-    event.datacontenttype !== 'application/json' ||
-    routeOf(event.id) === null ||
-    !new RegExp(`^urn:rezics:log:${partitionOf(route)}\\.[1-9][0-9]*$`).test(event.source) ||
-    !/^[0-9]{19}$/.test(event.sequence) ||
-    BigInt(event.sequence) === 0n ||
-    !Number.isFinite(Date.parse(event.time))
-  )
-    throw new TypeError('Invalid Search erasure envelope');
-  return accountId;
-}
-
 /** Bounded native work. A Source page is redelivered until every exact physical effect settles;
  * its opaque receipt is passed unchanged to the producer's verifier inside the real receiving command.
  */
@@ -876,20 +852,6 @@ function affected(record: SubjectErasureSourceRecord | undefined): string[] {
   return [...ids];
 }
 
-/** Personal PostgreSQL custody supplies only its own completion, never the participant ACK. */
-export async function markSearchPersonalErasure(pool: Pool, accountId: string, context?: SearchErasureContext) {
-  return withErasureTurn(context, async (turn) => {
-    await stepSearchErasureTurn(pool, accountId, false, turn);
-    return erasureQuery(
-      pool,
-      turn,
-      `UPDATE search.erasure_progress SET personal_complete=true
-    WHERE (partition_no,account_id)=($1,$2)`,
-      [partitionOf(routeOf(accountId)!), accountId],
-    );
-  });
-}
-
 /** The sole final ACK step consumes persisted Search completion; diagnostics and callers cannot pick it. */
 export async function acknowledgeSearchErasure(pool: Pool, accountId: string, context?: SearchErasureContext) {
   return withErasureTurn(context, (turn) => acknowledgeSearchErasureTurn(pool, accountId, turn));
@@ -922,12 +884,15 @@ async function acknowledgeSearchErasureTurn(pool: Pool, accountId: string, turn:
       deadline,
       async verify(tx) {
         turn.check();
-        const current = await tx.query(
-          `SELECT 1 FROM search.erasure_progress WHERE (partition_no,account_id,version,at)=($1,$2,$3,$4)
-           AND phase='done' AND source_complete AND personal_complete AND frontier=$5 AND ever_applied=$6 FOR SHARE`,
-          [home, accountId, record.version, record.at, consumedPageId, record.ever_applied],
-        );
-        if (current.rowCount !== 1) throw new Error('Search erasure is pending');
+        const current = await nativeSourceQuery(tx, recordAcknowledgement, {
+          home,
+          account_id: accountId,
+          version: record.version,
+          at: record.at,
+          receipt: consumedPageId,
+          applied: record.ever_applied,
+        });
+        if (!current) throw new Error('Search erasure is pending');
         if (!(await verifySubjectErasureSourceProof(tx, barrier, proof, consumedPageId)))
           throw new Error('Search erasure Source proof changed');
         turn.check();
@@ -936,13 +901,6 @@ async function acknowledgeSearchErasureTurn(pool: Pool, accountId: string, turn:
     { accountId, participant: 'search', outcome: record.ever_applied ? 'erased' : 'none', retained: [] },
   );
   turn.check();
-  await erasureQuery(
-    pool,
-    turn,
-    `UPDATE search.erasure_progress SET acked=true
-    WHERE (partition_no,account_id)=($1,$2) AND phase='done' AND source_complete AND personal_complete AND frontier=$3`,
-    [home, accountId, consumedPageId],
-  );
 }
 
 export function registerSearchErasure(
@@ -993,95 +951,20 @@ export function registerSearchErasure(
       });
     },
   };
-  const step = DBOS.registerStep(
-    async (accountId: string) => {
-      const { state, reason } = await stepSearchErasure(context.pool, accountId, runtime);
-      return { state, reason };
-    },
-    { name: 'search.erasure.step', retriesAllowed: true, maxAttempts: 10 },
-  );
-  const acknowledge = DBOS.registerStep(
-    async (accountId: string) => {
+  registerSearchErasureDelivery(context, {
+    advance: (account, deadline) => stepSearchErasure(context.pool, account, runtime, { deadline }),
+    async acknowledge(account, deadline) {
       try {
-        await acknowledgeSearchErasure(context.pool, accountId);
+        await acknowledgeSearchErasure(context.pool, account, { deadline });
+        return 'complete';
       } catch (error) {
         const retireBookRank = configuration?.retireBookRankAtAcknowledgement;
-        if (retireBookRank && object(error) && error.code === 'RX001') {
-          await retireBookRank({ deadline: Date.now() + 2_000 });
-          return 'rank-readers-pending' as const;
-        }
-        throw error;
+        if (!retireBookRank || !object(error) || error.code !== 'RX001') throw error;
+        await retireBookRank({ deadline: Math.min(deadline, Date.now() + 2000) });
+        return 'retry';
       }
     },
-    { name: 'search.erasure.acknowledge', retriesAllowed: true, maxAttempts: 10 },
-  );
-  const enqueue = async (accountId: string, segment: number, delaySeconds = 0) => {
-    await context.client.enqueue(
-      {
-        workflowName,
-        workflowID: `search:erasure:1:${accountId}:${segment}`,
-        workflowIDReusePolicy: 'return-existing',
-        // Participant work must remain runnable while maintenance coordinators await its ACK.
-        queueName: 'effects',
-        delaySeconds,
-        queuePartitionKey: `search_erasure:${partitionOf(routeOf(accountId)!)}`,
-      },
-      accountId,
-      segment,
-    );
-  };
-  const continuation = DBOS.registerStep(enqueue, {
-    name: 'search.erasure.continue',
-    retriesAllowed: true,
-    maxAttempts: 10,
   });
-  DBOS.registerWorkflow(
-    async (accountId: string, segment: number) => {
-      // Each persisted step owns one bounded native turn. Yield between segments and
-      // release the shared effects slot immediately when a prerequisite is still pending.
-      const yieldPending = await DBOS.patch('search-erasure-yield-pending');
-      // Retain earlier step ordinals on replay. A new segment must leave
-      // room for its successor and ACK within the operation retention bound.
-      const bounded = yieldPending && (await DBOS.patch('search-erasure-bounded-turn'));
-      const pages = bounded ? 8 : yieldPending ? 256 : 16;
-      let delaySeconds = 0;
-      for (let n = 0; n < pages; n++) {
-        const result = await step(accountId);
-        if (result.state === 'complete') {
-          if ((await acknowledge(accountId)) !== 'rank-readers-pending') return;
-          delaySeconds = 1;
-          break;
-        }
-        if (result.state === 'pending') {
-          delaySeconds =
-            result.reason === 'source-unavailable' ||
-            result.reason === 'population-unknown' ||
-            (!bounded && result.reason === 'configuration-unavailable') ||
-            result.reason === 'copies-pending' ||
-            result.reason === 'personal-pending'
-              ? 1
-              : 30;
-          if (yieldPending) break;
-          // Workflows started by the previous version may already have persisted this sleep.
-          await DBOS.sleep(delaySeconds * 1000);
-          delaySeconds = 0;
-        }
-      }
-      await continuation(accountId, segment + 1, delaySeconds);
-    },
-    { name: workflowName },
-  );
-  context.addEffects([
-    {
-      name: 'search_erasure',
-      types: [eventType],
-      async run(event) {
-        const accountId = searchErasureAccount(event);
-        const result = await stepSearchErasure(context.pool, accountId, runtime);
-        await enqueue(accountId, 0, result.reason === 'configuration-unavailable' ? 30 : 0);
-      },
-    },
-  ]);
   return (access: Parameters<PublicFilterSourceFactory>[0]['access']) => {
     if (routeKey) source = createSubjectErasureSource({ pool: context.pool, routeKey, access, clock: context.clock });
   };

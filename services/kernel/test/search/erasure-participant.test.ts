@@ -6,6 +6,7 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { acknowledgeErasure, readErasureStatus } from '../../src/access/erasure.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { publicTerm, trendingSearchStore } from '../../src/search/trending-searches.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
 import {
   createSubjectIndex,
@@ -27,7 +28,6 @@ import { cookies, nativeFixture, password } from '../access/native-account-bindi
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { createPersonas, type Persona, type PersonasOptions } from '../support/personas.ts';
 import { testKernel, testRouteKey, testTokens, type TestKernel } from '../support/test-kernel.ts';
-import { WORKFLOW_RETENTION_FAMILY_LIMITS } from '../../src/work/contract/bounds.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createOutcomeRpc } from './support/outcome-rpc.ts';
 
@@ -78,7 +78,7 @@ async function eventually<T>(read: () => Promise<T>, accepts: (value: T) => bool
 }
 
 // Separate SDK process, preserving every default module in order. Decorators observe the real
-// addEffects/addService calls in composeWork, forwarding every original effect and starter unchanged.
+// native admissions and addService calls in composeWork, forwarding every original effect and starter unchanged.
 const workerProgram = `
   import { startWorker, readWorkerConfig } from './src/worker.ts';
   import { createOutcomeRpc } from './test/search/support/outcome-rpc.ts';
@@ -108,15 +108,33 @@ const workerProgram = `
           const observed = { name: module.name, effects: [] };
           registered.push(observed);
           await module.register({ ...context,
-            addEffects(actual) {
+            addNativeEffects(actual) {
               observed.effects.push(...actual.map(effect => ({ name: effect.name, types: effect.types })));
-              context.addEffects(actual.map(effect => module.name !== 'search' ? effect : {
+              context.addNativeEffects(actual.map(effect => module.name !== 'search' ||
+                !effect.types.includes('com.rezics.access.account-tombstoned.v1') ? effect : {
                 ...effect,
-                async run(event) {
+                async admit(client,event,slot) {
                   const effects = replay.get(event.data.accountId) ?? new Map();
-                  effects.set(effect.name, { effect, event });
+                  effects.set(slot.workflowId, async () => {
+                    // This event has already been handed off. Even a direct stale
+                    // callback cannot certify a previously committed receipt.
+                    const tx=await context.pool.connect();
+                    try {
+                      await tx.query('BEGIN');
+                      try {
+                        await effect.admit(tx,event,slot);
+                      } catch (error) {
+                        if (error.message === 'Search handoff lost the original receipt' ||
+                            error.message === 'Search requires the original committed account tombstone') return;
+                        throw error;
+                      }
+                      throw new Error('Search accepted a stale handoff');
+                    } finally {
+                      try { await tx.query('ROLLBACK'); } finally { tx.release(); }
+                    }
+                  });
                   replay.set(event.data.accountId, effects);
-                  return effect.run(event);
+                  return effect.admit(client,event,slot);
                 }
               }));
             },
@@ -138,10 +156,12 @@ const workerProgram = `
     }
     if (method === 'pause') { await slot.pause(); return null; }
     if (method === 'resume') { await slot.resume(); return null; }
-    if (method === 'replay') {
+    if (method === 'replay' || method === 'receipts') {
       const actual = replay.get(params.accountId);
       if (!actual) throw new Error('No actual Search tombstone effect invocation observed');
-      for (const { effect, event } of actual.values()) await effect.run(event);
+      if (actual.size !== 2) throw new Error('Missing native Search tombstone admission');
+      if (method === 'receipts') return [...actual.keys()];
+      for (const admit of actual.values()) await admit();
       return null;
     }
     if (method === 'close') { await close(); return null; }
@@ -198,9 +218,8 @@ async function worker(prefix: string, endpoint?: string) {
     ready,
     registered: registration.promise,
     async close() {
-      // Semantic's local erasure coordinator sleeps 60s while custody is pending, and
-      // composeWork's production drain waits for that workflow. This fixture owns the
-      // child process, not that drain — the same reap Library uses after assertions.
+      // Kill the fixture worker with all other coordinators in their actual state.
+      // The restart must recover the original durable obligations.
       try {
         child.kill('SIGKILL');
         if (child.connected) child.disconnect();
@@ -312,25 +331,43 @@ test.serial(
       const route = routeOf(account)!;
       const home = partitionOf(route);
       // Recovery must consume the original delayed owner, without a second
-      // deletion or a manual workflow restart. Personal custody still runs.
+      // deletion or a manual retry. Personal custody still runs.
       await eventually(
         async () =>
           (
             await pool.query(
               `SELECT 1 FROM access.erasure e
           JOIN search.erasure_progress p ON (p.partition_no,p.account_id,p.version,p.at)=($3,e.account_id,e.version,e.at)
-          JOIN dbos.workflow_status w ON w.workflow_uuid='search:erasure:1:'||e.account_id::text||':0'
           WHERE (e.route,e.account_id)=($1,$2) AND e.version=1 AND e.completed_at IS NULL
             AND p.phase='sealing' AND p.pending_reason='configuration-unavailable' AND p.personal_complete
             AND p.frontier IS NULL AND NOT p.source_complete AND NOT p.acked
-            AND w.name='search.erasure' AND w.queue_name='effects' AND w.queue_partition_key='search_erasure:'||$3::integer::text
-            AND w.status='DELAYED' AND w.started_at_epoch_ms IS NULL AND w.delay_until_epoch_ms>w.created_at`,
+            AND p.personal_requested AND p.copies_requested AND p.attempt IS NULL
+            AND p.due_at>clock_timestamp()`,
               [route, account, home],
             )
           ).rowCount,
         (rows) => rows === 1,
         'pending unconfigured inventory with native personal cleanup',
       );
+      expect(await outcome(account)).toBe('pending');
+      const slots = await native.rpc.request<string[]>('receipts', { accountId: account });
+      const receipts = await pool.query(
+        `SELECT h.consumer,h.state,h.coordinate_only,l.state AS locator,w.workflow_uuid FROM core.history_event_consumer h
+         LEFT JOIN access.erasure_locator_work l ON l.workflow_id=h.workflow_id AND l.effect=h.consumer
+         LEFT JOIN dbos.workflow_status w ON w.workflow_uuid=h.workflow_id
+         WHERE h.partition_no=$1 AND h.workflow_id=ANY($2::text[]) ORDER BY h.consumer`,
+        [home, slots],
+      );
+      expect(receipts.rows).toEqual(
+        ['search_account_erasure', 'search_erasure'].map((consumer) => ({
+          consumer,
+          state: 'completed',
+          coordinate_only: true,
+          locator: consumer === 'search_erasure' ? 'done' : null,
+          workflow_uuid: null,
+        })),
+      );
+      await native.rpc.request('replay', { accountId: account });
       expect(await outcome(account)).toBe('pending');
     } finally {
       await native.close();
@@ -345,21 +382,28 @@ test.serial(
         (value) => value === 'none',
         'actual no-data attestation',
       );
-      const measured = await pool.query(
-        `SELECT max(pages)::integer AS pages, max(operations)::integer AS operations,
-              count(*) FILTER (WHERE pages>0)::integer AS segments
-          FROM (
-            SELECT w.workflow_uuid, count(*) AS operations,
-                   count(*) FILTER(WHERE o.function_name='search.erasure.step') AS pages
-            FROM dbos.workflow_status w JOIN dbos.operation_outputs o USING(workflow_uuid)
-            WHERE starts_with(w.workflow_uuid,$1) AND w.name='search.erasure' AND w.queue_name='effects'
-            GROUP BY w.workflow_uuid
-          ) segments`,
-        [`search:erasure:1:${personas.delegated.accountId}:`],
+      const account = personas.delegated.accountId;
+      const home = partitionOf(routeOf(account)!);
+      const settled = await pool.query(
+        `SELECT p.acked,p.personal_complete,p.source_complete,p.attempt,p.due_at,p.phase
+         FROM search.erasure_progress p JOIN access.erasure_acknowledgement a
+           ON (a.route,a.account_id,a.participant)=($3,p.account_id,'search')
+         WHERE (p.partition_no,p.account_id)=($1,$2)`,
+        [home, account, routeOf(account)!],
       );
-      expect(measured.rows[0]?.segments).toBeGreaterThan(1);
-      expect(measured.rows[0]?.pages).toBe(8);
-      expect(measured.rows[0]?.operations).toBeLessThanOrEqual(WORKFLOW_RETENTION_FAMILY_LIMITS.operation_outputs);
+      expect(settled.rows).toEqual([
+        { acked: true, personal_complete: true, source_complete: true, attempt: null, due_at: null, phase: 'done' },
+      ]);
+      expect(
+        (
+          await pool.query(
+            `SELECT workflow_uuid FROM dbos.workflow_status
+         WHERE workflow_uuid='search:erase:'||$1 OR starts_with(workflow_uuid,'search:erasure:1:'||$1||':')
+           OR starts_with(workflow_uuid,'search:trending:account:'||$1||':') LIMIT 1`,
+            [account],
+          )
+        ).rows,
+      ).toEqual([]);
     } finally {
       await configured.close();
       await dispose(prefix);
@@ -462,6 +506,8 @@ async function erasure(persona: () => Persona, delayed: boolean) {
   const agent = accountAgentId(owner.accountId);
   const canary = `PersonalCanary${crypto.randomUUID().replaceAll('-', '')}`;
   const title = `PublishedContribution${crypto.randomUUID().replaceAll('-', '')}`;
+  const languages = delayed ? ['en'] : ['en', 'fr', 'ja', 'it', 'de', 'es', 'pt', 'ko', 'nl', 'sv', 'da'];
+  const labels = (text: string) => Object.fromEntries(languages.map((language) => [language, text]));
   const barrier = transportBarrier();
   let native: Awaited<ReturnType<typeof worker>> | undefined;
   try {
@@ -484,7 +530,7 @@ async function erasure(persona: () => Persona, delayed: boolean) {
       '/v1/subjects',
       {
         type: 'schema:Book',
-        labels: { en: title },
+        labels: labels(title),
         descriptions: { en: 'Eligible public contribution' },
         statements: {
           'schema:inLanguage': [
@@ -502,7 +548,7 @@ async function erasure(persona: () => Persona, delayed: boolean) {
       '/v1/subjects',
       {
         type: 'schema:Book',
-        labels: { en: `${title} withdrawn` },
+        labels: labels(`${title} withdrawn`),
         descriptions: { en: canary },
       },
       201,
@@ -577,7 +623,36 @@ async function erasure(persona: () => Persona, delayed: boolean) {
     }
     expect(await publicIds(canary)).toContain(agent);
     expect(await publicIds(title)).toContain(kept);
+    // The ordinary contribution store holds more than one page for each
+    // independent withdrawal. The first barrier must suppress later arrivals.
+    const trends = trendingSearchStore(pool);
+    if (!delayed) {
+      for (const language of languages) {
+        expect((await trends.contribute(publicTerm(kept, language, title)!, owner.accountId)).value).toBe(true);
+        expect(
+          (await trends.contribute(publicTerm(removed, language, title + ' withdrawn')!, owner.accountId)).value,
+        ).toBe(true);
+      }
+    }
     await post(owner, `/v1/subjects/${removed}:hide`, { reason: 'Withdraw before account erasure' });
+    if (!delayed) {
+      await eventually(
+        async () =>
+          (
+            await pool.query(
+              `SELECT 1 FROM search.trending_blocked b WHERE b.route=0 AND b.kind='source' AND b.identity=$1
+           AND NOT EXISTS (SELECT FROM search.trending_term WHERE route=0 AND source_id=b.identity)
+           AND NOT EXISTS (SELECT FROM search.trending_withdrawal WHERE source_id=b.identity)`,
+              [removed],
+            )
+          ).rowCount,
+        (rows) => rows === 1,
+        'all hidden-source terms removed',
+      );
+      expect((await trends.contribute(publicTerm(removed, 'en', title + ' withdrawn')!, owner.accountId)).value).toBe(
+        false,
+      );
+    }
     if (delayed) {
       const allocation = await readSearchWriterPhysicalTarget(search, indices[0]!);
       barrier.arm(allocation.writeAlias, agent);
@@ -649,6 +724,16 @@ async function erasure(persona: () => Persona, delayed: boolean) {
       expect(docs.map(({ id }) => id).sort()).toEqual(retainedIds);
       expect(JSON.stringify(docs)).not.toContain(agent);
       expect(JSON.stringify(docs)).not.toContain(canary);
+    }
+    if (!delayed) {
+      expect(
+        (
+          await pool.query('SELECT 1 FROM search.trending_member WHERE route=0 AND account_id=$1 LIMIT 1', [
+            owner.accountId,
+          ])
+        ).rows,
+      ).toEqual([]);
+      expect((await trends.contribute(publicTerm(kept, 'en', title)!, owner.accountId)).value).toBe(false);
     }
     const before = await readErasureStatus(pool, owner.accountId);
     await native.rpc.request('replay', { accountId: owner.accountId });

@@ -33,6 +33,7 @@ import {
   requiresCreditAdvance,
   type CreditConflict,
 } from './discovery-credit-replay.ts';
+import { SEARCH_ERASURE_PROGRESS } from './query-events.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { Release } from '@rezics/definitions';
@@ -682,12 +683,12 @@ async function locateAccount(
       await recordLateErasureItem(tx, { accountId: key.id, participant: 'search', locator: copyLocator(target) });
       return {
         value: false,
-        events: [{ type: 'com.rezics.access.account-updated.v1', subject: key.id, data: { accountId: key.id } }],
+        events: [{ type: SEARCH_ERASURE_PROGRESS, data: {} }],
       };
     }
-    // A deletion never creates a public copy. Its ordinary write step records
-    // the delete high water under physical custody. Publishing a copy notice
-    // here would let the relay overtake the repair's retained delete version.
+    // Only the native copy inventory changes here. Re-emitting an Account change
+    // would redrive the same projection and disclose the owner in another event.
+    // A delete records its own high water under physical custody.
     if (!createsCopy) return noEffect(true);
     const inserted = await tx.query(
       `INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind)
@@ -697,7 +698,7 @@ async function locateAccount(
     return inserted.rowCount
       ? {
           value: true,
-          events: [{ type: 'com.rezics.access.account-updated.v1', subject: key.id, data: { accountId: key.id } }],
+          events: [{ type: SEARCH_ERASURE_PROGRESS, data: {} }],
         }
       : noEffect(true);
   });
@@ -1936,7 +1937,7 @@ export async function registerRetiredErasure(pool: Pool, target: DiscoveryTarget
     await recordLateErasureItem(tx, { accountId, participant: 'search', locator: copyLocator(target) });
     return {
       value: true,
-      events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
+      events: [{ type: SEARCH_ERASURE_PROGRESS, data: {} }],
     };
   });
 }

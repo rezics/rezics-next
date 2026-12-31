@@ -5,14 +5,17 @@ import { bookFacetOperand, bookFacetProperty, type BookFacetProperty } from './f
 import type { StockBookRankExpiry } from './stock-book-rank-window.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
-import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import reserveFacet from './public-preparation-facet.sql';
-import { DBOS_SCHEMA, enqueueWorkIntent, WORK_APPLICATION, type WorkClient } from '../work/client.ts';
-import { TERMINAL_WORKFLOW_STATUSES } from '../work/contract/index.ts';
+import retainedRepair from './public-preparation-retained.sql';
+import retain from './public-preparation-retain.sql';
+import due from './public-preparation-due.sql';
+import claim from './public-preparation-claim.sql';
+import advance from './public-preparation-advance.sql';
+import complete from './public-preparation-complete.sql';
 import { SearchUnavailableError } from './opensearch.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
 import type {
@@ -22,7 +25,6 @@ import type {
   PublicFilterConsumerJob,
 } from './public-filter-consumer-contract.ts';
 
-export const PUBLIC_PREPARATION_WORKFLOW = 'search.publicPreparation';
 type Retry = { retry?: { reason: string; delayMs: number } };
 export type PopulationFrontier = Retry & {
   kind: 'population';
@@ -78,8 +80,8 @@ const lifetimeOptions = {
   isUncertainSettledQueryError: () => true,
 };
 
-// ':' cannot occur in a configured Search prefix. Released scanners and workflow
-// handlers both scope claims to that configured prefix.
+// ':' cannot occur in a configured Search prefix. Close recovery and public
+// preparation must never claim one another's work.
 const closePrefix = (prefix: string) => `close:${prefix}`;
 const repairKey = (job: PublicFilterConsumerJob) => JSON.stringify([job.consumer.physicalTarget, job.job]);
 
@@ -511,69 +513,20 @@ export async function readExpiredPreparedRepair(
   return input ? [input, queried] : [queried];
 }
 
-// Hosts can enqueue an admitted repair without exposing store operations or claiming readiness.
+// Hosts can retain an admitted repair without exposing store operations or claiming readiness.
 export function retainPublicFilterRepair(
   pool: Pool,
-  work: WorkClient,
   prefix: string,
   job: PublicFilterConsumerJob,
   deadline?: number,
 ): Promise<void> {
-  return createPublicPreparationStore(pool, work, prefix).retainRepair(job, deadline);
+  return createPublicPreparationStore(pool, prefix).retainRepair(job, deadline);
 }
 
 /** One scalar operational frontier. It never stores public rows, permissions, cuts or coverage. */
-export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefix: string) {
-  // The sweep position is a scheduling hint. The native lease, revision and workflow remain authoritative.
-  let sweep: Readonly<{ through: number; due: string; id: string }> | undefined;
-  const schedule = (locator: PreparationLocator) =>
-    locator.kind === 'repair' && locator.job.consumer.physicalTarget.startsWith(`${prefix}discovery-g`)
-      ? 'discovery'
-      : locator.kind;
-  const intent = (id: string, revision: string, kind: ReturnType<typeof schedule>, notBefore = 0) => ({
-    queue: 'workflows' as const,
-    workflowName: PUBLIC_PREPARATION_WORKFLOW,
-    // A queued maintenance delivery from an older worker retains its DBOS identity.
-    // Both deliveries must still claim the same revision before they can run.
-    workflowId: `${PUBLIC_PREPARATION_WORKFLOW}:${id}:${revision}:${kind}`,
-    input: { accounts: [], id, prefix, revision, notBefore },
-  });
-  async function transaction<T>(deadline: number, run: (client: PoolClient) => Promise<T>) {
-    let closed = true;
-    return withBoundedReadLifetime(
-      (bounded) =>
-        withConnection(pool, async (raw) => {
-          try {
-            return await bounded(raw);
-          } finally {
-            // The callback can outlive its deadline while enqueueing an intent. An
-            // unfinished write transaction must never return to the reusable pool.
-            if (!closed) discardConnection(raw, new Error('Public preparation transaction did not finish'));
-          }
-        }),
-      discardConnection,
-      deadline,
-      async (client) => {
-        closed = false;
-        await client.query('BEGIN');
-        try {
-          const value = await run(client);
-          await client.query('COMMIT');
-          closed = true;
-          return value;
-        } catch (error) {
-          try {
-            await client.query('ROLLBACK');
-            closed = true;
-          } catch {
-            // Keep the original failure; checkout cleanup retires the client.
-          }
-          throw error;
-        }
-      },
-      lifetimeOptions,
-    );
-  }
+export function createPublicPreparationStore(pool: Pool, prefix: string) {
+  const bounded = <T>(deadline: number, run: (client: PoolClient) => Promise<T>) =>
+    withBoundedReadConnection(pool, deadline, run, lifetimeOptions);
   const store = {
     async retainRepair(job: PublicFilterConsumerJob, deadline?: number): Promise<void> {
       await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
@@ -583,213 +536,79 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
       expiresAt: number,
       deadline = deadlineFor(PUBLIC_PREPARATION_BUDGET_MS),
     ): Promise<string> {
-      const kind = schedule(locator);
       // Consumer JSON key order changes on a database round trip. The native
       // bootstrap or observation locator is stable across the read and worker.
       if (
         locator.kind === 'repair' &&
-        (kind === 'discovery' ||
+        (locator.job.consumer.physicalTarget.startsWith(`${prefix}discovery-g`) ||
           (locator.job.consumer.physicalTarget.startsWith(`${prefix}subjects-g`) &&
             locator.job.job.startsWith('0:bootstrap:')))
       )
         locator = { ...locator, key: repairKey(locator.job) };
-      if (locator.kind === 'repair') {
-        // Repeated pending pages can observe the same committed delivery. The write path owns
-        // new, delayed, claimed and recovering revisions, including any missing SDK input.
-        const delivery = intent('%s', '%s', kind);
-        const retained = await withBoundedReadConnection(
-          pool,
-          deadline,
-          (client) =>
-            client.query<{ id: string }>(
-              `SELECT p.id FROM search.public_preparation p
-               JOIN ${DBOS_SCHEMA}.workflow_status w ON w.workflow_uuid=format($5,p.id,p.revision)
-               JOIN ${DBOS_SCHEMA}.workflow_input i USING(workflow_uuid)
-               WHERE (p.partition_no,p.prefix,p.kind,p.locator->>'key')=(0,$1,'repair',$2)
-                 AND (p.locator - 'retry' - 'bookFacet' - 'assetFacet')=$3::jsonb AND p.lease_until=0 AND p.due_at<=$4 AND p.expires_at>$4
-                 AND w.name=$6 AND w.application_name=$7 AND w.queue_name=$8 AND w.status IN ('ENQUEUED','PENDING')
-                 AND i.inputs::jsonb #>> '{json,0,id}'=p.id::text
-                 AND i.inputs::jsonb #>> '{json,0,prefix}'=p.prefix
-                 AND i.inputs::jsonb #>> '{json,0,revision}'=p.revision::text`,
-              [
-                prefix,
-                locator.key,
-                JSON.stringify(locator),
-                Date.now(),
-                delivery.workflowId,
-                delivery.workflowName,
-                WORK_APPLICATION,
-                delivery.queue,
-              ],
-            ),
-          lifetimeOptions,
+      return bounded(deadline, async (client) => {
+        const input = { prefix, locator: jsonObjectParameter(locator), now: BigInt(Date.now()) };
+        if (locator.kind === 'repair') {
+          const retained = await retainedRepair.run(client, { ...input, key: locator.key });
+          if (retained) return retained.id;
+        }
+        const result = await retain.run(client, {
+          ...input,
+          id: randomUUID(),
+          kind: locator.kind,
+          expires_at: BigInt(expiresAt),
+        });
+        if (!result) throw new Error('Search preparation was not retained');
+        return result.id;
+      });
+    },
+    /** Native admission and lease replacement are a single indexed claim. */
+    async claimDue(deadline: number): Promise<PreparationRecord | null> {
+      return bounded(deadline, async (client) => {
+        const result = await client.query<PreparationRecord>(
+          due.sql,
+          nativeQueryValues(due, {
+            prefix,
+            now: BigInt(Date.now()),
+            lease: BigInt(deadline),
+          }),
         );
-        if (retained.rows[0]) return retained.rows[0].id;
-      }
-      return transaction(deadline, async (client) => {
-        const result = await client.query<{ id: string; revision: string; lease_until: string }>(
-          `
-          INSERT INTO search.public_preparation AS stored
-            (partition_no, prefix, id, kind, locator, due_at, expires_at)
-          VALUES (0, $1, $2, $3, $4, $5, $6)
-          ON CONFLICT (partition_no, prefix, kind, (locator ->> 'key')) DO UPDATE
-            SET locator = CASE
-                  WHEN stored.kind = 'population'
-                    AND EXCLUDED.kind = 'population'
-                    AND stored.locator ->> 'publication' IS NULL
-                    AND (stored.locator ->> 'meaning') IS DISTINCT FROM (EXCLUDED.locator ->> 'meaning')
-                  THEN EXCLUDED.locator
-                  ELSE stored.locator
-                END,
-                revision = stored.revision + CASE
-                  WHEN stored.kind = 'population'
-                    AND EXCLUDED.kind = 'population'
-                    AND stored.locator ->> 'publication' IS NULL
-                    AND (stored.locator ->> 'meaning') IS DISTINCT FROM (EXCLUDED.locator ->> 'meaning')
-                  THEN 1 ELSE 0
-                END,
-                lease_until = CASE
-                  WHEN stored.kind = 'population'
-                    AND EXCLUDED.kind = 'population'
-                    AND stored.locator ->> 'publication' IS NULL
-                    AND (stored.locator ->> 'meaning') IS DISTINCT FROM (EXCLUDED.locator ->> 'meaning')
-                  THEN 0
-                  ELSE stored.lease_until
-                END,
-                due_at = CASE
-                  WHEN stored.kind = 'population'
-                    AND EXCLUDED.kind = 'population'
-                    AND stored.locator ->> 'publication' IS NULL
-                    AND (stored.locator ->> 'meaning') IS DISTINCT FROM (EXCLUDED.locator ->> 'meaning')
-                  THEN EXCLUDED.due_at
-                  WHEN stored.kind='repair' AND (stored.locator ? 'bookFacet' OR stored.locator ? 'assetFacet') THEN stored.due_at
-                  ELSE LEAST(stored.due_at, EXCLUDED.due_at)
-                END
-          RETURNING id, revision::text, lease_until::text`,
-          [prefix, randomUUID(), locator.kind, JSON.stringify(locator), Date.now(), expiresAt],
-        );
-        const row = result.rows[0]!;
-        // Claim already advanced the revision. Enqueuing that revision while a
-        // delivery holds the lease creates a stale workflow when the holder saves.
-        if (row.lease_until === '0') await enqueueWorkIntent(work, client, intent(row.id, row.revision, kind));
-        return row.id;
+        return result.rows[0] ?? null;
       });
     },
     async claim(id: string, revision: string, deadline: number): Promise<PreparationRecord | null> {
-      const result = await withBoundedReadConnection(
-        pool,
-        deadline,
-        (client) =>
-          client.query<PreparationRecord>(
-            `
-        UPDATE search.public_preparation SET lease_until = $5, revision = revision + 1
-        WHERE partition_no = 0 AND prefix = $1 AND id = $2 AND revision = $3
-          AND lease_until <= $4 AND due_at <= $4
-        RETURNING id, revision::text, locator, expires_at::text`,
-            [prefix, id, revision, Date.now(), deadline],
-          ),
-        lifetimeOptions,
-      );
-      return result.rows[0] ?? null;
+      return bounded(deadline, async (client) => {
+        const result = await client.query<PreparationRecord>(
+          claim.sql,
+          nativeQueryValues(claim, {
+            prefix,
+            id,
+            revision: BigInt(revision),
+            now: BigInt(Date.now()),
+            lease: BigInt(deadline),
+          }),
+        );
+        return result.rows[0] ?? null;
+      });
     },
     async advance(
       record: PreparationRecord,
       locator: PreparationLocator | null,
       delayMs = 0,
       deadline = deadlineFor(PUBLIC_PREPARATION_BUDGET_MS),
-      readySuccessor = false,
     ): Promise<string | null> {
-      return transaction(deadline, async (client) => {
+      return bounded(deadline, async (client) => {
+        const owner = { prefix, id: record.id, revision: BigInt(record.revision) };
         if (locator === null) {
-          await client.query(
-            `DELETE FROM search.public_preparation WHERE partition_no = 0 AND prefix = $1 AND id = $2 AND revision = $3`,
-            [prefix, record.id, record.revision],
-          );
+          await complete.run(client, owner);
           return null;
         }
-        const result = await client.query<{ revision: string }>(
-          `
-          UPDATE search.public_preparation SET locator = $4, revision = revision + 1, lease_until = 0, due_at = $5
-          WHERE partition_no = 0 AND prefix = $1 AND id = $2 AND revision = $3
-          RETURNING revision::text`,
-          [prefix, record.id, record.revision, JSON.stringify(locator), Date.now() + delayMs],
-        );
-        const next = result.rows[0];
-        if (next && (!readySuccessor || delayMs !== 0))
-          await enqueueWorkIntent(
-            work,
-            client,
-            intent(record.id, next.revision, schedule(locator), delayMs > 0 ? Date.now() + delayMs : 0),
-          );
-        // If the caller or a competing delivery cannot claim this ready
-        // successor, due() can still discover the committed revision.
+        const next = await advance.run(client, {
+          ...owner,
+          locator: jsonObjectParameter(locator),
+          due_at: BigInt(Date.now() + delayMs),
+        });
         return next?.revision ?? null;
       });
-    },
-    async due(deadline = deadlineFor(PUBLIC_PREPARATION_BUDGET_MS)): Promise<void> {
-      const previous = sweep;
-      const now = Date.now();
-      const through = previous?.through ?? now;
-      const next = await transaction(deadline, async (client) => {
-        const rows = await client.query<{
-          id: string;
-          due: string;
-          revision: string;
-          kind: ReturnType<typeof schedule>;
-        }>(
-          `WITH candidates AS MATERIALIZED (
-             SELECT partition_no,id,due_at,revision,lease_until,CASE WHEN kind='repair' AND
-               starts_with(locator #>> '{job,consumer,physicalTarget}', $1 || 'discovery-g')
-               THEN 'discovery' ELSE kind END AS kind
-             FROM search.public_preparation
-             WHERE partition_no=0 AND prefix=$1 AND due_at<=$2 AND lease_until<=$3
-               ${previous ? 'AND (due_at,id)>($4::bigint,$5::uuid)' : ''}
-             ORDER BY due_at,id LIMIT 16 FOR UPDATE SKIP LOCKED
-           ), expired AS (
-             UPDATE search.public_preparation p SET revision=p.revision+1,lease_until=0
-             FROM candidates c WHERE (p.partition_no,p.id)=(c.partition_no,c.id) AND c.lease_until>0
-             RETURNING p.id,p.revision
-           ) SELECT c.id,c.due_at::text AS due,COALESCE(e.revision,c.revision)::text AS revision,c.kind
-             FROM candidates c LEFT JOIN expired e USING(id) ORDER BY c.due_at,c.id`,
-          previous ? [prefix, through, now, previous.due, previous.id] : [prefix, through, now],
-        );
-        if (!rows.rows.length) return;
-        const deliveries = rows.rows.map((row) => ({ row, delivery: intent(row.id, row.revision, row.kind) }));
-        const existing = await client.query<{ workflow_uuid: string; terminal: boolean }>(
-          `SELECT workflow_uuid, status = ANY($4::text[]) AS terminal
-           FROM ${DBOS_SCHEMA}.workflow_status
-           WHERE workflow_uuid = ANY($1::text[]) AND name = $2 AND application_name = $3
-           ORDER BY workflow_uuid FOR SHARE`,
-          [
-            deliveries.map(({ delivery }) => delivery.workflowId),
-            PUBLIC_PREPARATION_WORKFLOW,
-            WORK_APPLICATION,
-            TERMINAL_WORKFLOW_STATUSES,
-          ],
-        );
-        const terminalById = new Map(existing.rows.map((workflow) => [workflow.workflow_uuid, workflow.terminal]));
-        for (const { row, delivery } of deliveries) {
-          const terminal = terminalById.get(delivery.workflowId);
-          if (terminal === undefined) {
-            await enqueueWorkIntent(work, client, delivery);
-          } else if (terminal) {
-            // A workflow can finish before claiming (for example, during shutdown).
-            // Fence that delivery and enqueue its replacement with the same locator in one commit.
-            const next = await client.query<{ revision: string }>(
-              `UPDATE search.public_preparation SET revision = revision + 1
-               WHERE partition_no = 0 AND prefix = $1 AND id = $2 AND revision = $3
-               RETURNING revision::text`,
-              [prefix, row.id, row.revision],
-            );
-            await enqueueWorkIntent(work, client, intent(row.id, next.rows[0]!.revision, row.kind));
-          }
-        }
-        // A fixed due time keeps new arrivals from extending the sweep indefinitely.
-        // Commit the sealed page before advancing; another discoverer can safely replay it.
-        const tail = rows.rows.at(-1)!;
-        return rows.rows.length === 16 ? { through, due: tail.due, id: tail.id } : undefined;
-      });
-      if (sweep === previous) sweep = next;
     },
   };
   return store;

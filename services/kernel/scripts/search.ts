@@ -309,7 +309,7 @@ async function bookReady(): Promise<void> {
     const observed = await readBookReadiness(pool, search, config.prefix, deadline);
     const result =
       mode === '--recover' && observed.status === 'waiting' && observed.reason === 'current-proof'
-        ? await recoverRestoredBook(databaseUrl, pool, search, config.prefix, deadline)
+        ? await recoverRestoredBook(pool, search, config.prefix, deadline)
         : observed;
     console.log(JSON.stringify(result));
     if (result.status !== 'ready') process.exitCode = 1;

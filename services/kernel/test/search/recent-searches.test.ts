@@ -7,6 +7,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { createCollectionCommands } from '../../src/library/collections.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import type { Access } from '../../src/request/access.ts';
+import { pruneRecentPage } from '../../src/search/personal-maintenance.ts';
 import type { RecentEntry } from '../../src/search/recent-searches.ts';
 import { createKernelClient } from '@rezics/client';
 
@@ -210,4 +211,38 @@ test('the list is capped at twenty, cursors bind to the principal and revision, 
     [id],
   );
   expect((await c.recentSearches.get()).data?.recentSearches).toEqual([]);
+});
+
+test('native hourly retention resumes after 100 keys and preserves entries beyond the current hour', async () => {
+  const first = await viewer();
+  const second = await viewer();
+  const accounts = [first.id, second.id];
+  for (const { client } of [first, second])
+    expect((await use(client, { kind: 'query', text: 'expired' }, 0)).status).toBe(200);
+  const hour = '2001-03-01T00:00:00.000Z';
+  await pool.query('UPDATE search.recent_search SET expires_at=$2 WHERE account_id=ANY($1::uuid[])', [accounts, hour]);
+  // Two accounts in one home retain 100 due keys and one due plus one future key.
+  await pool.query(
+    `INSERT INTO search.recent_search(partition_no,route,account_id,id,entry,entry_key,last_used,expires_at,revision)
+     SELECT r.partition_no,r.route,r.account_id,gen_random_uuid(),r.entry,'expiry-'||n,r.last_used,
+       r.expires_at+CASE WHEN r.account_id=$2 THEN interval '1 minute' ELSE interval '0' END,r.revision
+     FROM search.recent_search r CROSS JOIN generate_series(1,99) AS n
+     WHERE r.account_id=$1 OR (r.account_id=$2 AND n=1)`,
+    accounts,
+  );
+  const remaining = async () =>
+    (
+      await pool.query(
+        'SELECT count(*)::integer AS remaining FROM search.recent_search WHERE account_id=ANY($1::uuid[])',
+        [accounts],
+      )
+    ).rows[0].remaining;
+  const clock = () => new Date('2001-03-01T00:45:00.000Z');
+  expect(await pruneRecentPage({ pool, clock })).toBe(true);
+  expect(await remaining()).toBe(2);
+  expect(await pruneRecentPage({ pool, clock })).toBe(true);
+  expect(await remaining()).toBe(1);
+  expect(await pruneRecentPage({ pool, clock })).toBe(false);
+  expect(await pruneRecentPage({ pool, clock: () => new Date('2001-03-01T01:00:00.000Z') })).toBe(true);
+  expect(await remaining()).toBe(0);
 });

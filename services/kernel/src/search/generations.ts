@@ -611,10 +611,13 @@ export async function discoveryGenerations(
   context?: SearchTurnContext,
 ): Promise<DiscoveryGeneration[]> {
   return withSearchTurn(context, () =>
-    withSearchConnection(pool, async (client) =>
-      admitLiveDiscovery((await client.query<DiscoveryGeneration>(DISCOVERY_LIVE_GENERATIONS_SQL, [prefix])).rows),
-    ),
+    withSearchConnection(pool, (client) => readDiscoveryGenerations(client, prefix)),
   );
+}
+
+/** Effect admission borrows the relay transaction and the same bounded live inventory. */
+export async function readDiscoveryGenerations(client: PoolClient, prefix: string) {
+  return admitLiveDiscovery((await client.query<DiscoveryGeneration>(DISCOVERY_LIVE_GENERATIONS_SQL, [prefix])).rows);
 }
 
 /** Short allocation transaction registers replay before any native population observation. */

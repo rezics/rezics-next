@@ -6,20 +6,19 @@ Account for registration, settlement, reader lifetime and cleanup separately. A 
 
 ## Scheduling repairs
 
-`public-preparation.ts` runs locator-only maintenance workflows under the existing Search WorkModule and DBOS owner.
-DBOS recovers those workflows during launch, before `addService` offers the live preparation. `createSearchServiceGate`
-holds recovered steps until the worker offers the running service, and stops the gate on composition, indexing or
-teardown failure so a recovered step cannot run without an active service. HTTP createKernel fixtures pass dedicated
-receipt keys, open gate:search and selling exposure and call the official SearchService `complete` callback; Search index
-prefixes stay within 48 characters. Native kind-metadata SearchService hits use identity-admitted created subjects
-and install the released templates before indexing. Catalogue producer mocks honor `search_after`. Access observation
-wraps only prepare ports. createKernel write fixtures inspect mounted composed rates and the merged `subject:read` resource types.
-It retains one scalar scheduling locator; the native publication job owns complete key traversal and invokes
+The Search WorkModule starts [public preparation](../public-preparation.ts) after composing the live
+Access and publication owners. The native worker [claims](../public-preparation-due.sql) one due row
+for its configured prefix in a single transaction, ordered by effective due time and ID.
+A revision change fences stale claims. A lost response or process leaves a successor or an expiring lease
+on the same locator. Pause stops new claims and drains active work. Startup needs no workflow replay.
+Scope captures use their own [bounded service](../scope-preparation-due.sql) with the original
+maintenance allowance. Close recovery and expired-scope cleanup proceed independently.
+
+Search retains one scalar scheduling locator. The native publication job owns complete key traversal and invokes
 the ordinary writer's serializer and actual versions. The delivered `SearchWriterGuard` caps its native
-write chunks at 100 keys. Claims advance their native revision,
-so an expired attempt cannot overwrite a successor frontier. Due discovery re-enqueues the current unleased
-revision; only a claim, an advance, or expired-lease recovery changes that dispatchable frontier. Ordinary Subject
-repairs can run up to four independently bounded repair steps per delivery before yielding the queue.
+write chunks at 100 keys. The indexed claim skips active leases and honors the committed backoff
+across restarts. Ordinary Subject repairs can run up to four independently bounded repair steps
+per delivery before yielding to another claimant.
 The same four-turn limit applies to ordinary population with an active Subject alias.
 A marked Type facet can keep the same lease within those four turns once the adopted
 prepared Subject has committed a verified nonterminal page for its original execution.
@@ -77,10 +76,9 @@ then passes the returned consumer to `prepare`. It retains only the publication 
 Cold population and ordinary replay both use the delivered native writer's admission gate; no publication
 callback supplies authority. Maintenance resumes the stored job and its original consumer directly; it does
 not repeat the retired fixed-cut scan or register a replacement consumer on restart.
-Generation population and request-specific repair use the workflows queue. Both remain eligible for delivery
-while whole-catalogue sweeps occupy the maintenance slots. A queued legacy delivery and a workflows delivery
-compete for the same retained revision and lease. Discovery
-enqueues only available revisions and can recover an expired lease. Job recovery also covers interruption
+Generation population and request-specific repair share the native service independently of catalogue
+maintenance. A ready successor can continue under the same deadline or yield to the next claimant.
+Job recovery also covers interruption
 after native prepare commits and before the scheduler saves its locator.
 Native complete key pages may retain their terminal cursor or advance past only filtered rows; the next home starts without
 that cursor. The publication's finite passes own population, repair, reconciliation and activation through
