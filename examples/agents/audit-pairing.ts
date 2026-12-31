@@ -37,6 +37,23 @@ const everything = (selection: string, ...operations: string[]): Branch => ({
   action: ['library_record.list', 'collection:read'],
 });
 
+// The table tools each have one grant path. An earlier save repeats the private note read.
+function singleSelection(name: string) {
+  switch (name) {
+    case 'knowledge_tables':
+      return 'table summaries';
+    case 'knowledge_table':
+      return 'table fields including stored references';
+    case 'knowledge_table_prepare_create':
+    case 'knowledge_table_create':
+    case 'knowledge_table_prepare_revision':
+    case 'knowledge_table_revise':
+      return 'cited records with current notes and optional earlier saves';
+    default:
+      return 'host links';
+  }
+}
+
 function reading() {
   const identity = ['subject.get', 'subject.relations', 'reading_signals.summary'];
   const facts = ['library_record.list', 'copy.list', 'progress_session.discovery', 'progress_session.list'];
@@ -95,6 +112,7 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
         branch('library', 'library_entry_state_history.list'),
         branch('progress', 'progress_session.read', 'progress_session.changes'),
         branch('subject', 'subject.list_revisions'),
+        branch('related_books', 'subject.get', 'subject.links', 'subject.relations'),
         branch('publication', 'hosted_catalogue.get'),
         branch('publication with chapter', 'hosted_catalogue.get', 'hosted_catalogue.resolve_metadata'),
         branch('manuscript', 'manuscript.list_revisions'),
@@ -339,7 +357,7 @@ export function toolPairing(
   pairedLinks?: string[],
 ) {
   const selections = branches(name, links, pairedLinks);
-  const plans = selections ?? [branch('host links', ...links)];
+  const plans = selections ?? [branch(singleSelection(name), ...links)];
   const covered = new Set(plans.flatMap((row) => row.operations));
   if (covered.size !== links.length || links.some((id) => !covered.has(id)))
     return { status: 'review', paths: [], reason: 'Branch links changed' };

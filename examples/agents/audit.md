@@ -63,11 +63,17 @@ bun --no-env-file examples/agents/audit.ts --scope agent_tables:revise
 
 | Selection | How to read the result |
 | --- | --- |
+| [Related Books](watch.md) | `changes_check` with `related_books` uses `subject.links` for incoming links and `subject.get` to check current evidence. Editions and translations also use `subject.relations`. These and authored Books share `agent_subjects:read`, even with an exact language filter. A Subject revision watch uses `subject.list_revisions` separately. |
 | [Published Book](watch.md) | `changes_check` reads the current publication. A selected chapter adds exact occurrence metadata. Both use `agent_progress:read`. The manuscript branch uses `agent_studio:read`. A paired `studio_placement` or `studio_languages` can inspect a publication. For a draft use `studio_outline` with Studio access. |
 | [Passage bookmark](../../packages/client/src/agent/hosted-bookmarks.ts) | Directory and edition are alternative name lists. Opening or previewing a bookmark also checks the released chapter body. Progress read covers these checks. Preparing a save command also needs progress write. Saving verifies the result against the private list. |
 | [Yearly goal](../../packages/client/src/agent/reading-goals.ts) | Reading a target or checking progress needs `agent_progress:read`. Preparing an actionable change also checks `agent_progress:write`. Only save and clear send the update. Both need readback and clear requires discard access. |
 | [Prior Library status](library-entries.md#restore-a-prior-status) | A preview needs Library read. Restoring adds Library write. If the Subject requires private disclosure, review and restore each need `agent_subjects:read`. Independently, restoring a public status needs publish access and `publicChangeConfirmed:true`. Restoring a deleted entry uses a different operation outside pairing. |
-| [Research table](../../packages/client/src/agent/knowledge-table.ts) | Listing and opening tables use `agent_tables:read`. Preparing a new cited table reads the selected notes with `agent_notes:read`. Saving adds `agent_tables:create`. Preparing a revision needs note and table reads, and saving the full revision adds `agent_tables:revise`. |
+| [Research table](../../packages/client/src/agent/knowledge-table.ts) | Listing and opening tables use `agent_tables:read`, even when showing stored references. Preparing a new table needs `agent_notes:read` to verify each cited record. Saving adds `agent_tables:create`. Preparing a revision needs note and table reads, and saving the full revision adds `agent_tables:revise`. |
+
+Each cited record requires a current note. Both preparation and save check that evidence.
+Choosing an earlier revision adds a call to the same `knowledge_document.private_read`
+operation. Selecting a passage uses the returned text. Both choices keep the same permissions.
+To see which tools actually read notes, use `--operation knowledge_document.private_read`.
 
 ## Interpret coverage
 
