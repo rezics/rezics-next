@@ -92,8 +92,8 @@ function plan(operation: string, payload: object, routine: string, reservation: 
       AND h.epoch=c.epoch AND h.position=c.position
     RETURNING h.partition_no,h.epoch,h.position
   )
-  INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data)
-  SELECT partition_no,position,0,1,epoch,$4::uuid,$5::text,'{}'::jsonb FROM fence
+  INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data,history_roles)
+  SELECT partition_no,position,0,1,epoch,$4::uuid,$5::text,'{}'::jsonb,0 FROM fence
   RETURNING epoch,position`
   }`;
   return {

@@ -812,8 +812,8 @@ async function sealCollectionPublicationStaging(
          AND g.member_count=g.written_members
        RETURNING route,generation,owner_epoch,position
      ), append AS (
-       INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data)
-       SELECT route >> 4,position,0,1,owner_epoch,uuidv7(),'com.rezics.library.collection.publication-staging-sealed.v1','{}'
+       INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data,history_roles)
+       SELECT route >> 4,position,0,1,owner_epoch,uuidv7(),'com.rezics.library.collection.publication-staging-sealed.v1','{}',0
        FROM sealed
      )
      SELECT generation FROM sealed`,

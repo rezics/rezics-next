@@ -197,7 +197,7 @@ export function validateCommandHistory(
   kind: string | undefined,
   response: unknown,
   events: readonly unknown[],
-): void {
+) {
   const declaration = declarations.get(tx);
   if (!declaration && (commandRecordSources(tx).length || hasCommandRecordSourceSet(tx)))
     throw new TypeError('Record sources require native command history serialization');
@@ -211,6 +211,11 @@ export function validateCommandHistory(
       throw new TypeError('History payload exceeds the 64 KiB limit');
     }
   }
+  return {
+    ...(kind === undefined ? {} : { commandKindId: commandKinds().get(kind)! }),
+    receiptRoles: declaration.response.accounts.length,
+    eventRoles: declaration.events.map((scope) => scope.accounts.length),
+  };
 }
 
 /** The association always runs after the native fence. An ordered Subject

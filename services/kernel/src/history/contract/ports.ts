@@ -134,7 +134,7 @@ export interface HistoryComposition {
     kind: string | undefined,
     response: unknown,
     events: readonly unknown[],
-  ): void;
+  ): { commandKindId?: number; receiptRoles: number; eventRoles: readonly number[] } | undefined;
   validateCommandHistoryScope(
     tx: HistoryTransaction,
     kind: string | undefined,

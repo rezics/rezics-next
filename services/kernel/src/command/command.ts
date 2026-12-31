@@ -51,6 +51,7 @@ import {
 } from '../database/pool.ts';
 import { isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { EVENT_CLASSIFICATIONS } from '../history/contract/index.ts';
 import { lookupEventType, sealEventTypes } from '../events/catalogue.ts';
 import { readPartition } from '../partition/partition.ts';
 import { commandPhase, countContentionRetry, measureCommandPhase } from './timing.ts';
@@ -1246,7 +1247,7 @@ async function executeCommand<T>(
                 }
                 return { type, subject, data, id: Bun.randomUUIDv7() };
               });
-          validateCommandHistory(tx, options.receipt?.kind, response.value, events);
+          const historyWriter = validateCommandHistory(tx, options.receipt?.kind, response.value, events);
           const install = subjectBirthInstall(tx);
           if (!install) await authorization?.finalize?.(tx, attempt, evidence);
           dispatch?.checkpoint();
@@ -1271,6 +1272,10 @@ async function executeCommand<T>(
             });
             if (serialized === undefined) throw new TypeError('A command receipt value must be JSON serializable');
             receipt = JSON.parse(serialized) as Record<string, unknown>;
+            if (historyWriter) {
+              receipt.historyKindId = historyWriter.commandKindId;
+              receipt.historyRoles = historyWriter.receiptRoles;
+            }
             if (!Object.hasOwn(receipt, 'response'))
               throw new TypeError('A command receipt value must be JSON serializable');
             value = receipt.response as T;
@@ -1298,7 +1303,23 @@ async function executeCommand<T>(
             }
             const parameters: (typeof fenceStatement)['~reylo']['input'] = {
               partition_no: partition,
-              events: jsonParameter(events),
+              // Only the validated declaration can attest positive roles. A
+              // technical marker must have a closed nonpersonal catalogue type,
+              // no subject, no original requester and no receipt.
+              events: jsonParameter(
+                events.map((event, index) => ({
+                  ...event,
+                  historyRoles:
+                    historyWriter?.eventRoles[index] ||
+                    (!options.receipt &&
+                    !basis &&
+                    event.subject === undefined &&
+                    Object.hasOwn(EVENT_CLASSIFICATIONS, event.type) &&
+                    EVENT_CLASSIFICATIONS[event.type as keyof typeof EVENT_CLASSIFICATIONS].kind === 'non-personal'
+                      ? 0
+                      : null),
+                })),
+              ),
               transaction_id: transactionId,
               basis: basis
                 ? {
