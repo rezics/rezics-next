@@ -669,12 +669,30 @@ export function BoardViewSchema() {
     ),
   );
 }
+const openingReview = t.Object({ authorId: ContentIdSchema, realmHeadRevisionId: nullableId }, closed);
+const reviewedSecurityRevision = t.String({ pattern: '^[1-9][0-9]*$', maxLength: 20 });
+const replyReview = t.Object(
+  {
+    ...openingReview.properties,
+    placeId: ContentIdSchema,
+    openingRevisionId: ContentIdSchema,
+    parentRevisionId: ContentIdSchema,
+    boardSecurityRevision: reviewedSecurityRevision,
+    threadSecurityRevision: reviewedSecurityRevision,
+    parentSecurityRevision: reviewedSecurityRevision,
+  },
+  closed,
+);
+export type OpeningReview = Static<typeof openingReview>;
+export type ReplyReview = Static<typeof replyReview>;
+
 export function ThreadInputSchema() {
   return memoizedValue(ThreadInputSchema, () =>
     t.Object(
       {
         fic: t.Optional(FicAttachmentSchema),
         placeId: ContentIdSchema,
+        precondition: t.Optional(openingReview),
         publishingAs,
         externalContribution,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
@@ -701,6 +719,7 @@ export function PostInputSchema() {
     t.Object(
       {
         fic: t.Optional(FicAttachmentSchema),
+        precondition: t.Optional(replyReview),
         publishingAs,
         externalContribution,
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')])),

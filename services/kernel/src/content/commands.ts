@@ -103,6 +103,7 @@ import {
 } from './classification-publication.ts';
 import { classificationRealm } from './classification-evidence.ts';
 import { publicationPolicyParameters, readPublicationPolicy } from './publication-policy.ts';
+import { requireOpeningReview, requireReplyReview } from './publication-precondition.ts';
 import readThread from './read-thread.sql';
 import { publishTranslation, reviseOriginal, type PostLanguages, type PostTranslation } from './post-languages.ts';
 import readPost from './read-post.sql';
@@ -1069,6 +1070,8 @@ export async function createThread(
     if (threadKind === 'review') await requireReviewQuestions(dependencies, executor, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       slow.assertAllowed(command.time);
+      if (publication?.precondition !== undefined)
+        await requireOpeningReview(tx, command.time, executor, publication, target.route, boardId);
       if (classifiedOpening && !selection?.choices.length)
         await requireUnclassifiedOpening(tx, parent, boardId, command.time, selection?.policyRevision);
       if (
@@ -1339,6 +1342,7 @@ export async function createPost(
       const visibility = body.visibility ?? 'published';
       const root = container.current.thread;
       await requireOpenReplies(tx, r, body.threadId);
+      if (body.precondition !== undefined) await requireReplyReview(tx, command.time, executor, body, r, root);
       if (body.boardId !== undefined && body.boardId !== root.board_id)
         throw new InvalidDocumentError('Board mismatch');
       const firstPost = await post(tx, root.first_post_id!, body.threadId);
