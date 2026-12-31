@@ -1075,6 +1075,7 @@ export function ThreadReadingPost({
   composed,
   reactionFieldsAvailable = true,
   reactionViewerAvailable = true,
+  cardViewerId,
   readAuthority,
   historyReadAuthority = readAuthority,
   connectingHistoryPost,
@@ -1127,6 +1128,8 @@ export function ThreadReadingPost({
   composed?: ThreadPageObservation | undefined;
   reactionFieldsAvailable?: boolean;
   reactionViewerAvailable?: boolean;
+  /** A selected card can carry the current Post vote independently of public coverage. */
+  cardViewerId?: string | null;
   readAuthority?: object | undefined;
   historyReadAuthority?: object | undefined;
   connectingHistoryPost?: ThreadPost;
@@ -1182,7 +1185,11 @@ export function ThreadReadingPost({
       threadPageOperation(composed, target, `${target.kind}.clear_reaction`, post) === 'available');
   const countsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
   // The member slot can be known before any public total exists. A private vote never establishes a score.
-  const privateVote = signedIn && composed?.viewer.kind === 'account' && canReact && reactionViewerAvailable;
+  const privateVote =
+    signedIn &&
+    canReact &&
+    reactionViewerAvailable &&
+    (composed ? composed.viewer.kind === 'account' : !!cardViewerId && cardViewerId === viewerId);
   const [editing, setEditing] = useState(false);
   const [translating, setTranslating] = useState<PostCommandLifetime>();
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);

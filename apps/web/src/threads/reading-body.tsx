@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { Undo2 } from 'lucide-react';
@@ -17,6 +18,7 @@ import { ConversationPostVisible } from './conversation-visibility';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CommentTimeLink } from './comment-time-link';
 import { projectPostReading } from './post-reference-list';
 import { InlineReadingOutline, PostReadingOutlineView } from './post-reading-outline-view';
 import { PostReadingPosition } from './post-reading-position';
@@ -105,10 +107,24 @@ function ReadingVisit({
   const namespace = `reading-${useId().replaceAll(':', '')}`;
   const focusBoundaryRef = useRef<HTMLDivElement | null>(null);
   const [disclosed, setDisclosed] = useState<ReadonlySet<number>>(() => new Set());
-  const projection = useMemo(
-    () => projectPostReading(props.document, disclosed, { mentions: props.mentions ?? {}, locale }),
-    [props.document, props.mentions, disclosed, locale],
-  );
+  const time = useContext(CommentTimeLink);
+  const { projection, moments } = useMemo(() => {
+    const moments = new Map<number, { label: string; seconds: number }>();
+    function inlineControl(occurrence: number, href: string, label: string) {
+      const seconds = time?.resolve(href, label);
+      if (seconds === undefined) return false;
+      moments.set(occurrence, { label, seconds });
+      return true;
+    }
+    const projection = projectPostReading(
+      props.document,
+      disclosed,
+      { mentions: props.mentions ?? {}, locale },
+      undefined,
+      time ? inlineControl : undefined,
+    );
+    return { projection, moments };
+  }, [props.document, props.mentions, disclosed, locale, time]);
   const outline = projection.outline;
   useLayoutEffect(() => position.connect(), [position]);
   const attributes = useMemo(() => {
@@ -134,6 +150,26 @@ function ReadingVisit({
   );
   const linkAttributes = useCallback(
     (occurrence: number) => {
+      const moment = moments.get(occurrence);
+      if (moment && time)
+        return {
+          className: 'font-medium text-destination! tabular-nums',
+          'aria-label': m.video_comment_seek({ time: moment.label }, { locale: locale as never }),
+          onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+            if (
+              !position.isCurrent() ||
+              event.defaultPrevented ||
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            event.preventDefault();
+            time.seek(moment.seconds);
+          },
+        };
       if (!projection.references.byPosition.has(occurrence)) return undefined;
       const entry = projection.references.byPosition.get(occurrence)!;
       return {
@@ -141,7 +177,7 @@ function ReadingVisit({
         ref: (element: HTMLAnchorElement | null) => position.bindReference(occurrence, element),
       };
     },
-    [namespace, position, projection.references.byPosition],
+    [namespace, position, projection.references.byPosition, moments, time, locale],
   );
   const mentionAttributes = useCallback((occurrence: number) => linkAttributes(-1 - occurrence), [linkAttributes]);
   const setRoot = useCallback(

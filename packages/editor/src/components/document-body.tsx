@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEventHandler,
   type ReactNode,
   type Ref,
   type CSSProperties,
@@ -291,6 +292,9 @@ export type DocumentHeadingAttributes = {
 export type DocumentLinkAttributes = {
   id?: string;
   ref?: Ref<HTMLAnchorElement>;
+  className?: string;
+  'aria-label'?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
 };
 
 type FootnoteNavigation = {

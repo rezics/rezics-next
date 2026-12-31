@@ -1,3 +1,5 @@
+import { ClockPlus } from 'lucide-react';
+import { CommentTimeLink } from './comment-time-link';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { realmAuthorHref } from '../search/realm-author';
 import { UnavailableProductLink, useLocalProductPath } from '../shell/path-link';
@@ -340,7 +342,10 @@ function useComposerLifetime() {
     const observe = () => {
       if (!lifetime.current()) renderRetired(lifetime.reason);
     };
-    const unsubscribe = client?.getQueryCache().subscribe(observe);
+    const unsubscribe = client?.getQueryCache().subscribe(({ query }) => {
+      // Other readers may register their queries during render while an outgoing editor retires.
+      if (query.queryKey.length === 1 && query.queryKey[0] === sessionQueryKey[0]) observe();
+    });
     const signingOut = (event: SubmitEvent) => {
       const form = event.target;
       if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
@@ -782,6 +787,7 @@ type PostComposerProps<T, Context> = {
   replyTargetId?: string | null;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   replyContext?: ReactNode;
+  recheckClassification?: (() => Promise<boolean>) | undefined;
   replyDelivery?: { target: ReactNode; action: ReactNode } | undefined;
   docked?: boolean;
   onCollapse?: (hasDraft: boolean) => void;
@@ -834,6 +840,7 @@ function PostComposerContent<T, Context = undefined>({
   replyTargetId,
   quoteReplyRef,
   replyContext,
+  recheckClassification,
   replyDelivery,
   docked = false,
   onCollapse,
@@ -845,6 +852,8 @@ function PostComposerContent<T, Context = undefined>({
   onSubmit,
   onSuccess,
 }: PostComposerProps<T, Context>) {
+  const timeLink = useContext(CommentTimeLink);
+  const insertLink = useRef<((reviewed: DocumentSnapshot, label: string, href: string) => boolean) | null>(null);
   const formId = useId();
   const deliveryId = useId();
   const lifetime = useComposerLifetime();
@@ -1446,7 +1455,7 @@ function PostComposerContent<T, Context = undefined>({
       const command = replyIntent.current.prepare(draft, replyTargetId ?? null, commandContext);
       delivery = {
         send: () => onSubmit(command),
-        recheckClassification: opening?.recheckClassification,
+        recheckClassification: opening?.recheckClassification ?? recheckClassification,
         finish: onSuccess,
         settleWriting: (outcome) => localWriting.draft?.settle(outcome),
         workingRevision: writingRevision.current,
@@ -1757,6 +1766,7 @@ function PostComposerContent<T, Context = undefined>({
             allowVideo={!publishing.author.publishingAs}
             accountPreferencesActive={accountPreferencesActive}
             key={editorGeneration}
+            insertLinkRef={insertLink}
             appendBlocksRef={appendBlocks}
             editPositionRef={revealCaret}
             value={body}
@@ -1768,7 +1778,7 @@ function PostComposerContent<T, Context = undefined>({
             toolbar="always"
             {...(isReply
               ? {
-                  placeholder: m.thread_reply_placeholder(),
+                  placeholder: customBodyLabel ?? m.thread_reply_placeholder(),
                   replyControls: {
                     docked,
                     deliveryContext,
@@ -1785,6 +1795,31 @@ function PostComposerContent<T, Context = undefined>({
             actions={
               opening ? null : (
                 <>
+                  {isReply && timeLink && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="ui-control"
+                      title={m.video_comment_insert_time()}
+                      aria-label={m.video_comment_insert_time()}
+                      disabled={!editorReady || !writingAdmitted || submitting || replyIntent.current.unresolved}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        if (
+                          !lifetime.current() ||
+                          pendingRef.current ||
+                          submittingRef.current ||
+                          replyIntent.current.unresolved
+                        )
+                          return;
+                        const link = timeLink.current();
+                        if (link) insertLink.current?.(body, link.label, link.href);
+                      }}
+                    >
+                      <ClockPlus aria-hidden />
+                    </Button>
+                  )}
                   {inspection && showInspection ? (
                     <WritingInspectionToolbar inspection={inspection} compact={isReply} />
                   ) : null}
