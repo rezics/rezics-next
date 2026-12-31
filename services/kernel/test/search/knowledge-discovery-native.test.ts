@@ -57,15 +57,21 @@ async function selectionEvent(documentId: string): Promise<CloudEvent> {
   };
 }
 
+type Delivery = ReturnType<typeof createKnowledgeDiscoveryDelivery>;
+
+async function admit(delivery: Delivery, event: CloudEvent) {
+  const client = await f.pool.connect();
+  try {
+    await delivery.effect.admit(client, event);
+  } finally {
+    client.release();
+  }
+}
+
 function receiver(source: ReturnType<typeof createKnowledgeDiscoverySource>) {
   const delivery = createKnowledgeDiscoveryDelivery({ pool: f.pool, source: () => source, deadlineNow: Date.now });
   return async (event: CloudEvent) => {
-    const client = await f.pool.connect();
-    try {
-      await delivery.effect.admit(client, event);
-    } finally {
-      client.release();
-    }
+    await admit(delivery, event);
     expect(await delivery.advance()).toBe(true);
   };
 }
@@ -112,9 +118,50 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
   const oldEvent = await selectionEvent(selected.documentId);
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
   const deliver = receiver(source);
-  await deliver(oldEvent);
-  await deliver(oldEvent); // exact native redelivery is idempotent
+  const intermediate = await f.command(
+    `/v1/knowledge/documents/${selected.documentId}/revisions:revise`,
+    { ...document('Intermediate selection'), expectedHeadRevisionId: selected.revisionId },
+    200,
+  );
+  const select = (revisionId: string, expectedPublicationId: string) =>
+    f.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
+      expectedHeadRevisionId: intermediate.revisionId,
+      expectedPublicationId,
+      revisionId,
+    });
+  const temporary = await select(intermediate.revisionId, publication.publicationId);
+  const delayed = await selectionEvent(selected.documentId);
+
+  // Interleave A -> B -> A after the first worker observes B but before it finishes A.
+  let reselected = false;
+  const delivery: Delivery = createKnowledgeDiscoveryDelivery({
+    pool: f.pool,
+    deadlineNow: Date.now,
+    source: () => ({
+      ...source,
+      async selected(id, publicationId, context) {
+        const value = await source.selected(id, publicationId, context);
+        if (!reselected) {
+          expect(publicationId).toBe(publication.publicationId);
+          expect(value).toBeNull();
+          expect((await select(selected.revisionId, temporary.publicationId)).publicationId).toBe(publicationId);
+          await admit(delivery, await selectionEvent(id));
+          reselected = true;
+        }
+        return value;
+      },
+    }),
+  });
+  await admit(delivery, oldEvent);
+  expect(await delivery.advance()).toBe(true);
+  expect(reselected).toBe(true);
+  expect(await delivery.advance()).toBe(true);
+  expect(await delivery.advance()).toBe(false);
   const store = createKnowledgeDiscoveryStore(f.pool);
+  expect(await store.cut(subject.id)).toBe('1');
+  expect(await store.cut(shared.id)).toBe('1');
+  await deliver(delayed);
+  await deliver(oldEvent);
   expect(await store.cut(subject.id)).toBe('1');
   expect(await store.cut(shared.id)).toBe('1');
 
@@ -124,7 +171,7 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
     {
       ...document('Private later head'),
       subjectIds: [later.id],
-      expectedHeadRevisionId: selected.revisionId,
+      expectedHeadRevisionId: intermediate.revisionId,
     },
     200,
   );
