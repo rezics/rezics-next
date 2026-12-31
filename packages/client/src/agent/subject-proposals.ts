@@ -1,12 +1,12 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { statementRelationSlot, valueSchema } from '@rezics/definitions/contract';
-import { checkStatementInput, type ItemTarget } from '@rezics/definitions/validate';
+import { checkStatementInput } from '@rezics/definitions/validate';
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
-import type { KernelClient, SubjectRead } from '../index.ts';
 import { revisionNumber } from '../subject-revisions.ts';
 import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
 import { observeSubject } from './subject-inspection.ts';
+import { readSubjectPreviews } from './subject-lookup.ts';
 import { descriptor, fieldReading } from './subject-meaning.ts';
 import { curie } from './subject-preview.ts';
 import {
@@ -14,6 +14,7 @@ import {
   editorialActions,
   requireReview,
   reviewHash,
+  reviewOperations,
   reviewSha256,
   unknownReceipt,
 } from './subject-review.ts';
@@ -103,32 +104,14 @@ function proposal({ propertyId, value, sourceUrl, qualifiers, additionalSources 
   };
 }
 
-// At most eight assertions with one primary target and sixteen qualifiers each. Batch by the native preview limit.
-async function participants(client: KernelClient, targets: ItemTarget[], language: string) {
-  const ids = [...new Set(targets.map((target) => target.id))];
-  const found = new Map<string, Pick<NonNullable<SubjectRead['summary']>, 'id' | 'label' | 'type' | 'types'>>();
-  for (let start = 0; start < ids.length; start += 32) {
-    const batch = ids.slice(start, start + 32);
-    const page = result(
-      await client.subjects.previews.get({
-        query: { ids: batch.join(',') },
-        headers: { 'accept-language': language },
-      }),
-    );
-    if (page.previews.length > batch.length) throw new AgentError('Invalid proposal targets.');
-    for (const { original, summary } of page.previews) {
-      if (!batch.includes(original) || found.has(original)) throw new AgentError('Unexpected proposal target.');
-      found.set(original, { id: summary.id, label: summary.label, type: summary.type, types: summary.types });
-    }
-  }
-  return found;
-}
-
 export function subjectProposalTools(host: AgentContext) {
   return [
     tool(
       'subject_proposal_review',
-      'Review up to eight sourced suggestions on one Global holder, in order. Check the current Type, qualifier and target identities. Omitted previews do not prove a new fact. No write. Each approved row needs its own subject_propose call and key.',
+      'Review up to eight sourced suggestions on one Global holder, in order. Check the current Type, qualifier and target identities. Omitted previews do not prove a new fact. No write. ' +
+        (host.allows('subject.propose') && host.allows('viewer_actions.read')
+          ? 'Each approved row needs its own subject_propose call and key.'
+          : 'Review the evidence only. This session cannot submit a proposal.'),
       t.Object(
         {
           subjectId: id,
@@ -168,9 +151,9 @@ export function subjectProposalTools(host: AgentContext) {
           return { state: 'checked' as const, statement, targets: check.targets, slot };
         });
         const [targets, authority] = await Promise.all([
-          participants(
+          readSubjectPreviews(
             client,
-            checked.flatMap((row) => (row.state === 'checked' ? row.targets : [])),
+            checked.flatMap((row) => (row.state === 'checked' ? row.targets.map((target) => target.id) : [])),
             language,
           ),
           editorialActions(host, context, subjectId),
@@ -184,7 +167,7 @@ export function subjectProposalTools(host: AgentContext) {
           if (item.state !== 'checked') return { index, ...item };
           const row = suggestions[index]!;
           const identities = item.targets.map(({ id, targets: admitted, pointer }) => {
-            const participant = targets.get(id);
+            const participant = targets.get(id)?.summary;
             if (!participant || participant.id !== id) return { pointer, state: 'unavailable' };
             const { label, type, types } = participant;
             return {
@@ -196,7 +179,13 @@ export function subjectProposalTools(host: AgentContext) {
             };
           });
           const ready = identities.every((identity) => identity.state === 'matched');
-          const reviewSha256 = reviewHash(host, 'subject.propose', { subjectId, ...basis, statement: item.statement });
+          const review =
+            ready && mayPropose
+              ? {
+                  ...basis,
+                  reviewSha256: reviewHash(host, 'subject.propose', { subjectId, ...basis, statement: item.statement }),
+                }
+              : null;
           return {
             index,
             state: ready ? 'review' : 'check_targets',
@@ -204,24 +193,21 @@ export function subjectProposalTools(host: AgentContext) {
             identities,
             current: fieldReading(current, row.propertyId, language),
             competition:
-              authority.inspection === 'allowed' &&
+              (authority.inspection === 'allowed' || !host.allows('viewer_actions.read')) &&
               host.toolsFor('subject.list_candidates').includes('subject_candidates')
                 ? {
                     tool: 'subject_candidates',
                     input: { subjectId, context, propertyId: row.propertyId, ...(item.slot && { slot: item.slot }) },
                   }
                 : null,
-            action:
-              ready && mayPropose
-                ? { tool: 'subject_propose', input: { subjectId, ...row, review: { ...basis, reviewSha256 } } }
-                : null,
+            action: review ? { tool: 'subject_propose', input: { subjectId, ...row, review } } : null,
           };
         });
         return { subjectId, context, ...basis, authority, items };
       },
       {
         access: 'private',
-        operations: ['subject.get', 'definition_types.read', 'subject.previews', 'viewer_actions.read'],
+        operations: reviewOperations(host, ['subject.get', 'definition_types.read', 'subject.previews']),
       },
     ),
     tool(
