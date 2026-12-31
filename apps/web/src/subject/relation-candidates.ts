@@ -4,6 +4,7 @@ import { checkStatementInput } from '@rezics/definitions/validate';
 import {
   effectiveRelationTargets,
   isProjectedRelation,
+  singleParentSlot,
   relationHasTargetSlot,
   statementRelationSlot,
 } from '@rezics/definitions/contract';
@@ -32,6 +33,8 @@ export type RelationQualifier = {
 };
 export type RelationField = RelationQualifier & {
   group: string;
+  /** A draft identifies the proposed parent. The native review compares all parents. */
+  singleParent?: true;
   disclosure?: 'sourceOrConsent';
   slotKey?: string;
   qualifiers: RelationQualifier[];
@@ -121,7 +124,7 @@ export function candidateSlotForStatement(
   if (slot && validRelationSlot({ property, ...slot })) return slot;
 }
 
-/** The exact released Type descriptor admits fields that are addressed by target. */
+/** A relation draft always identifies a target, including a correction to a single parent. */
 export function relationFields(descriptor: RelationTypeDescriptor, locale: string): RelationField[];
 /** Profile-specific editors still consume their already selected full release. */
 export function relationFields(release: Release, type: string, locale: string): RelationField[];
@@ -130,10 +133,7 @@ export function relationFields(
   typeOrLocale: string,
   selectedLocale?: string,
 ): RelationField[] {
-  const holder = selectedLocale === undefined ? (metadata as RelationTypeDescriptor).typeId : typeOrLocale;
-  return releasedFields(metadata, typeOrLocale, selectedLocale, (id, relation) =>
-    relationHasTargetSlot(id, relation, holder),
-  );
+  return releasedFields(metadata, typeOrLocale, selectedLocale, relationHasTargetSlot);
 }
 
 /** A release's single parent is a graph edge even though its editorial slot has no target key. */
@@ -168,6 +168,7 @@ function releasedFields(
           ...field,
           targets: effectiveRelationTargets(descriptor?.typeId ?? typeOrLocale, id, field.targets),
           group: property.relation.group,
+          ...(singleParentSlot(id, descriptor?.typeId ?? typeOrLocale) && { singleParent: true as const }),
           ...(property.disclosure ? { disclosure: property.disclosure } : {}),
           ...(property.relation.slotKey ? { slotKey: property.relation.slotKey } : {}),
           qualifiers: property.qualifiers.flatMap((id) => {
@@ -195,7 +196,7 @@ function completeRelationDescriptor(descriptor: RelationTypeDescriptor, typeId: 
     const property = descriptor.properties[id];
     if (!property || !property.labels || typeof property.labels !== 'object' || !Object.keys(property.labels).length)
       return false;
-    if (relationHasTargetSlot(id, property.relation, typeId)) {
+    if (relationHasTargetSlot(id, property.relation)) {
       if (!Array.isArray(property.qualifiers)) return false;
       for (const qualifier of property.qualifiers) {
         const definition = descriptor.properties[qualifier];
@@ -415,8 +416,10 @@ export async function confirmRelation(
       return candidateFailure(503);
     }
   }
+  const { slot, ...command } = input;
   const result = await selectCandidate(client, authorization, {
-    ...input,
+    ...command,
+    ...(singleParentSlot(slot.property, current.public.subject.type) ? {} : { slot }),
     context: input.context ?? input.slot.context ?? candidateContext,
     operation: input.operation,
     property: input.slot.property,

@@ -784,7 +784,7 @@ function RelationEditorLive({
   }
   const publishedSlot =
     slot && field
-      ? publicRead?.subject.statements[slot.property]?.filter((item) => relationSlotMatches(item, slot, field))
+      ? publicRead?.subject.statements[slot.property]?.filter((item) => field.singleParent || relationSlotMatches(item, slot, field))
       : undefined;
   // The subject preview can stop before a late placement. The private slot read carries its current selected ranks.
   const currentSlot =
@@ -2825,11 +2825,12 @@ function RelationEditorLive({
                     {publicRead?.subject.resolution[slot.property] === 'unresolved' && (
                       <p>{m.relation_unresolved_selection({}, options)}</p>
                     )}
-                    {!addingChapter && (
+                    {!addingChapter && !field.singleParent && (
                       <p className="text-sm text-muted-foreground">{m.relation_slot_hint({}, options)}</p>
                     )}
                     <p className="min-w-0 font-medium">
-                      {artist ? targetLabel : field.label} · {slot.target ? slotParticipant(slot.target) : slot.sameAs}
+                      {artist ? targetLabel : field.label}
+                      {!field.singleParent && <> · {slot.target ? slotParticipant(slot.target) : slot.sameAs}</>}
                       {slot.key && <> · {slotParticipant(slot.key)}</>}
                     </p>
                     <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
