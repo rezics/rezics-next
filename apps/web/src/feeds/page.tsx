@@ -575,6 +575,8 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
   const previous = data?.pages[0] && previousPosition(data.pages[0].position);
   const previousFailed = data?.previousFailed;
   const replaceFailed = data?.replaceFailed;
+  // A change of browsing mode keeps the same retry control and its focus.
+  const retryingNext = !!next && replaceFailed?.cursor === next;
   const owner = JSON.stringify(['feeds', scope, sources]);
   const busy = query.isFetching;
   const paging = useRef<{ scope: string; trigger: HTMLButtonElement; move: Movement; previous: typeof data } | null>(
@@ -980,12 +982,12 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
             </p>
           )}
         </TabsContent>
-        {failed && (
+        {!retryingNext && failed && (
           <p role="alert" className="text-sm">
             {m.feeds_partial()}
           </p>
         )}
-        {(failed || (continuous && next)) && (
+        {!retryingNext && (failed || (continuous && next)) && (
           <Button
             ref={edge}
             aria-disabled={busy}
