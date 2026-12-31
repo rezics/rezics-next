@@ -108,14 +108,13 @@ async function bulkCommand(
   collectionId: string,
   subjectId: string,
   expected: EntryExpectation,
-  actor = owner,
 ): Promise<{ command: TargetCommand; dependencies: BulkDependencies }> {
   const operationId = key();
   const source = { route, id: operationId, kind: 'library.collectionBulk.operation', sourceId: operationId };
   const initiator: DurableInitiatorRecord = {
     operation: source,
     initiatorAccountId: owner.accountId,
-    actor,
+    actor: owner,
     recordedTransactionId: key(),
     sourceDigest: 'a'.repeat(64),
     originalDelegation: null,
@@ -177,7 +176,7 @@ async function bulkCommand(
     sourceDigest,
     target: { ...target, operationId, ordinal: '0' },
     receipt,
-    identity: { clientId: actor.clientId, requestedBy: actor.requestedBy },
+    identity: { clientId: owner.clientId, requestedBy: owner.requestedBy },
     chunkIndex: 0,
     deadline: Date.now() + 10_000,
   };
@@ -187,7 +186,7 @@ async function bulkCommand(
     access,
     tokens: {},
     clock: () => new Date(),
-    initiators: { restoreInitiator: async () => actor },
+    initiators: { restoreInitiator: async () => owner },
     readInitiator: async (_client: unknown, requested: { id: string }) =>
       requested.id === operationId ? record : null,
     spendChunk: async () => ({ allowed: true }),
@@ -217,7 +216,8 @@ test('captured add appends once with its event; replay is stable while explicit 
   expect(replay).toEqual(added);
   expect((await members(collection.value.id)).map(({ id }) => id)).toEqual([first.value.id, memberId]);
   const outbox = await db.pool.query<{ type: string }>(
-    'SELECT type FROM core.outbox WHERE partition_no=$1 AND transaction_id=$2',
+    `SELECT o.type FROM core.outbox o JOIN editorial.write_basis b USING(partition_no,epoch,position)
+     WHERE o.partition_no=$1 AND b.transaction_id=$2`,
     [partitionOf(route), added.evidence.transactionId],
   );
   expect(outbox.rows.map(({ type }) => type)).toEqual(['com.rezics.library.collection.member.changed.v1']);
@@ -241,12 +241,12 @@ test('current subject denial, Collection capacity, and a changed absent generati
     { title: 'Bulk outcomes', visibility: 'private' },
     key(),
   );
-  const subject = await makeSubject('Private to subject readers');
-  const limited = await authenticate(
-    owner.accountId,
-    scopes.filter((scope) => scope !== 'subject:read'),
+  const hidden = await makeSubject('Hidden after preview');
+  const denied = await bulkCommand(collection.value.id, hidden, { kind: 'absent', slotGeneration: '0' });
+  await db.pool.query(
+    "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
+    [routeOf(hidden), hidden],
   );
-  const denied = await bulkCommand(collection.value.id, subject, { kind: 'absent', slotGeneration: '0' }, limited);
   const denial = await executeCollectionAddTarget(denied.dependencies, denied.command);
   expect(denial).toMatchObject({ kind: 'terminal', evidence: { outcome: 'denied', reason: 'target_denied' } });
 
@@ -254,14 +254,14 @@ test('current subject denial, Collection capacity, and a changed absent generati
     'SELECT seq::text AS seq FROM library.owner_write_counter WHERE route=$1 AND account_id=$2',
     [route, owner.accountId],
   );
-  const changed = await bulkCommand(collection.value.id, subject, {
+  const changed = await bulkCommand(collection.value.id, await makeSubject('Generation changed'), {
     kind: 'absent',
     slotGeneration: (BigInt(generation.rows[0]?.seq ?? '0') + 1n).toString(),
   });
   const conflict = await executeCollectionAddTarget(changed.dependencies, changed.command);
   expect(conflict).toMatchObject({ kind: 'terminal', evidence: { outcome: 'conflict', reason: 'revision_mismatch' } });
 
-  await db.pool.query('UPDATE library.collection SET member_count=1000 WHERE route=$1 AND collection_id=$2', [
+  await db.pool.query('UPDATE library.collection SET member_count=2147483647 WHERE route=$1 AND collection_id=$2', [
     route,
     collection.value.id,
   ]);

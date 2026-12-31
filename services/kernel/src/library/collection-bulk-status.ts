@@ -1,5 +1,5 @@
 import type { CommandAuthorization, CommandEvent } from '../command/command.ts';
-import { authoritativeTimeValue, noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
+import { authoritativeTimeValue, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { shareAccount } from './access-port.ts';
 import { PlatformClosedError, GrantDeniedError } from '../access/contract/errors.ts';
 import { DurableInitiatorUnavailableError } from '../access/contract/errors.ts';
@@ -13,6 +13,7 @@ import { bulkHash, BULK_CHANGED_EVENT } from './collection-bulk-operation.ts';
 import { admitEntryAttempt } from './entry-lifecycle.ts';
 import { readLibraryProfileSource } from './profile-source.ts';
 import { restoreBulkSubjectReader } from './collection-bulk-subject.ts';
+import { guardBulkEntryHistory } from './collection-bulk-history-producer.ts';
 import { hasEntryState } from './profile.ts';
 import { updateEntryState } from './entry-store.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
@@ -25,6 +26,8 @@ import type { FollowAccountKind } from './follow-model.ts';
 import placement from './shelf-counter-placement.sql';
 import mutation from './entry-mutation-state.sql';
 import stamp from './entry-owner-write-sequence.sql';
+
+class StatusTargetUnavailable extends Error {}
 
 /** Exact source-bound private accounting only. No Access restoration, write, or public reader. */
 export async function reconcileCollectionBulkStatus(
@@ -170,6 +173,7 @@ export async function executeCollectionBulkStatus(
       },
       async (tx, native) => {
         const events: CommandEvent[] = [];
+        const declareHistory = await guardBulkEntryHistory(tx, key.accountId);
         const write = { client: tx, route: key.route, accountId: key.accountId };
         // Preserve the normal owner/head/entry lock order before the operation's effect lock.
         const gate = await enterShelfWrite(write);
@@ -249,7 +253,7 @@ export async function executeCollectionBulkStatus(
             return { state: 'applied', reason: null };
           },
         );
-        if (!outcome) return noEffect({ kind: 'stop', reason: 'execution_expired' });
+        if (!outcome) throw new StatusTargetUnavailable();
         const evidence: TargetEvidence = {
           operationId: key.operationId,
           ordinal: target.ordinal,
@@ -265,6 +269,7 @@ export async function executeCollectionBulkStatus(
           [key.route, key.operationId, key.accountId, target.ordinal, JSON.stringify(evidence)],
         );
         events.push({ type: BULK_CHANGED_EVENT, subject: key.accountId, data: { operationId: key.operationId } });
+        await declareHistory(events);
         return { value: { kind: 'terminal', evidence }, events };
       },
     );
@@ -274,6 +279,7 @@ export async function executeCollectionBulkStatus(
     // original private receipt can establish it; this path never authorizes a retry.
     const committed = await reconcileCollectionBulkStatus(deps, command);
     if (committed) return committed;
+    if (error instanceof StatusTargetUnavailable) return { kind: 'stop', reason: 'execution_expired' };
     if (
       error instanceof GrantDeniedError ||
       error instanceof PlatformClosedError ||

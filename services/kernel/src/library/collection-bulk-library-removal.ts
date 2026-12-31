@@ -31,6 +31,7 @@ import {
 } from './bulk-contract.ts';
 import { deleteLibraryEntryInTransaction } from './entries.ts';
 import { admitEntryAttempt } from './entry-lifecycle.ts';
+import { guardBulkEntryHistory } from './collection-bulk-history-producer.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { createShelfHeads } from './shelf-heads.ts';
 
@@ -367,7 +368,9 @@ export async function executeLibraryRemovalTarget(
         if (Date.parse(authoritativeTimeValue(context.time)) >= Date.parse(current.expiresAt))
           throw new ExecutionExpired();
         const actor = prepared.get(context.time)!.actor;
+        const declareHistory = await guardBulkEntryHistory(tx, actor.accountId);
         const effect = await remove(tx, context, actor, command.target as SubjectTarget);
+        await declareHistory(effect.events);
         const evidence: TargetEvidence = {
           operationId: source.id,
           ordinal: command.target.ordinal,

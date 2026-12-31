@@ -42,12 +42,12 @@ async function entry(actor = f.owner.actor) {
   const result = await f.commands.putEntry(actor, subjectId, { state: 'planned' }, key());
   return result.value.entry;
 }
-async function preview(subjectIds: string[], requestKey = key()) {
+async function preview(subjectIds: string[], requestKey = key(), state = 'completed') {
   return bulk.preview(
     f.owner.actor,
     {
       action: 'set_status',
-      state: 'completed',
+      state,
       selection: { kind: 'explicit', targets: subjectIds.map((subjectId) => ({ subjectId })) },
     },
     requestKey,
@@ -66,9 +66,9 @@ test('confirmation checks each stored Subject independently of its entry revisio
     b = await entry();
   const requestKey = key(),
     targets = [hidden.subjectId, a.subjectId, b.subjectId, a.subjectId],
-    created = await preview(targets, requestKey);
+    created = await preview(targets, requestKey, 'in_progress');
   const id = created.value.operation.id;
-  expect((await preview(targets, requestKey)).value.operation.id).toBe(id);
+  expect((await preview(targets, requestKey, 'in_progress')).value.operation.id).toBe(id);
   expect(created.value.operation.phase).toBe('preview');
   await runCollectionBulkPage(dependencies(), { route: created.value.operation.route, operationId: id });
   expect((await f.commands.readEntry(f.owner.actor, a.subjectId)).revision).toBe(a.revision);
@@ -99,6 +99,15 @@ test('confirmation checks each stored Subject independently of its entry revisio
   const page = await bulk.outcomes(f.owner.actor, id, { state: 'applied' });
   expect(page.outcomes.map((row) => row.subjectId)).toEqual([a.subjectId]);
   expect((await f.commands.readEntry(f.owner.actor, a.subjectId)).revision).toBe(a.revision + 1);
+  const snapshot = await f.inspect();
+  expect(snapshot.follows.filter(({ row }) => row.target_id === a.subjectId)).toMatchObject([
+    { row: { state: 'following', reason: 'library' } },
+  ]);
+  expect(
+    snapshot.events.filter(
+      ({ row }) => row.type === 'com.rezics.library.follow.updated.v1' && row.data.targetId === a.subjectId,
+    ),
+  ).toHaveLength(1);
   expect((await bulk.get(f.owner.actor, id)).operation.summary).toEqual({ changed: 1, unchanged: 0, failed: 2 });
   await expect(bulk.get(f.other.actor, id)).rejects.toThrow();
   await expect(bulk.outcomes(f.owner.actor, id, { cursor: 'invented' })).rejects.toThrow();
