@@ -159,8 +159,8 @@ export const IndependentPages = {
     await expect(heading).toHaveFocus();
     await expect(results.getByRole('button', { name: m.collection_application_next() })).toBeEnabled();
     await expect(collectionNext()).toHaveAttribute('href', address);
-    await expect(canvasElement.querySelector('[data-collection-pager] [aria-current="page"]')).toHaveTextContent(
-      m.subject_connections_page_status({ page: 1 }),
+    await expect(canvasElement.querySelector('[data-collection-pager] [aria-current="page"]')).toHaveAccessibleName(
+      m.collection_member_pages() + ' · ' + m.subject_connections_page_status({ page: 1 }),
     );
   },
 } satisfies Story;

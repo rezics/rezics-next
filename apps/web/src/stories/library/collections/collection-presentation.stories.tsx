@@ -94,7 +94,9 @@ export const EmptyContinuingWindow: Story = {
   play: async ({ args, canvasElement }) => {
     await expectWindow(args, canvasElement, collectionWindowGap, 0, 2 * collectionWindowGap, args.layout);
     await expect(
-      within(canvasElement).getByRole('link', { name: memberPageLabel(m.library_next_page()) }),
+      within(canvasElement).getByRole('link', {
+        name: (name) => name.startsWith(memberPageLabel(m.library_next_page())),
+      }),
     ).toBeVisible();
   },
 };
@@ -106,7 +108,9 @@ export const PartialFinalWindow: Story = {
     await expectWindow(args, canvasElement, collectionWindowFinal, 7, null, args.layout);
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: fixtureWindowTitle(2506) })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
+    await expect(
+      canvas.queryByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) }),
+    ).toBeNull();
   },
 };
 
@@ -154,7 +158,9 @@ export const WindowNavigation: Story = {
   play: async ({ args, canvasElement, step }) => {
     const canvas = within(canvasElement);
     async function nextWindow() {
-      const more = await canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
+      const more = await canvas.findByRole('link', {
+        name: (name) => name.startsWith(memberPageLabel(m.library_next_page())),
+      });
       more.focus();
       await expect(more).toHaveFocus();
       await userEvent.keyboard('{Enter}');
@@ -208,7 +214,9 @@ export const WindowNavigation: Story = {
       const last = canvas.getByRole('link', { name: fixtureWindowTitle(306) });
       last.focus();
       await expect(last).toHaveFocus();
-      await expect(canvas.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
+      await expect(
+        canvas.queryByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) }),
+      ).toBeNull();
     });
     await step('Revisit the sparse page directly and jump back to the final seven', async () => {
       await userEvent.click(

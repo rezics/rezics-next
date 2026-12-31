@@ -346,7 +346,9 @@ export const FindExactOccurrenceInCollection: Story = {
   ),
   play: async ({ canvas, canvasElement, globals, userEvent }) => {
     await expectReadingOrder(canvasElement, [original.id]);
-    const more = await canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
+    const more = await canvas.findByRole('link', {
+      name: (name) => name.startsWith(memberPageLabel(m.library_next_page())),
+    });
     await userEvent.click(more);
     const [source] = await expectReadingOrder(canvasElement, [duplicate.id]);
     await expect(locator.listCursors).toContain(null);
@@ -499,7 +501,8 @@ function returnToGuide(change: 'empty' | 'restart' | 'private'): Story {
           await userEvent.keyboard('{Enter}');
         }
       }
-      const next = () => canvas.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
+      const next = () =>
+        canvas.findByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) });
       const visit = async () => {
         const [row] = await expectReadingOrder(canvasElement, [duplicate.id]);
         await expect(row!).toHaveTextContent(duplicateNoteText);

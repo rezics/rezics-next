@@ -7,7 +7,7 @@ import {
   PageLink,
   PageNavigation,
 } from '@rezics/ui/page-navigation';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { startTrail, type PageMove, type PageTrail } from './visited-pages';
@@ -31,6 +31,52 @@ type Destination =
 
 type Position = { cursor: string | undefined; move: PageMove };
 const first: Position = { cursor: undefined, move: 'first' };
+
+/** Both replacing readers and readers retaining a forward path supply a contiguous interval. */
+export function RetainedPageNumbers({
+  page,
+  from,
+  to,
+  position,
+  busy,
+  locale,
+  onJump,
+  children,
+}: {
+  page: number;
+  from: number;
+  to: number;
+  position: string;
+  busy?: boolean | undefined;
+  locale?: string | undefined;
+  onJump: (number: number, trigger: HTMLButtonElement) => void;
+  children: (number: number) => ReactNode;
+}) {
+  const numbers = numberedDestinations(page, to, from);
+  const items = (gap: (first: number, last: number) => ReactNode) =>
+    numbers.map((number, index) => {
+      if (number === null) return gap(numbers[index - 1]! + 1, numbers[index + 1]! - 1);
+      if (number === page) return <NumberedPagePosition key={page} page={page} label={position} />;
+      return <Fragment key={number}>{children(number)}</Fragment>;
+    });
+  if (!numbers.includes(null)) return items(() => null);
+  return (
+    <PageJump
+      key={JSON.stringify([from, page, to, !!busy])}
+      from={from}
+      to={to}
+      page={page}
+      locale={locale ?? getLocale()}
+      disabled={busy}
+      onJump={(number, trigger) => {
+        trigger.focus({ preventScroll: true });
+        onJump(number, trigger);
+      }}
+    >
+      {items}
+    </PageJump>
+  );
+}
 
 export function VisitedPageNavigation({
   current,
@@ -131,43 +177,31 @@ export function VisitedPageNavigation({
     const earliest = page - prior.length;
     const from = earliest <= 2 ? 1 : earliest;
     const to = next ? page + 1 : page;
-    const numbers = numberedDestinations(page, to, from);
     const destination = (number: number): Position => {
       if (number === 1) return first;
       if (number === page + 1) return { cursor: next, move: 'next' };
       return { cursor: prior[number - earliest], move: 'previous' };
     };
-    const items = (gap: (first: number, last: number) => ReactNode) =>
-      numbers.map((number, index) => {
-        if (number === null) return gap(numbers[index - 1]! + 1, numbers[index + 1]! - 1);
-        if (number === page) return <NumberedPagePosition key={page} page={page} label={pageName(page)} />;
-        return action(destination(number), number);
-      });
     return (
       <>
         {from > 1 && action(first)}
-        {numbers.includes(null) ? (
-          <PageJump
-            key={`${from}/${page}/${to}/${!!busy}`}
-            from={from}
-            to={to}
-            page={page}
-            locale={locale ?? getLocale()}
-            disabled={busy}
-            onJump={(number, trigger) => {
-              const { cursor, move } = destination(number);
-              trigger.focus({ preventScroll: true });
-              if (onSelect) return onSelect(cursor, move, trigger);
-              const address = href(cursor);
-              if (!onMove || onMove({ href: address, trigger, keyboard: true }, cursor, move) === false)
-                window.location.assign(address);
-            }}
-          >
-            {items}
-          </PageJump>
-        ) : (
-          items(() => null)
-        )}
+        <RetainedPageNumbers
+          from={from}
+          to={to}
+          page={page}
+          position={pageName(page)}
+          locale={locale}
+          busy={busy}
+          onJump={(number, trigger) => {
+            const { cursor, move } = destination(number);
+            if (onSelect) return onSelect(cursor, move, trigger);
+            const address = href(cursor);
+            if (!onMove || onMove({ href: address, trigger, keyboard: true }, cursor, move) === false)
+              window.location.assign(address);
+          }}
+        >
+          {(number) => action(destination(number), number)}
+        </RetainedPageNumbers>
       </>
     );
   }
