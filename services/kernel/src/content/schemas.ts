@@ -632,6 +632,7 @@ function threadViewFields() {
     publishedByDelegate: t.Optional(t.Literal(true)),
     kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
     question: t.Optional(t.Literal(true)),
+    comment: t.Optional(t.Literal(true)),
     publishedAt: t.Optional(t.String({ format: 'date-time' })),
     title: t.Union([t.String(), t.Null()]),
     availability,
@@ -687,32 +688,48 @@ export type OpeningReview = Static<typeof openingReview>;
 export type ReplyReview = Static<typeof replyReview>;
 
 export function ThreadInputSchema() {
-  return memoizedValue(ThreadInputSchema, () =>
-    t.Object(
-      {
-        fic: t.Optional(FicAttachmentSchema),
-        placeId: ContentIdSchema,
-        precondition: t.Optional(openingReview),
-        publishingAs,
-        externalContribution,
-        kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
-        question: t.Optional(t.Literal(true)),
-        classification: t.Optional(InitialClassification),
-        subjectId: t.Optional(ContentIdSchema),
-        subjectIds: t.Optional(subjects),
-        title: t.String({ minLength: 1, maxLength: 1024 }),
-        body: document(),
-        licence,
-        visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
-        mediaIds: t.Optional(media),
-        poll: t.Optional(CommunityPollInputSchema),
-        reviewTagIds: t.Optional(t.Array(ContentIdSchema, { maxItems: REVIEW_TAG_LIMIT, uniqueItems: true })),
-        voteCitation: t.Optional(voteCitation()),
-        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
-      },
-      closed,
-    ),
-  );
+  return memoizedValue(ThreadInputSchema, () => {
+    const opening = {
+      placeId: ContentIdSchema,
+      precondition: t.Optional(openingReview),
+      classification: t.Optional(InitialClassification),
+      body: document(),
+      licence,
+      mediaIds: t.Optional(media),
+    };
+    return t.Union([
+      t.Object(
+        {
+          ...opening,
+          fic: t.Optional(FicAttachmentSchema),
+          publishingAs,
+          externalContribution,
+          kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
+          question: t.Optional(t.Literal(true)),
+          subjectId: t.Optional(ContentIdSchema),
+          subjectIds: t.Optional(subjects),
+          title: t.String({ minLength: 1, maxLength: 1024 }),
+          visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
+          poll: t.Optional(CommunityPollInputSchema),
+          reviewTagIds: t.Optional(t.Array(ContentIdSchema, { maxItems: REVIEW_TAG_LIMIT, uniqueItems: true })),
+          voteCitation: t.Optional(voteCitation()),
+          voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
+        },
+        closed,
+      ),
+      t.Object(
+        {
+          ...opening,
+          kind: t.Optional(t.Literal('discussion')),
+          comment: t.Literal(true),
+          subjectId: ContentIdSchema,
+          title: t.Null(),
+          visibility: t.Literal('published'),
+        },
+        closed,
+      ),
+    ]);
+  });
 }
 export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>
@@ -1564,6 +1581,7 @@ export function SubjectThreadsQuerySchema() {
       {
         place: ContentIdSchema,
         kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+        comments: t.Optional(t.Literal('1')),
         q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
         reviewTagId: t.Optional(ContentIdSchema),
         ratingQuestionId: t.Optional(ContentIdSchema),
