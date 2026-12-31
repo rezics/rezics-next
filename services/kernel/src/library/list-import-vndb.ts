@@ -26,6 +26,8 @@ import {
 } from '../rating/own-votes-review.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { withReadTransaction } from '../semantic/read.ts';
+import { readImportedSubjectClaim } from '../semantic/references.ts';
+import { EditorialConflictError } from '../semantic/contract/subject-errors.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, requireRoute } from './collection-command-work.ts';
 import { createEntryCommands } from './entries.ts';
@@ -657,30 +659,24 @@ export function createVndbImport(config: Config) {
   async function match(actor: Actor, row: VndbRow) {
     if (!row.identifier) return { status: 'unsupported' as const, candidates: [] as string[] };
     const route = tupleRoute(config.routeKey, 'vndb', row.identifier.value);
-    const claims = await withReadTransaction(pool, async (client) => {
+    const externalId = row.identifier.value;
+    const claim = await withReadTransaction(pool, async (client) => {
       const home = await readPartition(client, partitionOf(route));
-      if (home?.writeState !== 'active') return null;
-      return client.query<{ subject_id: string }>(
-        'SELECT subject_id::text FROM semantic.external_claim WHERE route=$1 AND source=$2 AND external_id=$3 LIMIT 2',
-        [route, 'vndb', row.identifier!.value],
-      );
+      if (home?.writeState !== 'active') return undefined;
+      return readImportedSubjectClaim(client, { route, source: 'vndb', externalId, routeKey: config.routeKey });
+    }).catch((error) => {
+      if (error instanceof EditorialConflictError) return undefined;
+      throw error;
     });
-    if (!claims) return { status: 'unavailable' as const, candidates: [] as string[] };
-    const candidates: string[] = [];
-    for (const claim of claims.rows) {
-      const readable = await current(actor, claim.subject_id);
-      if (readable && !candidates.includes(readable.targetId)) candidates.push(readable.targetId);
-    }
+    if (claim === undefined) return { status: 'unavailable' as const, candidates: [] as string[] };
+    if (!claim) return { status: 'unmatched' as const, candidates: [] as string[] };
+    const readable = await current(actor, claim.subjectId);
+    if (!readable) return { status: 'unavailable' as const, candidates: [] as string[] };
+    // Keep the original claim for admission even if its public read follows a redirect.
     return {
-      status:
-        candidates.length > 1
-          ? ('ambiguous' as const)
-          : candidates.length === 1
-            ? ('matched' as const)
-            : claims.rows.length
-              ? ('unavailable' as const)
-              : ('unmatched' as const),
-      candidates,
+      status: 'matched' as const,
+      candidates: [readable.targetId],
+      claim: { route, externalId, subjectId: claim.subjectId },
     };
   }
   async function preview(actor: Actor, xml: string, key: string) {
@@ -726,7 +722,7 @@ export function createVndbImport(config: Config) {
             };
       rows.push({
         ...row,
-        match: matching,
+        match: { status: matching.status, candidates: matching.candidates },
         target: target ? { targetId: target.targetId, states: target.states, baseline: target.baseline } : null,
         decision:
           decision && stateActionOf(decision) !== null
@@ -1015,7 +1011,17 @@ export function createVndbImport(config: Config) {
         baseline: target?.baseline ?? null,
         replace: choice.action === 'state' && choice.replace === true,
         commandKey: `vndb:${id}:${reviewId}`,
-        guard: target ? { uploadId: id, ordinal: choice.ordinal, reviewId, source: target.source } : null,
+        guard: target
+          ? {
+              uploadId: id,
+              ordinal: choice.ordinal,
+              reviewId,
+              source: target.source,
+              ...(matching.status === 'matched' && matching.candidates.includes(target.targetId)
+                ? { claim: matching.claim }
+                : {}),
+            }
+          : null,
         matchDigest,
         ...(scoreCompatible ? { score: before!.score } : {}),
         ...(progressPlan

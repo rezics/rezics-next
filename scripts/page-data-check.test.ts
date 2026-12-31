@@ -1439,7 +1439,7 @@ test('the tracked M1 manifest names the starting pages and seed counts', () => {
       .filter((page) => page.seedIdentity)
       .map(({ id, path, seedIdentity }) => [id, path.split('#', 1)[0], seedIdentity]),
   ).toEqual([
-    ['vn', '/en/subjects/{subject}', { provider: 'vndb', sourceKey: 'v2002', nativeType: 'wd:Q689445' }],
+    ['vn', '/en/subjects/{subject}', { provider: 'vndb', sourceKey: 'v2002', nativeType: 'schema:VideoGame' }],
     ['anime', '/en/subjects/{subject}', { provider: 'bangumi', sourceKey: '10380', nativeType: 'schema:TVSeries' }],
     ['book', '/en/subjects/{subject}', { provider: 'bangumi', sourceKey: '84148', nativeType: 'schema:Book' }],
     ['character', '/en/subjects/{subject}', { provider: 'bangumi', sourceKey: 'character:4', nativeType: 'wd:Q95074' }],

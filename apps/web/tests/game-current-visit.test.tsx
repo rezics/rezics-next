@@ -371,7 +371,7 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
     // A native body from another Context cannot authorize the requested visit.
     expect(await readGameProfile(fixture.client, gameId, parsed.visit)).toEqual({ ok: false, reason: 'stale' });
     fixture.publicRead.subject.context = candidateContext;
-    const wrongType = { ...parsed.visit, type: 'wd:Q689445' };
+    const wrongType = { ...parsed.visit, type: 'wd:Q209163' };
     expect(await readGameProfile(fixture.client, gameId, wrongType)).toEqual({ ok: false, reason: 'stale' });
     expect(
       await readGameProfile(fixture.client, gameId, { ...parsed.visit, release: 'sha256:' + '0'.repeat(64) }),

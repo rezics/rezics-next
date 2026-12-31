@@ -17,7 +17,7 @@ const modeInfobox =
   '{{Infobox Game\n|中文名=发条观测\n|游玩人数=1人（在线2-4人）\n|website=https://example.invalid/game\n}}';
 
 function record(infobox: string) {
-  return { id: gameId, type: 4, name: 'Clockwork Watch', name_cn: '发条观测', infobox };
+  return { id: gameId, type: 4, platform: 4001, name: 'Clockwork Watch', name_cn: '发条观测', infobox };
 }
 
 function dump(infobox: string) {

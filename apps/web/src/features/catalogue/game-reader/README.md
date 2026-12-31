@@ -1,4 +1,4 @@
-# Game and visual novel works
+# Game works
 
 `GameWork` places the title above a wide, shared image and video gallery. Its scrolling filmstrip selects
 the current item. The artwork inspector supports zoom, image navigation, credits, suitability, retry and focus
@@ -17,22 +17,25 @@ Use one [Collections control](../../../library/subject-collection-journey.md#pla
 for playing state and lists. Show the saved state on that control.
 The common review section owns personal ratings and the invitation to write a review.
 
-The ordinary Subject overview admits Game and Visual Novel work identities through the current immutable Release.
+A game classified as a visual novel keeps its `schema:VideoGame` identity. A selected `schema:genre` statement
+points to the reviewed Visual novel Concept. A work can have several genres. Its Subject ID, game fields,
+progress and destinations remain independent of changes to those genres.
+The ordinary Subject overview admits game works through the current immutable Release.
 It reuses Game field grouping, selected ranks and released labels, preserving every selected statement's qualifiers,
 references and accepting digest. Explicit unknown, no-value, TBA and partial dates remain distinct. An absent admitted
 date is named absent. Missing platform, engine, language or status configuration is unsupported, with existing Details
 and Edit facts links; a source code never supplies a new concept or an inferred status.
 
-An actual software release is a separate Subject reached only through a disclosed inverse `schema:exampleOfWork`
-assertion whose holder, statement, target and summary identities agree. Only released software-release Types get
+A game release is a separate Subject reached only through a disclosed inverse `schema:exampleOfWork`
+assertion whose holder, statement, target and summary identities agree. Only the released Game Release type and its subtypes get
 release navigation. Add-ons remain separate; platform/language combinations create no release, version or copy.
 The explicit inverse `schema:exampleOfWork` window includes the current disclosed assertion even when it has no
 qualifiers; navigation never depends on adding an incidental qualifier or relaxing target disclosure.
 Release-specific facts remain on that release's ordinary Subject and existing `/release` companion. Existing
 finite Relations and Credits views, generic facts and Game correction retain their owners.
 
-Decision: VN tag reading uses the Subject's exact pinned catalogue metadata, including its released Concept facets;
-it shares tag admission with VideoGame and TVSeries rather than inferring metadata from the game’s active Release.
+Read genre tags from the Subject's pinned catalogue metadata and disclosed Concept labels. Show visible
+developer credits near the title, falling back to the author when no developer is visible.
 
 Follow Subjects and release companions in the current tab. Return to the admitted work or Contents page
 with its Realm, holder, statement and optional native cursor. Reread that window before focusing the visible
@@ -58,7 +61,7 @@ login or private Library action occurs.
 
 [External games](../../../../../../docs/capabilities/launcher/player-services.md) use three independent, multivalued URL facts.
 Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`schema:downloadUrl`) or
-**Store URL** (`rezics:gameStoreUrl`) when creating a Game or Visual Novel, or propose them through Edit facts.
+**Store URL** (`rezics:gameStoreUrl`) when creating a game, or propose them through Edit facts.
 A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
 exact game release (`wd:Q20631656`). Cite the relevant source on the statement and use ordinary candidate review.
 
@@ -180,8 +183,8 @@ timezone and uncertainty are shown even when the shared helper intentionally omi
 ## Edition inspection and recovery
 
 The edition list and its inspection keep the native inverse `schema:exampleOfWork` association separate from the
-software-release Subject. The panel identifies the holder, statement, property, work target and released software
-Type, and preserves the assertion's rank, qualifier values, references and historical marker. A missing assertion is
+game release Subject. The panel identifies the holder, statement, property, work target and Game Release
+type, and preserves the assertion's rank, qualifier values, references and historical marker. A missing assertion is
 unavailable, not an empty set of qualifiers; a missing summary never supplies a title or destination. Repeated release
 labels do not select another assertion. Inspection uses the exact admitted row object, and page replacement removes
 it even when an equal response or the same row object returns. Spoiler hiding also hides its inspection.
@@ -304,9 +307,10 @@ The wrapping, theme-token layout and existing controls apply at phone390/desktop
 routes. `pages-library-games--series` opens the three linked works on the North Quay series page.
 `pages-library-games--game-release` opens an exact release with download destinations. The separate
 `pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
-`pages-library-visual-novel-detail--main` mounts the ordinary visual novel route for The Ferryman’s Letters.
-Identify a visual novel beside its Releases and Characters links below the title. Destinations come from
-the work's admitted view list. Without either destination, retain the form with publication facts.
+`pages-library-visual-novel-detail--main` mounts the ordinary game route for The Ferryman’s Letters.
+Its genre tags show Visual novel and Narrative adventure. When the work has a Characters destination,
+show the work type and the available Characters and Releases links under the title. Otherwise show the
+type with publication facts and keep any Releases link in Details.
 Browser Back restores the corresponding link unless the reader has moved on. The work shares the North Quay
 setting, has an author and download, and makes no claim about a work platform. Contents retains admitted
 downloads even without any authored parts. Omit the empty first stream when it is complete and the work
@@ -342,7 +346,7 @@ The following stories share the `pages-library-visual-novel-detail` prefix and m
 
 See [Work characters](../../pages/work-readers.md#work-characters) for the other path.
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
-Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
+Harbour Lights, its people, six game releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.
 The [Storybook image table](../../../../.storybook/images.ts) identifies the original CC0 cover variants on R2.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
@@ -367,14 +371,14 @@ Buy control is visible. Both in-page jumps keep the current list pages mounted.
 | Editions | `rezics:editionOfGame` | The edition Subject |
 | Bundles | `rezics:bundleOfGame` | The bundle Subject |
 | Additional content | `wdt:P8646` | The add-on Subject |
-| Releases | `schema:exampleOfWork` | A software release and its distribution details |
+| Releases | `schema:exampleOfWork` | A game release and its distribution details |
 
 Read the first three lists through inverse links. Each **Included works** disclosure requests only the
 selected edition or bundle’s own forward `rezics:includedWork` page. Every included work needs its own
 statement, including the base game. A related expansion never implies inclusion. Work links, disclosure
 state and loading failures are independent of the play, purchase and download controls below.
 
-On a Global game or visual novel, **Create edition** and **Create bundle** open the standard Subject form.
+On a Global game, **Create edition** and **Create bundle** open the standard Subject form.
 The editor checks the proposed parent and the released relation before prefilling the editable draft.
 **Create add-on** opens the existing add-on form for this work. Existing Subjects use their own forward
 relation editor. Membership follows the reviewed catalogue selection.

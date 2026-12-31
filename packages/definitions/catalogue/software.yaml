@@ -19,6 +19,9 @@ classes:
     exact_mappings:
       - wd:Q166142
     slots:
+      - bangumiSubjectId
+      - alternateName
+      - datePublished
       - clientOf
       - galleryImage
       - galleryVideo
@@ -31,7 +34,7 @@ classes:
       - contributor
       - currentSoftwareRelease
     annotations:
-      facets: distributedOn clientOf developer maintainer author publisher contributor
+      facets: distributedOn clientOf developer maintainer author publisher contributor datePublished
       cover_ratio: 5:7
       schema_org_type: https://schema.org/SoftwareApplication
   SoftwareRelease:
@@ -77,7 +80,7 @@ slots:
       datatype: wikibase-item
   softwareVersion:
     slot_uri: schema:softwareVersion
-    description: The published version identifier for this exact application release.
+    description: The published version identifier for this exact game or application release.
     pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
     annotations:
       datatype: string

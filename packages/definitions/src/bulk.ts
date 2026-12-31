@@ -111,8 +111,46 @@ export const RightsSchema = Type.Object({
 export type Rights = Static<typeof RightsSchema>;
 const licenseIds = new Set(spdxLicenseIds);
 const base = { key, source: SourceSchema };
+/** An expectation about an already identified work. It never supplies the evidence for that expectation. */
+export const ReviewedGameBindingSchema = Type.Object(
+  {
+    subjectId: uuid,
+    bangumiId: Type.String({ maxLength: 16, pattern: '^[1-9][0-9]*$' }),
+    vndbId: Type.String({ maxLength: 32, pattern: '^v[1-9][0-9]*$' }),
+  },
+  { additionalProperties: false },
+);
+export type ReviewedGameBinding = Static<typeof ReviewedGameBindingSchema>;
+
+/** Pair only equivalent catalogues in the same namespace. A release, person, demo or URL cannot supply a key. */
+export function gameWorkPair(source: string) {
+  switch (source) {
+    case 'bangumi':
+      return { key: 'bangumiId', peer: 'vndbId', source: 'vndb' } as const;
+    case 'vndb':
+      return { key: 'vndbId', peer: 'bangumiId', source: 'bangumi' } as const;
+    case 'bangumi_cross_media':
+      return { key: 'bangumiId', peer: 'vndbId', source: 'vndb_cross_media' } as const;
+    case 'vndb_cross_media':
+      return { key: 'vndbId', peer: 'bangumiId', source: 'bangumi_cross_media' } as const;
+    default:
+      return undefined;
+  }
+}
+
+export function isReviewedGameBinding(value: unknown): value is ReviewedGameBinding {
+  return (
+    check(value, ReviewedGameBindingSchema).length === 0 &&
+    Number.isSafeInteger(Number((value as ReviewedGameBinding).bangumiId))
+  );
+}
 export const BatchCommandSchema = Type.Union([
-  Type.Object({ op: Type.Literal('create'), ...base, subject: subjectBody }),
+  Type.Object({
+    op: Type.Literal('create'),
+    ...base,
+    subject: subjectBody,
+    reviewedGame: Type.Optional(ReviewedGameBindingSchema),
+  }),
   Type.Object({
     op: Type.Literal('propose'),
     ...base,
@@ -336,6 +374,18 @@ export function checkBatchWrite(input: unknown, release?: Release): { pointer: s
       errors.push({ pointer: `${pointer}/rights`, code: 'unsupported' });
     }
     if (command.op === 'create') {
+      if (Object.hasOwn(command, 'reviewedGame')) {
+        const pair = typeof command.source.source === 'string' ? gameWorkPair(command.source.source) : undefined;
+        if (
+          !pair ||
+          group !== 'facts' ||
+          !record(command.subject) ||
+          command.subject.type !== 'schema:VideoGame' ||
+          !isReviewedGameBinding(command.reviewedGame) ||
+          command.source.external_id !== command.reviewedGame[pair.key]
+        )
+          errors.push({ pointer: `${pointer}/reviewedGame`, code: 'unsupported' });
+      }
       if (group === 'summary' || group === 'cover')
         errors.push({ pointer: `${pointer}/source/field_group`, code: 'unsupported' });
       return;

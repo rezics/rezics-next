@@ -7,7 +7,7 @@ import { initialHeaderSearchState, reduceHeaderSearchState } from '../src/search
 import { SearchTextMeaning } from '../src/search/search-text-meaning';
 import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../src/search/search-params';
 import { refineSearch } from '../src/search/query-refinement';
-import { bookCatalogueSearchRequest, discoveryRequest } from '../src/search/search-request';
+import { publicCatalogueSearchRequest, discoveryRequest } from '../src/search/search-request';
 import { scopedRefinementRequests } from '../src/search/refinement/scoped-refinement';
 
 test('the normal form sends the original words, while an explicit operator visit submits a tree to hits and facets', () => {
@@ -95,7 +95,7 @@ test('ordinary titles in the operator-enabled header keep native spelling recove
   const q = 'The Atlas of Quiet Harbuors';
   const visit = searchUrlIntake({ q, type: 'schema:Book', syntax: 'advanced' });
   if (visit.kind !== 'ready') throw new Error('Missing Book title');
-  expect(bookCatalogueSearchRequest(visit.request, ['en'])?.text).toBe(q);
+  expect(publicCatalogueSearchRequest(visit.request, ['en'])?.text).toBe(q);
   expect(discoveryRequest(visit.request, ['en']).text).toBe(q);
 });
 

@@ -78,7 +78,6 @@ async function beginProgress(
   await unit.waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Start', exact: true }).waitFor({ state: 'visible' });
   const modes = page.getByRole('group', { name: 'Mode', exact: true }).getByRole('radio');
-  await modes.first().waitFor({ state: 'visible' });
   const modeLabels: Record<string, string> = {
     scalar_amount: 'Amount',
     cursor_position: 'Cursor position',
@@ -87,7 +86,7 @@ async function beginProgress(
   const allowedModes = await modes.evaluateAll((items) =>
     items.map((item) => item.closest('label')?.textContent?.trim() ?? null),
   );
-  expect(allowedModes).toEqual(expectedModes.map((mode) => modeLabels[mode]));
+  expect(allowedModes).toEqual(expectedUnits.includes('second') ? [] : expectedModes.map((mode) => modeLabels[mode]));
   const modeIndex = expectedModes.indexOf(selectedMode);
   expect(modeIndex).toBeGreaterThanOrEqual(0);
   if (modeIndex > 0) await modes.nth(modeIndex).click();
@@ -342,12 +341,12 @@ describe('native holdings and progress history', () => {
   test('selected work Progress replays a committed Start and stays owner scoped', async () => {
     const { stack, alicePage, bobPage } = fixture;
     const releasedPairs = [
-      ['wd:Q689445', 'percent'],
-      ['schema:TVSeries', 'episode'],
-      ['schema:Book', 'page'],
+      ['schema:VideoGame', 'percent', ['minute', 'percent']],
+      ['schema:TVSeries', 'episode', ['episode']],
+      ['schema:Book', 'page', ['page', 'second', 'percent']],
     ] as const;
 
-    for (const [type, unit] of releasedPairs) {
+    for (const [type, unit, units] of releasedPairs) {
       const label = `Selected Progress work ${crypto.randomUUID()}`;
       const { subject } = await nativeJson<{ subject: { id: string } }>(
         await postJson(fixture, '/v1/subjects', { type, labels: { en: label } }, 'editor'),
@@ -360,9 +359,12 @@ describe('native holdings and progress history', () => {
       const startForm = alicePage.locator('form').filter({ has: start });
       expect(await startForm.locator('input[name="subjectId"]').inputValue()).toBe(subject.id);
       const mode = startForm.getByRole('group', { name: 'Mode', exact: true }).getByRole('radio');
-      expect(await mode.count()).toBe(1);
-      expect(await mode.first().isChecked()).toBe(true);
-      expect(await selectValues(startForm.getByLabel('Unit', { exact: true }))).toEqual([unit]);
+      if (type === 'schema:Book') expect(await mode.count()).toBe(0);
+      else {
+        expect(await mode.count()).toBe(1);
+        expect(await mode.first().isChecked()).toBe(true);
+      }
+      expect(await selectValues(startForm.getByLabel('Unit', { exact: true }))).toEqual(units);
       await chooseSelect(startForm.getByLabel('Unit', { exact: true }), unit);
 
       const indexPath = `/v1/progressSessions?subjectId=${encodeURIComponent(subject.id)}&limit=100`;
@@ -522,7 +524,7 @@ describe('native holdings and progress history', () => {
 
   test('Subject Progress retries an unavailable Start and records the same first amount', async () => {
     const { stack, alicePage } = fixture;
-    const type = 'wd:Q689445';
+    const type = 'schema:VideoGame';
     const label = `Subject Progress replay ${crypto.randomUUID()}`;
     const { subject } = await nativeJson<{ subject: { id: string } }>(
       await postJson(fixture, '/v1/subjects', { type, labels: { en: label } }, 'editor'),
@@ -579,7 +581,7 @@ describe('native holdings and progress history', () => {
       id: sessionId,
       subjectId: subject.id,
       mode: 'scalar_amount',
-      unit: 'percent',
+      unit: 'minute',
       amount: '12',
       revision: 2,
     });
@@ -622,7 +624,7 @@ describe('native holdings and progress history', () => {
     );
     let navigation: Awaited<ReturnType<typeof alicePage.goto>>;
     const bookModes = ['scalar_amount'];
-    const bookUnits = ['page'];
+    const bookUnits = ['page', 'second', 'percent'];
     const bookSessionId = await beginProgress(book, bookModes, bookUnits, 'scalar_amount', 'page', '300');
     await alicePage.getByRole('spinbutton', { name: 'Amount', exact: true }).fill('125');
     await alicePage.getByRole('button', { name: 'Record', exact: true }).click();
@@ -637,7 +639,7 @@ describe('native holdings and progress history', () => {
     });
     await alicePage.getByText(/125\s*\/\s*300\s+Page/).waitFor({ state: 'visible' });
 
-    // The activated bundled profiles expose Book scalar/page and Recipe scalar/minute, but no cursor_position mode.
+    // Both profiles admit scalar amounts, with no cursor_position mode.
     // Keep the current UI choices exact and verify the producer refuses this absent pair without persisting a row.
     const unsupportedCursor = await postJson(fixture, '/v1/progressSessions', {
       subjectId: book.id,

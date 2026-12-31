@@ -143,7 +143,7 @@ licence and language. Media contents remain unsupported on those writes.
 
 ### Check the identifier and media terms
 
-For books, editions, recipes, television series, albums, games and visual novels,
+For books, editions, recipes, television series, albums, games and applications,
 compare the admitted property on the exact Type with its vocabulary source.
 Identifier labels follow their Wikidata properties, including
 [Open Library](https://www.wikidata.org/wiki/Property:P648),
@@ -152,6 +152,17 @@ Identifier labels follow their Wikidata properties, including
 [VNDB](https://www.wikidata.org/wiki/Property:P3180). The summary and cover
 terms follow [schema:abstract](https://schema.org/abstract) and
 [schema:image](https://schema.org/image).
+
+A [game](software.md#game-and-application-identity) may have both a Bangumi subject ID
+(`wdt:P5732`) and a VNDB work ID (`wdt:P3180`, prefix `v`). A VNDB release ID (prefix `r`)
+belongs on its game release. Resolve each source binding independently before attaching it.
+A title match alone cannot establish identity.
+
+Read the [Bangumi platform code](../sources/bangumi.yaml) with subject type 4. Code 4001
+describes a game, 4002 an application and 4003 a game add-on. Each can retain its own
+Bangumi ID. Code 4004 needs an identified game and evidence of a trial release. Code
+4005 describes a tabletop game outside these profiles. Leave absent or unknown platform
+codes for review.
 
 ### Preserve revision evidence
 

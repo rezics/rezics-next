@@ -24,7 +24,7 @@ test('at 390 px, wrapped thread and search metadata never leave a separator at l
         hits: [
           {
             id: 'subject-1',
-            type: 'novel',
+            type: 'schema:VideoGame',
             labels: { en: 'A long title for a visual novel' },
             facts: {
               authors: [
@@ -35,7 +35,7 @@ test('at 390 px, wrapped thread and search metadata never leave a separator at l
           },
         ],
         locale: 'en',
-        hitTypes: { novel: { en: 'Visual novel' } },
+        hitTypes: { 'schema:VideoGame': { en: 'Game' } },
         yearProperties: [],
       }),
     );

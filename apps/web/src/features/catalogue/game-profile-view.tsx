@@ -1,3 +1,5 @@
+import { readWithin } from '../../kernel/read-deadline';
+import { searchReadTimeout } from '../../search/search-read-timeout';
 import { IdentifierDetail } from '../../resource-identifier';
 import { ArrowLeft } from 'lucide-react';
 import { AnchoredDisclosure } from '../anchored-disclosure';
@@ -30,7 +32,7 @@ import type { CreateAuthority } from './identity-intake';
 import { useDraftTargetReading } from './draft-target-reading';
 import { StatementReadingProvider } from './statement-reading';
 import { GameCreateReview } from './game-create-review';
-import { gameAdmitCreatedReader } from './game-create-review-model';
+import { gameAdmitCreatedReader, type GameCreateRow } from './game-create-review-model';
 import { PublicationEditorEntry } from './publication-editor-entry';
 import { AuthoredFieldEntry } from './authored-field-entry';
 import { SubjectFacts } from './subject-facts-view';
@@ -38,10 +40,22 @@ import type { FactsTransport } from './subject-facts';
 import { RelationEditor } from './relation-editor';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { EditorFailure } from './statement-editor-view';
-import type { StatementInput } from './statement-editor';
+import { creationStatement } from './statement-editor';
+import type { GameGenre } from '../../subject/game-genre';
+import { gameCreatePath, type GameCreation } from './game-create-path';
+import { GameGenreChoice, visualNovelRow } from './game-genre-choice';
 import { gameCreationAddress } from './game-creation-address';
 import { GameClassifications, GameInitialFacts, gameGroupLabel } from './game-profile-fields';
-import { gameDefinitions, gameDraft, gameGroups, type GameCommand, type GameItem, type GameRead } from './game-profile';
+import {
+  gameDefinitions,
+  gameDraft,
+  gameFields,
+  gameTarget,
+  gameGroups,
+  type GameCommand,
+  type GameItem,
+  type GameRead,
+} from './game-profile';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { GameDraftDeparture } from './game-classification-departure';
 
@@ -51,6 +65,7 @@ const gameReturnClass =
   'inline-flex min-w-0 max-w-full items-center whitespace-normal break-words [overflow-wrap:anywhere] underline';
 export type GameProfileTransport = {
   load: () => Promise<GameRead>;
+  genre: (signal: AbortSignal) => Promise<GameGenre | null>;
   create: (command: GameCommand) => Promise<CreateResult>;
   eligibility?: () => Promise<CreateAuthority>;
   read: (id: string) => Promise<CreatedReader>;
@@ -62,7 +77,12 @@ export type GameProfileTransport = {
 };
 const GameProfileEditor = catalogueEditor(GameProfileLive);
 export function GameProfile(props: Parameters<typeof GameProfileLive>[0]) {
-  return <GameProfileEditor {...props} address={JSON.stringify([props.address, props.visit, props.reader])} />;
+  return (
+    <GameProfileEditor
+      {...props}
+      address={JSON.stringify([props.address, props.visit, props.reader, props.creation])}
+    />
+  );
 }
 type ReadyGame = Extract<GameRead, { ok: true }> & {
   public: NonNullable<Extract<GameRead, { ok: true }>['public']>;
@@ -70,6 +90,7 @@ type ReadyGame = Extract<GameRead, { ok: true }> & {
 
 function GameProfileLive({
   id,
+  creation = 'game',
   locale,
   session,
   transport,
@@ -80,6 +101,7 @@ function GameProfileLive({
   reader,
 }: {
   id?: string;
+  creation?: GameCreation | undefined;
   visit?: GameCurrentVisit | undefined;
   address?: string | undefined;
   reader?: string | null | undefined;
@@ -118,10 +140,20 @@ function GameProfileLive({
     queryFn: transport.load,
     retry: false,
   });
+  const readGenre = !id && session === 'signed-in';
+  const lookup = useQuery({
+    queryKey: ['game-creation-genre', locale, lifetime.generation],
+    queryFn: ({ signal }) => readWithin(transport.genre, signal, searchReadTimeout),
+    networkMode: 'always',
+    enabled: readGenre,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
   useLoadingFeedback(!!id && query.isFetching && !query.isPending);
   const [readingRevision, setReadingRevision] = useState(0);
   const readingRevisionRef = useRef(0);
-  const [drafts, setDrafts] = useState<Record<string, { key: string; statement: StatementInput }[]>>({});
+  const [drafts, setDrafts] = useState<Record<string, GameCreateRow[]>>({});
   const [observed, setObserved] = useState(query.data);
   const [lastReading, setLastReading] = useState<Extract<GameRead, { ok: true }> | undefined>(
     query.data?.ok && (!id || query.data.public) ? query.data : undefined,
@@ -347,11 +379,12 @@ function GameProfileLive({
         )}
       </CatalogueCurrentReading>
     );
-  if (!read || !read.ok || creationPending)
+  const awaitingGenre = creation === 'visual-novel' && readGenre && lookup.isPending && !!read?.ok;
+  if (!read || !read.ok || creationPending || awaitingGenre)
     return (
       <article className="mx-auto min-w-0 w-full max-w-4xl space-y-5 [overflow-wrap:anywhere]">
         <ViewHeading label={m.game_profile_title({}, o)} headingClassName="font-sans" />
-        {query.isPending || query.isFetching || creationPending ? (
+        {query.isPending || query.isFetching || creationPending || awaitingGenre ? (
           <p role="status">{m.catalogue_create_loading({}, o)}</p>
         ) : (
           <>
@@ -360,7 +393,7 @@ function GameProfileLive({
             </div>
           </>
         )}
-        {!query.isPending && (
+        {!query.isPending && !awaitingGenre && (
           <Button className={gameActionClass} disabled={query.isFetching || creationPending} onClick={retryCreation}>
             {m.correction_reload({}, o)}
           </Button>
@@ -387,10 +420,21 @@ function GameProfileLive({
   function admitReader(id: string, reader: CreatedReader): CreatedReader {
     return gameAdmitCreatedReader(reader, id, release);
   }
-  if (!id)
+  if (!id) {
+    const entry = `/${locale}${gameCreatePath(creation)}`;
+    const supportsGenre =
+      gameFields(release, 'schema:VideoGame').includes('schema:genre') &&
+      gameTarget(release, 'schema:genre', 'skos:Concept');
+    const genre = supportsGenre ? lookup.data : null;
+    const related = genre ? { [genre.id]: { type: 'skos:Concept', labels: genre.labels } } : {};
+    // Seed once, after both reads. Removal, replacement and a later retry always keep the contributor's draft.
+    if (creation === 'visual-novel' && readGenre && !Object.hasOwn(drafts, 'schema:VideoGame')) {
+      setDrafts({ ...drafts, 'schema:VideoGame': genre ? [visualNovelRow(genre, release, 'visual-novel')] : [] });
+    }
     return (
       <div ref={creationResult} className="space-y-6">
         <CreateSubjectForm
+          initialType={creation === 'release' ? 'wd:Q20631656' : 'schema:VideoGame'}
           locale={locale}
           session={session}
           onNavigate={onNavigate}
@@ -399,7 +443,32 @@ function GameProfileLive({
             scope: 'game',
             reviewRevision: read.digest,
             intro: m.game_profile_grain({}, o),
-            href: `/${locale}/catalogue/game`,
+            href: entry,
+            beforeTerms: {
+              dirty: false,
+              render: (_, invalidate, type, canEdit) =>
+                type === 'schema:VideoGame' &&
+                readGenre &&
+                (supportsGenre || creation === 'visual-novel') && (
+                  <GameGenreChoice
+                    locale={locale}
+                    release={release}
+                    genre={genre}
+                    pending={lookup.isFetching || (!supportsGenre && query.isFetching)}
+                    retry={() => {
+                      if (!supportsGenre) void query.refetch({ cancelRefetch: false });
+                      void lookup.refetch({ cancelRefetch: false });
+                    }}
+                    rows={drafts[type] ?? []}
+                    canEdit={canEdit}
+                    add={(row) => {
+                      setDrafts((previous) => ({ ...previous, [type]: [...(previous[type] ?? []), row] }));
+                      invalidate();
+                    }}
+                    jump={jump}
+                  />
+                ),
+            },
             control: (pointer, type) => gameCreationAddress(pointer, drafts[type] ?? [], read.release, locale),
             labelLanguage: (type) => pickText(read.release.types[type]?.labels ?? {}, locale).lang ?? undefined,
             descriptionLanguage: (type) =>
@@ -408,13 +477,14 @@ function GameProfileLive({
               gameDraft(
                 read.release,
                 initial,
-                (drafts[initial.type] ?? []).map((row) => row.statement),
+                (drafts[initial.type] ?? []).map((row) => creationStatement(row.statement)),
               ),
             review: ({ item, stale, editTerm }) => (
               <StatementReadingProvider port={targets.reading}>
                 <GameCreateReview
                   item={item as GameItem}
                   rows={drafts[item.type] ?? []}
+                  related={related}
                   read={read}
                   locale={locale}
                   stale={stale}
@@ -426,12 +496,14 @@ function GameProfileLive({
             fields: (type, disabled, editAllowed, invalidate) => (
               <GameInitialFacts
                 onPick={targets.pick}
+                guideReturn={entry}
                 key={type}
                 type={type}
                 release={read.release}
                 locale={locale}
                 search={search}
                 statements={drafts[type] ?? []}
+                related={related}
                 disabled={disabled}
                 editAllowed={editAllowed}
                 enableReuse
@@ -462,6 +534,7 @@ function GameProfileLive({
         />
       </div>
     );
+  }
   return null;
 }
 function GameCorrection({

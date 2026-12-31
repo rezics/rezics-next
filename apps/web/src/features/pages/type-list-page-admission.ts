@@ -2,12 +2,15 @@ import { readAssetFacets, readAssetMatch } from './asset-list-admission';
 import type { SubjectSummary } from '../../media/summary';
 import {
   isAssetList,
+  parsePublicPageFilter,
+  typeListFilter,
   typeListGeoMatch,
   typeListSearchOptions,
   type TypeListGeoMatch,
   type AssetFacets,
   type AssetMatch,
 } from '@rezics/composition';
+import { readGameGenreFilter } from '@rezics/filter';
 import { isRecord } from './reading-values';
 import { listSummaryForId, nativeId, nativeLabels, nativeType, positiveInteger } from './list-summary-admission';
 import { catalogueRowContext, type CatalogueRowContext } from './catalogue-list-context/model';
@@ -66,6 +69,12 @@ function plannedSearch(read: unknown, configuration: Record<string, unknown>) {
   )
     return;
   try {
+    // A Game row alone cannot prove which genre list produced it. Require the same exact
+    // selector the server planned, including on subsequent windows of a release list.
+    if (configuration.filter !== undefined || (isRecord(read.body.filter) && 'and' in read.body.filter)) {
+      const genre = readGameGenreFilter(typeListFilter(types, configuration.filter));
+      if (readGameGenreFilter(parsePublicPageFilter(read.body.filter)) !== genre) return;
+    }
     const requested = typeListSearchOptions(read.body.sort, read.body.geo);
     const configured = typeListSearchOptions(sort, configuration.geo);
     if (JSON.stringify(requested) !== JSON.stringify(configured)) return;

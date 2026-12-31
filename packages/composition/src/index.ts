@@ -159,7 +159,7 @@ export {
   type ListTabsProps,
   type BookTypeList,
 } from './list-selection.ts';
-export { typeListFilter, parsePublicPageFilter, validateDocumentFilters } from './filter.ts';
+export { typeListFilter, parsePublicPageFilter, documentFilterValidator, validateDocumentFilters } from './filter.ts';
 export { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from './geo-type-list.ts';
 
 export {

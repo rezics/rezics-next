@@ -8,6 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';
 import type { Reader } from '../../subject/reader';
+import { gameTypes } from '../catalogue/contract/media-types';
 import { dividedSheet } from '../catalogue/divided-sheet';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { assetGalleryPreview } from '../catalogue/subject-gallery/reading';
@@ -96,7 +97,7 @@ export function AssetDiscovery({
           ? inverse.element
           : type === 'wd:Q95074'
             ? inverse.character
-            : ['schema:VideoGame', 'wd:Q689445', 'wd:Q209163', 'wd:Q20631656'].includes(type)
+            : gameTypes.some((id) => id === type)
               ? inverse.game
               : [];
   const links = properties.flatMap((property) => {

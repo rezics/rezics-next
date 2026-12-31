@@ -67,7 +67,7 @@ async function lifecycleAndPages(): Promise<void> {
   fixture = api;
   const title = 'The Work With the Same Name';
   const source = await api.createSubject('schema:Book', title);
-  const game = await api.createSubject('wd:Q689445', title);
+  const game = await api.createSubject('schema:VideoGame', title);
   const sameNameBook = await api.createSubject('schema:Book', title);
   expect(new Set([source.id, game.id, sameNameBook.id]).size).toBe(3);
 
@@ -181,7 +181,7 @@ async function sharedSearchFilter(): Promise<void> {
   await search.setup.openFeatures(['search', 'search_advanced']);
 
   const title = `ComparativeFilter${crypto.randomUUID().replaceAll('-', '')}`;
-  const game = await search.createSubject('wd:Q689445', `${title} comparable game`);
+  const game = await search.createSubject('schema:VideoGame', `${title} comparable game`);
   const comparisonBook = await search.createSubject('schema:Book', `${title} comparison`);
   const keywordBook = await search.createSubject('schema:Book', `${title} keyword`);
   const genreBook = await search.createSubject('schema:Book', `${title} excluded genre`);

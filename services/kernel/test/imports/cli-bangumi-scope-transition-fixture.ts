@@ -30,7 +30,7 @@ const marker = 'PRIVATE_BANGUMI_SCOPE_TRANSITION_SENTINEL';
 const records = [
   { id: Number(target), type: 1, name: 'The Cartographer’s Book' },
   { id: 71002, type: 2, name: 'The Observatory Animation' },
-  { id: 71004, type: 4, name: 'The Atlas Game' },
+  { id: 71004, type: 4, platform: 4001, name: 'The Atlas Game' },
   { id: 71003, type: 3, name: 'The Observatory Soundtrack' },
   { id: 71006, type: 6, name: 'The Cartographer Live Action' },
 ];

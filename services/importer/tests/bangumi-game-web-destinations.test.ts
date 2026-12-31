@@ -10,7 +10,7 @@ const gameUuid = 'd0000000-0000-4000-8000-000000000001';
 const recordUrl = `https://bgm.tv/subject/${gameId}`;
 
 function game(infobox: string) {
-  return { id: Number(gameId), type: 4, name: 'Source-shaped Game', infobox };
+  return { id: Number(gameId), type: 4, platform: 4001, name: 'Source-shaped Game', infobox };
 }
 
 function convert(infobox: string) {

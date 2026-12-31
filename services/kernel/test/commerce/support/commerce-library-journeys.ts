@@ -853,9 +853,9 @@ const profiles: Runner = async (ctx) => {
         (change) =>
           change.afterState === 'in_progress' &&
           change.afterProfilePin.provenance === 'profile' &&
-          change.afterProfilePin.profileId === 'visual-novel.reading',
+          change.afterProfilePin.profileId === 'game.playing',
       ),
-    'entry pinned to the Visual Novel profile',
+    'entry pinned to the game profile',
   );
   await rec.expect('other reader has no entry history', 'GET', path, [404], { bearer: ctx.other.bearer });
   const listed = await rec.expect('active presentation', 'GET', '/v1/presentation/active', [200, 404]);

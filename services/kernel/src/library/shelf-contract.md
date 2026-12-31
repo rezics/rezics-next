@@ -12,7 +12,7 @@ Read one account’s private status counts, sorted entries, active sessions and 
 
 `GET /v1/libraryEntries` gains a shelf mode that is on exactly when `orderBy` is present. Without `orderBy` the route,
 its payload and order (`updated_at DESC, subject_id ASC`) stay unchanged. Its cursors also migrate to the shared opaque
-helper; old readable HMAC tokens are refused. `direction` and `type` without
+helper; old readable HMAC tokens are refused. `direction`, `type` and `genre` without
 `orderBy` are `400 invalid_request`.
 
 | Parameter | Values |
@@ -21,10 +21,18 @@ helper; old readable HMAC tokens are refused. `direction` and `type` without
 | `direction` | `desc` (default), `asc` |
 | `state` | exact validated profile state ID, optional |
 | `type` | exact full primary-type CURIE, optional |
+| `genre` | exact native Concept UUID, only with `type=schema:VideoGame`, `view=FULL`, `orderBy=lastActivity` and no `page` |
 | `view` | `BASIC` (default), `FULL` |
 | `limit` | 1 to 100, default 20. |
 | `cursor` | opaque, at most 4096 characters |
 | `page` | 1-based private date page, mutually exclusive with `cursor` |
+
+For a genre, seek one raw window of the viewer's tracked games. An owner without a game Type key has
+an empty first window. In the existing FULL fact batch, address each game's exact `schema:genre` slot
+by target instead of sampling the first three relations. Keep only currently disclosed links to that
+visible Concept. This uses the normal slot, provenance and identity checks, with no per-game reads or
+additional slots beyond the card budget. A missing, hidden or reclassified match leaves a gap. Return
+the raw window's `next` even on an empty page. Do not scan ahead or use unfiltered totals.
 
 For an explicit `page`, the private reader returns `navigation` with the requested `page`, total tracked
 `pages`, last directly selectable page `through`, and `sparse` if FULL omitted works. Counts describe tracked
@@ -160,7 +168,7 @@ to `encodeListCursor`/`decodeListCursor`: existing `KeyRing`, `{route, viewer, q
 and previous keys and supplies no local cryptography or wall-clock default. Abstract types do not import its runtime.
 
 `shelfCursorBinding(accountId, query)` returns route `GET /v1/libraryEntries`, viewer account id and the effective
-`{state, typeId, orderBy, direction, limit}`. `normalizeShelfQuery` gives missing state/typeId `null`, direction `desc`,
+`{state, typeId, orderBy, direction, limit}` plus the exact `genre` when supplied. `normalizeShelfQuery` gives missing state/typeId `null`, direction `desc`,
 limit `20`; orderBy is required for shelf mode. Normalize once and use the SAME resolved predicate for SQL and binding.
 Resolve the public full type exactly in the owner's dictionary before decode. Never put raw type text in AAD or after.
 `shelfTypeCursorBinding(accountId, limit)` uses route `GET /v1/libraryShelfTypes` and query `{limit}`. The caller supplies
@@ -168,7 +176,7 @@ the validated effective limit, including its default. Neither binding contains c
 
 The old-mode entry list uses the same route/viewer but query `{state: state ?? null, orderBy: 'updatedAt',
 direction: 'desc', limit}`. This distinct order prevents an old-list token from becoming a shelf position. Do not accept
-old HMAC tokens on either mode. Changing owner, state, resolved type, order, direction or page size, using another list's
+old HMAC tokens on either mode. Changing owner, state, resolved type, genre, order, direction or page size, using another list's
 token, tampering or expiry gives `400 invalid_cursor`; a partition-epoch mismatch gives `409 stale_cursor`.
 Shelf after-keys are exact stored timestamp text (microseconds kept, `''` for null finished date), canonical priority
 rank (`1`–`100`, `''` for Unranked), or score key, followed by subject UUID;

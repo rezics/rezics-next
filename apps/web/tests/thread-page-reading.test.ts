@@ -107,7 +107,7 @@ test('the Web receiver maps the mounted page while preserving a selected reply a
       state: 'available',
       subject: {
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        kind: 'visualNovel',
+        kind: 'schema:VideoGame',
         label: { value: 'Reviewed work', language: 'en' },
       },
     },

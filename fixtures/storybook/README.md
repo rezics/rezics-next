@@ -83,8 +83,23 @@ Keep discovery out of the render path. Load large media on interaction and avoid
 
 - [Audio samples](../../apps/web/src/stories/support/audio-samples.ts) describe two CC0 field recordings.
   The [listening story](../../apps/web/src/music/open-music.stories.tsx) requests MP3 ranges on demand.
-  [Video playback](../../apps/web/src/stories/support/video-stream.ts) uses Apple's Bip Bop test stream
+  The [quality demo](../../apps/web/src/stories/support/video-stream.ts) uses Apple's Bip Bop test stream
   with a [local playlist](../../apps/web/.storybook/media/video/play/storybook/master.m3u8).
 - [Local assets](../../apps/web/src/stories/catalogue/files-and-evidence/local-assets.stories.tsx)
   imports the credited Fox GLB on the model inspection path. A self-contained file exercises textures,
   joints and clips through the normal file picker without fetching remote dependencies.
+
+## Harbour Lights
+
+The [watch story](../../apps/web/.storybook/coverage/subjects.md#video-works-and-placements)
+plays a silent 66-second cut of eleven original Harbour Lights gallery illustrations.
+The [source](../../apps/web/src/stories/support/harbour-lights.ts) pairs each six-second
+still with narrative in English, Simplified Chinese and Traditional Chinese. Two shorter
+cuts reference the same fragments. Storybook serves the media playlists, fragments and
+subtitles. The [image table](../../apps/web/.storybook/images.ts) maps each poster and
+preview to the corresponding published gallery illustration.
+
+To rebuild the playlists and fragments, run `bash fixtures/storybook/harbour-lights.sh` at
+the repository root with FFmpeg 9, libx264, Bun and curl. This manual step reads the public
+gallery files in [frame order](images.ts). Keep the [WebVTT files](../../apps/web/.storybook/media/video/play/harbour-lights)
+and chapter times in sync with the cut.

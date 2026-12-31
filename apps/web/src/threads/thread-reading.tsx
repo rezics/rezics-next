@@ -61,6 +61,7 @@ import { boardArrivalTarget } from './subject-boards/board-arrival';
 import { ComparisonScope } from './subject-boards/compare';
 import { PreviewScope } from './subject-boards/preview-scope';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
+import { ReplyEntry } from './reply-entry';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { useReplyLock } from './reply-lock';
 import { AuthorErasureEntry, type OpenAuthorErasure } from './author-erasure-entry';
@@ -264,6 +265,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
 /** The real reading region; native commands, one composer and immutable revision views stay together. */
 export function ThreadReading({
   page: sourcePage,
+  comment,
   pageCurrent = true,
   pageCallbackRevision = '0:0',
   isPageCallbackCurrent = () => true,
@@ -286,6 +288,8 @@ export function ThreadReading({
   authorErasure,
 }: {
   page: ThreadReadingPage;
+  /** The opening is a peer comment. The work owns ordering and the idle composer. */
+  comment?: { reply: boolean; title: string };
   pageCurrent?: boolean;
   pageCallbackRevision?: string;
   isPageCallbackCurrent?: () => boolean;
@@ -320,7 +324,7 @@ export function ThreadReading({
     placeReturn,
     pollReturn,
     subjectReturn,
-  } = threadSearch(location.search);
+  } = threadSearch(comment ? {} : location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -632,7 +636,7 @@ export function ThreadReading({
       started: false,
     };
   }
-  const summary = realm?.summary?.trim();
+  const summary = !comment && realm?.summary?.trim();
   useEffect(() => {
     if (isPageCallbackCurrent()) onPostIdsChange?.(posts.posts.map((post) => post.id));
   }, [posts.posts, onPostIdsChange, pageCallbackRevision]);
@@ -646,7 +650,7 @@ export function ThreadReading({
   }
   useLayoutEffect(() => {
     if (!returnToReply.current || replyExpanded) return;
-    if (phone) {
+    if (phone && !comment) {
       if (!replyEntry.current) return;
       returnToReply.current = false;
       replyEntry.current.focus({ preventScroll: true });
@@ -907,9 +911,15 @@ export function ThreadReading({
         ? 'denied'
         : 'unavailable'
       : undefined;
+  const requestedReply = useRef(false);
+  useEffect(() => {
+    if (!comment?.reply || requestedReply.current || !canFocusReply || !isPageCallbackCurrent()) return;
+    requestedReply.current = true;
+    selectReplyParent(thread.firstPost.id);
+  }, [comment?.reply, canFocusReply, pageCallbackRevision, thread.firstPost.id]);
   const focusedReplyLocation = useRef<typeof location | undefined>(undefined);
   useEffect(() => {
-    if (location.hash.replace(/^#/, '') !== 'reply') {
+    if (comment || location.hash.replace(/^#/, '') !== 'reply') {
       focusedReplyLocation.current = undefined;
       return;
     }
@@ -929,6 +939,7 @@ export function ThreadReading({
 
   const guestReply = pageCurrent && session === 'signed-out' && !guestReplyBlocked;
   function replyDestination(post?: string) {
+    if (comment) return returnTo;
     const href = readingHref(post ? undefined : (continuation ?? undefined), post);
     return `${href.split('#', 1)[0]}#reply`;
   }
@@ -936,14 +947,10 @@ export function ThreadReading({
   const openingOnly = posts.posts.length === 1 && !hasReplyRows;
   const resume = replyState === 'paused' || replyTarget.parentId !== null;
   const write = (
-    <Button
-      type="button"
+    <ReplyEntry
       ref={replyEntry}
-      variant="outline"
-      data-slot="thread-reply-entry"
       aria-controls={guestReply ? undefined : 'reply'}
       aria-expanded={guestReply || replyExpanded ? undefined : false}
-      className="ui-control col-start-1 row-start-1 my-2 min-h-11 w-full justify-start rounded-full px-4 text-start font-normal text-muted-foreground shadow-none"
       onClick={
         guestReply
           ? undefined
@@ -957,7 +964,7 @@ export function ThreadReading({
         : !guestReply && resume
           ? m.conversation_resume_reply()
           : m.thread_reply_placeholder()}
-    </Button>
+    </ReplyEntry>
   );
   const replyTrigger = guestReply ? (
     <AccountActionDialog
@@ -1069,7 +1076,7 @@ export function ThreadReading({
           <SlowModePortProvider port={publicationSlowMode}>
             <ThreadReplyComposer
               interactivePilot={pageCurrent && thread.interactivePilot === true}
-              threadTitle={displayTitle}
+              threadTitle={comment?.title ?? displayTitle}
               key={`${thread.id}:${composer.current.viewerId}`}
               initialKey={composer.current.initialKey}
               quoteReplyRef={quoteReplyRef}
@@ -1150,7 +1157,9 @@ export function ThreadReading({
                   (post.authorId === currentPersonal.viewerId || post.publishedByDelegate === true)
                 )
                   setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
-                if (replyPanel.current?.closest('[data-reply-dock]')) {
+                // A completed embedded reply releases its target before the reader switches branches.
+                if (comment && writer && composer.current === writer) writer.initialKey = crypto.randomUUID();
+                if (comment || replyPanel.current?.closest('[data-reply-dock]')) {
                   returnToReply.current = true;
                   setReplyState('idle');
                 }
@@ -1181,12 +1190,17 @@ export function ThreadReading({
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
       <div
         className={
-          summary
-            ? 'mx-auto grid w-full min-w-0 max-w-[64.5rem] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]'
-            : 'mx-auto w-full max-w-3xl'
+          comment
+            ? 'w-full min-w-0'
+            : summary
+              ? 'mx-auto grid w-full min-w-0 max-w-[64.5rem] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]'
+              : 'mx-auto w-full max-w-3xl'
         }
       >
-        <div data-slot="thread-reading-column" className="group/reading mx-auto w-full min-w-0 max-w-3xl space-y-3">
+        <div
+          data-slot="thread-reading-column"
+          className={cn('group/reading mx-auto w-full min-w-0', !comment && 'max-w-3xl space-y-3')}
+        >
           {renderHeader(displayTitle, page)}
           {/* Retain confirmation and uncertain intent through menu closures and personal read gaps. */}
           {composer.current?.viewerId ? (
@@ -1218,13 +1232,18 @@ export function ThreadReading({
             {answerCommand.confirmation}
           </p>
           {answerFeedbackAtReply ? null : answerCommand.feedback}
-          <section aria-labelledby={threadPostsHeadingId} className="min-w-0">
+          <section
+            aria-labelledby={comment ? undefined : threadPostsHeadingId}
+            aria-label={comment?.title}
+            className="min-w-0"
+          >
             <ConversationBranches
               menuTools
+              embedded={!!comment}
               commentHeader={commentHeader}
               replyComposer={{
-                docked: phone && !!(replyTrigger || (replyExpanded && currentPersonal && pageCurrent)),
-                activity: liveThread && (
+                docked: phone && !!((!comment && replyTrigger) || (replyExpanded && currentPersonal && pageCurrent)),
+                activity: !comment && liveThread && (
                   <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 empty:hidden">
                     <ThreadViewers threadId={liveThread} />
                     {!showBesideEditor && liveDiscussion}
@@ -1232,7 +1251,7 @@ export function ThreadReading({
                 ),
                 parentId: replyTarget.parentId,
                 expanded: replyExpanded && Boolean(currentPersonal),
-                trigger: replyTrigger,
+                trigger: comment && !resume ? null : replyTrigger,
                 editor: replyEditor,
                 receipt: replyReceipt,
               }}
@@ -1283,7 +1302,7 @@ export function ThreadReading({
                   : undefined
               }
               thread={{ id: thread.id, title: displayTitle }}
-              openingPostId={thread.firstPost.id}
+              openingPostId={comment ? undefined : thread.firstPost.id}
               acceptedPostId={acceptedPostId}
               afterOpening={
                 answer ? (
@@ -1340,7 +1359,7 @@ export function ThreadReading({
                 const source = stream.sources[row.index];
                 const part = source?.page ?? page;
                 const localIndex = source?.index ?? row.index;
-                const firstPost = post.id === thread.firstPost.id;
+                const firstPost = !comment && post.id === thread.firstPost.id;
                 const reply =
                   !firstPost && post.availability === 'available' && post.revisionId
                     ? { postId: post.id, revisionId: post.revisionId }
@@ -1372,7 +1391,9 @@ export function ThreadReading({
                 return (
                   <Post
                     openingActions={
-                      branches.byId.get(thread.firstPost.id) === row ? openingActions(firstAnchor) : undefined
+                      !comment && branches.byId.get(thread.firstPost.id) === row
+                        ? openingActions(firstAnchor)
+                        : undefined
                     }
                     readerTools={firstPost && pageCurrent ? renderReaderTools?.(displayTitle, page) : undefined}
                     anchorId={row.anchorId}
@@ -1506,7 +1527,7 @@ export function ThreadReading({
                 {m.thread_posts_empty()}
               </p>
             ) : null}
-            {pageCurrent && openingOnly && !posts.next ? (
+            {!comment && pageCurrent && openingOnly && !posts.next ? (
               <p role="status" className="py-4 text-sm text-muted-foreground">
                 {noPublicReplies ? m.rwreplies_zero() : m.rw_discussion_no_replies()}
               </p>

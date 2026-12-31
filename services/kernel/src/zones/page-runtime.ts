@@ -16,7 +16,6 @@ import {
   type BookEditorialEntry,
   type CompositionDocument,
   type CompositionNode,
-  type GeoTypeListRead,
   type PageRead as CompositionPageRead,
   type PageReadPlan,
 } from '@rezics/composition';
@@ -54,6 +53,7 @@ import { requireZoneResourceRuntime } from './resource-application.ts';
 import { zoneIfMatch } from './resource-commands.ts';
 import {
   createZoneMembership,
+  observeZoneMembers,
   zoneCursorFailure,
   zoneDigest,
   zoneUnavailable,
@@ -61,10 +61,11 @@ import {
   type ZoneMembership,
   type ZonePending,
   type ZoneSourceDependencies,
+  type ZoneStream,
 } from './membership.ts';
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneReplayPosition } from './union.ts';
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
-import { readZoneGeoList, zoneGeoTypeList, zoneNativeListCount } from './geo-list.ts';
+import { readZoneNativeList, zoneGameTypeList, zoneGeoTypeList, zoneNativeListCount } from './native-list.ts';
 import {
   readBookClassifications,
   validateBookSelections,
@@ -191,16 +192,15 @@ async function zoneTypeListMembership(
     ...(descriptor.filter ? { filter: parseFilter(JSON.parse(descriptor.filter) as FilterDocument) } : {}),
   });
   if (!union) return sourceMembership;
-  const streams = sourceMembership.streams.map((stream) => ({
-    ...stream,
-    async member(id: string, pending?: ZonePending) {
-      const own = await stream.member(id, pending?.conjunct === 'zone' ? undefined : pending);
+  function intersection(member: ZoneStream['member'], contains: ZoneMembership['contains']): ZoneStream['member'] {
+    return async (id, pending) => {
+      const own = await member(id, pending?.conjunct === 'zone' ? undefined : pending);
       if (own.value !== true)
         return {
           ...own,
           ...(own.pending ? { pending: { ...own.pending, source: 0, conjunct: 'source' as const } } : {}),
         };
-      const match = await union.contains(
+      const match = await contains(
         id,
         pending?.conjunct === 'zone' ? { ...pending, source: pending.zoneSource ?? -1 } : undefined,
       );
@@ -212,6 +212,14 @@ async function zoneTypeListMembership(
             }
           : {}),
       };
+    };
+  }
+  const streams = sourceMembership.streams.map<ZoneStream>((stream) => ({
+    ...stream,
+    member: intersection(stream.member, union.contains),
+    async observe(ids, closing) {
+      const own = stream.observe ? await stream.observe(ids, closing) : stream.member;
+      return intersection(own, await observeZoneMembers(union, ids, closing));
     },
   }));
   return {
@@ -226,7 +234,7 @@ async function zoneTypeListMembership(
   };
 }
 
-async function composeZoneGeoPage(input: {
+async function composeZoneNativeListPage(input: {
   dependencies: ZoneSourceDependencies & { tokens: KeyRing };
   request: Parameters<typeof composeZonePage>[1];
   selected: SelectedZonePage;
@@ -234,18 +242,26 @@ async function composeZoneGeoPage(input: {
   route: string;
   document: CompositionDocument;
   plan: PageReadPlan;
-  list: [key: string, descriptor: GeoTypeListRead];
+  list: [key: string, descriptor: Extract<CompositionPageRead, { kind: 'search' }>];
+  game?: { filter: FilterDocument; release: NonNullable<Awaited<ReturnType<typeof readRelease>>> };
   languages: readonly string[] | undefined;
   expectedRevision: string | undefined;
-  admitGeo(): Promise<void>;
+  admitGeo?(): Promise<void>;
 }) {
   const { dependencies, request, selected, profile, route, document, plan, list, languages } = input;
   const [listKey, descriptor] = list;
   const { actor, deadline, id } = request;
   const { geoClusters } = request.body;
-  const consumer = zoneDigest({ id, profile, route: selected.route, sources: selected.sources, descriptor });
+  const consumer = zoneDigest({
+    id,
+    profile,
+    route: selected.route,
+    sources: selected.sources,
+    descriptor,
+    ...(input.game ? { key: listKey, selection: request.body.selection ?? null } : {}),
+  });
   const cursor = new URL(request.request.url).searchParams.get('cursor');
-  const release = await readRelease(dependencies.pool, selected.sources.releaseDigest);
+  const release = input.game?.release ?? (await readRelease(dependencies.pool, selected.sources.releaseDigest));
   if (!release) return zoneUnavailable();
   const budget = new PageReadBudget();
   budget.admit(
@@ -267,26 +283,32 @@ async function composeZoneGeoPage(input: {
         budget,
         ...(languages ? { languages } : {}),
       });
-  const result = await readZoneGeoList(dependencies, {
+  const components = page?.session ? (decodeSession(dependencies.tokens, session.scope, page.session) ?? []) : [];
+  const result = await readZoneNativeList(dependencies, {
     actor,
     deadline,
     at: selected.time,
     sources: selected.sources,
     release,
     descriptor,
+    ...(input.game ? { gameFilter: input.game.filter } : {}),
     consumer,
     ...(cursor ? { cursor } : {}),
     ...(geoClusters ? { geoClusters } : {}),
     ...(languages ? { languages } : {}),
-    async revalidate() {
+    async revalidate(sources) {
       const current = await requireZoneResourceRuntime(dependencies).reads.page(
         actor,
         id,
         route,
         deadline,
         input.expectedRevision,
+        request.body.selection,
       );
-      if (!isDeepStrictEqual(current.sources, selected.sources) || !isDeepStrictEqual(current.document, document))
+      if (
+        !isDeepStrictEqual(current.sources, selected.sources) ||
+        !isDeepStrictEqual(current.document, selected.document)
+      )
         return zoneUnavailable();
       if ((await presentationApplication().activeProfile(dependencies.pool))?.digest !== profile)
         return zoneUnavailable();
@@ -299,7 +321,8 @@ async function composeZoneGeoPage(input: {
         deadline,
         clock: dependencies.clock,
       });
-      await input.admitGeo();
+      await input.admitGeo?.();
+      if (sources) components.push(...sources);
     },
   });
   if (geoClusters) {
@@ -308,7 +331,6 @@ async function composeZoneGeoPage(input: {
     return { status: 200 as const, value: result, component: selected.component, components: [] };
   }
   if (!page || 'items' in result) return zoneUnavailable();
-  const components = page.session ? (decodeSession(dependencies.tokens, session.scope, page.session) ?? []) : [];
   if ('status' in result)
     return { status: 202 as const, value: { next: result.next }, component: selected.component, components };
   const observedResult = observeComposedSlot(descriptor, { status: 200, body: result });
@@ -420,7 +442,7 @@ async function composeZonePage(
       if (geoClusters) throw new ProblemError('unsupported_query');
       return zoneUnavailable();
     }
-    return composeZoneGeoPage({
+    return composeZoneNativeListPage({
       dependencies,
       request: input,
       selected,
@@ -433,6 +455,22 @@ async function composeZonePage(
       expectedRevision,
       admitGeo,
     });
+  }
+  if (route !== null && document && plan && !asset && !catalogue && !Object.values(plan.reads).some(zoneBookRead)) {
+    const game = await zoneGameTypeList(dependencies, plan, selected.sources);
+    if (game)
+      return composeZoneNativeListPage({
+        dependencies,
+        request: input,
+        selected,
+        profile: active.digest,
+        route,
+        document,
+        plan,
+        ...game,
+        languages,
+        expectedRevision,
+      });
   }
   if (!dependent) {
     // Profile resolution can wait across a visibility or configuration change.

@@ -25,7 +25,7 @@ export function arcExample(scenario: ArcExample = 'admitted', locale = 'en') {
   const summary = (
     id: string,
     label: string,
-    type = 'wd:Q689445',
+    type = 'schema:VideoGame',
   ): NonNullable<Forward['relations'][number]['summary']> => ({
     id,
     type,
@@ -81,7 +81,7 @@ export function arcExample(scenario: ArcExample = 'admitted', locale = 'en') {
       property: 'rezics:storyArc',
       statement: assertion.id,
       assertion,
-      type: 'wd:Q689445',
+      type: 'schema:VideoGame',
       label: id === workId ? 'Later title' : 'Earlier title',
       summary: summary(id, id === workId ? 'Later title' : 'Earlier title'),
       related: {},
@@ -131,7 +131,7 @@ export function arcExample(scenario: ArcExample = 'admitted', locale = 'en') {
   const publicRead = (id: string): SubjectRead => ({
     subject: {
       id,
-      type: id === arcId ? 'wd:Q2620972' : 'wd:Q689445',
+      type: id === arcId ? 'wd:Q2620972' : 'schema:VideoGame',
       context: candidateContext,
       labels: { en: id === arcId ? 'Harbour arc' : id === otherWorkId ? 'Earlier title' : 'Later title' },
       descriptions: {},

@@ -61,7 +61,9 @@ instance, and treats an already applied association as unchanged. Conflicts and 
 
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
 review the Subject IDs, and use `link-vn` to apply the confirmed associations to existing installations.
-Use `search-vn-batch` with a JSON array of up to 100 queries, such as
+In `search-vn` and `search-vn-batch`, title queries return games with the public visual novel genre.
+A REZICS link or ID can select any public `schema:VideoGame`. The installation keeps the same ID even
+if the genre changes. Use `search-vn-batch` with a JSON array of up to 100 queries, such as
 `["The Question", "018943aa-abcd-4abc-9abc-0123456789ab"]`. A result with `status: "ready"` includes
 the query and the same `{ matches, next }` page as `search-vn`. To continue a title, send a batch row
 `{"query":"The Question","cursor":"<next>"}` with the returned cursor. A page can be empty before

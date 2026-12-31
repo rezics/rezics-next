@@ -61,11 +61,9 @@ export function Games({
   games,
   save,
   installations,
-  novel,
   ...props
 }: CopyProps & {
   games: GameMatch[];
-  novel: boolean;
   installations: 'loading' | 'unavailable' | 'ready';
   save(choice: SaveChoice | LibraryRef, trigger: HTMLButtonElement): void;
 }) {
@@ -87,11 +85,7 @@ export function Games({
         return (
           <li key={subjectId} className="row-item flex min-w-0 items-start gap-3 py-3">
             <span aria-hidden="true" className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-md">
-              {first ? (
-                <GameArt game={first} compact deferred />
-              ) : (
-                <LibraryArt seed={subjectId} kind={novel ? 'visual-novel' : 'local'} compact />
-              )}
+              {first ? <GameArt game={first} compact deferred /> : <LibraryArt seed={subjectId} kind="local" compact />}
             </span>
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 self-center">
               <div className="row-text">

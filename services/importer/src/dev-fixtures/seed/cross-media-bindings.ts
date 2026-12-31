@@ -94,7 +94,7 @@ export type UnresolvedEdge = GraphEdgeDraft & { reason: string };
 export type ProposedEdge = { key: string; holder: string; target: string; property: string; subject: string };
 export type GraphEdgeEvidence = {
   draft: GraphEdgeDraft;
-  status: 'planned' | 'unresolved' | 'proposed';
+  status: 'planned' | 'unresolved' | 'proposed' | 'same-work';
   command?: BatchCommand;
   candidate?: string;
 };
@@ -446,7 +446,10 @@ export class CrossMediaGraph {
         command: string | null;
         candidate: string | null;
       } | null;
-      const status = row?.status === 'proposed' ? 'proposed' : row?.status === 'unresolved' ? 'unresolved' : 'planned';
+      const status =
+        row?.status === 'proposed' || row?.status === 'unresolved' || row?.status === 'same-work'
+          ? row.status
+          : 'planned';
       const command = row?.command
         ? ((JSON.parse(row.command) as { commands?: BatchCommand[] }).commands?.[0] ?? undefined)
         : undefined;
@@ -531,19 +534,6 @@ export class CrossMediaGraph {
       return fence;
     };
     for (const draft of drafts) {
-      // The previous work-link producer sealed an identifier forbidden on Visual Novels. Native admission
-      // rejects that exact shape with 400; retain its bytes for inspection without resending it on reopen.
-      if (
-        draft.source === 'vndb' &&
-        draft.table === 'extlinks' &&
-        draft.targetKind === 'literal' &&
-        draft.property === 'wdt:P5732' &&
-        draft.converterRevision === 'vndb-work-links@1'
-      ) {
-        mark.run('unsupported', null, graphEdgeKey(draft));
-        unresolved.push({ ...draft, reason: 'unsupported_work_link_identity' });
-        continue;
-      }
       const snapshot = currentRelations.find(
         (snapshot) => snapshot.provider === draft.source && (!snapshot.table || snapshot.table === draft.table),
       );
@@ -578,6 +568,11 @@ export class CrossMediaGraph {
             : `missing_endpoint:${draft.target}`;
         unresolved.push({ ...draft, reason });
         mark.run('unresolved', null, graphEdgeKey(draft));
+        continue;
+      }
+      if (draft.property === 'rezics:crossMediaCounterpart' && holder.subject === target.subject) {
+        // Keep the raw link in the handoff. A reviewed match already identifies this same work.
+        mark.run('same-work', null, graphEdgeKey(draft));
         continue;
       }
       if (input.currentPersonIdentity) {

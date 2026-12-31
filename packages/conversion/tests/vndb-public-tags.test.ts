@@ -16,7 +16,7 @@ const ids = {
   ero: '00000000-0000-4000-8000-000000000031',
   tech: '00000000-0000-4000-8000-000000000032',
 };
-const work: NativeIdentity = { id: subjectId, type: 'wd:Q689445', releaseDigest: bundledDigest };
+const work: NativeIdentity = { id: subjectId, type: 'schema:VideoGame', releaseDigest: bundledDigest };
 
 function scheme(category: 'cont' | 'ero' | 'tech', id: string): ResolvedScheme {
   return {

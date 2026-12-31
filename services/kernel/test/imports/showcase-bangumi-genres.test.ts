@@ -10,6 +10,7 @@ import {
   seedCrossMedia,
 } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import { publishShowcaseGameGenres } from '../../../importer/src/dev-fixtures/showcase/showcase-games.ts';
 import { seedReviewedCatalogue } from '../../../importer/src/ops/review/reviewed-catalogue.ts';
 import {
   captureShowcaseCommands,
@@ -34,6 +35,7 @@ let directory: string;
 let statePath: string;
 let cataloguePort: ReturnType<typeof createImportTransport>;
 let journal: ShowcaseJournal;
+let reviewed: Awaited<ReturnType<typeof seedReviewedCatalogue>>;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'showcase-bangumi-genre-native-'));
@@ -46,6 +48,7 @@ beforeAll(async () => {
     },
   });
   cataloguePort = await fixture.reviewedCatalogueOperator('alice');
+  reviewed = await seedReviewedCatalogue({ path: statePath, port: cataloguePort });
   journal = new ShowcaseJournal(join(directory, 'showcase.sqlite'));
 }, 180_000);
 
@@ -81,7 +84,6 @@ function publicReader() {
 }
 
 test('default seed publishes the reviewed source Concept publicly and retracts only its source keyword after tag removal and reopen', async () => {
-  const reviewed = await seedReviewedCatalogue({ path: statePath, port: cataloguePort });
   const sourceConcept = reviewed.subjects['source-harem']!;
   const canonicalConcept = reviewed.subjects['canonical-harem']!;
   const publicClient = publicReader();
@@ -143,4 +145,67 @@ test('default seed publishes the reviewed source Concept publicly and retracts o
   );
   expect(after.statements['schema:name']?.length).toBeGreaterThan(0);
   expect(removed.result.runs.bangumi?.status).toBe('committed');
+});
+
+test('a cited visual novel requires a public reviewed genre and an independent adoption on the game', async () => {
+  const plan = emptyCrossMediaPlan();
+  const id = 'v4';
+  plan.records.vndb.push({
+    source: 'vndb',
+    key: id,
+    revision: '1',
+    payload: {
+      vn: { id, olang: 'ja', alias: null },
+      vn_titles: [{ id, lang: 'ja', official: true, title: 'CLANNAD', latin: null }],
+      entry_meta: { id, revision: 1 },
+      vn_extlinks: [],
+      extlinks: [],
+    },
+  });
+  plan.members.push({ source: 'vndb', key: id, kind: 'work', membership: 'family' });
+  const publicClient = publicReader();
+  const result = await seedCrossMedia(
+    plan,
+    statePath,
+    captureShowcaseCommands(cataloguePort, journal),
+    { origin: 'https://reviewed.discovery.test' },
+    { providers: ['vndb'] },
+  );
+  const publication = await publishShowcase({
+    plan,
+    result,
+    aliases: crossMediaAliases,
+    journal,
+    review: cataloguePort,
+    publicClient,
+  });
+  const records = publication.manifest.records;
+  const workId = records.find((row) => row.provider === 'vndb' && row.sourceKey === id)!.subjectId!;
+  const first = await publicClient.readSubject(workId);
+  expect(first.subject.type).toBe('schema:VideoGame');
+  expect(first.subject.statements['schema:genre'] ?? []).toHaveLength(0);
+  const publish = (genreId: string) =>
+    publishShowcaseGameGenres({
+      records,
+      journal,
+      review: cataloguePort,
+      publicClient,
+      genreId,
+    });
+  expect((await publish(reviewed.subjects['canonical-harem']!))[0]?.status).toBe('withheld');
+  const genreId = reviewed.subjects['game-genre-visual-novel']!;
+  expect(await publish(genreId)).toEqual([
+    {
+      work: id,
+      subjectId: workId,
+      genreId,
+      citation: 'https://store.steampowered.com/app/324160/CLANNAD/',
+      status: 'published',
+    },
+  ]);
+  expect((await publish(genreId))[0]?.status).toBe('published');
+  const current = await publicClient.readSubject(workId);
+  expect(current.subject.statements['schema:genre']?.map((statement) => valueContent(statement.value))).toEqual([
+    genreId,
+  ]);
 });

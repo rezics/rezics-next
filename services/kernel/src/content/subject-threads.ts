@@ -66,6 +66,7 @@ export type SubjectThreadPageInput = {
   place: string;
   kind: SubjectThreadKind;
   sort?: SubjectThreadSort;
+  comments?: true;
   reviewQuery?: SubjectReviewQuery | undefined;
   includeReviewTotal?: true;
   following?: true;
@@ -140,6 +141,7 @@ function binding(subjectId: string, input: SubjectThreadPageInput, actor: Actor)
       kind: input.kind,
       viewer: actor.kind === 'account' ? actor.accountId : null,
       sort: input.sort ?? 'active',
+      ...(input.comments ? { comments: true, reader: discussionCursorReader(actor) } : {}),
       ...input.reviewQuery,
       ...(input.following ? { following: true } : {}),
       ...(input.reviewQuery?.q === undefined ? {} : { reviewText: 1 }),
@@ -219,7 +221,7 @@ async function pageCandidates(
             input.cursor,
             partition.epoch,
             now,
-            !!input.reviewQuery || !!input.following,
+            !!input.reviewQuery || !!input.following || !!input.comments,
             questionRevision,
           );
     return { partition, candidates: await readCandidateRange(client, route, subjectId, input, after, limit) };
@@ -419,8 +421,11 @@ export async function listSubjectThreads(
   dependencies: SubjectThreadDependencies,
   subjectId: string,
   context: SubjectThreadReadContext,
-  input: SubjectThreadPageInput,
+  selectionInput: SubjectThreadPageInput,
 ): Promise<SubjectThreadPage> {
+  if (selectionInput.comments && selectionInput.kind !== 'discussion') throw new ProblemError('invalid_request');
+  const input: SubjectThreadPageInput =
+    selectionInput.comments && !selectionInput.sort ? { ...selectionInput, sort: 'newest' } : selectionInput;
   const subjectRoute = routeOf(subjectId);
   const placeRoute = routeOf(input.place);
   const limit = input.limit ?? PAGE_LIMIT;
@@ -447,7 +452,7 @@ export async function listSubjectThreads(
   // token before disclosure so it cannot be reported as a missing subject.
   if (!byActivity && input.cursor !== undefined) {
     const decoded = decodeCursor(dependencies.tokens, scope, input.cursor, now);
-    if (!decoded.ok) invalidCursor(!!reviewQuery || !!input.following);
+    if (!decoded.ok) invalidCursor(!!reviewQuery || !!input.following || !!input.comments);
   }
   const pageContext = await prepareSubjectThreadContext(
     dependencies,
@@ -456,6 +461,7 @@ export async function listSubjectThreads(
     input.kind,
     context,
     context.languages ?? [],
+    input.comments ? 'rezics:VideoWork' : undefined,
   );
   const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, context);
   const questionId = reviewQuery?.stars === undefined ? reviewQuery?.ratingQuestionId : BOOK_REVIEW_QUESTION_ID;
@@ -512,7 +518,11 @@ export async function listSubjectThreads(
       context,
     );
     const matches = results.map(({ value }) =>
-      value && (!(reviewQuery || input.following) || matchesReview(value, reviewQuery ?? {}, selectedReviewTagName))
+      value &&
+      value.kind === input.kind &&
+      value.comment === input.comments &&
+      (!input.comments || (value.visibility === 'published' && value.firstPost.availability !== 'withheld')) &&
+      (!(reviewQuery || input.following) || matchesReview(value, reviewQuery ?? {}, selectedReviewTagName))
         ? value
         : null,
     );

@@ -94,7 +94,7 @@ test('choice labels use generic native IDs only for collisions and retain unique
   }));
   const labeled = conditionChoiceLabels(english);
   expect(labeled.find(({ value }) => value === 'bf:Instance')?.label).toBe('edition');
-  expect(labeled.find(({ value }) => value === 'wd:Q20631656')?.label).toBe('release');
+  expect(labeled.find(({ value }) => value === 'wd:Q20631656')?.label).toBe('game release');
 });
 
 test('choosing inverse on a released relation keeps its operand and same-statement qualifier', async () => {

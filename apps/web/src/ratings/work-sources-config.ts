@@ -51,8 +51,9 @@ export function activeWorkQuestion(question: RatingQuestion, realmId: string) {
   return activeRealmQuestion(question, realmId, 'work');
 }
 
-export type ReleaseRatingType = 'bf:Instance' | 'rezics:SoftwareRelease';
+const releaseRatingTypes = ['bf:Instance', 'rezics:SoftwareRelease', 'wd:Q20631656', 'rezics:GameEdition'] as const;
+export type ReleaseRatingType = (typeof releaseRatingTypes)[number];
 
 export function releaseRatingType(type: unknown): type is ReleaseRatingType {
-  return type === 'bf:Instance' || type === 'rezics:SoftwareRelease';
+  return releaseRatingTypes.some((candidate) => candidate === type);
 }

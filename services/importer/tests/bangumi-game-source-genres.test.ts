@@ -25,7 +25,7 @@ const conceptId = '00000000-0000-4000-8000-000000000202';
 const sourceUri = 'https://example.test/bangumi/genre/adventure';
 const literal = '视觉小说,冒险/探索';
 const infobox = `{{Infobox Game\n|游戏类型=${literal}\n|游戏类型={{Nested|value}}\n|游戏类型=动作\n  continued value\n|游玩人数=1-4人\n}}`;
-const record = { id: 91044, type: 4, name: 'Authored Game', name_cn: '测试游戏', infobox };
+const record = { id: 91044, type: 4, platform: 4001, name: 'Authored Game', name_cn: '测试游戏', infobox };
 function subject(
   id: string,
   type: string,

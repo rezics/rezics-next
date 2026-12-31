@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { publicCatalogueSearchRequest } from '../src/search/search-request';
 import { searchLoaderDeps } from '../src/search/search-params';
 import {
   searchRequiresCurrentReader,
@@ -48,6 +49,26 @@ test('a portable Work predicate still needs the current Search grants, including
   expect(searchSessionLifetime('en', filtered, '["signed-out"]')).not.toBe(
     searchSessionLifetime('en', filtered, '["signed-in","reader-a"]'),
   );
+});
+
+test('anonymous catalogue browsing keeps both application and game choices and no unrelated conditions', () => {
+  const works = ['schema:SoftwareApplication', 'schema:VideoGame'];
+  const browse = searchLoaderDeps({ 'f.type': works });
+  for (const state of [browse, ...works.map((type) => searchLoaderDeps({ type }))]) {
+    expect(searchUsesSession(state)).toBe(false);
+    expect(publicCatalogueSearchRequest(state, ['en'])?.filter).toEqual({
+      type: { in: state.type ? [state.type] : works },
+    });
+  }
+  for (const state of [
+    { ...browse, resourceScope: { kind: 'realm' as const, id: realmId } },
+    { ...browse, condition: { saved: 'visual-novel/all' } },
+    { ...browse, facets: { ...browse.facets, 'schema:genre': [realmId] } },
+    { ...browse, facets: { type: [...works, 'schema:Book'] } },
+  ]) {
+    expect(searchUsesSession(state)).toBe(true);
+    expect(publicCatalogueSearchRequest(state, ['en'])).toBeNull();
+  }
 });
 
 test('uncertain session state has no owner and facet continuation identity changes with rating basis', () => {

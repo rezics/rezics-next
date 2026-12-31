@@ -92,13 +92,13 @@ export function CloudPanel({ api, instance, instances, accountId, openGame, over
         (instance?.kind === 'visual-novel' ? (
           <>
             <p>
-              Share the first eight matches or choose one visual novel. Local agents can see the shared Subject IDs for
+              Share up to eight visual novel matches or choose one game. Local agents can see the shared game IDs for
               ten minutes and propose actions for this installation. You review the plan before anything changes.
             </p>
             {choice === undefined ? (
               <Input
-                aria-label="Public visual novel title or Subject ID"
-                placeholder="Public title or Subject ID"
+                aria-label="Visual novel title or any REZICS game ID"
+                placeholder="Visual novel title or any game ID"
                 maxLength={120}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}

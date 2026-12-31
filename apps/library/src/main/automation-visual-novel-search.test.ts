@@ -8,11 +8,11 @@ import { createLibraryHost } from './host';
 
 const website = 'https://rezics.example.test';
 const endpoint = 'https://catalog.example.test';
-const visualNovelType = 'wd:Q689445';
+const gameType = 'schema:VideoGame';
 const id = (index: number) => `018943aa-abcd-4abc-9abc-${String(index).padStart(12, '0')}`;
 const subject = (index: number) => ({
   id: id(index),
-  type: visualNovelType,
+  type: gameType,
   labels: { en: `Catalogue title ${index}` },
 });
 
@@ -42,7 +42,7 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
     expect(url.pathname).toBe('/v1/subjects:search');
     const query = JSON.parse(String(options?.body));
     const title: string = query.text;
-    expect(query).toMatchObject({ filter: { type: { in: [visualNovelType] } }, limit: 8 });
+    expect(query).toMatchObject({ filter: { saved: 'visual-novel/all' }, limit: 8 });
     expect(title).not.toContain(root);
     requests.push(title);
     active++;

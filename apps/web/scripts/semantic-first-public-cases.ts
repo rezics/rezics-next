@@ -20,6 +20,7 @@ import {
   readActiveDefinitions,
   readSubject,
   readZonePage,
+  requireId,
   requireStatus,
   restoreCandidate,
   restoreZone,
@@ -288,12 +289,33 @@ export function semanticFirstPublicCases(session: SemanticFirstPublicSession, to
       id: 'game-and-visual-novel-editing' as const,
       run: () =>
         journey(session, 'game-and-visual-novel-editing', async () => {
-          const game = await createSubject(call, session.editor, 'schema:VideoGame', `Walk game ${token}`);
-          const vn = await createSubject(call, session.editor, 'wd:Q689445', `Walk vn ${token}`);
-          if (game.id === vn.id) throw new Error('game and visual novel shared an identity');
+          const { items } = requireStatus(await call('GET', '/v1/subjects/game-genres'), 200, 'game genres');
+          if (!Array.isArray(items)) throw new Error('missing reviewed game genre list');
+          const vn = items.find((item) => item.member === 'visual-novel');
+          // An unseeded catalogue can still classify a game with another locally cited genre.
+          const second = await createSubject(call, session.editor, 'skos:Concept', `Walk genre ${token}`);
+          const genres = vn ? [requireId(vn.id, 'visual novel genre'), second.id] : [second.id];
+          const game = await createSubject(call, session.editor, 'schema:VideoGame', `Walk game ${token}`, {
+            'schema:genre': genres.map((id) => cited('schema:genre', id)),
+          });
+          const current = requireStatus(await readSubject(call, game.id), 200, 'classified game');
+          const subject = current.subject as {
+            type: string;
+            statements: Record<string, { value: { content: unknown } }[]>;
+          };
+          const selected = subject.statements['schema:genre'] ?? [];
+          if (
+            subjectId(current) !== game.id ||
+            subject.type !== 'schema:VideoGame' ||
+            !genres.every((id) => selected.some((fact) => fact.value.content === id))
+          )
+            throw new Error('the selected genres did not resolve to the same game');
           return {
-            native: { game: game.id, vn: vn.id },
-            browser: await visit(session, `${stack.web}/en/catalogue/game`, { theme: 'dark', persona: 'member' }),
+            native: { game: game.id, genres },
+            browser: await visit(session, `${stack.web}/en/catalogue/game?genre=visual-novel`, {
+              theme: 'dark',
+              persona: 'member',
+            }),
           };
         }),
     },
@@ -388,7 +410,7 @@ export function semanticFirstPublicCases(session: SemanticFirstPublicSession, to
       id: 'character-identity-and-credit' as const,
       run: () =>
         journey(session, 'character-identity-and-credit', async () => {
-          const work = await createSubject(call, session.editor, 'wd:Q689445', `Walk character work ${token}`);
+          const work = await createSubject(call, session.editor, 'schema:VideoGame', `Walk character work ${token}`);
           const character = await createSubject(call, session.editor, 'wd:Q95074', `Walk character ${token}`);
           const credit = await propose(call, session.editor, work.id, cited('schema:character', character.id));
           return {

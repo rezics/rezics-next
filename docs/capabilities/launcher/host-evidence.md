@@ -18,6 +18,9 @@ GPU selection and restoration of an actual save slot unqualified.
 
 ## Library and automation fixtures
 
+The historical Subject and shelf checks below predate [genre-based discovery](README.md#visual-novels).
+They do not qualify the current [Visual novels shelf](rezics-shelf.md) or [independent game measures](activity.md).
+
 The [workbench checks](../../areas/launcher.capabilities.md) cover current startup, offline and extension behavior.
 The earlier Linux fixture opened the configured Web Library and displayed linked and unlinked local games.
 The headless CLI read an authorized fixture shelf while the local profile was unavailable. The online page

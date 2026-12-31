@@ -22,7 +22,7 @@ choices for different languages. A cover read follows that holder’s selection 
 The relationship transfers no measurements, credits, Library facts or access.
 
 `schema:creativeWorkStatus` is a Concept classification on Book Works, VideoGame Works,
-their `wd:Q689445` subtype, `wd:Q20631656`, AnimeRelease and Book Editions.
+game releases (`wd:Q20631656`), AnimeRelease and Book Editions.
 An optional `schema:startDate` qualifier dates the status at the source’s precision.
 Do not generalize it to every CreativeWork. Source-record `schema:version` identifies the
 source record’s revision. It cannot label a cut or edition.
@@ -54,7 +54,7 @@ Use a Library `rezics:Collection` for a personal mix with its own order.
 | MusicEvent | `rezics:programme` | Another session or a Performance |
 | Performance | `rezics:performedWork` or `rezics:performanceRecording` | Set list entry or an audio or video recording |
 | Application, model, release or component | `rezics:softwarePart`, `rezics:documentation` | Module, extension, package or DocumentWork |
-| Software or model release | `rezics:releaseNotes` | DocumentWork |
+| Application, game or model release | `rezics:releaseNotes` | DocumentWork |
 | Recipe | `rezics:recipeStep` | RecipeStep with an optional locator into the instructions |
 | Recipe or step | `rezics:relatedRecipe` | Another Recipe |
 

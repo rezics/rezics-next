@@ -18,7 +18,7 @@ import {
 const owner = crypto.randomUUID();
 const selection = { vndb: ['v2002'], bangumi: [10380, 84148] };
 const roots = [
-  { source: 'vndb' as const, externalId: 'v2002', type: 'rezics:VisualNovel', property: 'wdt:P3180' },
+  { source: 'vndb' as const, externalId: 'v2002', type: 'schema:VideoGame', property: 'wdt:P3180' },
   { source: 'bangumi' as const, externalId: '10380', type: 'rezics:TVAnime', property: 'wdt:P5732' },
   { source: 'bangumi' as const, externalId: '84148', type: 'schema:Book', property: 'wdt:P5732' },
 ];
@@ -229,7 +229,7 @@ test('composes exact source roots and current native kinds; reopening reuses Col
   try {
     const first = await seedDevelopmentShowcase({ ...f, journal, accountId: owner, selection });
     expect(first.collections.map((row) => [row.view, row.status, row.kind])).toEqual([
-      ['ranked', 'current', 'rezics:VisualNovel'],
+      ['ranked', 'current', 'schema:VideoGame'],
       ['grid', 'current', null],
       ['mixed', 'current', null],
     ]);

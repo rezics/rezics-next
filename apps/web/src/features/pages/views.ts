@@ -261,15 +261,8 @@ export function subjectTabs(page: {
       manga = type === 'schema:ComicSeries' || type === 'schema:PublicationVolume';
       readingOverview =
         literary ||
-        [
-          'schema:VideoGame',
-          'wd:Q689445',
-          'schema:Movie',
-          'schema:TVSeries',
-          'schema:TVSeason',
-          'schema:Episode',
-          'rezics:AnimeRelease',
-        ].includes(type);
+        game ||
+        ['schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode', 'rezics:AnimeRelease'].includes(type);
       break;
     }
   }

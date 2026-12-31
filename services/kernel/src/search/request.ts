@@ -1,5 +1,11 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
-import { FilterError, parseSubjectFilter, readBookCharacterSearch } from '@rezics/filter';
+import {
+  FilterError,
+  parseSubjectFilter,
+  readBookCharacterSearch,
+  readGameGenreFilter,
+  type FilterDocument,
+} from '@rezics/filter';
 import { parseGeoSearchCriteria } from '@rezics/geo-contract';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
@@ -249,18 +255,63 @@ export function isBasicSearchText(node: TextNode): boolean {
   );
 }
 
+const gameGenreFields = new Set(['filter', 'text', 'sort', 'limit', 'cursor', 'languages', 'descriptions']);
+
+const gameTypes = new Set(['schema:VideoGame', 'wd:Q20631656', 'schema:SoftwareApplication']);
+
+export function isGameCatalogueTypeList(request: SearchRequest, filter: SearchFilterDocument | undefined) {
+  return (
+    filter !== undefined &&
+    'type' in filter &&
+    filter.type.in.length > 0 &&
+    filter.type.in.every((type) => gameTypes.has(type)) &&
+    Object.entries(request).every(([key, value]) => value === undefined || gameGenreFields.has(key))
+  );
+}
+
+/** Only the three exact, parsed catalogue selectors receive native Game genre resolution.
+ * A general statement, a mixed scope or an extra operand still needs ordinary advanced admission. */
+export function readGameGenreSearch(request: SearchRequest, filter: SearchFilterDocument | undefined) {
+  if (
+    !filter ||
+    (request.sort !== undefined && request.sort !== 'name' && request.sort !== 'relevance' && request.sort !== 'id')
+  )
+    return;
+  const genre = readGameGenreFilter(filter as FilterDocument);
+  if (!genre) return;
+  // A publication date is a display fact on the release itself. No relation expansion is needed.
+  for (const [key, value] of Object.entries(request)) {
+    if (value === undefined || gameGenreFields.has(key)) continue;
+    if (
+      key === 'properties' &&
+      genre !== 'all' &&
+      Array.isArray(value) &&
+      value.length === 1 &&
+      value[0] === 'schema:datePublished'
+    )
+      continue;
+    return;
+  }
+  return genre;
+}
+
 /** Classify the same bounded parser trees used by execution; never infer syntax from raw text. */
-export function requiresAdvancedSearch(request: SearchRequest): boolean {
+export function classifySubjectSearch(request: SearchRequest) {
   const { text, filter, sort, collection } = admitSearchRequest(request, true);
+  const gameGenre = readGameGenreSearch(request, filter);
   const basicFilter = (node: NonNullable<typeof filter>): boolean =>
     'type' in node || ('and' in node && node.and.every(basicFilter)) || ('or' in node && node.or.every(basicFilter));
-  return (
+  const advanced =
     collection !== undefined ||
     sort === 'rating' ||
     sort === 'collections' ||
     (text !== undefined && !isBasicSearchText(text)) ||
-    (filter !== undefined && !basicFilter(filter) && !hasBookCharacterSearchShape(request))
-  );
+    (filter !== undefined && !basicFilter(filter) && !hasBookCharacterSearchShape(request) && !gameGenre);
+  return { advanced, gameGenre };
+}
+
+export function requiresAdvancedSearch(request: SearchRequest): boolean {
+  return classifySubjectSearch(request).advanced;
 }
 
 export type SearchRequestPlanner = Readonly<{

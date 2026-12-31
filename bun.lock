@@ -189,6 +189,7 @@
         "@rezics/launcher-core": "workspace:*",
         "@rezics/library-contract": "workspace:*",
         "@rezics/library-core": "workspace:*",
+        "@rezics/progress": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@storybook/addon-a11y": "11.1.0",
         "@storybook/addon-docs": "11.1.0",

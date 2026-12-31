@@ -11,7 +11,7 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
-import { resultDescription, resultTitles } from './result-titles';
+import { isDistributionResult, resultDescription, resultTitles } from './result-titles';
 import { admittedCatalogueWorkId } from '../features/feed/home-work-library/catalogue';
 import { WorkLibraryAction } from '../features/feed/home-work-library/action';
 import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
@@ -246,6 +246,7 @@ export function ResultRow({
   const edition = hit.type === 'bf:Instance' ? titles?.editions.get(hit.id) : undefined;
   const book = hit.type === 'schema:Book' ? titles?.works.get(hit.id) : undefined;
   const repeated = titles?.repeated.has(title);
+  const distribution = isDistributionResult(hit.type);
   const {
     subject,
     listPresentation,
@@ -277,19 +278,19 @@ export function ResultRow({
       }
     : !typeName.text && shelfTarget
       ? { text: shelfTarget, lang: locale }
-      : scopeType === hit.type && (!repeated || book || edition)
+      : scopeType === hit.type && (!repeated || book || edition || distribution)
         ? { text: '' }
         : typeName;
-  const peers = asset && titles?.assetPeers.get(hit.id);
+  const peers = asset ? titles?.assetPeers.get(hit.id) : titles?.releasePeers.get(hit.id);
   const short = peers ? shortenIdentifier(hit.id, peers) : (book?.short ?? edition?.short);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
-  const distinguish = !literary && repeated && Boolean(rowType.text || date || short);
+  const distinguish = !literary && !distribution && repeated && Boolean(rowType.text || date || short);
   const choice = repeated
     ? metaText([
         title,
         rowType.text,
         book?.cue ?? edition?.cue ?? (date && releaseDateText(date, locale)),
-        asset && short,
+        peers && short,
       ])
     : undefined;
   const identity = (
@@ -299,7 +300,7 @@ export function ResultRow({
       year={date?.year}
       date={date}
       dateLabel={dateLabel}
-      compactDate={hit.type === 'bf:Instance' && dateFact?.property === 'schema:datePublished'}
+      compactDate={(hit.type === 'bf:Instance' || distribution) && dateFact?.property === 'schema:datePublished'}
       locale={locale}
     />
   );

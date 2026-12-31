@@ -180,7 +180,7 @@ test('the selected-family seed qualifies staff and voice credits without alias i
     expect(plan.entities.vndb.filter((row) => row.key === 's4')).toHaveLength(1);
     expect(person).toBeTruthy();
     expect(character).toBeTruthy();
-    expect(readings.get('v1')?.type).toBe('wd:Q689445');
+    expect(readings.get('v1')?.type).toBe('schema:VideoGame');
 
     const credits = commands.filter(
       (command) =>

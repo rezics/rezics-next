@@ -86,7 +86,7 @@ function population(): Population {
           {
             route: anchorRoute,
             subject_id: target,
-            type: 'wd:Q689445',
+            type: 'schema:VideoGame',
             recorded_transaction_id: targetCreateTransaction,
             visibility: 'visible',
             security_revision: 0,
@@ -163,7 +163,7 @@ function population(): Population {
             source_revision: anchorRevision,
             source_security_revision: 0,
             target_revision: 2,
-            target_type: 'wd:Q689445',
+            target_type: 'schema:VideoGame',
             external: null,
             value: 'value',
             present: true,
@@ -179,7 +179,7 @@ function population(): Population {
             statement_id: targetFact.statement_id,
             slot_id: targetFact.slot_id,
             relation: true,
-            source_type: 'wd:Q689445',
+            source_type: 'schema:VideoGame',
             source_order_key: '',
             outbound_order: 'name',
             source_revision: 2,
@@ -217,7 +217,7 @@ function population(): Population {
             source_security_revision: 0,
             present: true,
             recorded_transaction_id: targetAdoptTransaction,
-            source_type: 'wd:Q689445',
+            source_type: 'schema:VideoGame',
             order_key: orderKey,
             filter_value: nil,
           },
@@ -246,12 +246,12 @@ beforeAll(async () => {
     itemFacts(
       target,
       { labels: { en: `Comparative Work ${String(ordinal).padStart(4, '0')}` } },
-      'wd:Q689445',
+      'schema:VideoGame',
       bundledRelease,
     ).filter((fact) => fact.kind === 'label'),
   );
   anchorFacts = targets.map((target) => factFor(anchor, target, 'schema:Book'));
-  targetFacts = targets.map((target) => factFor(target, inverseAnchor, 'wd:Q689445'));
+  targetFacts = targets.map((target) => factFor(target, inverseAnchor, 'schema:VideoGame'));
 }, 60_000);
 
 afterAll(async () => {
@@ -282,7 +282,7 @@ test('comparative Work forward and inverse native pages stay bounded from 64 thr
         caughtUp: true,
       });
       expect(forward.relations).toHaveLength(25);
-      expect(forward.relations.every((entry) => entry.type === 'wd:Q689445')).toBe(true);
+      expect(forward.relations.every((entry) => entry.type === 'schema:VideoGame')).toBe(true);
       expect(forward.next).not.toBeNull();
 
       const inverse = await listSubjectLinks(database.pool, keyRing, {
@@ -296,7 +296,7 @@ test('comparative Work forward and inverse native pages stay bounded from 64 thr
         caughtUp: true,
       });
       expect(inverse.links).toHaveLength(25);
-      expect(inverse.links.every((entry) => entry.type === 'wd:Q689445')).toBe(true);
+      expect(inverse.links.every((entry) => entry.type === 'schema:VideoGame')).toBe(true);
       expect(inverse.next).not.toBeNull();
     },
   });

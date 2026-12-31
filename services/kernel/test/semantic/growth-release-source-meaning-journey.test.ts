@@ -7,7 +7,7 @@ import { assertListGrowthPaths, unrelatedFacts } from './support/list-facts-grow
 test('fixed-page native work stays bounded at 64, 512 and 4096 unrelated source concepts', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
-    const work = await f.create('wd:Q689445', {}, { en: 'Requested visual-novel work' });
+    const work = await f.create('schema:VideoGame', {}, { en: 'Requested visual-novel work' });
     const prior = await f.create('wd:Q20631656', {}, { en: 'Requested prior release' });
     const release = await f.create('wd:Q20631656', { 'wdt:P155': prior }, { en: 'Requested current release' });
     const workLink = await f.propose(release, 'schema:exampleOfWork', work);

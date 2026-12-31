@@ -203,6 +203,7 @@ test('a native Software license declaration keeps a citation to its source', () 
   for (const type of [
     'schema:SoftwareApplication',
     'rezics:SoftwareRelease',
+    'wd:Q20631656',
     'rezics:AIModel',
     'rezics:AIModelRelease',
   ]) {
@@ -218,7 +219,7 @@ test('game links use typed HTTPS facts in subject creation and candidate correct
   for (const id of ['rezics:gamePlayUrl', 'schema:downloadUrl', 'rezics:gameStoreUrl']) {
     const url = 'https://games.example/edition?platform=pc#v1';
     expect(checkStatementInput({ ...value(id, url), references }, bundledRelease).violations).toEqual([]);
-    for (const type of ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656'])
+    for (const type of ['schema:VideoGame', 'wd:Q20631656'])
       expect(checkSubjectInput(input(type, id, url), bundledRelease).violations).toEqual([]);
     expect(checkSubjectInput(input('wd:Q209163', id, url), bundledRelease).violations).toContainEqual({
       pointer: `/statements/${id}`,

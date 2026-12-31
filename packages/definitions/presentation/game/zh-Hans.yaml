@@ -1,9 +1,11 @@
 types:
   schema:GameServer: "游戏服务器"
   schema:VideoGame: 电子游戏
-  wd:Q20631656: '版本'
+  wd:Q20631656: '游戏发行版'
   wd:Q209163: '追加内容'
 properties:
+  wdt:P1889: 区别于
+  wdt:P144: 改编自
   schema:game: "运行的游戏"
   rezics:serverAddress: "服务器地址"
   rezics:serverRegion: "服务器地区"
@@ -31,6 +33,7 @@ properties:
   schema:minValue: 最小值
   wdt:P8646: 资料片原作
 inverseProperties:
+  wdt:P144: '衍生作品'
   schema:game: "该游戏的服务器"
   schema:gamePlatform: '此平台的游戏'
   wdt:P31: '此类型的发行版本'
@@ -41,8 +44,8 @@ inverseProperties:
   wdt:P8646: '扩充作品'
 typeDescriptions:
   schema:GameServer: "玩家可以反复访问的多人游戏服务器。地址或游戏版本变化后仍沿用同一条目。"
-  schema:VideoGame: '汇总平台信息的电子游戏作品，与具体软件发行版及个人副本分开。'
-  wd:Q20631656: '体现一部或多部作品、可独立识别的软件发行版；平台和语言列表本身不会产生多个发行版。'
+  schema:VideoGame: '电子游戏作品，包括视觉小说。一部作品可以同时属于多个游戏类型。'
+  wd:Q20631656: '一款或多款游戏或扩展内容的具体发行版。请先确认发行信息，再区分平台和语言。'
   wd:Q209163: '可独立引用的游戏追加作品，包括资料片和 DLC；没有独立作品身份的补丁、下载文件或附带素材不算。'
 libraryProfiles:
   game.playing:
@@ -58,6 +61,7 @@ libraryProfiles:
           label: '分钟'
           countForms:
             other: '分钟'
+        percent: '百分比'
     copyKinds:
       physical: '实体'
       digital: '数字'
@@ -112,6 +116,8 @@ libraryProfiles:
       digital:
         owned: '拥有'
 propertyDescriptions:
+  wdt:P1889: '同一世界观或故事背景下，叙述另一条故事线的独立游戏作品。'
+  wdt:P144: '这款游戏改编自哪部作品。'
   schema:game: "玩家在这台服务器上游玩的游戏。"
   rezics:serverAddress: "公开的主机名或地址，端口可选。IPv6 地址请用方括号括起。请勿填写内网地址、邀请链接或登录凭据。"
   rezics:serverRegion: "运营方公布的服务器所在地区。"
@@ -124,9 +130,9 @@ propertyDescriptions:
   wdt:P2899: '此发行版分级所对应的最低年龄，以年（wd:Q577）为单位的非负整数数量记录。'
   wdt:P31: '完整版、部分版或试用版等发行类型概念，不是对象在目录中的类型。'
   wdt:P155: '此作品或发行版所接续的前一部作品或前一发行版。'
-  rezics:releaseSupersedes: '此发行版所取代的确切软件发行版，与时间顺序无关。'
+  rezics:releaseSupersedes: '这次发行所取代的游戏发行版。发行时间较晚并不意味着取代了旧版。'
   wdt:P437: '此发行版的分发格式或实体媒介概念，例如光盘。'
   wdt:P408: '表明游戏所用软件引擎的概念。'
   schema:numberOfPlayers: '支持的最大玩家数，以无单位整数记录；若来源给出范围，值为上限，下限另以限定词保留。'
   schema:minValue: '来源明确给出的玩家数范围下限，作为玩家数的无单位整数限定词；不从单个数字推定。'
-  wdt:P8646: '此独立追加作品所扩展的基础游戏，不是软件发行版体现的作品。'
+  wdt:P8646: '这项追加内容所扩展的游戏本体。发行版收录了哪些作品，请另外关联。'

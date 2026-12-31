@@ -45,7 +45,13 @@ async function resolveGame(
     {
       external_id: '1',
       record_revision: null,
-      record: { id: 1, type: 4, name: 'Authored Game', infobox: '{{Infobox Game\n|平台=PC\n|游戏引擎=Unity\n}}' },
+      record: {
+        id: 1,
+        type: 4,
+        platform: 4001,
+        name: 'Authored Game',
+        infobox: '{{Infobox Game\n|平台=PC\n|游戏引擎=Unity\n}}',
+      },
     },
     { source: 'bangumi' },
   );
@@ -136,7 +142,7 @@ for (const scale of [1, 8, 64])
         {
           external_id: String(id),
           record_revision: null,
-          record: { id, type: 4, name: 'Authored Game', infobox: '{{Infobox Game\n|平台=PC\n}}' },
+          record: { id, type: 4, platform: 4001, name: 'Authored Game', infobox: '{{Infobox Game\n|平台=PC\n}}' },
         },
         { source: 'bangumi' },
       );
@@ -155,7 +161,7 @@ test('unchanged Game source resolves a dependency again on the next seed pass', 
     {
       external_id: '1',
       record_revision: null,
-      record: { id: 1, type: 4, name: 'Authored Game', infobox: '{{Infobox Game\n|平台=PC\n}}' },
+      record: { id: 1, type: 4, platform: 4001, name: 'Authored Game', infobox: '{{Infobox Game\n|平台=PC\n}}' },
     },
     { source: 'bangumi' },
   );

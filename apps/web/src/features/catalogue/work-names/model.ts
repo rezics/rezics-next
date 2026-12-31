@@ -63,7 +63,7 @@ function projectWorkNames(subject: Subject, locale: string): WorkNames {
 export function supportsWorkNames(type: string, ancestors: readonly string[] = []): boolean {
   return [type, ...ancestors].some((id) =>
     [
-      'wd:Q689445',
+      'schema:VideoGame',
       'schema:Movie',
       'rezics:VideoWork',
       'schema:TVSeries',

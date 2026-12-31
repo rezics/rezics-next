@@ -1,14 +1,18 @@
 # Publish and find a Subject discussion
 
-Start with [Subject threads](subject-threads.ts). A discussion can cite many Subjects, but it has one
-publication place. Verify both the Subject reference and the place when returning a card.
+Verify the [Subject reference](subject-threads.ts) and publication place before returning a card.
+
+## Video comments
+
+Use `kind=discussion&comments=1` for the [video comment range](thread-reading-contract.md#video-comments).
+Ordinary topic lists and new-topic alerts exclude comments.
 
 ## Realm Subject discussion
 
-A discussion has one publication place and up to 128 Subjects. The place is Global or a Realm. The Subject identifies
-what the author is discussing; a Character, work, or Concept uses the same discussion and follow entry points.
-A Realm category is a named Realm-scoped population of Subjects. Following the category follows eligible new
-discussions across that population, while following a Subject follows that identity.
+A discussion has one publication place (Global or a Realm) and up to 128 Subjects.
+Characters, works and Concepts share discussion and follow controls.
+A Realm category groups Subjects in that Realm. Following it covers eligible new discussions
+across the group. Following one Subject covers that identity.
 
 Openings use `POST /v1/threads` with the immutable `placeId`. Subject entry uses
 `GET /v1/subjects/{id}/threads` with `place` and `kind`. Post-image reservations for an opening carry the same

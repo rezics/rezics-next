@@ -421,13 +421,13 @@ async function seedReviewedCatalogueWith(
       }
     }
     enter('reviewed-current-read');
-    const binding = await inspect(vocabulary, session.bindings, input.port, input.signal);
-    if (binding.state !== 'bound')
+    const inspection = await inspectInventory(vocabulary, session.bindings, input.port, input.signal);
+    if (inspection.state !== 'verified')
       throw seedPreparationFailure(
         new TypeError('Reviewed catalogue input or current binding is invalid'),
         'reviewed-current-read',
-        binding.state === 'withdrawn' ? 'binding-withdrawn' : 'binding-unavailable',
-        binding.detail,
+        inspection.state === 'withdrawn' ? 'binding-withdrawn' : 'binding-unavailable',
+        inspection.detail,
       );
     enter('reviewed-finalize');
     let final = store.finalize(run, 100);
@@ -440,13 +440,17 @@ async function seedReviewedCatalogueWith(
   }
 }
 
-async function inspect(
+async function inspectInventory(
   vocabulary: ReviewedVocabularyPort,
   bindings: Pick<RecordBindings, 'claim' | 'candidates'>,
   port: ReviewedCataloguePort,
   signal?: AbortSignal,
 ): Promise<
-  | Extract<ReviewedBangumiBindingStatus, { state: 'bound' }>
+  | {
+      state: 'verified';
+      binding: ReviewedBangumiBindingEvidence['binding'] | null;
+      vocabulary: ReviewedBangumiBindingEvidence['vocabulary'];
+    }
   | { state: 'unavailable' | 'withdrawn'; detail: ReviewedBindingDetail }
 > {
   let record = '';
@@ -482,11 +486,20 @@ async function inspect(
       subjects[seed.key] = claim.subject;
       items[seed.key] = read.subject;
     }
-    record = 'source-harem';
-    if (subjects['source-harem'] === subjects['canonical-harem']) return stop('withdrawn', 'distinct-concepts');
-    step = 'source-equivalence';
-    const sourceEquivalences = items['source-harem']!.statements['schema:sameAs'] ?? [];
-    if (sourceEquivalences.some((statement) => isCurrentReviewedRank(statement.rank))) return stop('withdrawn', step);
+    // A complete genre scheme has no Bangumi tag pair. An inventory containing either
+    // side of the reviewed tag correspondence must still establish both distinct identities.
+    const sourceConcept = subjects['source-harem'];
+    const canonicalConcept = subjects['canonical-harem'];
+    let binding: ReviewedBangumiBindingEvidence['binding'] | null = null;
+    if (sourceConcept || canonicalConcept) {
+      record = 'source-harem';
+      if (!sourceConcept || !canonicalConcept || sourceConcept === canonicalConcept)
+        return stop('withdrawn', 'distinct-concepts');
+      step = 'source-equivalence';
+      const sourceEquivalences = items['source-harem']!.statements['schema:sameAs'] ?? [];
+      if (sourceEquivalences.some((statement) => isCurrentReviewedRank(statement.rank))) return stop('withdrawn', step);
+      binding = { sourceConcept, canonicalConcept };
+    }
     const vocabularyRows = new Map<
       string,
       {
@@ -592,13 +605,7 @@ async function inspect(
           entry.facts.push({ candidateId: candidate.id, command });
         }
       }
-    return {
-      state: 'bound',
-      evidence: {
-        binding: { sourceConcept: subjects['source-harem']!, canonicalConcept: subjects['canonical-harem']! },
-        vocabulary: [...vocabularyRows.values()],
-      },
-    };
+    return { state: 'verified', binding, vocabulary: [...vocabularyRows.values()] };
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof ReviewedBindingFencedError) return stop('withdrawn', step, 'fenced');
@@ -625,6 +632,18 @@ async function inspect(
   }
 }
 
+async function inspect(
+  vocabulary: ReviewedVocabularyPort,
+  bindings: Pick<RecordBindings, 'claim' | 'candidates'>,
+  port: ReviewedCataloguePort,
+  signal?: AbortSignal,
+): Promise<ReviewedBangumiBindingStatus> {
+  const result = await inspectInventory(vocabulary, bindings, port, signal);
+  if (result.state !== 'verified') return { state: result.state };
+  if (!result.binding) return { state: 'withdrawn' };
+  return { state: 'bound', evidence: { binding: result.binding, vocabulary: result.vocabulary } };
+}
+
 async function readBinding(
   vocabulary: ReviewedVocabularyPort,
   bindings: Pick<RecordBindings, 'claim' | 'candidates'>,
@@ -649,9 +668,8 @@ export function createReviewedCatalogueApplication(input: {
         seedReviewedCatalogueWith(request.vocabulary ?? vocabulary, request, enter),
       );
     },
-    async inspect(bindings, port, signal) {
-      const result = await inspect(vocabulary, bindings, port, signal);
-      return result.state === 'bound' ? result : { state: result.state };
+    inspect(bindings, port, signal) {
+      return inspect(vocabulary, bindings, port, signal);
     },
     readBinding(bindings, port, signal) {
       return readBinding(vocabulary, bindings, port, signal);

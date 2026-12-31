@@ -5,6 +5,7 @@ import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { createRouteCatalogue } from './catalogue-search.ts';
 import {
+  classifySubjectSearch,
   hasBookCharacterSearchShape,
   hasPublicBookSearchShape,
   hasPublicCatalogueShape,
@@ -466,7 +467,7 @@ export function searchRoutes<App>(
           'x-action': 'subject:read',
           'x-private-response': true,
           description:
-            'Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants.',
+            'Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants. Use filter.saved visual-novel/all for Games with the reviewed genre, visual-novel/releases for Game Releases linked to those Games or visual-novel/before-2000 for linked releases published before 2000. A release list can request properties containing only schema:datePublished. These selectors can return short or empty windows. Follow next until it is null.',
           security: [{ bearerAuth: [] }, {}],
         },
       },
@@ -599,23 +600,26 @@ export function searchRoutes<App>(
                 throw new ProblemError('unsupported_query', { errors: [{ pointer: `/${key}`, code: 'unsupported' }] });
             }
           }
+          const ordinary =
+            !publicBook && body.representation !== 'discovery-v1'
+              ? classifySubjectSearch(body)
+              : { advanced: false, gameGenre: undefined };
           if (
             body.population !== undefined ||
             body.representation === 'discovery-v1' ||
-            (actor.kind === 'account' && hasPublicCatalogueShape(nativeBody))
+            (actor.kind === 'account' && (ordinary.gameGenre || hasPublicCatalogueShape(nativeBody)))
           )
             set.headers['cache-control'] = 'private, no-store';
           const needsAdvanced =
             bookOpening ||
-            (characterSearch && facetPreview !== undefined) ||
-            (!publicBook &&
-              (body.representation === 'discovery-v1'
-                ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
-                : requiresAdvancedSearch(body)));
+            ((characterSearch || ordinary.gameGenre !== undefined) && facetPreview !== undefined) ||
+            (body.representation === 'discovery-v1'
+              ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
+              : ordinary.advanced);
           const proposed = needsAdvanced && !bookOpening && guestOpening('advanced');
           const opening = proposed ? await proposed : undefined;
           if (needsAdvanced && !bookOpening && !opening) await admitSearchGroup(actor, job, 'search_advanced');
-          return { needsAdvanced, publicBook, opening };
+          return { needsAdvanced, publicBook, opening, gameGenre: ordinary.gameGenre };
         }
         function prepare(
           permit: AdmissionYield,
@@ -1138,7 +1142,7 @@ export function searchRoutes<App>(
         }
         async function catalogue(): Promise<SearchHttpResponse> {
           return runBookCatalogueRead(admission, job, async (permit, composed) => {
-            const { publicBook, needsAdvanced, opening } = await admitOpening();
+            const { publicBook, needsAdvanced, opening, gameGenre } = await admitOpening();
             await admitCatalogue(permit, opening);
             if (!search) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const realmAccess = body.population ? routeAccess() : undefined;
@@ -1185,7 +1189,7 @@ export function searchRoutes<App>(
                 scopeAccess === installedAccess?.(),
               ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
               context: {
-                emptyRecovery: !collection && !characterSearch && body.geo === undefined,
+                emptyRecovery: !collection && !characterSearch && !gameGenre && body.geo === undefined,
                 ...(visit !== null && {
                   collectionVisit: {
                     nonce: visit,
@@ -1218,7 +1222,7 @@ export function searchRoutes<App>(
               return completed;
             }
             const emptyRecovery =
-              !characterSearch && body.geo === undefined
+              !characterSearch && !gameGenre && body.geo === undefined
                 ? await recoveryForPage(
                     permit,
                     {

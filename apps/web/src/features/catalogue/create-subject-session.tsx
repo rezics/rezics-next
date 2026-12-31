@@ -15,14 +15,15 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { createSubjectSearch } from './create-subject-search';
 
 export function CreateSubjectSession({ search }: { search: ReturnType<typeof createSubjectSearch> }) {
+  const locale = getLocale();
   const editorWork = useCatalogueLifetime('transport');
   const { state, csrfToken, subject } = useSession();
   const { relatedWorkHandoff } = search;
   const intent = !relatedWorkHandoff && childIntent(search);
   const transport: CreateTransport = {
     typeDirectory: {
-      page: (input) => readCreateTypePage({ data: input }),
-      descriptor: (typeId) => readCreateTypeDescriptor({ data: typeId }),
+      page: (input) => readCreateTypePage({ data: { ...input, locale } }),
+      descriptor: (typeId) => readCreateTypeDescriptor({ data: { typeId, locale } }),
     },
     eligibility: () => readCatalogueCreateEligibility(),
     submit: (command) =>
@@ -40,7 +41,7 @@ export function CreateSubjectSession({ search }: { search: ReturnType<typeof cre
         intent={intent}
         reader={editorWork.reader}
         live={editorWork.live}
-        locale={getLocale()}
+        locale={locale}
         session={state}
         onNavigate={(href) => window.location.assign(href)}
         transport={transport}
@@ -49,7 +50,7 @@ export function CreateSubjectSession({ search }: { search: ReturnType<typeof cre
     );
   return (
     <RelatedWorkCreate
-      locale={getLocale()}
+      locale={locale}
       session={state}
       onNavigate={(href) => window.location.assign(href)}
       reader={editorWork.reader}

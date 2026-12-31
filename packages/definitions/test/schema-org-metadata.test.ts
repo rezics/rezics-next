@@ -7,7 +7,6 @@ const reviewedTypes = {
   'bf:Instance': 'https://schema.org/Book',
   'schema:VideoGame': 'https://schema.org/VideoGame',
   'rezics:VideoWork': 'https://schema.org/VideoObject',
-  'wd:Q689445': 'https://schema.org/VideoGame',
   'wd:Q20631656': 'https://schema.org/CreativeWork',
   'wd:Q209163': 'https://schema.org/CreativeWork',
   'wd:Q2620972': 'https://schema.org/CreativeWork',
@@ -85,11 +84,6 @@ const nativeIdentities: Record<string, NativeIdentity> = {
   'wd:Q7725310': [
     'http://www.wikidata.org/entity/Q7725310',
     ['schema:CreativeWorkSeries', 'schema:CreativeWork', 'schema:Thing'],
-    [],
-  ],
-  'wd:Q689445': [
-    'http://www.wikidata.org/entity/Q689445',
-    ['schema:VideoGame', 'schema:CreativeWork', 'schema:Thing'],
     [],
   ],
   'schema:MusicAlbum': ['http://schema.org/MusicAlbum', ['schema:CreativeWork', 'schema:Thing'], ['wd:Q482994']],

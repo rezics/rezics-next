@@ -223,7 +223,7 @@ test('production operator imports two VNDB staff aliases through ordinary accept
       };
     };
     const current = await read(workId!);
-    expect(current.subject.type).toBe('wd:Q689445');
+    expect(current.subject.type).toBe('schema:VideoGame');
     expect(current.subject.statements['schema:author']?.map((item) => item.value.content)).toEqual([staffId]);
     expect(current.subject.statements['schema:illustrator']?.map((item) => item.value.content)).toEqual([staffId]);
     expect(current.subject.statements['wdt:P725']?.map((item) => item.value.content)).toEqual([staffId]);

@@ -54,7 +54,6 @@ const independent = new Set([
   'schema:Movie',
   'schema:TVSeries',
   'schema:VideoGame',
-  'wd:Q689445',
   'wd:Q209163',
   'schema:MusicAlbum',
   'rezics:VideoWork',

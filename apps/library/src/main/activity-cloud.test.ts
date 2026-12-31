@@ -162,9 +162,17 @@ test('Library, progress and rating use separate reviews, scopes, native versions
   const [entry] = await api.queueActivity(account, library.review, { kind: 'library', state: 'in_progress' });
   const progress = await api.reviewActivity(account, game.id, subjectId, 'progress');
   await expect(
-    api.queueActivity(account, progress.review, { kind: 'record', sessionId, amount: '120' }),
+    api.queueActivity(account, progress.review, { kind: 'record', sessionId, unit: 'percent', amount: '120' }),
   ).rejects.toThrow();
-  const [, update] = await api.queueActivity(account, progress.review, { kind: 'record', sessionId, amount: '30' });
+  await expect(
+    api.queueActivity(account, progress.review, { kind: 'record', sessionId, unit: 'minute', amount: '12' }),
+  ).rejects.toThrow();
+  const [, update] = await api.queueActivity(account, progress.review, {
+    kind: 'record',
+    sessionId,
+    unit: 'percent',
+    amount: '30',
+  });
   const rating = await api.reviewActivity(account, game.id, subjectId, 'rating');
   const [, , vote] = await api.queueActivity(account, rating.review, { kind: 'rating', units: 13 });
   expect(f.requests.every((request) => request.method === 'GET')).toBe(true);
@@ -180,7 +188,7 @@ test('Library, progress and rating use separate reviews, scopes, native versions
   ]);
   expect(await f.requests[3]!.json()).toEqual({ revision: 4, incarnationId: entryId, state: 'in_progress' });
   expect(f.requests[4]?.url).toEndWith('/progressSessions/' + sessionId + ':record');
-  expect(await f.requests[4]!.json()).toEqual({ revision: 3, amount: '30' });
+  expect(await f.requests[4]!.json()).toEqual({ revision: 3, measureId: 'percent', amount: '30' });
   expect(await f.requests[5]!.json()).toEqual({ units: 13 });
   expect(JSON.parse(f.requests[5]!.headers.get('x-rating-observation')!)).toMatchObject({
     subjectId,
@@ -191,6 +199,73 @@ test('Library, progress and rating use separate reviews, scopes, native versions
     ['subject:read', 'progress_session:update'],
     ['subject:read', 'rating:vote'],
   ]);
+});
+
+test('one playthrough keeps minutes and percent, targeting each reviewed unit at its current revision', async () => {
+  await using f = await fixture();
+  const api = f.open();
+  const sessionId = randomUUID();
+  function session(revision: number, amount: string | null, percent: string | null) {
+    return {
+      id: sessionId,
+      subjectId,
+      versionSubjectId: null,
+      state: 'active',
+      mode: 'scalar_amount',
+      unit: 'minute',
+      amount,
+      total: null,
+      revision,
+      startedAt: run.startedAt,
+      measures: [
+        { unit: 'minute', amount, total: null },
+        { unit: 'percent', amount: percent, total: null },
+      ],
+    };
+  }
+  const empty = session(1, null, null);
+  const timed = session(2, '120', null);
+  const both = session(3, '120', '35');
+  f.replies.push(
+    Response.json({ progressSessions: [], next: null }),
+    Response.json({ progressSession: empty }, { status: 201 }),
+    Response.json({ progressSessions: [empty], next: null }),
+    Response.json({ progressSession: timed }),
+    Response.json({ progressSessions: [timed], next: null }),
+    Response.json({ progressSession: both }),
+    Response.json({ progressSessions: [both], next: null }),
+  );
+  const review = () => api.reviewActivity(account, game.id, subjectId, 'progress');
+  const start = await review();
+  const [create] = await api.queueActivity(account, start.review, { kind: 'start', units: ['minute', 'percent'] });
+  expect(await api.resolveActivity(account, create!.key, 'send')).toEqual([]);
+  expect(await f.requests[1]!.json()).toEqual({
+    subjectId,
+    mode: 'scalar_amount',
+    unit: 'minute',
+    additionalMeasures: [{ unit: 'percent' }],
+  });
+  const initial = await review();
+  const [minutes] = await api.queueActivity(account, initial.review, {
+    kind: 'record',
+    sessionId,
+    unit: 'minute',
+    amount: '120',
+  });
+  const record = { kind: 'record', sessionId, unit: 'percent', amount: '35' } as const;
+  await expect(api.queueActivity(account, initial.review, record)).rejects.toThrow('queued change');
+  expect(await api.resolveActivity(account, minutes!.key, 'send')).toEqual([]);
+  expect(await f.requests[3]!.json()).toEqual({ revision: 1, measureId: 'minute', amount: '120' });
+  const current = await review();
+  await expect(api.queueActivity(account, current.review, { ...record, amount: '35.001' })).rejects.toThrow(
+    'two decimal',
+  );
+  const [percent] = await api.queueActivity(account, current.review, record);
+  // The persisted queue retains the selected measure across a host restart.
+  expect(await f.open().resolveActivity(account, percent!.key, 'send')).toEqual([]);
+  expect(await f.requests[5]!.json()).toEqual({ revision: 2, measureId: 'percent', amount: '35' });
+  expect(await review()).toMatchObject({ sessions: [{ id: sessionId, revision: 3, measures: both.measures }] });
+  expect(f.requests).toHaveLength(7);
 });
 
 test('a new link or expired review cannot redirect a queued operation to a replacement Subject', async () => {

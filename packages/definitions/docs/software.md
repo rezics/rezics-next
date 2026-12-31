@@ -5,6 +5,28 @@ mirrors. Those locations do not create additional software versions. The same re
 in a package whose contents, licence and installation requirements need their own evidence.
 For the vocabulary release that makes a property available, see [Definitions releases](releases.md).
 
+## Game and application identity
+
+Catalogue each [game](../catalogue/game.yaml) once as `schema:VideoGame`. For example,
+[Digimon Survive](https://www.bandainamcoent.com/games/digimon-survive) is both a visual
+novel and a tactical RPG. Give each genre its own cited `schema:genre` statement targeting
+a native `skos:Concept`. For visual novels use the
+[reviewed game genre scheme](evidence.md#reviewed-classification-correspondence).
+[Q689445](https://www.wikidata.org/wiki/Q689445) identifies the meaning of the visual novel
+Concept. A correction changes where the game appears, preserving its URL, work rating,
+display allowance and private [Library progress](../src/library-profile-design.md#launch-data-and-release-cost).
+
+The public [visual novel filters](../filters/visual-novel.yaml) read the genre selected in
+the Global Context. A release qualifies through a represented game with that genre. A VNDB ID,
+a route, a tag or a release Type alone cannot establish membership. Use `wdt:P1889` only
+between distinct games that tell alternative stories in the same setting or continuity.
+
+An independently distributed editor or launcher is an application. A built-in editor can
+remain a feature of its game. [Schema.org](https://schema.org/VideoGame) also classifies a
+game as software. For cross-catalogue discovery use `catalogue/applications-and-games` for
+both Types and `catalogue/applications` for applications alone. A shared query grants
+no additional release fields, storage capacity or distribution rights.
+
 ## Application and game releases
 
 Use the relationship to the parent to choose the Type. A shared display word such as “release”
@@ -14,15 +36,25 @@ is too broad to distinguish these records.
 | --- | --- | --- |
 | [Application](../catalogue/software.yaml) `schema:SoftwareApplication` | `rezics:clientOf` for a service and `rezics:currentSoftwareRelease` for the explicitly designated current version | The application’s own developers, maintainers and licence |
 | Upstream application release `rezics:SoftwareRelease` | `rezics:releaseOfSoftware` to its application | `schema:softwareVersion`, release date, release notes, files and the credits and licence of that version |
-| [Game release](../catalogue/game.yaml) `wd:Q20631656` | `schema:exampleOfWork` to each actual work it represents | Its own version, distribution format, status, listing and release credits |
+| [Game release](../catalogue/game.yaml) `wd:Q20631656` | `schema:exampleOfWork` to each game or add-on it represents | Its own version, distribution format, status, listing, release credits, licence, notes and exact files |
 | [Package release](../catalogue/asset.yaml) `rezics:PackageRelease` | `rezics:releaseOfPackage` to its package | Exact packaged contents, dependency declarations and supported versions |
 
-An upstream application release and a game release have separate contracts. Neither acquires
-CreativeWork properties by sharing an interface label. Cite the actual application or release
-licence on `rezics:softwareLicense`. Document, media, source-record and artifact rights remain
-separate. An installed copy cannot select the upstream current version.
+To correct an application release's parent, replace the selection for `rezics:releaseOfSoftware`
+on the release. Omit the target from the [selection address](../../../services/kernel/src/semantic/docs/relations.md).
+Both candidates compete for one slot. The selected link remains browsable in both directions.
+For a compilation, address each work separately so another game's link can survive the edit.
 
-On a game release `wdt:P31` qualifies `schema:exampleOfWork` with completeness for that work.
+An application release and a game release share `schema:softwareVersion`, `rezics:releaseNotes`,
+`rezics:hasFile` and `rezics:softwareLicense`. The parent relationship determines the appropriate
+profile. In this catalogue `wd:Q20631656` is reserved for game distributions. Create one when
+the source identifies a particular distribution. A list of platforms and languages alone
+cannot establish every combination. Cite the actual application or release licence. Document,
+media, source-record and artifact rights remain separate. An installed copy cannot select
+the upstream current version.
+
+On a compilation release, select each represented game or add-on once. Each target has its own
+`schema:exampleOfWork` statement and optional `wdt:P31` qualifier for completeness. Other edition
+profiles retain their own cardinality rules.
 `wdt:P155` orders the later release after a specific predecessor and can target either a
 CreativeWork or a game release. `wdt:P156` is the chronological inverse.
 `rezics:releaseSupersedes` instead points from the current release to the one it replaces.

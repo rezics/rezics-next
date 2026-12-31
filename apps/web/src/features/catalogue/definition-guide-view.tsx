@@ -32,6 +32,7 @@ import {
   comparisonAspects,
   comparisonDigestsMatch,
   comparisonFieldRemoved,
+  guideField,
   guideCompareValue,
   type GuideComparison,
   type GuideComparisonSide,
@@ -201,6 +202,7 @@ const object = (value: unknown): Record<string, unknown> =>
 function Constraints({
   definition,
   release,
+  targetLabels,
   locale,
   qualifiers = true,
   compared,
@@ -208,6 +210,7 @@ function Constraints({
 }: {
   definition: PropertyDefinition;
   release: GuideRelease;
+  targetLabels?: Record<string, Record<string, string>> | undefined;
   locale: string;
   qualifiers?: boolean | undefined;
   compared?: PropertyDefinition | undefined;
@@ -224,10 +227,11 @@ function Constraints({
   const precision = object(parts.precision).enum;
   const calendar = object(parts.calendarmodel).const;
   const targets = definition.targets ?? [];
+  const labels = (id: string) => release.types[id]?.labels ?? targetLabels?.[id];
   const targetPeers = identityPeers(
     targets,
     (id) => id,
-    (id) => [definitionText(release.types[id]?.labels, locale).text],
+    (id) => [definitionText(labels(id), locale).text],
   );
   const qualifierPeers = identityPeers(
     definition.qualifiers,
@@ -248,10 +252,10 @@ function Constraints({
             <ul className="space-y-1">
               {targets.map((target) => (
                 <li key={target} className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <Meaning values={release.types[target]?.labels} locale={locale} />
+                  <Meaning values={labels(target)} locale={locale} />
                   {(changed?.has('targets') ||
                     targetPeers.has(target) ||
-                    !definitionText(release.types[target]?.labels, locale).text) && (
+                    !definitionText(labels(target), locale).text) && (
                     <ResourceIdentifier
                       label={m.guide_identifier({}, o)}
                       value={target}
@@ -830,10 +834,7 @@ function ActiveGuide({
     : undefined;
   const type = descriptor?.definition;
   const property = currentSelection.type === address.type ? address.property : undefined;
-  const field =
-    property && type?.properties.includes(property) && release && Object.hasOwn(release.properties, property)
-      ? release.properties[property]
-      : undefined;
+  const field = property && descriptor && release && guideField(release, descriptor.typeId, property).field;
   const page = pageRead?.ok ? pageRead.page : undefined;
   const peers = identityPeers(
     page?.types ?? [],
@@ -1220,7 +1221,12 @@ function ActiveGuide({
                         <Meaning values={field.descriptions} locale={locale} />
                       </p>
                     </header>
-                    <Constraints definition={field} release={release} locale={locale} />
+                    <Constraints
+                      definition={field}
+                      release={release}
+                      targetLabels={descriptor.targetLabels}
+                      locale={locale}
+                    />
                     <p className="text-sm">
                       {field.disclosure === 'sourceOrConsent' ? m.guide_consent({}, o) : m.guide_references({}, o)}
                     </p>
@@ -1337,7 +1343,7 @@ export function DefinitionGuideContent({
   );
   const type = selected && release?.types[selected];
   const property = selected === address.type ? address.property : undefined;
-  const field = property && release?.properties[property];
+  const field = property && release && guideField(release, selected, property).field;
   return (
     <article
       ref={article}

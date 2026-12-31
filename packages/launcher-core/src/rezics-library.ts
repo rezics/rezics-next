@@ -4,6 +4,7 @@ import {
   rezicsSubjectIdPattern,
   installedFrom,
   isInstallPlatform,
+  videoGameType,
   type Instance,
   type RezicsLibraryPage,
   type RezicsLibraryQuery,
@@ -17,6 +18,22 @@ export type DeviceAccess = {
 // Independently provisioned stdin readers can still present their own non-Launcher bearer.
 type Credential = string | DeviceAccess | undefined;
 type LibraryCredential = (signal?: AbortSignal) => Credential | Promise<Credential>;
+
+const pageLimit = 24;
+
+// Keep public classification resolution separate from the credential-bound Library client.
+async function visualNovelGenre(origin: string, signal: AbortSignal, fetcher?: typeof fetch) {
+  const catalogue = createKernelClient(origin, fetcher ? { fetch: fetcher } : {});
+  const { data, status } = await catalogue.subjects['game-genres'].get({
+    query: {},
+    fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'error' },
+  });
+  signal.throwIfAborted();
+  if (status !== 200 || !data || !Array.isArray(data.items)) return;
+  const matches = data.items.filter((item) => item.member === 'visual-novel');
+  const id = matches[0]?.id;
+  if (matches.length === 1 && typeof id === 'string' && rezicsSubjectIdPattern.test(id)) return id;
+}
 
 function problemCode(value: unknown) {
   return value && typeof value === 'object' && 'code' in value ? value.code : undefined;
@@ -41,7 +58,7 @@ export function createRezicsLibraryReader(
     if (query.installPlatform !== undefined && !isInstallPlatform(query.installPlatform))
       throw new Error('Choose an installation source.');
     const installedOnly = query.installedOnly || !!query.installPlatform;
-    const type = query.kind === 'visual-novels' ? 'wd:Q689445' : 'schema:VideoGame';
+    const visualNovels = query.kind === 'visual-novels';
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (
       url.username ||
@@ -60,6 +77,8 @@ export function createRezicsLibraryReader(
       const token = typeof credential === 'string' ? credential : credential?.token;
       signal?.throwIfAborted();
       if (!credential || !token || !/^[A-Za-z0-9._~+/\-]+=*$/u.test(token)) return { status: 'authorization-required' };
+      const genre = visualNovels ? await visualNovelGenre(origin, request, fetcher) : undefined;
+      if (visualNovels && !genre) return { status: 'unavailable' };
       // The client remembers the REZICS session returned to one reader.
       const client = createKernelClient(
         origin,
@@ -70,18 +89,21 @@ export function createRezicsLibraryReader(
       const readPage = (view: 'FULL' | 'BASIC') =>
         client.libraryEntries.get({
           query: {
-            type,
+            type: videoGameType,
+            ...(genre && { genre }),
             view,
             orderBy: 'lastActivity',
             direction: 'desc',
-            limit: 24,
+            limit: pageLimit,
             ...(query.cursor && { cursor: query.cursor }),
           },
           headers: { 'accept-language': language },
           fetch: { signal: request, redirect: 'error', cache: 'no-store' },
         });
       const full = await readPage('FULL');
-      const metadataUnavailable = full.status === 503 && problemCode(full.error?.value) === 'semantic_not_ready';
+      // BASIC can recover a typed game page but cannot establish the selected genre.
+      const metadataUnavailable =
+        !visualNovels && full.status === 503 && problemCode(full.error?.value) === 'semantic_not_ready';
       const result = metadataUnavailable ? await readPage('BASIC') : full;
       signal?.throwIfAborted();
       if (result.status === 401) return { status: 'authorization-required' };
@@ -95,7 +117,13 @@ export function createRezicsLibraryReader(
         !page ||
         !('libraryEntries' in page) ||
         !Array.isArray(page.libraryEntries) ||
-        (page.next !== null && typeof page.next !== 'string')
+        page.libraryEntries.length > pageLimit ||
+        (visualNovels &&
+          page.libraryEntries.some(
+            (entry) =>
+              !('subject' in entry) || entry.subject?.type !== videoGameType || entry.subject.id !== entry.subjectId,
+          )) ||
+        (page.next !== null && (typeof page.next !== 'string' || !page.next.trim() || page.next === query.cursor))
       ) {
         return { status: 'unavailable' };
       }

@@ -175,7 +175,7 @@ single-file ceiling. A read reserves no bytes.
 
 | Stage | Capacity and authority |
 | --- | --- |
-| Select | An independently readable `rezics:VideoWork` must be the exact target of a public, selected Global `rezics:galleryVideo` on a game or visual novel. Trailer, teaser and promo share the trailer limit. Gameplay, demo and showcase share the gameplay limit. The cleared package must allow embedding and exclude master tracks. |
+| Select | An independently readable `rezics:VideoWork` must be the exact target of a public, selected Global `rezics:galleryVideo` on a `schema:VideoGame` work. Trailer, teaser and promo share the trailer limit. Gameplay, demo and showcase share the gameplay limit. The cleared package must allow embedding and exclude master tracks. |
 | Transfer | Choose the placement before `start`. Starting freezes the choice and, for a Gallery proposal, the work and occurrence. Each reserved part counts once against the uploader's separate `gallery_pending` allowance. This staging area grants no contribution credit. |
 | Review | Verification converts reservations to staged bytes and opens a seven-day review window shown in `expiresAt`. Rejection and appeal retain the original deadline. Expiry moves the proposal to Trash. Restoring a ready proposal opens a new seven-day window with its prior decision intact. Active bytes and slots are released in Trash. A separate ceiling on retained physical bytes limits new reservations. |
 | Accept | An independent reviewer approves one verified digest. The same transaction moves the measured package from staging to the holder's `video` usage, accounts for the contributor and cancels the expiry job. A full allowance rejects the decision with `content_too_large` and leaves the proposal staged. |

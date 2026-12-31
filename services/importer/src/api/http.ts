@@ -16,7 +16,7 @@ export type ReviewedCatalogueCommandKind = 'bootstrap' | 'proposal';
 const PROBLEM_CODE = /^[a-z0-9_-]{1,80}$/;
 const PROBLEM_TYPE = /^https:\/\/rezics\.com\/problems\/[a-z0-9_-]{1,80}$/;
 const CORRELATION = /^[A-Za-z0-9._:-]{1,128}$/;
-const OPERATION = /^(subject:create|statement:propose)$/;
+const OPERATION = /^(subject:create|subject:merge|statement:propose)$/;
 const TRANSACTION_PHASE =
   /^(?:before_command|command_overhead|time_mint|access_prepare|gate_wait|transaction_pool_wait|transaction_body|commit|writable_wait|contention_pause|request_completion)$/;
 const SEED_KEY = /^[A-Za-z0-9._:-]{1,80}$/;
@@ -28,7 +28,7 @@ export type ReviewedCatalogueProblem = Readonly<{
   retryable?: boolean;
   effect_status?: 'unknown' | 'not_applied' | 'applied' | 'not_applicable';
   request_id?: string;
-  operation?: 'subject:create' | 'statement:propose';
+  operation?: 'subject:create' | 'subject:merge' | 'statement:propose';
   partition?: number;
   phase?: string;
   contention_retries?: number;

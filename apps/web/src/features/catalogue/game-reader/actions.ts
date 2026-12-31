@@ -4,6 +4,7 @@ import { readGameContent, validContentAddress, type ContentAddress, type GameCon
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient, requestLocale } from '../../../kernel/client';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { fetchGuideRelease } from '../definition-guide';
 import { readGameReader, validGameReaderAddress, type GameReaderAddress } from './model';
 
@@ -19,7 +20,7 @@ export const loadGameReader = createServerFn({ method: 'GET', strict: false })
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale() ?? getLocale();
     const client = kernelClient(locale);
     return readGameReader(client, fetchGuideRelease(client), data, locale);
   });
@@ -36,7 +37,7 @@ export const loadGameContent = createServerFn({ method: 'GET', strict: false })
   })
   .handler(async ({ data }): Promise<GameContentWindow> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale() ?? getLocale();
     return readGameContent(kernelClient(locale), data, locale);
   });
 
@@ -54,6 +55,6 @@ export const loadPackageChoice = createServerFn({ method: 'GET', strict: false }
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale() ?? getLocale();
     return readPackageChoice(kernelClient(locale), data, locale);
   });

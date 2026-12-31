@@ -1,5 +1,9 @@
+import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
+import { letterReleases, visualNovel } from '../../../kernel/fixtures/game-showcase';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
@@ -13,7 +17,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Development preview · deferred. This candidate has no adopted official-instance roster and makes no public dynamic-release claim. Fictional work names are authored preview copy.',
+          'The starter lists games in the visual novel genre and separately lists their releases. The preview uses fictional records from the Game reader.',
       },
     },
   },
@@ -24,6 +28,10 @@ type Story = StoryObj<typeof meta>;
 
 function routePath(zoneId: string, route = ''): string {
   return `/zones/${zoneId}${route ? `/${route}` : ''}`;
+}
+
+function title(item: typeof visualNovel) {
+  return pickText(item.labels, getLocale()).text;
 }
 
 async function readZone(zoneId: string, route = ''): Promise<Response> {
@@ -43,15 +51,7 @@ async function assertFailure(zoneId: string, status: number, error: string, retr
 
 export const AdmittedPreview = {
   name: 'Home',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The real Zone route is admitted for this development preview. Its TypeList uses no fixture reads; all visible work names are fictional copy, and the official-instance roster remains deferred.',
-      },
-    },
-  },
-  render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.preview)} />,
+  render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.preview)} previewNewTabs />,
 } satisfies Story;
 
 export const ReleaseReturn: Story = {
@@ -60,85 +60,90 @@ export const ReleaseReturn: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
-    await view.findByRole('heading', { name: 'Visual novels', level: 1 });
-    await view.findByText(/Paper Moon Archive/);
+    const workLink = () => view.findByRole('link', { name: title(visualNovel) });
+    const work = await workLink();
+    expect(work.getAttribute('href')).toContain(routePath(visualNovelZoneIds.preview, 'subjects/' + visualNovel.id));
 
-    await followZoneMenu(canvasElement, 'Releases');
-    await view.findByRole('heading', { name: 'Releases', level: 1 });
-    const releases = await readZone(visualNovelZoneIds.preview, 'releases');
-    expect(releases.status).toBe(200);
-    const releasePage = await releases.json();
-    expect(releasePage).toHaveProperty('template', { scope: 'route', key: 'releases' });
-    expect(releasePage).toHaveProperty('reads', {});
-
+    await followZoneMenu(canvasElement, m.subject_releases());
+    const cartridge = await view.findByRole('link', { name: title(letterReleases[1]!) });
+    expect(cartridge.getAttribute('href')).toContain(
+      routePath(visualNovelZoneIds.preview, 'subjects/' + letterReleases[1]!.id),
+    );
+    const digital = await view.findByRole('link', { name: title(letterReleases[0]!) });
+    expect(digital.getAttribute('href')).toContain(
+      routePath(visualNovelZoneIds.preview, 'subjects/' + letterReleases[0]!.id),
+    );
     await followZoneHome(canvasElement);
-    await view.findByRole('heading', { name: 'Visual novels', level: 1 });
+    expect(await workLink()).toBeVisible();
+  },
+};
+
+export const OpenGame: Story = {
+  render: AdmittedPreview.render,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('link', { name: title(visualNovel) }));
+    await view.findByRole('heading', { name: title(visualNovel), level: 1 });
+    await view.findByText('Playing The Ferryman’s Letters');
+    expect(view.queryByText(m.subject_section_failed())).toBeNull();
   },
 };
 
 export const ReadyEmpty: Story = {
   name: 'Empty Home',
-  parameters: {
-    docs: {
-      description: {
-        story: 'The home route is ready and empty. It does not imply a public roster or invented catalogue count.',
-      },
-    },
-  },
   render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.empty)} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
-    await within(canvasElement).findByText(/ready-empty preview shows no work rows/i);
-    const response = await readZone(visualNovelZoneIds.empty);
-    expect(response.status).toBe(200);
-    const page = await response.json();
-    expect(page).toHaveProperty('template', { scope: 'route', key: '' });
-    expect(page).toHaveProperty('reads', {});
+    const view = within(canvasElement);
+    await view.findByText(m.search_no_results());
+    expect(canvasElement.querySelector('[data-slot="next-page"]')).toBeNull();
   },
 };
 
 export const SparseHome: Story = {
   name: 'Sparse Home',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'A sparse authored preview with fictional copy. Its example is not a semantic result or a release claim.',
-      },
-    },
-  },
   render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.sparse)} />,
+};
+
+export const Releases = {
+  name: 'Releases',
+  render: () => (
+    <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.preview, 'releases')} previewNewTabs />
+  ),
+} satisfies Story;
+
+export const OpenRelease: Story = {
+  render: Releases.render,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
-    await within(canvasElement).findByText(/Cartographer of Small Fires/);
-    const response = await readZone(visualNovelZoneIds.sparse);
-    expect(response.status).toBe(200);
-    const page = await response.json();
-    expect(page).toHaveProperty('template', { scope: 'route', key: '' });
-    expect(page).toHaveProperty('reads', {});
+    const view = within(canvasElement);
+    const cartridge = title(letterReleases[1]!);
+    await userEvent.click(await view.findByRole('link', { name: cartridge }));
+    await view.findByRole('heading', { name: cartridge, level: 1 });
+    const facts = canvasElement.querySelector<HTMLElement>('[data-slot="reference-facts"]');
+    if (!facts) throw new Error('Missing game release facts');
+    const link = await within(facts).findByRole('link', { name: title(visualNovel) });
+    expect(link.getAttribute('href')).toContain(visualNovel.id);
+    expect(view.queryByText(m.subject_section_failed())).toBeNull();
   },
 };
 
-export const Releases: Story = {
-  name: 'Releases Guide',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The configured releases route stays static and has no release read, publication dates, or producer roster.',
-      },
-    },
-  },
-  render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.preview, 'releases')} />,
+export const ContinueReleases: Story = {
+  name: 'Continue from an empty release window',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.sparse, 'releases')} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
-    await within(canvasElement).findByText(/no release feed, publication dates, or producer roster/i);
-    const response = await readZone(visualNovelZoneIds.preview, 'releases');
-    expect(response.status).toBe(200);
-    const page = await response.json();
-    expect(page).toHaveProperty('template', { scope: 'route', key: 'releases' });
-    expect(page).toHaveProperty('reads', {});
-    await within(canvasElement).findByRole('link', { name: /visual novels/i });
+    const view = within(canvasElement);
+    await view.findByText(m.public_read_sparse());
+    const next = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="next-page"]');
+    if (!next) throw new Error('A sparse release window needs a continuation');
+    expect(next.href).toContain('cursor=next_window');
+    await userEvent.click(next);
+    await view.findByRole('link', { name: title(letterReleases[1]!) });
   },
 };
 
@@ -166,8 +171,8 @@ export const SemanticUnavailable: Story = {
     await pageReady({ canvasElement });
     await assertFailure(visualNovelZoneIds.unavailable, 503, 'semantic_not_ready', '1');
     const releases = await readZone(visualNovelZoneIds.unavailable, 'releases');
-    expect(releases.status).toBe(200);
-    expect(await releases.json()).toHaveProperty('reads', {});
+    expect(releases.status).toBe(503);
+    expect(releases.headers.get('retry-after')).toBe('1');
   },
 };
 

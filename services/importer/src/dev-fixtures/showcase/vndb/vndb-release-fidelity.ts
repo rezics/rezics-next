@@ -292,7 +292,7 @@ export function vndbReleaseVocabulary(
 ): SourceVocabularyRequest['rows'] {
   const rows: SourceVocabularyRequest['rows'][number][] = [];
   if (WORK_ID.test(owner.external_id)) {
-    const work: NativeIdentity = { id: subject, type: 'wd:Q689445', releaseDigest: bundledDigest };
+    const work: NativeIdentity = { id: subject, type: 'schema:VideoGame', releaseDigest: bundledDigest };
     identities.set(owner.external_id, work);
     const code = facts.works.get(owner.external_id)?.devstatus;
     if (code !== undefined)

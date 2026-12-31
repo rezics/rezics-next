@@ -27,7 +27,7 @@ export type CollectionListFactsDependencies = {
 export async function attachCollectionListFacts<T extends { subjectId: string }>(
   deps: CollectionListFactsDependencies,
   members: readonly T[],
-  options: { languages?: readonly string[]; revalidate: () => Promise<void> },
+  options: { languages?: readonly string[]; genre?: string; revalidate: () => Promise<void> },
 ): Promise<(T & { subject: SubjectSummary; facts: Record<string, CopyWorkListFact[]> })[]> {
   if (members.length > 100) throw new RangeError('Collection list facts accept at most 100 raw members');
   const originals = members.map((member) => member.subjectId);
@@ -42,7 +42,10 @@ export async function attachCollectionListFacts<T extends { subjectId: string }>
       const languages = options.languages?.length ? { languages: options.languages } : {};
       const summaries = await readSubjectSummaries(deps, terminals, languages);
       // Exactly one actual native fact batch, retaining raw multiplicity for the helper's independent 100 bound.
-      const facts = await readListPresentationFacts(deps, originals, languages);
+      const facts = await readListPresentationFacts(deps, originals, {
+        ...languages,
+        ...(options.genre === undefined ? {} : { exactGenre: options.genre }),
+      });
       const disclosed = valid.filter((id) => facts.get(id) != null);
       const current = await readIdentityMappings(deps.pool, disclosed);
       for (const [index, original] of disclosed.entries()) {
@@ -64,6 +67,14 @@ export async function attachCollectionListFacts<T extends { subjectId: string }>
       return members.flatMap((member) => {
         const value = facts.get(member.subjectId);
         const subject = value ? summaries.get(value.id) : null;
+        if (
+          options.genre !== undefined &&
+          (!subject ||
+            subject.id !== member.subjectId ||
+            subject.type !== 'schema:VideoGame' ||
+            !value?.facts['schema:genre']?.some((fact) => fact.kind === 'item' && fact.id === options.genre))
+        )
+          return [];
         return value && subject && subject.id === value.id ? [{ ...member, subject, facts: value.facts }] : [];
       });
     }),

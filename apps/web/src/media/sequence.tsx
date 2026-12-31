@@ -86,10 +86,17 @@ export function MediaSequence<T>({ items, strategy, strip, overlay, slot, label,
     }
     const container = list.current;
     const item = container?.children[active];
-    if (!container || !(item instanceof HTMLElement) || container.matches(':focus-within, :hover')) return;
-    const top = item.offsetTop;
-    if (top < container.scrollTop || top + item.clientHeight > container.scrollTop + container.clientHeight)
-      container.scrollTop = top - (container.clientHeight - item.clientHeight) / 2;
+    if (!container || !(item instanceof HTMLElement)) return;
+    const reveal = () => {
+      if (!container.clientHeight || container.matches(':focus-within, :hover')) return;
+      const top = item.offsetTop;
+      if (top < container.scrollTop || top + item.clientHeight > container.scrollTop + container.clientHeight)
+        container.scrollTop = top - (container.clientHeight - item.clientHeight) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(container);
+    return () => observer.disconnect();
   }, [active, api, strip, visible]);
   if (!strip)
     return (

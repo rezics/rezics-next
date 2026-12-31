@@ -4,6 +4,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { characterAppearanceOrigin, subjectVisitReturn } from '../pages/subject-visit-navigation';
 import { candidateContext } from './candidate-context';
 import { gameTypes } from './contract/media-types';
+import { gameCreatePath } from './game-create-path';
 import type { Release } from '@rezics/definitions';
 import { isFileOrGroupType } from './catalogue-file-profile/model';
 import { addonPublicCorrectionHref, type AddonPublicOrigin } from './addon-public-visit';
@@ -191,6 +192,11 @@ export const catalogueEntries = {
     label: id ? m.recipe_edit({}, options(locale)) : m.recipe_title({}, options(locale)),
     href: id ? `${subject({ id, label: label ?? '', locale })}/recipe` : `/${locale}/catalogue/recipe`,
   }),
+  visualNovel: ({ locale }: Locale): CatalogueEntry => ({
+    group: 'create',
+    label: m.rw_catalogue_visual_novel({}, options(locale)),
+    href: `/${locale}${gameCreatePath('visual-novel')}`,
+  }),
   gameProfile: ({
     id,
     type,
@@ -203,7 +209,9 @@ export const catalogueEntries = {
     return {
       group: id ? 'edit' : 'create',
       label: m.game_profile_title({}, options(locale)),
-      href: id ? `${subject({ id, label, locale })}/game` : `/${locale}/catalogue/game`,
+      href: id
+        ? `${subject({ id, label, locale })}/game`
+        : `/${locale}${gameCreatePath(type === 'wd:Q20631656' ? 'release' : 'game')}`,
     };
   },
   album: ({

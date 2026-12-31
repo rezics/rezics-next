@@ -37,6 +37,7 @@ import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import type { MouseEvent, ReactNode } from 'react';
 import type { PropertyDefinition } from '@rezics/definitions';
+import { isGameReleaseWorkLink } from '@rezics/definitions/contract';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -1620,7 +1621,7 @@ export function StatementFields({
                   <p className="text-sm text-muted-foreground">
                     {watch
                       ? m.rw_catalogue_watch_help({}, o)
-                      : definition?.multivalued
+                      : definition?.multivalued || isGameReleaseWorkLink(current.public.subject.type, draft.property.id)
                         ? m.correction_multiple({}, o)
                         : m.correction_single({}, o)}
                   </p>

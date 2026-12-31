@@ -36,7 +36,6 @@ test('recorded release frames work descendants, people, music and recipes throug
     ['schema:Movie', '5:7'],
     ['rezics:VideoWork', '16:9'],
     ['schema:VideoGame', '5:7'],
-    ['wd:Q689445', '5:7'],
     ['wd:Q95074', '5:7'],
     ['schema:Person', '5:7'],
     ['schema:MusicAlbum', '5:7'],

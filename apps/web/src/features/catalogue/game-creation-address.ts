@@ -2,7 +2,7 @@ import { fallbackFieldName } from './field-name';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { m } from '../../paraglide/messages.js';
-import type { SnakInput, StatementInput } from './statement-editor';
+import { creationStatement, type SnakInput, type StatementInput } from './statement-editor';
 import { statementHolderKey } from './statement-editor-view';
 import { controlId, presentStatementViolations } from './statement-validation-presentation';
 
@@ -25,19 +25,21 @@ export function gameCreationAddress(
   const propertyName =
     pickText(release.properties[property]?.labels ?? {}, locale).text || fallbackFieldName(property, locale);
   if (!tail) return { id: `${id}-fact`, label: `${propertyName} ${ordinal + 1}` };
-  let part: SnakInput | undefined = row.statement;
+  // Native indices omit unused citation controls. Keep the original part identities for focus.
+  const statement = creationStatement(row.statement);
+  let part: SnakInput | undefined = statement;
   let address = 'fact';
   let path = tail;
   let section = '';
   const qualifier = /^\/qualifiers\/(0|[1-9]\d*)(\/.*)$/.exec(tail);
   const reference = /^\/references\/(0|[1-9]\d*)\/parts\/(0|[1-9]\d*)(\/.*)$/.exec(tail);
   if (qualifier) {
-    part = row.statement.qualifiers?.[Number(qualifier[1])];
+    part = statement.qualifiers?.[Number(qualifier[1])];
     address = `qualifier-${qualifier[1]}`;
     path = qualifier[2]!;
     section = `${m.correction_qualifiers({}, o)} ${Number(qualifier[1]) + 1}`;
   } else if (reference) {
-    part = row.statement.references[Number(reference[1])]?.parts[Number(reference[2])];
+    part = statement.references[Number(reference[1])]?.parts[Number(reference[2])];
     address = `reference-${reference[1]}-part-${reference[2]}`;
     path = reference[3]!;
     section = `${m.correction_references({}, o)} ${Number(reference[1]) + 1}`;
@@ -49,7 +51,7 @@ export function gameCreationAddress(
       label: m.game_profile_review_removed({ field: fieldLabel }, o),
     };
   const partName = pickText(release.properties[part.property.id]?.labels ?? {}, locale).text;
-  const nestedKey = part !== row.statement ? statementHolderKey(part) : undefined;
+  const nestedKey = part !== statement ? statementHolderKey(part) : undefined;
   // Match validation against native indices before translating to a stable local part.
   if (release.properties[part.property.id]?.datatype === 'wikibase-item') {
     if (path !== '/value/content') return { id: `${id}-fact`, label: fieldLabel };
@@ -61,7 +63,7 @@ export function gameCreationAddress(
   }
   const presented = presentStatementViolations(
     [{ pointer: `/statement${tail}`, code: 'invalid_format' }],
-    row.statement,
+    statement,
     release,
     locale,
     id,
@@ -95,7 +97,7 @@ export function gameCreationAddress(
       return { id: presented.target, withdrawnId: `${id}-fact`, label: `${fieldLabel} · ${presented.label}` };
     return;
   }
-  if (part !== row.statement) {
+  if (part !== statement) {
     if (nestedKey === undefined)
       return {
         id: `${id}-fact`,
@@ -107,8 +109,6 @@ export function gameCreationAddress(
     id: target,
     withdrawnId: `${id}-fact`,
     label:
-      part === row.statement && field === 'value'
-        ? fieldLabel
-        : [fieldLabel, presented.label].filter(Boolean).join(' · '),
+      part === statement && field === 'value' ? fieldLabel : [fieldLabel, presented.label].filter(Boolean).join(' · '),
   };
 }

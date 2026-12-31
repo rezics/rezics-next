@@ -572,6 +572,26 @@ test('start offers only declared modes and units, applying total policy as the p
   }
 });
 
+test('a game can track minutes and percent on one session without converting either value', async () => {
+  const initial = page();
+  initial.selectedSubject = { ...subject(1), type: 'schema:VideoGame', types: ['schema:VideoGame'] };
+  initial.progressChoices = progressFormChoices(bundledRelease, 'schema:VideoGame', 'en');
+  const h = await mount(initial);
+  try {
+    const start = within(h.host.querySelector('[data-progress-start]') as unknown as HTMLElement);
+    await act(async () => h.user.click(start.getByRole('checkbox', { name: m.library_audio_add_percent() })));
+    const first = await h.start('start');
+    expect(first.data).toMatchObject({
+      subjectId: initial.subjectId,
+      mode: 'scalar_amount',
+      unit: 'minute',
+      additionalMeasures: [{ unit: 'percent' }],
+    });
+  } finally {
+    await h.close();
+  }
+});
+
 test('a listening session retains the exact edition, whole duration and independent percent on retry', async () => {
   const initial = page();
   initial.selectedSubject = { ...subject(1), type: 'bf:Instance', types: ['bf:Instance'] };

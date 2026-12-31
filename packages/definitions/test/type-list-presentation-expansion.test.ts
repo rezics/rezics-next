@@ -309,7 +309,8 @@ test('published catalogue and both normal recordings share the new immutable rel
     datatype: 'wikibase-item',
     targets: ['schema:CreativeWork'],
   });
-  for (const type of Object.values(bundledRelease.types)) expect(type.listPresentation!.imageAspect).toBe('portrait');
+  for (const [id, type] of Object.entries(bundledRelease.types))
+    expect(type.listPresentation?.imageAspect, id).toBe(id === 'rezics:VideoWork' ? 'landscape' : 'portrait');
   const active = await Bun.file(
     new URL('../../../apps/web/src/kernel/recorded/definitions-active.json', import.meta.url),
   ).json();

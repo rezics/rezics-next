@@ -1,3 +1,4 @@
+import { bangumiGameType, isBangumiVideoGame } from '@rezics/conversion/bangumi';
 import { observeSeedPreparation, seedPreparationFailure, type EnterSeedPreparation } from './seed-preparation.ts';
 import { SeedFinalization, finalizeSeedResult, seedImportRunFailure } from './seed-cli.ts';
 import { MAX_IMPORT_DEADLINE_MS } from '../../api/import-fetch.ts';
@@ -114,6 +115,13 @@ import { createPublicBulkClient } from '../../api/public-bulk-client.ts';
 import { publishShowcase, publishShowcaseVocabulary } from '../showcase/showcase-publication.ts';
 import { captureShowcaseCommands, ShowcaseJournal } from '../showcase/showcase-journal.ts';
 import type { ShowcasePublicationResult } from '../showcase/showcase-publication-contract.ts';
+import {
+  publishShowcaseGameGenres,
+  publishShowcaseGameIdentity,
+  showcaseGamePair,
+  type ShowcaseGameGenre,
+  type ShowcaseGameReview,
+} from '../showcase/showcase-games.ts';
 import {
   prepareShowcaseBangumiSelectedCharacterVocabulary,
   readShowcaseBangumiSelectedCharacterVocabulary,
@@ -705,6 +713,10 @@ export async function planCrossMediaSeed(
       continue;
     }
     const type = row.type as number;
+    if (type === 4 && !bangumiGameType(row.platform)) {
+      gap('bangumi', 'subject', row, 'Type 4 category does not identify a supported game, application or add-on');
+      continue;
+    }
     if (type === 2 && titled.has(id)) anime.add(family);
     plan.franchises[family].bangumi.push(String(id));
     member({ source: 'bangumi', key: String(id), kind: 'work', membership: 'family', franchise: family });
@@ -730,8 +742,12 @@ export async function planCrossMediaSeed(
   for (const [id, family] of familyIds) if (types.get(id) === 2) selectedAnime.set(id, family);
   for (const [id, family] of referencedWorks) {
     if (familyIds.has(id) || !subjects.has(id)) continue;
-    member({ source: 'bangumi', key: String(id), kind: 'work', membership: 'referenced', franchise: family });
     const row = subjects.get(id)!;
+    if (row.type === 4 && !bangumiGameType(row.platform)) {
+      gap('bangumi', 'subject', row, 'Type 4 category does not identify a supported game, application or add-on');
+      continue;
+    }
+    member({ source: 'bangumi', key: String(id), kind: 'work', membership: 'referenced', franchise: family });
     if ([1, 2, 4].includes(row.type as number))
       plan.records.bangumi.push({ source: 'bangumi', key: String(id), revision: null, payload: row });
   }
@@ -787,6 +803,10 @@ export async function planCrossMediaSeed(
       if (!familyIds.has(sid) && !familyIds.has(rid) && !referencedWorks.has(sid) && !referencedWorks.has(rid))
         continue;
       const family = types.get(sid);
+      if ([sid, rid].some((id) => types.get(id) === 4 && !isBangumiVideoGame(subjects.get(id)))) {
+        gap('bangumi', 'subject-relations', row, 'Game relation requires a confirmed game work');
+        continue;
+      }
       const code = row.relation_type;
       const mapping = family === undefined ? undefined : bangumiRelation(family, code);
       if (!mapping) {
@@ -885,7 +905,9 @@ export async function planCrossMediaSeed(
 
   const characters = new Set<number>();
   const persons = new Set<number>();
-  const familyWorks = new Set(familyIds.keys());
+  const familyWorks = new Set(
+    [...familyIds.keys()].filter((id) => types.get(id) !== 4 || isBangumiVideoGame(subjects.get(id))),
+  );
   const creditWorks = new Set([...familyWorks, ...selectedAnime.keys()]);
   const importedWorks = new Set([...plan.records.bangumi, ...plan.entities.bangumi].map((record) => record.key));
   const selectedAnimeWorks = new Set(
@@ -905,7 +927,7 @@ export async function planCrossMediaSeed(
         (record) =>
           record.payload &&
           typeof record.payload === 'object' &&
-          record.payload.type === 4 &&
+          isBangumiVideoGame(record.payload) &&
           familyIds.has(Number(record.key)),
       )
       .map((record) => record.key),
@@ -2467,8 +2489,8 @@ function currentReleaseEndpoint(
 }
 
 /**
- * Current endpoint for a selected typed work relation. VNDB work endpoints are native visual novels whose
- * identity is wdt:P3180; Bangumi endpoints keep their own subject, character and person identities.
+ * A game may carry both provider identifiers. Check the exact requested source and grain
+ * independently of the other key and independently of any genre selection.
  */
 export function currentWorkRelationEndpoint(
   read: ReviewedSubjectRead | null,
@@ -2478,7 +2500,7 @@ export function currentWorkRelationEndpoint(
   failure?: unknown,
 ): RelationEndpointCurrentness {
   return /^v[1-9][0-9]*$/u.test(externalId)
-    ? currentVndbIdentityEndpoint(read, externalId, nativeSubjectId, expectedType, 'wd:Q689445', failure, true)
+    ? currentVndbIdentityEndpoint(read, externalId, nativeSubjectId, expectedType, 'schema:VideoGame', failure, true)
     : currentBangumiRelationEndpoint(read, externalId, nativeSubjectId, expectedType, failure);
 }
 
@@ -2508,6 +2530,7 @@ function currentBangumiRelationEndpoint(
 }
 
 export type CrossMediaSeedExtras = {
+  showcaseGameReview?: ShowcaseGameReview;
   /** Calendar date from verified source snapshot provenance for VNDB observations. */
   sourceSnapshotAsOf?: string;
   vocabularyAdmission?: ImporterOptions['vocabularyAdmission'];
@@ -2936,6 +2959,50 @@ export async function seedCrossMedia(
               digest: conversion.digest,
               converterRevision: conversion.converter_revision,
             });
+        }
+      }
+      if (provider === 'vndb' && extras?.showcaseGameReview) {
+        const { bangumiId, vndbId } = showcaseGamePair;
+        const bangumi = plan.records.bangumi.find((record) => record.key === bangumiId);
+        const vndb = plan.records.vndb.find((record) => record.key === vndbId);
+        if (bangumi && vndb) {
+          const holder = importer.session.bindings.claim({ source: crossMediaAliases.bangumi, external_id: bangumiId });
+          const peer = importer.session.bindings.claim({ source: crossMediaAliases.vndb, external_id: vndbId });
+          ensure(holder?.state === 'bound' && isBangumiVideoGame(bangumi.payload), 'Missing reviewed game work');
+          const subjectId = holder.subject;
+          ensure(
+            !peer || peer.state === 'pending' || (peer.state === 'bound' && peer.subject === subjectId),
+            'Conflicting reviewed game claims',
+          );
+          const identity = (source: 'bangumi' | 'vndb', record: SourceRecord, property: string) => {
+            const converter =
+              source === 'vndb'
+                ? registration
+                : bindSourceRegistration(selectedFamilyAdmission(source), {
+                    source: crossMediaAliases.bangumi,
+                    converterRevision: crossMediaBangumiRevision,
+                  });
+            const output = converter.convert(
+              { external_id: record.key, record_revision: record.revision ?? 'unversioned', record: record.payload },
+              { source: converter.source, subjectId },
+            );
+            const proposal = output.proposals.find(
+              (row) => row.op === 'propose' && row.statement.property.id === property,
+            );
+            ensure(proposal?.op === 'propose', 'Missing reviewed game identity proposal');
+            return proposal;
+          };
+          // A sealed bootstrap already follows successful publication. Replay its exact body if
+          // pending, or ask the catalogue to recheck a bound pair without another editorial pass.
+          const binding = peer
+            ? { ...showcaseGamePair, subjectId }
+            : await publishShowcaseGameIdentity(
+                extras.showcaseGameReview,
+                subjectId,
+                identity('bangumi', bangumi, 'wdt:P5732'),
+                identity('vndb', vndb, 'wdt:P3180'),
+              );
+          importer.bindSessionDependencies({ reviewedGameBindings: [binding] });
         }
       }
       async function* records() {
@@ -3570,6 +3637,7 @@ export type CrossMediaSeedCliOptions = {
 export type CrossMediaSeedReport = CrossMediaSeedResult & {
   persona?: DevelopmentShowcaseResult;
   showcase?: ShowcasePublicationResult;
+  gameGenres?: readonly ShowcaseGameGenre[];
   /** Native paired merge of the selected Person pair, observed after its identifiers were adopted. */
   personMerge?: ReviewedPersonPublication;
 };
@@ -3652,7 +3720,13 @@ async function runSeedCli(
   let plan = await planCrossMediaSeed(input, {
     deferVndbCharacterAppearances: true,
     ...(options.includeReviewedPersonCredits ? { includeReviewedPersonCredits: true } : {}),
-    ...(options.selection ? { selection: showcaseFranchiseSelection(options.selection) } : {}),
+    ...(options.selection
+      ? {
+          selection: showcaseFranchiseSelection(options.selection, {
+            reviewGameIdentity: options.publishReviewedPersonMerge !== false && values.has('--showcase-state'),
+          }),
+        }
+      : {}),
     ...(plannedBooks?.selected.series.length && plannedBooks.selected.volumes.length
       ? { bookAnime: plannedBooks.selected.anime }
       : {}),
@@ -3957,6 +4031,9 @@ async function runSeedCli(
         bangumiCareerBindings = await readShowcaseBangumiSelectedCharacterVocabulary({ plan, port, journal });
     }
     const seedExtras = (references: VndbCreditVocabularyReferences | undefined): CrossMediaSeedExtras => ({
+      ...(options.publishReviewedPersonMerge !== false && journal && publicClient
+        ? { showcaseGameReview: { journal, publicClient, review: importPort } }
+        : {}),
       ...(options.sourceSnapshotAsOf === undefined ? {} : { sourceSnapshotAsOf: options.sourceSnapshotAsOf }),
       ...(references ? { vndbCreditReferences: references } : {}),
       vndbCharacterProfileBindings: characterProfileBindings,
@@ -4689,6 +4766,20 @@ async function runSeedCli(
         tagParentRefreshes,
         traceFinalManifest: process.env.REZICS_SHOWCASE_PUBLICATION_TRACE === '1',
       });
+    // Curated genre assertions depend on both the reviewed Concept and the publicly adopted work identifier.
+    const genreId = reviewedSubjects?.['game-genre-visual-novel'];
+    const publishedGames = new Map<string, ReviewedSubjectRead>();
+    const gameGenres =
+      showcase && journal && publicClient && genreId
+        ? await publishShowcaseGameGenres({
+            records: showcase.manifest.records,
+            genreId,
+            journal,
+            publicClient,
+            review: importPort,
+            onPublished: (read) => publishedGames.set(read.subject.id, read),
+          })
+        : [];
     // The reviewed endpoints exist only after the preceding showcase adoption has committed.
     finalization.enter('person-merge');
     const personMerge =
@@ -4764,9 +4855,35 @@ async function runSeedCli(
             readPublic: (id) => publicClient.readSubject(id),
           })
         : undefined;
+    // A cold seed may have had only a proposal when the original reading list was assembled.
+    // Promote only the independently confirmed public identifiers on the game we just read.
+    for (const record of showcase?.manifest.records ?? []) {
+      if (!record.subjectId || record.kind !== 'work' || record.nativeType !== 'schema:VideoGame') continue;
+      const current = publishedGames.get(record.subjectId);
+      if (
+        !current ||
+        currentProviderIdentity(current, {
+          provider: record.provider,
+          externalId: record.sourceKey,
+          nativeSubjectId: record.subjectId,
+          expectedType: record.nativeType,
+          allowCanonicalRedirect: false,
+        }) !== 'current'
+      )
+        continue;
+      readings.set(record.provider + mergeSeparator + record.sourceKey, {
+        source: record.provider,
+        externalId: record.sourceKey,
+        boundSubjectId: record.subjectId,
+        selection: 'selected',
+        subject: current,
+        route: subjectRoute(current),
+      });
+    }
     const { bangumiGenrePublication, bangumiGameGenrePublication, ...publicCombinedResultFields } = combinedResult;
     const publicCombinedResult = {
       ...publicCombinedResultFields,
+      readings: [...readings.values()],
       vndbWorkRelations: showcase?.vndbWorkRelations ?? combinedResult.vndbWorkRelations,
       ...(afterMerge
         ? {
@@ -4790,6 +4907,8 @@ async function runSeedCli(
         : undefined;
     const report = {
       ...publicCombinedResult,
+      ...(gameGenres.length ? { gameGenres } : {}),
+      ...(gameGenres.some((entry) => entry.status === 'withheld') ? { status: 'imported-with-gaps' as const } : {}),
       ...(persona ? { persona } : {}),
       ...(personMerge
         ? {
@@ -4832,7 +4951,7 @@ async function runSeedCli(
         process.stdout.write(
           showcase
             ? 'Imported ' +
-                (combinedResult.readings.length + (books?.readings.length ?? 0)) +
+                (publicCombinedResult.readings.length + (books?.readings.length ?? 0)) +
                 ' records; publication ' +
                 showcase.status +
                 '; ' +
@@ -4841,7 +4960,7 @@ async function runSeedCli(
                 resultPath +
                 '\n'
             : 'Imported ' +
-                (combinedResult.readings.length + (books?.readings.length ?? 0)) +
+                (publicCombinedResult.readings.length + (books?.readings.length ?? 0)) +
                 ' records; ' +
                 (combinedResult.gaps.length +
                   combinedResult.characterDiagnostics.length +

@@ -1,3 +1,5 @@
+import type { ProgressScalarMeasure } from '@rezics/progress';
+
 export const entryStates = {
   planned: 'Planned',
   in_progress: 'In progress',
@@ -14,6 +16,9 @@ export type Run = {
   endedAt: string;
   durationSeconds: number;
 };
+
+export type GameProgressUnit = 'minute' | 'percent';
+export type GameProgressUnits = [GameProgressUnit] | ['minute', 'percent'];
 
 export type ActivityView =
   | { kind: 'runs'; runs: Run[]; skipped: number }
@@ -36,8 +41,7 @@ export type ActivityView =
         state: string;
         unit: string;
         mode: string;
-        amount: string | null;
-        total: string | null;
+        measures: ProgressScalarMeasure[];
         startedAt: string;
         versionSubjectId: string | null;
       }[];
@@ -50,8 +54,8 @@ export type ActivityChoice =
   | { kind: 'upload'; originId: string }
   | { kind: 'retire'; id: string }
   | { kind: 'library'; state: EntryState }
-  | { kind: 'start'; unit: 'minute' | 'percent' }
-  | { kind: 'record'; sessionId: string; amount: string }
+  | { kind: 'start'; units: GameProgressUnits }
+  | { kind: 'record'; sessionId: string; unit: GameProgressUnit; amount: string }
   | { kind: 'complete' | 'abandon'; sessionId: string }
   | { kind: 'rating'; units: number | null };
 

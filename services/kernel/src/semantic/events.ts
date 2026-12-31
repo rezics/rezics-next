@@ -38,6 +38,7 @@ export const CATALOGUE_ACTIVATION_CHECKPOINTED = 'com.rezics.definitions.catalog
 export const CATALOGUE_PROGRESS = 'com.rezics.definitions.catalogue.progress.v1' as const;
 export const CATALOGUE_ACTIVATED = 'com.rezics.definitions.catalogue.activated.v1' as const;
 
+export const SUBJECT_IMPORT_BOUND = 'com.rezics.subject.import-bound.v1' as const;
 export const SUBJECT_MERGED = 'com.rezics.subject.merged.v1' as const;
 export const SUBJECT_ADOPTED = 'com.rezics.subject.adopted.v1' as const;
 export const SUBJECT_REVISED = 'com.rezics.subject.revised.v1' as const;
@@ -199,10 +200,7 @@ export const SEMANTIC_EVENTS = {
     },
     { additionalProperties: false },
   ),
-  [IDENTITY_SCOPE_DIRECTORY_ENROLLED]: Type.Object(
-    { transactionId: UUID },
-    { additionalProperties: false },
-  ),
+  [IDENTITY_SCOPE_DIRECTORY_ENROLLED]: Type.Object({ transactionId: UUID }, { additionalProperties: false }),
   'com.rezics.semantic.public-output.capture.v1': Type.Object({ captureId: UUID }, { additionalProperties: false }),
   [CATALOGUE_ARTIFACT]: Type.Object(
     {
@@ -362,6 +360,7 @@ export const SEMANTIC_EVENTS = {
     },
     { additionalProperties: false },
   ),
+  [SUBJECT_IMPORT_BOUND]: Type.Object({ id: UUID }, { additionalProperties: false }),
   [SUBJECT_MERGED]: Type.Object({ id: UUID, survivor: UUID }, { additionalProperties: false }),
   [RELATION_FACET_CHANGED]: Type.Object(
     {

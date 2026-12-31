@@ -6,8 +6,10 @@ import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../session/browser-state';
 import { GameProfile } from './game-profile-view';
+import type { GameCreation } from './game-create-path';
 import {
   loadGameProfile,
+  loadVisualNovelGenre,
   createCatalogueGame,
   proposeGameClassification,
   loadGameClassificationReview,
@@ -21,11 +23,13 @@ import { useCatalogueTargetSearch } from './relation-editor-search';
 
 function GameProfileSessionLive({
   id,
+  creation,
   locale,
   visit,
   address,
 }: {
   id?: string;
+  creation?: GameCreation | undefined;
   locale: string;
   visit?: GameCurrentVisit | undefined;
   /** Included in the existing session and editor lifetime, including source release replacement. */
@@ -42,12 +46,14 @@ function GameProfileSessionLive({
       reader={session.state === 'signed-in' ? (session.subject ?? null) : null}
       visit={visit}
       address={address}
+      creation={creation}
       session={session.state}
       search={search}
       onNavigate={(href) => {
         window.location.assign(href);
       }}
       transport={{
+        genre: (signal) => loadVisualNovelGenre({ signal }),
         load: () => loadGameProfile({ data: id && visit ? { id, locale, search: gameVisitSearch(visit) } : id }),
         create: (data) => createCatalogueGame({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
         eligibility,

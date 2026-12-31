@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { UI_LOCALES, platformRegistry, validateZoneStarter } from '@rezics/composition';
+import { gameGenreFilter } from '@rezics/filter';
 import { bundledRelease } from '../src/bundled.ts';
 
 const homeTypes: Record<string, string[]> = {
   book: ['schema:Book'],
   recipe: ['schema:Recipe'],
-  'visual-novel': ['wd:Q689445'],
+  'visual-novel': ['schema:VideoGame'],
   game: ['schema:VideoGame'],
   anime: ['schema:Movie', 'schema:TVSeries'],
   manga: ['schema:ComicSeries'],
@@ -23,15 +24,17 @@ function expectLocales(record: Record<string, string>) {
   }
 }
 
-function typeListTypes(value: unknown, found: unknown[] = []): unknown[] {
+type TypeListProps = { types?: unknown; filter?: unknown };
+
+function typeLists(value: unknown, found: TypeListProps[] = []): TypeListProps[] {
   if (Array.isArray(value)) {
-    for (const entry of value) typeListTypes(entry, found);
+    for (const entry of value) typeLists(entry, found);
     return found;
   }
   if (value !== null && typeof value === 'object') {
-    const node = value as { type?: unknown; props?: { types?: unknown } };
-    if (node.type === 'TypeList') found.push(node.props?.types);
-    for (const entry of Object.values(value)) typeListTypes(entry, found);
+    const node = value as { type?: unknown; props?: TypeListProps };
+    if (node.type === 'TypeList' && node.props) found.push(node.props);
+    for (const entry of Object.values(value)) typeLists(entry, found);
   }
   return found;
 }
@@ -48,7 +51,9 @@ for (const [group, types] of Object.entries(homeTypes)) {
     expectLocales(context.labels);
     const scope = [...filterIds].filter((id) => id.startsWith(`${group}/`)).sort();
     for (const id of scope) expectLocales(bundledRelease.filters![id]!.labels);
-    expect(bundledRelease.filters![`${group}/all`]!.filter).toEqual({ type: { in: types } });
+    const genre = group === 'visual-novel';
+    const homeFilter = genre ? gameGenreFilter('all') : { type: { in: types } };
+    expect(bundledRelease.filters![`${group}/all`]!.filter).toEqual(homeFilter);
 
     const starter = JSON.parse(read(`presentation/${group}/zone.json`)) as {
       labels: Record<string, string>;
@@ -60,6 +65,16 @@ for (const [group, types] of Object.entries(homeTypes)) {
     expect(starter.scope.toSorted()).toEqual(scope);
     const home = starter.pages.filter((page) => page.route === '');
     expect(home).toHaveLength(1);
-    expect(typeListTypes(home[0]!.document)).toEqual([types]);
+    const lists = typeLists(home[0]!.document);
+    expect(lists.map((list) => list.types)).toEqual([types]);
+    if (genre) {
+      expect(lists[0]!.filter).toEqual({ saved: 'visual-novel/all' });
+      for (const key of ['releases', 'before-2000'] as const)
+        expect(bundledRelease.filters![`visual-novel/${key}`]!.filter).toEqual(gameGenreFilter(key));
+      const releases = starter.pages.find((page) => page.route === 'releases')!;
+      expect(typeLists(releases.document)).toMatchObject([
+        { types: ['wd:Q20631656'], filter: { saved: 'visual-novel/releases' } },
+      ]);
+    }
   });
 }

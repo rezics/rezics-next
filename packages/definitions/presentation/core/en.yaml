@@ -13,6 +13,8 @@ types:
   schema:Country: 'country'
   schema:Event: 'event'
 properties:
+  rezics:spinOffOf: 'Spin-off of'
+  wdt:P361: part of
   rezics:aboutPost: 'About post'
   rezics:background: 'Background'
   rezics:history: 'History'
@@ -124,6 +126,8 @@ properties:
   schema:startDate: 'start date'
   schema:endDate: 'end date'
 inverseProperties:
+  rezics:spinOffOf: 'Spin-offs'
+  wdt:P361: 'Parts'
   wdt:P840: 'Works set here'
   wdt:P166: 'Award recipients'
   schema:citation: 'Cited by'
@@ -161,6 +165,8 @@ inverseProperties:
   rezics:releaseGroup: 'files from this release group'
   schema:containedInPlace: 'Contains places'
 propertyDescriptions:
+  rezics:spinOffOf: 'The original work from which this spin-off work derives.'
+  wdt:P361: 'The larger work containing this work, such as a parent story or compilation.'
   rezics:aboutPost: 'For an in-depth introduction with optional media, paste a link to the exact public revision of a post linked to this subject. Choose the language of the post.'
   rezics:background: 'Explain how the subject originated or was created, citing sources.'
   rezics:history: 'Trace the subject’s development over time, citing sources.'
@@ -226,7 +232,7 @@ propertyDescriptions:
   wdt:P648: 'An Open Library identifier, such as OL45804W, OL7353617M or OL23919A; use the identifier, not the page URL.'
   wdt:P5732: 'The numeric Bangumi subject identifier, for example 123; not a person or character ID.'
   wdt:P6298: 'The numeric Bangumi person identifier; separate from subject and character IDs.'
-  wdt:P3180: 'A VNDB identifier with its entity prefix, such as v17, r123, p1 or s1; not a URL.'
+  wdt:P3180: 'Enter the full VNDB ID, such as v17 for a game or r123 for a release. Keep the entity prefix for other records, such as p1 or s1.'
   schema:illustrator: 'A person or organization credited with illustrations for this work or publication.'
   schema:director: 'A person or organization credited with directing this work or publication.'
   schema:musicBy: 'A person or organization credited with composing the music.'

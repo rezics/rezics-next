@@ -1,7 +1,7 @@
 import { admitFilter, parseFilter } from '@rezics/filter';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
-import { checkSubjectInput } from '../src/validate.ts';
+import { checkStatementInput, checkSubjectInput } from '../src/validate.ts';
 import { readInventory } from './support/inventory.ts';
 
 const workFacets = [
@@ -93,6 +93,7 @@ test('a game, its releases by platform and language and its add-ons are catalogu
       'schema:datePublished',
       'schema:publisher',
       'wdt:P178',
+      'wdt:P2899',
       'wdt:P31',
       'wdt:P437',
     ]),
@@ -100,7 +101,13 @@ test('a game, its releases by platform and language and its add-ons are catalogu
   expect(release?.facets).toEqual(
     expect.arrayContaining(['schema:gamePlatform', 'schema:datePublished', 'schema:exampleOfWork']),
   );
-  expect(properties['schema:exampleOfWork']?.targets).toEqual(['schema:CreativeWork']);
+  expect(properties['wdt:P1889']?.targets).toEqual(['schema:VideoGame']);
+  expect(properties['wdt:P2899']).toMatchObject({
+    datatype: 'quantity',
+    units: ['http://www.wikidata.org/entity/Q577'],
+  });
+  for (const classification of ['wdt:P31', 'wdt:P437'])
+    expect(properties[classification]).toMatchObject({ datatype: 'wikibase-item', multivalued: true });
   expect(properties['schema:gamePlatform']).toMatchObject({
     datatype: 'wikibase-item',
     multivalued: true,
@@ -132,9 +139,57 @@ test('a game, its releases by platform and language and its add-ons are catalogu
     );
 });
 
+const id = (n: number) => '01939240-28a1-7c61-870c-' + String(n).padStart(12, '0');
+const fact = (key: string, content: string) => ({ property: { id: key }, value: { type: 'value', content } });
+const references = [{ parts: [fact('schema:citation', id(3))] }];
+const create = (type: string, statements: Record<string, unknown[]>) =>
+  checkSubjectInput({ type, labels: { en: 'North Quay' }, statements }, bundledRelease);
+
+test('one game accepts multiple genres and both work IDs, while the release keeps its own ID', () => {
+  const vndb = 'wdt:P3180';
+  const game = create('schema:VideoGame', {
+    'wdt:P5732': [fact('wdt:P5732', '123')],
+    [vndb]: [fact(vndb, 'v123')],
+    'schema:genre': [fact('schema:genre', id(1)), fact('schema:genre', id(2))],
+  });
+  expect(game.violations).toEqual([]);
+  expect(create('wd:Q20631656', { [vndb]: [fact(vndb, 'r123')] }).violations).toEqual([]);
+  for (const [holderType, misplaced] of [
+    ['schema:VideoGame', 'r123'],
+    ['wd:Q20631656', 'v123'],
+  ] as const) {
+    const statement = { ...fact(vndb, misplaced), references };
+    expect(create(holderType, { [vndb]: [statement] }).violations).toContainEqual({
+      pointer: '/statements/wdt:P3180/0/value/content',
+      code: 'invalid_format',
+    });
+    expect(checkStatementInput(statement, bundledRelease, { holderType }).violations).toContainEqual({
+      pointer: '/statement/value/content',
+      code: 'invalid_format',
+    });
+  }
+});
+
+test('only a game release can name multiple distinct games or add-ons as its works', () => {
+  const key = 'schema:exampleOfWork';
+  const holderType = 'wd:Q20631656';
+  const first = fact(key, id(1));
+  const both = { [key]: [first, fact(key, id(2))] };
+  const release = create(holderType, both);
+  expect(release.violations).toEqual([]);
+  expect(release.targets.map((target) => target.id)).toEqual([id(1), id(2)]);
+  const proposal = checkStatementInput({ ...first, references }, bundledRelease, { holderType });
+  expect(proposal.violations).toEqual([]);
+  const parents = ['schema:VideoGame', 'wd:Q209163'];
+  expect(proposal.targets.find((target) => target.id === id(1))?.targets).toEqual(parents);
+  for (const target of release.targets) expect(target.targets).toEqual(parents);
+  for (const invalid of [create(holderType, { [key]: [first, first] }), create('bf:Instance', both)]) {
+    expect(invalid.violations).toContainEqual({ pointer: '/statements/schema:exampleOfWork/1', code: 'out_of_range' });
+  }
+});
+
 test('independent servers can share a game and remain discoverable with incomplete connection details', () => {
   const game = '018f0000-0000-7000-8000-00a000000001';
-  const fact = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
   const link = { 'schema:game': [fact('schema:game', game)] };
   const address = (...hosts: string[]) => ({
     'rezics:serverAddress': hosts.map((host) => fact('rezics:serverAddress', host)),
@@ -172,7 +227,9 @@ test('independent servers can share a game and remain discoverable with incomple
     { statement: { property: 'rezics:serverVersion', in: ['1.21.x'] } },
   ];
   const filter = parseFilter({ and: [{ saved: 'game/servers' }, ...conditions] });
-  expect(admitFilter(filter, bundledRelease)).toEqual({ and: [{ type: { in: ['schema:GameServer'] } }, ...conditions] });
+  expect(admitFilter(filter, bundledRelease)).toEqual({
+    and: [{ type: { in: ['schema:GameServer'] } }, ...conditions],
+  });
 });
 
 test('Bangumi game fields are bundled or omitted with a reason', () => {

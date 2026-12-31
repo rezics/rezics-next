@@ -164,7 +164,7 @@ afterEach(() => {
 test('a released work and labelled role become exact operands and a current typed result opens natively', async () => {
   const metadata = characterPersonSelectionMetadata({ ...recording.release, digest: 'current-release' })!;
   expect(metadata.workTargets).toContain('schema:Book');
-  expect(metadata.workTargets).toContain('wd:Q689445');
+  expect(metadata.workTargets).toContain('schema:VideoGame');
   expect(metadata.roleTargets.people).toEqual(['skos:Concept']);
   expect(metadata.roleTargets.characters).toEqual([]); // P453 itself does not admit P3831 in this release.
   const roleTwin = '018f0000-0000-7000-8000-00a000000004';
@@ -184,10 +184,10 @@ test('a released work and labelled role become exact operands and a current type
       as_of: '2026-11-04T00:00:00.000Z',
       types: roles
         ? { 'skos:Concept': { ja: '概念' } }
-        : { 'schema:Book': { ja: '本' }, 'wd:Q689445': { ja: 'ビジュアルノベル' } },
+        : { 'schema:Book': { ja: '本' }, 'schema:VideoGame': { ja: 'コンピュータゲーム' } },
       subjects: (roles ? [role, roleTwin] : [work, secondWork]).map((id, index) => ({
         id,
-        type: roles ? 'skos:Concept' : index ? 'wd:Q689445' : 'schema:Book',
+        type: roles ? 'skos:Concept' : index ? 'schema:VideoGame' : 'schema:Book',
         labels: { ja: roles ? '主役' : '同名', 'zh-Hant': roles ? '主角' : '同名作品' },
         summary: null,
         ...(!roles
@@ -212,7 +212,7 @@ test('a released work and labelled role become exact operands and a current type
   expect(works.map((item) => item.id)).toEqual([work, secondWork]);
   expect(works[0]!.title).toContain('同名作品');
   expect(works[0]!.title).toContain('著者: 作者');
-  expect(works[1]!.typeLabel).toBe('ビジュアルノベル');
+  expect(works[1]!.typeLabel).toBe('コンピュータゲーム');
   const roles = await conditionEntityPicker(metadata.roleTargets.people, context)('主', signal);
   expect(roles.map((item) => item.id)).toEqual([role, roleTwin]);
   expect(roles[0]!.title).toContain('主角');

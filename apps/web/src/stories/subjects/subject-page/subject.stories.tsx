@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { visualNovelGenre } from '../../../kernel/fixtures/game-genres';
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
@@ -638,14 +639,15 @@ export const ImportedScores: Story = {
   play: pageReady,
   render: () => {
     const subject = storySubjects.find(({ id }) => id === IMPORTED_VN_SUBJECT_ID);
-    if (!subject) throw new Error('The admitted visual-novel story subject is missing.');
+    if (!subject || !('genres' in subject) || !subject.genres.includes(visualNovelGenre.id))
+      throw new Error('The imported game is missing its visual novel genre.');
     const locale = getLocale();
     const label = (subject.labels as Record<string, string>)[locale] ?? subject.labels.en;
     return (
       <main className="mx-auto w-full max-w-5xl space-y-8 p-6">
         <header className="space-y-2">
           <h1 className="font-sans text-3xl font-semibold tracking-tight">{label}</h1>
-          <p className="text-muted-foreground">Visual novel.</p>
+          <p className="text-muted-foreground">{visualNovelGenre.labels[locale] ?? visualNovelGenre.labels.en}</p>
         </header>
         <RatingsView
           control={{

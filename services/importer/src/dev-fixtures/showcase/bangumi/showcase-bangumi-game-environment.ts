@@ -5,6 +5,7 @@ import {
   bangumiGameEnvironmentReferenceKey,
   bangumiGameEnvironmentSourceHost,
   type BangumiGameEnvironmentProperty,
+  isBangumiVideoGame,
 } from '@rezics/conversion/bangumi';
 
 export { bangumiGameEnvironmentReferenceKey };
@@ -231,7 +232,7 @@ export function createShowcaseBangumiGameEnvironmentLookup(input: {
     async resolve({ owner, conversion, signal }) {
       if (owner.source !== input.sourceAlias || conversion.source !== 'bangumi') return {};
       const record = conversion.normalized as { type?: unknown; infobox?: unknown };
-      if (record.type !== 4) return {};
+      if (!isBangumiVideoGame(record)) return {};
       const projection = bangumiGameEnvironment({
         type: 4,
         ...(typeof record.infobox === 'string' ? { infobox: record.infobox } : {}),

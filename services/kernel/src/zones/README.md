@@ -47,6 +47,20 @@ Catalogue UUID discovery uses `prefix`. General TypeList name and count discover
 and its real typed tuples. A direct Subject target can use a Search point observation of a saved catalogue
 union. An unsupported point proof falls back to the native streams and their progress.
 
+For [Games and linked releases](../../../../docs/capabilities/zones/zone-membership.md#games-and-linked-releases),
+`game-scope.ts` checks the pinned templates and resolves the exact reviewed genre. Search owns the
+current type, selected relations, linked Game visibility and release year. A UUID stream coalesces
+overlapping selectors and discovers at most eight keys per round. `union.ts` requests one bounded
+observation for each range and another for final use. The work host reserves each batch before
+dispatch, charges rejected inputs and retains its full native row bound. Only ordered locators
+survive preparation. Direct destinations use the same current predicate without an index scan.
+
+`native-list.ts` delegates a single unmounted NAME list only after proving its exact intersection
+with the saved union. Search binds the native continuation to that Zone consumer. The page callback
+checks the current Zone, profile, source gate and Subject summaries before Search closes its
+selection. Preserve an empty checked release window's successor. The
+[native journey](../../test/zones/game-genre.test.ts) covers the continuation and direct withdrawal.
+
 For an unmounted Book catalogue, `complete-book-window.ts` can share one complete type observation with
 the classification menu. Search must prove exhaustion within the slot, match the active native NAME keys
 to the pinned publication, and confirm the same identities and population before disclosure. The ordered

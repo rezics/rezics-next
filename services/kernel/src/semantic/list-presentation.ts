@@ -62,7 +62,7 @@ import {
   type HomeReader,
   type MappingGuard,
 } from './list-presentation-identity.ts';
-import { isRelationProperty, type FactRow } from './item.ts';
+import { isRelationProperty, relationSlotId, type FactRow } from './item.ts';
 import { matchesTarget } from './targets.ts';
 import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
@@ -273,6 +273,21 @@ async function prepareListSubjectAccess(
   return { decisions, floors: captured };
 }
 
+/** An exact shelf predicate reserves one of the four fact fields even when absent from the card design. */
+function cardFieldsFor(release: Release, type: string, exactGenre?: string) {
+  const definition = release.types[type]!;
+  const ordinary = definition.listPresentation?.keyFacts ?? [];
+  if (exactGenre === undefined) return ordinary;
+  const genre = 'schema:genre';
+  if (
+    !definition.properties.includes(genre) ||
+    !isRelationProperty(release, genre) ||
+    release.properties[genre]?.relation?.slotKey !== undefined
+  )
+    return [];
+  return [genre, ...ordinary.filter((key) => key !== genre)].slice(0, 4);
+}
+
 async function observeSubjects(
   deps: Dependencies,
   ids: readonly string[],
@@ -280,6 +295,7 @@ async function observeSubjects(
   facts: boolean | ReadonlySet<string>,
   options: {
     labels?: boolean | ReadonlySet<string>;
+    exactGenre?: string | undefined;
     openingFloors?: ReadonlyMap<string, string> | undefined;
     workPlan?: ReturnType<typeof createListWorkPlanner> | undefined;
     readHomes?: HomeReader;
@@ -406,14 +422,21 @@ async function observeSubjects(
           if (header.redirect || !needsFacts(header.id)) return [];
           const type = release.types[header.type];
           if (!type) unready();
-          const properties = workPlan?.(header.type).properties ?? type.listPresentation?.keyFacts ?? [];
+          const properties =
+            workPlan?.(header.type).properties ?? cardFieldsFor(release, header.type, options.exactGenre);
           return properties.map((property) => ({
             route: routeOf(header.id)!,
             id: header.id,
             property,
+            exactSlot:
+              options.exactGenre && property === 'schema:genre'
+                ? relationSlotId(header.id, property, options.exactGenre)
+                : undefined,
           }));
         });
-        const relations = requested.filter(({ property }) => isRelationProperty(release, property));
+        const relations = requested.filter(
+          ({ property, exactSlot }) => !exactSlot && isRelationProperty(release, property),
+        );
         const publishedFacts = options.publishedFacts;
         const currentProofs =
           publishedFacts &&
@@ -561,7 +584,11 @@ async function observeSubjects(
               : allLocators.filter(
                   (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
                 );
-          const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
+          const slots = request.exactSlot
+            ? [request.exactSlot]
+            : relation
+              ? [...new Set(chosenLocators.map((row) => row.slot))]
+              : [undefined];
           return { request, observation, relation, allLocators, chosenLocators, slots };
         });
         for (const { request, observation, allLocators, slots } of groups)
@@ -632,7 +659,9 @@ async function observeSubjects(
                   observation.withheld.push(request.property);
               }
               for (const fact of view.facts) {
-                if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
+                if (request.exactSlot) {
+                  if (!disclosedBookLink(fact.body, options.exactGenre!)) continue;
+                } else if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
                 selected.push({ id: request.id, property: request.property, fact });
               }
             }
@@ -830,6 +859,7 @@ async function readListOpening(
   // An admitted original can also be a terminal on this same physical snapshot. The
   // genuine released mapping determines which of these rows may supply terminal facts.
   const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
+    exactGenre: options.exactGenre,
     openingFloors: floors,
     ...(summaryOpening && { summaryOpening }),
     workPlan,
@@ -976,6 +1006,7 @@ function visitListPresentation(
   workPlan: ReturnType<typeof createListWorkPlanner> | undefined,
   observed: ListCloseObservation,
   canShareBookClose: boolean,
+  exactGenre?: string,
 ): CopyWorkListPresentationVisit {
   const {
     valid,
@@ -1022,6 +1053,7 @@ function visitListPresentation(
         active.release,
         sharedHeaders ? new Set(terminals) : true,
         {
+          exactGenre,
           workPlan,
           native,
           ...(onePage &&
@@ -1583,6 +1615,18 @@ async function prepareListPresentation(
     },
   };
   if (!input.length) return empty;
+  if (
+    options.exactGenre !== undefined &&
+    (routeOf(options.exactGenre) === null ||
+      options.bookTopics ||
+      options.bookChoices ||
+      options.workContext ||
+      options.bookCounts ||
+      options.recommendation ||
+      preparedOpening ||
+      retain)
+  )
+    return empty;
   // A topic sample is one independent public read. Never reuse it for a stored list or a composed visit.
   if (
     options.bookTopics &&
@@ -1624,7 +1668,7 @@ async function prepareListPresentation(
       terminals.filter((id) => !admittedTerminals.has(id)),
       active.release,
       true,
-      { workPlan },
+      { workPlan, exactGenre: options.exactGenre },
     );
     const subjects = new Map(
       terminals.map((id) => [id, (admittedTerminals.has(id) ? sources : otherTerminals).get(id)!]),
@@ -1697,7 +1741,7 @@ async function prepareListPresentation(
         }
         const pending = evidence.pendingFacts(
           { statements },
-          bookFacts ?? active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
+          bookFacts ?? cardFieldsFor(active.release, subject.header.type, options.exactGenre),
         );
         // The generic projection deduplicates values and omits unknowns. A count needs a single
         // current assertion before either step, including when another candidate is withheld.
@@ -1792,7 +1836,8 @@ async function prepareListPresentation(
         const facts: Record<string, CopyWorkListFact[]> = {};
         const { bookFacts, workEdition: edition } = workPlan?.(subject.header.type) ?? {};
         for (const [property, values] of projected.get(identity.terminal)!) {
-          const topic = options.bookTopics || (options.bookChoices && property === 'schema:genre');
+          const topic =
+            options.bookTopics || ((options.bookChoices || options.exactGenre) && property === 'schema:genre');
           if (
             bookFacts &&
             original !== identity.terminal &&
@@ -1888,7 +1933,7 @@ async function prepareListPresentation(
       input.every((id) => result.get(id)?.id === id)
     )
       retain(active, languages ?? [], workContextRequested, observation, render);
-    const visit = visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
+    const visit = visitListPresentation(deps, active, workPlan, observation, canShareBookClose, options.exactGenre);
     return introductions.size ? { ...visit, introductions } : visit;
   });
 }

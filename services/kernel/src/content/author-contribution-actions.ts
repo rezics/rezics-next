@@ -182,6 +182,7 @@ async function sources(
     if (reference.type === 'content.thread') {
       if (
         view === 'posts' ||
+        thread.comment ||
         thread.kind !== (view === 'reviews' ? 'review' : 'discussion') ||
         thread.authorId !== accountId ||
         !publicItem(thread.firstPost)
@@ -191,7 +192,7 @@ async function sources(
     } else {
       if (
         view !== 'posts' ||
-        reference.id === thread.firstPost.id ||
+        (reference.id === thread.firstPost.id && !thread.comment) ||
         (thread.firstPost.availability !== 'erased' && !publicItem(thread.firstPost))
       )
         throw changed();

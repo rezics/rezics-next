@@ -96,7 +96,7 @@ export function VideoCaption({
           )}
         </div>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden [&_[data-slot=content-action-trigger]]:rounded-full [&_[data-slot=content-action-trigger]]:bg-muted">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden @max-[32rem]/caption:gap-1 [&_[data-slot=content-action-trigger]]:rounded-full [&_[data-slot=content-action-trigger]]:bg-muted">
         {children}
         {captionAction}
       </div>
@@ -312,9 +312,11 @@ function Viewer(props: ViewProps) {
     stage && props.description
       ? {
           key: owner + stage,
+          stage: focus,
           source: !file && selected?.mode === 'stream' ? selected.source : undefined,
           images: props.showPoster !== false,
           video: work?.video,
+          start: work?.start ?? (selected ? resumePoint(reference, selected, shownCue) : 0),
           playback: work?.playback,
           failed: !!fault,
           prepare(seconds) {
@@ -324,7 +326,7 @@ function Viewer(props: ViewProps) {
               return;
             }
             attempted.current.clear();
-            void start(selected, undefined, seconds !== undefined, preferences, seconds);
+            void start(selected, undefined, false, preferences, seconds);
           },
         }
       : undefined,
@@ -502,14 +504,14 @@ function Viewer(props: ViewProps) {
           type="button"
           ref={trigger}
           variant="ghost"
-          className="ui-control h-10 max-w-full gap-2 rounded-full bg-muted px-3.5"
+          className="ui-control h-10 max-w-full gap-2 rounded-full bg-muted px-3.5 @max-[32rem]/caption:gap-1 @max-[32rem]/caption:px-2"
           aria-haspopup="dialog"
           aria-expanded={choosing}
-          title={label}
+          title={provider + ' · ' + label}
           onClick={() => setChoosing(true)}
         >
           <MonitorPlay className="size-4" aria-hidden />
-          <bdi className="max-w-40 truncate">{provider}</bdi>
+          <bdi className="max-w-40 truncate @max-[32rem]/caption:sr-only">{provider}</bdi>
           <span className="sr-only">{label}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
@@ -578,7 +580,7 @@ function Viewer(props: ViewProps) {
               ? m.video_player_expired({}, o)
               : fault === 'unsupported'
                 ? m.video_player_unsupported({}, o)
-                : m.subject_gallery_failed({}, o)}
+                : m.video_player_load_failed({}, o)}
           </p>
         )}
         {!active &&
@@ -589,7 +591,7 @@ function Viewer(props: ViewProps) {
               option={selected}
               reference={reference}
               locale={locale}
-              retry={!!fault && manual === selected.key}
+              retry={!!fault}
               busy={!!starting}
               poster={poster}
               posterRetry={

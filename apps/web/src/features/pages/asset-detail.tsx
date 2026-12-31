@@ -1,39 +1,6 @@
 import { Maximize2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { isAssetShelf } from '../../library/asset-shelf';
 import { ZoneColumns } from '../../shell/zone-panels';
-import type { SubjectPageData } from './page-model';
-import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
-import { subjectBody } from './subject-read';
-
-/** The public overview may supply vocabulary only. Keep the Zone's own admitted record and actions. */
-export function corroborateZoneSubject(page: SubjectPageData, overview: SubjectPageData): SubjectPageData {
-  if (!page.subject || page.subject !== overview.subject || page.account || overview.account || page.catalogue)
-    return page;
-  const { catalogue } = overview;
-  if (!catalogue || catalogue.state !== 'released' || !isAssetShelf(catalogue.type)) return page;
-  const local = subjectBody(page);
-  const native = subjectBody(overview);
-  if (!local || !native || local.account || native.account) return page;
-  const { subject } = local;
-  const definitions = subjectCatalogueTagDefinitions(subject, catalogue);
-  if (
-    !subject.context ||
-    !Number.isSafeInteger(subject.revision) ||
-    subject.type !== native.subject.type ||
-    subject.revision !== native.subject.revision ||
-    subject.release !== native.subject.release ||
-    subject.context !== native.subject.context ||
-    (page.context && subject.context !== page.context.id) ||
-    (overview.context && subject.context !== overview.context.id) ||
-    !definitions?.types[subject.type]
-  )
-    return page;
-  return {
-    ...page,
-    zoneAssetVocabulary: { state: 'released', type: subject.type, digest: subject.release, definitions },
-  };
-}
 
 export function AssetExpandHint() {
   return (

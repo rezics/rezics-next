@@ -517,6 +517,7 @@ function containerAuthorization(
   let current: Chain;
   let checks: Awaited<ReturnType<typeof accessCheck>>[] = [];
   let realmRead: Awaited<ReturnType<typeof accessCheck>> | undefined;
+  let videoRead: Awaited<ReturnType<typeof prepareThreadSubjectReferences>> | undefined;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   const pilot = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareInteractiveGates>>>();
   let currentPlaceId = GLOBAL_CONTEXT;
@@ -539,6 +540,7 @@ function containerAuthorization(
       await gate(client);
     } else if (interactiveWrite) throw new ContentNotFoundError();
     concealUnavailableRevise(current);
+    if (current.thread.video_comment && !(await videoRead?.(client, time))) throw new ContentNotFoundError();
     currentPlaceId = current.thread.publication_place_id;
     if (delegatedPlaceId !== undefined) {
       const ancestors = current.posts.map((row) => row.post_id);
@@ -605,6 +607,16 @@ function containerAuthorization(
           if (revising && prepared.posts[0]?.author_account_id !== account(actor).accountId)
             throw new ContentForbiddenError();
           checks = [];
+          videoRead = prepared.thread.video_comment
+            ? await prepareThreadSubjectReferences(
+                dependencies,
+                actor,
+                [prepared.thread.discussion_subject_id!],
+                context.deadline,
+                attempt,
+                'rezics:VideoWork',
+              )
+            : undefined;
           const nodes = [
             { id: threadId, kind: 'thread', visibility: prepared.thread.visibility },
             ...prepared.posts.map((row) => ({ id: row.post_id, kind: 'post', visibility: row.visibility })),
@@ -796,6 +808,7 @@ type ThreadIndexEventFields = Readonly<{
   activityAt: string;
   threadPublishedAt?: string;
   question?: true;
+  comment?: true;
   previousSubjectIds?: readonly string[];
   draftReply?: true;
 }>;
@@ -891,6 +904,19 @@ export async function createThread(
   if ('classification' in original && !classifiedOpening) throw new InvalidDocumentError();
   const primarySubject = publication?.subjectId;
   const question = publication?.question === true;
+  const comment = publication?.comment === true;
+  if (
+    comment &&
+    (threadKind !== 'discussion' ||
+      !primarySubject ||
+      question ||
+      original.title !== null ||
+      publication?.visibility !== 'published' ||
+      publication.subjectIds !== undefined ||
+      publication.poll ||
+      publication.fic)
+  )
+    throw new InvalidDocumentError();
   if (question && (threadKind !== 'discussion' || !primarySubject))
     throw new InvalidDocumentError('A question must be a discussion with a subject');
   if (threadKind === 'review' && !primarySubject) throw new InvalidDocumentError('A review must name a subject');
@@ -898,6 +924,7 @@ export async function createThread(
   if (
     'presentation' in original &&
     (!publication?.presentation ||
+      comment ||
       threadKind !== 'discussion' ||
       question ||
       publishingAs ||
@@ -1036,7 +1063,14 @@ export async function createThread(
           ? await accessCheck(dependencies.access, actor, 'realm:manage', parent, accessContext)
           : undefined;
         const subject = primarySubject
-          ? await prepareThreadSubjectReferences(dependencies, actor, [primarySubject], context.deadline, attempt)
+          ? await prepareThreadSubjectReferences(
+              dependencies,
+              actor,
+              [primarySubject],
+              context.deadline,
+              attempt,
+              comment ? 'rezics:VideoWork' : undefined,
+            )
           : undefined;
         const classification = selection
           ? await prepareOpeningClassification(dependencies, actor, parent, selection, context.deadline, attempt)
@@ -1052,7 +1086,7 @@ export async function createThread(
           if (!proof.allowed) throw new ContentForbiddenError();
           participation.set(attempt.time, proof);
         }
-        if (threadKind === 'discussion' && body.visibility === 'published') {
+        if (!comment && threadKind === 'discussion' && body.visibility === 'published') {
           const original = await mediaParentSnapshot(dependencies.pool, board.route, context.deadline, (client) =>
             readDiscoveryBoard.run(client, {
               route: board.route,
@@ -1129,8 +1163,7 @@ export async function createThread(
       if (classifiedOpening && !selection?.choices.length)
         await requireUnclassifiedOpening(tx, parent, boardId, command.time, selection?.policyRevision);
       if (
-        typeof body.title !== 'string' ||
-        body.title.trim().length === 0 ||
+        (!comment && (typeof body.title !== 'string' || body.title.trim().length === 0)) ||
         (body.visibility !== 'published' && body.visibility !== 'draft' && body.visibility !== 'protected') ||
         (threadKind !== 'discussion' && threadKind !== 'review')
       )
@@ -1206,6 +1239,7 @@ export async function createThread(
         publication_place_id: placeId,
         kind: threadKind,
         question,
+        video_comment: comment,
         review_subject_id: isReview ? body.subjectIds[0]! : null,
         discussion_subject_id: isReview ? null : (primarySubject ?? null),
         choices: selection?.choices ?? [],
@@ -1274,6 +1308,7 @@ export async function createThread(
           activityAt: eventActivityAt(command.time),
           ...(body.visibility !== 'draft' ? { threadPublishedAt: eventActivityAt(command.time) } : {}),
           ...(question ? { question: true } : {}),
+          ...(comment ? { comment: true } : {}),
         },
         body.visibility === 'published',
       );
@@ -1520,6 +1555,7 @@ export async function createPost(
           ...(visibility === 'draft' ? { draftReply: true as const } : {}),
           ...(root.published_at ? { threadPublishedAt: root.published_at } : {}),
           ...(root.question ? { question: true } : {}),
+          ...(root.video_comment ? { comment: true } : {}),
         },
         visibility === 'published',
       );
@@ -1744,6 +1780,14 @@ async function writePostRevision(
         throw new InvalidDocumentError('Board mismatch');
       const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
+      if (
+        isFirstPost &&
+        container.current.thread.video_comment &&
+        (revision.title !== undefined ||
+          revision.translation?.title !== undefined ||
+          revision.subjectIds?.some((id) => id !== container.current.thread.discussion_subject_id))
+      )
+        throw new InvalidDocumentError();
       if (firstPublication && !isFirstPost) await requireOpenReplies(tx, r, value.threadId);
       const classification = revision.classification;
       if (classification && (!isFirstPost || !firstPublication)) throw new InvalidDocumentError();
@@ -2015,6 +2059,7 @@ async function writePostRevision(
               ? { threadPublishedAt: container.current.thread.published_at }
               : {}),
           ...(container.current.thread.question ? { question: true } : {}),
+          ...(container.current.thread.video_comment ? { comment: true } : {}),
           ...(isFirstPost ? { previousSubjectIds } : {}),
           ...(!isFirstPost && visibility === 'draft' ? { draftReply: true as const } : {}),
         },

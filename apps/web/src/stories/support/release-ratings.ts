@@ -1,6 +1,8 @@
 import type { SubjectRead } from '@rezics/client';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { bookShowcasePage, narrationQuestion, prepareBookShowcase } from '../../kernel/fake/book-showcase';
+import { gameShowcasePage, prepareGameShowcase } from '../../kernel/fake/game-showcase';
+import { letterReleases } from '../../kernel/fixtures/game-showcase';
 import { prepareSoftwareShowcase, softwareShowcasePage } from '../../kernel/fake/software-showcase';
 import { book, bookEditions, bookId, bookRealm } from '../../kernel/fixtures/book-showcase';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -30,6 +32,12 @@ export const releases = {
     meaning: 'Consider unexpected shutdowns while using this version.',
   },
 };
+export const gameReleases = {
+  label: letterReleases[0]!.labels.en!,
+  targets: [letterReleases[0]!.id, letterReleases[2]!.id],
+  distinctions: ['1.0', '1.2'],
+  question: releases.question,
+};
 export const realmName = 'Tide Archive';
 const next = 'versions+/=';
 type Answer = { units: number; audience: 'private' | 'public'; revision: number; at: string };
@@ -51,7 +59,12 @@ export function releaseQuestionsPage(
 }
 
 export function prepareReleaseRatings(pair: typeof editions, interrupt = false) {
-  const teardown = pair === editions ? prepareBookShowcase() : prepareSoftwareShowcase({ suitability: 'show' });
+  const teardown =
+    pair === editions
+      ? prepareBookShowcase()
+      : pair === gameReleases
+        ? prepareGameShowcase('rich', 'show')
+        : prepareSoftwareShowcase({ suitability: 'show' });
   const { targets, label } = pair;
   const questions = [
     { ...editions.question, id: bookId(9704), meaning: 'Rate the accuracy of the translator’s notes on place names.' },
@@ -62,10 +75,12 @@ export function prepareReleaseRatings(pair: typeof editions, interrupt = false) 
     const page =
       pair === editions
         ? structuredClone(bookShowcasePage(id, 'overview', { locale: getLocale(), member: true }))
-        : softwareShowcasePage(
-            { id, label, version: pair.distinctions[index]!, date: index ? '2026-08-07' : '2026-11-19' },
-            getLocale(),
-          );
+        : pair === gameReleases
+          ? structuredClone(gameShowcasePage(id, 'overview', { locale: getLocale(), member: true }))
+          : softwareShowcasePage(
+              { id, label, version: pair.distinctions[index]!, date: index ? '2026-08-07' : '2026-11-19' },
+              getLocale(),
+            );
     const read = Object.values(page.reads)
       .map((row) => row.body as SubjectRead | null)
       .find((row) => row?.subject?.id === id)!;

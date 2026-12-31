@@ -2,6 +2,7 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { visualNovelGenre } from '../../../kernel/fixtures/game-genres';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { gameItemFragment } from '../../../features/catalogue/game-content-visit';
 import {
@@ -112,6 +113,10 @@ export const Main: Story = {
     const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
     const hero = within(heading.closest<HTMLElement>('[data-game-lead]')!);
     await expect(await hero.findByRole('link', { name: gameDirector.label })).toBeVisible();
+    for (const genre of [visualNovelGenre.id, gameId(27)]) {
+      const link = await hero.findByRole('link', { name: gameSummary(genre, getLocale()).label.value });
+      await expect(link).toHaveAttribute('href', expect.stringContaining('/subjects/' + genre + '/'));
+    }
     await expect(page.getByRole('tab', { name: m.subject_overview() })).toHaveAttribute('aria-selected', 'true');
     await expect(hero.getByRole('link', { name: m.subject_releases() })).toHaveAttribute(
       'href',

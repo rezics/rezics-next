@@ -38,7 +38,7 @@ function context(target: 'available' | 'withheld' | 'unavailable'): ThreadReview
       target === 'available'
         ? {
             state: 'available',
-            subject: { id: subjectId, kind: 'visualNovel', label: { value: 'Reviewed work', language: 'en' } },
+            subject: { id: subjectId, kind: 'schema:VideoGame', label: { value: 'Reviewed work', language: 'en' } },
           }
         : { state: target },
     citations: {

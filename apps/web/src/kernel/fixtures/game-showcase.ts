@@ -7,6 +7,7 @@ import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import definitions from '../recorded/definitions-release.json';
 import { ageInYears, appearanceRoles as roleNames, characterProfiles, term } from './character-profiles';
+import { visualNovelGenre } from './game-genres';
 import synopsis from './game-synopsis.json';
 
 /** Invented game, release catalogue and people. Never a provider recording or a real game's bibliography. */
@@ -65,14 +66,20 @@ export const gameDate = (value: string, precision = 11) => ({
   after: 0,
   calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
 });
-function subject(n: number, type: string, label: string, rows: Statement[] = [], description = ''): Subject {
+function subject(
+  n: number | string,
+  type: string,
+  label: string | Subject['labels'],
+  rows: Statement[] = [],
+  description = '',
+): Subject {
   return {
-    id: gameId(n),
+    id: typeof n === 'number' ? gameId(n) : n,
     type,
     revision: 1,
     release: gameDigest,
     context: PAGE_GLOBAL_CONTEXT,
-    labels: { en: label },
+    labels: typeof label === 'string' ? { en: label } : { ...label },
     descriptions: description ? { en: description } : {},
     aliases: {},
     statements: Object.groupBy(rows, (row) => row.property.id) as Subject['statements'],
@@ -85,8 +92,8 @@ const primary = subject(1, 'schema:VideoGame', game.label, [
   gameStatement('rezics:galleryVideo', gameId(930), [
     gameSnak('schema:position', '2'),
     gameSnak('rezics:galleryVideoPurpose', 'trailer'),
-    gameSnak('rezics:galleryCaption', { language: 'en', text: 'Sample video' }),
-    gameSnak('rezics:galleryCredit', 'Google for Developers'),
+    gameSnak('rezics:galleryCaption', { language: 'en', text: 'Launch trailer' }),
+    gameSnak('rezics:galleryCredit', gameStudio.label),
   ]),
   ...gameGallery.map(({ id, title }, index) =>
     gameStatement('rezics:galleryImage', id, [
@@ -102,6 +109,16 @@ const primary = subject(1, 'schema:VideoGame', game.label, [
   gameStatement('rezics:galleryVideo', gameId(934), [
     gameSnak('schema:position', '14'),
     gameSnak('rezics:galleryVideoPurpose', 'opening'),
+  ]),
+  gameStatement('rezics:galleryVideo', gameId(936), [
+    gameSnak('schema:position', '15'),
+    gameSnak('rezics:galleryVideoPurpose', 'gameplay'),
+    gameSnak('rezics:galleryCredit', gameStudio.label),
+  ]),
+  gameStatement('rezics:galleryVideo', gameId(937), [
+    gameSnak('schema:position', '16'),
+    gameSnak('rezics:galleryVideoPurpose', 'behind_the_scenes'),
+    gameSnak('rezics:galleryCredit', gameStudio.label),
   ]),
   gameStatement('schema:abstract', { language: 'en', document: gameSynopsisId, digest: synopsis.digest }),
   gameStatement('wdt:P178', gameStudio.id),
@@ -156,6 +173,7 @@ const concepts = [
   subject(25, 'skos:Concept', 'Released'),
   subject(26, 'skos:Concept', 'In development'),
   subject(27, 'skos:Concept', 'Narrative adventure'),
+  subject(visualNovelGenre.id, 'skos:Concept', visualNovelGenre.labels),
   subject(28, 'skos:Concept', 'Coastal life'),
   subject(29, 'skos:Concept', 'Digital download'),
   subject(30, 'skos:Concept', 'Physical game card'),
@@ -887,7 +905,7 @@ const appearance = (person: Subject, role: Subject, ...details: Snak[]) =>
   gameStatement('schema:character', person.id, [gameSnak('wdt:P3831', role.id), ...details]);
 export const visualNovel = subject(
   73,
-  'wd:Q689445',
+  'schema:VideoGame',
   'The Ferryman’s Letters',
   [
     ...gameGallery
@@ -916,12 +934,16 @@ export const visualNovel = subject(
     gameStatement('schema:datePublished', gameDate('2025-06-11')),
     gameStatement('schema:inLanguage', 'en'),
     gameStatement('schema:inLanguage', 'zh-Hant'),
+    gameStatement('schema:genre', visualNovelGenre.id),
+    gameStatement('schema:genre', gameId(27)),
     gameStatement('schema:keywords', gameId(28)),
     gameStatement('rezics:sameSetting', game.id),
     gameStatement('schema:downloadUrl', 'https://files.north-quay.example/letters'),
   ],
   'A visual novel about a letter for a passenger who never boarded the ferry.',
 );
+visualNovel.labels['zh-Hans'] = '渡船人的信';
+visualNovel.descriptions['zh-Hans'] = '一封写给未登船乘客的信，串起了这部视觉小说的故事。';
 visualNovel.labels['zh-Hant'] = '渡船人的信';
 visualNovel.descriptions['zh-Hant'] = '一部以未登上渡輪的旅客收到的信為線索的視覺小說。';
 
@@ -947,6 +969,7 @@ export const letterReleases = [
       gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/letters/' + version),
     ],
   );
+  release.labels['zh-Hans'] = '渡船人的信 · ' + (platform === 21 ? '卡带版' : '数字版');
   release.labels['zh-Hant'] = '渡船人的信 · ' + (platform === 21 ? '卡匣版' : '數位版');
   return release;
 });
@@ -966,6 +989,11 @@ const trailer = subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trail
   gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
   gameStatement('rezics:watchUrl', 'https://north-quay.example/harbour-lights/trailer'),
 ]);
+trailer.labels['zh-Hans'] = '《港湾灯火》发售预告片';
+trailer.labels['zh-Hant'] = '《港灣燈火》上市預告片';
+trailer.statements['schema:author'] = [gameStatement('schema:author', gameStudio.id)];
+trailer.statements['wdt:P179'] = [gameStatement('wdt:P179', gameId(938))];
+trailer.statements['schema:keywords'] = [gameStatement('schema:keywords', gameId(28))];
 trailer.descriptions = {
   en: 'When the last ferry fails to arrive, a new lighthouse keeper heads out into the fog.',
   'zh-Hant': '末班渡輪遲遲沒有靠岸，新任燈塔看守人走進了濃霧。',
@@ -1015,6 +1043,25 @@ export const gameSubjects = [
     gameStatement('rezics:videoForm', 'standalone'),
     gameStatement('schema:author', gameStudio.id),
     gameStatement('rezics:watchUrl', 'https://north-quay.example/essays/lighting-the-bay'),
+  ]),
+  subject(936, 'rezics:VideoWork', 'Through the storm on the breakwater', [
+    gameStatement('schema:productionCompany', gameStudio.id),
+    gameStatement('schema:image', gameGallery[6]!.id),
+  ]),
+  subject(937, 'rezics:VideoWork', 'From the keeper’s journal to the lamp room', [
+    gameStatement('schema:author', gameStudio.id),
+    gameStatement('schema:image', gameGallery[7]!.id),
+  ]),
+  subject(938, 'wd:Q7725310', 'Films from North Quay'),
+  subject(939, 'rezics:VideoWork', 'The last ferry from North Quay', [
+    gameStatement('wdt:P179', gameId(938)),
+    gameStatement('schema:image', gameGallery[5]!.id),
+    gameStatement('rezics:watchUrl', 'https://north-quay.example/films/last-ferry'),
+  ]),
+  subject(940, 'rezics:VideoWork', 'The tide goes out on the island trail', [
+    gameStatement('schema:keywords', gameId(28)),
+    gameStatement('schema:image', gameGallery[8]!.id),
+    gameStatement('rezics:watchUrl', 'https://north-quay.example/films/island-trail'),
   ]),
   ...gamePackages,
   ...gameQuests,
@@ -1320,6 +1367,16 @@ export const gameStorySubjects = [
   ...inspectionAssets,
 ];
 export const gameSubjectMap = new Map(gameStorySubjects.map((item) => [item.id, item]));
+for (const [id, title] of [
+  [935, '灯塔里的光是怎么做的？'],
+  [936, '穿过风雨，走上防波堤'],
+  [937, '从看守人日志到灯塔透镜'],
+  [938, '北码头影像集'],
+  [939, '北码头的最后一班船'],
+  [940, '沿海散步｜潮水退去之后'],
+  [28, '海边生活'],
+] as const)
+  gameSubjectMap.get(gameId(id))!.labels['zh-Hans'] = title;
 export const isGameShowcase = (id: string | undefined): id is string => id !== undefined && gameSubjectMap.has(id);
 for (const item of gameStorySubjects)
   item.relationCounts = Object.fromEntries(
@@ -1329,7 +1386,13 @@ for (const item of gameStorySubjects)
   );
 // The model and its GLB use the lamp close-up. The add-ons show their setting on the quay.
 const settingArt = new Map([
+  [gameId(930), gameGallery[0]!],
   [gameId(933), gameGallery[0]!],
+  [gameId(935), gameGallery[1]!],
+  [gameId(936), gameGallery[6]!],
+  [gameId(937), gameGallery[7]!],
+  [gameId(939), gameGallery[5]!],
+  [gameId(940), gameGallery[8]!],
   [visualNovel.id, gameGallery[5]!],
   ...letterReleases.map((release) => [release.id, gameGallery[5]!] as const),
   [gameReleases[1]!.id, gameGallery[0]!],
@@ -1357,9 +1420,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
   const creativeWork =
     gameAssets.includes(item) || item.type === 'rezics:VideoWork'
       ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
-      : ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(
-          item.type,
-        );
+      : ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(item.type);
   const promo = id === game.id;
   const assetCover = settingArt.get(id);
   const media =
@@ -1374,7 +1435,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
     creativeWork,
     cover:
       creativeWork &&
-      item.type !== 'rezics:VideoWork' &&
+      (item.type !== 'rezics:VideoWork' || assetCover) &&
       id !== gameSparse.id &&
       ((!gameAssets.includes(item) && item.type !== 'wd:Q209163') || assetCover)
         ? {

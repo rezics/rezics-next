@@ -114,7 +114,6 @@ test('a work names its representative edition for each language', () => {
     'schema:Movie',
     'schema:ComicSeries',
     'schema:VideoGame',
-    'wd:Q689445',
     'schema:MusicAlbum',
   ])
     expect(types[term]?.properties).toContain('rezics:representativeEdition');

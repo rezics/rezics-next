@@ -1,17 +1,16 @@
-import { videoPreviewName, type VideoPlayback } from '@rezics/definitions/video';
+import type { VideoPlayback } from '@rezics/definitions/video';
 import { chaptersTrack, Slider, Time, TimeSlider, useCreateTextTrack } from '@videojs/react';
 import { usePlayer } from '@videojs/react/video';
 import { useMemo, useState, type PointerEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { videoPreviewImage } from '../engine';
 import { videoTime } from '../links';
 import styles from './player.module.css';
 
 export type Clip = { startMs: number; endMs: number };
 
 export function previewUrl(playback: VideoPlayback, ms: number) {
-  const sheet = playback.previews[0];
-  if (!sheet) return;
-  return sheet.baseUrl + videoPreviewName(sheet, ms);
+  return videoPreviewImage(playback.previews[0], ms);
 }
 
 type Props = { playback?: VideoPlayback | undefined; range?: Clip | undefined; locale: string };

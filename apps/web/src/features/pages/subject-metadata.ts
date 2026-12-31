@@ -25,7 +25,7 @@ export const RECIPE_PUBLICATION_PROPERTIES = [
 /** Released game-work facts the client Game reader otherwise fetches after HTML. */
 export const GAME_PUBLICATION_PROPERTIES = ['schema:gamePlatform'] as const;
 
-/** Released software-release facts the generic template does not place in Statements. */
+/** Game release facts the generic template does not place in Statements. */
 export const RELEASE_PUBLICATION_PROPERTIES = [
   'schema:gamePlatform',
   'schema:datePublished',

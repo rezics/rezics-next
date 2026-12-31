@@ -90,6 +90,79 @@ async function searchReplies(
   }
 }
 
+test('Video comments page independent Post roots in one place and keep replies off topic lists', async () => {
+  const world = await realmBoardWorld();
+  try {
+    const subjectId = await world.subject('rezics:VideoWork');
+    const reader = await world.person();
+    const topics = (place: string) => `/v1/subjects/${subjectId}/threads?place=${place}&kind=discussion`;
+    const comments = (place: string) => topics(place) + '&comments=1';
+    const path = comments(GLOBAL_CONTEXT);
+    const get = (url: string) => world.checked('GET', url, undefined, 200);
+    const opening = { subjectId, placeId: GLOBAL_CONTEXT, visibility: 'published', licence: 'MIT' };
+    const input = { ...opening, comment: true, title: null, body: fromPlainText('First comment') };
+    const create = async (body: typeof input, key = crypto.randomUUID()) => {
+      const { thread } = await world.checked('POST', '/v1/threads', body, 201, { key });
+      await project(world.db.pool, thread.firstPost.id);
+      return thread;
+    };
+    await world.checked('POST', '/v1/threads', { ...input, subjectId: world.conceptId }, 404);
+    await world.checked('POST', '/v1/threads', { ...input, subjectIds: [world.conceptId] }, 400);
+    const { thread: topic } = await world.checked('POST', '/v1/threads', {
+      ...opening,
+      title: 'Film discussion',
+      body: fromPlainText('Background'),
+    });
+    await project(world.db.pool, topic.firstPost.id);
+    expect(await get(path)).toMatchObject({ threads: [], entry: { actions: { createThread: 'allowed' } } });
+    const key = crypto.randomUUID();
+    const first = await create(input, key);
+    expect((await create(input, key)).id).toBe(first.id);
+    const second = await create({ ...input, body: fromPlainText('Second comment') });
+    const { post } = await world.checked('POST', `/v1/threads/${first.id}/posts`, {
+      parentId: first.firstPost.id,
+      body: fromPlainText('Reply'),
+      licence: 'MIT',
+    });
+    await project(world.db.pool, post.id, replyEvent);
+    const root = '/v1/posts/' + first.firstPost.id;
+    const headers = { 'if-match': JSON.stringify(first.firstPost.revisionId) };
+    const edit = { body: fromPlainText('Revised first comment') };
+    await world.checked('POST', root + '/revisions', { ...edit, subjectIds: [world.conceptId] }, 400, { headers });
+    await world.checked('POST', root + '/revisions', edit, 200, { headers });
+    await project(world.db.pool, first.firstPost.id, 'com.rezics.content.revision.created.v1');
+    await world.checked('PUT', root + '/reaction', { kind: 'upvote' }, 200);
+    const page = await get(path + '&limit=1');
+    expect(page.threads).toMatchObject([{ id: second.id, comment: true, title: null }]);
+    const after = '&limit=1&cursor=' + encodeURIComponent(page.next);
+    expect((await get(path + after)).threads).toMatchObject([
+      {
+        id: first.id,
+        firstPost: { ...edit, viewerReaction: 'upvote', subjectIds: [subjectId] },
+        activity: { latestReply: { postId: post.id } },
+      },
+    ]);
+    await world.checked('GET', path + '&sort=oldest' + after, undefined, 400);
+    expect((await get(path + '&sort=oldest')).threads).toMatchObject([{ id: first.id }, { id: second.id }]);
+    expect((await get(topics(GLOBAL_CONTEXT) + '&sort=newest')).threads).toMatchObject([{ id: topic.id }]);
+    const { realm } = await world.checked('POST', '/v1/realms', {
+      title: 'Private screening',
+      visibility: 'protected',
+      contextId: GLOBAL_CONTEXT,
+    });
+    const privateRoot = await create({ ...input, placeId: realm.realmId });
+    expect((await get(comments(realm.realmId))).threads).toMatchObject([{ id: privateRoot.id }]);
+    await world.checked('GET', comments(realm.realmId), undefined, 404, { bearer: reader.bearer });
+    await world.checked('DELETE', root, undefined, 204);
+    expect((await get(path)).threads).toMatchObject([
+      { id: second.id },
+      { id: first.id, firstPost: { availability: 'erased' }, activity: { latestReply: { postId: post.id } } },
+    ]);
+  } finally {
+    await world.close();
+  }
+}, 180_000);
+
 test('Subject community merges direct and Realm activity and keeps each reading club’s answers separate', async () => {
   const world = await realmBoardWorld();
   try {

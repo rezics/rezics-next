@@ -137,9 +137,8 @@ test('the catalogue defines the launch types, summaries, covers and source ident
       expect.arrayContaining(['schema:abstract', 'schema:image', 'schema:datePublished', 'wdt:P5732']),
     );
   }
-  expect(types['wd:Q689445']).toMatchObject({ iri: 'http://www.wikidata.org/entity/Q689445' });
-  expect(types['wd:Q689445']?.properties).toEqual(expect.arrayContaining(['schema:abstract', 'wdt:P3180']));
-  expect(types['wd:Q689445']?.properties).not.toContain('wdt:P5732');
+  expect(types['schema:VideoGame']?.properties).toContain('wdt:P3180');
+  expect(types['schema:SoftwareApplication']?.properties).toContain('wdt:P5732');
   expect(types['schema:Book']?.properties).toEqual(
     expect.arrayContaining(['schema:abstract', 'schema:image', 'wdt:P648', 'wdt:P5732']),
   );

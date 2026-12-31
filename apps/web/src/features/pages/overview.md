@@ -156,10 +156,11 @@ The standard observation header and script-free cover form stay specific to the 
 See [the two-question book example](../../stories/book/works/ratings-and-reviews.stories.tsx)
 and [source and target cases](../../../tests/work-rating-sources.test.ts).
 
-[Edition and software release details](release-ratings.tsx) use the same dialog and command.
+[Edition and release details](release-ratings.tsx) use the same dialog and command.
 The [Realm directory](release-question-options.ts) supplies active release questions for explicit
 selection. A joined community is a discovery path. The native reader, question, target and vote
-grants still decide each operation. Verify the exact original `bf:Instance` or `rezics:SoftwareRelease`
+grants still decide each operation. Verify the exact original `bf:Instance`, `rezics:SoftwareRelease`,
+`wd:Q20631656` or `rezics:GameEdition`
 against both Subject and summary. Keep Work configuration, review citations and the standard
 question separate. See [same-title examples](../../stories/subjects/library-and-rating/release-ratings.stories.tsx).
 

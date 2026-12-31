@@ -44,6 +44,7 @@
     "./presentation/manga/zone.json": "./presentation/manga/zone.json",
     "./presentation/recipe/zone.json": "./presentation/recipe/zone.json",
     "./presentation/series/zone.json": "./presentation/series/zone.json",
+    "./presentation/visual-novel/zone.json": "./presentation/visual-novel/zone.json",
     "./about-post": "./src/about-post.ts",
     "./language-limits": "./src/language-limits.ts",
     "./language": "./src/language.ts"

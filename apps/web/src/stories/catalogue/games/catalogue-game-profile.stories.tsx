@@ -1,3 +1,7 @@
+import { CatalogueCreatePage } from '../../../features/catalogue/create-subject-layout';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import { gameCreatePath, type GameCreation } from '../../../features/catalogue/game-create-path';
+import { visualNovelGenre } from '../../../kernel/fixtures/game-genres';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { subjectHref } from '../../../subject/subject-href';
@@ -13,6 +17,7 @@ import {
   gameCreatorId,
   gamePlatformId,
   gameWorkId,
+  gameAddonId,
   gameProfileFixture,
   type GameScenario,
 } from '../../../kernel/fake/catalogue-game-profile';
@@ -25,12 +30,14 @@ import definitions from '../../../kernel/recorded/definitions-release.json';
 function GameStory({
   scenario = 'ready',
   correction = false,
+  creation = 'game',
   type = 'schema:VideoGame',
   signedOut = false,
   longIdentity = false,
 }: {
   scenario?: GameScenario;
   correction?: boolean;
+  creation?: GameCreation;
   type?: string;
   signedOut?: boolean;
   longIdentity?: boolean;
@@ -59,40 +66,53 @@ function GameStory({
     }
     return value;
   }, [scenario, locale, correction, type, longIdentity]);
+  const editor = (
+    <GameProfile
+      {...(correction ? { id: gameId } : { creation })}
+      locale={locale}
+      session={signedOut ? 'signed-out' : 'signed-in'}
+      transport={fixture.transport}
+      onNavigate={() => {}}
+      search={async () => [
+        {
+          id: visualNovelGenre.id,
+          title: pickText(visualNovelGenre.labels, locale).text,
+          types: ['skos:Concept'],
+          typeLabel: '',
+          cover: null,
+        },
+        { id: gameCreatorId, title: 'Example writer', types: ['schema:Person'], typeLabel: '', cover: null },
+        { id: gamePlatformId, title: 'Example platform', types: ['skos:Concept'], typeLabel: '', cover: null },
+        {
+          id: '00000000-0000-4000-8000-00000000f105',
+          title: 'Copper console',
+          types: ['skos:Concept'],
+          typeLabel: 'Console',
+          year: 2018,
+          cover: null,
+        },
+        { id: gameAddonId, title: 'Harbor: Northern lights', types: ['wd:Q209163'], typeLabel: '', cover: null },
+        { id: gameWorkId, title: 'The Lantern Work', types: ['schema:VideoGame'], typeLabel: '', cover: null },
+      ]}
+    />
+  );
   return (
     <PatternStory
-      path={correction ? `/subjects/${gameId}/the-lantern-game/game` : '/catalogue/game'}
+      path={correction ? `/subjects/${gameId}/the-lantern-game/game` : gameCreatePath(creation)}
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
     >
       <AppShell>
-        <SpecialistVisit>
-          <GameProfile
-            {...(correction ? { id: gameId } : {})}
-            locale={locale}
-            session={signedOut ? 'signed-out' : 'signed-in'}
-            transport={fixture.transport}
-            onNavigate={() => {}}
-            search={async () => [
-              { id: gameCreatorId, title: 'Example writer', types: ['schema:Person'], typeLabel: '', cover: null },
-              { id: gamePlatformId, title: 'Example platform', types: ['skos:Concept'], typeLabel: '', cover: null },
-              {
-                id: '00000000-0000-4000-8000-00000000f105',
-                title: 'Copper console',
-                types: ['skos:Concept'],
-                typeLabel: 'Console',
-                year: 2018,
-                cover: null,
-              },
-              { id: gameWorkId, title: 'The Lantern Work', types: ['schema:VideoGame'], typeLabel: '', cover: null },
-            ]}
-          />
-        </SpecialistVisit>
+        {correction ? (
+          <SpecialistVisit>{editor}</SpecialistVisit>
+        ) : (
+          <CatalogueCreatePage locale={locale}>{editor}</CatalogueCreatePage>
+        )}
       </AppShell>
     </PatternStory>
   );
 }
 const meta = {
-  title: 'Catalogue/Games/Game and Visual-novel Work Editor',
+  title: 'Catalogue/Games/Game Editor',
   id: 'pages-catalogue-game-and-visual-novel-work-editor',
   component: GameStory,
   tags: ['autodocs'],
@@ -107,7 +127,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual emitted game/VN work, add-on and software-release metadata. Declared request fixtures exercise the integrated form and native proposal envelopes; native acceptance and Web visual review remain pending. Locale, viewport and theme use globals. Terms uses the existing adapter; its pending native producer remains unavailable.',
+          'Create a game with optional genres, an add-on or a game release. The visual novel shortcut opens the game draft with an editable genre from the reviewed vocabulary. Fixtures model the ordinary disclosure, creation and proposal requests.',
       },
     },
   },
@@ -116,7 +136,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 async function fill(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type() }), 'schema:VideoGame');
+  await canvas.findByRole('combobox', { name: m.catalogue_create_type() });
   await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'The Lantern Game');
   return canvas;
 }
@@ -157,8 +177,28 @@ export const ContinuePlatforms: Story = {
   },
 };
 export const Correction: Story = { args: { correction: true } };
-export const VisualNovel: Story = { args: { correction: true, type: 'wd:Q689445' } };
-export const SoftwareRelease: Story = { args: { correction: true, type: 'wd:Q20631656' } };
+export const VisualNovel: Story = {
+  render: () => (
+    <PageStory
+      path={gameCreatePath('visual-novel')}
+      visitor="Signed In"
+      accountId={catalogueContributor}
+      prepareSessionOnEntry
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.game_visual_novel_selected() })).toBeEnabled());
+    const label = pickText(definitions.release.properties['schema:genre'].labels, getLocale()).text;
+    const row = within(canvas.getByRole('heading', { name: label }).closest('section')!);
+    await expect(row.getByRole('combobox', { name: label })).toHaveValue(
+      pickText(visualNovelGenre.labels, getLocale()).text,
+    );
+  },
+};
+export const VisualNovelUnavailable: Story = { args: { creation: 'visual-novel', scenario: 'genre-unavailable' } };
+export const GameRelease: Story = { args: { creation: 'release' } };
+export const ReleaseCorrection: Story = { args: { correction: true, type: 'wd:Q20631656' } };
 export const AddOn: Story = { args: { correction: true, type: 'wd:Q209163' } };
 export const Unavailable: Story = { args: { scenario: 'unavailable' } };
 export const Concealed: Story = { args: { correction: true, scenario: 'concealed' } };

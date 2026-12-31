@@ -346,6 +346,8 @@ type Row = {
   realm_id: string | null;
   publication_place_id?: string | null;
   question?: boolean | null;
+  video_comment?: boolean | null;
+  discussion_subject_id?: string | null;
   published_at?: string | null;
   restore_until: Date | null;
   restorable: boolean;
@@ -1756,6 +1758,7 @@ async function discloseSelectedThreads(
       const inScope = selected.filter(
         (row) =>
           (!boardId || row.board_id === boardId) &&
+          !(boardId && row.video_comment) &&
           (!subjectScope || row.publication_place_id === subjectScope.placeId),
       );
       const admittedBySelectedBoard = (row: Row) =>
@@ -1839,6 +1842,9 @@ async function discloseSelectedThreads(
           !post ||
           !revision ||
           (subjectScope && !revision.subject_ids.includes(subjectScope.subjectId)) ||
+          (thread.video_comment &&
+            subjectScope &&
+            (thread.discussion_subject_id !== subjectScope.subjectId || revision.subject_ids.length !== 1)) ||
           !decisionAllowed(thread, threadAccess[id], context.actor, threadTombstone.get(id) ?? false) ||
           !decisionAllowed(post, postAccess[post.id], context.actor, postTombstone.get(post.id) ?? false) ||
           revision.revision_restriction === 'hard' ||
@@ -1941,6 +1947,7 @@ async function discloseSelectedThreads(
           ...(thread.interactive_pilot ? { interactivePilot: true } : {}),
           kind: thread.thread_kind!,
           ...(thread.question ? { question: true } : {}),
+          ...(thread.video_comment ? { comment: true } : {}),
           ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
           title: erased ? null : thread.title,
           licence: revision.licence,
@@ -2593,6 +2600,7 @@ async function disclose(
       ...(thread.interactive_pilot ? { interactivePilot: true } : {}),
       kind: thread.thread_kind!,
       ...(thread.question ? { question: true } : {}),
+      ...(thread.video_comment ? { comment: true } : {}),
       ...(thread.published_at ? { publishedAt: thread.published_at } : {}),
       title: erased ? null : thread.title,
       licence: revision.licence,

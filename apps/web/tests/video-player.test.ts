@@ -6,7 +6,7 @@ import type {
   VideoTrack,
   VideoWatchSource,
 } from '@rezics/definitions/video';
-import { playbackBase, videoPoster } from '../src/video/engine';
+import { playbackBase, videoPoster, videoPreviewImage } from '../src/video/engine';
 import { momentReference, readVideoLink, videoHref } from '../src/video/links';
 import {
   equivalentStream,
@@ -225,7 +225,7 @@ test('navigation keeps a source pin outside the wire reference and rejects malfo
 });
 
 test('expired grants and resources outside the active handle are rejected before media is mounted', () => {
-  const base = '/media/video/play/review-handle/';
+  const base = '/media/video/play/review-handle.v2/';
   const playback: VideoPlayback = {
     ...reference,
     timelineId,
@@ -238,6 +238,10 @@ test('expired grants and resources outside the active handle are rejected before
     previews: [{ baseUrl: base, trackId: 2, intervalMs: 4000, count: 6 }],
   };
   expect(videoPoster(base + 't3-1.jpg')).toBe(base + 't3-1.jpg');
+  const sheet = playback.previews[0]!;
+  expect(videoPreviewImage(sheet, 8000)).toBe(base + 't2-3.jpg');
+  expect(videoPreviewImage({ ...sheet, baseUrl: '/media/video/play/../' }, 8000)).toBeUndefined();
+  expect(videoPreviewImage({ ...sheet, baseUrl: base + 'nested/' }, 8000)).toBeUndefined();
   expect(videoPoster(base + 't65-1.jpg')).toBeUndefined();
   expect(videoPoster(base + 't3-2.jpg')).toBeUndefined();
   expect(videoPoster('/media/video/play/../t3-1.jpg')).toBeUndefined();

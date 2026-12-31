@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ScopeNameSortTuple } from '../search/scope-source.ts';
 import {
   compareZoneKeys,
+  observeZoneMembers,
   zoneUnavailable,
   type ZoneCandidate,
   type ZoneKey,
@@ -102,10 +103,15 @@ export async function advanceZoneUnion(
       discovery.next++;
       position.discovery = discovery; // Only after actual validated native discovery.
     }
+    const contains = await observeZoneMembers(
+      membership,
+      discovery.rows.map(({ id }) => id),
+      false,
+    );
     while (discovery.rows.length) {
       if (remaining() <= finalReserve) return result();
       const row = discovery.rows[0]!;
-      const match = await membership.contains(row.id, position.pending, row.source);
+      const match = await contains(row.id, position.pending, row.source);
       if (match.value === 'not_proven') {
         if (match.pending) position.pending = match.pending;
         return result(); // The floor remains BEFORE the unresolved canonical group.
@@ -146,8 +152,13 @@ export async function advanceZoneUnion(
  */
 export async function revalidateZoneUnion(membership: ZoneMembership, position: ZoneReplayPosition): Promise<boolean> {
   if (membership.basis !== position.basis) return false;
+  const contains = await observeZoneMembers(
+    membership,
+    position.rows.map(({ id }) => id),
+    true,
+  );
   for (const [index, row] of position.rows.entries()) {
-    const result = await membership.contains(
+    const result = await contains(
       row.id,
       position.pending?.subject === row.id ? position.pending : undefined,
       row.source,

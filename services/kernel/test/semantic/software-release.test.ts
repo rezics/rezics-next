@@ -160,6 +160,31 @@ test('normal candidate adoption publishes independent software licenses and re-d
   expect(body(noCitation, 400).errors).toContainEqual({ pointer: '/statement/references', code: 'required' });
 }, 180_000);
 
+test('correcting an application release replaces its parent while a compilation keeps both games', async () => {
+  const wrong = await fixture.createSubject(applicationType, 'Harbour Tools');
+  const app = await fixture.createSubject(applicationType, 'Harbour Tools Studio');
+  const build = await fixture.createSubject(releaseType, 'Harbour Tools 1.2');
+  const original = await fixture.adopt(build, cited(member, wrong.id, '/archive/1.2'));
+  await fixture.catchUp([wrong, app, build]);
+  expect(await incoming(wrong, member, releaseType)).toEqual([build.id]);
+
+  await fixture.adopt(build, cited(member, app.id, '/studio/1.2'), original.adoptionHead);
+  await fixture.catchUp([build]);
+  expect((await exact(build)).statements[member]?.map((fact) => fact.value.content)).toEqual([app.id]);
+  expect(await incoming(wrong, member, releaseType)).toEqual([]);
+  expect(await incoming(app, member, releaseType)).toEqual([build.id]);
+
+  const game = await fixture.createSubject('schema:VideoGame', 'Harbour One');
+  const sequel = await fixture.createSubject('schema:VideoGame', 'Harbour Two');
+  const compilation = await fixture.createSubject('wd:Q20631656', 'Harbour Collection');
+  const work = 'schema:exampleOfWork';
+  await fixture.adopt(compilation, cited(work, game.id, '/collection/one'));
+  await fixture.adopt(compilation, cited(work, sequel.id, '/collection/two'));
+  expect((await exact(compilation)).statements[work]?.map((fact) => fact.value.content).sort()).toEqual(
+    [game.id, sequel.id].sort(),
+  );
+}, 180_000);
+
 test('a model release links back to a model and family even when the app has the same name', async () => {
   const family = await fixture.createSubject('rezics:AIModelFamily', 'Drift');
   const model = await fixture.createSubject('rezics:AIModel', 'Drift 2');

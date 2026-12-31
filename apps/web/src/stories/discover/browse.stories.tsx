@@ -23,6 +23,16 @@ export const Home: Story = {
       'href',
       `/${getLocale()}/search?type=schema%3AVideoGame`,
     );
+    const query = (name: string) =>
+      new URL(view.getByRole('link', { name, exact: true }).getAttribute('href')!, 'https://example.test').searchParams;
+    await expect(query(m.library_playlog_visual_novels()).get('condition')).toBe(
+      JSON.stringify({ saved: 'visual-novel/all' }),
+    );
+    await expect(query(m.zone_statistic_applications()).get('type')).toBe('schema:SoftwareApplication');
+    await expect(query(m.discover_apps_and_games()).getAll('f.type')).toEqual([
+      'schema:SoftwareApplication',
+      'schema:VideoGame',
+    ]);
     for (const [discover, name, path] of [
       [m.discover_zones(), m.discover_zone_directory(), '/zones'],
       [m.discover_realms(), m.discover_realm_directory(), '/realms/directory'],

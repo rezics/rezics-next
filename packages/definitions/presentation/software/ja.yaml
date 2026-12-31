@@ -10,3 +10,4 @@ inverseProperties:
   rezics:releaseOfSoftware: 'リリース履歴'
 typeDescriptions:
   schema:SoftwareApplication: '閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。'
+  rezics:SoftwareRelease: '開発元が公開したアプリケーションのバージョンです。対象のアプリと関連付け、独自のバージョン番号を持つ配布パッケージは別に記録します。'

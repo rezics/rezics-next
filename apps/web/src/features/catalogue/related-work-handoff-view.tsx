@@ -139,7 +139,7 @@ export function RelatedWorkCreate({
     // open to every type admitted by the original relation, including types outside this shortlist.
     const suggestions = current.targets.includes('schema:CreativeWork')
       ? current.propertyId === 'rezics:includedWork'
-        ? ['schema:VideoGame', 'wd:Q209163', 'wd:Q689445', 'rezics:GameEdition']
+        ? ['schema:VideoGame', 'wd:Q209163', 'rezics:GameEdition']
         : ['schema:Book', 'schema:Movie', 'schema:MusicRecording', 'schema:VideoGame']
       : current.targets;
     void Promise.all(suggestions.map((type) => directory.descriptor(type).catch(() => undefined))).then((results) => {

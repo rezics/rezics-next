@@ -1,10 +1,9 @@
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { typeExtends, type Release } from '@rezics/definitions/contract';
-import { editionProperty, gameReleaseType } from '../work-release-cards';
-import { gameReaderEditionPage, gameReaderEntry, type GameReaderReady, type GameStatement } from '../game-reader/model';
+import { editionProperty, gameReleaseTarget, gameReleaseType } from '../work-release-cards';
+import { gameReaderEditionPage, type GameReaderReady, type GameStatement } from '../game-reader/model';
 
-const addOnType = 'wd:Q209163';
 const platformProperty = 'schema:gamePlatform';
 const tierProperties = ['rezics:gameMinimumSystemRequirements', 'rezics:gameRecommendedSystemRequirements'] as const;
 const componentProperties = [
@@ -40,13 +39,8 @@ export function gameRequirementsScope(definitions: RequirementDefinitions, type:
     )
       ? 'release'
       : null;
-  if (!gameReaderEntry(type, descriptor.bases) && !typeExtends(definitions, type, addOnType)) return null;
   const workLink = definitions.properties[editionProperty];
-  if (
-    !workLink?.relation?.inverse ||
-    workLink.relation.inverse === 'none' ||
-    !workLink.targets?.some((target) => typeExtends(definitions, type, target))
-  )
+  if (!workLink?.relation?.inverse || workLink.relation.inverse === 'none' || !gameReleaseTarget(definitions, type))
     return null;
   // The work descriptor includes inverse-link holder types. Their property definitions stay on those holders' pages.
   return requirementsEdition(definitions, gameReleaseType) ? 'work' : null;

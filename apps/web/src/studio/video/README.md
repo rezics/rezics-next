@@ -33,7 +33,7 @@ operation. Review and publication require an actor independent of the uploader.
 
 ## Offer a game gallery copy
 
-Open the specific trailer or gameplay entry in a Game or Visual novel’s Global gallery.
+Open the specific trailer or gameplay entry in the game’s Global gallery.
 Choose **More actions → Open in Studio**. The original tab keeps the selected appearance.
 The title in Studio identifies the Video work. **Game gallery** links to the exact placement
 and shows the space available for that purpose and the limit per package. Another appearance

@@ -28,6 +28,7 @@ const threadIndexFields = {
   activityAt,
   threadPublishedAt: Type.Optional(activityAt),
   question: Type.Optional(Type.Literal(true)),
+  comment: Type.Optional(Type.Literal(true)),
 };
 
 /** Closed content event catalogue. Envelope identity and ordering belong to the kernel. */

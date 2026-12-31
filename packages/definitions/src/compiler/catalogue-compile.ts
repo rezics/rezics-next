@@ -1156,7 +1156,7 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
       const filterPointer = at(pointer, 'filter');
       if (!Object.hasOwn(raw, 'filter')) add({ file, pointer: filterPointer }, 'invalid', 'Filter is required');
       else {
-        for (const error of filterConstruction.validateFilter(raw.filter, { saved: false }))
+        for (const error of filterConstruction.validateFilter(raw.filter, { saved: false, catalogueTemplate: key }))
           add(
             { file, pointer: `${filterPointer}${error.pointer}` },
             savedFilterCode(error),

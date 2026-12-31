@@ -206,12 +206,12 @@ test('the shipped platform profile validates against the shared registry and lis
   expect(
     home.document.content
       .filter((node) => node.type === 'TypeList')
-      .map((node) => [node.props.id, node.props.types, node.props.limit]),
+      .map(({ props }) => [props.id, props.types, props.filter, props.sort, props.limit]),
   ).toEqual([
-    ['books', ['schema:Book'], 12],
-    ['anime', ['schema:TVSeries', 'schema:Movie'], 12],
-    ['visual-novels', ['wd:Q689445'], 12],
-    ['recipes', ['schema:Recipe'], 12],
+    ['books', ['schema:Book'], undefined, 'collections', 12],
+    ['anime', ['schema:TVSeries', 'schema:Movie'], undefined, 'collections', 12],
+    ['visual-novels', ['schema:VideoGame'], { saved: 'visual-novel/all' }, 'name', 12],
+    ['recipes', ['schema:Recipe'], undefined, 'collections', 12],
   ]);
   expect(resolveTemplate(value, { type: 'schema:Recipe' }).scope).toBe('type');
   expect(resolveTemplate(value, { type: 'schema:Book', bases: ['schema:CreativeWork'] }).scope).toBe('base');

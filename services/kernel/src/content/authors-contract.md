@@ -172,8 +172,9 @@ independent. See [Web reading and citation](../../../../apps/web/src/threads/rea
 `content_author_item` effect consults the current Post before entering the author's partition. The current
 author takes precedence over the original event actor. The creation event's `activityAt` supplies the
 original creation time, including microseconds. The `itemId` of `thread.created.v1` is the opening post.
-The index records both the thread and opening post identities. Public reply
-lists exclude the opening post using the current thread. Both discussion and review threads retain
+The index records both the thread and opening post identities. The current Thread determines where
+its opening appears. [Video comments](thread-reading-contract.md#video-comments) appear alongside replies
+on the author's Posts page. Other openings appear with their Thread. Both discussion and review threads retain
 their kind, and replies retain their containing thread. Erasure and
 restoration read the retained post's author by primary key in the thread's partition and release that connection before
 the author command. Missing posts and unchanged rows do nothing; receipts make committed replay inert and the source epoch
@@ -185,7 +186,7 @@ step has its own receipt. Profile reads always check the native author even duri
 board-list summary shapes. Kind defaults to `discussion`; reviews use their own section. Threads are ordered by
 creation time descending, then item id ascending. `GET /v1/accounts/{accountId}/posts?limit=&cursor=` returns
 `{ posts, next }`: reply entries include `thread: { id, title }`, with a null title when thread disclosure hides it.
-Opening posts belong only to the thread list. Both limits are 1–20, default 20.
+Only video comment openings belong to the Posts list. Both limits are 1–20, default 20.
 
 Each page reads the account's public views once in its own partition before scanning candidates. The `posts` view
 controls discussion threads and replies; the `reviews` view controls review threads. A private view returns an empty

@@ -3,9 +3,14 @@ title: "Games and software"
 description: "Identify an edition, compare requirements and manage the installation you actually use."
 ---
 
-A game can have a complete edition, a release for each platform and several installations
-on your computer. Start with the question you want to answer. These workflows are in
-development and availability varies by application.
+Open **Browse by type** and choose **Games** or **Visual novels**. A story with tactical
+battles can appear in both lists. It has one game page, one place on your Library shelf
+and one playthrough where you can record both minutes and a percentage. A change to a
+public genre leaves your progress in place.
+
+Choose **Applications** for tools such as a standalone editor, or **Apps and games** for
+both kinds of work. A work can have several releases and you can install each more than
+once. These workflows are in development and availability varies by application.
 
 ## Will this version work?
 
@@ -21,7 +26,7 @@ format, terms and version history even when it ships with the game.
 
 ## Is a translation included?
 
-On a game or visual novel, open **Releases** and choose your platform and language.
+On the game page, open **Releases** and choose your platform and language.
 The list shows languages recorded for each release. To look for a separate translation,
 use **Show all languages** and keep your platform selected. Open your exact release and
 expand **Patches, language packs and other packages**.

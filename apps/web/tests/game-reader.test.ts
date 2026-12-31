@@ -31,13 +31,28 @@ test('ordinary Game facts preserve work identity, exact editions, qualified cont
   expect(new URL(fixture.calls.at(-1)!).searchParams.get('cursor')).toBe('opaque:game/next');
 });
 
-test('Visual Novel admission never borrows a platform field or manufactures releases from work facts', async () => {
+test('mixed genres preserve game facts without manufacturing a release or requiring a genre lookup', async () => {
   const fixture = gameExample('visual-novel');
   const page = await fixture.read();
-  if (!page.ok) throw new Error('Expected Visual Novel');
-  expect(page.unsupported).toContain('platform');
-  expect(page.groups.flatMap((group) => group.fields).some((field) => field.property === 'schema:gamePlatform')).toBe(
-    false,
+  if (!page.ok) throw new Error('Expected Game work');
+  expect(page.public.subject.type).toBe('schema:VideoGame');
+  const fields = page.groups.flatMap((group) => group.fields);
+  const genres = fields.find((field) => field.property === 'schema:genre')!.statements;
+  expect(genres.map((row) => page.public.related[String(row.value.content)]?.labels?.en)).toEqual([
+    'Visual novel',
+    'Narrative adventure',
+  ]);
+  expect(fields.find((field) => field.property === 'schema:gamePlatform')?.statements).toEqual(
+    fixture.publicRead.subject.statements['schema:gamePlatform'],
+  );
+  expect(fixture.calls).toHaveLength(2);
+  delete fixture.publicRead.subject.statements['schema:genre'];
+  const reclassified = await fixture.read();
+  if (!reclassified.ok) throw new Error('Expected the same Game after a genre correction');
+  expect(reclassified.public.subject.id).toBe(page.public.subject.id);
+  expect(reclassified.editions).toEqual(page.editions);
+  expect(reclassified.groups.flatMap((group) => group.fields)).toEqual(
+    fields.filter((field) => field.property !== 'schema:genre'),
   );
   fixture.respond(fixture.last);
   const empty = await fixture.read();
@@ -84,7 +99,7 @@ test('bounded release navigation refuses changed identity, cursor loops, duplica
   fixture.respond(first);
   expect(await fixture.read({ ...fixture.address, cursor: first.next! })).toEqual({ ok: false, reason: 'unavailable' });
   expect(
-    await readGameReader(fixture.client, fixture.release, { ...fixture.address, type: 'wd:Q689445' }, 'en'),
+    await readGameReader(fixture.client, fixture.release, { ...fixture.address, type: 'wd:Q20631656' }, 'en'),
   ).toEqual({ ok: false, reason: 'withheld' });
   fixture.fail(404);
   expect(await fixture.read()).toEqual({ ok: false, reason: 'withheld' });

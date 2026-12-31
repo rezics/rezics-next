@@ -55,6 +55,7 @@ function projection(kind: string): object | undefined {
     revision_restriction_decision_id: null,
     publication_place_id: null,
     question: null,
+    video_comment: null,
     published_at: null,
     review_tag_ids: null,
     platform_review_tag_ids: null,
@@ -73,6 +74,7 @@ function projection(kind: string): object | undefined {
         thread_kind: 'discussion',
         publication_place_id: uuid,
         question: false,
+        video_comment: false,
         published_at: timestamp,
       };
     case 'post':

@@ -56,7 +56,8 @@ export type ViewProps = {
   | { occurrence?: never; post?: VideoPostOccurrence | undefined }
 );
 
-export type VideoReader = Pick<VideoClient, 'resolve' | 'begin' | 'appearances'>;
+export type VideoReader = Pick<VideoClient, 'resolve' | 'begin' | 'appearances'> &
+  Partial<Pick<VideoClient, 'summaries'>>;
 export const VideoReaderContext = createContext<VideoReader>(videoClient);
 
 export type Admission = { delivery: VideoResolution; cursor?: string };

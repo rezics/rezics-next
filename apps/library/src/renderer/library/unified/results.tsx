@@ -276,7 +276,6 @@ export function Results({ api, active, library, source, remote, restart, openGam
             games={games}
             disabled={pending}
             installations={installations}
-            novel={source === 'visual-novels'}
             open={(game, button) => {
               trigger.current = button;
               openGame(game);

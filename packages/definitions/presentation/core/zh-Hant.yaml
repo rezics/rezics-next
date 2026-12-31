@@ -13,6 +13,8 @@ types:
   schema:Country: '國家'
   schema:Event: '活動'
 properties:
+  rezics:spinOffOf: '外傳原作'
+  wdt:P361: 所屬實體
   rezics:aboutPost: '介紹文'
   rezics:background: '背景'
   rezics:history: '歷史'
@@ -124,6 +126,8 @@ properties:
   schema:startDate: '開始日期'
   schema:endDate: '結束日期'
 inverseProperties:
+  rezics:spinOffOf: '外傳作品'
+  wdt:P361: '組成作品'
   wdt:P840: '以此地為背景的作品'
   wdt:P166: '獲獎對象'
   schema:citation: '被引用'
@@ -161,6 +165,8 @@ inverseProperties:
   rezics:releaseGroup: '此發佈組的檔案'
   schema:containedInPlace: '包含地點'
 propertyDescriptions:
+  rezics:spinOffOf: '此衍生作品所源自的原始作品。'
+  wdt:P361: '包含此作品的更大作品，例如上層故事或作品合集。'
   rezics:aboutPost: '如需圖文或影片詳解，請貼上已連結此條目的公開文章版本連結，並選擇文章語言。'
   rezics:background: '介紹起源或創作背景，並註明出處。'
   rezics:history: '梳理發展歷程，並註明出處。'
@@ -222,7 +228,7 @@ propertyDescriptions:
   wdt:P648: 'Open Library 識別碼，例如 OL45804W、OL7353617M 或 OL23919A；填入識別碼而非頁面 URL。'
   wdt:P5732: 'Bangumi 條目的數字識別碼，例如 123；與人物及角色識別碼分開。'
   wdt:P6298: 'Bangumi 人物的數字識別碼，與條目和角色識別碼各自獨立。'
-  wdt:P3180: '包含實體前綴的 VNDB 識別碼，例如 v17、r123、p1、s1；不是 URL。'
+  wdt:P3180: '請填寫完整的 VNDB ID。遊戲作品以 v 開頭，如 v17，發行版以 r 開頭，如 r123。其他條目也要保留前綴，如 p1、s1。'
   schema:illustrator: '被署名為這部作品或出版物插畫者的個人或組織。'
   schema:director: '被署名為這部作品或出版物導演的個人或組織。'
   schema:musicBy: '被署名為音樂作曲者的個人或組織。'

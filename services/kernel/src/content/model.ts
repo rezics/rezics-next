@@ -140,6 +140,7 @@ export type ThreadView = Readonly<{
   publishedByDelegate?: true;
   kind: 'discussion' | 'review';
   question?: true;
+  comment?: true;
   publishedAt?: string;
   title: string | null;
   licence: string;
@@ -186,9 +187,10 @@ export type ThreadInput = Readonly<{
   kind?: 'discussion' | 'review';
   classification?: import('./discussion-classification.ts').ClassificationSelection;
   question?: true;
+  comment?: true;
   subjectId?: ContentId;
   subjectIds?: readonly ContentId[];
-  title: string;
+  title: string | null;
   body: unknown;
   licence: string;
   visibility: 'published' | 'draft' | 'protected';

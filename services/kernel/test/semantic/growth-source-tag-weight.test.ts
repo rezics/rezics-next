@@ -23,7 +23,7 @@ test('source-weighted tag page rows, target disclosure and response bytes stay f
   );
   const tag = await fixture.create('skos:Concept', {}, { en: 'Measured VNDB concept' });
   const unweighted = await fixture.create('skos:Concept', {}, { en: 'Unweighted concept' });
-  const work = await fixture.create('wd:Q689445', {}, { en: 'Fixed weighted visual novel' });
+  const work = await fixture.create('schema:VideoGame', {}, { en: 'Fixed weighted visual novel' });
   const weighted = produceVndbSourceTagWeightCandidate({
     endpoint: vndbTagsRatingEndpoint,
     requestBody: JSON.stringify({
@@ -179,7 +179,7 @@ test('source-weighted tag page rows, target disclosure and response bytes stay f
                   statement_id: staleCandidate,
                   slot_id: staleSlot,
                   relation: true,
-                  source_type: 'wd:Q689445',
+                  source_type: 'schema:VideoGame',
                   source_order_key: '',
                   outbound_order: null,
                   source_revision: revision,

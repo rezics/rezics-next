@@ -1,6 +1,12 @@
 import { parseText } from '../../../../packages/search-text/src/index.ts';
 import { usesQueryTextOperators } from './query-text-operators';
-import { bookCharacterFilter, parseFilter, readBookCharacterBands, readBookCharacterSearch } from '@rezics/filter';
+import {
+  bookCharacterFilter,
+  parseFilter,
+  readBookCharacterBands,
+  readBookCharacterSearch,
+  readGameGenreFilter,
+} from '@rezics/filter';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { LIBRARY_PAGE_LIMIT } from '../library/read-query';
 import { problemCode } from './refinement/request';
@@ -33,10 +39,11 @@ export async function readSearchPage<Response extends SearchResponsePage, Reques
 }
 
 const bookCatalogueTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
+const softwareWorks = new Set(['schema:VideoGame', 'schema:SoftwareApplication']);
 
 /** Browse, the family recovery and portable links can all express the same single Type predicate.
  * Leave conjunctions, exact result kinds and every other restriction to Discovery. */
-export function bookCatalogueSelection(params: SearchLoaderDeps): readonly string[] | undefined {
+function singleTypePredicate(params: SearchLoaderDeps): readonly string[] | undefined {
   if (
     params.invalidInput ||
     params.resourceScope ||
@@ -62,8 +69,12 @@ export function bookCatalogueSelection(params: SearchLoaderDeps): readonly strin
       return;
     }
   }
-  if (values?.length && values.every((type) => bookCatalogueTypes.has(type)) && new Set(values).size === values.length)
-    return values;
+  if (values?.length && new Set(values).size === values.length) return values;
+}
+
+export function bookCatalogueSelection(params: SearchLoaderDeps) {
+  const types = singleTypePredicate(params);
+  if (types?.every((type) => bookCatalogueTypes.has(type))) return types;
 }
 
 /** A plain Book and one complete length group can use the catalogue reader. Never strip a
@@ -134,14 +145,49 @@ function searchText({ query, syntax }: SearchLoaderDeps) {
   return syntax && usesQueryTextOperators(query) ? parseText(query) : query;
 }
 
-export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]) {
-  const types = bookCatalogueSelection(params);
-  const bands = types ? undefined : catalogueCharacterBands(params);
+/** One released selector owns the entire predicate. Preserve every other combination for normal admission. */
+export function gameGenreSelection(params: SearchLoaderDeps) {
+  if (
+    params.invalidInput ||
+    params.resourceScope ||
+    params.ratingPopulation ||
+    params.geo ||
+    params.type ||
+    params.kinds?.length ||
+    params.sort ||
+    Object.keys(params.ranges ?? {}).length ||
+    Object.keys(params.facets).length ||
+    Boolean(params.condition) === Boolean(params.filter)
+  )
+    return undefined;
+  try {
+    const filter = parseFilter(params.filter ? JSON.parse(params.filter) : params.condition);
+    return 'saved' in filter && readGameGenreFilter(filter) ? filter : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// A single work predicate keeps the same anonymous catalogue reader as a public genre.
+// Keep private scopes, other families and extra conditions in normal Discovery admission.
+export function publicCatalogueFilter(params: SearchLoaderDeps) {
+  const types = singleTypePredicate(params);
+  if (types && (types.every((type) => bookCatalogueTypes.has(type)) || types.every((type) => softwareWorks.has(type))))
+    return { type: { in: [...types] } };
+  const genre = gameGenreSelection(params);
+  if (genre) return genre;
+  const bands = catalogueCharacterBands(params);
   const group = bands && bookCharacterFilter(bands);
-  const filter = types ? { type: { in: [...types] } } : group && { and: [{ type: { in: ['schema:Book'] } }, group] };
+  if (group) return { and: [{ type: { in: ['schema:Book'] } }, group] };
+}
+
+export function publicCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]) {
+  const filter = publicCatalogueFilter(params);
   if (!filter) return null;
+  const genre = 'saved' in filter && readGameGenreFilter(filter);
   return {
     filter,
+    ...((genre === 'releases' || genre === 'before-2000') && { properties: ['schema:datePublished'] }),
     languages: params.languages ?? languages,
     descriptions: true,
     limit: 20,

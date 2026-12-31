@@ -14,6 +14,8 @@ const accountId = '018943aa-abcd-4abc-9abc-0123456789ab';
 const manual = '018943aa-abcd-4abc-9abc-0123456789ac';
 const dynamic = '018943aa-abcd-4abc-9abc-0123456789ad';
 const subjectId = '018943aa-abcd-4abc-9abc-0123456789ae';
+const genre = '018943aa-abcd-4abc-9abc-0123456789af';
+const gameGenres = { items: [{ id: genre, member: 'visual-novel', labels: { en: 'Visual novel' } }] };
 const token = 'synthetic.bearer';
 const key = { kind: 'sources', id: 'default' };
 const collection = (id: string): LibrarySource => ({ kind: 'collection', id });
@@ -181,7 +183,8 @@ for (const [status, expected] of [
         response({ collection: header(manual, 'Private') }),
         response({ collection: header(manual, 'Private') }),
         response({ detail: token }, status),
-        response({ libraryEntries: [{ subjectId }], next: null }),
+        response(gameGenres),
+        response({ libraryEntries: [{ subjectId, subject: { id: subjectId, type: 'schema:VideoGame' } }], next: null }),
       ],
     );
     const { handle } = await api.openLibrarySources(accountId, true, crypto.randomUUID());
@@ -192,7 +195,8 @@ for (const [status, expected] of [
     expect(JSON.stringify(failed)).not.toContain('Private');
     const success = await api.readLibrarySource(handle, shelf.id);
     expect(success.entries).toEqual([{ subjectId, title: null }]);
-    expect(requests.at(-1)!.url.searchParams.get('type')).toBe('wd:Q689445');
+    expect(requests.at(-1)!.url.searchParams.get('type')).toBe('schema:VideoGame');
+    expect(requests.at(-1)!.url.searchParams.get('genre')).toBe(genre);
   });
 }
 
@@ -204,7 +208,7 @@ test('leaving a review aborts an in-flight read and suppresses late rows', async
   await started;
   abandonRendererRequests();
   expect(requests[0]!.init.signal?.aborted).toBe(true);
-  blocked.resolve(response({ libraryEntries: [{ subjectId }], next: null }));
+  blocked.resolve(response(gameGenres));
   await expect(pending).rejects.toThrow('Reopen');
 });
 
@@ -310,6 +314,7 @@ test('game pages keep the title and filters through sparse results and a pasted 
     next: null,
   });
   const [start, after, end] = requests.slice(0, 3).map(({ init }) => JSON.parse(String(init.body)));
+  expect(start.filter).toEqual({ type: { in: ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'] } });
   expect(after).toEqual({ ...start, cursor: 'later' });
   expect(end).toEqual({ ...start, cursor: 'final' });
   expect(requests[3]?.url.pathname).toBe('/v1/subjects/' + manual);

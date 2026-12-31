@@ -568,7 +568,6 @@ test('released tracking profiles carry their localized actions and supported pro
   const watching = ['Want to watch', 'Currently watching', 'Watched'];
   const labelsByGroup = {
     book: reading,
-    'visual-novel': reading,
     game: ['Want to play', 'Currently playing', 'Played'],
     anime: watching,
     parts: watching,

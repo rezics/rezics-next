@@ -84,9 +84,10 @@ bun run --cwd apps/web screenshots --story 'patterns-collection-editor--details'
 bun run --cwd apps/web record -- offer order-paid
 ```
 
-The recorder requests a host with Docker access for disposable PostgreSQL and OpenSearch containers and a
-Kernel process. With no names, `bun run --cwd apps/web record` rewrites all recordings. Inspect returned files
-even after failure. Update both definitions recordings in the same change as a bundled release.
+The recorder requests a host with Docker access for disposable PostgreSQL and OpenSearch containers.
+It starts a Kernel HTTP listener in the recording process. Run `bun run --cwd apps/web record -- home-page`
+for all eight Home locales. With no names the recorder rewrites all recordings. Inspect returned files even
+after failure. Update both definitions recordings in the same change as a bundled release.
 
 ```sh
 bun apps/web/scripts/record.ts definitions-active definitions-release

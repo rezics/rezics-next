@@ -17,7 +17,7 @@ export async function readCandidateRange(
   client: AccessClient,
   route: number,
   subjectId: string,
-  input: Readonly<{ place: string; kind: 'discussion' | 'review'; sort?: SubjectThreadSort }>,
+  input: Readonly<{ place: string; kind: 'discussion' | 'review'; sort?: SubjectThreadSort; comments?: true }>,
   after: SubjectThreadKey | null,
   limit: number,
 ): Promise<SubjectThreadKey[]> {
@@ -37,7 +37,7 @@ export async function readCandidateRange(
       route,
       subject_id: subjectId,
       place_id: input.place,
-      kind: input.kind,
+      kind: input.comments ? 'comment' : input.kind,
     });
     return rows.map(({ threadId, sortAt }) => ({ threadId, sortAt: sortAt! }));
   }

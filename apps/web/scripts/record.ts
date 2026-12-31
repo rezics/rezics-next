@@ -3,13 +3,19 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import {
+  gameGenreScheme,
+  reviewedVocabularyByScheme,
+  reviewedVocabularyConcept,
+  reviewedVocabularyRevision,
+} from '@rezics/definitions/reviewed-vocabulary';
 import { facetProperties } from '@rezics/filter';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { stackRun } from '../../../scripts/stack-run.ts';
 import { normalizeRecording, normalizeSearchRecording, stableRecording } from './recording-normalization';
-import { storySubjects } from '../src/kernel/story-subjects';
+import { storySubjects, storyVisualNovelGenreId } from '../src/kernel/story-subjects';
 
 // Names on the command line select the recordings to write; with none, every recording is written.
 const only = Bun.argv.slice(2).filter((argument) => argument !== '--');
@@ -49,14 +55,13 @@ const pagePrefix = 'webrecpage';
 const matchingQuery = 'The';
 const typedQuery = 'Prince';
 const emptyQuery = 'zzzznotasubject';
-// Two subjects per vertical list of the home. They exist only in the search index and its in-process source.
-const subjectSeeds = storySubjects.map(({ id, type, labels }) => ({ id, type, labels }));
 let container = '';
 let searchContainer = '';
-let kernel: ReturnType<typeof spawn> | undefined;
+let kernel: { stop(): Promise<void> } | undefined;
 let worker: ReturnType<typeof spawn> | undefined;
 let jwks: ReturnType<typeof Bun.serve> | undefined;
 let pool: Pool | undefined;
+let sqlAnalysis: { dispose(): void } | undefined;
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -120,24 +125,6 @@ async function waitForDatabase(url: string): Promise<void> {
   throw new Error('Disposable PostgreSQL did not become ready.');
 }
 
-async function waitForKernel(origin: string, child: ReturnType<typeof spawn>): Promise<void> {
-  const deadline = Date.now() + 90_000;
-  let output = '';
-  child.stdout?.on('data', (chunk: Buffer) => (output = (output + chunk.toString()).slice(-5000)));
-  child.stderr?.on('data', (chunk: Buffer) => (output = (output + chunk.toString()).slice(-5000)));
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`Kernel exited with ${child.exitCode}:\n${output}`);
-    try {
-      const response = await fetch(`${origin}/v1/subjects/00000000-0000-4000-8000-000000000000`, {
-        signal: AbortSignal.timeout(1500),
-      });
-      if (response.status === 404) return;
-    } catch {}
-    await Bun.sleep(500);
-  }
-  throw new Error(`Kernel did not become ready:\n${output}`);
-}
-
 async function stopKernel(): Promise<void> {
   if (worker?.pid && worker.exitCode === null) {
     const child = worker;
@@ -146,10 +133,7 @@ async function stopKernel(): Promise<void> {
     if (child.exitCode === null) child.kill('SIGKILL');
   }
   worker = undefined;
-  if (!kernel?.pid) return;
-  kernel.kill('SIGTERM');
-  await Promise.race([new Promise<void>((resolve) => kernel!.once('exit', () => resolve())), Bun.sleep(10_000)]);
-  if (kernel.exitCode === null) kernel.kill('SIGKILL');
+  await kernel?.stop();
   kernel = undefined;
 }
 
@@ -230,6 +214,64 @@ async function libraryToken(account: string, scope = libraryScopes): Promise<str
     .setIssuedAt()
     .setExpirationTime('5m')
     .sign(privateJwk);
+}
+
+// Home Search rechecks current genre membership. Seed the reviewed scheme through the same
+// native operations as the importer and keep recorder identities local to this disposable kernel.
+async function recordGameGenre(origin: string, project: (ids: string[]) => Promise<void>): Promise<string> {
+  const importer = '../../../services/importer/src';
+  const { createImportTransport } = await import(`${importer}/api/import-client.ts`);
+  const { seedReviewedCatalogue } = await import(`${importer}/ops/review/reviewed-catalogue.ts`);
+  const actions = [
+    'subject:batch_write',
+    'subject:create',
+    'statement:propose',
+    'source_fence:read',
+    'context:accept',
+    'context:adopt',
+  ];
+  const token = await libraryToken(accountId, ['access:grant', 'subject:read', ...actions].join(' '));
+  const key = JSON.stringify(Bun.randomUUIDv7());
+  const granted = await retryOverloaded(() =>
+    fetch(new URL('/v1/grants', origin), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'idempotency-key': key },
+      body: JSON.stringify({
+        resource: { route: 0, id: globalPlaceId },
+        subject: { kind: 'account', id: accountId },
+        actions,
+        valid: '(,)',
+      }),
+    }),
+  );
+  if (granted.status !== 201) throw new Error(`Granting recorder review access returned ${granted.status}`);
+  const transport = createImportTransport({ origin, tokenProvider: async () => token });
+  const { subjects } = await seedReviewedCatalogue({
+    path: ':memory:',
+    port: {
+      ...transport,
+      async readReviewedSubject(id: string, signal?: AbortSignal) {
+        await project([id]);
+        return transport.readReviewedSubject(id, signal);
+      },
+    },
+    vocabulary: { revision: reviewedVocabularyRevision, inventory: reviewedVocabularyByScheme(gameGenreScheme) },
+  }).catch(async (error: unknown) => {
+    const { seedPreparationDetail } = await import(`${importer}/dev-fixtures/seed/seed-preparation.ts`);
+    console.error('Home vocabulary publication failed', seedPreparationDetail(error));
+    throw error;
+  });
+  const concept = reviewedVocabularyConcept(gameGenreScheme, 'visual-novel');
+  const id = concept && subjects[concept.key];
+  if (typeof id !== 'string') throw new Error('Missing reviewed visual novel genre');
+  const response = await retryOverloaded(() => fetch(new URL('/v1/subjects/game-genres', origin)));
+  const directory = objectBody(await response.json(), 'game genre directory');
+  const available =
+    Array.isArray(directory.items) &&
+    directory.items.some((item) => item.member === 'visual-novel' && item.id === id);
+  if (response.status !== 200 || !available)
+    throw new Error(`Reviewed visual novel genre is unavailable (${response.status})`);
+  return id;
 }
 
 const librarySubjectSeeds = [
@@ -1079,7 +1121,6 @@ async function main(): Promise<void> {
   const { startPostgresContainer } = await import(`${kernelBase}/scripts/check.ts`);
   const { buildSearchImage, waitForSearch } = await import(`${kernelBase}/scripts/search.ts`);
   const { migrate } = await import(`${kernelBase}/scripts/database.ts`);
-  const id = fileURLToPath(new URL('../../../services/kernel/src/server.ts', import.meta.url));
   searchContainer = startSearchContainer(buildSearchImage());
   const containerId = startPostgresContainer();
   container = containerId;
@@ -1087,8 +1128,19 @@ async function main(): Promise<void> {
   const databaseUrl = `postgres://rezics:rezics@127.0.0.1:${port}/rezics?sslmode=disable`;
   await waitForDatabase(databaseUrl);
   process.env.DATABASE_URL = databaseUrl;
+  process.env.KERNEL_DATABASE_CONTAINER = containerId;
   process.env.KERNEL_RECEIPT_KEYS = `1:${receiptKey}`;
   migrate(databaseUrl);
+  // Prepare one private view for this schema before the first SQL import. A caller's project
+  // may describe a different database. The listener and projection worker share this view.
+  delete process.env.REYLO_CONFIG;
+  const { prepareReyloAnalysisCache } = await import(`${kernelBase}/scripts/reylo-cache.ts`);
+  const analysis = await prepareReyloAnalysisCache(process.env, { requireAnalysis: true });
+  sqlAnalysis = analysis;
+  if (analysis.environment.REYLO_CONFIG) {
+    process.env.REYLO_CONFIG = analysis.environment.REYLO_CONFIG;
+    console.info(`Prepared recording SQL, analyzed ${analysis.analyzedFiles} of ${analysis.totalFiles} files`);
+  }
   pool = new Pool({ connectionString: databaseUrl });
   await import(new URL('../../../services/kernel/node_modules/reylo/src/register.js', import.meta.url).href);
   // Direct recorder commands use the same native History/Access composition as the process roots. Install it after
@@ -1128,15 +1180,13 @@ async function main(): Promise<void> {
       return Response.json({ keys: [publicJwk] }, { headers: { 'cache-control': 'public, max-age=300' } });
     },
   });
-  const kernelPort = await freePort();
-  const origin = `http://127.0.0.1:${kernelPort}`;
   const kernelEnvironment = {
     ...process.env,
     DATABASE_URL: databaseUrl,
     // Concurrent checks can delay connections to the disposable PostgreSQL instance during startup.
     KERNEL_POOL_ACQUIRE_TIMEOUT_MS: '10000',
     KERNEL_HOSTNAME: '127.0.0.1',
-    KERNEL_PORT: String(kernelPort),
+    KERNEL_PORT: '0',
     KERNEL_ROUTE_KEY: kernelRouteKey,
     KERNEL_SESSION_KEYS: `1:${sessionKey}`,
     KERNEL_RECEIPT_KEYS: `1:${receiptKey}`,
@@ -1157,28 +1207,35 @@ async function main(): Promise<void> {
     CHECKOUT_CANCEL_URL: 'https://example.test/cancel/{ORDER_ID}',
     NODE_ENV: 'development',
   };
-  kernel = spawn('bun', [id], {
-    cwd: resolve(root, 'services/kernel'),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: kernelEnvironment,
-  });
-  await waitForKernel(origin, kernel);
-  // The subject page reads collections; the route is guarded by the collections exposure group.
+  // The recording process already loaded the native composition and its SQL bindings.
+  // Share that runtime with the ordinary HTTP listener and wait for its actual boot result.
+  console.info('Starting the recording kernel');
+  const { readConfig, startServer } = await import(`${kernelBase}/src/server.ts`);
+  const listener = await startServer(readConfig(kernelEnvironment));
+  kernel = listener;
+  const origin = listener.url.origin;
+  console.info('Recording kernel ready');
+  const homeOnly = only.length > 0 && only.every((name) => homeRecordingNames.has(name));
   const exposureToken = await libraryToken(accountId, 'exposure:open');
-  const opening = await retryOverloaded(() =>
-    fetch(`${origin}/v1/platform/exposure/collections:open`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${exposureToken}`, 'idempotency-key': JSON.stringify(Bun.randomUUIDv7()) },
-    }),
-  );
-  if (opening.status !== 200)
-    throw new Error(`Opening collections returned ${opening.status}: ${await opening.text()}`);
-  // Reverse links are projected asynchronously by the kernel worker.
-  worker = spawn('bun', [resolve(root, 'services/kernel/src/worker.ts')], {
-    cwd: resolve(root, 'services/kernel'),
-    stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...kernelEnvironment, KERNEL_RATING_COUNTER_SECRET: randomBytes(32).toString('base64url') },
-  });
+  // Collection-ranked TypeLists use advanced Search. These gates belong to the disposable fixture.
+  for (const group of ['search', 'search_advanced', ...(homeOnly ? [] : ['collections'])]) {
+    const key = JSON.stringify(Bun.randomUUIDv7());
+    const opening = await retryOverloaded(() =>
+      fetch(`${origin}/v1/platform/exposure/${group}:open`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${exposureToken}`, 'idempotency-key': key },
+      }),
+    );
+    if (opening.status !== 200) throw new Error(`Opening ${group} returned ${opening.status}: ${await opening.text()}`);
+  }
+  if (!homeOnly) {
+    // Reverse links are projected asynchronously by the kernel worker.
+    worker = spawn('bun', [resolve(root, 'services/kernel/src/worker.ts')], {
+      cwd: resolve(root, 'services/kernel'),
+      stdio: ['ignore', 'ignore', 'inherit'],
+      env: { ...kernelEnvironment, KERNEL_RATING_COUNTER_SECRET: randomBytes(32).toString('base64url') },
+    });
+  }
   const token = await new SignJWT({
     client_id: 'web-recorder',
     scope: 'subject:create subject:read',
@@ -1224,6 +1281,143 @@ async function main(): Promise<void> {
       content: { time, precision, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' },
     },
   });
+  if (!pool) throw new Error('Database pool is not open.');
+  const database = pool;
+  const searchUrl = `http://127.0.0.1:${publishedPort(searchContainer, '9200/tcp')}`;
+  await waitForSearch(searchUrl, searchContainer);
+  const { createOpenSearch } = await import(`${kernelBase}/src/search/opensearch.ts`);
+  const { bulkLines, documentActions } = await import(`${kernelBase}/src/search/document.ts`);
+  const { createSubjectIndex, subjectAlias, subjectIndexName } = await import(`${kernelBase}/src/search/indices.ts`);
+  const { createSearchService } = await import(`${kernelBase}/src/search/service.ts`);
+  const { subjectPartition } = await import(`${kernelBase}/src/search/source.ts`);
+  const { createKernel } = await import(`${kernelBase}/src/http/kernel.ts`);
+  const { subjectSource } = await import(`${kernelBase}/src/semantic/search-source.ts`);
+  const opensearch = createOpenSearch(searchUrl);
+  const cursors = { current: 1, keys: new Map([[1, randomBytes(32)]]) };
+  const source = subjectSource(database, Buffer.from(kernelRouteKey, 'base64url'));
+  const recorded = new Map<string, JsonObject>();
+
+  async function homeSearch() {
+    console.info('Preparing the reviewed game genre for the Home index');
+    // A read must cover the entire import session. Its source, scheme and Concept writes can
+    // belong to different partitions. Only this disposable database contains the fixtures.
+    const { linkProjection } = await import(`${kernelBase}/src/semantic/links.ts`);
+    const projection = linkProjection(database);
+    async function project(ids: string[]) {
+      const pending = await database.query<{ partition_no: number }>(
+        `SELECT p.partition_no
+         FROM core.partition p
+         LEFT JOIN core.consumer_checkpoint c ON c.partition_no = p.partition_no AND c.consumer = $1
+         WHERE p.position > 0 AND (c.epoch IS NULL OR (c.epoch, c.position) < (p.epoch, p.position))
+         ORDER BY p.partition_no LIMIT 257`,
+        [projection.consumer],
+      );
+      if (pending.rows.length > 256) throw new Error('Unexpected number of active Home fixture partitions');
+      const partitions = new Set(pending.rows.map(({ partition_no }) => partition_no));
+      for (const id of ids) partitions.add(subjectPartition(id));
+      console.info(`Projecting Home links for ${partitions.size} partitions`);
+      for (const partition of partitions) {
+        for (let step = 0; ; step++) {
+          if (step === 100) throw new Error('Home catalogue link projection did not catch up');
+          const result = await projection.run(partition);
+          if (result.status === 'stopped') throw new Error(`Home catalogue link projection stopped: ${result.reason}`);
+          if (result.status === 'read' && result.envelopes === 0) break;
+          if (result.status === 'busy') await Bun.sleep(10);
+        }
+      }
+    }
+    const genre = await recordGameGenre(origin, project);
+    const homeAliases = new Map<string, string>([[genre, storyVisualNovelGenreId]]);
+    const homeIds: string[] = [];
+    const games = new Set<string>();
+    // Create exactly the small story inventory. The index and its current disclosure checks must
+    // observe the same native subjects. Map back to story IDs only after the real response.
+    for (const subject of storySubjects) {
+      const classified = 'genres' in subject && subject.genres.includes(storyVisualNovelGenreId);
+      const statements: JsonObject = {};
+      if (bundledRelease.types[subject.type]?.properties.includes('schema:inLanguage'))
+        statements['schema:inLanguage'] = [code('schema:inLanguage', subject.originalLanguage)];
+      if (classified) statements['schema:genre'] = [item('schema:genre', genre)];
+      const id = await create(
+        {
+          type: subject.type,
+          labels: subject.labels,
+          ...(Object.keys(statements).length > 0 && { statements }),
+        },
+        subject.labels.en,
+      );
+      if (classified) games.add(id);
+      homeAliases.set(id, subject.id);
+      homeIds.push(id);
+    }
+    await project(homeIds);
+    console.info('Created the Home catalogue');
+    await createSubjectIndex(opensearch, searchPrefix, 1);
+    const index = subjectIndexName(searchPrefix, 1);
+    const lines: unknown[] = [];
+    for (const id of homeIds) {
+      const snapshot = await source.read(subjectPartition(id), [id]);
+      lines.push(...bulkLines(index, documentActions(snapshot, [id])));
+    }
+    await opensearch.bulk(lines, { query: { refresh: 'wait_for' } });
+    await opensearch.request('POST', '/_aliases', { actions: [{ add: { index, alias: subjectAlias(searchPrefix) } }] });
+    const search = createSearchService({
+      pool: database,
+      client: opensearch,
+      prefix: searchPrefix,
+      source,
+      cursors,
+    });
+    // The recording listener has no search service. Mount it over the same database for page reads.
+    const appHandle = createKernel({
+      pool: database,
+      routeKey: Buffer.from(kernelRouteKey, 'base64url'),
+      search,
+    });
+    for (const name of homeRecordingNames) {
+      const locale = name === 'home-page' ? 'en' : name.slice('home-page-'.length);
+      const homeResponse = await retryOverloaded(async () =>
+        appHandle.handle(
+          new Request('http://kernel.test/v1/pages:read', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'accept-language': locale },
+            body: JSON.stringify({ target: { route: '/' } }),
+          }),
+        ),
+      );
+      const page = objectBody(await homeResponse.json(), name);
+      if (homeResponse.status !== 200) throw new Error(`${name} returned ${JSON.stringify(page)}`);
+      const template = objectBody(page.template, 'Home template');
+      if (
+        typeof page.profile !== 'string' ||
+        !/^sha256:[0-9a-f]{64}$/.test(page.profile) ||
+        template.scope !== 'route' ||
+        template.key !== '/'
+      )
+        throw new Error(`${name} does not describe the Home route`);
+      const plan = planReads(platformRegistry, page.document as CompositionDocument, { subject: null });
+      const reads = objectBody(page.reads, 'Home reads');
+      if (!plan.nodes['visual-novels']) throw new Error(`${name} is missing its visual novel list`);
+      for (const [node, key] of Object.entries(plan.nodes)) {
+        const read = objectBody(reads[key], node);
+        const listed = objectBody(read.body, node).subjects;
+        if (read.status !== 200 || !Array.isArray(listed) || listed.length < 2)
+          throw new Error(`${name} needs two subjects for ${node}, received ${JSON.stringify(read)}`);
+        if (node !== 'visual-novels') continue;
+        const ids = new Set(listed.map((row) => objectBody(row, node).id));
+        if (ids.size !== listed.length || ids.size !== games.size || [...games].some((id) => !ids.has(id)))
+          throw new Error(`${name} did not return the exact visual novel works`);
+      }
+      recorded.set(name, { ...page, status: homeResponse.status });
+    }
+    console.info('Received all localized Home pages');
+    return { appHandle, homeAliases };
+  }
+
+  if (homeOnly) {
+    const { homeAliases } = await homeSearch();
+    return writeRecordings(recorded, homeAliases, new Map());
+  }
   const saintExupery = await create(
     {
       type: 'schema:Person',
@@ -1361,8 +1555,6 @@ async function main(): Promise<void> {
       'the second edition',
     ),
   ];
-  if (!pool) throw new Error('Database pool is not open.');
-  const database = pool;
   const { validateContentDocument } = await import(`${kernelBase}/src/content/document.ts`);
   const documents = [
     blocks([
@@ -1400,25 +1592,12 @@ async function main(): Promise<void> {
     documents,
   });
 
-  const searchUrl = `http://127.0.0.1:${publishedPort(searchContainer, '9200/tcp')}`;
-  await waitForSearch(searchUrl, searchContainer);
-  const { createOpenSearch } = await import(`${kernelBase}/src/search/opensearch.ts`);
-  const { bulkLines, documentActions } = await import(`${kernelBase}/src/search/document.ts`);
-  const { createSubjectIndex, subjectAlias, subjectIndexName } = await import(`${kernelBase}/src/search/indices.ts`);
-  const { createSearchService } = await import(`${kernelBase}/src/search/service.ts`);
-  const { subjectPartition } = await import(`${kernelBase}/src/search/source.ts`);
-  const { createKernel } = await import(`${kernelBase}/src/http/kernel.ts`);
-  const { subjectSource } = await import(`${kernelBase}/src/semantic/search-source.ts`);
-  const opensearch = createOpenSearch(searchUrl);
-  const cursors = { current: 1, keys: new Map([[1, randomBytes(32)]]) };
-  // The editions list of the subject page is a search read, and the spawned kernel does not mount search. A second
-  // in-process kernel over the same database answers the page read, with the editions indexed from the real source.
+  // Read editions from their own search index over the same database as the Subject page.
   await createSubjectIndex(opensearch, pagePrefix, 1);
   const pageIndex = subjectIndexName(pagePrefix, 1);
-  const realSource = subjectSource(database);
   for (const id of editionIds) {
     const partition = subjectPartition(id);
-    const snapshot = await realSource.read(partition, [id]);
+    const snapshot = await source.read(partition, [id]);
     await opensearch.bulk(bulkLines(pageIndex, documentActions(snapshot, [id])), { query: { refresh: 'wait_for' } });
   }
   await opensearch.request('POST', '/_aliases', {
@@ -1431,12 +1610,11 @@ async function main(): Promise<void> {
       pool: database,
       client: opensearch,
       prefix: pagePrefix,
-      source: realSource,
+      source,
       cursors,
     }),
   });
 
-  const recorded = new Map<string, JsonObject>();
   const save = async (name: string, path: string) => {
     const response = await retryOverloaded(() => fetch(new URL(path, origin)));
     const body = objectBody(await response.json(), `${name} ${path}`);
@@ -1657,59 +1835,7 @@ async function main(): Promise<void> {
   const missing = properties.filter((property) => !(property in objectBody(subject.statements, 'subject statements')));
   if (missing.length > 0) throw new Error(`The recorded subject has no statement of ${missing.join(', ')}.`);
   const subjectLabels = objectBody(subject.labels, 'subject labels');
-  const indexedSubject = (id: string, type: unknown, labels: Record<string, unknown>) => ({
-    id,
-    type: String(type),
-    visibility: 'visible' as const,
-    redirect: null,
-    securityRevision: 1,
-    labels: Object.entries(labels).flatMap(([language, value]) =>
-      typeof value === 'string' ? [{ language, value }] : [],
-    ),
-    aliases: [],
-    descriptions: [],
-    statements: [{ property: 'schema:inLanguage', value: 'ja' }],
-  });
-  // The recorded subject is indexed and answered from the real source, with its descriptions and statements. The home
-  // subjects exist only here, with labels alone.
-  const homeIndexed = subjectSeeds.map(({ id, type, labels }) => indexedSubject(id, type, labels));
-  const source = {
-    async read(partition: number, ids: readonly string[]) {
-      const real = await realSource.read(partition, ids);
-      return {
-        ...real,
-        subjects: [
-          ...real.subjects,
-          ...homeIndexed.filter((hit) => ids.includes(hit.id) && subjectPartition(hit.id) === partition),
-        ],
-      };
-    },
-    async count(partition: number) {
-      const real = await realSource.count(partition);
-      const count = real.count + homeIndexed.filter((hit) => subjectPartition(hit.id) === partition).length;
-      return count ? { position: real.position > 0n ? real.position : 1n, count } : { position: 0n, count: 0 };
-    },
-  };
-  await createSubjectIndex(opensearch, searchPrefix, 1);
-  const index = subjectIndexName(searchPrefix, 1);
-  for (const id of homeIndexed.map((hit) => hit.id)) {
-    const snapshot = await source.read(subjectPartition(id), [id]);
-    await opensearch.bulk(bulkLines(index, documentActions(snapshot, [id])), { query: { refresh: 'wait_for' } });
-  }
-  await opensearch.request('POST', '/_aliases', { actions: [{ add: { index, alias: subjectAlias(searchPrefix) } }] });
-  const search = createSearchService({
-    pool: database,
-    client: opensearch,
-    prefix: searchPrefix,
-    source,
-    cursors,
-  });
-  // The spawned kernel server does not mount search, so these reads use the same database through an in-process kernel.
-  const appHandle = createKernel({
-    pool: database,
-    routeKey: Buffer.from(kernelRouteKey, 'base64url'),
-    search,
-  });
+  const { appHandle, homeAliases } = await homeSearch();
   const facetsResponse = await retryOverloaded(() =>
     appHandle.handle(
       new Request('http://kernel.test/v1/subjects:facets', {
@@ -1784,15 +1910,14 @@ async function main(): Promise<void> {
     typedHandle,
   );
   const hits = matched.subjects;
-  const expectedSearchIds = homeIndexed
-    .filter((hit) =>
-      hit.labels.some(
-        ({ value }) =>
-          typeof value === 'string' && value.toLocaleLowerCase().includes(matchingQuery.toLocaleLowerCase()),
-      ),
+  const expectedSearchIds = storySubjects
+    .filter(({ labels }) =>
+      Object.values(labels).some((value) => value.toLocaleLowerCase().includes(matchingQuery.toLocaleLowerCase())),
     )
-    .map((hit) => hit.id);
-  const matchedIds = Array.isArray(hits) ? hits.map((hit) => objectBody(hit, 'search hit').id) : [];
+    .map(({ id }) => id);
+  const matchedIds = Array.isArray(hits)
+    ? hits.map((hit) => homeAliases.get(String(objectBody(hit, 'search hit').id)))
+    : [];
   if (
     matchedIds.length !== expectedSearchIds.length ||
     new Set(matchedIds).size !== matchedIds.length ||
@@ -1808,42 +1933,6 @@ async function main(): Promise<void> {
     );
   if (!Array.isArray(unmatched.subjects) || unmatched.subjects.length !== 0)
     throw new Error(`Empty search returned hits: ${JSON.stringify(unmatched)}`);
-
-  // The home lists are searches, so the home is read through the kernel that mounts search over the index above.
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant']) {
-    const homeResponse = await retryOverloaded(async () =>
-      appHandle.handle(
-        new Request('http://kernel.test/v1/pages:read', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'accept-language': locale },
-          body: JSON.stringify({ target: { route: '/' } }),
-        }),
-      ),
-    );
-    const name = locale === 'en' ? 'home-page' : `home-page-${locale}`;
-    recorded.set(name, {
-      ...objectBody(await homeResponse.json(), 'home-page'),
-      status: homeResponse.status,
-    });
-    if (homeResponse.status !== 200) throw new Error(`home-page returned ${JSON.stringify(recorded.get(name))}`);
-  }
-  const homePage = objectBody(recorded.get('home-page'), 'home-page');
-  const homeTemplate = objectBody(homePage.template, 'home-page template');
-  if (
-    typeof homePage.profile !== 'string' ||
-    !/^sha256:[0-9a-f]{64}$/.test(homePage.profile) ||
-    homeTemplate.scope !== 'route' ||
-    homeTemplate.key !== '/'
-  )
-    throw new Error(`home-page is not a page for the home route: ${JSON.stringify(homePage)}`);
-  const homeReads = Object.values(objectBody(homePage.reads, 'home-page reads')).map((read) =>
-    objectBody(read, 'home-page read'),
-  );
-  for (const read of homeReads) {
-    const listed = objectBody(read.body, 'home-page read body').subjects;
-    if (read.status !== 200 || !Array.isArray(listed) || listed.length < 2)
-      throw new Error(`Every home list needs status 200 and two subjects: ${JSON.stringify(homePage.reads)}`);
-  }
 
   for (const [name, body] of await recordLibrary({ origin, pool: database, accountId, subjectId }))
     recorded.set(name, body);
@@ -1884,12 +1973,6 @@ async function main(): Promise<void> {
     }
   }
 
-  const output = process.env.WEB_RECORD_OUTPUT ?? join(app, 'src/kernel/recorded');
-  await mkdir(output, { recursive: true });
-  const optionalRecordings = new Set(['subject-ratings', 'subject-source-statistics']);
-  const unknown = only.filter((name) => !recorded.has(name) && !optionalRecordings.has(name));
-  if (unknown.length)
-    throw new Error(`Unknown recordings: ${unknown.join(', ')}. Recorded: ${[...recorded.keys()].join(', ')}`);
   const stableSubjectRecording = objectBody(
     await Bun.file(join(app, 'src/kernel/recorded/subject.json')).json(),
     'stable subject recording',
@@ -1898,6 +1981,20 @@ async function main(): Promise<void> {
   const stableSubjectId = stableSubject.id;
   if (typeof stableSubjectId !== 'string') throw new Error('The stable subject recording has no subject id.');
   const subjectAliases = new Map([[subjectId, stableSubjectId]]);
+  await writeRecordings(recorded, homeAliases, subjectAliases);
+}
+
+async function writeRecordings(
+  recorded: Map<string, JsonObject>,
+  homeAliases: Map<string, string>,
+  subjectAliases: Map<string, string>,
+) {
+  const output = process.env.WEB_RECORD_OUTPUT ?? join(app, 'src/kernel/recorded');
+  await mkdir(output, { recursive: true });
+  const optionalRecordings = new Set(['subject-ratings', 'subject-source-statistics']);
+  const unknown = only.filter((name) => !recorded.has(name) && !optionalRecordings.has(name));
+  if (unknown.length)
+    throw new Error(`Unknown recordings: ${unknown.join(', ')}. Recorded: ${[...recorded.keys()].join(', ')}`);
   const written: string[] = [];
   for (const [name, body] of recorded) {
     if (!selectsRecording(name, only)) continue;
@@ -1918,8 +2015,13 @@ async function main(): Promise<void> {
     const typedSearch = name === 'search-typed' || name === 'search-typed-zh-Hans';
     const isSearch = ['search', 'search-zh-Hans', 'search-typed', 'search-typed-zh-Hans'].includes(name);
     const normalized = isSearch
-      ? normalizeSearchRecording(body, previous, locale, typedSearch ? subjectAliases : new Map())
-      : normalizeRecording(body, previous, locale, subjectPage ? subjectAliases : new Map());
+      ? normalizeSearchRecording(body, previous, locale, typedSearch ? subjectAliases : homeAliases)
+      : normalizeRecording(
+          body,
+          previous,
+          locale,
+          subjectPage ? subjectAliases : homeRecordingNames.has(name) ? homeAliases : new Map(),
+        );
     const snapshot = freshSnapshot ? recordingSnapshot(name, normalized, oldRecording) : normalized;
     await writeFile(file, JSON.stringify(snapshot));
   }
@@ -1938,21 +2040,30 @@ async function main(): Promise<void> {
 }
 
 async function executeRecord(): Promise<number> {
+  const keys = ['DATABASE_URL', 'KERNEL_DATABASE_CONTAINER', 'KERNEL_RECEIPT_KEYS', 'REYLO_CONFIG'];
+  const original = keys.map((key) => [key, process.env[key]] as const);
   try {
     await main();
     return 0;
   } finally {
-    await stopKernel();
-    await pool?.end();
-    jwks?.stop(true);
     const failures: unknown[] = [];
-    for (const id of [searchContainer, container]) {
-      if (!id) continue;
+    for (const stop of [
+      stopKernel,
+      () => pool?.end(),
+      () => jwks?.stop(true),
+      () => sqlAnalysis?.dispose(),
+      () => searchContainer && docker(['rm', '-f', '-v', searchContainer]),
+      () => container && docker(['rm', '-f', '-v', container]),
+    ]) {
       try {
-        docker(['rm', '-f', '-v', id]);
+        await stop();
       } catch (error) {
         failures.push(error);
       }
+    }
+    for (const [key, value] of original) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
     if (failures.length) throw failures[0];
   }
@@ -1995,12 +2106,14 @@ async function recordDefinitions(): Promise<void> {
 /** Hands the recording to a check host and copies the recorded pages back, including when the recording fails. */
 export async function runRecord(argv: readonly string[] = Bun.argv.slice(2)): Promise<number> {
   const names = argv.filter((argument) => argument !== '--');
-  // A named My Realms refresh writes one response. Declare that file directly so the shared artifact
-  // handoff stays within its file bound instead of scanning every unrelated recorded response.
+  // A named Home or My Realms refresh returns only its own files. The directory includes
+  // unrelated responses and can exceed the shared artifact handoff bound.
   const returns =
     names.length === 1 && names[0] === 'my-realms'
       ? ['apps/web/src/kernel/recorded/my-realms.json']
-      : ['apps/web/src/kernel/recorded'];
+      : names.length === 1 && names[0] === 'home-page'
+        ? [...homeRecordingNames].map((name) => `apps/web/src/kernel/recorded/${name}.json`)
+        : ['apps/web/src/kernel/recorded'];
   return stackRun(
     {
       label: 'web record',

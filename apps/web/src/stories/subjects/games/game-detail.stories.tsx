@@ -41,8 +41,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const WorkFacts: Story = { name: 'Work facts and exact release', args: { scenario: 'work' } };
-export const VisualNovelUnsupportedPlatform: Story = {
-  name: 'Visual novel with unsupported platform',
+export const MixedGenres: Story = {
+  name: 'Visual novel with a published platform',
   args: { scenario: 'visual-novel' },
 };
 export const ExplicitTba: Story = { name: 'Explicit TBA', args: { scenario: 'tba' } };

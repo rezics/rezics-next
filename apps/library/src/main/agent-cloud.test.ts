@@ -25,7 +25,7 @@ async function fixture() {
   await writeFile(executable, 'fixture');
   const puts: string[] = [];
   const libraryCalls: string[] = [];
-  const subject = (id: string) => ({ id, type: 'wd:Q689445', labels: { en: 'Public ' + id } });
+  const subject = (id: string) => ({ id, type: 'schema:VideoGame', labels: { en: 'Public ' + id } });
   const fetcher = (async (input, options) => {
     const url = new URL(String(input));
     const headers = new Headers(options?.headers);

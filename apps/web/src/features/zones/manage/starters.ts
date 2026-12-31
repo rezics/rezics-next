@@ -7,7 +7,7 @@ import game from '../../../../../../packages/definitions/presentation/game/zone.
 import manga from '../../../../../../packages/definitions/presentation/manga/zone.json';
 import recipe from '../../../../../../packages/definitions/presentation/recipe/zone.json';
 import series from '../../../../../../packages/definitions/presentation/series/zone.json';
-import visualNovel from '../../../../../../packages/definitions/presentation/visual-novel/zone.json';
+import visualNovel from '@rezics/definitions/presentation/visual-novel/zone.json';
 
 // Build input only. No release observer, instance registry, generated translations or source rewrites.
 const definitions: Readonly<Record<string, ZoneStarter>> = {

@@ -6,6 +6,24 @@ The current Post, an immutable revision and a translated body have distinct iden
 Keep sections, references, images and return position attached to the exact text shown.
 See [composed reading](page-reading.md) for the supplied values and caller lifetime.
 
+## Video comments
+
+[The video reader](../video/comments.tsx) supplies its Video work, publication place and current timeline.
+[Comments](video-comments.tsx) read only the native comment range on that exact work and place. An empty
+range can accept its first Post. Every comment is an independent untitled opening. Erasing or locking
+one opening cannot close the other branches. Related discussions and appearances remain separate.
+
+Use one ordered Subject read for up to three opening Posts, including their own votes and authors.
+Expand one branch through the existing composed reading page and reply composer. Keep guest admission,
+Realm choices, reader retirement and the unsent-writing decision with their existing owners. Re-read
+the range before replacing a changed branch. A published receipt links directly to the discussion while
+the ordered range catches up. Never derive a total from a page or a withheld count.
+
+The composer inserts an ordinary labelled link to the current whole second on this timeline.
+Only a disclosed, matching moment on this work, place and timeline seeks in place and leaves the
+reference list. Keep other links and modified clicks on their normal destinations. The reader never
+infers a timeline from text or publishes a playback URL.
+
 ## Post reading rhythm
 
 The opening post leads the page. Align its title, author, prose and actions to the thread column. For a review,

@@ -220,7 +220,7 @@ async function listAuthorItems(
     )
       continue;
     if (list === 'threads') {
-      if (thread.authorId === accountId && thread.kind === kind && listed(thread.firstPost)) {
+      if (!thread.comment && thread.authorId === accountId && thread.kind === kind && listed(thread.firstPost)) {
         entries.push(thread);
         selected.push({ thread });
       }
@@ -229,7 +229,7 @@ async function listAuthorItems(
       if (thread.firstPost.availability !== 'erased' && !listed(thread.firstPost)) continue;
       if ('visibility' in thread.firstPost && !['published', 'protected'].includes(thread.firstPost.visibility))
         continue;
-      if (candidate.itemId === thread.firstPost.id) continue;
+      if (candidate.itemId === thread.firstPost.id && !thread.comment) continue;
       const post = await readPost(dependencies, candidate.threadId, candidate.itemId, context);
       anchors.push(post.anchor);
       if (

@@ -10,3 +10,4 @@ inverseProperties:
   rezics:releaseOfSoftware: '发行历史'
 typeDescriptions:
   schema:SoftwareApplication: '可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。'
+  rezics:SoftwareRelease: '由开发者发布的应用版本。请关联对应的应用，有独立版本号的分发包应另行记录。'

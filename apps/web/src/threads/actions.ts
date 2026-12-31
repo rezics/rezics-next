@@ -1,5 +1,5 @@
 import { isInteractiveAttachment } from '@rezics/operations/interactive-post';
-import { openingClassification } from './opening-classification';
+import { classifiedOpeningFailure, openingClassification } from './opening-classification';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { REVIEW_TAG_LIMIT } from '@rezics/composition';
 import { checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
@@ -13,8 +13,8 @@ import { problemCode } from '../kernel/problem-code';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 import { retryAfterSeconds } from '../kernel/retry-after.ts';
 import type { SessionEnv } from '../session/client.ts';
-import { prepareSession, viewerCredential } from '../session/request.ts';
-import type { DraftMediaState } from './media-state';
+import { prepareReaderSession, prepareSession, viewerCredential } from '../session/request.ts';
+import { readDraftMediaStates, type DraftMediaState } from './media-state';
 import { replyParentId } from './reply-context-intent';
 import { replyToThreadRequest } from './reply-context-request';
 import {
@@ -303,6 +303,71 @@ export const startThread = createServerFn({ method: 'POST' })
     if (result.ok && result.thread.visibility === 'published')
       rememberThreadSlug(result.thread.id, result.thread.title);
     return result;
+  });
+
+export const publishVideoComment = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => {
+    const draft = validateDraft(input);
+    if (
+      !input ||
+      typeof input !== 'object' ||
+      !('subjectId' in input && isPublicationScopeId(input.subjectId)) ||
+      !('placeId' in input && isPublicationScopeId(input.placeId)) ||
+      !('viewerId' in input && isPublicationScopeId(input.viewerId))
+    )
+      throw new TypeError('Invalid comment destination');
+    return {
+      ...draft,
+      subjectId: input.subjectId,
+      placeId: input.placeId,
+      viewerId: input.viewerId,
+      ...openingClassification(input, true),
+    };
+  })
+  .handler(async ({ data }): Promise<{ ok: true; threadId: string } | WriteFailure> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { viewerId, subjectId, placeId, idempotencyKey, body, mediaIds, classification } = data;
+    const reader = await prepareReaderSession(getRequest(), env as Partial<SessionEnv>, viewerId);
+    if (reader.kind !== 'ready') return { ok: false, reason: reader.kind === 'denied' ? 'forbidden' : 'unavailable' };
+    const client = kernelClient();
+    const headers = { authorization: reader.authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
+    const result = await client.threads.post(
+      {
+        subjectId,
+        placeId,
+        comment: true,
+        title: null,
+        visibility: 'published',
+        body,
+        ...(classification ? { classification } : {}),
+        licence: 'LicenseRef-rezics-terms',
+        ...(mediaIds?.length ? { mediaIds } : {}),
+      },
+      { headers },
+    );
+    if (result.error) {
+      if (classification) {
+        const classified = classifiedOpeningFailure(result);
+        if (classified) return classified;
+      }
+      const failure = refusal(result.status, result.headers, result.error.value);
+      if (failure.reason === 'media-unavailable')
+        failure.media = await readDraftMediaStates(client, reader.authorization, mediaIds ?? []);
+      return failure;
+    }
+    const thread = result.data.thread;
+    if (
+      thread.comment !== true ||
+      thread.placeId !== placeId ||
+      thread.subjectIds.length !== 1 ||
+      thread.subjectIds[0] !== subjectId ||
+      thread.kind !== 'discussion' ||
+      thread.title !== null ||
+      thread.authorId !== viewerId ||
+      thread.visibility !== 'published'
+    )
+      return { ok: false, reason: 'unavailable' };
+    return { ok: true, threadId: thread.id };
   });
 
 export const replyToThread = createServerFn({ method: 'POST' })
