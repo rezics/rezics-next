@@ -16,6 +16,7 @@ import {
   editionFact,
   exampleOf,
   membership,
+  nativeLimit,
   placement,
   selectedSubject,
   seriesIdentity,
@@ -25,7 +26,6 @@ import {
   type SeriesPlacement,
 } from './series-contract.ts';
 
-export const nativeLimit = 8192;
 type Link = SubjectLinksResponse['links'][number];
 
 export function seriesSource(language: string, signal?: AbortSignal): BookSource {
@@ -171,10 +171,7 @@ export async function seekPlacement(
     current.work.release !== work.release
   )
     return null;
-  const neighbor = page.links[1];
-  const next = neighbor && seriesPlacement(neighbor, seriesId);
-  // Only native neighbors can support a note. The reader can skip entries in the file or rearrange them.
-  return { orderNote: next ? compareOrder(current, next) : null, moreAfterCurrent: !neighbor && page.next !== null };
+  return { current, neighbor: page.links[1], next: page.next };
 }
 
 export function compareOrder(previous: SeriesPlacement | undefined, member: SeriesPlacement) {

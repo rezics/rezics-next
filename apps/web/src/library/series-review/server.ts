@@ -5,6 +5,7 @@ import {
   reviewSeries,
   selectedSubject,
   seriesEvidenceDigest,
+  seriesOrderCursor,
   SeriesProposalSchema,
 } from '@rezics/client/series-review';
 import { createServerFn } from '@tanstack/react-start';
@@ -20,7 +21,7 @@ import type { Check, Receipt } from './contract';
 
 const closed = { additionalProperties: false };
 const id = t.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
-const scope = { viewer: id, proposal: SeriesProposalSchema };
+const scope = { viewer: id, proposal: SeriesProposalSchema, cursor: t.Optional(seriesOrderCursor) };
 const check = t.Object({ ...scope, includeQueue: t.Boolean() }, closed);
 const add = t.Object(
   {
@@ -62,14 +63,23 @@ export const checkSeriesProposal = createServerFn({ method: 'POST', strict: fals
   })
   .handler(async ({ data }): Promise<Check> => {
     const { client, viewer, language, destination } = await prepare(data.viewer);
-    const review = await reviewSeries(client, data.proposal, language, viewer.signal).catch((error: unknown) => {
+    const review = await reviewSeries(client, data.proposal, language, {
+      accountId: viewer.accountId,
+      signal: viewer.signal,
+      ...(data.cursor && { cursor: data.cursor }),
+    }).catch((error: unknown) => {
       if (!(error instanceof ChoiceSourceError)) throw error;
-      if (error.status === 404 || error.status === 409) return { kind: 'changed' } as const;
+      if (error.status === 404 || error.status === 409 || (data.cursor && [400, 410, 422].includes(error.status)))
+        return { kind: 'changed' } as const;
       return { kind: 'unavailable', ...(error.retryAfterSeconds && { wait: error.retryAfterSeconds }) } as const;
     });
     if ('kind' in review) return review;
     const rows = await Promise.all(
-      review.rows.map(async (row) => ({ ...row, proof: await seriesEvidenceDigest(row) })),
+      review.rows.map(async (row) => ({
+        ...row,
+        proof: await seriesEvidenceDigest(row),
+        ...(data.cursor && { cursor: data.cursor }),
+      })),
     );
     const queue =
       data.includeQueue && rows.length
@@ -95,7 +105,11 @@ export const addSeriesChoice = createServerFn({ method: 'POST', strict: false })
         return { kind: 'changed' };
       const {
         rows: [row],
-      } = await reviewSeries(client, data.proposal, language, viewer.signal);
+      } = await reviewSeries(client, data.proposal, language, {
+        accountId: viewer.accountId,
+        signal: viewer.signal,
+        ...(data.cursor && { cursor: data.cursor }),
+      });
       if (!row || (await seriesEvidenceDigest(row)) !== data.proof) return { kind: 'changed' };
       // A previous attempt may already have advanced the queue. Native receipt lookup precedes CAS.
       sent = true;

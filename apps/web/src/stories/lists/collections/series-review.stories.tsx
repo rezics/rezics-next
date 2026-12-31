@@ -89,13 +89,24 @@ const review: Reviewed = {
   queue: { collectionId: id(90), revision: 8 },
   unavailable: 0,
 };
+const prefix = '0'.repeat(64) + ':';
+const firstPage = prefix + 'continued-order';
+const nextPage = prefix + 'next-visible';
+function pending(next: string): Suggestion {
+  return { ...rows[0]!, orderNote: { kind: 'incomplete', previous: rows[0]!.item, next } };
+}
+
 function fixture(mode: string): ReviewPort {
   let revision = 8;
   const saved = new Map<string, { selection: Selection; revision: number }>();
   return {
     current: () => true,
-    async check(file) {
+    async check(file, _signal, cursor) {
       const exact = file.items.flatMap((item) => rows.filter((row) => Value.Equal(row.item, item)));
+      if (mode === 'sparse' && exact[0] === rows[0]) {
+        if (cursor !== firstPage && cursor !== nextPage) return { kind: 'changed' };
+        exact[0] = { ...(cursor === firstPage ? pending(nextPage) : rows[0]!), cursor };
+      }
       return {
         ...review,
         queue: { collectionId: id(90), revision },
@@ -105,6 +116,8 @@ function fixture(mode: string): ReviewPort {
     },
     async add(selection) {
       const { idempotencyKey, queue } = selection;
+      if (mode === 'sparse' && selection.proposal.items[0]?.work.subjectId === id(10) && selection.cursor !== nextPage)
+        return { kind: 'changed' };
       const replay = saved.get(idempotencyKey);
       if (replay) {
         if (!Value.Equal(selection, replay.selection)) return { kind: 'changed' };
@@ -120,16 +133,18 @@ function fixture(mode: string): ReviewPort {
 
 function Fixture({ mode = 'review' }: { mode?: string }) {
   const [port] = useState(() => fixture(mode));
+  const initial = mode === 'sparse' ? { ...review, rows: [pending(firstPage), ...rows.slice(1)] } : review;
   return (
     <PatternStory path="/collections?view=series" visitor="Signed In" accountId={accounts.accounts[0]!.id}>
       <main>
-        <SeriesReviewer port={port} initial={{ proposal, review }} />
+        <SeriesReviewer port={port} initial={{ proposal, review: initial }} />
       </main>
     </PatternStory>
   );
 }
 
 export const Review: StoryObj = { render: () => <Fixture /> };
+export const SparseOrder: StoryObj = { render: () => <Fixture mode="sparse" /> };
 export const Interrupted: StoryObj = { render: () => <Fixture mode="lost" /> };
 export const Open: StoryObj = {
   parameters: { layout: 'fullscreen' },
@@ -151,5 +166,29 @@ export const RecoverReceipt: StoryObj = {
     const remaining = canvas.getByRole('checkbox');
     await expect(remaining).not.toBeChecked();
     await expect(remaining).toHaveAccessibleName(/000022/);
+  },
+};
+
+export const ContinueOrder: StoryObj = {
+  ...SparseOrder,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    const choices = await canvas.findAllByRole('checkbox');
+    await userEvent.click(choices[2]!);
+    await userEvent.click(choices[0]!);
+    const next = () =>
+      canvas.findByRole('button', { name: (name) => name.startsWith(m.series_review_order_continue()) });
+    await userEvent.click(await next());
+    await expect(canvas.getByText(m.series_review_order_pending())).toBeVisible();
+    await userEvent.click(await next());
+    await expect(await canvas.findByText(m.series_review_gap({ before: '2', after: '4' }))).toBeVisible();
+    await expect(choices[2]!).toBeChecked();
+    await expect(choices[0]!).toBeChecked();
+    await userEvent.click(canvas.getByRole('button', { name: m.series_review_add({ count: 2 }) }));
+    await waitFor(() =>
+      expect(
+        canvas.getAllByRole('listitem').filter((item) => item.textContent?.includes(m.series_review_added())),
+      ).toHaveLength(2),
+    );
   },
 };

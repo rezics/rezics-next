@@ -42,7 +42,12 @@ const personal = {
     description: 'With permission, check only the selected series against my Library.',
   }),
 };
-export const seriesProposalInput = t.Object({ ...personal, ...proposal }, closed);
+export const nativeLimit = 8192;
+export const seriesOrderCursor = t.String({ pattern: '^[0-9a-f]{64}:', minLength: 66, maxLength: nativeLimit + 65 });
+export const seriesProposalInput = t.Object(
+  { ...personal, ...proposal, cursor: t.Optional(seriesOrderCursor) },
+  closed,
+);
 export const seriesWindowInput = t.Object(
   { ...personal, seriesId: id, cursor: t.Optional(t.String({ minLength: 1, maxLength: 32768 })) },
   closed,

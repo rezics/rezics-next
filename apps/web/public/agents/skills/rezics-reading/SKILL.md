@@ -85,7 +85,8 @@ visible order start `reading_series` with the chosen ID in place of this example
 ~~~
 
 1. Keep the other fields unchanged and pass `next` as `cursor` until null, including empty
-   windows. A repeated work anchors another edition page. Keep the latest work observation
+   windows and `orderNote.kind: incomplete`. Before reporting a possible gap, wait for the
+   rechecked pair. A repeated work anchors another edition page. Keep the latest work observation
    per membership statement and each exact edition separately. Stop and report partial coverage
    if interrupted. Respect retry delays. On a changed source or repeated continuation restart.
 2. Cite the exact `row.item.work` membership and optional `row.item.edition` fact. Keep each
@@ -98,7 +99,12 @@ visible order start `reading_series` with the chosen ID in place of this example
    `includeLibrary: true`, the returned `series` and one to five different `row.item` objects as
    `items` in the proposed order. Inspect the fresh `review` with the reader. The list of choices
    is editable. Neither tool writes to the account.
-4. With permission give the reader only the returned `proposal` object as a private JSON file.
+   If a row has `orderNote.kind: incomplete`, the next placement is unverified. While the note
+   has a `next`, call the same proposal tool with just that `row.item` in `items` and pass
+   the note’s `next` as `cursor`. Keep the same reader, language and series. Replace the
+   row’s evidence with the fresh result. A new neighbor can remove an earlier gap. Preserve
+   any remaining uncertainty if there is no continuation.
+4. With permission give the reader only the original group’s `proposal` object as a private JSON file.
    The chosen catalogue references can reveal interests. In **Lists → Reading plan → Review a
    series**, open the file and check the current evidence. The reader explicitly selects and
    orders entries before adding them to their private **Read next** list. Do not issue Library
