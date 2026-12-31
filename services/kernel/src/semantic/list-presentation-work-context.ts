@@ -162,7 +162,9 @@ export function createListWorkPlanner(
     const definition = release.types[type]!;
     if (options.bookTopics) {
       if (type !== 'schema:Book') return { properties: [], bookFacts: [] };
-      const properties = BOOK_TOPIC_PROPERTIES.filter((id) => bookConcept(release, type, id));
+      const properties = BOOK_TOPIC_PROPERTIES.filter(
+        (id) => (options.bookTopics?.kind === 'preview' || id === 'schema:keywords') && bookConcept(release, type, id),
+      );
       return { properties, bookFacts: properties };
     }
     if (recommendation === 'introductions') {
@@ -205,7 +207,7 @@ export function createListWorkPlanner(
     if (!plans.has(type)) plans.set(type, plan(type));
     return plans.get(type)!;
   }
-  return Object.assign(lookup, { bookTopics: Boolean(options.bookTopics), bookChoices: Boolean(options.bookChoices) });
+  return Object.assign(lookup, { bookTopics: options.bookTopics, bookChoices: Boolean(options.bookChoices) });
 }
 
 /** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */

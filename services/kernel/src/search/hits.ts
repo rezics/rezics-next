@@ -17,12 +17,14 @@ export type Fact =
   | ({ kind: 'time' } & CalendarDate)
   | { kind: 'quantity'; amount: string; unit: string }
   | { kind: 'code'; value: string };
+export type BookTag = Extract<Fact, { kind: 'item' }>;
 export type SearchHit = {
   id: string;
   type: string;
   labels: Record<string, string>;
   descriptions?: Record<string, string>;
   facts?: Record<string, Fact[]>;
+  bookTags?: BookTag[];
   matchEvidence?: MatchEvidence;
 };
 

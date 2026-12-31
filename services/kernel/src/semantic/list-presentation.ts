@@ -8,6 +8,7 @@ import { readScalarBookClose, selectedAccounts, type ListAccount as Account } fr
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
+import { BOOK_TAG_LIMIT } from '@rezics/filter';
 import type { Source } from '@rezics/definitions/bulk';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
@@ -64,7 +65,7 @@ import {
 } from './list-presentation-identity.ts';
 import { isRelationProperty, relationSlotId, type FactRow } from './item.ts';
 import { matchesTarget } from './targets.ts';
-import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
+import { BOOK_TAG_WINDOW, BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-reader.ts';
@@ -469,7 +470,13 @@ async function observeSubjects(
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
         if (relations.length) {
-          const locatorLimit = workPlan?.bookTopics ? 1 : workPlan ? 4 : 3;
+          const locatorLimit = workPlan?.bookTopics
+            ? workPlan.bookTopics.kind === 'tags'
+              ? BOOK_TAG_LIMIT
+              : 1
+            : workPlan
+              ? 4
+              : 3;
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
           // The published proof reads current locators. Scalar heads are only useful on reconstruction.
@@ -575,21 +582,33 @@ async function observeSubjects(
           const plan = workPlan?.(type);
           const cardFields = plan?.workEdition ? plan.bookFacts : release.types[type]!.listPresentation?.keyFacts;
           const generic = cardFields?.includes(request.property);
-          // Topic previews stop on the first raw locator, including a hidden or stale one.
+          // The preview and genre stop on the first raw locator. Search tags use a small independent prefix.
           const genre =
             workPlan?.bookChoices && request.property === 'schema:genre' && plan?.bookFacts?.includes(request.property);
           const chosenLocators =
             workPlan?.bookTopics || genre
-              ? allLocators.slice(0, 1)
+              ? allLocators.slice(0, workPlan?.bookTopics?.kind === 'tags' ? BOOK_TAG_LIMIT : 1)
               : allLocators.filter(
                   (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
                 );
+          // A requested tag can sort after the prefix. Probe its exact target slot in the same batch.
+          let preferred: Map<string, string> | undefined;
+          if (
+            workPlan?.bookTopics?.kind === 'tags' &&
+            request.property === 'schema:keywords' &&
+            release.properties[request.property]?.relation?.slotKey === undefined
+          ) {
+            preferred = new Map<string, string>();
+            for (const target of workPlan.bookTopics.preferred)
+              preferred.set(relationSlotId(request.id, request.property, target), target);
+          }
+          const selectedSlots = chosenLocators.map((row) => row.slot);
           const slots = request.exactSlot
             ? [request.exactSlot]
             : relation
-              ? [...new Set(chosenLocators.map((row) => row.slot))]
+              ? [...new Set(preferred ? [...preferred.keys(), ...selectedSlots] : selectedSlots)]
               : [undefined];
-          return { request, observation, relation, allLocators, chosenLocators, slots };
+          return { request, observation, relation, allLocators, chosenLocators, preferred, slots };
         });
         for (const { request, observation, allLocators, slots } of groups)
           observation.slotInputs.push({ property: request.property, locators: allLocators, slots });
@@ -637,7 +656,7 @@ async function observeSubjects(
           );
           const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
           let index = 0;
-          for (const { request, observation, relation, chosenLocators, slots } of unresolvedGroups) {
+          for (const { request, observation, relation, chosenLocators, preferred, slots } of unresolvedGroups) {
             for (const slot of slots) {
               const view = views[index++]!;
               observation.basis.push(view);
@@ -658,9 +677,10 @@ async function observeSubjects(
                 )
                   observation.withheld.push(request.property);
               }
+              const target = request.exactSlot ? options.exactGenre : slot && preferred?.get(slot);
               for (const fact of view.facts) {
-                if (request.exactSlot) {
-                  if (!disclosedBookLink(fact.body, options.exactGenre!)) continue;
+                if (target) {
+                  if (!disclosedBookLink(fact.body, target)) continue;
                 } else if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
                 selected.push({ id: request.id, property: request.property, fact });
               }
@@ -1627,16 +1647,20 @@ async function prepareListPresentation(
       retain)
   )
     return empty;
-  // A topic sample is one independent public read. Never reuse it for a stored list or a composed visit.
+  // Topics are independent, live observations. Never store them or reuse a composed visit.
+  const topics = options.bookTopics;
   if (
-    options.bookTopics &&
-    (originals.length > BOOK_TOPIC_SAMPLE_SIZE ||
+    topics &&
+    (originals.length > (topics.kind === 'tags' ? BOOK_TAG_WINDOW : BOOK_TOPIC_SAMPLE_SIZE) ||
+      (topics.kind === 'tags' &&
+        (topics.preferred.length > BOOK_TAG_LIMIT || topics.preferred.some((id) => routeOf(id) === null))) ||
       options.bookCounts ||
+      options.bookChoices ||
       options.workContext ||
       options.recommendation ||
       preparedOpening ||
       retain ||
-      deps.actor.kind !== 'anonymous' ||
+      (topics.kind === 'preview' && deps.actor.kind !== 'anonymous') ||
       !deps.coLocatedHomes ||
       !deps.access?.prepareReadDecisions ||
       accessRoot(deps.access) !== deps.access ||

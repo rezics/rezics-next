@@ -1,6 +1,6 @@
-import { classifyUnavailability } from '../../access/unavailable.ts';
 import { hasOrdinaryGuestSubjectReader } from '../../access/subject-read-observation.ts';
-import { BOOK_TOPIC_PROPERTIES, BOOK_TOPIC_SAMPLE_SIZE } from '../../semantic/book-topics.ts';
+import { BOOK_TAG_WINDOW, BOOK_TOPIC_PROPERTIES } from '../../semantic/book-topics.ts';
+import { bookTagsFor, readBookTopics } from '../book-topic-cards.ts';
 import type { CopyWorkListOpening, CopyWorkListPresentationResult } from '../../semantic/index.ts';
 import { hasQueryAccounting, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import { composedBookSummaries } from '../composed-book-reads.ts';
@@ -29,6 +29,7 @@ import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import type { PublicSearchPage } from '../service-contract.ts';
 import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
+import { BookTagsSchema } from './book-tags.ts';
 import { MatchEvidenceSchema } from './match-evidence-schema.ts';
 
 const object = { additionalProperties: false } as const;
@@ -99,6 +100,7 @@ export function searchHit() {
         geo: t.Optional(geographicMatch),
         descriptions: t.Optional(t.Record(t.String(), t.String())),
         facts: t.Optional(t.Record(t.String(), t.Array(ListFactSchema))),
+        bookTags: t.Optional(BookTagsSchema),
         figure: t.Ref('PublicFigure'),
       },
       object,
@@ -178,46 +180,6 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
     });
   }
 
-  /** Optional topics can spend only the time left after credits and the reserve for Search's closing proof. */
-  async function readBookTopics(
-    ids: string[],
-    languages: readonly string[],
-    release: { digest: string; head: number },
-    authority: { access: Access; actor: Actor },
-    original: number,
-    available: () => boolean,
-  ) {
-    const deadline = Date.now() + 150;
-    if (
-      !ids.length ||
-      original - deadline < 600 ||
-      !available() ||
-      hasQueryAccounting(pool) ||
-      pool.waitingCount > 0 ||
-      pool.totalCount - pool.idleCount >= (pool.options.max ?? 10) - 1
-    )
-      return;
-    // Draw evenly from the admitted order. A rejected or unlabelled topic cannot trigger another seek.
-    const width = Math.min(BOOK_TOPIC_SAMPLE_SIZE, ids.length);
-    const sample = Array.from({ length: width }, (_, index) => ids[Math.floor((index * ids.length) / width)]!);
-    try {
-      const result = await readListPresentationFacts(
-        { pool, routeKey, ...authority, deadline, coLocatedHomes: true },
-        sample,
-        { languages, bookTopics: { digest: release.digest, head: release.head } },
-      );
-      if (Date.now() < deadline && available()) return result;
-    } catch (error) {
-      if (classifyUnavailability(error)) return;
-      if (
-        error instanceof ProblemError &&
-        ['semantic_not_ready', 'deadline_exceeded', 'overloaded'].includes(error.code)
-      )
-        return;
-      throw error;
-    }
-  }
-
   async function fill<T extends { subjects: { id: string; type: string; labels: Record<string, string> }[] }>(
     page: T,
     authorize: (resource: Resource) => Promise<AccessCheck>,
@@ -232,6 +194,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       /** Only the standalone native Books route can opt into this Summary observation. */
       shareBookOpening?: boolean;
       topicSample?: () => boolean;
+      bookTagCapacity?: () => boolean;
     } = {},
   ): Promise<Omit<T, 'subjects'> & { subjects: (T['subjects'][number] & { summary: SubjectSummary | null })[] }> {
     return completeCatalogue(options.deadline, async (original) => {
@@ -351,24 +314,25 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       }
       const identities = await readIdentities();
       let topics: CopyWorkListPresentationResult | undefined;
-      if (
-        options.topicSample &&
-        !options.bookPage &&
-        options.authority?.actor.kind === 'anonymous' &&
-        release &&
-        identities &&
-        page.subjects.length <= 20
-      ) {
+      const capacity = options.topicSample ?? options.bookTagCapacity;
+      if (capacity && !options.bookPage && list && release && identities && page.subjects.length <= BOOK_TAG_WINDOW) {
         const eligible = page.subjects.flatMap((subject) => {
           const identity = identities.get(subject.id);
           return subject.type === 'schema:Book' &&
             !('facts' in subject) &&
             identity?.id === subject.id &&
-            Object.keys(identity.facts).length < 4
+            (!options.topicSample || Object.keys(identity.facts).length < 4)
             ? [subject.id]
             : [];
         });
-        topics = await readBookTopics(eligible, languages, release, options.authority, original, options.topicSample);
+        const { digest, head } = release;
+        topics = await readBookTopics(
+          list,
+          eligible,
+          languages,
+          options.topicSample ? { kind: 'preview', digest, head } : { kind: 'tags', digest, head, preferred: [] },
+          capacity,
+        );
       }
       return {
         ...page,
@@ -389,7 +353,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
                 property === 'schema:wordCount',
             ),
           );
-          const topic = topics?.get(subject.id);
+          const topic = options.topicSample && topics?.get(subject.id);
           if (topic?.id === subject.id) {
             for (const property of BOOK_TOPIC_PROPERTIES) {
               if (Object.keys(facts).length >= 4) break;
@@ -397,7 +361,8 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
               if (value?.kind === 'item') facts[property] = [value];
             }
           }
-          return Object.keys(facts).length ? { ...row, facts } : row;
+          const bookTags = !options.topicSample && bookTagsFor(topics, subject.id);
+          return { ...row, ...(Object.keys(facts).length && { facts }), ...(bookTags && { bookTags }) };
         }),
       };
     });

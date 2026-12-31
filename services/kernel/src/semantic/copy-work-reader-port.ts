@@ -33,8 +33,10 @@ export type CopyWorkListPresentationOptions = Readonly<{
   bookCounts?: readonly string[];
   /** Live Search can distinguish printings of one Work within the ordinary four-property limit. */
   bookChoices?: 'catalogue' | 'workEditions';
-  /** Optional live Book topics for the public catalogue preview, at its admitted release. */
-  bookTopics?: Readonly<{ digest: string; head: number }>;
+  /** Independent live observation at Search's admitted release. Preferred targets are addresses, never evidence. */
+  bookTopics?: Readonly<
+    { digest: string; head: number } & ({ kind: 'preview' } | { kind: 'tags'; preferred: readonly string[] })
+  >;
   /** Read Subject placements independently from optional creative work credits. */
   recommendation?: 'introductions' | 'authors';
 }>;

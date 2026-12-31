@@ -33,6 +33,7 @@ import type { DiscoveryMetadataProducers } from './discovery-api.ts';
 import type { DiscoveryHttpPage } from './discovery-http.ts';
 import type { DiscoveryServingObservation } from './default-discovery.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
+import type { ReleaseActivation } from './source.ts';
 
 type Observer = (observation: DiscoveryServingObservation) => void;
 type Target = NonNullable<NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>['scope']>;
@@ -52,6 +53,7 @@ type First = {
   issued: number;
   moreKinds: boolean;
   target: Target;
+  activation: ReleaseActivation;
   keyword: string;
   stamp: string;
 };
@@ -74,7 +76,7 @@ export type BookSessionCapture = {
     issued: number,
   ): void;
   resume(rank: BookRankWindowCursor, hits: readonly DiscoveryEngineHit[], proof: Closure): void;
-  close(client: AccessClient, keyword?: string): Promise<void>;
+  close(client: AccessClient, activation: ReleaseActivation, keyword?: string): Promise<void>;
   finish(page: DiscoveryHttpPage): 'proposed' | 'sealed' | undefined;
 };
 const keyOf = (request: string) => createHash('sha256').update(request).digest('hex');
@@ -136,6 +138,8 @@ function publicPage(page: DiscoveryHttpPage, ids: readonly string[]) {
   // No visitor token, signed envelope, Access outcome or viewer state belongs to the shared bytes.
   return JSON.stringify({
     ...page,
+    // The independent topic observation is outside the shared rank's FINAL snapshot.
+    hits: page.hits.map((hit) => ('bookTags' in hit ? { ...hit, bookTags: undefined } : hit)),
     next: null,
     kinds: { ...page.kinds, next: null },
     bookDisclosureChecked: undefined,
@@ -185,7 +189,7 @@ export class PublicBookSessions {
     let cursor: BookRankWindowCursor | undefined;
     let ids: readonly string[] = [];
     let positions: readonly string[] = [];
-    let sealed: { stamp: string; keyword: string } | undefined;
+    let sealed: Pick<First, 'stamp' | 'keyword' | 'activation'> | undefined;
     const self = this;
     return {
       bind(scope, producers, keys, observe, open) {
@@ -209,7 +213,7 @@ export class PublicBookSessions {
         positions = hits.map((hit) => hit.sourcePosition);
         closing = proof;
       },
-      async close(client, keyword) {
+      async close(client, activation, keyword) {
         sealed = undefined;
         if (!cursor || !target || !keyword) return;
         const plan = publicInputs(ids, positions, keyword);
@@ -221,7 +225,8 @@ export class PublicBookSessions {
           text: plan.text,
           values: plan.values,
         });
-        if (row?.stamp) sealed = { keyword, stamp: row.stamp };
+        if (row?.stamp)
+          sealed = { keyword, stamp: row.stamp, activation: { digest: activation.digest, head: activation.head } };
       },
       finish(page) {
         if (!cursor || !sealed || !target) return;
@@ -263,6 +268,7 @@ export class PublicBookSessions {
           prior.key !== key ||
           prior.moreKinds !== (page.kinds.next !== null) ||
           prior.stamp !== sealed.stamp ||
+          !isDeepStrictEqual(prior.activation, sealed.activation) ||
           prior.keyword !== sealed.keyword ||
           prior.keyword !== closing.keyword ||
           !isDeepStrictEqual(prior.ids, ids) ||
@@ -510,7 +516,7 @@ export class PublicBookSessions {
         const token = await decodeDiscoveryCursor(runtime.keys, binding, cursor, now);
         return token.ok && isDeepStrictEqual(token.state, state);
       },
-      reply: async (): Promise<{ page: DiscoveryHttpPage; publish(): boolean } | undefined> => {
+      reply: async () => {
         if (refusal) throw refusal.error;
         if (!confirmed || !runtime.open() || !admitted() || Date.now() >= authorize.expires) return;
         const boundary = entry.encoded.indexOf(pageBoundary);
@@ -545,6 +551,18 @@ export class PublicBookSessions {
         page.bookDisclosureChecked = true;
         return {
           page,
+          // Never serialize a series of optional native reads on one shared Normal permit.
+          ...(count === 1 && {
+            tags: {
+              activation: proof.activation,
+              deadline: Math.min(
+                deadline,
+                authorize.expires,
+                proof.openedAt.wall + limits.ttlMs,
+                Date.now() + Math.floor(proof.openedAt.monotonic + limits.ttlMs - performance.now()),
+              ),
+            },
+          }),
           // Facets can take another permit after signing. Keep this exact
           // slot provisional until the route has encoded the entire reply.
           publish: () => {

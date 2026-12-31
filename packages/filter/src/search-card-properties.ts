@@ -2,6 +2,27 @@ import { facetProperties, searchFactKind, type DiscoveryFilterDocument, type Fil
 
 const YEAR_LIMIT = 4;
 const FACTS_PER_TYPE = 2;
+export const BOOK_TAG_LIMIT = 3;
+
+/** Selection priority only. A tag still needs an independently disclosed link on this Book. */
+export function directBookTagIds(filter: DiscoveryFilterDocument | undefined): string[] {
+  const selected = new Set<string>();
+  function visit(node: DiscoveryFilterDocument): void {
+    if ('and' in node) return node.and.forEach(visit);
+    if (!('statement' in node)) return;
+    const field = node.statement;
+    if (
+      field.property === 'schema:keywords' &&
+      'in' in field &&
+      !field.inverse &&
+      !field.qualifiers &&
+      !field.concept?.includeChildren
+    )
+      for (const id of field.in) selected.add(id);
+  }
+  if (filter) visit(filter);
+  return [...selected];
+}
 
 export const WORK_EDITION_FACTS = Object.freeze([
   'schema:inLanguage',

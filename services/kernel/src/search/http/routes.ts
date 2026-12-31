@@ -87,6 +87,7 @@ import type { BookTurn } from './book-turn.ts';
 import { createPublicBookIssuers, type BookHandoff, type BookIssue } from './public-book-issuers.ts';
 import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
+import { withDiscoveryBookTags } from '../book-topic-cards.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import { geoClusterPageSchema, validateGeoScopedClusterRequest } from '../../geo/http-schema.ts';
 
@@ -473,7 +474,10 @@ export function searchRoutes<App>(
       },
       async ({ body: input, request: httpRequest, authorize, admission, job, actor, set }) => {
         const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
+        const hasSpareCapacity = () =>
+          !job.signal?.aborted && admission.waiting === 0 && admission.running.normal < admission.normalConcurrency;
         const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
+        const showBookTags = body.descriptions && !body.properties && !body.prepareShare;
         const characterSearch = hasBookCharacterSearchShape(body);
         const collection = hasCollectionScope(body.filter);
         const visit = collection ? httpRequest.headers.get('search-visit') : null;
@@ -836,6 +840,7 @@ export function searchRoutes<App>(
                   access: ownerAccess,
                   actor,
                   deadline: job.deadline,
+                  ...(showBookTags && { bookTagCapacity: hasSpareCapacity }),
                   ...(recoveryPreference !== false &&
                     body.text &&
                     !body.cursor &&
@@ -1045,7 +1050,17 @@ export function searchRoutes<App>(
                     const held = await session.reply();
                     if (held)
                       return {
-                        page: held.page,
+                        page:
+                          showBookTags && held.tags
+                            ? await withDiscoveryBookTags(
+                                held.page,
+                                { pool, routeKey, access, actor, deadline: held.tags.deadline },
+                                held.tags.activation,
+                                body.languages ?? ['en'],
+                                body.filter,
+                                hasSpareCapacity,
+                              )
+                            : held.page,
                         reopen,
                         publish() {
                           if (!held.publish()) return false;
@@ -1169,8 +1184,6 @@ export function searchRoutes<App>(
               }
               checkReaderLifetime?.();
             }
-            const hasSpareCapacity = () =>
-              !job.signal?.aborted && admission.waiting === 0 && admission.running.normal < admission.normalConcurrency;
             const completed = await executeCatalogueSearch({
               search,
               body: nativeBody,
@@ -1188,6 +1201,10 @@ export function searchRoutes<App>(
                 scopeAccess !== undefined &&
                 scopeAccess === installedAccess?.(),
               ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
+              ...(publicBook &&
+                !composed &&
+                showBookTags &&
+                body.bookPreviewDay === undefined && { bookTagCapacity: hasSpareCapacity }),
               context: {
                 emptyRecovery: !collection && !characterSearch && !gameGenre && body.geo === undefined,
                 ...(visit !== null && {
