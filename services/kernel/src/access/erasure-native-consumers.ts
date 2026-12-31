@@ -221,8 +221,10 @@ export async function terminalStoreBlocker(
       );
       if (blocked.rowCount) return 'terminal-inventory';
       const account = await tx.query(
-        `SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 AND state='deleted' AND authn_fenced
-         AND NOT agent_verified AND pending_agent_receipt_id IS NULL AND operator_account_id IS NULL`,
+        `SELECT 1 FROM access.account a WHERE a.route=$1 AND a.account_id=$2 AND a.state='deleted' AND a.authn_fenced
+         AND NOT a.agent_verified AND a.pending_agent_receipt_id IS NULL AND a.operator_account_id IS NULL
+         AND NOT EXISTS (SELECT FROM access.operator_relation_slot s
+           WHERE (s.route,s.subject_account_id,s.reservation_id)=(a.route,a.account_id,a.operator_reservation_id))`,
         [...key],
       );
       if (!account.rowCount) return 'native-terminal-consumer';

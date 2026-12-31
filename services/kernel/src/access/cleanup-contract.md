@@ -123,7 +123,9 @@ their original tombstone fence; Auth consumption discharges only Auth's dependen
 Account minimization waits for every other native phase, including retried blocked phases. It removes private
 fields, historical handles/reservations, verification pointers and timestamps while preserving deleted identity,
 authentication floor and the current fence/transaction needed for refusal. Only this terminal page can remove the
-immutable creation timestamp. Successful independent phases cannot bypass a pending terminal-proof consumer.
+immutable creation timestamp. The database guard checks the end of the full inventory on both stores.
+The terminal retry clears a former operator reservation and resets the relation version only once the
+matching slot is gone. An active operator or unresolved release keeps the page pending.
 
 ## Confirm the Access participant
 
