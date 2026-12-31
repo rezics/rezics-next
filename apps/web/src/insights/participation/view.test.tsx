@@ -34,7 +34,14 @@ function show(result: Result | null, applied = filters, busy = false, previous?:
       result={result}
       busy={busy}
       filters={applied}
-      paging={{ previous, track: () => {} }}
+      paging={{
+        previous,
+        trail: {
+          page: result?.kind === 'ready' && result.selection.cursor ? null : 1,
+          prior: previous ? [previous] : [],
+        },
+        track: () => {},
+      }}
       current={() => true}
       onFilter={() => {}}
       onRead={() => {}}
@@ -109,7 +116,7 @@ test('sparse, empty, undated and final continuation pages never confuse lower bo
   const sparse = show({ ...page, discussions: [], next: 'more' });
   expect(sparse).toContain(m.rw_activity_partial());
   expect(sparse).toContain(m.rw_insights_unknown());
-  expect(sparse).toContain(m.threads_next_page());
+  expect(sparse).toContain(m.library_window_number({ page: 2 }));
   expect(sparse).not.toContain('>0<');
   const undated = show({ ...page, missingDates: true });
   expect(undated).toContain(m.rw_activity_undated());

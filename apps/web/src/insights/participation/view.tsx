@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { FeedCard } from '@rezics/ui/feed-card';
 import { PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -99,7 +100,13 @@ function DiscussionList({
   replacing,
   paging,
   current,
-}: Controls & { owner: string; page: Observation; busy: boolean }) {
+  turn,
+}: Controls & {
+  owner: string;
+  page: Observation;
+  busy: boolean;
+  turn: ReturnType<typeof useDiscoveryNavigation>['turn'];
+}) {
   const listId = useId();
   const { days, window } = filters;
   const { realmId, locale, cursor } = page.selection;
@@ -241,7 +248,23 @@ function DiscussionList({
           </p>
         )}
       </div>
-      {paged && (
+      {paged && paging && paging.trail.page !== null ? (
+        <div className="border-t">
+          <VisitedPageNavigation
+            section={m.rw_activity_title()}
+            trail={paging.trail}
+            current={cursor ?? undefined}
+            offered={page.next}
+            busy={!!replacing}
+            href={(target) => localizeHref(participationHref(realmId, filters, target ?? null))}
+            onMove={({ href, trigger }, target, direction) => {
+              if (replacing || !current()) return;
+              if (direction !== 'first') paging.track(direction, filters, target);
+              if (!turn(href, 'activity', trigger)) return false;
+            }}
+          />
+        </div>
+      ) : paged ? (
         <PageNavigation className="border-t" aria-label={m.rw_activity_title()} aria-disabled={replacing || undefined}>
           {cursor && (
             <PageLink
@@ -279,7 +302,7 @@ function DiscussionList({
             </PageLink>
           )}
         </PageNavigation>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -392,6 +415,7 @@ export function ParticipationView({
               busy={busy}
               replacing={replacing}
               paging={paging}
+              turn={navigation.turn}
               current={current}
               filters={applied}
               onFilter={onFilter}

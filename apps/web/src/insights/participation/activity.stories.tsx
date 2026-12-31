@@ -377,7 +377,9 @@ export const Sparse: Story = {
     const source = loaded.source as Fixture;
     await expect(page.getByText(m.rw_activity_empty_page())).toBeVisible();
     await expect(page.getAllByText(m.rw_insights_unknown())).toHaveLength(2);
-    const next = page.getByRole('link', { name: m.threads_next_page() });
+    const next = page.getByRole('link', {
+      name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rw_activity_title()].join(' · '),
+    });
     await expect(next).toHaveAttribute(
       'href',
       expect.stringContaining('days=28&window=previous&cursor=more%2F%2Bpage%3D'),
@@ -405,7 +407,11 @@ export const Sparse: Story = {
     await expect(source.href()).toBe(origin);
     await expect(page.getByText(m.rw_activity_partial())).toBeVisible();
     await expect(page.queryByText(m.rw_insights_covered())).toBeNull();
-    await userEvent.click(page.getByRole('link', { name: m.realms_first_page() }));
+    await userEvent.click(
+      page.getByRole('link', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.rw_activity_title()].join(' · '),
+      }),
+    );
     await expect(await page.findByText(m.rw_activity_empty_page())).toBeVisible();
   },
 };

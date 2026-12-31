@@ -516,7 +516,11 @@ export const ContinueAndSwitchKind: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     await destination(page, first);
-    await userEvent.click(page.getByRole('link', { name: m.threads_next_page() }));
+    await userEvent.click(
+      page.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rwcreatorreply_pages()].join(' · '),
+      }),
+    );
     await destination(page, older);
     await expect(page.queryByText(first.title)).toBeNull();
     choice(page, m.rwcreatorreply_reviews()).focus();
@@ -546,7 +550,9 @@ export const SparseReviewsRecovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
-    const next = await page.findByRole('link', { name: m.threads_next_page() });
+    const next = await page.findByRole('link', {
+      name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rwcreatorreply_pages()].join(' · '),
+    });
     await expect(page.queryByText(review.title!)).toBeNull();
     await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'review', cursor: null }]);
     await userEvent.click(next);
@@ -661,14 +667,20 @@ export const ArchiveReturn: Story = {
     await chooseSelectValue(filters.getByRole('combobox', date), 'current28');
     await userEvent.click(choice(filters, m.rwreplies_with()));
     await filters.close();
-    async function next() {
-      page.getByRole('link', { name: m.threads_next_page() }).focus();
+    async function next(pageNumber: number) {
+      page
+        .getByRole('link', {
+          name: [m.search_window_next(), m.library_window_number({ page: pageNumber }), m.rwcreatorreply_pages()].join(
+            ' · ',
+          ),
+        })
+        .focus();
       await userEvent.keyboard('{Enter}');
     }
-    await next();
+    await next(2);
     const empty = await page.findByText(m.rwcreatorreply_sparse());
     await waitFor(() => expect(empty.closest('[role=status]')).toHaveFocus());
-    await next();
+    await next(3);
     const rows = archive();
     const earlier = await destination(page, rows[20]!);
     await waitFor(() => expect(earlier).toHaveFocus());

@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Menu } from '@rezics/ui/menu';
 import { FilterButton } from '@rezics/ui/filter-panel';
@@ -160,7 +161,7 @@ function PageLinks({
   const entry = router.state.location.state.__TSR_key;
   const previous = frontier?.previous;
 
-  function guard(event: MouseEvent<HTMLAnchorElement>) {
+  function guard(event: MouseEvent<HTMLElement>) {
     if (!current() || entry !== router.history.location.state.__TSR_key) event.preventDefault();
   }
 
@@ -184,6 +185,30 @@ function PageLinks({
     if (!stop) return;
     event.preventDefault();
     void router.navigate({ href }).finally(stop);
+  }
+
+  if (frontier && frontier.trail.page !== null) {
+    return (
+      <div className="border-t" onClickCapture={guard} onAuxClick={guard} onContextMenu={guard}>
+        <VisitedPageNavigation
+          section={m.rwcreatorreply_pages()}
+          trail={frontier.trail}
+          current={cursor ?? undefined}
+          offered={page.next}
+          href={(target) =>
+            router.buildLocation({
+              to: path,
+              search: target === undefined ? { kind, order } : { kind, order, cursor: target },
+            }).publicHref
+          }
+          onMove={({ href, trigger, keyboard }, target, direction) => {
+            if (!current() || entry !== router.history.location.state.__TSR_key) return;
+            const stop = frontier.track(direction, href, choice, keyboard ? trigger.ownerDocument : undefined, target);
+            if (stop) void router.navigate({ href }).finally(stop);
+          }}
+        />
+      </div>
+    );
   }
 
   return (
