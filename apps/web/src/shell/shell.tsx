@@ -203,9 +203,9 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
       >
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
-          className="ui-touch-target absolute start-0 top-5 -translate-x-1/2 rounded-full border-black/50 bg-background! bg-clip-border shadow-[0_1px_2px_rgb(0_0_0/0.25)] hover:border-black disabled:opacity-100 dark:border-white/50 dark:hover:border-white"
+          className="ui-touch-target absolute start-0 top-5 -translate-x-1/2 rounded-full border-0 bg-transparent! disabled:opacity-100 pointer-coarse:-mt-1.5"
           data-shell-rail-toggle
           disabled={!hydrated}
           aria-expanded={open}
@@ -213,7 +213,9 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
           aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
           onClick={toggleSidebar}
         >
-          <MenuIcon aria-hidden="true" />
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-black/50 bg-background shadow-[0_1px_2px_rgb(0_0_0/0.25)] group-hover/button:border-black dark:border-white/50 dark:group-hover/button:border-white">
+            <MenuIcon aria-hidden="true" />
+          </span>
         </Button>
       </div>
       <Sidebar

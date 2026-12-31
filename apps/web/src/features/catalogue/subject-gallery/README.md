@@ -62,8 +62,9 @@ empty read keeps the work and its return path available.
 
 ## Play and share
 
-On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) fills the main column
-beside the site sidebar. The sidebar can open and close while the same player stays mounted.
+On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) extends to the far edge
+of the page and keeps the usual inset beside the desktop sidebar. The sidebar can open and close
+while the same player stays mounted.
 The shared chapter and transcript panel moves alongside the title when space allows.
 Gallery expansion stays in the gallery viewer.
 

@@ -6,28 +6,3 @@
 [data-slot='sidebar-wrapper']:has([data-shell-layout='wide']) [data-shell-page] {
   max-width: none;
 }
-
-/* Theater reaches the divider. Keep the toggle entirely on the navigation side. */
-[data-slot='sidebar-wrapper']:has([data-video-theater] [data-theater]) {
-  --theater-rail-gutter: 2rem;
-
-  @media (pointer: coarse) {
-    --theater-rail-gutter: 2.75rem;
-  }
-
-  & [data-shell-rail-toggle] {
-    translate: calc(1px - 100%) 0;
-  }
-
-  & #shell-navigation {
-    padding-inline-end: var(--theater-rail-gutter);
-  }
-
-  & [data-shell-desktop-navigation] {
-    min-width: var(--theater-rail-gutter);
-  }
-
-  & [data-shell-rail-divider][data-collapsed] {
-    inset-inline-start: var(--theater-rail-gutter);
-  }
-}

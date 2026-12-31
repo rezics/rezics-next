@@ -74,8 +74,8 @@ use the ordinary route retry with its existing session, deadline and refusal che
 Wide Subject pages keep the desktop rail and the reader's saved collapse setting.
 The [wide layout](detail-layout.css) frees space inside the main column. A video, an episode
 becoming playable or a Software overview leaves the rail and its shortcut with the shell.
-Theater mode uses the space beside the rail. Its toggle stays inside the navigation edge
-with a 44px gutter on coarse pointers so that the whole frame stays visible.
+Theater mode keeps the same divider, toggle and navigation width as every other page.
+The player leaves room for the toggle on the content side.
 
 The rail and drawer share Home, Products, Browse by type, Discussions, signed-in Feeds and Library,
 More and custom sections. More lists public contributions by default, Lists, admitted Templates,
@@ -130,7 +130,9 @@ predicate (`wdt:P106`) or starts a localized keyword search when no binding exis
 Closing a group hides its links from focus. Collapsing the desktop
 sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter.
 A 1px divider runs from the visible header to the viewport bottom in both states. The 32px round toggle sits
-20px below the header on the divider. Its opaque surface hides the line even on hover, when the outline gains contrast. On phones, global and workspace navigation slide in from the left at full viewport height.
+20px below the header on the divider. On touch screens the 44px target surrounds the same 32px circle.
+Its opaque surface hides the line even on hover, when the outline gains contrast.
+On phones, global and workspace navigation slide in from the left at full viewport height.
 If focus was
 inside the panel it returns to the toggle at the left edge.
 

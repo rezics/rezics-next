@@ -230,8 +230,11 @@ test(
     const origin = await site();
     const en = await readMessages('en');
     const found: string[] = [];
-    for (const theme of ['light', 'dark']) {
-      const wide = await open('/en', { storageState: themed(origin, theme) });
+    for (const { theme, hasTouch } of [
+      { theme: 'light', hasTouch: true },
+      { theme: 'dark', hasTouch: false },
+    ]) {
+      const wide = await open('/en', { hasTouch, storageState: themed(origin, theme) });
       const divider = wide.locator('[data-shell-rail-divider]');
       const checkDivider = async () => {
         await divider.getByRole('button').hover();
@@ -244,12 +247,15 @@ test(
           const background = getComputedStyle(surface).backgroundColor;
           surface.remove();
           const rect = line.getBoundingClientRect();
-          const toggle = button.getBoundingClientRect();
+          const target = button.getBoundingClientRect();
+          const circle = button.querySelector('span')!;
+          const toggle = circle.getBoundingClientRect();
           return {
             width: rect.width,
             above: toggle.top - rect.top,
-            toggleWidth: toggle.width,
-            fill: getComputedStyle(button).backgroundColor,
+            target: [target.width, target.height],
+            circle: [toggle.width, toggle.height],
+            fill: getComputedStyle(circle).backgroundColor,
             background,
             below: window.innerHeight - rect.bottom,
             offset: rect.x + rect.width / 2 - toggle.x - toggle.width / 2,
@@ -258,7 +264,8 @@ test(
         });
         expect(edge.width, theme).toBe(1);
         expect(edge.above, theme).toBe(20);
-        expect(edge.toggleWidth, theme).toBe(32);
+        expect(edge.target, theme).toEqual(hasTouch ? [44, 44] : [32, 32]);
+        expect(edge.circle, theme).toEqual([32, 32]);
         expect(edge.fill, theme).toBe(edge.background);
         expect(edge.below, theme).toBe(0);
         expect(Math.abs(edge.offset), theme).toBeLessThanOrEqual(0.5);

@@ -34,6 +34,11 @@
 /* Measure the available page width without the scrollbar. Only the stage leaves the centered column. */
 .layout [data-slot='video-player-slot']:has([data-theater]) {
   margin-inline: calc(50% - 50cqi);
+
+  /* Keep the usual leading inset clear for the shell's divider control. */
+  @media (width >= 48rem) {
+    margin-inline-start: calc(50% - 50cqi + 1.5rem);
+  }
 }
 
 @container watch (width >= 72rem) {
