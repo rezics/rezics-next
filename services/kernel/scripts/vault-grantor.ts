@@ -16,6 +16,18 @@ export async function withVaultGrantor<T>(
   use: (bearer: string) => Promise<T>,
   send: (request: Request) => Promise<Response> = (request) => fetch(request),
 ): Promise<T> {
+  return withOperatorSession(vaultGrantorRegistration, issuer, governor, input, use, send);
+}
+
+/** Local human sign-in. The trusted caller selects the installed profile and the expected identity. */
+export async function withOperatorSession<T>(
+  profile: { clientId: string; scopes: readonly string[] },
+  issuer: string,
+  operator: string,
+  input: string,
+  use: (bearer: string) => Promise<T>,
+  send: (request: Request) => Promise<Response> = (request) => fetch(request),
+): Promise<T> {
   const origin = new URL(issuer);
   if (origin.protocol !== 'https:' || origin.origin !== issuer) throw new Error('Invalid Auth issuer');
   const [password, code, extra] = input.replace(/\r?\n$/, '').split(/\r?\n/);
@@ -32,10 +44,10 @@ export async function withVaultGrantor<T>(
       }),
     );
   let session = await post('/signin', {
-    account_id: governor,
+    account_id: operator,
     password,
-    client_id: vaultGrantorRegistration.clientId,
-    scope: vaultGrantorRegistration.scopes,
+    client_id: profile.clientId,
+    scope: profile.scopes,
   });
   if (session.status === 202) {
     const challenge = (await session.json()) as { status?: string; challenge_id?: string };
@@ -49,7 +61,7 @@ export async function withVaultGrantor<T>(
   if (session.status !== 200 || !cookie) throw denied();
   try {
     const proof = (await session.json()) as { account_id?: string; client_id?: string };
-    if (proof.account_id !== governor || proof.client_id !== vaultGrantorRegistration.clientId) throw denied();
+    if (proof.account_id !== operator || proof.client_id !== profile.clientId) throw denied();
     const token = await post('/token', {}, cookie);
     if (token.status !== 200) throw denied();
     const result = (await token.json()) as { token_type?: string; access_token?: string };
@@ -60,6 +72,6 @@ export async function withVaultGrantor<T>(
       (response) => response.ok,
       () => false,
     );
-    if (!signedOut) console.error('Auth sign-out unconfirmed. Revoke the grantor session in Account settings.');
+    if (!signedOut) console.error('Auth sign-out unconfirmed. Revoke the operator session in Account settings.');
   }
 }
