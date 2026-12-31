@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { CollectionAudience } from './bulk-collection-audience';
 import { OccurrenceRemovalResult } from './bulk-occurrence-remove-review';
@@ -230,21 +232,14 @@ export function FilteredOccurrenceRemovalReview({
               ))}
             </ol>
           </PreviewScope>
-          {result.page.next ? (
-            <Button
-              className="ui-control-sm"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={(event) => {
-                captureFocusIntent('read', event.currentTarget);
-                void journey.read(result.page.next!);
-              }}
-            >
-              {m.library_filtered_occurrence_remove_more()}
-            </Button>
-          ) : null}
+          <VisitedPageNavigation
+            section={m.library_filtered_occurrence_remove_title()}
+            busy={!!busy}
+            {...cursorPageNavigation(state.pages ?? firstCursorPage(), result.page.next, (pages, trigger) => {
+              captureFocusIntent('read', trigger);
+              void journey.read(pages.at(-1)?.cursor);
+            })}
+          />
         </>
       ) : null}
     </section>

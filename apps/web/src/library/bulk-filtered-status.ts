@@ -1,3 +1,5 @@
+import { bulkResultPages } from './bulk-result-pages';
+import type { CursorPage } from '../search/visited-pages';
 import type { FilterDocument } from '@rezics/filter';
 import type { Kernel } from '@rezics/client';
 import { libraryEntryStateWrite } from './shelf/shelf-params';
@@ -86,6 +88,7 @@ export type FilteredStatusState = {
     | FilteredStatusFailure;
   operation?: FilteredStatusOperation;
   read?: BulkRead;
+  pages?: CursorPage[];
   reading?: boolean;
 };
 
@@ -240,7 +243,20 @@ export class FilteredStatusJourney {
       )
         read = { state: 'unavailable' };
       this.delivery = read.state === 'ready' ? episode : undefined;
-      this.state = { ...this.state, read, ...(read.state === 'ready' ? { operation: read.operation } : {}) };
+      this.state = {
+        ...this.state,
+        read,
+        ...(read.state === 'ready'
+          ? {
+              operation: read.operation,
+              pages: bulkResultPages(
+                this.state.pages,
+                this.state.read?.state === 'ready' ? this.state.read.page.next : null,
+                cursor,
+              ),
+            }
+          : {}),
+      };
     } catch {
       if (!this.context()) this.retire();
       else this.state = { ...this.state, read: { state: 'unavailable' } };

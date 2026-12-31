@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { OutcomeTitle } from './bulk-operation-item';
 import { LibraryDisclosureSummary } from './disclosure-summary';
@@ -412,17 +414,15 @@ function FilteredAddLifetime({
                   ))}
                 </ul>
               </PreviewScope>
-              {page.next ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={!readAllowed() || busy}
-                  onClick={() => void journey.read(page.next!)}
-                >
-                  {m.library_filtered_add_more()}
-                </Button>
-              ) : null}
+              <VisitedPageNavigation
+                section={m.library_filtered_add_heading()}
+                busy={!readAllowed() || !!busy}
+                {...cursorPageNavigation(
+                  state?.pages ?? firstCursorPage(),
+                  page.next,
+                  (pages) => void journey.read(pages.at(-1)?.cursor),
+                )}
+              />
             </>
           ) : null}
           <Button
