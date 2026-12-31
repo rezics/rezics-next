@@ -1,7 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Pagination, PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
+import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { m } from '../paraglide/messages.js';
 import { PageChoice } from './shelf/shelf-pagination';
 import { useRecordVisit } from './record-visit';
@@ -78,23 +78,20 @@ export function RecordNavigation({
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         {order && <span className="text-sm text-muted-foreground">{order}</span>}
         {pageable && (
-          <Pagination
-            className="me-0 w-auto"
+          <PageNavigation
+            className={order ? 'me-0 w-auto py-0' : ''}
             aria-label={order ? m.library_shelf_address_cursor() : m.rwshelfspot_page_links()}
           >
-            <PaginationContent>
+            <PaginationContent className="flex-wrap justify-center">
               <PaginationItem>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="ui-touch-target"
-                  aria-label={m.favorites_previous()}
+                <PageButton
+                  direction="previous"
+                  compact={!!order}
                   disabled={disabled || !offset}
                   onClick={() => choose(offset - 1)}
                 >
-                  <ChevronLeftIcon aria-hidden />
-                </Button>
+                  {m.favorites_previous()}
+                </PageButton>
               </PaginationItem>
               {count > 1 ? (
                 <PageChoice
@@ -105,25 +102,22 @@ export function RecordNavigation({
                   choose={(page) => choose(page - 1)}
                 />
               ) : (
-                <PaginationItem aria-current="page" className="px-2 text-sm font-medium">
-                  {m.library_window_number({ page })}
+                <PaginationItem>
+                  <PagePosition>{m.library_window_number({ page })}</PagePosition>
                 </PaginationItem>
               )}
               <PaginationItem>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="ui-touch-target"
-                  aria-label={m.favorites_next()}
+                <PageButton
+                  direction="next"
+                  compact={!!order}
                   disabled={disabled || !next}
                   onClick={() => next && choose(offset + 1, next)}
                 >
-                  <ChevronRightIcon aria-hidden />
-                </Button>
+                  {m.favorites_next()}
+                </PageButton>
               </PaginationItem>
             </PaginationContent>
-          </Pagination>
+          </PageNavigation>
         )}
       </div>
       {order && missing && !retry && <p role="status">{m.library_records_missing()}</p>}

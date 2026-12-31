@@ -1,9 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Popover, PopoverTrigger, PopoverContent } from '@rezics/ui/shadcn/popover';
+import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRightIcon } from 'lucide-react';
+import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@rezics/ui/shadcn/pagination';
+import { PaginationEllipsis } from '@rezics/ui/shadcn/pagination';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 
@@ -25,14 +24,14 @@ function pageNumbers(page: number, pages: number, slots: number) {
   const start = Math.max(3, Math.min(page - Math.floor(middle / 2), pages - middle - 1));
   return [
     1,
-    start === 3 ? 2 : null,
+    ...(start === 3 ? [2] : []),
     ...Array.from({ length: middle }, (_, i) => start + i),
-    start + middle === pages - 1 ? pages - 1 : null,
+    ...(start + middle === pages - 1 ? [pages - 1] : []),
     pages,
   ];
 }
 
-function PageJump({ pages, disabled, hrefForPage, onPageChange, close }: Props & { close?: () => void }) {
+function PageJump({ page, pages, disabled, hrefForPage, onPageChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState(false);
   const errorId = useId();
@@ -48,7 +47,7 @@ function PageJump({ pages, disabled, hrefForPage, onPageChange, close }: Props &
       return;
     }
     setInvalid(false);
-    close?.();
+    if (target === page) return;
     if (onPageChange) onPageChange(target);
     else window.location.assign(hrefForPage(target));
   }
@@ -76,17 +75,9 @@ function PageJump({ pages, disabled, hrefForPage, onPageChange, close }: Props &
             }}
           />
         </label>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="ui-touch-target"
-          aria-label={label}
-          disabled={disabled}
-          onClick={jump}
-        >
-          <ArrowRightIcon aria-hidden />
-        </Button>
+        <PageButton aria-label={label} disabled={disabled} onClick={jump}>
+          <ArrowRightIcon className="size-4 rtl:rotate-180" aria-hidden />
+        </PageButton>
       </div>
       {invalid && (
         <p id={errorId} role="alert" className="text-sm text-destructive">
@@ -94,28 +85,6 @@ function PageJump({ pages, disabled, hrefForPage, onPageChange, close }: Props &
         </p>
       )}
     </div>
-  );
-}
-
-const pageSize = 'h-11 w-auto min-w-9 px-1 @xs:min-w-11 md:h-9 md:min-w-9 md:px-2 tabular-nums';
-
-function PageGap(props: Props) {
-  const [open, setOpen] = useState(false);
-  const label = m.catalogue_page_jump();
-  return (
-    <Popover open={open && !props.disabled} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className={cn(buttonVariants({ variant: 'secondary', size: 'icon' }), pageSize)}
-        aria-label={label}
-        title={label}
-        disabled={props.disabled}
-      >
-        <PaginationEllipsis className="size-5" />
-      </PopoverTrigger>
-      <PopoverContent side="top" aria-label={label} initialFocus className="w-fit max-w-[calc(100vw-2rem)]">
-        <PageJump {...props} close={() => setOpen(false)} />
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -131,9 +100,7 @@ export function CataloguePageNavigation(owner: Props) {
     requested.current = null;
     const nav = navigation.current;
     if (!nav || owner.page !== target || nav.ownerDocument.activeElement !== nav.ownerDocument.body) return;
-    Array.from(nav.querySelectorAll<HTMLElement>('[aria-current="page"]'))
-      .find((control) => control.getClientRects().length > 0)
-      ?.focus({ preventScroll: true });
+    nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
   }, [owner.page, owner.disabled]);
   const props: Props = owner.onPageChange
     ? {
@@ -147,87 +114,90 @@ export function CataloguePageNavigation(owner: Props) {
   const { page, pages, labels, className, hrefForPage, onPageChange, disabled } = props;
   if (pages < 2) return null;
 
-  function item(target: number, direction?: 'previous' | 'next') {
-    const current = target === page;
+  function item(target: number, direction?: 'previous' | 'next', wideOnly = false) {
     const label = direction ? labels[direction] : labels.page(target);
-    const Icon = direction === 'previous' ? ChevronLeftIcon : ChevronRightIcon;
-    const content = direction ? <Icon aria-hidden /> : target;
+    if (target === page)
+      return (
+        <PagePosition key={target} tabIndex={-1} aria-label={label} className="min-w-7 px-1 font-medium @sm/pages:px-2">
+          <span aria-hidden className="@xs/pages:hidden">
+            {page}
+          </span>
+          <span className="@max-xs/pages:sr-only">{label}</span>
+        </PagePosition>
+      );
     const shared = {
-      'aria-current': current ? ('page' as const) : undefined,
+      direction,
       'aria-label': label,
       title: label,
-      className: cn(
-        buttonVariants({ variant: current ? 'default' : direction ? 'outline' : 'ghost', size: 'icon' }),
-        pageSize,
-        current && 'text-primary-foreground!',
-      ),
+      compact: true,
+      className: cn('px-1', wideOnly && '@max-lg/pages:hidden'),
     };
+    const children = direction ? label : target;
+    if (!hrefForPage)
+      return (
+        <PageButton key={direction ?? target} {...shared} disabled={disabled} onClick={() => onPageChange(target)}>
+          {children}
+        </PageButton>
+      );
     return (
-      <PaginationItem key={direction ?? target}>
-        {hrefForPage ? (
-          <a
-            {...shared}
-            href={hrefForPage(target)}
-            aria-disabled={disabled || undefined}
-            onClick={(event) => {
-              if (
-                !onPageChange ||
-                event.defaultPrevented ||
-                event.button ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              if (!disabled && !current) onPageChange(target);
-            }}
-          >
-            {content}
-          </a>
-        ) : (
-          <button {...shared} type="button" disabled={disabled} onClick={() => onPageChange(target)}>
-            {content}
-          </button>
-        )}
-      </PaginationItem>
+      <PageLink
+        key={direction ?? target}
+        {...shared}
+        href={hrefForPage(target)}
+        aria-disabled={disabled || undefined}
+        onClick={(event) => {
+          if (
+            !onPageChange ||
+            event.defaultPrevented ||
+            event.button ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          if (!disabled) onPageChange(target);
+        }}
+      >
+        {children}
+      </PageLink>
     );
   }
-  function strip(slots: number, visibility?: string) {
-    return (
-      <PaginationContent role="list" className={cn('flex-wrap justify-center gap-0 @sm:gap-1', visibility)}>
-        {page > 1 && item(page - 1, 'previous')}
-        {pageNumbers(page, pages, slots).map((number, index) =>
-          number === null ? (
-            <PaginationItem key={`gap-${index}`}>
-              {slots === 5 ? (
-                <PageGap key={`${page}/${pages}/${disabled}`} {...props} />
-              ) : (
-                <PaginationEllipsis className="w-4" />
-              )}
-            </PaginationItem>
-          ) : (
-            item(number)
-          ),
-        )}
-        {page < pages && item(page + 1, 'next')}
-      </PaginationContent>
-    );
-  }
+  // Both breakpoints share the same controls so a keyboard return always targets the visible position.
+  const narrow = pageNumbers(page, pages, 5);
+  const wide = pageNumbers(page, pages, 7);
   return (
-    <Pagination
+    <PageNavigation
       ref={navigation}
       aria-label={labels.navigation}
-      className={cn('@container flex-wrap items-center gap-x-5 gap-y-1', className)}
+      aria-busy={disabled || undefined}
+      className={cn('@container/pages gap-x-5', className)}
     >
-      {strip(5, pages > 5 ? '@2xl:hidden' : undefined)}
-      {pages > 5 && strip(7, 'hidden @2xl:flex')}
-      {pages > 5 && (
-        <div className="hidden @2xl:block">
-          <PageJump key={`${page}/${pages}`} {...props} />
-        </div>
-      )}
-    </Pagination>
+      <div className="flex max-w-full flex-wrap items-center justify-center @sm/pages:gap-1">
+        {page > 1 && item(page - 1, 'previous')}
+        {wide.map((number, index) => {
+          const compactIndex = narrow.indexOf(number);
+          const gap = index > 0 && wide[index - 1]! < number - 1;
+          const compactGap = compactIndex > 0 && narrow[compactIndex - 1]! < number - 1;
+          return (
+            <Fragment key={number}>
+              {(gap || compactGap) && (
+                <PaginationEllipsis
+                  className={cn(
+                    'w-4 text-muted-foreground',
+                    !gap && '@lg/pages:hidden',
+                    !compactGap && '@max-lg/pages:hidden',
+                  )}
+                />
+              )}
+              {item(number, undefined, compactIndex < 0)}
+            </Fragment>
+          );
+        })}
+        {page < pages && item(page + 1, 'next')}
+      </div>
+      {pages > 5 && <PageJump key={`${page}/${pages}`} {...props} />}
+    </PageNavigation>
   );
 }
