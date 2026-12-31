@@ -1,4 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { activeFilterClass } from '@rezics/ui/filter-panel';
+import { cn } from '@rezics/ui/utils';
 import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
 import { ShelfPagination, VisitedPages } from './shelf-pagination';
@@ -507,7 +509,7 @@ export function PersonalLibraryPage({
       aria-label={m.library_shelf_filters()}
     >
       {entriesAdmitted ? (
-        <div className="flex min-w-0 items-center rounded-full has-[a]:bg-muted">
+        <div className={cn('flex min-w-0 max-w-full items-center rounded-md', page.state && activeFilterClass)}>
           <ShelfStateFilter
             interactive={hydrated}
             summary={titleTerm ? undefined : summary}
@@ -519,7 +521,7 @@ export function PersonalLibraryPage({
           {!showFilterRecovery && page.state ? (
             <a
               href={clearStateHref}
-              className="ui-touch-target inline-flex items-center justify-center rounded-full hover:bg-accent"
+              className="ui-touch-target inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-destination/10 focus-visible:outline-2 focus-visible:outline-destination"
             >
               <span className="sr-only">{m.library_clear_state()}</span>
               <XIcon aria-hidden className="size-4" />
@@ -527,7 +529,9 @@ export function PersonalLibraryPage({
           ) : null}
         </div>
       ) : null}
-      <div className="flex min-w-0 items-center rounded-full has-[a]:bg-muted empty:hidden">
+      <div
+        className={cn('flex min-w-0 max-w-full items-center rounded-md empty:hidden', page.type && activeFilterClass)}
+      >
         <ShelfTypes
           key={`${locale}:${page.type ?? ''}`}
           locale={locale}
@@ -537,7 +541,7 @@ export function PersonalLibraryPage({
         {!showFilterRecovery && page.type ? (
           <a
             href={clearTypeHref}
-            className="ui-touch-target inline-flex items-center justify-center rounded-full hover:bg-accent"
+            className="ui-touch-target inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-destination/10 focus-visible:outline-2 focus-visible:outline-destination"
           >
             <span className="sr-only">{m.library_type_clear()}</span>
             <XIcon aria-hidden className="size-4" />
@@ -553,7 +557,7 @@ export function PersonalLibraryPage({
               label={
                 <>
                   <BookmarkXIcon aria-hidden />
-                  <span className="max-md:sr-only">{m.library_shelf_save_limit()}</span>
+                  <span className="sr-only @5xl/toolbar:not-sr-only">{m.library_shelf_save_limit()}</span>
                 </>
               }
             >

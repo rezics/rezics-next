@@ -111,10 +111,17 @@ export const CompactSelection: Story = {
 };
 
 const reviewSelection = fn();
+const manageSelection = fn();
 
 export const PrimaryActionOnly: Story = {
   args: {
+    floating: true,
     count: 2,
+    label: (count) => (
+      <Button variant="ghost" className="ui-control px-1" onClick={manageSelection}>
+        {count} selected
+      </Button>
+    ),
     primaryAction: (
       <Button className="ui-control" onClick={reviewSelection}>
         Review selection
@@ -124,9 +131,9 @@ export const PrimaryActionOnly: Story = {
   render: (args) => <SelectionBar {...args} />,
   async play({ canvasElement }) {
     const bar = within(within(canvasElement).getByRole('region', { name: 'Shelf selection' }));
-    await expect(bar.getByText('2 selected')).toBeVisible();
+    await userEvent.click(bar.getByRole('button', { name: '2 selected' }));
+    await expect(manageSelection).toHaveBeenCalled();
     await expect(bar.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    await expect(canvasElement.querySelectorAll('[data-slot=selection-bar] button')).toHaveLength(2);
     await expect(bar.queryByRole('button', { name: 'More' })).toBeNull();
     await userEvent.click(bar.getByRole('button', { name: 'Review selection' }));
     await expect(reviewSelection).toHaveBeenCalled();

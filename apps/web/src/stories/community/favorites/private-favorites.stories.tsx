@@ -1,5 +1,4 @@
 import { chooseSortOption } from '../../support/sort-option';
-import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
@@ -237,8 +236,7 @@ export const KeepPrivateFilter: Story = {
     const canvas = within(canvasElement);
     const name = [m.favorites_heading(), m.favorites_filter_loaded(), m.favorites_filter_note()].join(' · ');
     const field = () => canvas.getByRole('searchbox', { name });
-    const scope = () =>
-      canvas.getByRole('button', { name: m.header_search_remove_scope({ scope: m.favorites_filter_loaded() }) });
+    const scope = () => canvas.getByRole('button', { name: m.header_search_remove_scope({ scope: m.sort_page() }) });
     await canvas.findByText('Compare the earlier translation.');
     await userEvent.type(field(), 'translation{Enter}');
     await waitFor(() => expect(canvas.queryByText('Kokoro')).toBeNull());
@@ -247,7 +245,11 @@ export const KeepPrivateFilter: Story = {
     await expect((await canvas.findByText('Read the translation aloud.')).closest('li')).toHaveFocus();
     await expect(field()).toHaveValue('translation');
     await expect(canvas.queryByText('Compare the earlier translation.')).toBeNull();
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
+    const kindName = (choice: string) => [m.favorites_filter_kind(), choice].join(' · ');
+    await userEvent.click(canvas.getByRole('button', { name: kindName(m.favorites_filter_all()) }));
+    const kinds = await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.favorites_pages() });
+    await userEvent.click(kinds);
+    await waitFor(() => expect(kinds).not.toBeVisible());
     const searchInput = field();
     const removeScope = scope();
     await userEvent.click(
@@ -282,9 +284,12 @@ export const KeepPrivateFilter: Story = {
     await expect(history.location.href).toBe(origin);
     await waitFor(() => expect(canvas.getByRole('button', { name: m.favorites_previous() })).toBeEnabled());
     await expect(field()).toHaveValue('translation');
-    await expectSelectValue(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
+    await expect(canvas.getByRole('button', { name: kindName(m.favorites_pages()) })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.favorites_previous() }));
     await expect(await canvas.findByText(m.favorites_filter_none({ total: 20 }))).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.notes_filter_clear({ label: m.favorites_pages() }) }));
+    await expect(field()).toHaveValue('translation');
+    await expect(canvas.getByText('Compare the earlier translation.')).toBeVisible();
   },
 };
 
@@ -317,7 +322,7 @@ export const ManagePrivateNote: Story = {
     await userEvent.clear(search);
     await userEvent.type(search, 'unmatched');
     await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none({ total: entries.length }));
-    await userEvent.click(canvas.getByRole('button', { name: m.favorites_filter_clear() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.header_search_clear() }));
     await expect(search).toHaveFocus();
     const rows = canvas.getAllByRole('listitem');
     const unavailable = rows[3]!;

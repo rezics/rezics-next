@@ -973,8 +973,12 @@ export const MemberTitleMatching: Story = {
     await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.library_title_prefix() });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(mode).toHaveFocus());
+    await userEvent.clear(field);
+    await userEvent.type(field, 'unsubmitted');
     await userEvent.click(canvas.getByRole('heading', { name: m.library_tracked_entries() }));
     await waitFor(() => expect(canvas.queryByRole('combobox', { name: m.library_title_mode() })).toBeNull());
+    await expect(field).toHaveValue('Water');
+    await expect(field).toHaveAccessibleName(searchName(m.library_title_contains()));
   },
 };
 
@@ -1035,6 +1039,26 @@ export const MemberSelected: Story = {
     await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(review).toHaveFocus());
+  },
+};
+
+export const MemberRemovalPreview: Story = {
+  ...MemberSelected,
+  name: 'Return from selection actions to the removal preview',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_page() }));
+    const bar = await canvas.findByRole('region', { name: m.library_selection_heading() });
+    const more = within(bar).queryByRole('button', { name: m.library_selection_more() });
+    if (more) await userEvent.click(more);
+    await userEvent.click(await body.findByRole('button', { name: m.library_bulk_entry_remove_action() }));
+    const review = await canvas.findByRole('region', { name: m.library_bulk_entry_remove_journey() });
+    await waitFor(() => expect(review).toHaveFocus());
+    await userEvent.click(within(bar).getByRole('button', { name: m.library_selection_clear() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_selection_start() })).toHaveFocus());
   },
 };
 

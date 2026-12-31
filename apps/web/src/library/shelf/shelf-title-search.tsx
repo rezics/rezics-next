@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
-import { XIcon } from 'lucide-react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { FilterChip } from '@rezics/ui/filter-panel';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
@@ -74,56 +74,41 @@ export function ShelfTitleSearch({
     [router, label, scopeLabel, modeLabel, field, titlePrefix, query, first, clear, isCurrent],
   );
   const mounted = useRegisterHeaderSearchPreset(preset);
+  if (mounted) return null;
   return (
-    <>
-      {!mounted && (
-        <form
-          role="search"
-          aria-label={label}
-          method="get"
-          action={first.split('?')[0]}
-          className="flex min-w-0 flex-wrap items-center gap-2"
-          onSubmit={(event) => {
-            if (!router) return;
-            event.preventDefault();
-            preset.list.onSubmit(String(new FormData(event.currentTarget).get(field)).trim());
-          }}
-        >
-          {[...new URL(first, 'https://rezics.local').searchParams].map(([name, value]) => (
-            <input type="hidden" key={name} name={name} value={value} />
-          ))}
-          {preset.list.matchControl}
-          <Input
-            type="search"
-            name={field}
-            className="min-w-0 flex-1 basis-40"
-            spellCheck={false}
-            maxLength={shelfTitleLimit}
-            aria-label={label}
-            autoComplete="off"
-            placeholder={modeLabel}
-            defaultValue={query}
-          />
-          <Button type="submit">{m.search_submit()}</Button>
-        </form>
-      )}
+    <form
+      role="search"
+      aria-label={label}
+      method="get"
+      action={first.split('?')[0]}
+      className="flex min-w-0 flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        if (!router) return;
+        event.preventDefault();
+        preset.list.onSubmit(String(new FormData(event.currentTarget).get(field)).trim());
+      }}
+    >
+      {[...new URL(first, 'https://rezics.local').searchParams].map(([name, value]) => (
+        <input type="hidden" key={name} name={name} value={value} />
+      ))}
+      {preset.list.matchControl}
+      <Input
+        type="search"
+        name={field}
+        className="min-w-0 flex-1 basis-40"
+        spellCheck={false}
+        maxLength={shelfTitleLimit}
+        aria-label={label}
+        autoComplete="off"
+        placeholder={modeLabel}
+        defaultValue={query}
+      />
+      <Button type="submit">{m.search_submit()}</Button>
       {query && (
-        <a
-          href={clear}
-          className={buttonVariants({
-            variant: 'secondary',
-            size: 'sm',
-            className: 'ui-control-sm h-auto max-w-full gap-2 whitespace-normal py-2 text-start',
-          })}
-        >
-          <span className="sr-only">{m.header_search_clear()} </span>
-          <span className="min-w-0 wrap-anywhere">
-            {titlePrefix ? m.library_title_prefix() : m.library_title_contains()}{' '}
-            <bdi className="font-medium">{query}</bdi>
-          </span>
-          <XIcon className="size-4 shrink-0" aria-hidden="true" />
-        </a>
+        <FilterChip href={clear} aria-label={[m.header_search_clear(), query].join(' · ')}>
+          {m.header_search_clear()}
+        </FilterChip>
       )}
-    </>
+    </form>
   );
 }

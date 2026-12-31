@@ -388,6 +388,68 @@ function scrollToSelectionAction(event: FocusEvent<HTMLElement>) {
   if (event.target === event.currentTarget) event.currentTarget.scrollIntoView?.({ block: 'start' });
 }
 
+function ShelfSelectionLauncher({
+  controls,
+  trigger,
+  bulkRemoval,
+}: {
+  controls: Controls;
+  trigger: RefObject<HTMLButtonElement | null>;
+  bulkRemoval: ReturnType<typeof useBulkLibraryRemoval>;
+}) {
+  if (!canSelect(controls)) return null;
+  const count = controls.labelTargets.length;
+  const eligibleRows = controls.rows.filter((row) => controls.selectable(row.entry));
+  const eligible = eligibleRows.length > 0;
+  const pageSelected = eligibleRows.every((row) =>
+    controls.labelTargets.some((item) => item.subjectId === row.entry.subjectId),
+  );
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" data-shelf-selection-launcher>
+      {eligible && !count ? (
+        <Button
+          type="button"
+          ref={trigger}
+          className={controls.selecting ? 'ui-control-sm' : 'ui-touch-target max-md:p-0 @max-3xl/toolbar:p-0 md:ms-1'}
+          variant={controls.selecting ? 'outline' : 'ghost'}
+          size="sm"
+          disabled={!controls.hydrated || controls.selectionPending}
+          title={controls.selecting ? m.library_collection_cancel() : m.library_selection_start()}
+          aria-pressed={controls.selecting}
+          onClick={controls.toggleSelection}
+        >
+          {controls.selecting ? (
+            m.library_collection_cancel()
+          ) : (
+            <>
+              <ListChecksIcon aria-hidden />
+              <span className="max-md:sr-only @max-3xl/toolbar:sr-only">{m.library_selection_start()}</span>
+            </>
+          )}
+        </Button>
+      ) : null}
+      {eligible && controls.selecting ? (
+        <Button
+          type="button"
+          className="ui-control-sm aria-disabled:cursor-default aria-disabled:text-muted-foreground max-md:px-1"
+          title={pageSelected ? m.library_selection_page_selected() : m.library_selection_page()}
+          variant={pageSelected ? 'ghost' : 'outline'}
+          size="sm"
+          focusableWhenDisabled
+          disabled={!controls.hydrated || controls.selectionPending || pageSelected}
+          onClick={controls.selectPage}
+        >
+          {pageSelected ? <CheckIcon aria-hidden /> : <ListChecksIcon aria-hidden className="md:hidden" />}
+          <span className="max-md:sr-only">
+            {pageSelected ? m.library_selection_page_selected() : m.library_selection_page()}
+          </span>
+        </Button>
+      ) : null}
+      {!count ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
+    </div>
+  );
+}
+
 function ShelfSelectionBar({
   controls,
   bulkRemoval,
@@ -456,11 +518,6 @@ function ShelfSelectionBar({
     void controls.previewSelectedState(selectedState);
   };
   if (!canSelect(controls)) return null;
-  const eligibleRows = controls.rows.filter((row) => controls.selectable(row.entry));
-  const eligible = eligibleRows.length > 0;
-  const pageSelected = eligibleRows.every((row) =>
-    controls.labelTargets.some((item) => item.subjectId === row.entry.subjectId),
-  );
   const secondaryActions = pageOnly
     ? bulkRemoval.showAction ||
       bulkRemoval.changed ||
@@ -472,50 +529,9 @@ function ShelfSelectionBar({
       : controls.labelWriteAdmitted && controls.labelRemoveAdmitted;
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" data-shelf-selection-launcher>
-        {eligible && !count ? (
-          <Button
-            type="button"
-            className={controls.selecting ? 'ui-control-sm' : 'ui-touch-target max-md:p-0 @max-3xl/toolbar:p-0 md:ms-1'}
-            variant={controls.selecting ? 'outline' : 'ghost'}
-            size="sm"
-            disabled={!controls.hydrated || controls.selectionPending}
-            title={controls.selecting ? m.library_collection_cancel() : m.library_selection_start()}
-            aria-pressed={controls.selecting}
-            onClick={controls.toggleSelection}
-          >
-            {controls.selecting ? (
-              m.library_collection_cancel()
-            ) : (
-              <>
-                <ListChecksIcon aria-hidden />
-                <span className="max-md:sr-only @max-3xl/toolbar:sr-only">{m.library_selection_start()}</span>
-              </>
-            )}
-          </Button>
-        ) : null}
-        {eligible && controls.selecting ? (
-          <Button
-            type="button"
-            className={
-              pageSelected
-                ? 'ui-control-sm aria-disabled:cursor-default aria-disabled:text-muted-foreground'
-                : 'ui-control-sm'
-            }
-            variant={pageSelected ? 'ghost' : 'outline'}
-            size="sm"
-            focusableWhenDisabled
-            disabled={!controls.hydrated || controls.selectionPending || pageSelected}
-            onClick={controls.selectPage}
-          >
-            {pageSelected ? <CheckIcon aria-hidden /> : null}
-            {pageSelected ? m.library_selection_page_selected() : m.library_selection_page()}
-          </Button>
-        ) : null}
-        {!count ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
-      </div>
       {count ? (
         <SharedSelectionBar
+          floating
           count={count}
           label={(count) =>
             pageOnly
@@ -523,15 +539,13 @@ function ShelfSelectionBar({
               : m.library_selection_page_count({ total: count, here: controls.selected.length })
           }
           ariaLabel={m.library_selection_heading()}
-          bottomOffset="var(--bottom-nav-height, 5rem)"
           statusMessage={
             selectionLimitReached ? m.library_selection_limit_reached({ limit: shelfSelectionLimit }) : undefined
           }
           primaryAction={
             canReview ? (
               <Button
-                className="ui-control"
-                variant="outline"
+                className="ui-control max-sm:px-2"
                 disabled={controls.selectionPending || !controls.isCurrent()}
                 onClick={(event) => {
                   launcher.current = event.currentTarget;
@@ -1285,6 +1299,7 @@ function ShelfEntriesPage({
   const [selectionLimitReached, setSelectionLimitReached] = useState(false);
   const correctionAccess = useSelectedEntryCorrectionAccess();
   const launcher = useRef<HTMLButtonElement>(null);
+  const selectionTrigger = useRef<HTMLButtonElement>(null);
   const previewRef = useRef<HTMLElement>(null);
   const correctionRef = useRef<HTMLDivElement>(null);
   const correction = useSelectedEntryCorrection({
@@ -1347,6 +1362,7 @@ function ShelfEntriesPage({
       setSelecting(false);
       setSelectionLimitReached(false);
       shelfRows.clearSelection();
+      window.requestAnimationFrame(() => selectionTrigger.current?.focus());
     },
     layout,
     size,
@@ -1433,7 +1449,8 @@ function ShelfEntriesPage({
         {paginationEnd}
       </>
     );
-  const actions = (
+  const actions = <ShelfSelectionLauncher controls={controls} bulkRemoval={bulkRemoval} trigger={selectionTrigger} />;
+  const selection = (
     <ShelfSelectionBar
       controls={controls}
       bulkRemoval={bulkRemoval}
@@ -1543,7 +1560,7 @@ function ShelfEntriesPage({
       </div>
       {reading.surface(back.openChapter)}
       {paginationEnd}
-      {shelfRows.labelTargets.length ? <div aria-hidden="true" className="h-40 md:hidden" /> : null}
+      {selection}
       <Exposure operation="library_entry.delete">
         <AlertDialog open={leaving !== undefined} onOpenChange={(open) => !open && shelfRows.cancelRemove()}>
           <AlertDialogContent size="sm">

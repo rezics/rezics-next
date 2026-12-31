@@ -151,15 +151,16 @@ export const shelfAddressKeys = [
   'page',
 ] as const;
 
-/** Remove only the chosen address field; keep the remaining raw selections and display choices intact. */
+/** Keep unrelated address choices, but never apply an old position to a changed filter. */
 export function shelfAddressCorrectionHref(
   locale: string,
   search: Record<string, unknown>,
   clear: ShelfAddressField,
 ): string {
   const params = new URLSearchParams();
+  const changesFilter = clear !== 'page' && clear !== 'cursor';
   for (const key of shelfAddressKeys) {
-    if (key === clear || ((clear === 'titlePrefix' || clear === 'titleContains') && key === 'cursor')) continue;
+    if (key === clear || (changesFilter && (key === 'cursor' || key === 'page'))) continue;
     const value = search[key];
     if (typeof value === 'string' || typeof value === 'number') params.set(key, String(value));
   }

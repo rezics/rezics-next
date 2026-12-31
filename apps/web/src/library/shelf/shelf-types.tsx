@@ -1,7 +1,8 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { ChevronDownIcon } from 'lucide-react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { FilterLink, FilterPanel } from '@rezics/ui/filter-panel';
 import {
   Dialog,
   DialogClose,
@@ -129,7 +130,7 @@ function OwnerShelfTypes({
           <Button
             variant="ghost"
             size="sm"
-            className="ui-control-sm min-w-0 max-w-full gap-1 px-1.5 whitespace-normal max-[23rem]:gap-px max-[23rem]:px-1 max-[23rem]:text-[13px]"
+            className="ui-control-sm min-w-0 max-w-full gap-1 rounded-md px-1.5 whitespace-normal max-sm:gap-0.5 max-sm:px-1 max-[23rem]:text-[13px]"
           />
         }
         aria-label={m.library_type_action({ type: selectionLabel })}
@@ -138,6 +139,7 @@ function OwnerShelfTypes({
           if (currentChoice() && !page && !busy) void read();
         }}
       >
+        {view.type && <CheckIcon aria-hidden />}
         {view.type ? (
           <span className="min-w-0 wrap-anywhere">{selectionLabel}</span>
         ) : (
@@ -155,15 +157,16 @@ function OwnerShelfTypes({
           </DialogTitle>
           <DialogDescription>{m.library_types_description()}</DialogDescription>
         </DialogHeader>
-        <p>{m.library_type_action({ type: selectionLabel })}</p>
+        {view.type && (page?.state !== 'loaded' || !page.types.some((choice) => choice.type === view.type)) ? (
+          <p className="text-sm font-medium wrap-anywhere">{m.library_type_action({ type: selectionLabel })}</p>
+        ) : null}
         {view.type && !typeLabel ? (
           <p className="text-sm text-muted-foreground">{m.library_type_name_unavailable()}</p>
         ) : null}
-        <a
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'ui-control',
-          })}
+        <FilterLink
+          className="justify-start"
+          selected={!view.type}
+          unrestricted
           href={href()}
           onClick={(event) => {
             if (!currentChoice()) event.preventDefault();
@@ -171,28 +174,28 @@ function OwnerShelfTypes({
           aria-current={!view.type ? 'page' : undefined}
         >
           {m.library_types_all()}
-        </a>
+        </FilterLink>
         {busy ? <p role="status">{m.library_types_loading()}</p> : null}
         {page?.state === 'loaded' ? (
           <>
             {page.types.length ? (
-              <nav aria-label={m.library_types_heading()} className="grid gap-2">
-                {page.types.map((choice, index) => (
-                  <a
-                    key={choice.type}
-                    className={buttonVariants({
-                      variant: choice.type === view.type ? 'secondary' : 'outline',
-                      className: 'ui-control',
-                    })}
-                    href={href(choice.type)}
-                    onClick={(event) => {
-                      if (!currentChoice()) event.preventDefault();
-                    }}
-                    aria-current={choice.type === view.type ? 'page' : undefined}
-                  >
-                    {choice.label ?? m.library_type_unnamed_option({ position: index + 1 })}
-                  </a>
-                ))}
+              <nav aria-label={m.library_types_heading()}>
+                <FilterPanel placement="stack" className="grid gap-1.5 divide-y-0">
+                  {page.types.map((choice, index) => (
+                    <FilterLink
+                      key={choice.type}
+                      selected={choice.type === view.type}
+                      className="justify-start"
+                      href={href(choice.type)}
+                      onClick={(event) => {
+                        if (!currentChoice()) event.preventDefault();
+                      }}
+                      aria-current={choice.type === view.type ? 'page' : undefined}
+                    >
+                      {choice.label ?? m.library_type_unnamed_option({ position: index + 1 })}
+                    </FilterLink>
+                  ))}
+                </FilterPanel>
               </nav>
             ) : (
               <p role="status">{m.library_types_empty()}</p>

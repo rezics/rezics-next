@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react';
+import { dismissMenuForNavigation } from '@rezics/ui/menu';
 import { OperationReference } from './bulk-operation-presentation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -26,6 +28,12 @@ export function BulkLibraryRemovalAction({
   controller: BulkLibraryRemovalController;
   pending: boolean;
 }) {
+  const opener = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // Keep admission errors in the sheet. An accepted preview belongs to the shelf.
+    if (controller.review) dismissMenuForNavigation(opener.current);
+    opener.current = null;
+  }, [controller.review]);
   if (!controller.showAction && !controller.changed && !controller.error) return null;
   return (
     <>
@@ -34,7 +42,10 @@ export function BulkLibraryRemovalAction({
           className="ui-control"
           variant="outline"
           disabled={!controller.canPreview || pending || controller.busy}
-          onClick={() => void controller.preview()}
+          onClick={(event) => {
+            opener.current = event.currentTarget;
+            void controller.preview();
+          }}
         >
           {controller.busy && !controller.review
             ? m.library_bulk_entry_remove_previewing()
@@ -46,7 +57,7 @@ export function BulkLibraryRemovalAction({
           {m.library_bulk_entry_remove_selection_too_large()}
         </p>
       ) : null}
-      {controller.error === 'preview' ? (
+      {controller.error === 'preview' && controller.review?.phase !== 'preview-uncertain' ? (
         <p role="alert" className="text-sm">
           {m.library_bulk_entry_remove_preview_error()}
         </p>
@@ -81,6 +92,14 @@ function BulkLibraryRemovalReview({
   controller: BulkLibraryRemovalController;
   pending: boolean;
 }) {
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      section.current?.focus({ preventScroll: true });
+      section.current?.scrollIntoView?.({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [review.manifest]);
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
@@ -93,8 +112,10 @@ function BulkLibraryRemovalReview({
   }));
   return (
     <section
+      ref={section}
+      tabIndex={-1}
       aria-label={m.library_bulk_entry_remove_journey()}
-      className="space-y-2 rounded-lg border p-3 text-sm"
+      className="scroll-mt-20 space-y-2 rounded-lg border p-3 text-sm"
       data-bulk-library-removal-phase={review.phase}
     >
       {review.operationId && review.phase === 'complete' && controller.canRecover ? (

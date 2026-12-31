@@ -1,7 +1,10 @@
 import { collectionTargetIdentity } from '@rezics/operations/resource';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { SortMenu } from '@rezics/ui/sort-selector';
-import { ListToolbar } from '@rezics/ui/toolbar';
+import { activeFilterClass, FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
+import { Menu } from '@rezics/ui/menu';
+import { cn } from '@rezics/ui/utils';
+import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { postAuthorName } from './post';
 import {
   useEffect,
@@ -16,12 +19,11 @@ import {
 } from 'react';
 import { audienceLabel } from '../library/record-audience';
 import { recordHref } from '../library/record-links';
-import { Bookmark, Ellipsis, LockKeyhole } from 'lucide-react';
+import { Bookmark, Check, Ellipsis, ListChecks, LockKeyhole, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ChoiceField } from '@rezics/ui/choice-field';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -40,6 +42,85 @@ const controlClass = 'ui-control';
 
 export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post' | 'resource' | 'unavailable' };
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
+
+function FavoriteKindFilter({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: FavoriteFilters['kind'];
+  disabled: boolean;
+  onChange: (kind: FavoriteFilters['kind']) => void;
+}) {
+  const kinds = {
+    all: m.favorites_filter_all(),
+    resource: m.favorites_pages(),
+    discussion: m.favorites_filter_discussions(),
+    post: m.favorites_filter_posts(),
+    unavailable: m.favorites_content_unavailable(),
+  };
+  const kindFilter = useRef<HTMLButtonElement>(null);
+  const restricted = value !== 'all';
+  return (
+    <div className={cn('me-auto flex min-w-0 max-w-full items-center rounded-md', restricted && activeFilterClass)}>
+      <Menu
+        closeOnNavigation
+        title={m.favorites_filter_kind()}
+        content={(close) => (
+          <FilterPanel
+            placement="stack"
+            role="group"
+            aria-label={m.favorites_filter_loaded()}
+            className="grid gap-1.5 divide-y-0"
+          >
+            {(Object.keys(kinds) as FavoriteFilters['kind'][]).map((kind) => (
+              <FilterOption
+                key={kind}
+                selected={value === kind}
+                unrestricted={kind === 'all'}
+                className="justify-start"
+                disabled={disabled}
+                onClick={() => {
+                  onChange(kind);
+                  close();
+                }}
+              >
+                {kinds[kind]}
+              </FilterOption>
+            ))}
+          </FilterPanel>
+        )}
+        trigger={
+          <ToolbarButton
+            ref={kindFilter}
+            label={kinds[value]}
+            aria-label={[m.favorites_filter_kind(), kinds[value]].join(' · ')}
+            icon={restricted ? <Check /> : undefined}
+            disclosure
+            disabled={disabled}
+            className={cn('max-sm:gap-1 max-sm:px-1.5', restricted && 'font-semibold')}
+          />
+        }
+      />
+      {restricted && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled}
+          className="ui-touch-target rounded-md"
+          aria-label={m.notes_filter_clear({ label: kinds[value] })}
+          onClick={() => {
+            onChange('all');
+            kindFilter.current?.focus();
+          }}
+        >
+          <X aria-hidden />
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export function FavoritesList({
   canAdd = false,
@@ -127,8 +208,8 @@ export function FavoritesList({
   // Keep the scoped field mounted through edits and refreshes. A private query belongs only to this visit.
   const disabled = editing || updating || loading || !!recovery;
   const placeholder = m.favorites_filter_note();
-  const scopeLabel = m.favorites_filter_loaded();
-  const label = [m.favorites_heading(), scopeLabel, placeholder].join(' · ');
+  const scopeLabel = m.sort_page();
+  const label = [m.favorites_heading(), m.favorites_filter_loaded(), placeholder].join(' · ');
   const inHeader = useRegisterHeaderSearchPreset(
     useMemo(
       () => ({
@@ -191,7 +272,6 @@ export function FavoritesList({
     setActions(undefined);
   }, [filters, sort, selecting]);
   const textId = useId();
-  const kindId = useId();
   const returning = useRef(returnEntry);
   const settledTurn = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -305,6 +385,7 @@ export function FavoritesList({
       <Button
         type="button"
         className="ui-control max-sm:px-2"
+        variant={copyLinks ? 'outline' : 'default'}
         disabled={loading || editing}
         title={progress ? undefined : m.favorites_batch_move({ count: chosen.length })}
         onClick={() =>
@@ -317,9 +398,7 @@ export function FavoritesList({
       </Button>
     ) : null;
   return (
-    <div
-      className={`mx-auto w-full min-w-0 max-w-3xl space-y-4 wrap-anywhere ${chosen.length ? 'pb-40 has-[textarea]:pb-80' : 'pb-8'}`}
-    >
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <PageHeading ref={heading} tabIndex={-1}>
           {m.favorites_heading()}
@@ -336,11 +415,11 @@ export function FavoritesList({
       <p className="text-sm text-muted-foreground">{m.favorites_links_private()}</p>
       {detached}
       {showControls ? (
-        <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
+        <fieldset disabled={disabled} className="min-w-0 space-y-2 text-sm">
           <legend className={inHeader ? 'sr-only' : 'font-medium'}>{m.favorites_filter_loaded()}</legend>
           <ListToolbar
             label={m.favorites_heading()}
-            className="gap-2"
+            className="gap-1"
             filters={
               <>
                 {!inHeader && (
@@ -360,27 +439,19 @@ export function FavoritesList({
                     />
                   </div>
                 )}
-                <div className="min-w-0 max-w-full max-sm:grow">
-                  <label className="sr-only" htmlFor={kindId}>
-                    {m.favorites_filter_kind()}
-                  </label>
-                  <ChoiceField<FavoriteFilters['kind']>
-                    id={kindId}
-                    value={filters.kind}
-                    onValueChange={(kind) => setFilters({ ...filters, kind })}
-                    items={[
-                      { value: 'all', label: m.favorites_filter_all() },
-                      { value: 'resource', label: m.favorites_pages() },
-                      { value: 'discussion', label: m.favorites_filter_discussions() },
-                      { value: 'post', label: m.favorites_filter_posts() },
-                      { value: 'unavailable', label: m.favorites_content_unavailable() },
-                    ]}
-                  />
-                </div>
+                <FavoriteKindFilter
+                  value={filters.kind}
+                  disabled={disabled}
+                  onChange={(kind) => {
+                    if (disabled || linkVisit?.() === false) return;
+                    setFilters((current) => (current.kind === kind ? current : { ...current, kind }));
+                  }}
+                />
               </>
             }
             sort={
               <SortMenu
+                className="max-sm:gap-1 max-sm:px-1.5"
                 label={m.favorites_sort()}
                 value={sort === 'manual' ? 'manual' : 'date'}
                 options={[
@@ -388,7 +459,7 @@ export function FavoritesList({
                   { value: 'date', label: m.library_sort_created() },
                 ]}
                 onValueChange={(value) => onSort(value === 'manual' ? 'manual' : 'newest')}
-                disabled={editing || updating || loading}
+                disabled={disabled}
                 closeOnNavigation
                 direction={
                   sort === 'manual'
@@ -404,37 +475,34 @@ export function FavoritesList({
               />
             }
             actions={
-              canSelect && (
-                <Button
-                  type="button"
+              canSelect &&
+              !chosen.length && (
+                <ToolbarButton
                   ref={selectionTrigger}
-                  variant={selecting ? 'default' : 'outline'}
-                  disabled={updating || loading}
-                  className="ui-control max-sm:px-2"
-                  title={selecting ? m.action_cancel() : m.library_selection_start()}
-                  aria-pressed={selecting}
+                  disabled={disabled}
+                  label={selecting ? m.action_cancel() : m.favorites_select()}
+                  icon={selecting ? <X /> : <ListChecks />}
+                  compact
                   onClick={() => {
                     setSelecting(!selecting);
                     setSelected([]);
                   }}
-                >
-                  {m.favorites_select()}
-                </Button>
+                />
               )
             }
           />
           <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
-            {filtered && (
+            {!inHeader && needle && (
               <Button
                 type="button"
                 variant="ghost"
                 className={controlClass}
                 onClick={() => {
-                  setFilters(allEntries);
-                  (document.getElementById(textId) ?? heading.current)?.focus();
+                  setFilters({ ...filters, text: '' });
+                  document.getElementById(textId)?.focus();
                 }}
               >
-                {m.favorites_filter_clear()}
+                {m.header_search_clear()}
               </Button>
             )}
             {filtered && !loading && visible.length > 0 && (
@@ -446,10 +514,7 @@ export function FavoritesList({
         </fieldset>
       ) : null}
       {!visible.some((entry) => entry.id === attempt) && error}
-      <div
-        aria-busy={loading || undefined}
-        className={selecting ? '[&_button]:scroll-mb-40 [&_a]:scroll-mb-40' : undefined}
-      >
+      <div aria-busy={loading || undefined}>
         {visible.length ? (
           <ul className="divide-y divide-border border-y border-border">
             {visible.map((entry, index) => (
@@ -554,6 +619,27 @@ export function FavoritesList({
           </p>
         )}
       </div>
+      {(onPrevious || onNext || (fromCursor && onFirst)) && (
+        <div ref={pager} className="flex flex-wrap items-center justify-between gap-2">
+          {fromCursor && onFirst && (
+            <Button className="ui-control" variant="link" disabled={disabled} onClick={onFirst}>
+              {m.footprint_first()}
+            </Button>
+          )}
+          <div className="ms-auto flex flex-wrap gap-2">
+            {onPrevious && (
+              <Button className="ui-control" variant="outline" disabled={disabled} onClick={onPrevious}>
+                {m.favorites_previous()}
+              </Button>
+            )}
+            {onNext && (
+              <Button className="ui-control" variant="outline" disabled={disabled} onClick={onNext}>
+                {m.favorites_next()}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       {progress ? (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-2 text-sm">
           <p role={progress.phase === 'moving' ? 'status' : 'alert'}>
@@ -570,6 +656,7 @@ export function FavoritesList({
         </div>
       ) : chosen.length > 0 ? (
         <SelectionBar
+          floating
           ariaLabel={m.favorites_heading()}
           count={chosen.length}
           label={(count) => m.library_collection_selection_count({ count })}
@@ -580,31 +667,10 @@ export function FavoritesList({
           onCancel={() => {
             setSelected([]);
             setSelecting(false);
-            selectionTrigger.current?.focus();
+            window.requestAnimationFrame(() => selectionTrigger.current?.focus());
           }}
         />
       ) : null}
-      {(onPrevious || onNext || (fromCursor && onFirst)) && (
-        <div ref={pager} className="flex flex-wrap items-center justify-between gap-2">
-          {fromCursor && onFirst && (
-            <Button variant="link" disabled={disabled} onClick={onFirst}>
-              {m.footprint_first()}
-            </Button>
-          )}
-          <div className="ms-auto flex flex-wrap gap-2">
-            {onPrevious && (
-              <Button variant="outline" disabled={disabled} onClick={onPrevious}>
-                {m.favorites_previous()}
-              </Button>
-            )}
-            {onNext && (
-              <Button variant="outline" disabled={disabled} onClick={onNext}>
-                {m.favorites_next()}
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

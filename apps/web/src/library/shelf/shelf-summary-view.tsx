@@ -1,5 +1,6 @@
 import { Menu } from '@rezics/ui/menu';
-import { ChevronDownIcon, CheckIcon } from 'lucide-react';
+import { FilterLink, FilterPanel } from '@rezics/ui/filter-panel';
+import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { DocumentMenu } from '../../features/document-menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -93,33 +94,39 @@ export function ShelfStateFilter({
   const { cursor: _cursor, page: _page, state: _state, ...selection } = view;
   const options = (
     <nav data-shelf-state-options aria-label={m.library_shelf_address_state()} className="min-w-0 p-1">
-      {view.state && !selected ? (
-        <p aria-current="page" className="px-3 py-2 text-sm font-semibold wrap-anywhere">
-          {current}
-        </p>
-      ) : null}
-      {[undefined, ...states].map((state) => {
-        const counts = summary?.page.state === 'loaded' ? summary.page.summary.tabs[state ?? 'all'] : null;
-        const active = state === view.state;
-        return (
-          <a
-            key={state ?? 'all'}
-            href={shelfHref(locale, { ...selection, ...(state ? { state } : {}) })}
-            aria-current={active ? 'page' : undefined}
-            className="ui-control-sm flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline-2 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
-          >
-            <span className="min-w-0 flex-1 wrap-anywhere">{state ? labels[state] : m.library_state_all()}</span>
-            {counts ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {counts.shown === counts.total
-                  ? number.format(counts.total)
-                  : m.library_summary_count({ shown: number.format(counts.shown), total: number.format(counts.total) })}
-              </span>
-            ) : null}
-            {active ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
-          </a>
-        );
-      })}
+      <FilterPanel placement="stack" className="grid gap-1.5 divide-y-0">
+        {view.state && !selected ? (
+          <p aria-current="page" className="px-3 py-2 text-sm font-semibold wrap-anywhere">
+            {current}
+          </p>
+        ) : null}
+        {[undefined, ...states].map((state) => {
+          const counts = summary?.page.state === 'loaded' ? summary.page.summary.tabs[state ?? 'all'] : null;
+          const active = state === view.state;
+          return (
+            <FilterLink
+              key={state ?? 'all'}
+              selected={active}
+              unrestricted={!state}
+              href={shelfHref(locale, { ...selection, ...(state ? { state } : {}) })}
+              aria-current={active ? 'page' : undefined}
+              className="justify-start px-3 [&>span]:flex [&>span]:flex-1 [&>span]:items-center [&>span]:gap-3"
+            >
+              <span className="min-w-0 flex-1 wrap-anywhere">{state ? labels[state] : m.library_state_all()}</span>
+              {counts ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {counts.shown === counts.total
+                    ? number.format(counts.total)
+                    : m.library_summary_count({
+                        shown: number.format(counts.shown),
+                        total: number.format(counts.total),
+                      })}
+                </span>
+              ) : null}
+            </FilterLink>
+          );
+        })}
+      </FilterPanel>
     </nav>
   );
   const label = (
@@ -145,8 +152,9 @@ export function ShelfStateFilter({
           data-shelf-state-filter
           variant="ghost"
           size="sm"
-          className="ui-control-sm min-w-0 max-w-full gap-1 px-1.5 whitespace-normal max-[23rem]:gap-px max-[23rem]:px-1 max-[23rem]:text-[13px]"
+          className="ui-control-sm min-w-0 max-w-full gap-1 rounded-md px-1.5 whitespace-normal max-sm:gap-0.5 max-sm:px-1 max-[23rem]:text-[13px]"
         >
+          {view.state && <CheckIcon aria-hidden />}
           {label}
           <ChevronDownIcon aria-hidden="true" />
         </Button>

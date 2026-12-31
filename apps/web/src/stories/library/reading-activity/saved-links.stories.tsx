@@ -78,6 +78,9 @@ export const SavedItems: StoryObj = {
       nativeFavorites
     />
   ),
+  async play({ canvasElement }) {
+    await waitFor(() => expect(canvasElement.querySelector('[data-favorite-id]')).toBeVisible(), { timeout: 15_000 });
+  },
 };
 
 export const UnavailableSaves: StoryObj = {
@@ -264,22 +267,42 @@ export const EditOneReply: StoryObj = {
   },
 };
 
+async function chooseKind(canvasElement: HTMLElement, current: string, next: string) {
+  const name = [m.favorites_filter_kind(), current].join(' · ');
+  await userEvent.click(await within(canvasElement).findByRole('button', { name }));
+  const choice = await within(canvasElement.ownerDocument.body).findByRole('button', { name: next });
+  await userEvent.click(choice);
+  await waitFor(() => expect(choice).not.toBeVisible());
+}
+
+async function selectReply(canvasElement: HTMLElement) {
+  const page = within(canvasElement);
+  await chooseKind(canvasElement, m.favorites_filter_all(), m.favorites_filter_posts());
+  const reply = page.getByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_reply()) });
+  await expect(page.queryByRole('checkbox')).toBeNull();
+  await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));
+  await expect(page.getAllByRole('checkbox')).toHaveLength(2);
+  await userEvent.click(reply);
+  await expect(within(reply.closest('li')!).getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeVisible();
+}
+
+export const SelectedReply: StoryObj = {
+  ...SavedItems,
+  name: 'Copy a saved reply or move it to the top',
+  async play({ canvasElement }) {
+    await selectReply(canvasElement);
+  },
+};
+
 export const SelectSavedPosts: StoryObj = {
   ...SavedItems,
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const page = within(canvasElement);
-    const kind = await page.findByRole('combobox', { name: m.favorites_filter_kind() });
-    await chooseSelectValue(kind, 'post');
-    const reply = page.getByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_reply()) });
-    await expect(page.queryByRole('checkbox')).toBeNull();
-    await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));
-    await expect(page.getAllByRole('checkbox')).toHaveLength(2);
-    await userEvent.click(reply);
-    await expect(within(reply.closest('li')!).getByRole('checkbox')).toBeChecked();
-    await expect(page.getByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeVisible();
+    await selectReply(canvasElement);
     // A different filter must never carry a hidden post into the next copy or move.
-    await chooseSelectValue(kind, 'resource');
+    await chooseKind(canvasElement, m.favorites_filter_posts(), m.favorites_pages());
     await expect(page.queryByRole('checkbox')).toBeNull();
     await expect(page.queryByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeNull();
     await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));

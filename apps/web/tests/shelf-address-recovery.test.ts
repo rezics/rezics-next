@@ -54,7 +54,10 @@ test('invalid selectors need an explicit field correction while valid address ch
   expect(correction).toContain('Label');
   expect(correction).toContain('Clear this field');
   expect(correction).toContain('href="/en/library?type=schema%3ABook');
-  const corrected = new URL(shelfAddressCorrectionHref('en', search, 'label'), 'https://site.test');
+  const corrected = new URL(
+    shelfAddressCorrectionHref('en', { ...search, cursor: 'old' }, 'label'),
+    'https://site.test',
+  );
   expect(Object.fromEntries(corrected.searchParams)).toEqual({
     type: 'schema:Book',
     state: 'planned',
@@ -63,6 +66,11 @@ test('invalid selectors need an explicit field correction while valid address ch
     layout: 'list',
     size: 'l',
   });
+  const correctedType = new URL(
+    shelfAddressCorrectionHref('en', { type: 'schema:Book\n', state: 'planned', page: 3 }, 'type'),
+    'https://site.test',
+  );
+  expect(Object.fromEntries(correctedType.searchParams)).toEqual({ state: 'planned' });
 });
 
 test('opaque cursors are bounded and stale recovery removes only the page cursor', async () => {

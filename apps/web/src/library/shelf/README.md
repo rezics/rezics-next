@@ -61,8 +61,10 @@ with their existing owners. Escape restores the opener. Destination links keep o
 State and Type filter the same tracked entries. The state selector shows All and the five native summary buckets.
 A different profile state keeps its supplied label and never receives an invented count. Only a successful summary
 supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
-and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
-choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
+and retries remain visible outside the selector. Keep one title field in the mounted header or in the
+fallback GET form. Changing or correcting a filter starts on page one with the other explicit
+choices intact. A check marks each active State or Type. Its adjacent clear action removes just that
+criterion. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
 Keep the heading, count and pager together. Follow with State, Type, the current order, **View**
 and **Select entries**. On phones keep the order visible and let the controls wrap after the heading.
 The sort menu has separate checked choices for field and direction. Each change navigates immediately
@@ -74,7 +76,9 @@ the columns. **Reset view** clears the current display overrides. Before hydrati
 remain ordinary links. Keep the current filters and their clear actions visible.
 An unsupported filter explains its save limit on request. **Select entries** reveals individual checks and
 the page selection action. Entering this mode alone selects nothing. Retained cross-page targets keep
-their checks and review actions available. Clearing the selection also ends selection mode.
+their checks and review actions available. Keep the count, primary action and exit together above
+the bottom navigation. In a narrow shelf, secondary actions move to **More selection actions**.
+Clearing the selection ends selection mode and returns focus to **Select entries** when available.
 
 The phone grid shows four, three or two covers across for small, medium or large. Fit wider grids to
 the available shelf width, including when a sidebar changes it. The shell and the shelf share the 80 rem

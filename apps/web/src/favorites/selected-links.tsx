@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -19,6 +20,7 @@ export function SelectedFavoriteLinks({
   current: () => boolean;
 }) {
   const [result, setResult] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
+  const trigger = useRef<HTMLButtonElement>(null);
   const active = useRef(false);
   useLayoutEffect(() => {
     active.current = true;
@@ -53,28 +55,39 @@ export function SelectedFavoriteLinks({
   return (
     <>
       <Button
+        ref={trigger}
         type="button"
-        variant="outline"
         className="ui-control max-sm:px-2"
         title={label}
         disabled={result === 'pending'}
         onClick={() => void copy()}
       >
-        {count === total ? m.favorites_copy_links({ count }) : label}
+        <span aria-live="polite">
+          {result === 'copied'
+            ? m.favorites_links_copied({ count })
+            : count === total
+              ? m.favorites_copy_links({ count })
+              : label}
+        </span>
       </Button>
-      {result === 'copied' && <p role="status">{m.favorites_links_copied({ count })}</p>}
-      {result === 'manual' && (
-        <div className="w-full space-y-1">
-          <p role="alert">{m.favorites_links_manual()}</p>
+      <ResponsiveDialog
+        open={result === 'manual'}
+        onOpenChange={(open) => !open && setResult('idle')}
+        title={label}
+        description={m.favorites_links_manual()}
+        closeLabel={m.library_destination_close()}
+        finalFocus={() => trigger.current ?? false}
+      >
+        {result === 'manual' && current() && (
           <Textarea
-            className="max-h-32 overflow-auto"
+            className="min-h-24 max-h-[45dvh] overflow-auto"
             readOnly
             aria-label={label}
             value={links()}
             onFocus={(event) => event.currentTarget.select()}
           />
-        </div>
-      )}
+        )}
+      </ResponsiveDialog>
     </>
   );
 }
