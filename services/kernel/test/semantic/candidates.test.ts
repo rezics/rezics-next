@@ -401,6 +401,10 @@ test('revisions and candidates page in order and every command is one revision o
     revisions: [{ revision: 1, kind: 'create', release: bundledDigest, source: null }],
     next: null,
   });
+  const seek = `/v1/subjects/${book.id}/revisions?beforeRevision=2&limit=1`;
+  expect((await call('GET', seek)).body).toEqual(rest.body);
+  const ambiguous = await call('GET', seek + '&cursor=' + encodeURIComponent(first.body.next));
+  expect(ambiguous.response.status).toBe(400);
   const page = await listed(book.id, 'schema:author', '&limit=2');
   expect(page.next).toEqual(expect.any(String));
   const tail = await listed(book.id, 'schema:author', `&limit=2&cursor=${encodeURIComponent(page.next)}`);

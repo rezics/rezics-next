@@ -2944,7 +2944,17 @@ function subjectRoutes(
       '/v1/subjects/:id/revisions',
       {
         params: t.Object({ id: t.String() }),
-        query: t.Object(pageQuery),
+        query: t.Object({
+          ...pageQuery,
+          beforeRevision: t.Optional(
+            t.Numeric({
+              minimum: 1,
+              maximum: 2147483647,
+              multipleOf: 1,
+              description: 'Start strictly below this revision under current access. Omit cursor when setting it.',
+            }),
+          ),
+        }),
         response: {
           200: withHeaders(
             t.Object({
@@ -2982,6 +2992,7 @@ function subjectRoutes(
               subject: params.id,
               limit: query.limit ?? 20,
               ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+              ...(query.beforeRevision === undefined ? {} : { beforeRevision: query.beforeRevision }),
               authorize: check,
             }),
           );

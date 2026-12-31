@@ -1606,6 +1606,14 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           {
             cursor: t.Optional(t.String({ maxLength: 4096 })),
             limit: t.Optional(t.Integer({ minimum: 1, maximum: 50, default: 20 })),
+            beforeRevision: t.Optional(
+              t.Integer({
+                minimum: 1,
+                maximum: 2_147_483_646,
+                description: 'Start strictly below this revision. Supply the live incarnationId and omit cursor.',
+              }),
+            ),
+            incarnationId: t.Optional(incarnationId),
           },
           closed,
         ),

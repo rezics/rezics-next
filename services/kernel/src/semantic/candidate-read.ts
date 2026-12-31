@@ -21,12 +21,23 @@ import readRevisions from './candidates-read-revisions.sql';
 import { readLabels } from './subject.ts';
 import { contextSnapshot } from './context.ts';
 import { page } from './candidate-pagination.ts';
+import { PageCursorError } from './page.ts';
 import type { CandidatePageOptions, PageOptions } from './candidate-contract.ts';
 import { SubjectNotFoundError } from './contract/subject-errors.ts';
 
 const listed = <T>(result: T[] | T | null): T[] => (result == null ? [] : Array.isArray(result) ? result : [result]);
 
-export function listRevisions(pool: Pool, ring: KeyRing, options: PageOptions & { routeKey: Uint8Array }) {
+export function listRevisions(
+  pool: Pool,
+  ring: KeyRing,
+  options: PageOptions & { routeKey: Uint8Array; beforeRevision?: number },
+) {
+  const { beforeRevision } = options;
+  if (
+    beforeRevision !== undefined &&
+    (options.cursor !== undefined || !Number.isInteger(beforeRevision) || beforeRevision < 1 || beforeRevision > 2147483647)
+  )
+    throw new PageCursorError('invalid');
   return page(
     pool,
     ring,
@@ -38,7 +49,7 @@ export function listRevisions(pool: Pool, ring: KeyRing, options: PageOptions & 
       const result = listed(
         await readRevisions.run(client, {
           ...subject,
-          before: Number(after?.[0] ?? 2147483647),
+          before: Number(after?.[0] ?? beforeRevision ?? 2147483647),
           page_limit: options.limit + 1,
         }),
       );

@@ -9,8 +9,9 @@ existing owners.
 
 The private Kernel command methods are:
 
-- `listEntryStateHistory(actor, subjectId, { cursor, limit })` — returns the current live incarnation, revision,
-  bounded newest-first changes, coverage and a signed continuation.
+- `listEntryStateHistory(actor, subjectId, options)` returns the current live incarnation, revision,
+  bounded newest-first changes, coverage and a signed continuation. Use an optional `limit` for
+  the first page. To continue, add either `cursor` or the pair `beforeRevision` and `incarnationId`.
 - `reviewEntryStateChange(actor, subjectId, changeRevision)` — returns the selected recorded transition and the
   current live state, then says whether its before-state is currently admitted.
 - `restoreEntryState(actor, subjectId, changeRevision, { incarnationId, currentRevision }, requestKey)` — applies
@@ -42,6 +43,15 @@ the owner, subject, incarnation, page size, current entry revision and partition
 the cursor stale. At most 64 changes are retained per
 account and subject across incarnations. An insert beyond that cap prunes the oldest row and marks any affected
 retained incarnation incomplete in the same transaction.
+
+For a long pause, save the last processed change revision and live incarnation. Resume with
+`beforeRevision` set to that number and `incarnationId` set to the same ID. Omit `cursor`.
+The reader checks current owner access and seeks strictly below the revision using the same
+bounded index range. Mixing both forms or omitting half the pair returns `400 invalid_request`.
+A different live incarnation or a current revision below the boundary returns `409 conflict`.
+New edits to the same entry can advance `currentRevision` without moving the boundary.
+Keep the original upper revision separately for the next visit. The same pruning policy
+applies during a pause. An empty range has unknown coverage when no retained row supplies it.
 
 Coverage is `complete` only when the retained rows prove state-change coverage from the entry's captured creation;
 it is `partial` when the first captured transition followed an older entry or retained rows were pruned; it is

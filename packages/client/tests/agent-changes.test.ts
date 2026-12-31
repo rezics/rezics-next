@@ -147,42 +147,117 @@ test('Library retains known transitions across a gap and checks incarnation even
   expect(await checkChanges(agent(), input)).toMatchObject({ state: 'review', reason: 'entry_identity', items: [] });
 });
 
-test('expired per-Subject cursors restart at the completed boundary without disclosing source inputs', async () => {
+const descending = (top: number, length: number) => Array.from({ length }, (_, index) => top - index);
+const subjectRows = (top: number, count: number, next = 'opaque') => ({
+  revisions: descending(top, count).map((revision) => ({ revision, kind: 'record', source: { text: 'private input' } })),
+  next,
+});
+const libraryRows = (numbers: number[]) =>
+  numbers.map((revision) => ({ revision, beforeState: 'planned', afterState: 'reading' }));
+
+test('a new Subject reader resumes two accepted ranges after a denial and leaves later edits for the next check', async () => {
   const scope = { kind: 'subject' as const, subjectId: uuid() };
-  const row = (revision: number) => ({ revision, kind: 'record', source: { text: 'untrusted source' } });
-  const stale = Response.json(
-    {
-      type: 'https://rezics.com/problems/stale_cursor',
-      title: 'Stale Cursor',
-      code: 'stale_cursor',
-      status: 409,
-      effect_status: 'not_applicable',
-      retryable: false,
-      request_id: uuid(),
-    },
-    { status: 409, headers: { 'content-type': 'application/problem+json' } },
+  const floor = 1_000_000;
+  const { agent, query, sent } = transport(
+    subjectRows(floor, 1),
+    subjectRows(floor + 43, 20, 'expired'),
+    Response.json({}, { status: 403 }),
+    subjectRows(floor + 23, 20, 'another-cursor'),
+    subjectRows(floor + 3, 3),
+    subjectRows(floor + 44, 20),
   );
-  const { agent, query } = transport(
-    { revisions: [row(40)], next: 'old' },
-    { revisions: [row(42)], next: 'expired' },
-    stale,
-    { revisions: [row(43)], next: 'current' },
-    { revisions: [], next: 'more' },
-    { revisions: [row(42), row(41), row(40)], next: 'unrelated' },
+  const { checkpoint } = await checkChanges(agent(), { scope });
+  const first = await checkChanges(agent(), { scope, checkpoint });
+  expect(first.end).toBe(false);
+  const resume = { scope, checkpoint: first.checkpoint };
+  await expect(checkChanges(agent(), resume)).rejects.toThrow('403');
+  const middle = await checkChanges(agent(), resume);
+  expect(middle.end).toBe(false);
+  expect(query(2)).toEqual({ beforeRevision: String(floor + 24), limit: '20' });
+  expect(query(3)).toEqual(query(2));
+  const last = await checkChanges(agent(), { scope, checkpoint: middle.checkpoint });
+  expect(query(4)).toEqual({ beforeRevision: String(floor + 4), limit: '3' });
+  expect(last).toMatchObject({ end: true, coverage: 'history' });
+  expect([...first.items, ...middle.items, ...last.items]).toEqual(
+    descending(floor + 43, 43).map((revision) => ({ kind: 'subject', operation: 'record', revision })),
+  );
+  const later = await checkChanges(agent(), { scope, checkpoint: last.checkpoint });
+  expect(later.items).toEqual([{ kind: 'subject', operation: 'record', revision: floor + 44 }]);
+  expect(sent).toHaveLength(6);
+});
+
+test('a repeated Subject boundary fails closed and a missing revision requires review', async () => {
+  const scope = { kind: 'subject' as const, subjectId: uuid() };
+  const { agent } = transport(
+    subjectRows(10, 1),
+    subjectRows(31, 20),
+    subjectRows(31, 20, 'another-signature'),
+    subjectRows(12, 1),
+    subjectRows(10, 1),
   );
   const baseline = await checkChanges(agent(), { scope });
-  const input = { scope, checkpoint: baseline.checkpoint };
-  const first = await checkChanges(agent(), input);
-  await expect(checkChanges(agent(), { scope, checkpoint: first.checkpoint })).rejects.toThrow('last completed');
-  expect(query(2).cursor).toBe('expired');
-  const restart = await checkChanges(agent(), input);
-  expect(query(3).cursor).toBeUndefined();
-  const sparse = await checkChanges(agent(), { scope, checkpoint: restart.checkpoint });
-  expect(sparse).toMatchObject({ end: false, items: [] });
-  const last = await checkChanges(agent(), { scope, checkpoint: sparse.checkpoint });
-  expect(query(5).cursor).toBe('more');
-  expect(last.end).toBe(true);
-  expect(last.items).toEqual([42, 41].map((revision) => ({ kind: 'subject', operation: 'record', revision })));
+  const from = { scope, checkpoint: baseline.checkpoint };
+  const first = await checkChanges(agent(), from);
+  expect((await checkChanges(agent(), from)).checkpoint).toBe(first.checkpoint);
+  const input = { scope, checkpoint: first.checkpoint };
+  await expect(checkChanges(agent(), input)).rejects.toThrow('verified');
+  expect(await checkChanges(agent(), input)).toMatchObject({
+    state: 'review',
+    reason: 'history_gap',
+    coverage: 'head',
+    end: true,
+    items: [],
+  });
+});
+
+test('Library resumes inside one incarnation while newer edits arrive and never adopts them as already seen', async () => {
+  const scope = { kind: 'library' as const, subjectId: uuid() };
+  const incarnationId = uuid();
+  const entry = { incarnationId, coverage: 'partial', next: 'expires' };
+  const { agent, query } = transport(
+    { ...entry, currentRevision: 100, changes: libraryRows([100]) },
+    { ...entry, currentRevision: 141, changes: libraryRows(descending(141, 20)) },
+    { ...entry, currentRevision: 142, changes: libraryRows(descending(121, 20)) },
+    { ...entry, currentRevision: 143, changes: libraryRows([101]) },
+    { ...entry, currentRevision: 143, changes: libraryRows([143, 142, 141]) },
+  );
+  const start = await checkChanges(agent(), { scope });
+  const first = await checkChanges(agent(), { scope, checkpoint: start.checkpoint });
+  expect(first.end).toBe(false);
+  const middle = await checkChanges(agent(), { scope, checkpoint: first.checkpoint });
+  expect(query(2)).toEqual({ beforeRevision: '122', incarnationId, limit: '20' });
+  expect(middle.end).toBe(false);
+  const last = await checkChanges(agent(), { scope, checkpoint: middle.checkpoint });
+  expect(query(3)).toEqual({ beforeRevision: '102', incarnationId, limit: '1' });
+  expect(last).toMatchObject({ state: 'changed', coverage: 'history', end: true, items: [{ revision: 101 }] });
+  const newer = await checkChanges(agent(), { scope, checkpoint: last.checkpoint });
+  expect(newer).toMatchObject({ state: 'changed', end: true, items: [{ revision: 143 }, { revision: 142 }] });
+  expect(newer.items).toHaveLength(2);
+});
+
+test('Library remembers earlier holes across a pause and never claims completion after pruning or replacement', async () => {
+  const scope = { kind: 'library' as const, subjectId: uuid() };
+  const entry = { incarnationId: uuid(), coverage: 'partial', next: null };
+  const { agent, query } = transport(
+    { ...entry, currentRevision: 10, changes: libraryRows([10]) },
+    { ...entry, currentRevision: 33, changes: libraryRows([33, ...descending(31, 19)]), next: 'expires' },
+    { ...entry, currentRevision: 34, changes: libraryRows([12, 11]) },
+    { ...entry, currentRevision: 120, changes: [] },
+    { ...entry, currentRevision: 32, changes: libraryRows([12, 11]) },
+    { ...entry, currentRevision: 33, incarnationId: uuid(), changes: libraryRows([12, 11]) },
+  );
+  const start = await checkChanges(agent(), { scope });
+  const first = await checkChanges(agent(), { scope, checkpoint: start.checkpoint });
+  const input = { scope, checkpoint: first.checkpoint };
+  const incomplete = { end: true, state: 'review', reason: 'unrecorded_revision', coverage: 'head' };
+  expect(await checkChanges(agent(), input)).toMatchObject({
+    ...incomplete,
+    items: [{ revision: 12 }, { revision: 11 }],
+  });
+  expect(query(2)).toEqual({ beforeRevision: '13', incarnationId: entry.incarnationId, limit: '2' });
+  expect(await checkChanges(agent(), input)).toMatchObject({ ...incomplete, items: [] });
+  await expect(checkChanges(agent(), input)).rejects.toThrow('verified');
+  expect(await checkChanges(agent(), input)).toMatchObject({ state: 'review', reason: 'entry_identity', items: [] });
 });
 
 test('Studio uses the authorized current head even when the first revision row is withheld', async () => {

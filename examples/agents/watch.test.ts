@@ -337,30 +337,31 @@ test('sparse Following pages survive restart and a busy inbox can advance only t
     expect((await host().openPage('posts')).view).toMatchObject({ items: [], gapAt: expect.any(Number) });
   }));
 
-test('a lost native cursor restarts at the last completed revision without skipping intervening edits', () =>
+test('a reopened Subject watch resumes after a fully acknowledged page and keeps partial decisions on the next', () =>
   review(async (f) => {
     const source = { scope: { kind: 'subject', subjectId: uuid() } } as const;
     let head = 40;
-    let reads = 0;
+    let denied = false;
+    const queries: Record<string, string>[] = [];
     const connection = {
       ...options,
       fetch: (async (input, init) => {
         const query = new URL(new Request(input, init).url).searchParams;
-        reads++;
-        const row = (revision: number) => ({ revision, kind: 'record' });
-        if (query.has('cursor')) {
-          if (head === 42) return staleCursor();
-          return Response.json({ revisions: [row(42), row(41)], next: null });
-        }
-        // Each read can return a fresh cursor for identical evidence.
-        return Response.json({ revisions: [row(head)], next: 'opaque-' + reads });
+        queries.push(Object.fromEntries(query));
+        if (query.has('cursor')) return staleCursor();
+        if (denied) return Response.json({}, { status: 403 });
+        const top = query.has('beforeRevision') ? Number(query.get('beforeRevision')) - 1 : head;
+        const length = Math.min(top, Number(query.get('limit')));
+        const revisions = Array.from({ length }, (_, index) => ({ revision: top - index, kind: 'record' }));
+        return Response.json({ revisions, next: length < top ? 'opaque-' + queries.length : null });
       }) as typeof fetch,
     };
     const host = () => f.host(connection, 'edits');
     await f.add(connection, 'edits', source);
-    head = 42;
+    head = 83;
     const start = firstPage(await host().digest());
     expect(start.end).toBe(false);
+    expect(start.items).toHaveLength(20);
     await expect(
       host().acknowledge('edits', { ...start.receipt, checkedAt: Date.now() - 600_001 }, 'acknowledge'),
     ).rejects.toThrow();
@@ -368,9 +369,10 @@ test('a lost native cursor restarts at the last completed revision without skipp
     await expect(
       f.host({ ...connection, token: async () => token(uuid()) }, 'edits').openPage('edits'),
     ).rejects.toThrow();
-    expect(reads).toBe(2);
+    expect(queries).toHaveLength(2);
     await host().acknowledge('edits', start.receipt, 'acknowledge');
     f.reopen();
+
     const interrupted = inspectWatch(f.file('edits'));
     expect(interrupted).toMatchObject({ continuing: true });
     const expires = Math.ceil(Date.now() / 1000) + 60;
@@ -382,19 +384,39 @@ test('a lost native cursor restarts at the last completed revision without skipp
     } finally {
       setSystemTime();
     }
-    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    head = 85;
+    denied = true;
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'check_access' }]);
     expect(inspectWatch(f.file('edits'))).toEqual(interrupted);
-    head = 43;
-    host().restart('edits', interrupted);
-    const replay = firstPage(await host().digest());
-    expect(replay.items).toMatchObject([{ evidence: { revision: 43 } }]);
-    await host().acknowledge('edits', replay.receipt, 'acknowledge');
+    denied = false;
+    const middle = firstPage(await host().digest());
+    expect(middle.items).toHaveLength(20);
+    expect(middle.items[0]).toMatchObject({ evidence: { revision: 63 } });
+    expect(middle.items.at(-1)).toMatchObject({ evidence: { revision: 44 } });
+    await host().acknowledge('edits', middle.receipt, [1, 20]);
     f.reopen();
+
+    head = 86;
+    const remaining = firstPage(await host().digest());
+    expect(remaining.acknowledged).toEqual([1, 20]);
+    expect(remaining.items).toHaveLength(18);
+    expect(remaining.items[0]).toMatchObject({ position: 2, evidence: { revision: 62 } });
+    await host().acknowledge('edits', remaining.receipt, 'acknowledge');
+    expect(queries.slice(3)).toEqual(Array(5).fill({ beforeRevision: '64', limit: '20' }));
+    f.reopen();
+
     const last = firstPage(await host().digest());
+    expect(queries.at(-1)).toEqual({ beforeRevision: '44', limit: '3' });
     expect(last).toMatchObject({
       end: true,
-      items: [{ evidence: { revision: 42 } }, { evidence: { revision: 41 } }],
+      items: [43, 42, 41].map((revision) => ({ evidence: { revision } })),
     });
     await host().acknowledge('edits', last.receipt, 'acknowledge');
-    expect(firstPage(await host().digest())).toMatchObject({ state: 'unchanged' });
+    f.reopen();
+    const later = firstPage(await host().digest());
+    expect(later).toMatchObject({
+      end: true,
+      items: [86, 85, 84].map((revision) => ({ evidence: { revision } })),
+    });
+    expect(later.items).toHaveLength(3);
   }));

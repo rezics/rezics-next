@@ -40,6 +40,13 @@ rows and statements stay constant and indexed blocks grow logarithmically with u
 
 ### Revision-history pages
 
+`GET /v1/subjects/{id}/revisions` also accepts `beforeRevision` for a fresh authorized read
+strictly below a processed revision. Supply an integer from 1 to 2147483647 and omit `cursor`.
+Combining both positions returns `400 invalid_request`. The numeric position uses the same
+descending revision index, one lookahead and current disclosure checks as a cursor page.
+The signed `next` still has its ordinary lifetime. Durable readers keep the original high
+revision and the last processed number so later writes stay in the next visit.
+
 - Touches: One requested fixed-size page, its keyed Subject revision range and current `subject:read` authorization.
 - Bound: The native page size and signed cursor remain fixed; indexed work grows logarithmically with the selected Subject history and does not scan other Subjects.
 - Growth check: `test/semantic/revision-history-growth.test.ts` reads first and deep pages at scales `[1, 8, 64]`, asserting constant rows/statements and logarithmic blocks.
