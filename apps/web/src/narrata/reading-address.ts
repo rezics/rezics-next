@@ -27,10 +27,22 @@ function originOf({ catalogueId, release, readerOrigin }: Context): HostedBookSe
   return parseHostedBookSearch(readerOrigin);
 }
 
+/** Native continuations bind the exact language query and viewer. Keep the
+ * release and placement as a seek when either can change during play. */
+export function renewPlayWindow<T extends HostedBookSearch>(origin: T) {
+  if (!origin.cursor && !origin.returnCursor) return origin;
+  return {
+    ...origin,
+    cursor: undefined,
+    returnCursor: undefined,
+    ...(pinnedBookSelection(origin) && { seek: 'chapter' as const }),
+  };
+}
+
 export function trialReturnHref(scope: Context, language: string | null) {
   const origin = originOf(scope);
   return narrataPlayHref(scope.catalogueId, scope.release, scope.locale, {
-    ...origin,
+    ...renewPlayWindow(origin),
     ...(language && !origin.language && { language }),
   });
 }
@@ -53,12 +65,15 @@ export function freeReadingHref(scope: Context, href: string) {
   const target = parseHostedBookSearch(parseSearch(href.slice(href.indexOf('?'))));
   if (target.release !== scope.release || target.view !== 'chapter') return href;
   const samePlacement = origin.occurrence && origin.occurrence === target.occurrence;
+  const window =
+    origin.language === target.language && origin.preferred === target.preferred ? origin : renewPlayWindow(origin);
   return hostedBookHref(scope.catalogueId, scope.locale, {
     ...target,
     ...discoveryReturn(origin),
     ...(samePlacement && {
-      returnParent: origin.view === 'contents' ? origin.parent : origin.returnParent,
-      returnCursor: origin.view === 'contents' ? origin.cursor : origin.returnCursor,
+      returnParent: window.view === 'contents' ? window.parent : window.returnParent,
+      returnCursor: window.view === 'contents' ? window.cursor : window.returnCursor,
+      seek: window.seek,
     }),
   });
 }
