@@ -156,7 +156,7 @@ always apply the age cutoff. The default hourly retention schedule uses the exis
 shared schedule provisioner and bounded indexed deletion of 128 inventory and 128 inbox
 rows per transaction. One step makes at most sixteen such transactions. The first
 step elects the oldest due home from the two expiry indexes. If the oldest home is
-fenced or moved, or the first step uses its budget, the sweep visits deterministic
+fenced, moved or missing, or the first step uses its budget, the sweep visits deterministic
 windows of sixteen partitions. Each writable home with due keys gets one transaction
 per round. Repeat only windows that filled a deletion page, after all other windows
 in the round. A later hourly sweep revisits skipped homes. The [maintenance sample](../../scripts/placement/README.md#feed-maintenance)

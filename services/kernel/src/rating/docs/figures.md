@@ -45,7 +45,7 @@ The target transaction reads the voter’s existing population row by primary ke
 An edit or clear can arrive before the controller transfer page. Read the winners for the retained and
 incoming keys in key order, apply the vote once, then update both winners and their population totals
 in the same order. A removal only affects the retained key. A retry or an older transfer with no row
-change contributes no delta. The [transfer interleavings](../../test/rating/population-total-home.test.ts)
+change contributes no delta. The [transfer interleavings](../../../test/rating/population-total-home.test.ts)
 compare the result with the winning rows and the published display threshold.
 
 A target command page contains at most 100 changes. Each change updates one aggregate-component histogram, or two

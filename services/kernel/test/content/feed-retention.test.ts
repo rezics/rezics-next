@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createFeedActivityStore, FEED_RETENTION_MS, type ActivityRef } from '../../src/content/feed-activity.ts';
 import { nativeQueryValues } from '../../src/database/native-source-query.ts';
 import lag from '../../src/content/feed-maintenance-lag.sql';
+import due from '../../src/content/feed-retention-due.sql';
 import { expireFeedPage, sweepFeedRetention } from '../../src/content/feed-work.ts';
 import { newId } from '../../src/route/route.ts';
 import { openGrowthDatabase } from '../support/growth-capture.ts';
@@ -10,10 +11,8 @@ test('feed retention drains writable homes across a blocked head, replay and rec
   const db = await openGrowthDatabase();
   const first = 673,
     second = 3661;
-  const sample = async () => {
-    const args = nativeQueryValues(lag, { retention_ms: BigInt(FEED_RETENTION_MS) });
-    return (await db.admin.query(lag.sql, args)).rows[0]!;
-  };
+  const retention = { retention_ms: BigInt(FEED_RETENTION_MS) };
+  const sample = async () => (await db.admin.query(lag.sql, nativeQueryValues(lag, retention))).rows[0]!;
   const outbox = async () =>
     (
       await db.admin.query<{ partition_no: number }>(
@@ -80,6 +79,24 @@ test('feed retention drains writable homes across a blocked head, replay and rec
     await seed(first, 'inbox', 129, '2000-01-01');
     await seed(first, 'activity', 130, '2001-01-01');
     await seed(second, 'activity', 257, '2002-01-01');
+    // Both oldest references have the same missing owner. Losing them at the
+    // join would elect no home and strand the later, writable inventory.
+    const client = await db.admin.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM core.partition WHERE partition_no=$1', [first]);
+      const head = await client.query(due.sql, nativeQueryValues(due, retention));
+      expect(head.rows).toEqual([{ partition_no: first, writable: false }]);
+      const snapshot = (await client.query(lag.sql, nativeQueryValues(lag, retention))).rows[0]!;
+      expect(snapshot.missing_homes).toBeGreaterThan(0);
+      expect(snapshot.writable_due).toBe(1);
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
     await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [first]);
     try {
       expect(await expireFeedPage(db.pool)).toBe(true);

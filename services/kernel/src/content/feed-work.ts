@@ -322,7 +322,8 @@ export async function expireFeedPage(pool: Pool, first?: number): Promise<boolea
         nextFeedRetentionHome.run(client, retention),
       );
       if (!due) return false;
-      if (!due.writable || (await expireFeedHome(pool, due.partition_no)) === 'blocked') return true;
+      if (due.partition_no === null || !due.writable) return true;
+      if ((await expireFeedHome(pool, due.partition_no)) === 'blocked') return true;
     }
     return true;
   }
