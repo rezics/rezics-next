@@ -96,6 +96,13 @@ page as the encyclopedia. Settings never loads the author's proposal list.
 Search settings exposes the Search owner's browser preference for query operators. It defaults to enabled
 and is available in signed-in, signed-out and session-recovery Settings.
 
+Display keeps the personal book introduction choice available locally. For a signed-in reader, the
+[platform access check](../ai/hosted-access.ts) asks once for the current account's quote and run
+permissions without sending a prompt. Display and the finder share the resulting label. Neither shows
+the paid option or its notice while access is unknown, unavailable or denied. Readers with access can
+turn offers back on even after hiding them in this browser. Hiding an offer leaves a submitted payment
+available for review.
+
 Settings departure and Collection privacy's Stop Tracking decision use the
 [account confirmation dialog](../accounts/confirmation-dialog.tsx), shared with the managed profile editor and
 resource access. Focus starts on the safe action, Escape invokes it and long content scrolls inside the prompt.

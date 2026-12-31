@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { HostedTransport } from '../ai/hosted';
+import { HostedTransport } from '../ai/hosted-access';
 import { useHostedFixture } from '../ai/hosted-fixture';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { defaultSidebar } from '../shell/sidebar-model';

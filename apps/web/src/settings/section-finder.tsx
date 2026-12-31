@@ -8,6 +8,7 @@ type Section = SettingsSection['id'];
 export type SectionSearchScope = {
   personal: boolean;
   shelf: boolean;
+  hostedLabel?: string | undefined;
   gameSaves?: boolean;
   inventory?: boolean;
   presence?: boolean;
@@ -31,7 +32,7 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         m.feed_browsing_pages(),
         m.settings_display_ai_heading(),
         m.settings_display_ai_books(),
-        m.settings_display_ai_hosted({ option: m.ai_hosted_title() }),
+        ...(scope.hostedLabel ? [scope.hostedLabel] : []),
         m.editor_preferences_heading(),
       ];
     case 'shelf':

@@ -1,4 +1,5 @@
 import { SyncSelection } from '../account-sync/selection';
+import { useHostedDisplayAccess } from '../ai/hosted-access';
 import { WatchesSection } from './watches';
 import type { WatchManagementIO } from './watch-native';
 import { MutedDiscussionsSection } from './muted-discussions';
@@ -437,6 +438,9 @@ function SettingsSections({
   const [selection, setSelection] = useState<SectionSelection | null>(null);
   const [version, setVersion] = useState('preferences' in page ? page.preferences.version : 0);
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
+  const hostedLabel = useHostedDisplayAccess(page.accountId, hydrated && owner.isCurrent())
+    ? m.settings_display_ai_hosted({ option: m.ai_hosted_title() })
+    : undefined;
   const [io] = useState(() => {
     return accountPreferenceIO(
       page.accountId,
@@ -601,7 +605,7 @@ function SettingsSections({
     ),
     display: (
       <div id="display" className="scroll-mt-6 space-y-6">
-        <DisplayPreferences />
+        <DisplayPreferences hostedLabel={hostedLabel} />
         {'preferences' in page ? (
           <EditorPreferencesCard
             initial={page.preferences}
@@ -815,6 +819,7 @@ function SettingsSections({
               isCurrent={owner.readCurrent}
               scope={{
                 personal: managedTarget === undefined && !managedSelectionUnavailable,
+                hostedLabel,
                 shelf: 'preferences' in page,
                 presence: !!PresenceSettings,
                 notificationKinds: 'preferences' in page ? (page.page?.kinds.map(({ kind }) => kind) ?? []) : [],

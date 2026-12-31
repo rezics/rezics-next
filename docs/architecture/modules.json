@@ -4699,6 +4699,7 @@
         "apps/web/src/kernel/read-deadline.ts",
         "apps/web/src/knowledge/create-intent.ts",
         "apps/web/src/ai/handoff.tsx",
+        "apps/web/src/ai/hosted-access.ts",
         "apps/web/src/knowledge/memo.ts",
         "apps/web/src/knowledge/memo-access.ts",
         "apps/web/src/knowledge/memo-return.ts",

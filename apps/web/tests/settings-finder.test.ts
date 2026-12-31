@@ -13,6 +13,10 @@ test('localized labels find the owning settings panel, retaining its ordinary or
   expect(matchingSections(full, m.settings_shelf_book_contents(), personal).has('shelf')).toBe(true);
   expect(matchingSections(full, m.settings_shelf_size(), personal).has('shelf')).toBe(true);
   expect(matchingSections(full, m.shell_contrast(), personal).has('display')).toBe(true);
+  const hostedLabel = m.settings_display_ai_hosted({ option: m.ai_hosted_title() });
+  expect(matchingSections(full, m.ai_hosted_title(), personal).has('display')).toBe(false);
+  expect(matchingSections(full, m.ai_hosted_title(), { ...personal, hostedLabel }).get('display')).toBe(hostedLabel);
+  expect(matchingSections(full, m.settings_display_ai_books(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.editor_preferences_heading(), personal).has('display')).toBe(true);
   expect(matchingSections(full, m.settings_muted_discussions_heading(), personal).has('watches')).toBe(true);
   const answer = m.settings_notification_answer_change();

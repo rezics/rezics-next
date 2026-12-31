@@ -14,7 +14,15 @@ import { m } from '../paraglide/messages.js';
 import { useSettingsShell } from './adapters/shell';
 import { setAIVisibility, useAIVisibility, type AIDisplayOption } from './ai-display';
 
-function DisplaySwitch({ option, label }: { option: AIDisplayOption; label: string }) {
+function DisplaySwitch({
+  option,
+  label,
+  notice,
+}: {
+  option: AIDisplayOption;
+  label: string;
+  notice?: string | undefined;
+}) {
   const id = useId();
   const shown = useAIVisibility(option);
   return (
@@ -25,7 +33,7 @@ function DisplaySwitch({ option, label }: { option: AIDisplayOption; label: stri
       <Switch
         id={id}
         aria-labelledby={id + '-label'}
-        aria-describedby="settings-ai-notice"
+        aria-describedby={notice}
         checked={shown}
         onCheckedChange={(value) => setAIVisibility(option, value)}
       />
@@ -33,7 +41,7 @@ function DisplaySwitch({ option, label }: { option: AIDisplayOption; label: stri
   );
 }
 
-export function DisplayPreferences() {
+export function DisplayPreferences({ hostedLabel }: { hostedLabel?: string | undefined }) {
   const { mode, choose } = useFeedBrowsingChoice();
   const { AppearanceControls } = useSettingsShell();
   return (
@@ -70,11 +78,19 @@ export function DisplayPreferences() {
           </div>
           <div className="space-y-1">
             <h3 className="text-sm font-semibold">{m.settings_display_ai_heading()}</h3>
-            <DisplaySwitch option="introductions" label={m.settings_display_ai_books()} />
-            <DisplaySwitch option="hosted" label={m.settings_display_ai_hosted({ option: m.ai_hosted_title() })} />
-            <p id="settings-ai-notice" className="text-sm text-muted-foreground">
-              {m.settings_display_ai_notice()}
-            </p>
+            <DisplaySwitch
+              option="introductions"
+              label={m.settings_display_ai_books()}
+              notice={hostedLabel ? 'settings-ai-notice' : undefined}
+            />
+            {hostedLabel && (
+              <>
+                <DisplaySwitch option="hosted" label={hostedLabel} notice="settings-ai-notice" />
+                <p id="settings-ai-notice" className="text-sm text-muted-foreground">
+                  {m.settings_display_ai_notice()}
+                </p>
+              </>
+            )}
           </div>
         </div>
       </ContentSectionBody>
