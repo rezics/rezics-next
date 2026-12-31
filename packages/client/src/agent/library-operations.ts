@@ -23,7 +23,9 @@ import {
   replacement,
   review,
   reviewOf,
+  reviewResult,
   revise,
+  sameDestination,
   stateId,
   validOperation,
   type Admission,
@@ -115,7 +117,7 @@ async function preview(context: AgentContext, body: Admission, key: string) {
     !matchesPreview(data.operation, body)
   )
     uncertain();
-  return { operation: data.operation, review: reviewOf(data.operation, destination) };
+  return reviewResult(data.operation, destination);
 }
 
 const profiles = t.Object(
@@ -172,13 +174,13 @@ export function operationTools(context: AgentContext) {
     ),
     tool(
       'library_operation_get',
-      'Resume a private operation. Inspect phase, exact source and destination IDs, counts and both deadlines. For an unconfirmed operation request forReview to inspect the current destination and recover review.',
+      'Resume a private operation. Inspect phase, exact source and destination IDs, counts and both deadlines. For an unconfirmed operation request forReview to inspect the current destination and recover review. A changed destination returns review:null and needs a new preview.',
       t.Object({ operationId: id, forReview: t.Optional(t.Boolean()) }, closed),
       async ({ operationId, forReview }) => {
         const operation = await getOperation(context, operationId);
         if (!forReview || operation.phase !== 'preview') return { operation };
         const destination = operation.collectionId ? await destinationOf(context, operation.collectionId) : null;
-        return { operation, review: reviewOf(operation, destination) };
+        return reviewResult(operation, destination);
       },
       { access: 'private', operations: ['library_operation.get', 'collection.get'], anyOf: ['library_operation.get'] },
     ),
@@ -195,7 +197,7 @@ export function operationTools(context: AgentContext) {
     ),
     tool(
       'library_operation_repreview',
-      'Make a new preview after excluding reviewed member IDs or Subject IDs. Alternatively retry only named terminal failure states. Reads the complete original manifest in order, up to 1,000 targets. Leaves the old operation intact. Review the new ID and counts separately.',
+      'Preview the same Collection targets under the current audience with keepTargets:true, exclude reviewed member or Subject IDs, or retry named terminal failures. Reads the complete original manifest in order, up to 1,000 targets. Leaves the old operation intact. Review the new ID and counts separately.',
       t.Object({ operationId: id, key: id, selection: revise }, closed),
       async ({ operationId, key, selection }) => {
         const original = await getOperation(context, operationId);
@@ -215,7 +217,7 @@ export function operationTools(context: AgentContext) {
     ),
     tool(
       'library_operation_confirm',
-      'Only after approving this exact operation, audience and target count, pass its unchanged review and a new key. Removals also require discard access and removalConfirmed. Shared lists and reviews with mayAffectPublicEntries require publish access. Poll status and outcomes after dispatch.',
+      'Only after approving this exact operation, audience and target count, pass its unchanged review and a new key. Removals also require discard access and removalConfirmed. Shared lists and reviews with mayAffectPublicEntries require publish access. Later destination visibility changes cause target conflicts. Inspect outcomes after dispatch.',
       t.Object({ ...reviewed, review, removalConfirmed: t.Optional(t.Literal(true)) }, closed),
       async ({ review, key, removalConfirmed }) => {
         const { operationId } = review;
@@ -225,7 +227,7 @@ export function operationTools(context: AgentContext) {
           if (!removalConfirmed) invalid('Confirm the exact removal and native target count separately.');
         }
         if (
-          operation.collectionId !== (review.destination?.collectionId ?? null) ||
+          !sameDestination(operation, review.destination) ||
           !Value.Equal(reviewOf(operation, review.destination), review)
         )
           reviewAgain('The selected operation does not match the approved review.');
@@ -237,12 +239,13 @@ export function operationTools(context: AgentContext) {
         if (review.destination) {
           audience(context, review.destination.visibility);
           const current = await destinationOf(context, review.destination.collectionId);
-          if (!Value.Equal(current, review.destination))
-            reviewAgain('The destination changed. Review the audience and revision again.');
+          if (!sameDestination(operation, current) || current.revision < review.destination.revision)
+            reviewAgain('The destination changed. Review its audience and preview the exact targets again.');
         }
         const receipt = result(await endpoint(operationId).$confirm.post({}, command(key)));
         if (
           !validOperation(receipt.operation, operationId) ||
+          !sameDestination(receipt.operation, review.destination) ||
           !Value.Equal(reviewOf(receipt.operation, review.destination), review)
         )
           uncertain();

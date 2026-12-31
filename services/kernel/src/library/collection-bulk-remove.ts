@@ -26,6 +26,7 @@ import type {
   OccurrenceTarget,
 } from './bulk-contract.ts';
 import { BULK_COMMAND_DEADLINE_MS } from './contract/index.ts';
+import { destinationConflict } from './collection-bulk-store.ts';
 import { deleteMembers, readCollection, readMemberDeletion } from './collection-store.ts';
 import { assertCollectionOrderWritable } from './collection-order.ts';
 import {
@@ -39,6 +40,7 @@ import { readableMemberTargets } from './member-target.ts';
 
 type Source = {
   accountId: string;
+  destinationVisibility: string | null;
   initiator: DurableInitiatorRecord;
   phase: string;
   expiresAt: string;
@@ -54,7 +56,7 @@ type RemovalCommand = TargetCommand & {
 async function source(client: CommandTransaction, command: TargetCommand): Promise<Source | null> {
   const result = await client.query<Source>(
     `SELECT o.account_id AS "accountId",o.initiator,o.phase,o.expires_at::text AS "expiresAt",
-      o.results_expire_at::text AS "resultsExpireAt",t.state
+      o.results_expire_at::text AS "resultsExpireAt",o.request->>'destinationVisibility' AS "destinationVisibility",t.state
      FROM library.bulk_operation o JOIN library.bulk_target t USING(route,operation_id,account_id)
      WHERE o.route=$1 AND o.operation_id=$2 AND t.ordinal=$3 AND o.source_digest=$4
        AND t.source_digest=o.source_digest AND t.target=$5::jsonb AND t.receipt=$6::jsonb
@@ -197,6 +199,7 @@ export async function executeCollectionRemoveTarget(
       const currentSource = await source(client as CommandTransaction, command);
       if (
         !currentSource ||
+        currentSource.destinationVisibility !== original.destinationVisibility ||
         currentSource.phase !== 'applying' ||
         !['pending', 'reconciling'].includes(currentSource.state)
       )
@@ -277,7 +280,12 @@ export async function executeCollectionRemoveTarget(
             [command.source.route, command.source.id, target.ordinal],
           );
           const current = await source(tx, command);
-          if (!current || current.phase !== 'applying') throw new RemovalReceiptMissing();
+          if (
+            !current ||
+            current.phase !== 'applying' ||
+            current.destinationVisibility !== original.destinationVisibility
+          )
+            throw new RemovalReceiptMissing();
           if (current.state !== 'pending' && current.state !== 'reconciling') throw new RemovalReceiptMissing();
         }
         if (original.state !== 'pending' && original.state !== 'reconciling') throw new RemovalReceiptMissing();
@@ -325,6 +333,13 @@ export async function executeCollectionRemoveTarget(
           parent.curatorAccountId !== curatorAccountId
         )
           throw new GrantDeniedError();
+        const reason = destinationConflict(original.destinationVisibility, parent.visibility);
+        if (reason) {
+          const value = outcome('conflict', reason);
+          await declareCollectionBulkTargetHistory(tx, curatorAccountId, false);
+          await settle(value);
+          return noEffect(value);
+        }
         const found = await tx.query<{
           targetFamily: string;
           targetId: string;

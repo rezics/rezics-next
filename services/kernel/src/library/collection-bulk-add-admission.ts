@@ -14,6 +14,7 @@ import type { BulkAdmission, EntryExpectation } from './bulk-contract.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { readCollection } from './collection-store.ts';
 import { isForeignReadNext, isReadNextCollection } from './read-next.ts';
+import type { CollectionVisibility } from './collection-model.ts';
 import type { CollectionBulkTarget } from './collection-bulk-store.ts';
 import { resolveSubject, type ResolvedSubject } from './subject-anchor.ts';
 
@@ -61,7 +62,7 @@ export async function prepareCollectionBulkAddAdmission(
   request: ExplicitCollectionBulkAdd,
   at: AuthoritativeTime,
   context: AccessContext,
-): Promise<readonly ResolvedSubject[]> {
+): Promise<{ resolved: readonly ResolvedSubject[]; destinationVisibility: CollectionVisibility }> {
   const collectionRoute = routeOf(request.collectionId);
   if (collectionRoute === null) throw new LibraryNotFoundError();
   const resource = { route: collectionRoute, id: request.collectionId };
@@ -103,7 +104,7 @@ export async function prepareCollectionBulkAddAdmission(
       subjects.push(subject);
     }
   }
-  return subjects;
+  return { resolved: subjects, destinationVisibility: destination.visibility };
 }
 
 /** Capture the executor's exact personal-entry fence. It is never used as Collection membership evidence. */

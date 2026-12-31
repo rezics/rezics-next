@@ -8,6 +8,7 @@ import {
   pageCollectionBulkManifest,
   previewCollectionBulk,
   readCollectionBulk,
+  type CollectionBulkIntent,
   type CollectionBulkTarget,
 } from '../../src/library/collection-bulk-store.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -191,9 +192,21 @@ test('explicit subjects and duplicate-subject occurrences retain their exact ide
     const collectionId = newId(route),
       memberIds = [newId(route), newId(route)];
     const occurrences = preview([]);
+    const unbound = {
+      action: 'remove_from_collection',
+      collectionId,
+      selection: { kind: 'occurrences' },
+    } as CollectionBulkIntent;
+    await expect(previewCollectionBulk(tx, { ...occurrences, request: unbound })).rejects.toThrow('visibility');
+    expect(await readCollectionBulk(tx, occurrences)).toBeNull();
     await previewCollectionBulk(tx, {
       ...occurrences,
-      request: { action: 'remove_from_collection', collectionId, selection: { kind: 'occurrences' } },
+      request: {
+        action: 'remove_from_collection',
+        collectionId,
+        destinationVisibility: 'private',
+        selection: { kind: 'occurrences' },
+      },
       targets: memberIds.map((memberId) => ({
         kind: 'occurrence',
         subjectId: subject.subjectId,

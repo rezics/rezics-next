@@ -94,7 +94,11 @@ test('explicit add preview stores native targets without membership effects; rep
       ),
     };
   });
-  expect(stored.operation?.request).toMatchObject({ action: 'add_to_collection', collectionId });
+  expect(stored.operation?.request).toMatchObject({
+    action: 'add_to_collection',
+    collectionId,
+    destinationVisibility: 'private',
+  });
   expect(stored.targets).toHaveLength(1);
   expect(stored.targets[0]?.target).toMatchObject({ kind: 'subject', subjectId, collectionId });
   const entry = stored.entry.rows[0];

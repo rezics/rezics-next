@@ -228,6 +228,7 @@ test('remote add and remove receipts retain verified actor and curator roles wit
     {
       action: 'add_to_collection',
       collectionId: collection.id,
+      destinationVisibility: collection.visibility,
       selection: { kind: 'explicit' },
     },
     [target],
@@ -251,6 +252,7 @@ test('remote add and remove receipts retain verified actor and curator roles wit
     {
       action: 'remove_from_collection',
       collectionId: collection.id,
+      destinationVisibility: collection.visibility,
       selection: { kind: 'occurrences' },
     },
     [
@@ -292,6 +294,7 @@ test('a sealed curator locator fence rolls back the remote target receipt and Co
     {
       action: 'add_to_collection',
       collectionId: collection.id,
+      destinationVisibility: collection.visibility,
       selection: { kind: 'explicit' },
     },
     [
@@ -373,6 +376,7 @@ test('source erasure after capture prevents remote add and removal receipts and 
     {
       action: 'add_to_collection',
       collectionId: collection.id,
+      destinationVisibility: collection.visibility,
       selection: { kind: 'explicit' },
     },
     [
@@ -390,6 +394,7 @@ test('source erasure after capture prevents remote add and removal receipts and 
     {
       action: 'remove_from_collection',
       collectionId: collection.id,
+      destinationVisibility: collection.visibility,
       selection: { kind: 'occurrences' },
     },
     [

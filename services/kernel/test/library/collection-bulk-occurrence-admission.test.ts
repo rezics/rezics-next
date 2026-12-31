@@ -5,7 +5,7 @@ import { withConnection } from '../../src/database/pool.ts';
 import { runCollectionBulkPage } from '../../src/library/collection-bulk-work.ts';
 import { pageCollectionBulkManifest, readCollectionBulk } from '../../src/library/collection-bulk-store.ts';
 import { bulkPreviewSchema } from '../../src/library/bulk-schemas.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import {
   createCollectionBatchFixture,
@@ -102,7 +102,7 @@ test('preview captures only exact curated occurrences and confirmed replay prese
     operation: { id: string; phase: string; counts: { capturedOccurrences: number; targets: number } };
   };
   const operationId = created.operation.id;
-  expect(created.operation.phase).toBe('preview');
+  expect(created.operation).toMatchObject({ phase: 'preview', destinationVisibility: 'private' });
   expect(created.operation.counts).toMatchObject({ capturedOccurrences: 3, targets: 3 });
   const replay = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', request, idempotencyKey);
   expect(((await replay.json()) as { operation: { id: string } }).operation.id).toBe(operationId);
@@ -211,3 +211,91 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   expect(replayedDeletion.rows).toEqual(deletion.rows);
   expect(replayedDeletion.rows[0]?.purgeAfter).toBe(originalDeadline);
 }, 120000);
+
+for (const remote of [false, true]) {
+  test(
+    (remote ? 'remote' : 'same-home') + ' bulk effects retain the reviewed audience across confirmation and replay',
+    async () => {
+      const route = routeOf(owner.actor.accountId)!;
+      const curator = remote ? await f.identity(owner.actor.scopes, partitionOf(route) === 1 ? 2 : 1) : owner;
+      const collection = await f.make('private', curator);
+      const collectionId = collection.id;
+      expect(routeOf(collectionId) !== route).toBe(remote);
+      if (remote) await f.grant(collectionId, owner.actor.accountId);
+      const subjectId = await f.createSubject('game');
+      const member = (
+        await f.commands.addMember(
+          curator.actor,
+          collectionId,
+          { target: { family: 'subject', id: subjectId } },
+          entryKey(),
+        )
+      ).value;
+      const other = await f.createSubject('game');
+      const requests = [
+        { action: 'add_to_collection', collectionId, selection: { kind: 'explicit', targets: [{ subjectId: other }] } },
+        { action: 'remove_from_collection', collectionId, selection: { kind: 'occurrences', memberIds: [member.id] } },
+      ];
+      const operations = [];
+      for (const request of requests) {
+        const key = entryKey();
+        const response = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', request, key);
+        expect(response.status, await response.clone().text()).toBe(201);
+        const { operation } = await response.json();
+        expect(operation).toMatchObject({ collectionId, destinationVisibility: 'private', counts: { targets: 1 } });
+        const url = '/v1/libraryOperations/' + operation.id;
+        const confirmKey = entryKey();
+        const confirmed = await f.send(owner.bearer, 'POST', url + ':confirm', {}, confirmKey);
+        expect(confirmed.status).toBe(200);
+        operations.push({ operationId: operation.id, request, key, confirmKey, url });
+      }
+
+      // The parent changes after both dispatches and before either worker can touch membership.
+      const header = await f.send(curator.bearer, 'GET', '/v1/collections/' + collectionId);
+      const published = await f.commands.updateCollection(
+        curator.actor,
+        collectionId,
+        {
+          revision: (await header.json()).collection.revision,
+          visibility: remote ? 'unlisted' : 'public',
+        },
+        entryKey(),
+      );
+      for (const { operationId, request, key, url } of operations) {
+        const replay = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', request, key);
+        expect((await replay.json()).operation).toMatchObject({ id: operationId, destinationVisibility: 'private' });
+        await runCollectionBulkPage(dependencies(), { route, operationId });
+        const status = await f.send(owner.bearer, 'GET', url);
+        expect((await status.json()).operation).toMatchObject({
+          phase: 'completed_with_errors',
+          destinationVisibility: 'private',
+          counts: { conflict: 1, applied: 0, pending: 0 },
+        });
+        const outcomes = await f.send(owner.bearer, 'GET', url + '/outcomes?state=conflict');
+        expect((await outcomes.json()).outcomes).toMatchObject([
+          {
+            state: 'conflict',
+            reason: 'revision_mismatch',
+            resultingMemberId: null,
+            memberDeletion: null,
+          },
+        ]);
+      }
+      // Returning to the old audience cannot reactivate a terminal conflict.
+      await f.commands.updateCollection(
+        curator.actor,
+        collectionId,
+        { revision: published.value.revision, visibility: 'private' },
+        entryKey(),
+      );
+      for (const { url, operationId, confirmKey } of operations) {
+        const replay = await f.send(owner.bearer, 'POST', url + ':confirm', {}, confirmKey);
+        expect((await replay.json()).operation).toMatchObject({ id: operationId, destinationVisibility: 'private' });
+        expect(await runCollectionBulkPage(dependencies(), { route, operationId })).toBe(false);
+      }
+      const remaining = await f.send(curator.bearer, 'GET', '/v1/collections/' + collectionId + '/members');
+      expect((await remaining.json()).members.map(({ id }: { id: string }) => id)).toEqual([member.id]);
+    },
+    120000,
+  );
+}

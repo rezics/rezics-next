@@ -35,6 +35,29 @@ Retry retains the same operation and per-target receipt identities. Completed ef
 commit together on the same home; remote commands must reconcile their original native receipts before any further
 attempt.
 
+## Destination audience
+
+Both Collection actions capture `destinationVisibility` from the active, authorized destination
+during the existing preview read. Occurrence expansion uses the same snapshot as its member
+stamps, including an empty result. The query source's `exposure` describes a separate selection.
+The operation header stores the destination value once in `request`. That value participates in the
+durable initiator digest, operation digest and each native target receipt binding. Collection operation
+views report the sealed value. Personal operations omit it.
+
+Confirmation accepts the original operation ID and command key. A missing or unknown audience on
+a Collection preview blocks dispatch. Same-home addition uses the locked operation. Remote addition
+uses the verified operation header alongside its target and receipt. Removal projects the same scalar
+from its existing source lookup. Under the existing parent lock each executor compares the actual
+visibility before membership work. A changed audience settles as `conflict/revision_mismatch`,
+missing audience evidence as `conflict/evidence_missing`. Both declare a receipt with zero member
+events, leave membership untouched and generate no deletion or restore evidence. Current authority
+checks still apply. Matching visibility permits earlier sibling effects or unrelated parent edits
+to advance the revision. Removal keeps its member stamps and the current locked parent CAS.
+
+The comparison adds no database round trip or new target population. Remote add uses the entry
+expectation returned by the existing verified source read. A committed receipt remains authoritative
+if visibility changes again before replay or cross-home acknowledgement.
+
 ## Native storage boundary
 
 Decision: each add-to-Collection Subject target captures its exact Collection; its action receipt lives on that Collection's partition, while the operation manifest remains on the operation route. Target commands carry the durable initiator's original client/request basis and verify it against current native initiator evidence before use.

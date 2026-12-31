@@ -17,6 +17,7 @@ const action = t.Union([
   t.Literal('remove_from_collection'),
   t.Literal('remove_from_library'),
 ]);
+const visibility = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const selectionKind = t.Union([t.Literal('explicit'), t.Literal('query'), t.Literal('occurrences')]);
 const subjectSelection = t.Union([
   t.Object(
@@ -138,6 +139,7 @@ const operation = t.Object(
     selectionKind,
     state: t.Union([entryState, t.Null()]),
     collectionId: nullableId,
+    destinationVisibility: t.Optional(visibility),
     selectionSource: t.Union([
       t.Null(),
       t.Object(
@@ -145,7 +147,7 @@ const operation = t.Object(
           id,
           revision: t.Integer({ minimum: 0 }),
           membershipKind: t.Union([t.Literal('curated'), t.Literal('dynamic')]),
-          exposure: t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]),
+          exposure: visibility,
           sourceDigest: t.String({ pattern: '^[0-9a-f]{64}$' }),
           filter: nullableString,
           sort: t.Union([t.Literal('id'), t.Null()]),

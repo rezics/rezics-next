@@ -24,6 +24,7 @@ import type { Access, AccountActor, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkContext } from '../work/registry.ts';
 import type { EntryDeletion, EntryState } from './entry-model.ts';
+import type { CollectionVisibility } from './collection-model.ts';
 
 export { BULK_ADMISSION_BODY_BYTES, BULK_MAX_SELECTION_IDS } from './bulk-limits.ts';
 export type DecimalSequence = string; // canonical nonnegative bigint decimal, compared numerically
@@ -98,6 +99,8 @@ export type OperationView = Readonly<{
   selectionKind: BulkAdmission['selection']['kind'];
   state: EntryState | null;
   collectionId: string | null;
+  /** Required on Collection actions. Captured independently of the selection source. */
+  destinationVisibility?: CollectionVisibility;
   /** Exact source/revision/filter authority used to capture a filtered selection. */
   selectionSource: BulkSelectionSource | null;
   phase: BulkPhase;
