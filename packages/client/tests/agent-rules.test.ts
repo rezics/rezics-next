@@ -3,6 +3,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { emptyReadingPlan } from '@rezics/operations/reading-choice';
 import { previewRule, rezicsAgent, type RezicsAgentOptions, type RuleSelection } from '@rezics/client/agent';
 import { json } from './recording-client.ts';
+import { agentAccount } from './agent-token.ts';
 
 const origin = 'https://kernel.test';
 const accountId = crypto.randomUUID();
@@ -15,8 +16,7 @@ const book = 'schema:Book';
 function host(serve: (request: Request) => Response, options: RezicsAgentOptions = {}) {
   return rezicsAgent({
     origin,
-    accountId,
-    token: 'test-only',
+    ...agentAccount(options.accountId ?? accountId),
     topics: ['rules'],
     ...options,
     fetch: (async (input, init) => serve(new Request(input, init))) as typeof fetch,

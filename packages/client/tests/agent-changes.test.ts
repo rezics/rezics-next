@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { personalAgentAllows } from '@rezics/auth-contract';
 import { checkChanges, rezicsAgent } from '../src/agent/index.ts';
+import { agentAccount } from './agent-token.ts';
 
 const uuid = () => crypto.randomUUID();
-const options = { origin: 'https://kernel.test', accountId: uuid(), token: 'test-only', topics: ['changes'] as const };
+const options = { origin: 'https://kernel.test', ...agentAccount(), topics: ['changes'] as const };
 const collection = { kind: 'collection' as const, collectionId: uuid() };
 const occurrenceId = uuid();
 
@@ -55,7 +56,7 @@ test('a saved position neither changes authority nor survives a change of viewer
   const baseline = await checkChanges(agent(), { scope });
   expect(baseline).toMatchObject({ scope, state: 'baseline', items: [], end: true });
   const { checkpoint } = baseline;
-  for (const other of [{ accountId: uuid() }, { origin: 'https://other.test' }])
+  for (const other of [agentAccount(), { origin: 'https://other.test' }])
     await expect(checkChanges(rezicsAgent({ ...options, ...other, fetch }), { scope, checkpoint })).rejects.toThrow(
       'checkpoint',
     );

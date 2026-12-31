@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '../src/agent/index.ts';
+import { agentAccount } from './agent-token.ts';
 
 const origin = 'https://kernel.test';
 const accountId = crypto.randomUUID();
-const account = { origin, accountId, token: 'test-only' };
+const account = { origin, ...agentAccount(accountId) };
 const topics = ['openings'] as const;
 const id = crypto.randomUUID();
 const intentId = crypto.randomUUID();
@@ -41,7 +42,7 @@ test('only an opted-in viewer can bring saved requests into a session, including
   const next = new URL(sent[1]!.url);
   expect(next.pathname).toBe('/v1/openings');
   expect(Object.fromEntries(next.searchParams)).toEqual({ ...query, cursor });
-  expect(sent[1]!.headers.get('authorization')).toBe('Bearer test-only');
+  expect(sent[1]!.headers.get('authorization')).toBe('Bearer ' + account.token);
   await expect(agent.call('opening_read', {})).rejects.toThrow('scope');
 });
 
@@ -107,7 +108,7 @@ test('one reviewed set of terms survives retries without granting a new ceiling,
     { ...options, openingSelection },
   ])
     await expect(rezicsAgent(host).call('opening_apply', { change })).rejects.toThrow('disabled');
-  expect(() => rezicsAgent({ ...write, accountId: crypto.randomUUID() })).toThrow('selection');
+  expect(() => rezicsAgent({ ...write, ...agentAccount() })).toThrow('selection');
   expect(() => rezicsAgent({ ...write, origin: 'https://other.test' })).toThrow('selection');
   const agent = rezicsAgent(write);
   const commitment = { kind: 'confirm', id, roundId, intentId, activityId, accept: true };

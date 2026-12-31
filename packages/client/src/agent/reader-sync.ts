@@ -1,4 +1,3 @@
-import { decodeJwt } from 'jose';
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import {
@@ -147,15 +146,11 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
   }
   const readSource = bindSource(target.source);
 
-  // Check the subject of every replacement credential before sending it. Only Kernel verifies and authorizes it.
+  // Keep the source credential out of Kernel requests. The dispatcher checks the account binding.
   async function credential() {
-    try {
-      const value = typeof token === 'function' ? await token() : token;
-      if (value !== audiobookshelfToken && decodeJwt(value).sub === target.accountId) return value;
-    } catch {
-      /* No token content in diagnostics. */
-    }
-    return invalid('Check the account selected for the Kernel credential.');
+    const value = typeof token === 'function' ? await token() : token;
+    if (value === audiobookshelfToken) invalid('Check the account selected for the Kernel credential.');
+    return value;
   }
 
   function save(link: Link) {

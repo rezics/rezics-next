@@ -85,6 +85,7 @@ export function agentAuthority(
   accountId: string | undefined,
   paired: PersonalAgentSession | undefined,
   host: AgentHost | undefined,
+  tokenExpiresAt: number,
 ) {
   const policy = structuredClone(host?.policy);
   const authorize = host?.authorize?.bind(host);
@@ -105,7 +106,8 @@ export function agentAuthority(
       return (
         (!paired || (Date.now() < paired.expiresAt && paired.isActive() === true)) &&
         (!policy || Date.now() < policy.expiresAt) &&
-        (!isCurrent || isCurrent() === true)
+        (!isCurrent || isCurrent() === true) &&
+        Date.now() < tokenExpiresAt
       );
     } catch {
       return false;

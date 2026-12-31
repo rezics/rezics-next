@@ -5,6 +5,7 @@ import { parseKnowledgeReview, reviewKnowledgeChange } from '@rezics/client/know
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { writeReference, type ReferenceDraft } from '../src/knowledge/reference-model';
 import { readReferenceReview, retainReferenceDecisions, type ReviewOwner } from '../src/knowledge/reference-review';
+import { agentAccount } from '../../../packages/client/tests/agent-token.ts';
 
 const id = () => Bun.randomUUIDv7();
 const target = { notebookId: id(), documentId: id() };
@@ -137,8 +138,7 @@ test('an unchanged outgoing manifest can affect incoming pins and live links in 
   const host = rezicsAgent({
     origin: 'https://kernel.test',
     topics: ['knowledge', 'changes'],
-    accountId: expected.viewer,
-    token: 'test-only',
+    ...agentAccount(expected.viewer),
     fetch: (async (input, init) => {
       requests.push(new Request(input, init));
       return Response.json(replies.shift());

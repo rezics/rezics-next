@@ -3,8 +3,10 @@ import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 const accountId = crypto.randomUUID();
+const token = agentToken(accountId);
 const exporting = { topics: ['library'], access: 'draft', allowLibraryExport: true } as const;
 const exportId = crypto.randomUUID();
 const first = 'first/+?=%2F';
@@ -25,7 +27,7 @@ function host(replies: Response[], options: RezicsAgentOptions) {
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
     accountId,
-    token: 'test-only',
+    token,
     ...options,
     fetch: (async (input, init) => {
       sent.push(new Request(input, init));
@@ -107,7 +109,7 @@ test('a denied queue read keeps private error details inside the host and cannot
   const { agent, sent } = host([json(403, { detail: 'private explanation' })], { topics: ['library'] });
   await expect(agent.call('library_read_next', {})).rejects.toThrow('Check the host grant and current Library access.');
   expect(sent).toHaveLength(1);
-  expect(sent[0]!.headers.get('authorization')).toBe('Bearer test-only');
+  expect(sent[0]!.headers.get('authorization')).toBe('Bearer ' + token);
   expect(new URL(sent[0]!.url).searchParams.get('curatorAccountId')).toBe(accountId);
 });
 

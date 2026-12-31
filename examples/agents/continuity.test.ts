@@ -16,9 +16,7 @@ import { openContinuityStore } from './reader-store.ts';
 import { runTaskDesk } from './task-desk.ts';
 import { taskSnapshot, webReview } from './task-web.ts';
 import type { Screen } from './task-terminal.ts';
-
-const token = (sub: string, exp?: number) =>
-  'fixture.' + Buffer.from(JSON.stringify({ sub, exp })).toString('base64url') + '.fixture';
+import { agentToken as token } from '../../packages/client/tests/agent-token.ts';
 
 function example(path: string, count: number) {
   const accountId = crypto.randomUUID();

@@ -3,6 +3,7 @@ import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-cont
 import { rezicsAgent, type AgentHost, type RezicsAgentOptions } from '@rezics/client/agent';
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 const origin = 'https://kernel.test';
 const accountId = Bun.randomUUIDv7();
@@ -537,7 +538,7 @@ test('a full label page separates assignment and status revisions without inferr
     topics: ['library'],
     origin,
     accountId,
-    token: 'test-only',
+    token: agentToken(accountId),
     fetch: (async (input, init) => {
       sent.push(new Request(input, init));
       return replies.shift()!;

@@ -9,6 +9,7 @@ import {
 } from '@rezics/client/series-review';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 const seriesId = crypto.randomUUID();
 const second = crypto.randomUUID();
@@ -56,7 +57,7 @@ function fixture(emptyPages = 1) {
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
     accountId: owner,
-    token: 'fixture',
+    token: agentToken(owner),
     topics: ['reading'],
     fetch: (async (url, init) => {
       const request = new Request(url, init);

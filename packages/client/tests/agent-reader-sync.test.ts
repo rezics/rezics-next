@@ -9,6 +9,7 @@ import {
 } from '@rezics/client/reader-sync';
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 function setup(unit: 'percent' | 'second' = 'second') {
   const selection: ReaderSyncSelection = {
@@ -20,7 +21,7 @@ function setup(unit: 'percent' | 'second' = 'second') {
     unit,
     source: { origin: 'https://reader.test', userId: 'owner', libraryItemId: 'li_7' },
   };
-  const token = 'test.' + Buffer.from(JSON.stringify({ sub: selection.accountId })).toString('base64url') + '.fixture';
+  const token = agentToken(selection.accountId);
   const book = crypto.randomUUID();
   const source = {
     libraryItemId: 'li_7',

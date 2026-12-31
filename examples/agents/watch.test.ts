@@ -12,12 +12,11 @@ import {
   type WatchSource,
 } from '@rezics/client/agent';
 import { openPersonalSessionStore, openWatchStore } from './reader-store.ts';
+import { agentToken as token } from '../../packages/client/tests/agent-token.ts';
 
 const uuid = () => crypto.randomUUID();
 const origin = 'https://kernel.test';
 const accountId = uuid();
-const token = (sub: string, exp?: number) =>
-  'fixture.' + Buffer.from(JSON.stringify({ sub, exp })).toString('base64url') + '.fixture';
 const options = { origin, accountId, token: token(accountId) };
 type Digest = Awaited<ReturnType<ReturnType<typeof createWatchHost>['digest']>>;
 

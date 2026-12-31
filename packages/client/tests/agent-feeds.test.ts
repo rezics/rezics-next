@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { json } from './recording-client.ts';
 import { defaultSidebar } from '@rezics/client';
 import { AgentError, rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
+import { agentAccount, agentToken } from './agent-token.ts';
 
 function host(replies: Response[], credentials: Pick<RezicsAgentOptions, 'accountId' | 'token' | 'access'> = {}) {
   const sent: Request[] = [];
@@ -17,6 +18,7 @@ function host(replies: Response[], credentials: Pick<RezicsAgentOptions, 'accoun
   return { agent, sent };
 }
 
+const account = agentAccount();
 const asOf = '2026-11-04T00:00:00Z';
 
 test('public Home refuses private scope and incomplete account configuration before exposing records', async () => {
@@ -130,7 +132,7 @@ test('signed-in Home keeps partial source states and strips reading sessions and
   };
   const { agent } = host(
     [Response.json({ asOf, sources, feedItems: [row], viewerPersonalActions: { state: 'unavailable' }, next: null })],
-    { accountId: crypto.randomUUID(), token: 'test-only' },
+    account,
   );
   expect(await agent.call('feed_read', { stream: 'home' })).toEqual({
     asOf,
@@ -189,7 +191,7 @@ test('private Following advances a sparse page once and preserves the exact repl
         detail: cursor,
       }),
     ],
-    { accountId: crypto.randomUUID(), token: 'test-only' },
+    account,
   );
   const query = {
     stream: 'following',
@@ -245,11 +247,64 @@ test('private Following advances a sparse page once and preserves the exact repl
     expect(url.pathname).toBe('/v1/feedItems');
     expect(Object.fromEntries(url.searchParams)).toEqual({ ...query, limit: '6', ...(index ? { cursor } : {}) });
     expect(request.headers.get('accept-language')).toBe('zh-Hant');
-    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.headers.get('authorization')).toBe('Bearer ' + account.token);
   }
 });
 
-const account = { accountId: crypto.randomUUID(), token: 'test-only' };
+test('a private Following cursor stays with its reader through renewal, review and delivery', async () => {
+  const { accountId } = account;
+  const other = agentAccount().token;
+  const renewed = agentToken(accountId, undefined, 'renewed');
+  let active: string | AgentError = account.token;
+  let approvals = 0;
+  let credentials = 0;
+  const sent: (string | null)[] = [];
+  const input = { stream: 'following' };
+  const cursor = 'private-position';
+  const agent = rezicsAgent({
+    origin: 'https://kernel.test',
+    topics: ['feeds'],
+    accountId,
+    token: async () => {
+      credentials++;
+      if (active instanceof AgentError) throw active;
+      return active;
+    },
+    host: {
+      authorize: () => {
+        approvals++;
+        return true;
+      },
+    },
+    fetch: (async (input, init) => {
+      sent.push(new Request(input, init).headers.get('authorization'));
+      if (sent.length === 3) active = other;
+      return Response.json({
+        asOf,
+        sources: { discovery: 'not_requested', following: 'ready', continue: 'not_requested' },
+        feedItems: [],
+        next: cursor,
+      });
+    }) as typeof fetch,
+  });
+  expect(await agent.call('rezics_capabilities', { tool: 'feed_read' })).toMatchObject({ access: 'private' });
+  expect(credentials).toBe(0);
+  expect(await agent.call('feed_read', input)).toMatchObject({ next: cursor });
+  const resume = () => agent.call('feed_read', { ...input, cursor });
+  active = renewed;
+  expect(await resume()).toMatchObject({ next: cursor });
+  active = other;
+  await expect(resume()).rejects.toThrow('matching access token');
+  active = new AgentError('private provider path ' + other);
+  const refusal = await resume().catch((error) => error);
+  expect(refusal).toBeInstanceOf(AgentError);
+  expect(JSON.stringify(refusal)).not.toContain(other);
+  expect(JSON.stringify(refusal)).not.toContain('private');
+  expect(approvals).toBe(2);
+  active = renewed;
+  await expect(resume()).rejects.toThrow('Reconcile');
+  expect(sent).toEqual([account.token, renewed, renewed].map((token) => 'Bearer ' + token));
+});
 
 test('Explore carries only explicit literal focus and keeps the opening replay separate from next', async () => {
   const selection = { stream: 'home', mix: 'explore', limit: 2, focus: 'urban design,建築' };

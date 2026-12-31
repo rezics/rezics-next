@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { valueSchema } from '@rezics/definitions/contract';
 import { rezicsAgent } from '../src/agent/index.ts';
+import { agentAccount } from './agent-token.ts';
 
 const identity = { typeId: 'rezics:AIModelRelease', language: 'en', label: 'Drift 2 February' };
 const subject = {
@@ -24,9 +25,10 @@ const descriptor = {
 };
 function tools(access: 'read' | 'draft' | 'publish', replies: Response[], anonymous = false, allowDiscard = false) {
   const sent: Request[] = [];
+  const account = agentAccount();
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
-    ...(anonymous ? {} : { accountId: crypto.randomUUID(), token: 'test-only' }),
+    ...(anonymous ? {} : account),
     access,
     allowDiscard,
     fetch: (async (input, init) => {
@@ -36,7 +38,7 @@ function tools(access: 'read' | 'draft' | 'publish', replies: Response[], anonym
       return next;
     }) as typeof fetch,
   });
-  return { sent, agent };
+  return { sent, agent, account };
 }
 
 test('a duplicate review spans multiple Types, detects an edited identity and replays only the exact creation', async () => {
@@ -266,7 +268,7 @@ test('a saved receipt follows the same edition across acceptance, selection and 
     Response.json(current([otherCredit, credit])),
     Response.json(proposal(unselected)),
   ];
-  const { sent, agent } = tools('publish', replies);
+  const { sent, agent, account } = tools('publish', replies);
   const saved = await agent.call('subject_propose', {
     key: crypto.randomUUID(),
     permissionConfirmed: true,
@@ -294,7 +296,7 @@ test('a saved receipt follows the same edition across acceptance, selection and 
   ]);
   for (const request of sent.slice(1)) {
     expect(request.method).toBe('GET');
-    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.headers.get('authorization')).toBe('Bearer ' + account.token);
     expect(request.headers.has('idempotency-key')).toBe(false);
   }
 });
@@ -370,7 +372,7 @@ test('native selection alone never promotes a different edition, an omitted row,
 
 test('managed Subject reads require an opted-in Library account and preserve repeated occurrences', async () => {
   const id = crypto.randomUUID();
-  const options = { origin: 'https://kernel.test', token: 'test-only', accountId: crypto.randomUUID() };
+  const options = { origin: 'https://kernel.test', ...agentAccount() };
   const query = { subjectId: id, subjectOwner: 'library' };
   const requests: URL[] = [];
   const collection = { id, subjectOwner: 'library', type: 'rezics:Collection', revision: 1, property: 'rezics:member' };

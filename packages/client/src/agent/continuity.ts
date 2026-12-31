@@ -22,18 +22,7 @@ import {
   type Task,
 } from './continuity-checkpoint.ts';
 import { memoTools } from './knowledge-memos.ts';
-import { withManualTokenGuard } from './manual-host.ts';
-import {
-  AgentError,
-  closed,
-  dispatcher,
-  id,
-  manualAgentToken,
-  result,
-  tool,
-  type AgentContext,
-  type AgentOptions,
-} from './runtime.ts';
+import { AgentError, closed, dispatcher, id, result, tool, type AgentContext, type AgentOptions } from './runtime.ts';
 
 export {
   purgeContinuity,
@@ -66,24 +55,20 @@ function sourceChanged(): never {
 
 // The only write that can leave this host is a link on the selected private memo.
 // Guard both sides of authentication. A revoke after transport handoff cannot recall it.
-function channel(settings: AgentOptions, guard: () => void) {
-  const options = withManualTokenGuard(settings);
+function channel(options: AgentOptions, guard: () => void) {
   const { personalSession, token, accountId, origin } = options;
   const transport = options.fetch ?? globalThis.fetch;
   const fetch = (async (input, init) => {
     guard();
     return personalSession ? personalSession.fetch(input, init) : transport(input, init);
   }) as typeof globalThis.fetch;
-  const credential = async () => {
-    guard();
-    try {
-      const value = typeof token === 'function' ? await token() : token;
-      if (value) return manualAgentToken(accountId, value);
-    } catch {
-      // A provider error can contain a credential or host path.
-    }
-    return unavailable();
-  };
+  const credential =
+    typeof token === 'function'
+      ? () => {
+          guard();
+          return token();
+        }
+      : token;
   if (
     personalSession &&
     (token || options.fetch || personalSession.accountId !== accountId || personalSession.origin !== origin)
@@ -122,7 +107,7 @@ function channel(settings: AgentOptions, guard: () => void) {
             isActive: () => personalSession.isActive(),
           },
         }
-      : { ...options, token: credential, fetch, host },
+      : { ...options, token: credential ?? unavailable(), fetch, host },
     (ctx) => {
       context = ctx;
       return memoTools(ctx).filter(({ spec }) =>
