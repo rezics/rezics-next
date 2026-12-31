@@ -1,6 +1,6 @@
 ---
 title: "Ask your assistant about a selection"
-description: "Share a passage, search filters or shelf entries and review a proposal in the same Web visit."
+description: "Share a selection and review a cited answer, edited passage, set of filters or suggested order in the same visit."
 ---
 
 Open a selection in REZICS Web, write a short request and choose **Review the full prompt**.
@@ -62,6 +62,21 @@ Use **Ask again** to share checked draft priorities. Saved notes and proposed no
 stay in the review. Compare each proposed edit with the current entry before
 [confirming it](../../capabilities/library/entry-selected-correction.md).
 Cancelling the rest leaves confirmed edits in place.
+
+## Ask about evidence
+
+- While [reading a book](../../../apps/web/src/books/reader/reading.md#ask-about-a-passage),
+  select the words you want explained. The assistant sees the excerpt, its chapter
+  reference and position. Check each quotation against the passage. You can edit
+  the answer and keep it in Notes with links back to the text.
+- When [comparing two entries](../knowledge/analytics.md#ask-an-assistant-about-the-evidence),
+  choose the statements to share. Check both sides of a difference, edit the findings
+  and keep the sources you want. Opening a private draft leaves both entries unchanged.
+- In [a manual list](../personal/collections.md#ask-your-assistant-to-arrange-entries),
+  check the entries to reorder. Review reasons, keep some positions fixed and undo a
+  change before saving. To consider the [whole filtered result](../personal/collections.md#consider-the-whole-filtered-result),
+  approve the separate list request with a connected host. Copying a prompt alone shares
+  only the selected entries.
 
 ## Stop or start again
 

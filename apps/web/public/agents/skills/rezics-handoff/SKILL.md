@@ -3,7 +3,7 @@ name: rezics-handoff
 description: Review a selection supplied from REZICS and return a proposal for the person to edit in the original Web visit.
 ---
 
-# Work with a selected passage, reading plan or shelf
+# Work with an explicit selection
 
 Start with `rezics_capabilities`. Enable the `handoff` topic on a local host.
 These tools need only the user's current prompt. They need no account, access token,
@@ -35,6 +35,16 @@ the person applied, saved, purchased, queued or published anything.
 - For `library`, supply `edits` with a selected `number` and a `priority` from 1
   (highest) to 100. Use each number once at most. Include a replacement `note`
   only on explicit request. The saved note stays private.
+- For `list`, supply an `order` of `{number,reason,uncertain}` objects. Use every supplied
+  position exactly once, including repeated titles. Leave missing positions alone. The
+  separately approved whole-list request uses the [Collections guide](/agents/skills/rezics-collections/SKILL.md).
+- For `reader`, limit the answer to the supplied excerpt. Supply one plain `answer` and
+  1–4 ordered, non-overlapping `citations`. Each `{offset,text}` selects exact words from
+  `context.text` starting at a zero-based UTF-16 offset. Include no later events.
+- For `comparison`, supply up to eight `issues`. Each has a plain `text`, a `category`
+  (`difference`, `relationship` or `unresolved`) and 1–6 distinct `sources` indexing the
+  selected evidence from one. A difference needs both sides. Phrase an unconfirmed
+  relationship as a question. The person decides what becomes a cited draft.
 
 ## Try a local exchange
 

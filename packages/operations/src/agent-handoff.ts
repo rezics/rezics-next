@@ -2,13 +2,26 @@ import type { Static } from 'typebox';
 import * as T from 'typebox/type';
 import { Value } from 'typebox/value';
 import {
+  ComparisonContextSchema,
+  ComparisonProposalSchema,
+  comparisonInstructions,
+  comparisonMatches,
+  comparisonValid,
+} from './agent-handoff-comparison.ts';
+import {
   LibraryContextSchema,
   LibraryProposalSchema,
   libraryInstructions,
   libraryMatches,
   libraryValid,
 } from './agent-handoff-library.ts';
-import { inferenceReplyLimit } from './inference.ts';
+import {
+  ListContextSchema,
+  ListProposalSchema,
+  listInstructions,
+  listMatches,
+  listValid,
+} from './agent-handoff-list.ts';
 import {
   PassageContextSchema,
   PassageProposalSchema,
@@ -17,12 +30,20 @@ import {
   passageValid,
 } from './agent-handoff-passage.ts';
 import {
+  ReaderContextSchema,
+  ReaderProposalSchema,
+  readerInstructions,
+  readerMatches,
+  readerValid,
+} from './agent-handoff-reader.ts';
+import {
   ReadingContextSchema,
   ReadingProposalSchema,
   readingInstructions,
   readingMatches,
   readingValid,
 } from './agent-handoff-reading.ts';
+import { inferenceReplyLimit } from './inference.ts';
 
 export { readingChanges } from './agent-handoff-reading.ts';
 
@@ -35,7 +56,14 @@ export const AgentHandoffSchema = T.Object(
   {
     ...envelope,
     request: T.String({ minLength: 1, maxLength: 1000, pattern: '\\S' }),
-    context: T.Union([PassageContextSchema, ReadingContextSchema, LibraryContextSchema]),
+    context: T.Union([
+      PassageContextSchema,
+      ReadingContextSchema,
+      LibraryContextSchema,
+      ListContextSchema,
+      ReaderContextSchema,
+      ComparisonContextSchema,
+    ]),
   },
   closed,
 );
@@ -43,6 +71,9 @@ export const AgentHandoffProposalSchema = T.Union([
   PassageProposalSchema,
   ReadingProposalSchema,
   LibraryProposalSchema,
+  ListProposalSchema,
+  ReaderProposalSchema,
+  ComparisonProposalSchema,
 ]);
 export type AgentHandoff = Static<typeof AgentHandoffSchema>;
 export type AgentHandoffContext = AgentHandoff['context'];
@@ -61,6 +92,12 @@ export function isAgentHandoff(value: unknown): value is AgentHandoff {
       return readingValid(context);
     case 'library':
       return libraryValid(context);
+    case 'list':
+      return listValid(context);
+    case 'reader':
+      return readerValid(context);
+    case 'comparison':
+      return comparisonValid(context);
   }
 }
 
@@ -73,6 +110,12 @@ export function handoffInstructions(context: AgentHandoffContext) {
       return readingInstructions();
     case 'library':
       return libraryInstructions(context);
+    case 'list':
+      return listInstructions(context);
+    case 'reader':
+      return readerInstructions(context);
+    case 'comparison':
+      return comparisonInstructions(context);
   }
 }
 
@@ -128,6 +171,12 @@ export function matchesHandoff(context: AgentHandoffContext, value: unknown): va
       return value.kind === context.kind && readingMatches(context, value);
     case 'library':
       return value.kind === context.kind && libraryMatches(context, value);
+    case 'list':
+      return value.kind === context.kind && listMatches(context, value);
+    case 'reader':
+      return value.kind === context.kind && readerMatches(context, value);
+    case 'comparison':
+      return value.kind === context.kind && comparisonMatches(context, value);
   }
 }
 
