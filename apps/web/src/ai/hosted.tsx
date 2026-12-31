@@ -6,16 +6,16 @@ import { useAIVisibility } from '../settings/ai-display';
 import { useHostedSession } from './hosted-access';
 import { HostedReview, HostedReviewActive, type HostedSession } from './hosted-review';
 
-type HostedProps = { task: InferenceTask; accept: (text: string) => boolean };
+type HostedProps = { task: InferenceTask; accept: (text: string) => boolean; retired?: boolean };
 
 // Wait for the choice window to settle before offering payment for a specific row.
 export const HostedOffers = createContext(true);
 
-export function HostedAction({ task, accept }: HostedProps) {
+export function HostedAction({ task, accept, retired = false }: HostedProps) {
   if (!useContext(HostedOffers)) return null;
   return (
     <PlatformAgent>
-      {(session) => <HostedReview key={task.ticket} {...session} task={task} accept={accept} />}
+      {(session) => <HostedReview key={task.ticket} {...session} task={task} accept={accept} retired={retired} />}
     </PlatformAgent>
   );
 }

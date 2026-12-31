@@ -20,7 +20,9 @@ can reveal private interests or members-only material. Check the text before sha
   Inspect the prompt, account, price and maximum first. Only sending an approved quote
   can bill a Wallet. Use **Preview OpenAI suggestions** to bring a valid reply into your draft.
   If you fold the panel while payment is unresolved, **Return to payment** reopens the same request.
-  Check Wallet before retrying. If you stop waiting, note the quote ID before editing the draft again.
+  Check Wallet before retrying. A retry can start the original request if it never arrived.
+  When the feed changes, check the original quote in Wallet. You can still stop waiting.
+  Note an unconfirmed quote ID before editing the draft again.
   Closing the dialog ends the local review. It cannot cancel a charge.
 
 Check the draft and its preview before applying it. The model can suggest phrases to promote or demote,
@@ -37,8 +39,10 @@ The caller retires it when the session ends. The [prompt builder](model-prompt.t
 numbered kinds, titles and excerpts explicitly. IDs stay in the tab. The prompt contains a fresh ticket so a
 reply for an earlier batch cannot reorder a new set of items with the same numbers. Changing drafts,
 editing the rules or closing the panel retires an ordinary transfer. During payment, edits pause and
-the original request stays mounted for recovery. If the batch changes, keep the receipt and discard
-the suggestions. Reopen the panel for the new batch.
+the original request stays mounted for recovery. If the batch changes, retire its ticket even
+if those entries return. Keep the receipt and discard the suggestions. A lost reply becomes
+an unconfirmed charge. Never retry or quote a retired ticket. Reopen **Get AI suggestions**
+for a fresh request. Hiding new offers in Settings leaves recovery for the same batch intact.
 
 All paths accept one JSON object, optionally in a single Markdown code fence, up to 16,384 UTF-16
 code units. It must return the same ticket, the [editable preferences](tuning.ts) and an exact
