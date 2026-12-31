@@ -95,7 +95,7 @@ async function transferAuth(
   const barrier = { accountId, version: 1, at };
   const source = { ...barrier, receiptId, continuationId: newId(route) };
   const root = { ...barrier, route, receiptId, minimumAuthnEpoch: '2' };
-  const config = { origin: 'http://platform.test', secret };
+  const config = { origin: 'http://platform.test', secret, revision: 'a'.repeat(40) };
   const { authClosure } = connectMainAuthority(config, handler);
   const advance = (read = authClosure) => advanceMainAuthClosure(main, read, deadline());
   const retry = async (read = authClosure) => {
@@ -250,7 +250,7 @@ async function exercise(platform: Pool, main: Pool) {
     lifecycle: (request, end) => readMainLifecycle(platform, request, end),
     erasure: (evidence, end) => receiveMainErasureEvidence(platform, evidence, end),
   });
-  const client = connectMainAuthority({ origin: 'http://platform.test', secret }, handler);
+  const client = connectMainAuthority({ origin: 'http://platform.test', secret, revision: 'a'.repeat(40) }, handler);
   const project = () => advanceMainLifecycle(main, partitionOf(route), client.lifecycle, deadline());
   const initial = message(accountId, receiptId);
   const send = (data: MainErasureEvidence) => client.erasure(data, deadline());

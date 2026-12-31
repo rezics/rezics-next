@@ -14,6 +14,7 @@ import {
 import { parseDelegationReference } from './delegation-read.ts';
 import { AccessUnavailableError } from './unavailable.ts';
 import home from './main-authority-home.sql';
+import issuer from './main-authority-installation.sql';
 import actor from './main-authority-actor.sql';
 import assignment from './main-authority-delegation.sql';
 import exposure from './main-authority-exposure.sql';
@@ -30,6 +31,12 @@ export async function verifyPlatformDecisions(pool: Pool, deadline: number) {
 
 function unavailable(): never {
   throw new AccessUnavailableError('overloaded');
+}
+
+async function installationOf(client: PoolClient) {
+  const row = await issuer.run(client, {});
+  if (!row?.installation) unavailable();
+  return row.installation;
 }
 
 function address(ticket: MainTicket) {
@@ -93,7 +100,7 @@ async function prior(client: PoolClient, ticket: MainTicket): Promise<MainDecisi
 /** One Platform-only transaction. No Main checkout or RPC while holding any lock.
  * A recovery that finds no decision races a delayed original by inserting cancel
  * under the same unique key. A READ COMMITTED successor sees the actual winner. */
-export function platformMainAuthority(pool: Pool): MainAuthority {
+export function platformMainAuthority(pool: Pool): MainAuthority & { probe(deadline: number): Promise<string> } {
   function transact<T>(deadline: number, work: (client: PoolClient) => Promise<T>) {
     return withBoundedCommandConnection(pool, deadline, async (client) => {
       await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
@@ -109,6 +116,9 @@ export function platformMainAuthority(pool: Pool): MainAuthority {
 
   function decide(ticket: MainTicket, identity: MainIdentity | undefined, deadline: number) {
     return transact(deadline, async (client) => {
+      // A missing decision is meaningful only inside the original issuer.
+      // Check on the same connection before resolving an interrupted proposal.
+      if ((await installationOf(client)) !== ticket.installation) unavailable();
       const existing = await prior(client, ticket);
       if (existing) return existing;
       const current = identity ? await vote(client, identity, true) : 'cancel';
@@ -124,7 +134,12 @@ export function platformMainAuthority(pool: Pool): MainAuthority {
   }
 
   return {
-    current: (identity, progress, deadline) => transact(deadline, (client) => vote(client, identity, progress)),
+    probe: (deadline) => withBoundedReadConnection(pool, deadline, installationOf),
+    current: (identity, progress, deadline) =>
+      transact(deadline, async (client) => ({
+        installation: await installationOf(client),
+        vote: await vote(client, identity, progress),
+      })),
     decide(proposal, deadline) {
       if (!isMainProposal(proposal)) throw new TypeError('Invalid Main proposal');
       return decide(proposal.ticket, proposal.identity, deadline);
@@ -132,6 +147,7 @@ export function platformMainAuthority(pool: Pool): MainAuthority {
     resolve: (ticket, deadline) => decide(ticket, undefined, deadline),
     delivered(ticket, deadline) {
       return transact(deadline, async (client) => {
+        if ((await installationOf(client)) !== ticket.installation) unavailable();
         if ((await prior(client, ticket)) !== 'commit') unavailable();
         await hold(client, ticket.partition);
         await acknowledge.run(client, { ...address(ticket), binding: ticket.binding });

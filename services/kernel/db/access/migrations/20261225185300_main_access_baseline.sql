@@ -64,8 +64,28 @@ CREATE TRIGGER main_erasure_late_changed AFTER INSERT OR UPDATE OF resolved_at O
 CREATE TABLE access.main_authority_delivery (
     partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
     attempt_id uuid NOT NULL,
+    queued_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    installation uuid NOT NULL,
     binding text NOT NULL CHECK (binding ~ '^[A-Za-z0-9_-]{43}$'),
     PRIMARY KEY (partition_no, attempt_id)
+);
+
+CREATE INDEX main_authority_delivery_age ON access.main_authority_delivery (queued_at);
+
+-- Short-lived admission evidence only. Settlement never uses this row.
+CREATE TABLE access.main_recovery (
+    partition_no integer NOT NULL,
+    installation uuid NOT NULL,
+    binding text NOT NULL,
+    worker_run uuid NOT NULL,
+    database_name name NOT NULL,
+    worker_role name NOT NULL,
+    server_start timestamp with time zone NOT NULL,
+    observed_at timestamp with time zone NOT NULL,
+    oldest_delivery timestamp with time zone,
+    newest_delivery timestamp with time zone,
+    PRIMARY KEY (partition_no),
+    CHECK ((partition_no = 0))
 );
 
 CREATE FUNCTION access.account_discovery_after() RETURNS trigger
@@ -906,6 +926,29 @@ ALTER TABLE access.agent_identity_recovery
     ADD CONSTRAINT agent_identity_recovery_route_account_id_direction_receipt_fkey
     FOREIGN KEY (route, account_id, direction, receipt_id)
     REFERENCES access.agent_identity_intent(route, account_id, direction, receipt_id);
+
+-- Only homes with an unfinished page or failure retain lag. Scanning a
+-- home never advances the actual Platform epoch or revision.
+CREATE TABLE access.main_lifecycle_lag (
+    partition_no integer NOT NULL,
+    pending_since timestamp with time zone NOT NULL,
+    stalled_since timestamp with time zone NOT NULL,
+    retry_at timestamp with time zone,
+    PRIMARY KEY (partition_no),
+    CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+CREATE TABLE access.main_lifecycle_scan (
+    partition_no integer NOT NULL,
+    visit bigint NOT NULL,
+    started_at timestamp with time zone,
+    last_sweep_at timestamp with time zone,
+    max_sweep_ms double precision NOT NULL,
+    PRIMARY KEY (partition_no),
+    CHECK ((partition_no = 0))
+);
+
+INSERT INTO access.main_lifecycle_scan (partition_no, visit, max_sweep_ms) VALUES (0, 0, 0);
 
 -- Local progress only. Platform's discovery revisions never authorize a request.
 CREATE TABLE access.main_lifecycle_checkpoint (

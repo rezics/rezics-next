@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { migratePlatform } from '../../scripts/migrations.ts';
-import { advanceMainLifecycle, readMainLifecycle } from '../../src/access/main-lifecycle.ts';
+import { advanceMainLifecycle, mainLifecycleSweep, readMainLifecycle } from '../../src/access/main-lifecycle.ts';
 import { MAIN_LIFECYCLE_PAGE_SIZE, type MainLifecycleReader } from '../../src/access/main-lifecycle-contract.ts';
 import { enableMainErasureReceiving } from '../../src/access/main-erasure.ts';
 import { ERASURE_PARTICIPANT_VERSION } from '../../src/access/contract/erasure.ts';
@@ -9,7 +9,7 @@ import fence from '../../src/access/lifecycle-fence.sql';
 import erase from '../../src/access/lifecycle-erasure.sql';
 import expire from '../../src/access/lifecycle-registration-expiry.sql';
 import { createPool } from '../../src/database/pool.ts';
-import { newId, partitionOf } from '../../src/route/route.ts';
+import { newId, partitionOf, PARTITIONS } from '../../src/route/route.ts';
 import { decodeLocator } from '../../src/history/contract/index.ts';
 import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
@@ -291,6 +291,69 @@ async function handoff(platform: Pool, main: Pool) {
   ).toEqual([{ state: 'deleted', version: null }]);
 }
 
+async function restartedSweep(platform: Pool, main: Pool) {
+  const tail = PARTITIONS - 1;
+  const tailRoute = tail * 16;
+  const ids = Array.from({ length: 5 }, () => newId(tailRoute));
+  await platform.query(
+    `INSERT INTO access.account (route, account_id, kind, state, transaction_id)
+     SELECT $1, id, 'actor', 'active', gen_random_uuid() FROM unnest($2::uuid[]) AS id`,
+    [tailRoute, ids],
+  );
+  const visited: number[] = [];
+  let failing = true;
+  const read: MainLifecycleReader = async (request, deadline) => {
+    visited.push(request.partition);
+    if (request.partition === tail - 1 && failing) throw new Error('One unavailable home');
+    // One row per page forces the four-page allowance to expire at the tail.
+    const page = await readMainLifecycle(platform, request, deadline);
+    return { ...page, rows: page.rows.slice(0, 1), more: page.rows.length > 1 };
+  };
+  const deadline = () => Date.now() + 5000;
+  const restart = async () => (await mainLifecycleSweep(main, read)).step(deadline());
+  const observe = async () => (await mainLifecycleSweep(main, read)).observe(deadline());
+  // Skip the unrelated idle prefix of each sweep.
+  const seek = (round: number) =>
+    main.query(
+      "UPDATE access.main_lifecycle_scan SET visit=$1, started_at=statement_timestamp() - interval '90 seconds'",
+      [4 * (round * PARTITIONS - 2)],
+    );
+  await seek(1);
+  await expect(restart()).rejects.toThrow('One unavailable home');
+  for (let i = 0; i < 4; i++) expect(await restart()).toBe(i < 3);
+  await restart();
+  expect(visited).toEqual([tail - 1, tail, tail, tail, tail, 0]);
+  await main.query(
+    `UPDATE access.main_lifecycle_lag
+     SET pending_since=statement_timestamp() - interval '3 minutes',
+         stalled_since=statement_timestamp() - interval '3 minutes',
+         retry_at=statement_timestamp() + interval '1 minute'
+     WHERE partition_no=$1`,
+    [tail - 1],
+  );
+  const lag = await observe();
+  expect(lag).toMatchObject({ pendingHomes: 2, stalledHomes: 1 });
+  expect(lag.lastSweepAt).toBeGreaterThan(lag.oldestPendingAt!);
+  expect(lag.maxSweepMs).toBeGreaterThanOrEqual(90_000);
+  visited.length = 0;
+  await seek(2);
+  await restart();
+  await restart();
+  expect(visited).toEqual([tail]);
+  expect(await observe()).toMatchObject({ pendingHomes: 1, stalledHomes: 1 });
+  const delivered = await main.query('SELECT FROM access.account WHERE route=$1 AND account_id=ANY($2::uuid[])', [
+    tailRoute,
+    ids,
+  ]);
+  expect(delivered.rowCount).toBe(5);
+  await seek(3);
+  await main.query('UPDATE access.main_lifecycle_lag SET retry_at=statement_timestamp()');
+  failing = false;
+  await restart();
+  expect(visited).toEqual([tail, tail - 1]);
+  expect(await observe()).toMatchObject({ pendingHomes: 0, stalledHomes: 0, oldestPendingAt: null });
+}
+
 test('Platform hands off changed accounts and waits for every accepted effect before Main tombstones once', async () => {
   const empty = new URL(process.env.DATABASE_URL!);
   empty.pathname = '/template0';
@@ -303,6 +366,7 @@ test('Platform hands off changed accounts and waits for every accepted effect be
     try {
       await historical(platform, main);
       await handoff(platform, main);
+      await restartedSweep(platform, main);
     } finally {
       await closeDatabaseResources(() => main.end(), product.close);
     }
