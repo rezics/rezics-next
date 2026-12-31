@@ -1,6 +1,5 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
-import type { WorkContext } from '../work/registry.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
 import { withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import { createLifecycleInternals, LifecycleDeniedError } from './lifecycle.ts';
@@ -13,7 +12,6 @@ import release from './organization-close-release.sql';
 import inverse from './organization-close-inverse.sql';
 import terminal from './membership-inverse-20261025093747-terminal.sql';
 
-const workflowName = 'accounts.organization-close-page';
 // One organization and at most 63 distinct participants per original.
 const pageSize = 63;
 function allow(value: unknown): asserts value {
@@ -178,46 +176,28 @@ export function createOrganizationCloseRunner(config: { pool: Pool; clock?: () =
   };
 }
 
-export function registerOrganizationCloseWork(context: WorkContext): void {
+// Platform also calls the runner directly from its own relay. Only the
+// Main service imports the private scheduling table.
+export function createOrganizationCloseStep(context: Pick<WorkContext, 'pool' | 'clock'>) {
   const runner = createOrganizationCloseRunner(context);
-  const effect = DBOS.registerStep(runner.step, {
-    name: `${workflowName}.run`,
-    retriesAllowed: true,
-    maxAttempts: 10,
-    intervalSeconds: 1,
-  });
-  async function enqueue(organizationId: string, step: number) {
-    await context.client.enqueue(
-      {
-        workflowName,
-        queueName: 'workflows',
-        workflowID: `${workflowName}:${organizationId}:${step}`,
-        workflowIDReusePolicy: 'return-existing',
-      },
-      organizationId,
-      step,
-    );
-  }
-  DBOS.registerWorkflow(
-    async (organizationId: string, step: number) => {
-      const result = await effect(organizationId, step);
-      if (result.next !== null) await enqueue(organizationId, result.next);
-    },
-    { name: workflowName },
+  const statement = import('./close-job-claim.sql');
+  return async function step() {
+    const { default: claim } = await statement;
+    const job = await claim.run(context.pool);
+    if (!job) return false;
+    // A lost reply replays the same native page unless its final checkpoint
+    // committed, in which case the trigger already scheduled its successor.
+    await runner.step(job.organizationId, job.step);
+    return true;
+  };
+}
+
+export function registerOrganizationCloseWork(context: WorkContext): void {
+  context.addService(() =>
+    startPageService(
+      context.pool,
+      { consumer: 'organization_close', activeMs: 10, idleMs: 500, retryMs: 100 },
+      createOrganizationCloseStep(context),
+    ),
   );
-  context.addEffects([
-    {
-      name: 'organization_close',
-      types: ['com.rezics.access.account-tombstoned.v1'],
-      async run(event) {
-        const { accountId } = event.data as { accountId: string };
-        const route = routeOf(accountId);
-        allow(route !== null);
-        const work = await withConnection(context.pool, (client) =>
-          read.run(client, { route, organization_id: accountId }),
-        );
-        if (work && !work.complete) await enqueue(accountId, work.step);
-      },
-    },
-  ]);
 }

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createPool } from '../../src/database/pool.ts';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
-import { createCommittedContinuations } from '../../src/access/committed-continuations.ts';
+import { createOperatorFenceStep } from '../../src/access/operator-fence-work.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { accountsWorkModule } from '../../src/access/membership-work.ts';
 import { startWorker } from '../../src/worker.ts';
@@ -17,7 +17,6 @@ const {
   facts,
   kernelUrl,
   kernelHttp,
-  access,
   issuer,
   audience,
   routeKey,
@@ -204,16 +203,36 @@ async function rootFor(accountId: string) {
   ).rows[0];
   return required(await readyBindings().continuations.read(row.operation_key, accountId), 'Missing root');
 }
+async function jobFor(accountId: string) {
+  const result = await facts.query<{
+    continuationId: string;
+    previous: string | null;
+    parked: boolean;
+    leased: boolean;
+  }>(
+    `SELECT j.continuation_id AS "continuationId", j.previous_page_key AS previous,
+            j.next_attempt IS NULL AS parked, j.claim_id IS NOT NULL AS leased
+       FROM access.operator_fence_job j JOIN access.committed_continuation c USING (route,continuation_id)
+       WHERE c.route=$1 AND c.account_id=$2`,
+    [routeOf(accountId), accountId],
+  );
+  expect(result.rows.length).toBeLessThanOrEqual(1);
+  return result.rows[0];
+}
+
 if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
-  const input = JSON.parse(process.env.OPERATOR_FENCE_CRASH_PAGE) as { reference: string; key: string };
-  const port = createCommittedContinuations({
-    pool: kernel,
-    access,
-    referenceKeys: { current: 1, keys: new Map([[1, Buffer.from(input.key, 'base64url')]]) },
-  });
-  console.log(JSON.stringify(await port.continueCommittedPage(input.reference)));
-  // Abrupt process loss after the page's commits, before scheduling a child.
-  process.exit(71);
+  const key = Buffer.from(process.env.OPERATOR_FENCE_CRASH_PAGE, 'base64url');
+  const step = createOperatorFenceStep(
+    { pool: kernel, clock: () => new Date() },
+    { current: 1, keys: new Map([[1, key]]) },
+  );
+  try {
+    await step();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('fence checkpoint lost')) process.exit(71);
+    throw error;
+  }
+  throw new Error('Expected a crash after the first native page');
 } else if (process.env.OPERATOR_FENCE_WORKER) {
   await startWorker({ databaseUrl: kernelUrl, executorId: `fencing-${randomUUID()}`, poolSize: 10 }, [
     accountsWorkModule,
@@ -269,6 +288,7 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
     const root = await rootFor(f.operator.accountId);
     expect(root.barrierReceiptId).toBe(result.receiptId);
     expect(root.allowlist.map((value) => value.step)).toEqual(['revoke-auth-sessions', 'operator-responsibility-page']);
+    expect(await jobFor(f.operator.accountId)).toMatchObject({ previous: null, leased: false });
     await startKernelWorker();
     try {
       await waitFor(
@@ -303,7 +323,7 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
           [routeOf(f.operator.accountId), f.operator.accountId],
         )
       ).rows[0].n,
-    ).toBe(3);
+    ).toBe(4);
     for (const token of f.credentialTokens) {
       const refused = await kernelHttp.fetch(
         new Request(`${audience}/v1/accounts?ids=${f.operator.accountId}`, {
@@ -327,13 +347,12 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
         )
       ).rowCount,
     ).toBe(1);
+    await waitFor(async () => !(await jobFor(f.operator.accountId)));
     await stopKernelWorker();
-    const steps = await facts.query(`SELECT s.workflow_uuid, count(*)::integer AS n
-      FROM dbos.workflow_status w JOIN dbos.operation_outputs s ON s.workflow_uuid=w.workflow_uuid
-      WHERE w.name='accounts.operator-fence-page' AND s.function_name='accounts.operator-fence-page.run'
-      GROUP BY s.workflow_uuid`);
-    expect(steps.rows).toHaveLength(3);
-    expect(steps.rows.every((row) => row.n === 1)).toBe(true);
+    expect(
+      (await facts.query("SELECT 1 FROM dbos.workflow_status WHERE name='accounts.operator-fence-page' LIMIT 1"))
+        .rowCount,
+    ).toBe(0);
     // Trusted recovery is idempotent with completed worker pages.
     await readyBindings().continuations.continueCommitted(root.reference);
     expect((await suspended(f.subjects[0]!)).epoch).toBe('2');
@@ -346,31 +365,45 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
     const result = (await response.json()).suspension;
     const root = await rootFor(f.operator.accountId);
     expect(root.barrierReceiptId).toBe(result.receiptId);
-    const crashed = Bun.spawn(['bun', fileURLToPath(import.meta.url)], {
-      env: {
-        ...process.env,
-        OPERATOR_FENCE_CRASH_PAGE: JSON.stringify({
-          reference: root.reference,
-          key: Buffer.from(referenceKeys.keys.get(1)!).toString('base64url'),
-        }),
-      },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-    const [output, errors] = await Promise.all([
-      new Response(crashed.stdout).text(),
-      new Response(crashed.stderr).text(),
-    ]);
-    expect(await crashed.exited).toBe(71);
-    expect(errors).toBe('');
-    const first = JSON.parse(output) as { next: string; pageKey: string };
+    const queued = required(await jobFor(f.operator.accountId), 'Missing native fence job');
+    const route = routeOf(f.operator.accountId);
+    // Commit every subject receipt, then lose the whole worker before an
+    // acknowledgement can move its cursor past the first page.
+    await facts.query(`CREATE FUNCTION access.reject_fence_checkpoint() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.continuation_id::text = TG_ARGV[0] THEN RAISE EXCEPTION 'fence checkpoint lost'; END IF; RETURN NEW; END $$`);
+    await facts.query(`CREATE TRIGGER reject_fence_checkpoint BEFORE UPDATE OF previous_page_key ON access.operator_fence_job
+      FOR EACH ROW EXECUTE FUNCTION access.reject_fence_checkpoint('${queued.continuationId}')`);
+    try {
+      const crashed = Bun.spawn(['bun', fileURLToPath(import.meta.url)], {
+        env: {
+          ...process.env,
+          OPERATOR_FENCE_CRASH_PAGE: Buffer.from(referenceKeys.keys.get(1)!).toString('base64url'),
+        },
+        stdout: 'ignore',
+        stderr: 'pipe',
+      });
+      const errors = await new Response(crashed.stderr).text();
+      expect(errors).toBe('');
+      expect(await crashed.exited).toBe(71);
+    } finally {
+      await facts.query('DROP TRIGGER reject_fence_checkpoint ON access.operator_fence_job');
+      await facts.query('DROP FUNCTION access.reject_fence_checkpoint()');
+    }
+    expect(await jobFor(f.operator.accountId)).toMatchObject({ previous: null, leased: true });
+    const first = (
+      await facts.query<{ next: string }>(
+        `SELECT next_cursor AS next FROM access.operator_fence_page
+        WHERE route=$1 AND continuation_id=$2 AND cursor IS NULL`,
+        [route, queued.continuationId],
+      )
+    ).rows[0]!;
     expect(first.next).toBeString();
     const late = await readyBindings().operators.responsibilityWorkPage({
       operatorAccountId: f.operator.accountId,
-      limit: 100,
-      cursor: first.next!,
+      limit: 63,
+      cursor: first.next,
     });
-    const transferred = late.operators[0]!;
+    const transferred = late.operators.find((item) => f.subjects.includes(item.subjectAccountId))!;
     const nextOperator = await person();
     const held = (
       await readyBindings().operators.reserveResponsibility({
@@ -385,26 +418,47 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
       expectedVersion: '1',
       key: randomUUID(),
     });
-    // Restart the trusted continuation port. Its first page receipts survive.
-    const restarted = createCommittedContinuations({ pool: kernel, access, referenceKeys });
-    await restarted.continueCommitted(root.reference);
+    await facts.query(
+      "UPDATE access.operator_fence_job SET next_attempt='-infinity' WHERE route=$1 AND continuation_id=$2",
+      [route, queued.continuationId],
+    );
+    await startKernelWorker();
+    await waitFor(async () => !(await jobFor(f.operator.accountId)));
+    await stopKernelWorker();
     expect((await suspended(transferred.subjectAccountId)).fenced).toBe(false);
     for (const subject of f.subjects.filter((id) => id !== transferred.subjectAccountId)) {
       expect((await suspended(subject)).epoch).toBe('2');
     }
-    await startKernelWorker();
-    await waitFor(
-      async () =>
-        (
-          await facts.query(
-            "SELECT count(*)::integer AS n FROM dbos.workflow_status WHERE name='accounts.operator-fence-page' AND status='SUCCESS'",
-            [],
-          )
-        ).rows[0].n >= 6,
-    );
-    await stopKernelWorker();
+    await readyBindings().continuations.continueCommitted(root.reference);
     expect((await suspended(transferred.subjectAccountId)).epoch).toBe('1');
     expect((await suspended(f.subjects[0]!)).epoch).toBe('2');
+  }, 60_000);
+
+  test('an expired continuation parks until governance renews the same root', async () => {
+    const operator = await person();
+    const subject = await person();
+    await link(operator.accountId, subject.accountId);
+    expect((await suspensionRoute(operator.accountId)).status).toBe(200);
+    const root = await rootFor(operator.accountId);
+    const step = createOperatorFenceStep({ pool: kernel, clock: () => new Date(root.expiresAt) }, referenceKeys);
+    expect(await step()).toBe(true);
+    const job = required(await jobFor(operator.accountId), 'Missing parked job');
+    expect(job).toMatchObject({ parked: true, leased: false, previous: null });
+    expect(await step()).toBe(false);
+    expect((await suspended(subject.accountId)).fenced).toBe(false);
+    await expect(
+      readyBindings().continuations.renew(await bearer(subject.caller), job.continuationId),
+    ).rejects.toThrow();
+    expect(await jobFor(operator.accountId)).toEqual(job);
+    await readyBindings().continuations.renew(await bearer(governor.caller), job.continuationId);
+    expect(await jobFor(operator.accountId)).toMatchObject({ parked: false, continuationId: job.continuationId });
+    const resumed = createOperatorFenceStep({ pool: kernel, clock: () => new Date() }, referenceKeys);
+    expect(await resumed()).toBe(true);
+    expect((await suspended(subject.accountId)).fenced).toBe(true);
+    expect(await jobFor(operator.accountId)).toBeUndefined();
+    await readyBindings().continuations.renew(await bearer(governor.caller), job.continuationId);
+    expect(await resumed()).toBe(false);
+    expect((await suspended(subject.accountId)).epoch).toBe('2');
   }, 60_000);
 
   test('opaque responsibility pages refuse altered, foreign, stale and invalid-limit cursors before scanning', async () => {

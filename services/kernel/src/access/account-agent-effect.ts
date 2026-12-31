@@ -3,7 +3,7 @@ import type { TSchema } from 'typebox';
 import type { Pool } from 'pg';
 import { NoActiveDefinitionReleaseError } from '../semantic/contract/identity-errors.ts';
 import { withConnection } from '../database/pool.ts';
-import type { Effect } from '../events/effects.ts';
+import { createAccessDelivery } from './effect-delivery.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { ACCESS_EVENTS } from './events.ts';
 import { reverseDeletedAccountAgent } from './agent-verification.ts';
@@ -73,13 +73,13 @@ function validateEvent(event: CloudEvent): string {
   return accountId;
 }
 
-/** Register through the accounts WorkModule; delivery retries after an account commit. */
-export function createAccountAgentEffect(pool: Pool): Effect {
-  return {
+/** The native receiver reloads the exact event after the account commit. */
+export function createAccountAgentEffect(pool: Pool) {
+  return createAccessDelivery({
     name: 'account_agent',
     types: [...ACCOUNT_AGENT_EVENT_TYPES],
     run: (event) => applyAccountAgentEffect(pool, event),
-  };
+  });
 }
 
 /** Each delivery uses its account reference to converge from the anchored current row. */

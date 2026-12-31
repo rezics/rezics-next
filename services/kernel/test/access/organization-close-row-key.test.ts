@@ -1,14 +1,18 @@
-import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { LIFECYCLE_SERVICE_ID } from '../../src/access/lifecycle-history.ts';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { DBOS } from '@dbos-inc/dbos-sdk';
-import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { afterAll, expect, test } from 'bun:test';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
+import { createPool } from '../../src/database/pool.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createLifecycleCommands, createLifecycleInternals, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
-import { createOrganizationCloseRunner } from '../../src/access/organization-close-work.ts';
+import { lifecycleExecutor } from '../../src/access/lifecycle-20261025094010-command.ts';
+import closePage from '../../src/access/organization-close-page.sql';
+import {
+  createOrganizationCloseRunner,
+  createOrganizationCloseStep,
+} from '../../src/access/organization-close-work.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 
-const pool = createReceiptTestPool(process.env.DATABASE_URL!);
+const pool = createPool(process.env.DATABASE_URL!);
 const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
 const commands = createLifecycleCommands({ pool, access });
 const internal = createLifecycleInternals({
@@ -18,27 +22,9 @@ const internal = createLifecycleInternals({
   recoveryEvidence: async () => null,
 });
 const runner = createOrganizationCloseRunner({ pool });
-const workflow = DBOS.registerWorkflow(
-  async (org: string, sequence: number) =>
-    DBOS.runStep(() => runner.step(org, sequence), { name: 'close-row-key.page', retriesAllowed: false }),
-  { name: 'close-row-key' },
-);
-beforeAll(async () => {
-  DBOS.setConfig({
-    name: 'close-row-key-test',
-    systemDatabaseUrl: process.env.DATABASE_URL!,
-    systemDatabaseSchemaName: 'dbos',
-    runMigrations: false,
-    logLevel: 'error',
-  });
-  await DBOS.launch();
-});
-afterAll(async () => {
-  await DBOS.shutdown();
-  await pool.end();
-});
+afterAll(() => pool.end());
 const key = () => crypto.randomUUID();
-const step = async (org: string, sequence: number) => (await DBOS.startWorkflow(workflow)(org, sequence)).getResult();
+const step = (org: string, sequence: number) => createOrganizationCloseRunner({ pool }).step(org, sequence);
 type MemberRow = { row_key: string; member_account_id: string };
 async function rows(org: string) {
   return (
@@ -155,7 +141,7 @@ test('close stores only an independent cursor and every membership gets a random
 });
 
 for (const reset of [false, true]) {
-  test(`native DBOS close removes more than three pages exactly once, replaying committed pages${reset ? ' and resetting the cursor' : ''}`, async () => {
+  test(`native close removes more than three pages exactly once, replaying committed pages${reset ? ' and resetting the cursor' : ''}`, async () => {
     const { org, members } = await fixture(101);
     const initial = await rows(org);
     expect(initial).toHaveLength(405);
@@ -175,23 +161,23 @@ for (const reset of [false, true]) {
       const work = await checkpoint(org);
       expect(work.cursor_row_key).toBe(result.next === null ? null : expected.at(-1)!.row_key);
       independent(work, members);
+      const route = routeOf(org)!;
+      const kind = 'access.organization-close.page';
       const receipt = await pool.query(
-        "SELECT response FROM core.receipt WHERE partition_no=$1 AND command_kind='access.organization-close.page' AND idempotency_key=ANY($2::text[])",
+        `SELECT response FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+           AND command_kind=$3 AND idempotency_key=ANY($4::text[])`,
         [
-          routeOf(org)! >>> 4,
-          nativeReceiptKeyCandidates(
-            pool,
-            'access.organization-close.page',
-            LIFECYCLE_SERVICE_ID,
-            `${routeOf(org)}:organization-close:${org}:${sequence}`,
-          ),
+          partitionOf(route),
+          LIFECYCLE_SERVICE_ID,
+          kind,
+          nativeReceiptKeyCandidates(pool, kind, LIFECYCLE_SERVICE_ID, `${route}:organization-close:${org}:${sequence}`),
         ],
       );
       expect(receipt.rows[0].response.members.sort()).toEqual(
         [...new Set(expected.map((row) => row.member_account_id))].sort(),
       );
       const after = await rows(org);
-      // A fresh DBOS invocation must hit the native receipt, even after completion.
+      // A fresh invocation must hit the native receipt, even after completion.
       expect(await step(org, sequence)).toEqual(result);
       expect(await rows(org)).toEqual(after);
       expect(await checkpoint(org)).toEqual(work);
@@ -221,8 +207,18 @@ for (const reset of [false, true]) {
   }, 120000);
 }
 
-test('a failed checkpoint rolls back the page deletions and terminal slots together', async () => {
+test('a failed checkpoint rolls back its page and leaves another organization runnable before retry', async () => {
   const { org } = await fixture(26);
+  const { org: sibling } = await fixture(1);
+  const advance = createOrganizationCloseStep({ pool, clock: () => new Date() });
+  const due = async () =>
+    pool.query(
+      `UPDATE access.organization_close_job j SET next_attempt='-infinity'
+     FROM access.organization_close w WHERE w.route=$1 AND w.organization_id=$2
+       AND (j.route,j.receipt_id)=(w.route,w.receipt_id)`,
+      [routeOf(org), org],
+    );
+  expect((await due()).rowCount).toBe(1);
   const before = await rows(org);
   const work = await checkpoint(org);
   await pool.query(`CREATE FUNCTION access.reject_close_checkpoint() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -230,7 +226,9 @@ test('a failed checkpoint rolls back the page deletions and terminal slots toget
   await pool.query(`CREATE TRIGGER reject_close_checkpoint BEFORE UPDATE ON access.organization_close
     FOR EACH ROW EXECUTE FUNCTION access.reject_close_checkpoint('${org}')`);
   try {
-    await expect(step(org, 0)).rejects.toThrow('checkpoint refused');
+    await expect(advance()).rejects.toThrow('checkpoint refused');
+    expect(await advance()).toBe(true);
+    expect(await checkpoint(sibling)).toMatchObject({ complete: true, step: 1 });
     expect(await rows(org)).toEqual(before);
     expect(await checkpoint(org)).toEqual(work);
     expect(
@@ -245,19 +243,84 @@ test('a failed checkpoint rolls back the page deletions and terminal slots toget
     await pool.query('DROP TRIGGER reject_close_checkpoint ON access.organization_close');
     await pool.query('DROP FUNCTION access.reject_close_checkpoint()');
   }
-  expect(await step(org, 0)).toEqual({ count: 63, next: 1 });
-  expect(await step(org, 1)).toEqual({ count: 42, next: null });
+  expect((await due()).rowCount).toBe(1);
+  expect(await advance()).toBe(true);
+  expect(await checkpoint(org)).toMatchObject({ complete: false, step: 1 });
+  expect(await rows(org)).toHaveLength(42);
+  expect(await advance()).toBe(true);
+  expect(await checkpoint(org)).toMatchObject({ complete: true, step: 2 });
+  expect((await due()).rowCount).toBe(0);
+  expect(await advance()).toBe(false);
 });
 
-test('an exactly full final page is followed by an empty page that clears the cursor', async () => {
-  const { org } = await fixture(16);
+async function exactly63() {
+  const result = await fixture(16);
+  // Remove only historical intervals. Every member still has a current row.
   await pool.query(
-    'DELETE FROM access.organization_member WHERE route=$1 AND organization_id=$2 AND row_key=ANY($3::uuid[])',
-    [routeOf(org), org, (await rows(org)).slice(0, 2).map((row) => row.row_key)],
+    `DELETE FROM access.organization_member
+      WHERE route=$1 AND organization_id=$2 AND row_key IN (
+        SELECT row_key FROM access.organization_member
+         WHERE route=$1 AND organization_id=$2 AND NOT upper_inf(valid) ORDER BY row_key LIMIT 2
+      )`,
+    [routeOf(result.org), result.org],
   );
+  return result;
+}
+
+test('an exactly full final page is followed by an empty page that clears the cursor', async () => {
+  const { org } = await exactly63();
   expect(await step(org, 0)).toEqual({ count: 63, next: 1 });
   expect(await rows(org)).toEqual([]);
   expect((await checkpoint(org)).cursor_row_key).not.toBeNull();
   expect(await step(org, 1)).toEqual({ count: 0, next: null });
   expect(await checkpoint(org)).toMatchObject({ complete: true, cursor_row_key: null });
 });
+
+for (const count of [63, 100]) {
+  test(`an interrupted 100-row close resumes its original ${count}-row receipt before the next page`, async () => {
+    const { org, members } = count === 63 ? await exactly63() : await fixture(25);
+    const route = routeOf(org)!;
+    const before = await rows(org);
+    const accounts = [...new Set(before.slice(0, 100).map((row) => row.member_account_id))];
+    // The old native command committed the deletion and release list together.
+    // Repeated historical intervals keep this fixture below 64 distinct parties.
+    const snapshot = await lifecycleExecutor(pool)(
+      {
+        route,
+        id: org,
+        kind: 'organization-close.page',
+        key: `organization-close:${org}:0`,
+        input: { sequence: 0 },
+        history: { subject: org, member: accounts, owner: accounts.filter((id) => id === members[0]) },
+      },
+      async (tx, transactionId) => {
+        const page = await closePage.run(tx, {
+          route,
+          organization_id: org,
+          transaction_id: transactionId,
+          page_size: 100,
+        });
+        if (!page) throw new Error('Missing original page');
+        return { count: page.count, members: page.members as string[], handle: null };
+      },
+    );
+    expect(snapshot.value.count).toBe(count);
+    expect(await checkpoint(org)).toMatchObject({ step: 0, complete: false });
+    const advance = createOrganizationCloseStep({ pool, clock: () => new Date() });
+    expect(await advance()).toBe(true);
+    expect(await checkpoint(org)).toMatchObject({ step: 1, complete: count === 63 });
+    expect(await rows(org)).toEqual(before.slice(100));
+    expect(
+      (
+        await pool.query(
+          'SELECT 1 FROM access.membership_inverse WHERE route=$1 AND account_id=ANY($2::uuid[]) AND group_id=$3',
+          [routeOf(members[0]!), accounts, org],
+        )
+      ).rowCount,
+    ).toBe(0);
+    expect(await step(org, 0)).toEqual({ count, next: count === 63 ? null : 1 });
+    if (count === 100) expect(await advance()).toBe(true);
+    expect(await checkpoint(org)).toMatchObject({ complete: true, cursor_row_key: null });
+    expect(await advance()).toBe(false);
+  }, 30_000);
+}

@@ -37,6 +37,7 @@ import {
 } from './membership-work-config.ts';
 import type { Access } from '../request/access.ts';
 import { createAccountAgentEffect } from './account-agent-effect.ts';
+import { registerAccessDelivery } from './effect-delivery.ts';
 import {
   createLifecycleCommands,
   createLifecycleInternals,
@@ -274,7 +275,7 @@ export function createAccountsWorkModule(options: Options = {}): WorkModule {
       registerAccountDiscoveryWork(context);
       registerCurrentResourceRolesWork(context);
       registerAccounts(context, membershipWorkPorts(context, options, config));
-      context.addEffects([createAccountAgentEffect(context.pool)]);
+      registerAccessDelivery(context, createAccountAgentEffect(context.pool));
       if (config) registerOperatorFenceWork(context, config.referenceKeys);
       if (options.sessionRevocation) registerSessionRevocationWork(context, options.sessionRevocation);
       registerOrganizationCloseWork(context);

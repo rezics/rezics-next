@@ -1,9 +1,8 @@
-import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { LIFECYCLE_SERVICE_ID } from '../../src/access/lifecycle-history.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createLifecycleCommands, createLifecycleInternals, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createOrganizationCloseRunner } from '../../src/access/organization-close-work.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
@@ -18,7 +17,6 @@ import {
 let db: GrowthDatabase;
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  configureTestReceiptKeys(db.admin);
   db.pool.options.max = 1;
 });
 afterAll(async () => {
@@ -26,6 +24,8 @@ afterAll(async () => {
 });
 const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
 const key = () => Bun.randomUUIDv7();
+const pageSize = 63;
+const precedingPages = (members: number) => Math.floor((2 * (members - pageSize)) / pageSize);
 const organizationRoute = 0x2771,
   memberRoute = 0x2781;
 async function seedFixedIndexes() {
@@ -95,9 +95,9 @@ async function seedOrganization(count: number, history = false) {
     [memberRoute, org, members],
   );
   if (history) {
-    const prefix = Math.floor((count * 2 - 126) / 63) * 63;
+    const prefix = precedingPages(count) * pageSize;
     const rowKey = (position: number) => `00000000-0000-4000-8000-${position.toString(16).padStart(12, '0')}`;
-    const preceding = (position: number) => rowKey(position > prefix ? position + 63 : position);
+    const preceding = (position: number) => rowKey(position > prefix ? position + pageSize : position);
     // Both intervals of preceding members come before the fixed page. Any
     // incomplete prefix page and the measured members' repeated history follow it.
     // The owner's native creation row is first, so its random default cannot
@@ -111,12 +111,20 @@ async function seedOrganization(count: number, history = false) {
         organizationRoute,
         org,
         [owner, ...members],
-        [rowKey(1), ...members.map((_, i) => (i < 63 ? rowKey(prefix + i + 1) : preceding(2 * (i - 63) + 2)))],
-        [rowKey(1), ...members.map((_, i) => (i < 63 ? rowKey(count * 2 + 64 + i) : preceding(2 * (i - 63) + 3)))],
+        [
+          rowKey(1),
+          ...members.map((_, i) => (i < pageSize ? rowKey(prefix + i + 1) : preceding(2 * (i - pageSize) + 2))),
+        ],
+        [
+          rowKey(1),
+          ...members.map((_, i) =>
+            i < pageSize ? rowKey(count * 2 + pageSize + 1 + i) : preceding(2 * (i - pageSize) + 3),
+          ),
+        ],
       ],
     );
   }
-  return { owner, org, measuredMembers: members.slice(0, 63) };
+  return { owner, org, measuredMembers: members.slice(0, pageSize) };
 }
 async function context(owner: string, pool = db.pool) {
   const actor = await authenticateAccount(
@@ -165,7 +173,7 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
            ON m.route=w.route AND m.organization_id=w.organization_id
          WHERE w.route=$1 AND w.organization_id=$2
            AND m.row_key > COALESCE(w.cursor_row_key, '00000000-0000-0000-0000-000000000000'::uuid)
-         ORDER BY m.row_key LIMIT 63
+         ORDER BY m.row_key LIMIT $4
        )
        SELECT b.*, EXISTS (
          SELECT 1 FROM access.membership_inverse i
@@ -176,12 +184,12 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
          WHERE i.route=$3 AND i.account_id=b.member_account_id AND i.kind='organization' AND i.group_id=$2
            AND c.related_account_id=$2 AND c.purpose='membership'
        ) AS reserved FROM batch b ORDER BY b.row_key`,
-      [organizationRoute, org, memberRoute],
+      [organizationRoute, org, memberRoute, pageSize],
     );
     const selectedRows = selected.rows.length;
     const distinctMembers = new Set(selected.rows.map((row) => row.member_account_id)).size;
-    expect(selectedRows).toBe(63);
-    expect(distinctMembers).toBe(63);
+    expect(selectedRows).toBe(pageSize);
+    expect(distinctMembers).toBe(pageSize);
     expect(selected.rows.map((row) => row.member_account_id).sort()).toEqual([...measuredMembers].sort());
     expect(selected.rows.every((row) => row.reserved)).toBe(true);
     // Retain the existing capture's native auto_explain notices for diagnostics;
@@ -196,19 +204,22 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
     client.on('notice', retainPlan);
     client.release(); // The measured runner uses this pool's single connection.
     try {
-      expect(await runner.step(org, sequence)).toEqual({ count: 63, next: sequence + 1 });
+      expect(await runner.step(org, sequence)).toEqual({ count: pageSize, next: sequence + 1 });
     } finally {
       client.removeListener('notice', retainPlan);
       nativePlans.push({ scale, organizationId: org, sequence, plans });
     }
+    const kind = 'access.organization-close.page';
     const receipt = await db.admin.query(
-      `SELECT response FROM core.receipt WHERE partition_no=$1
-       AND command_kind='access.organization-close.page' AND idempotency_key=ANY($2::text[])`,
+      `SELECT response FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+       AND command_kind=$3 AND idempotency_key=ANY($4::text[])`,
       [
-        organizationRoute >>> 4,
+        partitionOf(organizationRoute),
+        LIFECYCLE_SERVICE_ID,
+        kind,
         nativeReceiptKeyCandidates(
           db.pool,
-          'access.organization-close.page',
+          kind,
           LIFECYCLE_SERVICE_ID,
           `${organizationRoute}:organization-close:${org}:${sequence}`,
         ),
@@ -222,7 +233,7 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
           [routeOf(org), org],
         )
       ).rows[0].n,
-    ).toBeGreaterThan(63);
+    ).toBeGreaterThan(pageSize);
     return { selectedRows, distinctMembers };
   }
   function recordEvidence(samples: readonly ReportSample[]) {
@@ -239,11 +250,11 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
           distinctMembers,
           releaseCalls,
         });
-        expect(selectedRows).toBe(63);
-        expect(distinctMembers).toBe(63);
+        expect(selectedRows).toBe(pageSize);
+        expect(distinctMembers).toBe(pageSize);
         expect(releaseCalls).toBeGreaterThan(0);
         expect(releaseCalls).toBeLessThanOrEqual(distinctMembers);
-        expect(distinctMembers).toBeLessThanOrEqual(63);
+        expect(distinctMembers).toBeLessThanOrEqual(pageSize);
       });
   }
   const report = await checkGrowth(db, {
@@ -254,7 +265,7 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     counted: {
       read: (value) => value as Awaited<ReturnType<typeof operation>>,
-      limits: { selectedRows: 63, distinctMembers: 63 },
+      limits: { selectedRows: pageSize, distinctMembers: pageSize },
       bounds: { selectedRows: 'constant', distinctMembers: 'constant' },
     },
     async grow(_database, scale, previous) {
@@ -263,7 +274,7 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
         [0, 1].map(async () => ({
           ...(await seedOrganization(scale, true)),
           sequence: 0,
-          pages: Math.floor((scale * 2 - 126) / 63),
+          pages: precedingPages(scale),
         })),
       );
       await seedOrganization(scale, true);
@@ -271,7 +282,7 @@ test('one deep cleanup page stays bounded as current, history and unrelated memb
         await setup.tombstone(await context(target.owner, db.admin), { accountId: target.org, key: key() });
         while (target.sequence < target.pages) {
           const result = await preparation.step(target.org, target.sequence);
-          expect(result.count).toBe(63);
+          expect(result.count).toBe(pageSize);
           target.sequence++;
         }
       }

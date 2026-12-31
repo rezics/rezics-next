@@ -29,7 +29,14 @@ import { createCommerceCommands } from '../../src/commerce/commands.ts';
 import { insertOrder } from '../../src/commerce/store.ts';
 import type { Offer } from '../../src/commerce/model.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, PARTITIONS, partitionOf, routeOf } from '../../src/route/route.ts';
+import {
+  liveCopyRecoveryPages,
+  recoverLiveCopyPartition,
+  registerLiveCopyRecovery,
+} from '../../src/access/live-copy-work.ts';
+import { COMMAND_STEP_RETRIES } from '../../src/work/retries.ts';
+import { CommandUnavailableError } from '../../src/access/unavailable.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import type { WorkContext } from '../../src/work/registry.ts';
@@ -155,10 +162,14 @@ async function nativeEvent(route: number, position: bigint) {
   };
   return event;
 }
-async function librarySource(curator = people.alice.accountId, visibility: 'public' | 'private' = 'public') {
+async function librarySource(
+  curator = people.alice.accountId,
+  visibility: 'public' | 'private' = 'public',
+  subjectRoute = 0x5500,
+) {
   const route = routeOf(curator)!,
     collectionId = newId(route),
-    subjectId = newId(0x5500);
+    subjectId = newId(subjectRoute);
   await runCommand(
     db.pool,
     {
@@ -237,6 +248,53 @@ async function rows(orderId: string) {
     )
   ).rows;
 }
+
+test.serial(
+  'an unavailable listing receiver retains its original hold while the independent coverage frontiers advance',
+  async () => {
+    const curator = people.alice.accountId;
+    const pair = await librarySource(curator, 'public', routeOf(curator)! ^ 0x1000);
+    const copy = (await admitListingSource(context, pair))!;
+    const home = partitionOf(copy.route);
+    const receiver = partitionOf(copy.receiver_route);
+    await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [receiver]);
+    try {
+      await recoverLiveCopyPartition(context, home);
+      const pending = await db.admin.query(
+        `SELECT t.state, t.next_run > now() AS deferred, b.covered, b.sales_covered, b.work_covered, b.receipts_covered
+         FROM access.live_copy_transition t
+         JOIN access.live_copy_bootstrap b ON b.partition_no=t.route>>4
+         JOIN access.live_copy_hold h USING (route,source_domain,transition_id)
+         JOIN access.lifecycle_coordination c USING (route,account_id,reservation_id)
+         WHERE t.route=$1 AND t.transition_id=$2 AND h.account_id=$3 AND c.purpose='live-copy'`,
+        [copy.route, copy.transition_id, curator],
+      );
+      expect(pending.rows).toEqual([
+        {
+          state: 'pending',
+          deferred: true,
+          covered: true,
+          sales_covered: true,
+          work_covered: true,
+          receipts_covered: true,
+        },
+      ]);
+    } finally {
+      await db.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [receiver]);
+    }
+    expect(await recoverLiveCopyPartition(context, home)).toBe(false);
+    expect(await readLiveCopyResult(db.pool, copy)).toBeNull();
+    // Move only this claim's retry time. The original source and receiver
+    // still have to authorize the exact effect on the next page.
+    await db.admin.query(
+      "UPDATE access.live_copy_transition SET next_run=now() WHERE route=$1 AND transition_id=$2 AND state='pending'",
+      [copy.route, copy.transition_id],
+    );
+    expect(await recoverLiveCopyPartition(context, home)).toBe(true);
+    expect(await readLiveCopyResult(db.pool, copy)).toMatchObject({ outcome: 'applied' });
+  },
+  120000,
+);
 
 test.serial(
   'The default native creator-sales and foreign Library-copy paths apply each exact admitted transition at most once, remain private, and cannot revive personal payload across account deletion',
@@ -418,7 +476,48 @@ test.serial(
 );
 
 test.serial(
-  'a crash after the native receiving commit recovers only exact consume, without rewriting the sale',
+  'live copy recovery yields hot homes and retries transient failures without pinning the sweep',
+  async () => {
+    let elapsed = 0;
+    const homes: number[] = [];
+    const page = liveCopyRecoveryPages(
+      async (home) => {
+        homes.push(home);
+        if (home === 0) throw new CommandUnavailableError('overloaded', home);
+        if (home === 1) throw new Error('Missing native evidence');
+        return home === PARTITIONS - 1;
+      },
+      PARTITIONS - 1,
+      () => elapsed,
+    );
+    for (let count = 0; count < 8; count++) expect(await page()).toBe(true);
+    const visitMs = (10 * 60_000) / PARTITIONS;
+    expect(await page()).toBe(false);
+    elapsed += visitMs;
+    expect(homes).toEqual(Array(8).fill(PARTITIONS - 1));
+
+    const { maxAttempts, intervalSeconds, backoffRate } = COMMAND_STEP_RETRIES;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      await expect(page()).rejects.toBeInstanceOf(CommandUnavailableError);
+      expect(homes.at(-1)).toBe(0);
+      elapsed += 1000 * intervalSeconds * backoffRate ** attempt - 1;
+      if (!attempt) await expect(page()).rejects.toThrow('Missing native evidence');
+      else expect(await page()).toBe(false);
+      expect(homes.at(-1)).toBe(attempt + 1);
+      elapsed++;
+    }
+    for (let home = maxAttempts + 1; home < PARTITIONS - 1; home++) {
+      elapsed += visitMs;
+      await page();
+    }
+    expect(new Set(homes).size).toBe(PARTITIONS);
+    expect(await page()).toBe(true);
+    expect(homes.at(-1)).toBe(PARTITIONS - 1);
+  },
+);
+
+test.serial(
+  'native maintenance resumes a receiver commit after restart without rewriting the sale or dispatching a workflow',
   async () => {
     const source = await seed();
     const copy = (await prepareCreatorSaleDelivery(context, source.locator, source.creator))!;
@@ -439,8 +538,63 @@ test.serial(
         people.bob.accountId,
       ]),
     ).rejects.toThrow('Unresolved account responsibility');
+    const home = partitionOf(copy.route);
+    const retired = 'access.liveCopy.every-10-minutes';
+    await client.applySchedules([
+      {
+        scheduleName: retired,
+        workflowName: 'access.liveCopy.sweep',
+        schedule: '*/10 * * * *',
+        cronTimezone: 'UTC',
+        automaticBackfill: false,
+        queueName: 'maintenance',
+      },
+    ]);
+    const starts: Parameters<WorkContext['addService']>[0][] = [];
+    await registerLiveCopyRecovery(
+      {
+        ...context,
+        addService(start) {
+          starts.push(start);
+        },
+      },
+      home,
+    );
+    expect(await client.getSchedule(retired)).toBeNull();
+    expect(starts).toHaveLength(1);
+    const once = async () => {
+      // Starting dispatches one page immediately. Stop waits for its full
+      // settlement and prevents the process from reaching a second page.
+      const service = await starts[0]!();
+      await service.stop();
+    };
+    const transition = async () =>
+      (
+        await db.admin.query(
+          `SELECT state, next_run<=now() AS due, result_id FROM access.live_copy_transition
+       WHERE route=$1 AND transition_id=$2`,
+          [copy.route, copy.transition_id],
+        )
+      ).rows;
+    const pending = [{ state: 'pending', due: true, result_id: null }];
+    expect(await transition()).toEqual(pending);
+    await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [home]);
+    try {
+      await once();
+      expect(await transition()).toEqual(pending);
+    } finally {
+      await db.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [home]);
+    }
+    await Promise.all([once(), once()]);
+    expect(await transition()).toEqual([{ state: 'complete', due: false, result_id: terminal!.resultId }]);
     await recoverCreatorSale(context, liveCopyLocator(copy));
-    await recoverCreatorSale(context, liveCopyLocator(copy));
+    expect(
+      (
+        await db.admin.query(
+          "SELECT workflow_uuid FROM dbos.workflow_status WHERE name IN ('access.liveCopy.recover','access.liveCopy.sweep') LIMIT 1",
+        )
+      ).rows,
+    ).toEqual([]);
     expect(await rows(source.locator.orderId)).toEqual(before);
     expect(await readLiveCopyResult(db.pool, copy)).toEqual(terminal);
     expect(
