@@ -16,7 +16,7 @@ import { ContributionAttributionSchema } from '../access/contract/contribution-a
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { SitemapQuerySchema, SitemapBoardPageSchema } from '../content/schemas.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, previewRead, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
@@ -945,7 +945,13 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       customMethod('/v1/collections/:collectionId', 'publish'),
       {
         params: collectionParams,
-        headers: headers(),
+        headers: t.Object({
+          [IDEMPOTENCY_HEADER]: t.String({
+            minLength: 3,
+            maxLength: 1024,
+            description: 'The decoded key cannot contain spaces.',
+          }),
+        }),
         body: strict(collectionPublishQueryRequestSchema),
         response: {
           200: strict(collectionPublicationStatusSchema),
@@ -1097,7 +1103,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         params: collectionParams,
         body: strict(t.Object(copySelectionBody, closed)),
         response: { 200: copyPreviewSchema, ...failures() },
-        detail: writeDetail('collection.copy_preview', 'collection:create'),
+        detail: { ...detail('collection.copy_preview', 'collection:create'), ...previewRead },
       },
       async ({ params, body, actor, admission, job, set, request }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');

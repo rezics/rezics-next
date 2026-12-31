@@ -24,6 +24,7 @@ function freezeClass(budgets: Record<RateLimitFamily, Budget>): Record<RateLimit
 export const RATE_LIMIT_V1: Budgets = Object.freeze({
   anonymous: freezeClass({
     write: minute(10),
+    preview: minute(10),
     upload: day(1),
     video_part: minute(1),
     video_upload: day(1),
@@ -41,6 +42,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   }),
   'new-account': freezeClass({
     write: minute(30),
+    preview: minute(30),
     upload: day(5),
     video_part: minute(480),
     video_upload: day(5),
@@ -58,6 +60,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   }),
   member: freezeClass({
     write: minute(120),
+    preview: minute(120),
     upload: day(30),
     video_part: minute(1200),
     video_upload: day(30),
@@ -75,6 +78,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   }),
   trusted: freezeClass({
     write: minute(600),
+    preview: minute(600),
     upload: day(100),
     video_part: minute(3600),
     video_upload: day(100),
@@ -92,6 +96,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   }),
   service: freezeClass({
     write: minute(6000),
+    preview: minute(6000),
     upload: day(10000),
     video_part: minute(12000),
     video_upload: day(10000),

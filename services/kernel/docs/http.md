@@ -18,6 +18,12 @@ authorization are independent. Resolve local response references through `compon
 Full, index and exact-operation documents factor identical problems after viewer filtering.
 A document includes only the schema dependencies of its selected operations.
 
+The [idempotency header](../src/http/idempotency-key.ts) contains a quoted Structured Field string.
+OpenAPI publishes the serialized value as the parameter example. Generate a fresh key for a new command.
+For a UUID, send the value of `JSON.stringify(uuid)` as the complete header value. The quotation marks
+are part of the header. Declare any tighter requirements on the decoded key in the header schema description
+and enforce them at the operation. Exact agent discovery includes the parameter description and wire example.
+
 [Problem definitions](../../../packages/operations/src/problem.ts) pair each code with its status, title, retry
 policy and possible command effects. The [HTTP mapper](../src/http/problem.ts) supplies the effect of this attempt
 and a request ID. A domain declares its own refusal codes and typed extensions through `problemSchema`.

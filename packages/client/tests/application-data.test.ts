@@ -14,6 +14,7 @@ import {
   type GameSaveValue,
   type LauncherPreferences,
 } from '../src/index.ts';
+import { offlineQueue } from '../src/offline-queue.ts';
 import { recordingClient } from './recording-client.ts';
 
 const account = '019a1b2c-3d4e-7f00-8a00-000000000001';
@@ -77,6 +78,55 @@ test('rejected and ambiguous writes never retry automatically or include private
     expect(error.status).toBe(status);
     expect(error.message).not.toContain('secret');
     expect(requests).toHaveLength(1);
+  }
+});
+
+test('a reopened queue preserves the later of local backoff and Kernel admission without spending attempts', async () => {
+  for (const [hint, wait] of [
+    ['45', 45_000],
+    ['Thu, 01 Jan 1970 00:00:45 GMT', 45_000],
+    ['invalid', 2000],
+    ['1', 2000],
+    [undefined, 2000],
+  ] as const) {
+    let now = 0;
+    let stored: unknown;
+    const open = () =>
+      offlineQueue(
+        {
+          load: async () => stored,
+          save: async (_, value) => {
+            stored = structuredClone(value);
+          },
+        },
+        (value): value is null => value === null,
+        () => now,
+      );
+    const item = await open().enqueue(account, null);
+    const { client, requests } = fixture(() =>
+      now < wait
+        ? Response.json({}, { status: 429, headers: hint ? { 'retry-after': hint } : {} })
+        : Response.json({ ...saved, revision: 9, value: null }),
+    );
+    const send = () =>
+      open().send(account, item.key, async ({ key, payload }) => {
+        await writeApplicationData(client, account, { ...change, key, value: payload });
+      });
+    await expect(send()).rejects.toThrow('unconfirmed');
+    for (const time of [2000, 6000, 14_000, 30_000, wait - 1]) {
+      if (time >= wait) continue;
+      now = time;
+      await expect(send()).rejects.toThrow('Wait');
+    }
+    expect(requests).toHaveLength(1);
+    expect(await open().list(account)).toEqual([{ ...item, status: 'retry', retryAt: wait, attempts: 1 }]);
+    now = wait;
+    await send();
+    expect(requests.map((request) => request.headers.get('idempotency-key'))).toEqual(
+      Array(2).fill(JSON.stringify(item.key)),
+    );
+    expect(await requests[1]!.text()).toBe(await requests[0]!.text());
+    expect(await open().list(account)).toEqual([]);
   }
 });
 

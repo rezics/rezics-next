@@ -1,4 +1,5 @@
 import { desktopPaths, entryPaths } from '@rezics/operations/entries';
+import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { Type as t } from 'typebox';
 import { AgentError, closed, result, tool, type AgentContext } from './runtime.ts';
 
@@ -170,7 +171,16 @@ export function catalogueTools(context: AgentContext) {
             ? definition.parameters
                 .filter(object)
                 .slice(0, 64)
-                .map(({ name, in: location, required }) => ({ name, location, required }))
+                .map(({ name, in: location, required, description, example }) => ({
+                  name,
+                  location,
+                  required,
+                  ...(location === 'header' &&
+                    name === IDEMPOTENCY_HEADER && {
+                      ...(typeof description === 'string' && description.length <= 512 && { description }),
+                      ...(typeof example === 'string' && example.length <= 512 && { example }),
+                    }),
+                }))
             : [],
           mediaTypes: Object.keys(body),
           responses: object(definition.responses) ? Object.keys(definition.responses) : [],

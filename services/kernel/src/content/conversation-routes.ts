@@ -1,5 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
-import type { createApp } from '../http/route-metadata.ts';
+import { previewRead, type createApp } from '../http/route-metadata.ts';
 import { t } from 'elysia';
 import {
   conversationAppendSchema,
@@ -138,7 +138,8 @@ export function conversationRoutes(app: ReturnType<typeof createApp>, deps: Know
         params: draftParams,
         body: strictContentSchema(t.Object(review, closed)),
         response: response(t.Object({ conversation: conversationSchema, previewSha256: hash }, closed)),
-        detail: privateDetail('preview', true),
+        // Disclosure requires the same account action and body limit as publication.
+        detail: { ...privateDetail('preview', true), ...previewRead },
       },
       async ({ params, actor, body, admission, job, session }) => {
         requireAccount(actor);

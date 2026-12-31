@@ -56,10 +56,7 @@ export function success<S extends TSchema>(schema: S, write: boolean) {
 }
 
 export function commandHeaders() {
-  return t.Object(
-    { [IDEMPOTENCY_HEADER]: t.String({ description: 'Quoted structured field string of 1 to 255 characters.' }) },
-    { additionalProperties: true },
-  );
+  return t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
 }
 
 export function hostedMediaFailures() {
