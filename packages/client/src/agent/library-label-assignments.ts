@@ -1,10 +1,9 @@
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import { entrySubject, incarnationId, view } from './library-entry-record.ts';
+import { assignmentList, headRevision } from './library-label-record.ts';
 import { checkPage, invalid, page, revision, unexpected } from './library-requests.ts';
 import { closed, id, result, tool, type AgentContext } from './runtime.ts';
-
-const assignmentList = 'library_label.assignment_list';
 
 export function labelAssignmentTool(context: AgentContext) {
   return tool(
@@ -28,7 +27,7 @@ export function labelAssignmentTool(context: AgentContext) {
       if (
         view === 'FULL' &&
         labelId &&
-        (parent?.id !== labelId || !Value.Check(revision, parent.revision) || typeof parent.name !== 'string')
+        (parent?.id !== labelId || !Value.Check(headRevision, parent.revision) || typeof parent.name !== 'string')
       )
         unexpected();
       return {
@@ -38,7 +37,7 @@ export function labelAssignmentTool(context: AgentContext) {
             !Value.Check(id, row.id) ||
             !Value.Check(id, row.labelId) ||
             !Value.Check(id, row.subjectId) ||
-            !Value.Check(revision, row.revision) ||
+            !Value.Check(headRevision, row.revision) ||
             (subjectId && row.subjectId !== subjectId) ||
             (labelId && row.labelId !== labelId)
           )

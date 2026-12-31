@@ -39,12 +39,9 @@ also need `allowDiscard`. A tool argument cannot grant authority or replace host
 Use `library_shelf_summary` or `library_shelf_types` to answer a count question.
 `library_entry_list` pages saved statuses by update time. Keep the selection and limit
 even on a sparse FULL page. Use `library_entry_ordered` for supported sorts. A paired
-ordered read also requires progress read access. Personal score ordering requires
-separate rating access. A missing rank does not imply the book is unranked.
-
-Use `library_label_assignments` with one `subjectId` or one `labelId`. BASIC by label
-includes assignments with no status. FULL by Subject adds label names. FULL by label
-also needs progress read access. A label assignment has its own identity and revision.
+ordered read also requires progress read access. Personal score ordering on a paired
+connection needs `agent_ratings:read` alongside `agent_library:read` and
+`agent_progress:read`. A missing rank does not imply the book is unranked.
 
 1. Read `library_entry_get` on the exact Subject. Keep `incarnationId` and `revision`
    together. A new entry can reuse a revision. Check an earlier change by passing
@@ -78,6 +75,53 @@ Keep it out of URLs and public messages. In the same account, choose **My Librar
 Organize → Open status proposal**. The owner can uncheck entries and edit the status.
 Only a separate Web confirmation after preview applies the change. A changed or replaced
 entry requires a new proposal. Neither path records progress.
+
+## Organize private labels
+
+Use `library_labels` with a literal name prefix `q`, or `purpose:"wishlist"` alone for
+the designated wish list. Keep the exact label ID and revision. Page
+`library_label_assignments` by one `subjectId` or `labelId`. BASIC by label includes
+Subjects without status. FULL by Subject adds label names. FULL by label also needs
+progress access. Assignment IDs and revisions belong to each membership.
+
+For a paired connection use `agent_library:read`, adding `agent_labels:write` for changes
+or consolidation review. Protected Subjects may also need `agent_subjects:read`.
+Private labels leave reading status alone. Check the exact work or edition before acting.
+
+- Confirm `library_label_create` with a name. Only set `purpose:"wishlist"` by explicit
+  request. Confirm `library_label_rename` with `labelId`, catalogue `revision` and new
+  `name`. On a collision, stop and review both IDs.
+- For 1–16 selected `subjectIds`, pass the full `label` row and `action` of `assign` or
+  `unassign` to `library_label_proposal`. Explain skipped rows. Keep only wanted exact
+  rules for separate host approval. Send each approved call individually.
+  `library_label_assign` needs `canonicalSubjectConfirmed: true` because a merge can
+  redirect the Subject. `library_label_unassign` needs discard access and the exact
+  `labelId`, `subjectId`, `assignmentId` and assignment `revision`.
+- To undo one removal, confirm `library_label_assignment_restore` with its receipt
+  and a new key. The 720-hour window starts at removal. Never guess a deletion revision.
+  Only an account token host can use `library_label_delete` and `library_label_restore`.
+  Deleting hides every assignment, requires discard access and `allAssignmentsConfirmed: true`.
+  Restore uses the deletion receipt and revives only still-valid assignments.
+
+### Move selected assignments between labels
+
+1. Use `library_label_consolidation_review` with distinct `sourceLabelId` and
+   `targetLabelId` plus 1–16 ordered `items` of `subjectId`, `assignmentId` and
+   `revision`. A null command blocks the whole selection. Review any smaller set anew.
+2. Show both labels and every effect. An existing destination assignment stays in place.
+   Each successful move removes its source assignment. The source label survives.
+   With discard access and separate approval, pass the unchanged command to
+   `library_label_consolidation_confirm` with `confirmed: true` and `removeSourceConfirmed: true`.
+   Save the returned `ticket` privately. The plan lasts 15 minutes.
+3. Read `library_label_consolidation_result` with `sourceLabelId` and `confirmationId`.
+   Keep one writer. For `next.action` of `apply` or `retry`, approve the corresponding
+   `library_label_consolidation_apply` or `library_label_consolidation_retry` separately
+   with discard access, `ticket`, `item: next.item`, `key: ticket.plan.keys[action][item]`
+   and `confirmed: true`. Apply advances one pending item. Retry resumes a processing item.
+4. To stop pending moves, confirm `library_label_consolidation_cancel` with the ticket
+   and its `plan.keys.cancel`. Reconcile processing items even after cancellation.
+   Read results after uncertainty. Report partial moves and withheld rows separately.
+   Save each moved row's `undo` before plan expiry. Restoring that source keeps the target.
 
 ## Review an official designation
 
