@@ -50,7 +50,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {};
-export const Guest: Story = { args: { visitor: 'Signed Out' } };
+export const Guest: Story = { globals: { visitor: 'guest' } };
 
 export const Index: Story = {
   name: 'Catalogue',
@@ -177,7 +177,7 @@ export const IndexBookReturn: Story = {
 };
 export const CataloguePageReturn: Story = {
   tags: ['!dev', 'interaction'],
-  args: { visitor: 'Signed Out' },
+  globals: { visitor: 'guest' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const total = await openPreviewCatalogue(canvasElement, preview, 'works', m.rw_home_books());
@@ -199,9 +199,9 @@ export const CataloguePageReturn: Story = {
     const sparse = results().getByRole('link', { name: 'A Map Still Unfolding' }).closest('li')!;
     await expect(sparse.querySelector('[data-slot="cover"]')).toHaveAttribute('data-state', 'placeholder');
 
-    await userEvent.click(pageLinks().getByRole('link', { name: 'Next page' }));
+    await userEvent.click(pageLinks().getByRole('link', { name: 'Page 2' }));
     await waitFor(() =>
-      expect(pageLinks().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
+      expect(pageLinks().getByRole('status', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
     );
     const second = titles();
     ids.push(...workIds());
@@ -209,9 +209,9 @@ export const CataloguePageReturn: Story = {
 
     await userEvent.click(pageLinks().getByRole('link', { name: 'Page 3' }));
     await waitFor(() =>
-      expect(pageLinks().getByRole('link', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page'),
+      expect(pageLinks().getByRole('status', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page'),
     );
-    await expect(pageLinks().queryByRole('link', { name: 'Next page' })).not.toBeInTheDocument();
+    await expect(pageLinks().getAllByRole('link')).toHaveLength(2);
     const last = titles();
     await expect(last).toHaveLength(total - first.length - second.length);
     await expect(new Set([...ids, ...workIds()]).size).toBe(total);

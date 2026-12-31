@@ -636,7 +636,7 @@ export function PersonalLibraryPage({
         ) : null}
         {numbered && numbered.through < numbered.pages ? (
           <p className="w-full text-center text-sm text-muted-foreground">
-            {m.library_window_direct_limit({ last: numbered.through })}
+            {pageDescription} · {m.library_window_direct_limit({ last: numbered.through })}
           </p>
         ) : null}
       </>

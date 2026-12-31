@@ -90,11 +90,10 @@ export function ShelfPagination({
   next: string | null;
   top?: boolean;
 }) {
-  const current = navigation?.page ?? controls?.number;
-  const previous = navigation && navigation.page > 1 ? navigation.page - 1 : controls?.previous;
-  const forward = navigation && navigation.page < navigation.through ? navigation.page + 1 : next;
-  const start = !navigation && controls?.first && !controls.visited?.includes(null);
-  if (!forward && previous === undefined && !start) return null;
+  const current = controls?.number;
+  const previous = controls?.previous;
+  const start = controls?.first && !controls.visited?.includes(null);
+  if (!navigation && !next && previous === undefined && !start) return null;
   const href = (position: ShelfPosition) =>
     controls
       ? controls.href(position)
@@ -154,20 +153,32 @@ export function ShelfPagination({
       </div>
     );
   }
-  if (navigation && navigation.through === navigation.pages && !top) {
+  if (navigation) {
+    const atBoundary = navigation.page === navigation.through && navigation.through < navigation.pages;
     return (
-      <div data-shelf-pages="bottom" aria-busy={controls?.busy}>
-        <CataloguePageNavigation
-          page={navigation.page}
-          pages={navigation.pages}
-          hrefForPage={href}
-          labels={labels}
-          disabled={!!controls?.busy}
-          onPageChange={(page) => {
-            if (page !== current) move(page, 'page');
-          }}
-        />
-      </div>
+      <CataloguePageNavigation
+        page={navigation.page}
+        pages={navigation.through}
+        hrefForPage={href}
+        labels={labels}
+        className={top ? 'mx-0 w-auto py-0' : ''}
+        disabled={!!controls?.busy}
+        onPageChange={(page) => move(page, 'page')}
+        continuation={
+          atBoundary &&
+          next && (
+            <PageLink
+              direction="next"
+              href={href(next)}
+              aria-label={labels.next}
+              aria-disabled={controls?.busy || undefined}
+              onClick={(event) => click(event, next, 'next')}
+            >
+              {labels.next}
+            </PageLink>
+          )
+        }
+      />
     );
   }
   const destination = (target: ShelfPosition, kind: Parameters<EntriesWindowControls['move']>[0], name: string) => (
@@ -201,15 +212,7 @@ export function ShelfPagination({
           </PaginationItem>
         )}
         {previous !== undefined && destination(previous, 'previous', labels.previous)}
-        {navigation ? (
-          <PageChoice
-            current={navigation.page}
-            pages={Array.from({ length: navigation.through }, (_, i) => i + 1)}
-            label={(page) => `${page} / ${navigation.pages}`}
-            disabled={!!controls?.busy}
-            choose={(page) => move(page, 'page')}
-          />
-        ) : current ? (
+        {current ? (
           <VisitedPages
             current={current}
             visited={controls?.visited}
@@ -221,8 +224,8 @@ export function ShelfPagination({
             <PagePosition>{m.subject_connections_current_page()}</PagePosition>
           </PaginationItem>
         )}
-        {forward !== null && destination(forward, 'next', labels.next)}
-        {!top && current && forward === null && (
+        {next !== null && destination(next, 'next', labels.next)}
+        {!top && current && next === null && (
           <PaginationItem>
             <PageButton direction="next" disabled>
               {labels.next}
