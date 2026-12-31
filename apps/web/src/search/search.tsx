@@ -2750,11 +2750,13 @@ export function SearchPage({
     if (panelTags) inSheet.add(key);
     if (tag.excluded) negatives.add(key);
     const name = catalogueTagName(tag, appliedBook.tags, tagNames, options.locale, panels.stack.tagChoices);
-    concise.set(key, (tag.excluded ? m.search_book_exclude : m.search_book_include)({}, options) + ' ' + name);
+    const label = tag.excluded ? m.search_book_tag_excluded : m.search_book_tag_required;
+    concise.set(key, label({ tag: name }, options));
   }
   const removals = constraints.flatMap(({ key, text, chip, state, lang, description }, index) => {
     if (represented.has(key)) return [];
     const name = constraintLabel(text, index);
+    const short = labelCounts.get(text) === 1 ? (concise.get(key) ?? chip ?? chipLabel(text, index)) : name;
     return [
       {
         key,
@@ -2767,9 +2769,7 @@ export function SearchPage({
             href={hrefFor(state)}
             excluded={negatives.has(key)}
           >
-            <span lang={lang}>
-              {labelCounts.get(text) === 1 ? (concise.get(key) ?? chip ?? chipLabel(text, index)) : name}
-            </span>
+            <span lang={lang}>{name.includes(short) ? short : name}</span>
           </FilterChip>
         ),
       },
