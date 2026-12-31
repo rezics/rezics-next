@@ -21,6 +21,11 @@ psqlq() { psql -XqAt -v ON_ERROR_STOP=1 -d "$1" "${@:2}"; }
  AND NOT EXISTS(SELECT FROM core.receipt)') == t ]]
 [[ $(psqlq kernel -c "SELECT count(*) FROM semantic.context WHERE kind <> 'global'") == 0 ]]
 [[ $(psqlq kernel -c "SELECT count(*) FROM access.governance_bootstrap") == 1 ]]
+# SDK installation and writer guards belong to the physical database.
+# Never turn a transferred workflow or an unknown prefix into a fresh origin.
+for database in kernel platform; do
+ [[ $(psqlq "$database" -c 'SELECT core.work_history_transfer_clean()') == t ]]
+done
 # Never discard unsettled Main work or an agent identity reversal.
 [[ $(psqlq kernel -c 'SELECT NOT EXISTS(SELECT FROM access.agent_identity_recovery)
  AND NOT EXISTS(SELECT FROM access.agent_identity_reversal_settlement)
@@ -31,6 +36,7 @@ psqlq() { psql -XqAt -v ON_ERROR_STOP=1 -d "$1" "${@:2}"; }
  AND NOT EXISTS(SELECT FROM access.main_erasure_receiving)
  AND NOT EXISTS(SELECT FROM access.main_erasure_evidence)
  AND NOT EXISTS(SELECT FROM access.main_lifecycle_checkpoint)
+ AND NOT EXISTS(SELECT FROM access.main_lifecycle_delivery)
  AND NOT EXISTS(SELECT FROM core.agent_identity_recovery_inventory)
  AND NOT EXISTS(SELECT FROM core.subject_subscription_v1)
  AND NOT EXISTS(SELECT FROM core.subject_cleanup_v1)
@@ -44,10 +50,11 @@ catalog="SELECT table_schema||'.'||table_name, string_agg(column_name,',' ORDER 
  string_agg(udt_name,',' ORDER BY column_name)
  FROM information_schema.columns c JOIN pg_tables t ON c.table_schema=t.schemaname AND c.table_name=t.tablename
  WHERE table_schema IN ('access','core','editorial','application_data')
+ AND NOT (table_schema = 'core' AND starts_with(table_name, 'work_history_'))
  AND is_generated = 'NEVER' AND table_name NOT IN ('agent_identity_recovery','main_erasure_receiving') GROUP BY 1 ORDER BY 1"
 psqlq kernel -c "$catalog" > original
 psqlq platform -c "$catalog" > expected
-grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_auth_closure_retry|main_erasure_dispatch|main_lifecycle_checkpoint))\|' original > selected
+grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_auth_closure_retry|main_erasure_dispatch|main_lifecycle_checkpoint|main_lifecycle_delivery))\|' original > selected
 cmp -s expected selected || { echo 'Unexpected platform schema, transfer refused' >&2; exit 1; }
 printf '%s\n' 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' > capture
 printf '%s\n' 'BEGIN;' 'LOCK TABLE platform_control.installation IN ACCESS EXCLUSIVE MODE;' \

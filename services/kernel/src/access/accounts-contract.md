@@ -9,6 +9,12 @@ result.
 Use the account's stored state for current access. Compare it with identity effects and original command
 results when diagnosing a mismatch.
 
+On a split installation Main records the Platform checkpoint and the exact outbox position in the
+same transaction. Each slot names its own account. A tombstone also names the prior operator when
+one was present. Only the terminal batch has the original Auth obligation ordinal. Recheck it with
+the account's route, version and timestamp before sealing the projection. A newer checkpoint for a
+different account does not prove delivery. The issuer still needs its own continuation handoff.
+
 ## Account graph agents
 
 The accounts WorkModule registers one shared effects worker for account-agent synchronization. Account activation and

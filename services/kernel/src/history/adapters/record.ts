@@ -148,7 +148,15 @@ export async function declareCommandHistory(
 export async function declareEventHistory(tx: CommandTransaction, events: readonly HistoryScope[]): Promise<void> {
   const command = currentCommand(tx);
   const identity = boundCommandHistoryEvidence(tx);
-  if (!identity?.length || declarations.has(tx) || !events.length || events.length > 1000)
+  // A verified service projection binds an explicit empty actor list. Every
+  // event still needs its own native parties. Never omit an attributed actor.
+  if (
+    !identity ||
+    (!identity.length && (command.basis || command.authorization || events.some((event) => !event.accounts.length))) ||
+    declarations.has(tx) ||
+    !events.length ||
+    events.length > 1000
+  )
     throw new TypeError('Invalid event-only history declaration');
   const scopes = events.map((scope) =>
     unionHistoryScope('outbox-event/v1', validateScope('outbox-event/v1', scope).accounts, identity),

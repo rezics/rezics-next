@@ -915,6 +915,21 @@ CREATE TABLE access.main_lifecycle_checkpoint (
     PRIMARY KEY (partition_no)
 );
 
+-- A projected batch has no actor receipt. Retain its exact outbox coordinates
+-- and private source checkpoint independently of subsequent account changes.
+CREATE TABLE access.main_lifecycle_delivery (
+    partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
+    position bigint NOT NULL CHECK (position > 0),
+    epoch integer NOT NULL CHECK (epoch > 0),
+    source_epoch integer NOT NULL CHECK (source_epoch > 0),
+    revision bigint NOT NULL CHECK (revision > 0),
+    event_count integer NOT NULL CHECK (event_count BETWEEN 1 AND 32),
+    obligation_ordinal bigint CHECK (obligation_ordinal > 0),
+    PRIMARY KEY (partition_no, position),
+    UNIQUE (partition_no, obligation_ordinal),
+    UNIQUE (partition_no, source_epoch, revision)
+);
+
 -- migrate:down
 DO $$ BEGIN
     RAISE EXCEPTION 'The initial database baseline cannot be rolled back';

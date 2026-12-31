@@ -10,6 +10,7 @@ import erase from '../../src/access/lifecycle-erasure.sql';
 import expire from '../../src/access/lifecycle-registration-expiry.sql';
 import { createPool } from '../../src/database/pool.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
+import { decodeLocator } from '../../src/history/contract/index.ts';
 import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 
@@ -148,6 +149,27 @@ async function handoff(platform: Pool, main: Pool) {
   );
   const first = await advance();
   expect(first.more).toBe(true);
+  // The private service projects a batch without impersonating a user. An
+  // unrelated member of this page must never be attached to another slot.
+  const batch = await main.query(
+    `SELECT d.position, l.account_id, l.locator, w.gap
+       FROM access.main_lifecycle_delivery d
+       JOIN core.history_writer_home w USING (partition_no)
+       JOIN core.history_locator l USING (partition_no)
+      WHERE d.partition_no=$1 AND d.revision=$2
+        AND l.account_id=ANY($3::uuid[]) AND l.artifact_type='outbox-event/v1'`,
+    [partition, first.after, ids],
+  );
+  expect(batch.rows).toHaveLength(MAIN_LIFECYCLE_PAGE_SIZE);
+  for (const row of batch.rows) {
+    expect(row.gap).toBeNull();
+    expect(decodeLocator('outbox-event/v1', row.locator)).toEqual({
+      artifactType: 'outbox-event/v1',
+      partitionNo: partition,
+      position: BigInt(row.position),
+      eventSeq: ids.indexOf(row.account_id),
+    });
+  }
   expect(await owner()).toEqual({ state: 'active', authn_fenced: false, minimum_authn_epoch: '1', display_name: null });
 
   // Rewriting the first item after the page moves it beyond the cursor.

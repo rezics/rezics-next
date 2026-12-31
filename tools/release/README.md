@@ -201,6 +201,11 @@ For an installation with earlier pre-release migration history, provision separa
 and keep the original stores and [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md) isolated. Do not apply the baseline
 over existing objects or copy an earlier dbmate ledger. Use the same migration job for later increments.
 
+Use the selected SDK installer and patch together. The first Kernel SDK installation records its
+own history boundary. Preserve it and all permanent writer fences through backup, replay and rollback.
+A pre-existing store without that witness cannot certify an empty history from its current workflow
+list. Keep the affected erasure pending and recover the original evidence with its storage owner.
+
 Keep older consumers working through the rollback window. Ship Account API before dependent Account
 pages and hosted Vault clients. Share a random 32-byte VAULT_SESSION_SECRET only among Account API,
 Vault Web and Vault Sync. The latter two use VAULT_SESSION_ORIGIN=http://account-api:8083 internally.
@@ -217,7 +222,9 @@ fresh target using the selected Platform candidate. Keep account and vault intac
 and Platform writers, close new entry, and set database connection limits on kernel and platform to
 zero. Confirm no clients remain. Run [transfer-platform.sh](transfer-platform.sh) inside the database container as its local
 administrator. It accepts only an unpopulated target, a bootstrapped pre-Main installation and the
-known schema. It compares all transferred fields before committing and preserves sequence positions.
+known schema. Both databases must prove a clean SDK origin. The transfer leaves each database's
+workflow controls in place. It compares all transferred fields before committing and preserves
+sequence positions.
 Bind Account, Platform and governor jobs to the new database. Restore its application connection limit.
 Keep the original store fenced. Before any fresh writes, reversing the configuration can return to
 the original installation. After writes, preserve current facts and only use Platform-compatible

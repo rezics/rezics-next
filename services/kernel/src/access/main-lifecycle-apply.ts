@@ -19,6 +19,7 @@ import {
   type MainLifecycleReader,
 } from './main-lifecycle-contract.ts';
 import { CommandUnavailableError } from './unavailable.ts';
+import { recordMainLifecycleHistory } from './main-lifecycle-history.ts';
 import disclosure from '../command/main-disclosure.sql';
 import checkpoint from './main-lifecycle-checkpoint.sql';
 import empty from './main-lifecycle-empty.sql';
@@ -164,6 +165,7 @@ export async function receiveMainLifecycle(pool: Pool, partition: number, read: 
         }
         events.push({ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } });
       }
+      await recordMainLifecycleHistory(tx, page, events);
       return { value: next, events };
     }),
   );
