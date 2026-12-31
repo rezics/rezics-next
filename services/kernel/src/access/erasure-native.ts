@@ -73,6 +73,17 @@ export function NATIVE_ERASURE_GROUPS() {
 export type NativeErasureGroup = ReturnType<typeof NATIVE_ERASURE_GROUPS>[number];
 export type NativeErasureGroups = ReturnType<typeof NATIVE_ERASURE_GROUPS>;
 
+// The schedule is append-only. Persist the terminal slot and end together so
+// the database guard never counts a second copy of the list.
+function nativeInventory() {
+  return memoizedValue(nativeInventory, () => {
+    const groups = NATIVE_ERASURE_GROUPS();
+    const account_phase = groups.findIndex(([store, role]) => store === 'account' && role === 'account_id');
+    if (account_phase < 0) throw new Error('Missing terminal account erasure phase');
+    return { phase_count: groups.length, account_phase };
+  });
+}
+
 type Progress = {
   route: number;
   account_id: string;
@@ -118,12 +129,17 @@ export async function openNativeErasureInTransaction(tx: PoolClient, accountId: 
     [route, accountId],
   );
   allow(obligation.rowCount === 1);
+  const { phase_count, account_phase } = nativeInventory();
   const row = await tx.query<{ progress_id: string }>(
-    `INSERT INTO access.erasure_native_progress(route,account_id,progress_id) VALUES($1,$2,$3)
-       ON CONFLICT(route,account_id) DO UPDATE SET account_id=excluded.account_id RETURNING progress_id`,
-    [route, accountId, newId(route)],
+    `INSERT INTO access.erasure_native_progress AS p(route,account_id,progress_id,phase_count,account_phase)
+       VALUES($1,$2,$3,$4,$5)
+       ON CONFLICT(route,account_id) DO UPDATE SET account_id=excluded.account_id
+       WHERE (p.phase_count,p.account_phase)=(excluded.phase_count,excluded.account_phase)
+       RETURNING progress_id`,
+    [route, accountId, newId(route), phase_count, account_phase],
   );
-  return row.rows[0]!.progress_id;
+  allow(row.rows[0]);
+  return row.rows[0].progress_id;
 }
 
 /** Live Main delivery and restore must observe the same native end and local
@@ -139,7 +155,7 @@ export async function nativeErasureAcknowledged(
     at: barrier.at,
     receipt_id: barrier.receiptId,
     floor: BigInt(barrier.minimumAuthnEpoch),
-    phase: NATIVE_ERASURE_GROUPS().length,
+    ...nativeInventory(),
   });
   return proof?.complete === true;
 }
@@ -150,12 +166,12 @@ export async function verifyNativeErasureCompletion(tx: Pick<PoolClient, 'query'
   const ready = await tx.query<{ platform: boolean }>(
     `SELECT to_regclass('platform_control.installation') IS NOT NULL AS platform
      FROM access.erasure_native_progress p JOIN access.erasure e USING(route,account_id,version)
-     WHERE p.route=$1 AND p.account_id=$2 AND p.phase=$3 AND p.native_complete_at IS NOT NULL
+     WHERE p.route=$1 AND p.account_id=$2 AND p.phase=p.phase_count AND p.phase_count=$3 AND p.account_phase=$4 AND p.native_complete_at IS NOT NULL
        AND NOT EXISTS (SELECT FROM access.erasure_native_blocked b WHERE b.progress_id=p.progress_id)
        AND NOT EXISTS (SELECT FROM access.erasure_late_item l WHERE l.route=$1 AND l.account_id=$2
                        AND l.participant='access' AND l.resolved_at IS NULL)
      FOR SHARE OF p,e`,
-    [route, accountId, NATIVE_ERASURE_GROUPS().length],
+    [route, accountId, nativeInventory().phase_count, nativeInventory().account_phase],
   );
   if (!ready.rows[0] || (ready.rows[0].platform && !(await platformNativeInventory(tx, route, accountId))))
     throw new Error('Native Access erasure evidence changed');
@@ -183,8 +199,8 @@ async function advancePage(
     tx.query<Progress & { platform: boolean }>(
       `SELECT route,account_id,progress_id,phase,page,retry_phase,
         to_regclass('platform_control.installation') IS NOT NULL AS platform
-       FROM access.erasure_native_progress WHERE progress_id=$1`,
-      [progressId],
+       FROM access.erasure_native_progress WHERE progress_id=$1 AND phase_count=$2 AND account_phase=$3`,
+      [progressId, nativeInventory().phase_count, nativeInventory().account_phase],
     ),
   );
   const anchor = initial.rows[0];
@@ -214,9 +230,9 @@ async function advancePage(
       await transaction(pool, async (tx) => {
         await tx.query(
           `UPDATE access.erasure_native_progress SET native_complete_at=COALESCE(native_complete_at,statement_timestamp()),
-          pending='shared-history-producer' WHERE progress_id=$1 AND phase=$2
+          pending='shared-history-producer' WHERE progress_id=$1 AND phase=phase_count AND phase_count=$2 AND account_phase=$3
           AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked WHERE progress_id=$1)`,
-          [progressId, groups.length],
+          [progressId, groups.length, nativeInventory().account_phase],
         );
       });
       await acknowledgeErasure(
@@ -237,8 +253,8 @@ async function advancePage(
   const lockCurrentPage = async (tx: PoolClient) => {
     const locked = await tx.query<Progress>(
       `SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress
-       WHERE progress_id=$1 FOR UPDATE`,
-      [progressId],
+       WHERE progress_id=$1 AND phase_count=$2 AND account_phase=$3 FOR UPDATE`,
+      [progressId, nativeInventory().phase_count, nativeInventory().account_phase],
     );
     const current = locked.rows[0];
     allow(current);

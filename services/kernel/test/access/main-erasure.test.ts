@@ -416,6 +416,13 @@ async function retryDelivery(
   await release();
   expect(await read()).toBeNull();
   expect(await advanceNativeErasure(main, id)).toBe('pending-shared-custody');
+  // A recorded ACK for an incompatible inventory cannot certify this installation.
+  const inventory = (count: number) =>
+    main.query('UPDATE access.erasure_native_progress SET phase_count=$2 WHERE progress_id=$1', [id, count]);
+  await inventory(NATIVE_ERASURE_GROUPS().length + 1);
+  expect(await read()).toBeNull();
+  expect(await restore()).toBe(false);
+  await inventory(NATIVE_ERASURE_GROUPS().length);
   // A replayed Access acknowledgement cannot conceal a retained page.
   await hold();
   expect(await read()).toBeNull();

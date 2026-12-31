@@ -1,5 +1,6 @@
 -- unbound: one local tombstone, its Access receipt and the first unresolved native page.
-SELECT n.native_complete_at IS NOT NULL AND n.phase=:phase::integer
+SELECT n.native_complete_at IS NOT NULL AND n.phase=n.phase_count
+  AND n.phase_count=:phase_count::integer AND n.account_phase=:account_phase::integer
   AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b WHERE b.progress_id=n.progress_id) AS complete
 FROM access.erasure e JOIN access.erasure_native_progress n USING (route, account_id, version)
 JOIN access.auth_erasure_obligation o USING (route, account_id, version, at)

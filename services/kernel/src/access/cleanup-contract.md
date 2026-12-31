@@ -8,7 +8,10 @@ consumer](erasure-native-stores.ts) before retrying the same work.
 The default `account_erasure` module also registers `account_erasure_native` for the committed tombstone event.
 It opens an opaque `erasure_native_progress` identity before enqueueing. Native workflow inputs contain only that
 identity; step results are fixed codes. Phase identity is the `NATIVE_ERASURE_GROUPS()` store/role list value,
-never the producer function. Discovery uses `discoverErasurePage` and its adopted role manifest. The
+never the producer function. Opening progress pins the number of groups and the account slot.
+The terminal guard compares the stored end and all other blocked slots. Changes to the count
+or account slot prevent resuming or certifying that progress. Discovery uses
+`discoverErasurePage` and its adopted role manifest. The
 native destructive checkpoint is separate from discovery: selected-key mutation, exact absence proofs and the
 checkpoint commit together. A crash between discovery and purge replays the same discovered page. Consumed page
 results are cleared in the purge transaction. Deleting DBOS history does not reset native progress.

@@ -1729,10 +1729,10 @@ CREATE FUNCTION access.native_terminal_account_ready(value access.account) RETUR
   AND EXISTS (SELECT 1 FROM access.erasure e WHERE e.route=value.route AND e.account_id=value.account_id)
   AND EXISTS (SELECT 1 FROM access.erasure_native_progress p WHERE p.route=value.route AND p.account_id=value.account_id
     AND p.progress_id::text=current_setting('rezics.erasure_progress',true)
-    -- Keep the database guard aligned with NATIVE_ERASURE_GROUPS().length.
-    -- Phase 61 is retried after the entire append-only inventory on both stores.
-    AND p.phase=105
-    AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b WHERE b.progress_id=p.progress_id AND b.phase<>61));
+    -- The account retry can run only after the enrolled inventory and all other retries.
+    AND p.phase=p.phase_count
+    AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b
+                    WHERE b.progress_id=p.progress_id AND b.phase<>p.account_phase));
 $$;
 
 CREATE FUNCTION access.operator_fence_page_immutable() RETURNS trigger
@@ -2745,6 +2745,8 @@ CREATE TABLE access.erasure_native_progress (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     progress_id uuid NOT NULL,
+    phase_count integer NOT NULL,
+    account_phase integer NOT NULL,
     version integer DEFAULT 1 NOT NULL,
     phase integer DEFAULT 0 NOT NULL,
     page integer DEFAULT 0 NOT NULL,
@@ -2755,7 +2757,8 @@ CREATE TABLE access.erasure_native_progress (
     CONSTRAINT erasure_native_progress_dispatch_turn_check CHECK ((dispatch_turn >= 0)),
     CONSTRAINT erasure_native_progress_page_check CHECK ((page >= 0)),
     CONSTRAINT erasure_native_progress_pending_check CHECK ((pending = ANY (ARRAY['handle-consumer'::text, 'native-inventory'::text, 'shared-history-producer'::text]))),
-    CONSTRAINT erasure_native_progress_phase_check CHECK ((phase >= 0)),
+    CONSTRAINT erasure_native_progress_phase_check CHECK (phase BETWEEN 0 AND phase_count),
+    CONSTRAINT erasure_native_progress_inventory_check CHECK (account_phase >= 0 AND account_phase < phase_count),
     CONSTRAINT erasure_native_progress_retry_phase_check CHECK ((retry_phase >= '-1'::integer)),
     CONSTRAINT erasure_native_progress_version_check CHECK ((version = 1)),
     CONSTRAINT erasure_native_progress_pkey PRIMARY KEY (route, account_id),

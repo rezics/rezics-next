@@ -392,7 +392,11 @@ CREATE FUNCTION access.advance_operator_relation() RETURNS trigger
 BEGIN
   IF access.native_terminal_account_ready(OLD) AND NEW.operator_relation_version=0
      AND OLD.operator_account_id IS NULL AND NEW.operator_account_id IS NULL
-     AND OLD.operator_reservation_id IS NULL AND NEW.operator_reservation_id IS NULL THEN
+     AND NEW.operator_reservation_id IS NULL
+     -- The tombstone detached its operator but preserved the old reservation
+     -- for the release command. Only the final pass may clear the consumed ID.
+     AND NOT EXISTS (SELECT FROM access.operator_relation_slot s
+       WHERE (s.route,s.subject_account_id,s.reservation_id)=(OLD.route,OLD.account_id,OLD.operator_reservation_id)) THEN
     RETURN NEW;
   END IF;
   IF NEW.operator_account_id IS DISTINCT FROM OLD.operator_account_id
@@ -3054,9 +3058,10 @@ CREATE FUNCTION access.native_terminal_account_ready(value access.account) RETUR
   AND EXISTS (SELECT 1 FROM access.erasure e WHERE e.route=value.route AND e.account_id=value.account_id)
   AND EXISTS (SELECT 1 FROM access.erasure_native_progress p WHERE p.route=value.route AND p.account_id=value.account_id
     AND p.progress_id::text=current_setting('rezics.erasure_progress',true)
-    -- Original terminal phase 61 runs only after all appended source phases.
-    AND p.phase=74
-    AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b WHERE b.progress_id=p.progress_id AND b.phase<>61));
+    -- The account retry can run only after the enrolled inventory and all other retries.
+    AND p.phase=p.phase_count
+    AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b
+                    WHERE b.progress_id=p.progress_id AND b.phase<>p.account_phase));
 $$;
 
 
@@ -4631,6 +4636,8 @@ CREATE TABLE access.erasure_native_progress (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     progress_id uuid NOT NULL,
+    phase_count integer NOT NULL,
+    account_phase integer NOT NULL,
     version integer DEFAULT 1 NOT NULL,
     phase integer DEFAULT 0 NOT NULL,
     page integer DEFAULT 0 NOT NULL,
@@ -4639,9 +4646,10 @@ CREATE TABLE access.erasure_native_progress (
     native_complete_at timestamp with time zone,
     dispatch_turn bigint DEFAULT 0 NOT NULL,
     CONSTRAINT erasure_native_progress_dispatch_turn_check CHECK ((dispatch_turn >= 0)),
+    CONSTRAINT erasure_native_progress_inventory_check CHECK (((account_phase >= 0) AND (account_phase < phase_count))),
     CONSTRAINT erasure_native_progress_page_check CHECK ((page >= 0)),
     CONSTRAINT erasure_native_progress_pending_check CHECK ((pending = ANY (ARRAY['handle-consumer'::text, 'native-inventory'::text, 'shared-history-producer'::text]))),
-    CONSTRAINT erasure_native_progress_phase_check CHECK ((phase >= 0)),
+    CONSTRAINT erasure_native_progress_phase_check CHECK (((phase >= 0) AND (phase <= phase_count))),
     CONSTRAINT erasure_native_progress_retry_phase_check CHECK ((retry_phase >= '-1'::integer)),
     CONSTRAINT erasure_native_progress_version_check CHECK ((version = 1))
 );
