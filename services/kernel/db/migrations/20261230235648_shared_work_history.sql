@@ -65,9 +65,13 @@ CREATE INDEX work_history_actual ON core.history_work (
 
 CREATE FUNCTION core.work_history_block(reason text) RETURNS void
   LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE source_failed boolean:=reason LIKE 'sdk-source-%' OR reason LIKE 'sdk-locator-%' OR reason='sdk-custody-conflict';
 BEGIN
   IF pg_trigger_depth()=0 THEN RAISE EXCEPTION 'Native work history observer required'; END IF;
-  UPDATE core.work_history_installation SET gap=reason WHERE singleton AND gap IS NULL;
+  -- A malformed origin can have missing roles. Revoke the source proof
+  -- independently even if an earlier root gap was already recorded.
+  UPDATE core.work_history_installation SET gap=coalesce(gap,reason),source_origin=source_origin AND NOT source_failed
+    WHERE singleton AND (gap IS NULL OR (source_failed AND source_origin));
   IF FOUND THEN
     UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton;
   END IF;
@@ -80,8 +84,9 @@ BEGIN
   IF TG_OP='INSERT' AND TG_TABLE_NAME<>'work_history_installation' THEN RETURN NEW; END IF;
   IF TG_OP='DELETE' AND TG_TABLE_NAME IN ('work_history_unreceived','work_history_coordinate') THEN RETURN OLD; END IF;
   IF TG_OP='UPDATE' AND TG_TABLE_NAME='work_history_installation' THEN
-    IF OLD.gap IS NULL AND NEW.gap IS NOT NULL AND OLD.installation=NEW.installation
-       AND OLD.restore_generation=NEW.restore_generation AND OLD.source_origin=NEW.source_origin THEN RETURN NEW; END IF;
+    IF NEW.gap IS NOT NULL AND (OLD.gap IS NULL OR OLD.gap=NEW.gap)
+       AND OLD.installation=NEW.installation AND OLD.restore_generation=NEW.restore_generation
+       AND (OLD.source_origin OR NOT NEW.source_origin) THEN RETURN NEW; END IF;
   END IF;
   RAISE EXCEPTION 'Immutable work history evidence';
 END $$;
@@ -196,10 +201,8 @@ BEGIN
       id:=convert_from(substring(NEW.locator,3),'UTF8')::uuid;
       IF NEW.locator=decode('0103','hex')||convert_to(id::text,'UTF8') AND EXISTS (SELECT FROM core.history_work w
           WHERE w.partition_no=NEW.partition_no AND w.work_id=id
-            AND w.xmin::text::bigint=mod(pg_current_xact_id()::text::numeric,4294967296))
-         AND NOT EXISTS (SELECT FROM core.work_history_original o
-          WHERE o.partition_no=NEW.partition_no AND o.work_id=id
-            AND o.xmin::text::bigint<>mod(pg_current_xact_id()::text::numeric,4294967296))
+            AND w.scope->'accounts' @> jsonb_build_array(jsonb_build_object(
+              'accountRoute',NEW.account_route,'accountId',NEW.account_id,'roles',NEW.roles)))
          THEN RETURN NULL; END IF;
     END IF;
   ELSIF TG_OP='UPDATE' AND (OLD.partition_no,OLD.account_id,OLD.account_route,OLD.artifact_type,OLD.locator,OLD.roles)
@@ -691,6 +694,9 @@ CREATE FUNCTION core.work_history_guards() RETURNS boolean
   LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
   SELECT EXISTS (SELECT FROM dbos.workflow_history_control h WHERE singleton AND version=1
       AND h.receiver='core.work_history_capture(text,text,text,text,text,text,boolean)'::regprocedure)
+    AND (SELECT count(*) FROM pg_trigger WHERE tgrelid='dbos.workflow_history_control'::regclass AND tgenabled='A'
+      AND tgname IN ('preserve_workflow_history','preserve_workflow_history_truncate')
+      AND tgfoid='dbos.preserve_workflow_history()'::regprocedure)=2
     AND (SELECT count(*) FROM pg_trigger WHERE tgname='observe_workflow_history' AND tgenabled='A'
      AND tgfoid='dbos.observe_workflow_history()'::regprocedure AND tgdeferrable AND tginitdeferred
      AND tgrelid IN ('dbos.workflow_status'::regclass,'dbos.workflow_input'::regclass,'dbos.workflow_output'::regclass,

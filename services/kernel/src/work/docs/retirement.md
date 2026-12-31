@@ -45,6 +45,8 @@ The [Bun patch](../../../../../patches/@dbos-inc%252Fdbos-sdk@5.9.0.patch) targe
 The SDK records migration versions by position. Preserve the writer fence and private refusal at 126 and 127,
 the transactional fence at 133, selected execution at 134, status scanning at 135 and partition ordering at 136.
 The order and SQL of all 148 migrations are unchanged from the preceding pinned SDK.
+The separate [history observer](history.md) installs at the SDK schema boundary for Main and Platform.
+Its permanent copy receipts survive the entire retirement and deduplication lifecycle.
 
 The SDK-owned migration installs one permanent
 `workflow_writer_fences` control row per actual ID, outside deletable execution/history rows. Generation 1 admits

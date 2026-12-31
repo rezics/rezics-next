@@ -1,7 +1,8 @@
 SELECT i.installation::text AS installation, i.restore_generation::text AS generation,
        CASE WHEN NOT core.work_history_guards() THEN 'sdk-observer-unavailable'
-            WHEN NOT i.source_origin THEN 'sdk-source-before-binding'
             WHEN p.partition_no = 0 AND i.gap IS NOT NULL THEN i.gap
+            WHEN NOT i.source_origin AND (i.gap LIKE 'sdk-source-%' OR i.gap LIKE 'sdk-locator-%') THEN i.gap
+            WHEN NOT i.source_origin THEN 'sdk-source-unverified'
             WHEN p.partition_no = 0 AND NOT h.origin THEN 'sdk-origin-unverified'
             WHEN p.partition_no = 0 AND h.missed THEN 'sdk-before-binding'
             WHEN h.restore_generation <> i.restore_generation OR d.restore_generation <> i.restore_generation

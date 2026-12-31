@@ -12,6 +12,7 @@ use [status, steps and scan cursors](docs/status.md).
 
 ## Change a writer or consumer
 
+- [Prove SDK history at a seal](docs/history.md) using original custody and the local installation witness.
 - [Retire SDK writers](docs/retirement.md) and compare the permanent fence under a native Source lock.
   [Maintenance costs](docs/maintenance.md) distinguish a single attempt from funded retries.
 - [Selected execution](docs/selected-runtime.md) binds Library Members steps to the original invocation
