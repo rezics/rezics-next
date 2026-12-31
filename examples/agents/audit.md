@@ -7,6 +7,7 @@ It uses no credentials, CLI settings, saved work or network.
 
 ```sh
 bun --no-env-file examples/agents/audit.ts
+bun --no-env-file examples/agents/audit.ts --start year
 bun --no-env-file examples/agents/audit.ts --topic reading
 bun --no-env-file examples/agents/audit.ts --tool reading_choices
 bun --no-env-file examples/agents/audit.ts --scope agent_collections:read
@@ -18,6 +19,22 @@ bun --no-env-file examples/agents/audit.ts --json | jq '.unknown, .withoutLinks,
 The default report summarizes topics, tool names, pairing eligibility and families with unlinked
 operations. Exact lookups return one JSON row. A missing lookup exits with a nonzero status.
 Use `--json` for one complete JSON document.
+
+## Preview a read-only connection
+
+After [installation](personal.md#install-the-host), run `rezics-agent audit --start year`.
+Substitute `memos`, `notes`, `shelf`, `ratings`, `lists`, `studio` or `feeds` for another
+[Settings example](../../packages/client/src/agent-starts.ts). This prints a command without running it.
+
+- `paths` lists the example inputs covered by the single read permission. For `year`, this includes
+  completed or abandoned sessions. Comparing scores and inspecting owned copies each need more access.
+- `privateTools` lists the private tools visible to a fresh host with those topics. Some tools
+  accept further options that require more permissions. Inspect the options with `--tool NAME`.
+- `grantOperations` lists the Kernel operations the grant covers, including the live catalogue.
+  The server still checks account access, features and input. The grant can cover more records
+  than you intend to share. [Limit the inputs](approval.md) before starting an assistant.
+- A missing example tool or path produces a null `command`. Check the installed version and
+  the grant details before connecting.
 
 ## Choose the narrowest grant for the job
 

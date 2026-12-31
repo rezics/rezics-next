@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { agentTopics, rezicsAgent } from '@rezics/client/agent';
+import { personalAgentStarts } from '@rezics/client/agent-starts';
 import { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_SCOPES, personalAgentAllows } from '@rezics/client/personal-agent';
 import manifest from '../../apps/web/public/agents/index.json';
 import { operationGrant, toolPairing, type Scopes } from './audit-pairing.ts';
@@ -32,18 +33,17 @@ const offline = async (): Promise<never> => {
 const accountId = '00000000-0000-7000-8000-000000000001';
 const origin = 'https://kernel.invalid';
 
-function build(topics: readonly Topic[], profile: Profile, scopes: Scopes = PERSONAL_AGENT_SCOPES) {
+function build(topics: readonly Topic[], profile: Profile | 'start', scopes: Scopes = PERSONAL_AGENT_SCOPES) {
   const common = {
     topics,
     guides: manifest.skills.map((entry) => ({ ...entry, read: offline })),
   };
   const elevated = { access: 'publish' as const, allowDiscard: true };
-  if (profile === 'paired')
+  if (profile === 'paired' || profile === 'start')
     return rezicsAgent({
       ...common,
-      ...elevated,
-      // Same discovery policy as approve.ts. No change is ever approved or sent.
-      host: { authorize: () => false },
+      // Approval discovery can see changes. A fresh read-only connection cannot.
+      ...(profile === 'start' ? { access: 'read' as const } : { ...elevated, host: { authorize: () => false } }),
       personalSession: {
         origin,
         accountId,
@@ -317,6 +317,27 @@ export async function audit() {
           ),
     ),
   }));
+  const starts = personalAgentStarts.map(({ command, ...start }) => {
+    const host = build(['api', start.topic], 'start', start.scopes);
+    const privateTools = sorted(
+      host.permissions.filter((entry) => entry.access === 'private').map((entry) => entry.name),
+    );
+    const tool = rows.find((row) => row.name === start.tool);
+    const paths =
+      tool?.pairing.paths.filter((path) => path.scopes?.length === 1 && path.scopes[0] === start.scopes[0]) ?? [];
+    const ready = privateTools.includes(start.tool) && tool?.profiles.paired?.readOnly && paths.length > 0;
+    return {
+      ...start,
+      command: ready ? command : null,
+      paths,
+      privateTools,
+      grantOperations: supported
+        .filter(({ operationId }) => personalAgentAllows(start.scopes, operationId))
+        .map(({ operationId }) => operationId),
+      beforeConnecting: 'Install the host and set REZICS_AGENT_SESSION in a private directory. Check the grant.',
+      beforeSharing: 'Limit inputs with an owner policy or review each call. This offline preview opens no connection.',
+    };
+  });
   const summary = {
     topics: registered.size,
     sampledTopics: selections.size,
@@ -354,6 +375,7 @@ export async function audit() {
     unknown,
     pairing,
     scopes,
+    starts,
     separateHosts,
   };
 }
@@ -388,10 +410,12 @@ function overview(report: Report) {
   for (const row of families) if (row.unlinked.length) console.log(row.family, row.unlinked.length, '/', row.count);
   if (withoutLinks.length) console.log('\nNonlocal tools without links\n' + withoutLinks.join('\n'));
   if (unknown.length) console.log('\nLinks outside the contract\n' + JSON.stringify(unknown, null, 2));
-  console.log('\nUse --json for all rows or --topic, --tool, --operation, --scope or --family with an exact name.');
+  console.log('\nRead-only starts include ' + report.starts.map((start) => start.id).join(', ') + '.');
+  console.log('Use --json or one exact --start, --topic, --tool, --operation, --scope or --family name.');
 }
 
 function select(report: Report, flag: string, name: string) {
+  if (flag === '--start') return report.starts.find((row) => row.id === name);
   if (flag === '--topic') return report.topics.find((row) => row.topic === name);
   if (flag === '--tool')
     return (
@@ -412,7 +436,7 @@ if (import.meta.main) {
     const match = args.length === 2 && flag && name && select(report, flag, name);
     if (match) console.log(JSON.stringify(match, null, 2));
     else {
-      console.error('Expected --json or one exact --topic, --tool, --operation, --scope or --family name.');
+      console.error('Expected --json or one exact --start, --topic, --tool, --operation, --scope or --family name.');
       process.exitCode = 1;
     }
   }

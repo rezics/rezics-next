@@ -11,6 +11,29 @@ const path = (name: string, selection: string) =>
   tool(name).pairing.paths.find((entry) => entry.selection === selection)!;
 const scopes = (name: string) => tool(name).pairing.paths[0]?.scopes?.toSorted();
 
+test('each Settings start exposes its example with a single read grant on a fresh host', () => {
+  expect(new Set(report.starts.map(({ id }) => id)).size).toBe(8);
+  for (const start of report.starts) {
+    expect(start.scopes).toEqual([expect.stringMatching(/^agent_[a-z_]+:read$/)]);
+    expect(start.command).toBe(
+      'export REZICS_AGENT_TOPICS=api,' + start.topic + ' REZICS_AGENT_ACCESS=read\n' +
+        'rezics-agent connect --name "Reading desk" --scope ' + start.scopes[0],
+    );
+    expect(start.privateTools).toContain(start.tool);
+    expect(start.grantOperations.length).toBeGreaterThan(0);
+    expect(start.paths.length).toBeGreaterThan(0);
+    for (const path of start.paths) expect(path.scopes).toEqual([...start.scopes]);
+  }
+  expect(report.starts.find((row) => row.id === 'year')?.paths.map((path) => path.selection)).toEqual([
+    'read or abandoned',
+  ]);
+  const feeds = report.starts.find((row) => row.id === 'feeds')!;
+  expect(feeds.grantOperations).toContain('account.read_preferences');
+  expect(feeds.grantOperations).not.toContain('account.set_preferences');
+  const shelf = report.starts.find((row) => row.id === 'shelf')!;
+  expect(shelf.grantOperations).not.toContain('library_label.consolidation_apply');
+});
+
 test('offline paths separate optional sources, paired restrictions and extra host requirements', () => {
   const paths = tool('reading_choices').pairing.paths;
   const selected = (source: string) => paths.find((path) => path.selection === source)!.scopes;

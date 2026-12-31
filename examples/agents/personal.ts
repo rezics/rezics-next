@@ -1,4 +1,5 @@
 import { AgentError, type PersonalAgentSession } from '@rezics/client/agent';
+import { personalAgentStarts } from '@rezics/client/agent-starts';
 import {
   PERSONAL_AGENT_SCOPES,
   PersonalSessionError,
@@ -20,6 +21,9 @@ Set REZICS_AGENT_SESSION to an absolute file in your own private directory (0700
 Choose a name you will recognize in Account Security. Enter the code only at the
 address shown in this terminal. Each connection is for one account and one host.
 Limit how long the host can act when you approve. Disconnect before changing accounts.
+
+Preview a read-only setup offline with rezics-agent audit --start NAME.
+Choose from ${personalAgentStarts.map((start) => start.id).join(', ')}.
 
 Available permissions
 ${PERSONAL_AGENT_SCOPES.join('\n')}`;

@@ -20,7 +20,6 @@ umask 077
 PRIVATE="$HOME/.local/state/rezics/reading-desk"
 mkdir -p "$PRIVATE"
 export REZICS_AGENT_SESSION="$PRIVATE/session.sqlite"
-rezics-agent connect --name "Reading desk" --scope agent_memos:read --scope agent_memos:create
 ```
 
 The installer writes `rezics-agent` to `~/.local/bin`, or to an absolute directory supplied as its
@@ -28,6 +27,21 @@ single argument. It refuses to replace an existing executable. Keep this checkou
 The launcher returns to the trusted checkout and disables automatic dotenv loading. For direct use,
 substitute `bun examples/agents/cli.ts` for `rezics-agent` from the checkout root. For example, a read-only
 connection starts with `bun examples/agents/cli.ts connect --name "Reading desk" --scope agent_memos:read`.
+
+### Choose how to start
+
+To try a read-only task, open **Settings → Account → Connect my assistant** or run
+`rezics-agent audit --start memos` in your own terminal. You can [preview each choice offline](audit.md#preview-a-read-only-connection).
+The printed command sets the topics and read access in this shell, then requests one permission.
+Use the same settings when starting MCP from another process. A permission covers a whole area
+of the account. [Review each call](live-review.md) or [limit the inputs](approval.md) before sharing
+a single item. Check the account request below. You can skip the example that saves a memo.
+
+For the search **and save** example instead, use this command with the new private store.
+
+```sh
+rezics-agent connect --name "Reading desk" --scope agent_memos:read --scope agent_memos:create
+```
 
 ### Find a dedicated host
 
@@ -69,18 +83,15 @@ revision each need another request. Choose a longer duration for that work and n
 
 ## Use the connection
 
-```sh
-rezics-agent status
-export REZICS_AGENT_TOPICS=knowledge
-```
-
-Compare the account and session IDs with **Account → Security → Devices and sessions**. Pin the expected
+Run `rezics-agent status` and compare the account and session IDs with
+**Account → Security → Devices and sessions**. Pin the expected
 account with `REZICS_ACCOUNT_ID` for future runs. Do not combine this session with another credential,
 publisher, or endpoint override. Choose `read` for reads or `draft` for private edits with `REZICS_AGENT_ACCESS`.
 Choose `publish` only to approve a change that may affect others, such as the visibility of a
 Library entry or an edit to a public list. The account permissions still apply.
 
-For interactive work, you can [review each call in your own terminal](live-review.md).
+If you chose a read-only task, keep its topics and access in this shell. Run `rezics-agent tools`
+to inspect the available names. For interactive work, [review each call in your own terminal](live-review.md).
 Start `rezics-agent review` before the paired MCP host. Use the same session, explicit topics,
 access and `REZICS_AGENT_REVIEW_SOCKET` in both. Check the tool, effect and arguments before
 answering. Press Enter to decline. An optional saved policy still limits what you can approve.
@@ -93,7 +104,7 @@ review directory and command key. Keep the proposal for recovery. The model cann
 choose a session path or approve itself.
 
 ```sh
-export REZICS_AGENT_ACCESS=draft
+export REZICS_AGENT_TOPICS=knowledge REZICS_AGENT_ACCESS=draft
 REVIEW="$(mktemp -d "$PRIVATE/review.XXXXXXXX")"
 jq -n --arg key "$(bun --no-env-file -e 'console.log(crypto.randomUUID())')" \
   '{rules:[

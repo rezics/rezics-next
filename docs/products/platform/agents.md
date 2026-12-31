@@ -18,7 +18,11 @@ The assistant needs only the material you choose to share.
 
 ## Connect an assistant you use regularly
 
-Open **Settings → Account → Connect my assistant** for a read-only example.
+Open **Settings → Account → Connect my assistant**. Choose a task to see what the assistant
+could read. For example, reviewing a year of completed reading can use progress alone.
+Comparing your scores needs a separate rating permission. Each example requests one read
+permission for a whole area of your account. You can [inspect the available tools offline](../../../examples/agents/audit.md#preview-a-read-only-connection)
+before copying a command. Selecting a task on the Website leaves your connections unchanged.
 [Name a connection](../../../examples/agents/personal.md) in a trusted host and check
 its request in Account. Choose one request, eight hours, one day or up to ninety days.
 Reading a page, changing a record and checking the result can take several requests.

@@ -7,7 +7,7 @@ const commands: readonly Command[] = [
   [
     'audit',
     'Inspect local declarations without credentials.',
-    ['', '--json', '--tool NAME', '--operation ID', '--topic NAME', '--scope NAME', '--family NAME'],
+    ['', '--json', '--start NAME', '--tool NAME', '--operation ID', '--topic NAME', '--scope NAME', '--family NAME'],
   ],
   ['watch', 'Choose sources, read a digest or acknowledge a page.'],
   ['continuity', 'Start, resume, transfer or stop one private review.'],
@@ -38,6 +38,7 @@ export function commandHelp(name?: string) {
   return [
     'REZICS personal agent',
     '',
+    '  rezics-agent audit --start memos   Inspect one read-only setup offline.',
     '  rezics-agent connect --help        Choose a name, permissions and a private store.',
     '  rezics-agent status                Inspect this connection.',
     '  rezics-agent disconnect            End the connection.',
