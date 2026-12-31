@@ -123,8 +123,8 @@ test('sparse, empty, undated and final continuation pages never confuse lower bo
   expect(undated).toContain(m.rw_insights_at_least({ count: '1' }));
   expect(undated).not.toContain(m.rw_activity_partial());
   const last = show({ ...page, selection: { ...selection, cursor: 'last' } });
-  expect(last).toContain(m.realms_first_page());
-  expect(last).not.toContain(m.rwrealmperiod_previous());
+  expect(last).toContain(m.library_collections_first_page());
+  expect(last).not.toContain('rel="prev"');
   expect(last).toContain(m.rw_activity_partial());
   expect(last).not.toContain(m.rw_insights_covered());
   expect(show({ ...page, discussions: [] })).toContain(m.rw_insights_covered());
@@ -134,14 +134,17 @@ test('a known previous window keeps the selected period and admitted origin with
   const targeted = { ...filters, days: '28', window: 'previous' } as const;
   const result = { ...page, selection: { ...selection, cursor: 'here' }, discussions: [], next: 'after' };
   const html = show(result, targeted, false, 'before/+window=');
-  const href = (key: string) =>
+  const href = (attribute: string) =>
     html
-      .match(new RegExp('<a [^>]*href="([^"]+)"[^>]*data-history-return-key="' + key + '"'))?.[1]
+      .match(/<a [^>]*>/g)
+      ?.find((tag) => tag.includes(attribute))
+      ?.match(/href="([^"]+)"/)?.[1]
       ?.replaceAll('&amp;', '&');
-  expect(html).toContain(m.rwrealmperiod_previous());
-  expect(href('previous')).toBe('/' + locale + participationHref(realmId, targeted, 'before/+window='));
-  expect(href('first')).toBe('/' + locale + participationHref(realmId, targeted, null));
-  expect(href('next')).toBe('/' + locale + participationHref(realmId, targeted, 'after'));
+  expect(href('rel="prev"')).toBe('/' + locale + participationHref(realmId, targeted, 'before/+window='));
+  expect(href(`title="${m.library_collections_first_page()}"`)).toBe(
+    '/' + locale + participationHref(realmId, targeted, null),
+  );
+  expect(href('rel="next"')).toBe('/' + locale + participationHref(realmId, targeted, 'after'));
   expect(html).toContain(m.rw_activity_empty_page());
   expect(html).not.toContain(m.rw_insights_covered());
 });
@@ -155,7 +158,7 @@ test('no retained titles, discussion links or workspace actions after refusal, e
     { kind: 'closed' },
   ] as const) {
     const output = show(result, filters, false, 'earlier/+window=');
-    expect(output).not.toContain(m.rwrealmperiod_previous());
+    expect(output).not.toContain('rel="prev"');
     expect(output).not.toContain('earlier');
     expect(output).not.toContain(row.title);
     expect(output).not.toContain(page.title);

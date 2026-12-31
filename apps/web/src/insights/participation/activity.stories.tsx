@@ -19,6 +19,7 @@ import { realmReportsReaderId, realmSettingsOwnerId } from '../../kernel/fake/re
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../stories/page';
+import { visitedPageName } from '../../stories/support/visited-page-name';
 import { managementNavigation } from '../../stories/support/realm-management';
 import { threadLocation } from '../../threads/thread-href';
 
@@ -422,12 +423,15 @@ export const PreviousWindow: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await activity(canvasElement);
     const source = loaded.source as Fixture;
-    const prior = { name: m.rwrealmperiod_previous() };
+    const prior = { name: visitedPageName('previous') };
     const question = { name: m.gapresponse_filter() };
     const reads = source.reads();
     await expect(page.queryByRole('link', prior)).toBeNull();
+    await expect(
+      page.getByRole('navigation', { name: m.rw_activity_title() }).querySelector('[aria-current="page"]'),
+    ).toBeNull();
     await chooseSelectValue(page.getByRole('combobox', question), 'answered');
-    await userEvent.click(page.getByRole('link', { name: m.threads_next_page() }));
+    await userEvent.click(page.getByRole('link', { name: visitedPageName('next') }));
     await expect(await page.findByText(m.rw_activity_empty_page())).toBeVisible();
     await expect(page.queryByRole('combobox', question)).toBeNull();
     const periods = within(page.getByRole('group', { name: m.rw_activity_new() }));
@@ -448,7 +452,7 @@ export const PreviousWindow: Story = {
     await expectSelectValue(page.getByRole('combobox', question), '');
     await expect(page.getByRole('heading', { level: 1, name: m.rw_activity_title() })).toHaveFocus();
     await expect(page.queryByRole('link', prior)).toBeNull();
-    await expect(page.getByRole('link', { name: m.realms_first_page() })).toBeVisible();
+    await expect(page.getByRole('link', { name: visitedPageName('first') })).toBeVisible();
     source.back();
     await waitFor(() => expect(page.getByRole('link', prior)).toHaveFocus());
     await expect(page.getByRole('link', prior)).toHaveAttribute('href', destination);
