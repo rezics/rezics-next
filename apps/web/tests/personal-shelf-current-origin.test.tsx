@@ -836,7 +836,7 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     expect(new Headers(original.headers).get('x-csrf-token')).toBe('csrf-A');
 
     const firstLink = [...ui.host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent === ui.m.library_window_first(),
+      (link) => link.textContent === ui.m.library_collections_first_page(),
     )!;
     await act(async () => {
       await ui.router.navigate({ href: firstLink.getAttribute('href')! });

@@ -164,9 +164,21 @@ export const TypePickerSecondPage: Story = {
     await waitFor(() => expect(action).toBeEnabled());
     await userEvent.click(action);
     const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
-    await userEvent.click(await dialog.findByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · ') }));
-    await expect(await dialog.findByRole('button', { name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_types_heading()].join(' · ') })).toBeVisible();
-    await expect(dialog.queryByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 3 }), m.library_types_heading()].join(' · ') })).toBeNull();
+    await userEvent.click(
+      await dialog.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · '),
+      }),
+    );
+    await expect(
+      await dialog.findByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_types_heading()].join(' · '),
+      }),
+    ).toBeVisible();
+    await expect(
+      dialog.queryByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 3 }), m.library_types_heading()].join(' · '),
+      }),
+    ).toBeNull();
     await expect(dialog.getByRole('link', { name: m.library_types_all() })).toBeVisible();
   },
 };
@@ -253,7 +265,11 @@ export const ChronologicalOrder: Story = {
         name: [m.library_sort_by(), m.library_sort_finished(), m.library_sort_oldest()].join(' '),
       }),
     ).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.library_next_page() })).toHaveAttribute(
+    await expect(
+      canvas.getByRole('link', {
+        name: (name) => name.includes(m.prq_next()) && name.includes(m.rwshelfspot_page_links()),
+      }),
+    ).toHaveAttribute(
       'href',
       `/${getLocale()}/library?orderBy=finishedAt&direction=asc&layout=table&cursor=constructed-next-page`,
     );

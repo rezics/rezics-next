@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { activeFilterClass } from '@rezics/ui/filter-panel';
 import { cn } from '@rezics/ui/utils';
@@ -320,6 +321,7 @@ export function PersonalLibraryPage({
     page.readState ? null : (
       <ShelfPagination
         top={top}
+        cursor={effectiveCursor}
         next={page.next}
         controls={windowControls}
         locale={locale}
@@ -958,8 +960,15 @@ export function LabelShelfPage({
   };
   const linksFor = (label: string, next: string | null): LabelShelfWindowLinks =>
     windowLinks ?? {
-      ...(currentCursor ? { first: { href: firstHref(label) } } : {}),
-      ...(next ? { next: { href: shelfHref(locale, { ...view(label), cursor: next }) } } : {}),
+      navigation: (
+        <VisitedPageNavigation
+          section={m.library_labels_heading()}
+          locale={locale}
+          current={currentCursor ?? undefined}
+          offered={next}
+          href={(cursor) => (cursor ? shelfHref(locale, { ...view(label), cursor }) : firstHref(label))}
+        />
+      ),
     };
   if (page.state === 'cursor-rejected') {
     return (

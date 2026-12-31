@@ -499,11 +499,11 @@ function LabelShelfRead({
   const number = source.cursor === null ? 1 : windows.current === source.cursor ? windows.number : undefined;
   const windowLinks: LabelShelfWindowLinks = {
     navigation:
-      shown.state === 'loaded' && !windows.pending && number ? (
+      shown.state === 'loaded' && !windows.pending ? (
         <VisitedPageNavigation
           current={source.cursor ?? undefined}
           trail={{
-            page: number,
+            page: number ?? null,
             prior: source.cursor === null ? [] : windows.predecessors.map((cursor) => cursor ?? undefined),
           }}
           offered={shown.next}

@@ -1,6 +1,5 @@
-import { RetainedPageNumbers } from '../../search/visited-page-navigation';
-import { numberedPageClass, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
-import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
+import { RetainedPageNumbers, VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { numberedPageClass, PageLink, PageNavigation } from '@rezics/ui/page-navigation';
 import type { MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
@@ -14,6 +13,7 @@ const pageName = (page: number) => m.library_window_number({ page });
 
 export function ShelfPagination({
   locale,
+  cursor,
   first,
   controls,
   navigation,
@@ -21,6 +21,7 @@ export function ShelfPagination({
   top = false,
 }: {
   locale: string;
+  cursor?: string | undefined;
   first: ShelfPresentationIntent;
   controls: EntriesWindowControls | undefined;
   navigation: Navigation | undefined;
@@ -174,35 +175,22 @@ export function ShelfPagination({
       </PageNavigation>
     );
   }
-  const destination = (target: ShelfPosition, kind: Parameters<EntriesWindowControls['move']>[0], name: string) => (
-    <PaginationItem>
-      <PageLink
-        href={href(target)}
-        direction={kind === 'previous' || kind === 'next' ? kind : undefined}
-        compact={top}
-        aria-label={name}
-        aria-disabled={controls?.busy || undefined}
-        onClick={(event) => click(event, target, kind)}
-      >
-        {name}
-      </PageLink>
-    </PaginationItem>
-  );
+  // An unranked predecessor can be an indexed page or an opaque cursor. Preserve the exact link.
   return (
-    <PageNavigation
-      data-shelf-pages={top ? 'top' : 'bottom'}
-      className={top ? 'mx-0 w-auto py-0' : ''}
-      aria-label={labels.navigation}
-      aria-busy={controls?.busy || undefined}
-    >
-      <PaginationContent className="flex-wrap justify-center">
-        {start && previous !== null && destination(null, 'first', m.library_window_first())}
-        {previous !== undefined && destination(previous, 'previous', labels.previous)}
-        <PaginationItem>
-          <PagePosition>{m.subject_connections_current_page()}</PagePosition>
-        </PaginationItem>
-        {next !== null && destination(next, 'next', labels.next)}
-      </PaginationContent>
-    </PageNavigation>
+    <VisitedPageNavigation
+      section={labels.navigation}
+      locale={locale}
+      current={cursor ? href(cursor) : undefined}
+      offered={next ? href(next) : null}
+      trail={{ page: null, prior: previous === undefined ? [] : [href(previous)] }}
+      busy={!!controls?.busy}
+      href={(target) => target ?? href(null)}
+      onMove={(_activation, _target, kind) => {
+        if (!controls) return false;
+        if (kind === 'first' && start) move(null, 'first');
+        if (kind === 'previous' && previous !== undefined) move(previous, 'previous');
+        if (kind === 'next' && next) move(next, 'next');
+      }}
+    />
   );
 }
