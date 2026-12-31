@@ -29,6 +29,19 @@ test('localized labels find the owning settings panel, retaining its ordinary or
   expect(matchingSections(full, 'passkey', { ...personal, personal: false }).has('account')).toBe(false);
 });
 
+test('assistant setup is a personal Account destination only with a usable Auth handoff', () => {
+  const available = { ...personal, assistantSetup: true };
+  for (const [term, control] of [
+    ['assistant', m.settings_account_assistant_connect()],
+    ['agent', m.settings_account_assistant_guide()],
+    ['connections', m.settings_account_assistant_manage()],
+  ] as const) {
+    expect(matchingSections(full, term, available).get('account')).toBe(control);
+    expect(matchingSections(full, term, { ...available, personal: false }).has('account')).toBe(false);
+    expect(matchingSections(full, term, personal).has('account')).toBe(false);
+  }
+});
+
 test('unavailable sections and personal-only actions supply no additional search targets', () => {
   const limited = settingsSections({
     notifications: false,

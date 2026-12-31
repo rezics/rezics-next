@@ -14,6 +14,7 @@ import {
 import type { SettingsSessionObservation } from './ports/shell';
 import { useQueryClient, type QueryClient, type QueryState } from '@tanstack/react-query';
 import {
+  Fragment,
   useState,
   useMemo,
   useEffect,
@@ -61,6 +62,7 @@ import { preferenceRetryDeadline } from './ports/ambient';
 import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
+import { accountSafetyLinks } from './account-safety-links';
 import { GameSaveSettings } from './game-save-settings';
 import { TrashPanel } from './trash';
 import { AccountDataExport } from './account-data-export';
@@ -775,9 +777,11 @@ function SettingsSections({
               </Link>
             )}
             {selected === 'account' && owner.isCurrent() && (
-              <SyncSelection key={page.accountId} owner={page.accountId} />
+              <Fragment key={page.accountId}>
+                <SyncSelection owner={page.accountId} />
+                <TrashPanel owner={owner} />
+              </Fragment>
             )}
-            {selected === 'account' && owner.isCurrent() && <TrashPanel key={page.accountId} owner={owner} />}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
           </AccountSafetySection>
         )}
@@ -819,6 +823,7 @@ function SettingsSections({
               isCurrent={owner.readCurrent}
               scope={{
                 personal: managedTarget === undefined && !managedSelectionUnavailable,
+                assistantSetup: !!accountSafetyLinks(page.securityHref),
                 hostedLabel,
                 shelf: 'preferences' in page,
                 presence: !!PresenceSettings,

@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests, requestForStory } from '../../../../.storybook/react-start';
 import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
+import { syncTopics } from '../../../account-sync/selection';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import settingsPreferencesRecording from '../../../kernel/recorded/settings-preferences.json';
 import { notificationName } from '../../../settings/notification-target';
@@ -143,6 +144,38 @@ export const SignedIn: Story = {
   name: 'Owner',
   beforeEach: prepareSettingsAccount,
   render: () => <AccountHandoffPreview>{verificationStory('none', '/settings')}</AccountHandoffPreview>,
+};
+
+export const PersonalAssistant: Story = {
+  ...SignedIn,
+  name: 'Connect my assistant',
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const finder = await canvas.findByRole('searchbox', { name: m.rwsettingsearch_label() });
+    const connect = m.settings_account_assistant_connect();
+    await userEvent.type(finder, connect);
+    const results = within(await canvas.findByRole('navigation', { name: m.rwsettingsearch_label() }));
+    await expect(results.getByText(connect).closest('a')).toHaveAttribute('href', '#account');
+    await userEvent.keyboard('{Enter}');
+    const account = within(await canvas.findByRole('region', { name: m.settings_account_heading() }));
+    await waitFor(() => expect(account.getByRole('heading', { name: m.settings_account_heading() })).toHaveFocus());
+    await selectSettingsCategory(context.canvasElement, m.settings_reading_heading());
+    const returned = await selectSettingsCategory(context.canvasElement, m.settings_account_heading(), 'keyboard');
+    await expect(returned.getAllByText(syncTopics()[0]!, { selector: 'summary' })).toHaveLength(1);
+    await userEvent.click(returned.getByText(connect));
+    const manage = returned.getByRole('link', { name: m.settings_account_assistant_manage() });
+    const href = 'https://auth.example.test/security#devices';
+    await expect(manage).toHaveAttribute('href', href);
+    await expect(manage).toHaveAttribute('referrerpolicy', 'no-referrer');
+    manage.focus();
+    await userEvent.keyboard('{Enter}');
+    const body = within(context.canvasElement.ownerDocument.body);
+    const preview = await body.findByRole('dialog', { name: m.conversation_local_preview() });
+    await waitFor(() => expect(within(preview).getByText(href)).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(manage).toHaveFocus());
+  },
 };
 
 async function expectAvatarAdvice(canvasElement: HTMLElement, state: 'allowed' | 'denied' | 'unavailable') {
