@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "Restored to {source}.",
   "library_consolidation_result": "Refresh results",
   "library_consolidation_result_unavailable": "Couldn’t refresh the move results. The plan may have expired. Any earlier results are still shown.",
+  "library_consolidation_step_changed": "This step has changed. Refresh the results before moving another work.",
   "library_consolidation_retry": "Retry this item",
   "library_consolidation_review": "Review assignments",
   "library_consolidation_review_loss": "You’ll lose this review and the option to retry. Changes already made will remain.",

@@ -101,6 +101,9 @@ export function ConsolidationPanel({
   const reviewItems = evidence.flatMap((page) => page.items);
   const ready = !!visit?.review.confirmation();
   const reviewNeedsRefresh = visit?.reviewNeedsRefresh ?? false;
+  const stepNeedsRefresh = visit?.stepNeedsRefresh ?? false;
+  const nextItem = visit?.hasRetainedCommand ? null : (visit?.nextItem ?? null);
+  const nextDescription = useId();
   const finished = result && result.status !== 'active';
   const hasMoves = result?.items.some((item) => item.status === 'moved');
   const reviewedSource = evidence[0]?.sourceLabel;
@@ -327,7 +330,9 @@ export function ConsolidationPanel({
                 </>
               ) : null}
 
-              {confirmation && !visit.hasRetainedCommand && (outcome === 'rejected' || outcome === 'unknown') ? (
+              {stepNeedsRefresh ? null : confirmation &&
+                !visit.hasRetainedCommand &&
+                (outcome === 'rejected' || outcome === 'unknown') ? (
                 <p role="alert">{m.library_consolidation_result_unavailable()}</p>
               ) : (
                 <>
@@ -348,8 +353,23 @@ export function ConsolidationPanel({
         </div>
 
         <footer className="max-h-[35dvh] shrink-0 overflow-y-auto border-t px-4 py-3 sm:px-6">
+          {stepNeedsRefresh ? (
+            <p className="mb-3 text-sm font-medium" role="alert">
+              {visit?.stepRefreshFailed && !busy
+                ? m.library_consolidation_result_unavailable()
+                : m.library_consolidation_step_changed()}
+            </p>
+          ) : null}
+          {confirmation && nextItem !== null && reviewItems[nextItem] ? (
+            <p className="mb-2 flex min-w-0 items-baseline gap-2 text-sm" id={nextDescription} aria-live="polite">
+              <span className="shrink-0 tabular-nums text-muted-foreground">
+                {nextItem + 1} / {confirmation.itemCount}
+              </span>
+              <bdi className="min-w-0 font-medium wrap-anywhere">{workName(reviewItems[nextItem].selected.subjectId)}</bdi>
+            </p>
+          ) : null}
           <div className="flex flex-wrap justify-end gap-2">
-            {visit?.hasRetainedCommand && !reviewNeedsRefresh ? (
+            {visit?.hasRetainedCommand && !reviewNeedsRefresh && !stepNeedsRefresh ? (
               <Button className={control} disabled={busy} onClick={onReplay}>
                 {m.library_consolidation_replay()}
               </Button>
@@ -374,9 +394,14 @@ export function ConsolidationPanel({
               )
             ) : (
               <>
-                {!finished ? (
+                {!finished && !stepNeedsRefresh ? (
                   <>
-                    <Button className={control} disabled={busy || visit.hasRetainedCommand} onClick={onApply}>
+                    <Button
+                      className={control}
+                      aria-describedby={nextItem === null ? undefined : nextDescription}
+                      disabled={busy || nextItem === null}
+                      onClick={onApply}
+                    >
                       {m.library_consolidation_apply()}
                     </Button>
                     <Button
@@ -389,7 +414,12 @@ export function ConsolidationPanel({
                     </Button>
                   </>
                 ) : null}
-                <Button className={control} variant="outline" disabled={busy} onClick={onReadResult}>
+                <Button
+                  className={control}
+                  variant={stepNeedsRefresh ? 'default' : 'outline'}
+                  disabled={busy}
+                  onClick={onReadResult}
+                >
                   {m.library_consolidation_result()}
                 </Button>
               </>

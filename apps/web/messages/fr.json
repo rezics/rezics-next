@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "Œuvre rétablie dans « {source} ».",
   "library_consolidation_result": "Actualiser les résultats",
   "library_consolidation_result_unavailable": "Impossible d’actualiser les résultats. Le plan a peut-être expiré. Les résultats précédents restent affichés.",
+  "library_consolidation_step_changed": "Cette étape a changé. Actualisez les résultats avant de déplacer une autre œuvre.",
   "library_consolidation_retry": "Réessayer cet élément",
   "library_consolidation_review": "Vérifier les affectations",
   "library_consolidation_review_loss": "Vous perdrez cette vérification et la possibilité de réessayer. Les modifications déjà apportées seront conservées.",

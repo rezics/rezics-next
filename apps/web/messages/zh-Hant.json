@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "已還原至「{source}」。",
   "library_consolidation_result": "重新整理結果",
   "library_consolidation_result_unavailable": "無法重新整理移動結果，計畫可能已過期。先前的結果仍會顯示。",
+  "library_consolidation_step_changed": "這一步的狀態已變更。請先重新整理結果，再決定是否移動下一部作品。",
   "library_consolidation_retry": "重試此項目",
   "library_consolidation_review": "檢視歸屬",
   "library_consolidation_review_loss": "你將失去這次的檢視內容和重試機會。已生效的變更會保留。",

@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "In „{source}“ wiederhergestellt.",
   "library_consolidation_result": "Ergebnisse aktualisieren",
   "library_consolidation_result_unavailable": "Die Ergebnisse konnten nicht aktualisiert werden. Der Plan ist möglicherweise abgelaufen. Bisherige Ergebnisse bleiben sichtbar.",
+  "library_consolidation_step_changed": "Dieser Schritt hat sich geändert. Aktualisiere die Ergebnisse, bevor du ein weiteres Werk verschiebst.",
   "library_consolidation_retry": "Dieses Element erneut versuchen",
   "library_consolidation_review": "Zuordnungen prüfen",
   "library_consolidation_review_loss": "Die Prüfung und die Möglichkeit zum erneuten Versuch gehen verloren. Bereits vorgenommene Änderungen bleiben erhalten.",

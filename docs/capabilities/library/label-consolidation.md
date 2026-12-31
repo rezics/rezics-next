@@ -125,6 +125,11 @@ the target requires a fresh review. Ask before clearing the draft or leaving the
 Discarding a review loses local recovery options and leaves accepted changes intact. Only the native cancel
 action stops remaining moves. Done closes completed or cancelled results and keeps them available here.
 
+The action shows the position and work from the review. If a different session moved the same
+assignment first, choose **Refresh results** and inspect the current plan before applying anything
+else. A failed refresh keeps further moves blocked. A lost acknowledgement still needs the original
+command and key even if the next read shows a change.
+
 ### Restore one moved assignment
 
 Offer restoration alongside the work only for a matching moved item with its original source removal revision

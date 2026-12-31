@@ -16,8 +16,8 @@ export function consolidationClient(client: KernelClient, sourceLabelId: string,
     review: (body: ReviewInput) => label.$reviewConsolidation.post(body, { headers }),
     confirm: (body: ConfirmationInput, key: string) =>
       label.$confirmConsolidation.post(body, { headers: writeHeaders(key) }),
-    apply: (confirmationId: string, key: string) =>
-      label.$applyConsolidation.post({ confirmationId }, { headers: writeHeaders(key) }),
+    apply: (confirmationId: string, item: number, key: string) =>
+      label.$applyConsolidation.post({ confirmationId, item }, { headers: writeHeaders(key) }),
     retry: (confirmationId: string, item: number, key: string) =>
       label.$retryConsolidation.post({ confirmationId, item }, { headers: writeHeaders(key) }),
     cancel: (confirmationId: string, key: string) =>

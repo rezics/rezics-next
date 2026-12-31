@@ -36,6 +36,18 @@ const meta = {
 export default meta;
 export const CompareShelves: StoryObj<typeof meta> = {};
 
+export const ConcurrentMove: StoryObj<typeof meta> = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Select the first three works and confirm. Another visit finishes the first move just before this one. Refresh the plan to review the result. Each later move needs its own click.',
+      },
+    },
+  },
+  render: () => <Move concurrent />,
+};
+
 export const CorrectDestination: StoryObj<typeof meta> = {
   globals: { viewport: { value: 'phone390' } },
   parameters: {
@@ -139,7 +151,7 @@ const existing = (entry: LabelShelfEntry, labelId: string) => ({
   labelId,
 });
 
-function scenario(allowRestore: boolean, retainExisting: boolean) {
+function scenario(allowRestore: boolean, retainExisting: boolean, concurrent: boolean) {
   const envelope: ConsolidationEnvelope = {
     capture: (operation) =>
       operation === 'restore' && !allowRestore ? null : { headers: { 'x-csrf-token': 'story' }, isCurrent: () => true },
@@ -197,8 +209,10 @@ function scenario(allowRestore: boolean, retainExisting: boolean) {
       items = body.items.map(({ selected }, item) => ({ selected, item, status: 'pending' }));
       return { data: { confirmationId: id(3), status: 'active', expiresAt, itemCount: items.length }, error: null };
     },
-    apply: async () => {
+    apply: async (confirmationId, item) => {
       const next = items.find((x) => x.status === 'pending');
+      if (confirmationId !== id(3) || next?.item !== item)
+        return { data: null, error: { status: 409, code: 'conflict' } };
       if (next?.selected) {
         const work = works.find((x) => x.id === next.selected!.assignmentId)!;
         const destination = destinations.get(chosen.id)!;
@@ -214,6 +228,7 @@ function scenario(allowRestore: boolean, retainExisting: boolean) {
         }
       }
       if (items.every((x) => x.status !== 'pending')) status = 'completed';
+      if (concurrent && item === 0) return { data: null, error: { status: 409, code: 'conflict' } };
       return result();
     },
     cancel: async () => {
@@ -244,14 +259,16 @@ function Move({
   allowRestore = false,
   fullShelf = false,
   retainExisting = false,
+  concurrent = false,
 }: {
   allowRestore?: boolean;
   fullShelf?: boolean;
   retainExisting?: boolean;
+  concurrent?: boolean;
 }) {
   const [client] = useState(() => new QueryClient());
   const [ready, setReady] = useState(false);
-  const [visit] = useState(() => scenario(allowRestore, retainExisting));
+  const [visit] = useState(() => scenario(allowRestore, retainExisting, concurrent));
   const [from, setFrom] = useState(() => (fullShelf ? works : works.slice(0, 5)));
   const [to, setTo] = useState([existing(works[1]!, target.id)]);
   const targets = fullShelf ? [target, summer] : [target];

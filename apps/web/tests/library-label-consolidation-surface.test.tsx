@@ -94,14 +94,13 @@ const click = async (text: string) => {
   });
 };
 
-test('the real shelf selects exact visible assignments, reviews all pages, replays expiry operands and exposes native partial results and undo', async () => {
+test('the shelf recovers lost confirmation, refreshes a competing move and exposes partial results and undo', async () => {
   const queryClient = client();
   const calls: unknown[][] = [];
   const refreshes: string[][] = [];
   const catalogueCalls: unknown[] = [];
   let staleTargetPage = true;
   let unknown = true;
-  let expired = true;
   const transport: ConsolidationTransport = {
     review: async (body) => {
       calls.push(['review', structuredClone(body)]);
@@ -133,10 +132,10 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
     },
     apply: async (...args) => {
       calls.push(['apply', structuredClone(args)]);
-      if (expired) {
-        expired = false;
-        return { data: null, error: { status: 409, code: 'conflict' } };
-      }
+      return { data: null, error: { status: 409, code: 'conflict' } };
+    },
+    result: async (plan) => {
+      calls.push(['result', plan]);
       return {
         data: {
           confirmationId: 'plan',
@@ -155,7 +154,7 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
             { item: 1, selected: selected(1), status: 'target_applied_source_retained' },
             { item: 2, selected: selected(2), status: 'processing' },
             { item: 3, status: 'inaccessible' },
-            { item: 4, selected: selected(4), status: 'changed' },
+            { item: 4, selected: selected(4), status: 'pending' },
           ],
         },
         error: null,
@@ -165,9 +164,6 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
       throw new Error('Not used');
     },
     cancel: async () => {
-      throw new Error('Not used');
-    },
-    result: async () => {
       throw new Error('Not used');
     },
   };
@@ -265,13 +261,16 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
   expect(calls[2]).toEqual(calls[3]);
   await click(m.library_consolidation_apply());
   expect(refreshes).toEqual([]);
-  await click(m.library_consolidation_replay());
-  expect(calls[4]).toEqual(calls[5]);
+  expect(calls[4]).toEqual(['apply', ['plan', 0, expect.any(String)]]);
+  expect(window.document.querySelector('footer')?.textContent).toContain(m.library_consolidation_step_changed());
+  expect(window.document.querySelector('footer')?.textContent).not.toContain(m.library_consolidation_replay());
+  await click(m.library_consolidation_result());
+  expect(calls[5]).toEqual(['result', 'plan']);
   expect(refreshes).toEqual([['source', 'target']]);
   const footer = window.document.querySelector('footer')!;
   expect(footer.textContent).toContain(m.library_entry_reading_close());
   expect(footer.textContent).not.toContain(m.library_selection_review_close());
-  for (const state of ['moved', 'target_applied_source_retained', 'processing', 'inaccessible', 'changed']) {
+  for (const state of ['moved', 'target_applied_source_retained', 'processing', 'inaccessible', 'pending']) {
     expect(window.document.querySelector(`[data-consolidation-result="${state}"]`)).not.toBeNull();
   }
   const partial = window.document.querySelector('[data-consolidation-result="target_applied_source_retained"]')!;

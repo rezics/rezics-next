@@ -65,7 +65,7 @@ function fixture() {
     calls.push([operation, ...structuredClone(args)]);
     afterDispatch();
     if (fail === operation) throw new Error('acknowledgement lost');
-    if (rejection) return { data: null, error: { code: rejection } };
+    if (rejection) return { data: null, error: { status: 409, code: rejection } };
     return {
       data: operation === 'review' ? structuredClone(evidence) : operation === 'confirm' ? confirmed : result,
       error: null,
@@ -138,7 +138,7 @@ test('full evidence and original caller keys survive unknown confirmation and ap
   f.fail('');
   expect(await f.visit.recover()).toBe('accepted');
   expect(f.calls[3]).toEqual(f.calls[4]);
-  expect(f.calls[4]).toEqual(['apply', 'original-plan', 'key-2']);
+  expect(f.calls[4]).toEqual(['apply', 'original-plan', 0, 'key-2']);
   expect(f.refreshes).toEqual([['source', 'target']]);
   const result = f.visit.result!;
   result.items.length = 0;
@@ -171,6 +171,28 @@ test('each dispatch recaptures exposure and discards responses from a stale read
   expect(f.refreshes).toEqual([]);
 });
 
+test('a competing move needs a verified refresh before the rejected step can be released', async () => {
+  const f = fixture();
+  await f.visit.nextPage();
+  await f.visit.confirm();
+  expect(f.visit.nextItem).toBe(0);
+  f.reject('conflict');
+  expect(await f.visit.apply()).toBe('rejected');
+  expect(f.visit.stepNeedsRefresh).toBe(true);
+  expect(await f.visit.recover()).toBe('unavailable');
+  expect(await f.visit.readResult()).toBe('rejected');
+  expect(f.visit.stepRefreshFailed).toBe(true);
+  f.reject('');
+  f.result.confirmationId = 'another-plan';
+  expect(await f.visit.readResult()).toBe('unknown');
+  expect(f.visit.hasRetainedCommand).toBe(true);
+  f.result.confirmationId = confirmed.confirmationId;
+  expect(await f.visit.readResult()).toBe('accepted');
+  expect(f.visit.hasRetainedCommand).toBe(false);
+  expect(f.visit.nextItem).toBeNull();
+  expect(await f.visit.apply()).toBe('unavailable');
+});
+
 test('native processing retry, cancel and result retain native observations', async () => {
   const f = fixture();
   await f.visit.nextPage();
@@ -178,6 +200,7 @@ test('native processing retry, cancel and result retain native observations', as
   expect(await f.visit.retry(0)).toBe('unavailable');
   f.result.items[0]!.status = 'processing';
   await f.visit.readResult();
+  expect(await f.visit.apply()).toBe('unavailable');
   expect(await f.visit.retry(0)).toBe('accepted');
   expect(f.calls.at(-1)).toEqual(['retry', 'original-plan', 0, 'key-2']);
   expect(await f.visit.cancel()).toBe('accepted');

@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "「{source}」に戻しました。",
   "library_consolidation_result": "結果を更新",
   "library_consolidation_result_unavailable": "移動結果を更新できませんでした。計画の期限が切れた可能性があります。以前の結果は引き続き表示されます。",
+  "library_consolidation_step_changed": "この手順の状況が変わりました。次の作品を移動する前に、結果を更新してください。",
   "library_consolidation_retry": "この項目を再試行",
   "library_consolidation_review": "割り当てを確認",
   "library_consolidation_review_loss": "確認内容が失われ、再試行できなくなります。適用済みの変更は残ります。",

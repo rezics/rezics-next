@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "已恢复到“{source}”。",
   "library_consolidation_result": "刷新结果",
   "library_consolidation_result_unavailable": "无法刷新迁移结果，计划可能已过期。已有结果仍会显示。",
+  "library_consolidation_step_changed": "这一步的状态已改变。请先刷新结果，再决定是否移动下一部作品。",
   "library_consolidation_retry": "重试此项",
   "library_consolidation_review": "审阅归属",
   "library_consolidation_review_loss": "本次审阅和重试机会将丢失。已生效的更改会保留。",

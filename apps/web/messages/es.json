@@ -9974,6 +9974,7 @@
   "library_consolidation_restored": "Obra restaurada en «{source}».",
   "library_consolidation_result": "Actualizar resultados",
   "library_consolidation_result_unavailable": "No se pudieron actualizar los resultados. Puede que el plan haya vencido. Se siguen mostrando los resultados anteriores.",
+  "library_consolidation_step_changed": "Este paso ha cambiado. Actualiza los resultados antes de mover otra obra.",
   "library_consolidation_retry": "Reintentar este elemento",
   "library_consolidation_review": "Revisar asignaciones",
   "library_consolidation_review_loss": "Perderás la revisión y la opción de reintentar. Se conservarán los cambios ya realizados.",

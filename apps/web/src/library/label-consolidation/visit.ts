@@ -37,8 +37,8 @@ type RestoreCommand = SourceRestoration & { retry?: () => Promise<SubjectLabelMu
 type Transport = ConsolidationTransport;
 type Command =
   | { operation: 'confirm'; key: string; evidence: ConfirmationInput }
-  | { operation: 'apply' | 'cancel'; key: string; confirmationId: string }
-  | { operation: 'retry'; key: string; confirmationId: string; item: number };
+  | { operation: 'cancel'; key: string; confirmationId: string }
+  | { operation: 'apply' | 'retry'; key: string; confirmationId: string; item: number };
 export type VisitOutcome = 'accepted' | 'unknown' | 'rejected' | 'unavailable' | 'retired';
 
 /** Visit-local evidence and immutable caller operands. Never put this object in a query cache. */
@@ -46,6 +46,8 @@ export class ConsolidationVisit {
   private retired = false;
   private busy = false;
   private unknown = false;
+  private staleStep = false;
+  private stepReadFailed = false;
   private command: Command | null = null;
   private sender: Transport | null = null;
   private confirmationValue: Confirmation | null = null;
@@ -98,6 +100,20 @@ export class ConsolidationVisit {
   get acknowledgementUnknown() {
     return this.command !== null && !this.busy && this.unknown;
   }
+  get stepNeedsRefresh() {
+    return this.staleStep;
+  }
+  get stepRefreshFailed() {
+    return this.stepReadFailed;
+  }
+  get nextItem() {
+    if (!this.confirmationValue || this.staleStep) return null;
+    const result = this.resultValue;
+    // Confirmation creates a new plan at item zero. A replay can find it further along.
+    if (!result) return 0;
+    if (result.status !== 'active' || result.items.some(({ status }) => status === 'processing')) return null;
+    return result.items.find(({ status }) => status === 'pending')?.item ?? null;
+  }
   get reviewNeedsRefresh() {
     return (
       !this.retired &&
@@ -146,10 +162,20 @@ export class ConsolidationVisit {
   }
 
   async apply(): Promise<VisitOutcome> {
-    return this.advance('apply');
+    if (this.retired) return 'retired';
+    const item = this.nextItem;
+    if (this.busy || this.command || !this.confirmationValue || item === null) return 'unavailable';
+    return this.dispatch({
+      operation: 'apply',
+      confirmationId: this.confirmationValue.confirmationId,
+      item,
+      key: this.key(),
+    });
   }
   async cancel(): Promise<VisitOutcome> {
-    return this.advance('cancel');
+    if (this.retired) return 'retired';
+    if (this.busy || this.command || !this.confirmationValue) return 'unavailable';
+    return this.dispatch({ operation: 'cancel', confirmationId: this.confirmationValue.confirmationId, key: this.key() });
   }
   async retry(item: number): Promise<VisitOutcome> {
     if (this.retired) return 'retired';
@@ -167,14 +193,8 @@ export class ConsolidationVisit {
   /** Unknown acknowledgements always replay the original addressed operation and key. */
   async recover(): Promise<VisitOutcome> {
     if (this.retired) return 'retired';
-    if (this.busy || !this.command) return 'unavailable';
+    if (this.busy || !this.command || this.staleStep) return 'unavailable';
     return this.dispatch(this.command);
-  }
-
-  private async advance(operation: 'apply' | 'cancel'): Promise<VisitOutcome> {
-    if (this.retired) return 'retired';
-    if (this.busy || this.command || !this.confirmationValue) return 'unavailable';
-    return this.dispatch({ operation, confirmationId: this.confirmationValue.confirmationId, key: this.key() });
   }
 
   async readResult(): Promise<VisitOutcome> {
@@ -183,6 +203,7 @@ export class ConsolidationVisit {
     const captured = this.envelope.capture('result');
     if (!captured || !captured.isCurrent()) return 'unavailable';
     this.busy = true;
+    this.stepReadFailed = this.staleStep;
     try {
       const response = await this.transport(captured.headers).result(this.confirmationValue.confirmationId);
       if (this.retired || !captured.isCurrent()) return this.discard();
@@ -191,6 +212,15 @@ export class ConsolidationVisit {
         return 'rejected';
       }
       this.acceptResult(response.data);
+      if (this.staleStep) {
+        // Only a definite stale step can be released by a fresh plan read. An uncertain
+        // dispatch must still be recovered with its original item, sender and key.
+        this.command = null;
+        this.sender = null;
+        this.staleStep = false;
+        this.stepReadFailed = false;
+        this.rejectionValue = null;
+      }
       return 'accepted';
     } catch {
       return this.retired || !captured.isCurrent() ? this.discard() : 'unknown';
@@ -215,15 +245,21 @@ export class ConsolidationVisit {
           this.rejectionValue = consolidationError(response.error);
           return 'rejected';
         }
+        if (response.data.itemCount !== this.review.total) return this.discard();
         this.confirmationValue = structuredClone(response.data);
       } else {
         const response =
-          command.operation === 'retry'
-            ? await transport.retry(command.confirmationId, command.item, command.key)
-            : await transport[command.operation](command.confirmationId, command.key);
+          command.operation === 'cancel'
+            ? await transport.cancel(command.confirmationId, command.key)
+            : await transport[command.operation](command.confirmationId, command.item, command.key);
         if (this.retired || !captured.isCurrent()) return this.discard();
         if (response.error || !response.data) {
           this.rejectionValue = consolidationError(response.error);
+          this.staleStep =
+            !this.unknown &&
+            command.operation === 'apply' &&
+            this.rejectionValue?.status === 409 &&
+            this.rejectionValue.code === 'conflict';
           return 'rejected';
         }
         this.acceptResult(response.data);
@@ -324,6 +360,19 @@ export class ConsolidationVisit {
   }
 
   private acceptResult(value: ConsolidationResult) {
+    if (
+      !this.confirmationValue ||
+      value.confirmationId !== this.confirmationValue.confirmationId ||
+      value.sourceLabelId !== this.review.sourceLabelId ||
+      value.targetLabelId !== this.review.targetLabelId ||
+      value.items.length !== this.confirmationValue.itemCount ||
+      value.items.some(
+        (row, index) =>
+          row.item !== index ||
+          (row.selected ? !this.review.matches(index, row.selected) : row.status !== 'inaccessible'),
+      )
+    )
+      throw new Error('Consolidation results do not match the confirmed selection');
     this.resultValue = structuredClone(value);
     value.items.forEach((_, index) => {
       const removal = this.removal(index);
@@ -349,6 +398,8 @@ export class ConsolidationVisit {
     this.command = null;
     this.sender = null;
     this.unknown = false;
+    this.staleStep = false;
+    this.stepReadFailed = false;
     this.confirmationValue = null;
     this.resultValue = null;
     this.restores.clear();
