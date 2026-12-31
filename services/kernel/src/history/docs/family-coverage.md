@@ -87,6 +87,39 @@ original again, including its epoch, the original event slot and the completed c
 `account_discovery_redrive` receipt. Missing Search evidence keeps the obligation pending.
 The Platform-only process lacks this inventory and cannot certify its absence.
 
+### Library bulk targets
+
+The [receipt owner](../adapters/library-bulk-receipts.ts) resolves kind 4000 by its native
+key, principal, operation, ordinal, request digest and destination transaction. For status,
+entry removal and same-route Collection changes, the locked Library writer commits
+`localTarget` in both the private receipt and terminal target evidence. The receipt and actor
+locator must share their original transaction. Either retained source row must agree.
+This still works after Library discards both rows and for eventless outcomes without a write basis.
+
+Different routes can share a partition. A remote target requires the exact acknowledged
+evidence, its [retained acknowledgement](../../library/bulk-contract.md#result-expiry-and-remote-receipts)
+after expiry, or the initiating account's committed erasure barrier while the matching
+manifest is locked. An acknowledgement digest cannot override a retained target. Another
+participant may reuse prior minimization only with a current receiving proof for the same
+locator, complete role union, erasure and partition epoch.
+
+For an unused preview or cancellation before confirmation, erasure may release the remote
+manifest after locking the fenced account and active destination. Both source reads must
+show a null confirmation time, no result or evidence and a pristine pending target or
+explicit cancellation. Every retained receipt key and the raw key must be absent. A confirmed
+target or unavailable destination cannot use this disposition.
+
+The [event owner](../adapters/library-bulk-events.ts) requires that receipt's current receiving
+proof for the erasing participant. It checks the original write transaction and entire event
+sequence. A status change ends in `bulk.changed`, optionally preceded by `entry.updated` and
+an implied `follow.updated`. Deletion and Collection membership changes each use one slot.
+The effects checkpoint must cover the slot. The follow activity or both Collection feed and
+listing deliveries must have completed with coordinates only. Other slots have no deliveries.
+
+Each lookup takes one header, target and acknowledgement key and at most three account
+roles. The event checks read at most two transaction receipts, four event slots and three
+deliveries, including an extra row in each lookup to reject ambiguity.
+
 ### Semantic Link
 
 For a same-home `LINKS_CHANGED` event the [Link worker](../adapters/semantic-link-history-work.ts)

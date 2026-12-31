@@ -199,10 +199,11 @@ The default thirty-day workflow-history sweep cannot establish erasure.
 
 The default native worker now advances sealed local pages and exact receipt/outbox/SDK minimizers, recording
 immutable per-artifact receiving proofs. Missing consumers do not stop independent artifacts from being minimized.
-Remote Library Collection bulk target receipts may be minimized only after the live source acknowledges the exact
-operation, source digest, ordinal, receipt and transaction, or native terminal closure binds them under the committed
-erasure barrier. Source manifest cleanup waits for that disposition; applied retries remain applied with their result
-erased.
+[Library bulk targets](../../../services/kernel/src/history/docs/family-coverage.md#library-bulk-targets)
+commit same-route evidence with the native mutation. Remote targets require exact source acknowledgement
+or terminal closure under the initiating account's committed erasure barrier. When acknowledged results expire,
+Library retains only the source route, destination transaction and evidence digest for that proof.
+Applied retries remain applied with their result erased.
 
 Library owns the kind 4000 declaration and copied account roles. Hold the initiating account's erasure gate in
 each remote target transaction. Accounts owns exact outcome disposition and source manifest cleanup.
