@@ -7,6 +7,38 @@ Choose a work with two reading sessions and one recorded completion. Reopen a pr
 change its reported date and compare the private diary, totals and Continue. The original
 Subject, occurrence identity, recorded time and accepted meaning must remain distinguishable.
 
+## Personal agent
+
+Exercise the [Library guide](../../../apps/web/public/agents/skills/rezics-library/SKILL.md)
+through the [same dispatcher as CLI and MCP](../../../packages/client/src/agent/library.ts).
+The [agent regressions](../../../packages/client/tests/agent-library.test.ts) use a synthetic
+viewer and inspect the native requests. Use an explicitly selected private Library connection.
+Reach the same session from Continue and the diary. Retain a separate revision for each journal,
+checkpoint and Copy. Confirm that paired discovery and dispatch respect the chosen operation,
+including the extra permissions for a new reading or an optional journal change.
+
+- Retry a lost measure update after a second device has edited the same reading. Compare the
+  original receipt with current progress. Inspect `library_progress_changes` after a known
+  revision. Preserve its lower bound across pages and reject a change from another session.
+- Follow a saved publication from metadata to its exact chapter. Revoke access, change the
+  target kind, digest or language and remove the selected block separately. Each must withhold
+  the passage. After a clear, replay a committed save and check that the checkpoint stays empty.
+  Restore only by reviewing the retained address and saving with the newly read empty revision.
+- Count two completions on the same Subject in their reported period. Return to the chosen
+  occurrence and release its diary visit. Preserve a score of zero. If the journal read after a
+  successful patch fails, recover by reading that journal again.
+- Page through an empty inventory window, move just one holding and recover an interrupted
+  deletion with the original key. Use the deletion receipt to restore that same Copy. Check
+  [Copy status and retention](../../capabilities/library/copies.md) and
+  [loan rules](../../capabilities/library/loans.md).
+
+Each new list tool reads one native page of at most 20 rows. Text reads admit one native
+chapter of at most 2 MiB per call and return at most 64 visible blocks and 8,192 UTF-16 units.
+A command that verifies its receipt adds one point read. The existing
+[finish workflow](../../../packages/client/src/reading-finish.ts) can take seven requests for a
+new reading with a journal. Each mutation has its own receipt. No agent operation needs an
+owner-wide export to establish one reading.
+
 ## Record and correct progress
 
 1. Exercise each admitted progress mode on a released profile. Use one mode per intent.

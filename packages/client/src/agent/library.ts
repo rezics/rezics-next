@@ -2,6 +2,10 @@ import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import type { LibraryExportPage, LibraryExportStatus } from '../index.ts';
 import { parseRetryAfterDeadline } from '../problem.ts';
+import { hostedReadingTools } from './hosted-reading.ts';
+import { copyTools } from './library-copies.ts';
+import { historyTools } from './library-history.ts';
+import { progressTools } from './library-progress.ts';
 import { readingShelfTools } from './reading-shelf.ts';
 import { collectionDesignationTools } from './collection-designation.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
@@ -73,7 +77,7 @@ function continueTool(context: AgentContext) {
       );
       return { subjects, next: page.next };
     },
-    'private',
+    { access: 'private', operations: ['library_continue.list'] },
   );
 }
 
@@ -112,7 +116,15 @@ function exportPage(page: LibraryExportPage, exportId: string, accountId: string
 }
 
 export function libraryTools(context: AgentContext, allowLibraryExport: boolean) {
-  const shelf = [continueTool(context), ...readingShelfTools(context), ...collectionDesignationTools(context)];
+  const shelf = [
+    continueTool(context),
+    ...readingShelfTools(context),
+    ...progressTools(context),
+    ...historyTools(context),
+    ...hostedReadingTools(context),
+    ...copyTools(context),
+    ...collectionDesignationTools(context),
+  ];
   if (allowLibraryExport !== true) return shelf;
   const capture = (exportId: string) => context.kernel().libraryExports({ id: exportId });
   return [
@@ -122,14 +134,14 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
       'Start a private Library capture only after confirming the trusted host may receive private records. Keep the original UUID key for a lost reply. Use first as the initial page cursor.',
       t.Object({ key: id, permissionConfirmed: t.Literal(true) }, closed),
       async ({ key }) => status(result(await context.kernel().libraryExports.post(undefined, command(key)))),
-      'draft',
+      { access: 'draft', operations: ['library_export.create'] },
     ),
     tool(
       'library_export_status',
       'Check the named capture. Recover first to replay lost pages, even after the status reaches ready.',
       t.Object({ exportId: id }, closed),
       async ({ exportId }) => status(result(await capture(exportId).get()), exportId),
-      'draft',
+      { access: 'draft', operations: ['library_export.get'] },
       'read',
     ),
     tool(
@@ -140,7 +152,7 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
         const page = result(await capture(exportId).pages.get({ query: { cursor } }));
         return exportPage(page, exportId, context.account());
       },
-      'draft',
+      { access: 'draft', operations: ['library_export.page'] },
       'read',
     ),
     tool(
@@ -152,7 +164,7 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
         if (cancelled.state !== 'cancelled' && cancelled.state !== 'expired') throw invalidExport();
         return cancelled;
       },
-      'draft',
+      { access: 'draft', operations: ['library_export.cancel'] },
       'replace',
     ),
   ];
