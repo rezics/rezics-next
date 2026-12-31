@@ -24,6 +24,32 @@ CREATE SCHEMA rating;
 
 
 --
+-- Name: advance_deleted_merge_anchor(); Type: FUNCTION; Schema: rating; Owner: -
+--
+
+CREATE FUNCTION rating.advance_deleted_merge_anchor() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE successor record;
+BEGIN
+  PERFORM 1 FROM rating.merge_anchor a
+   WHERE a.route=OLD.route AND a.target_id=OLD.target_id
+     AND (a.voter_id,a.question_id)=(OLD.voter_id,OLD.question_id)
+   FOR UPDATE;
+  IF NOT FOUND THEN RETURN OLD; END IF;
+  SELECT v.voter_id,v.question_id INTO successor FROM rating.population_vote v
+   WHERE v.route=OLD.route AND v.population_id=OLD.population_id AND v.target_id=OLD.target_id
+     AND (v.voter_id,v.question_id)>(OLD.voter_id,OLD.question_id)
+   ORDER BY v.voter_id,v.question_id LIMIT 1 FOR KEY SHARE;
+  UPDATE rating.merge_anchor SET voter_id=successor.voter_id, question_id=successor.question_id,
+    done=successor.voter_id IS NULL, revision=revision+1
+   WHERE route=OLD.route AND target_id=OLD.target_id;
+  RETURN OLD;
+END $$;
+
+
+--
 -- Name: bump_realm_rank_publication_generation(); Type: FUNCTION; Schema: rating; Owner: -
 --
 
@@ -696,6 +722,36 @@ CREATE TABLE rating.collection_reset (
 
 
 --
+-- Name: delivery; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.delivery (
+    partition_no integer NOT NULL,
+    "position" bigint NOT NULL,
+    event_seq integer NOT NULL,
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    epoch integer NOT NULL,
+    event_id uuid NOT NULL,
+    progress jsonb,
+    CONSTRAINT delivery_epoch_check CHECK ((epoch > 0)),
+    CONSTRAINT delivery_progress_check CHECK (((jsonb_typeof(progress) = 'object'::text) AND (octet_length((progress)::text) <= 8192)))
+);
+
+
+--
+-- Name: delivery_lane; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.delivery_lane (
+    partition_no integer NOT NULL,
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    lease uuid,
+    next_run timestamp with time zone DEFAULT clock_timestamp(),
+    CONSTRAINT delivery_lane_consumer_check CHECK ((consumer = ANY (ARRAY['rating_aggregate'::text, 'rating_population_total'::text, 'rating_public_figure'::text, 'rating_voter_realms'::text, 'rating_voter_eligibility'::text, 'rating_segment_job'::text, 'rating_subject_merge_job'::text]))),
+    CONSTRAINT delivery_lane_lease CHECK (((lease IS NULL) OR (next_run IS NOT NULL))),
+    CONSTRAINT delivery_lane_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+
+--
 -- Name: erasure_dispatch; Type: TABLE; Schema: rating; Owner: -
 --
 
@@ -799,6 +855,32 @@ CREATE TABLE rating.identity_work_frame (
     CONSTRAINT identity_work_frame_selected_check CHECK ((octet_length(jsonb_send(selected)) <= 65537)),
     CONSTRAINT identity_work_frame_state_check CHECK ((state = ANY (ARRAY['active'::text, 'complete'::text, 'cancelled'::text]))),
     CONSTRAINT identity_work_frame_voter_route_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11))))
+);
+
+
+--
+-- Name: merge_anchor; Type: TABLE; Schema: rating; Owner: -
+--
+
+CREATE TABLE rating.merge_anchor (
+    route integer NOT NULL,
+    target_id uuid NOT NULL,
+    population_id uuid NOT NULL,
+    partition_no integer NOT NULL,
+    "position" bigint NOT NULL,
+    event_seq integer NOT NULL,
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    token uuid DEFAULT gen_random_uuid() NOT NULL,
+    revision bigint DEFAULT 1 NOT NULL,
+    voter_id uuid,
+    question_id uuid,
+    done boolean DEFAULT false NOT NULL,
+    CONSTRAINT merge_anchor_consumer_check CHECK ((consumer = 'rating_subject_merge_job'::text)),
+    CONSTRAINT merge_anchor_pair CHECK (((voter_id IS NULL) = (question_id IS NULL))),
+    CONSTRAINT merge_anchor_phase CHECK (((voter_id IS NULL) = (done OR (revision = 1)))),
+    CONSTRAINT merge_anchor_population_id_check CHECK ((population_id = '00000000-0000-8000-8000-000000000000'::uuid)),
+    CONSTRAINT merge_anchor_revision_check CHECK ((revision > 0)),
+    CONSTRAINT merge_anchor_route CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11))))
 );
 
 
@@ -1520,6 +1602,21 @@ ALTER TABLE ONLY rating.collection_reset
 
 
 --
+-- Name: delivery_lane delivery_lane_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.delivery_lane
+    ADD CONSTRAINT delivery_lane_pkey PRIMARY KEY (partition_no, consumer);
+
+
+--
+-- Name: delivery delivery_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.delivery
+    ADD CONSTRAINT delivery_pkey PRIMARY KEY (partition_no, "position", event_seq, consumer);
+
+--
 -- Name: erasure_dispatch erasure_dispatch_dispatch_id_key; Type: CONSTRAINT; Schema: rating; Owner: -
 --
 
@@ -1565,6 +1662,22 @@ ALTER TABLE ONLY rating.identity_repair_receipt
 
 ALTER TABLE ONLY rating.identity_work_frame
     ADD CONSTRAINT identity_work_frame_pkey PRIMARY KEY (route, voter_id);
+
+
+--
+-- Name: merge_anchor merge_anchor_pkey; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.merge_anchor
+    ADD CONSTRAINT merge_anchor_pkey PRIMARY KEY (route, target_id);
+
+
+--
+-- Name: merge_anchor merge_anchor_slot; Type: CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.merge_anchor
+    ADD CONSTRAINT merge_anchor_slot UNIQUE (partition_no, "position", event_seq, consumer);
 
 
 --
@@ -1866,6 +1979,19 @@ CREATE INDEX collection_reset_after ON rating.collection_reset USING btree (scop
 
 
 --
+-- Name: delivery_head; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX delivery_head ON rating.delivery USING btree (partition_no, consumer, "position", event_seq);
+
+
+--
+-- Name: delivery_lane_due; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX delivery_lane_due ON rating.delivery_lane USING btree (next_run, partition_no, consumer) WHERE (next_run IS NOT NULL);
+
+--
 -- Name: erasure_dispatch_due_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
@@ -2153,6 +2279,13 @@ CREATE INDEX voter_realm_waiting_idx ON rating.voter_realm USING btree (route, v
 
 
 --
+-- Name: population_vote advance_deleted_merge_anchor; Type: TRIGGER; Schema: rating; Owner: -
+--
+
+CREATE TRIGGER advance_deleted_merge_anchor BEFORE DELETE ON rating.population_vote FOR EACH ROW WHEN ((old.population_id = '00000000-0000-8000-8000-000000000000'::uuid)) EXECUTE FUNCTION rating.advance_deleted_merge_anchor();
+
+
+--
 -- Name: collection_change collection_rating_loss; Type: TRIGGER; Schema: rating; Owner: -
 --
 
@@ -2435,6 +2568,38 @@ CREATE TRIGGER vote_initialize_counting BEFORE INSERT OR UPDATE OF voter_id, que
 
 ALTER TABLE ONLY rating.aggregate_component
     ADD CONSTRAINT aggregate_component_question_id_fkey FOREIGN KEY (question_id) REFERENCES rating.question(shared_id);
+
+
+--
+-- Name: delivery delivery_original; Type: FK CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.delivery
+    ADD CONSTRAINT delivery_original FOREIGN KEY (partition_no, "position", event_seq, consumer) REFERENCES core.history_event_consumer(partition_no, "position", event_seq, consumer);
+
+
+--
+-- Name: delivery delivery_schedule; Type: FK CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.delivery
+    ADD CONSTRAINT delivery_schedule FOREIGN KEY (partition_no, consumer) REFERENCES rating.delivery_lane(partition_no, consumer);
+
+
+--
+-- Name: merge_anchor merge_anchor_delivery; Type: FK CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.merge_anchor
+    ADD CONSTRAINT merge_anchor_delivery FOREIGN KEY (partition_no, "position", event_seq, consumer) REFERENCES rating.delivery(partition_no, "position", event_seq, consumer) ON DELETE CASCADE;
+
+
+--
+-- Name: merge_anchor merge_anchor_original; Type: FK CONSTRAINT; Schema: rating; Owner: -
+--
+
+ALTER TABLE ONLY rating.merge_anchor
+    ADD CONSTRAINT merge_anchor_original FOREIGN KEY (route, question_id, population_id, target_id, voter_id) REFERENCES rating.population_vote(route, question_id, population_id, target_id, voter_id);
 
 
 --

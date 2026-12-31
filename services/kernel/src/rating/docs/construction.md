@@ -12,15 +12,14 @@ call. `createKernel` and `createRatingModule` consume the bound port. Verify rep
 `testKernel` after unbinding, including the declaration inventory and native binding and error identity.
 
 Native composition constructs Rating once from `createRatingDefinition` and a supplied
-`RatingCapabilities` record. HTTP route schemas, paths, operation/permission metadata, event schemas, effects,
-workflows and services are declared before mounting or starting. The HTTP and work hosts consume that definition;
-the work host starts its services after registration and stops them in reverse order before releasing its resources.
-Rating borrows its pool and work client and never shuts either down.
+`RatingCapabilities` record. HTTP route schemas, paths, operation/permission metadata, event schemas, effects
+and services are declared before mounting or starting. The HTTP and work hosts consume that definition.
+The host starts services after registration and stops them in reverse order. Rating borrows the host pool.
 
 Current reads and cursor lifetimes use the supplied clock. The native adapter supplies routed question IDs, cursor
-nonces, command execution, event projection and workflow registration. Commands retain their original transaction
-and immutable receipt authority: time is minted by the command executor and transitions use the owning transaction
-identity. Replaying a question creation does not allocate another question ID. Vote, classification, provider,
+nonces, command execution and event projection. The command executor mints time inside the original
+transaction. Each transition retains the owning transaction identity and its immutable receipt authority.
+Replaying a question creation does not allocate another question ID. Vote, classification, provider,
 aggregate, population-total, public-figure, membership and merge work all use the supplied execution capability.
 Authentication and execution budgets continue to use the platform's wall-clock deadline authority. Parsing stored
 dates remains pure computation. Direct adapter callers retain their existing optional-clock APIs; their native
@@ -33,3 +32,37 @@ Native receiving covers vote replay and aggregate application, exact classificat
 privacy threshold, and Question identity/replay with current management authority in one constructed module. The
 Access SQL projection supplies its existing `deadline_live` operand as `deadlineLive` to the native policy adapter;
 without this operand, registered classification action/type profiles deny even an explicitly granted current voter.
+
+## Deliver committed events
+
+The [work host](../work-module.ts) installs seven deferred native consumers for votes and segment aggregates,
+population totals, public figures, membership, eligibility, segment transitions and subject merges.
+[Admission](../delivery-admit.sql) requires the fresh open receipt and the exact outbox record in the relay
+transaction. It checks the source epoch, position, event sequence, consumer, identifier, type, time, subject
+and data. Population-total inbox admission shares that transaction. Replay leaves existing receipts alone.
+
+[The page service](../delivery.ts) takes one due partition and consumer at a time. It seeks the first position
+and event sequence, then reloads the original including its microsecond time. It returns the connection
+before calling the domain. The service passes no Rating arguments, results or errors through the workflow SDK.
+[Checkpoints](../delivery-save.sql) require the same lease and active original. Completion closes only that
+consumer with coordinate-only evidence, retires the queue item and schedules its successor atomically.
+A failed page remains open. Its lease becomes due after 60 seconds, and other lanes can proceed.
+
+Population-total work, pending epoch checks and full figure pages yield to the scheduler before
+publication continues. Each predecessor keeps its own durable cursor. A process restart resumes outstanding
+delivery through the same native commands. An isolated owner can call `createRatingDeliveryStep` with the
+borrowed pool and the configured counter secret to advance admitted work without launching a relay.
+An idle poll says only that no lane was due. Previously queued SDK work and missing original evidence
+still require independent resolution.
+
+### Merge a redirected subject
+
+[Merge processing](../merge-job.ts) follows the Global population index in voter and question order.
+It handles 99 keys, leaving one indexed successor probe. A voter with many questions spans multiple pages.
+Commands run at the voter home in groups of at most 63 keys. Each emitted vote change records its own
+voter role from the locked source. A retried command compares the counted target before changing it.
+
+Only a random token enters queue progress. A separate source-local marker refers to the first unprocessed
+vote by foreign key. Deleting that vote advances the marker to its indexed successor in the same transaction.
+An interrupted writer must recheck the marker revision. The final marker survives a lost reply until
+completion removes the delivery and its marker together.

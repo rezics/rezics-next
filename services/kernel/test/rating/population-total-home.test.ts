@@ -389,7 +389,8 @@ test('early aggregate drain completes delivery before freezing a prior or publis
   await interruptSource(changes);
   expect(await totals(populationId, STANDARD_QUESTION_ID)).toEqual({ count: 0n, sum: 0n });
   const partition = partitionOf(targetRoute);
-  await createPublicFigureDrainEffect(pool).run({
+  const drain = createPublicFigureDrainEffect(pool);
+  const event: CloudEvent = {
     specversion: '1.0',
     id: newId(targetRoute),
     source: `urn:rezics:log:${partition}.1`,
@@ -398,7 +399,14 @@ test('early aggregate drain completes delivery before freezing a prior or publis
     type: 'com.rezics.rating.aggregate.applied.v1',
     datacontenttype: 'application/json',
     data: { applied: 50 },
-  });
+  };
+  let progress: object | null = null;
+  for (let page = 0; page < 10; page++) {
+    const result = await drain.advance(event, progress, { eventSeq: 0, lease: newId(targetRoute) });
+    progress = result.progress;
+    if (result.done) break;
+  }
+  expect(progress).toBeNull();
   expect(await totals(populationId, STANDARD_QUESTION_ID)).toEqual({ count: 50n, sum: 500n });
   const figures = await readPublicFigures(database.pool, {
     partition,
@@ -544,16 +552,20 @@ test('the default installed worker admits committed deliveries, recovers an inte
       event!.id,
     ]);
     const workflow = effectWorkflowId(
-      { partition: Number(source[1]), epoch: Number(source[2]), position: BigInt(event!.sequence), events: [] },
+      { partition: Number(source[1]), epoch: Number(source[2]), position: BigInt(event!.sequence) },
       slot.rows[0]!.event_seq,
       'rating_population_total',
     );
     await wait(
       async () =>
         (
-          await database.admin.query("SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=$1 AND status='SUCCESS'", [
-            workflow,
-          ])
+          await database.admin.query(
+            `SELECT FROM core.history_event_consumer h WHERE workflow_id=$1
+             AND h.state='completed' AND h.coordinate_only
+             AND NOT EXISTS (SELECT FROM rating.delivery d WHERE
+               (d.partition_no,d.position,d.event_seq,d.consumer)=(h.partition_no,h.position,h.event_seq,h.consumer))`,
+            [workflow],
+          )
         ).rowCount === 1,
     );
     const admission = await database.admin.query(
@@ -562,10 +574,9 @@ test('the default installed worker admits committed deliveries, recovers an inte
       [populationRoute, first.populationId, data.sourcePartition, data.serial],
     );
     expect(admission.rows).toEqual([{ applied: true }]);
-    const custody = await database.admin.query(`SELECT state FROM core.history_event_consumer WHERE workflow_id=$1`, [
-      workflow,
-    ]);
-    expect(custody.rows).toEqual([{ state: 'completed' }]);
+    expect(
+      (await database.admin.query('SELECT FROM dbos.workflow_status WHERE workflow_uuid=$1', [workflow])).rows,
+    ).toEqual([]);
     await stop();
     const second = vote(first.populationId, newId(otherTargetRoute), { units: 7 });
     await interruptSource([second]);

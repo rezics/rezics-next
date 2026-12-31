@@ -1,4 +1,3 @@
-import { coordinateRatingEffect } from './effect-source.ts';
 import { runCommand } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import type { Pool, PoolClient } from 'pg';
@@ -477,14 +476,14 @@ export function createRatingAggregateEffect(
   ratingCounter: RatingCounter,
   capabilities?: RatingCapabilities,
 ): Effect {
-  return coordinateRatingEffect(pool, {
+  return {
     name: 'rating_aggregate',
     types: [VOTE_CHANGED, SEGMENT_PAGE],
     async run(event) {
       if (event.type === SEGMENT_PAGE) await applyRatingSegmentPageEvent(pool, ratingCounter, event, capabilities);
       else await applyRatingVoteEvent(pool, ratingCounter, event, capabilities);
     },
-  });
+  };
 }
 
 /** Apply one voter Realm page through the same grouped component writer as ordinary vote events. */

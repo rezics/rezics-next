@@ -7,8 +7,6 @@ import { jsonParameter } from '../database/json.ts';
 import type { TerminalLease } from './erasure-dispatch.ts';
 import lockTerminal from './erasure-dispatch-lock.sql';
 import saveTerminal from './erasure-dispatch-save.sql';
-import { coordinateRatingEffect } from './effect-source.ts';
-import { nativeRatingWorkflows } from './adapters/workflows.ts';
 import {
   runCommand,
   authoritativeTimeValue,
@@ -20,23 +18,21 @@ import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
+import { Type, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import type { RatingCounter } from '../access/rating-counter.ts';
 import { applyRatingSegmentPageEvent } from './aggregate-effect.ts';
 import { withConnection } from '../database/pool.ts';
-import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
-import type { WorkContext } from '../work/registry.ts';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
+import { MAX_HISTORY_PAYLOAD_BYTES } from '../history/contract/index.ts';
+import { derivedId, partitionOf, routeOf } from '../route/route.ts';
 import { ACCESS_EVENTS } from '../access/events.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { RATING_EVENTS } from './events.ts';
 import { isRatingEligibilityJob, readRatingEligibilityJob, type RatingEligibilityJob } from './eligibility.ts';
 import { populationsForVoteKey } from './voter-realms.ts';
 import recordErasurePage from './erasure-status-record.sql';
-import decrementPending from './population-pending-decrement.sql';
-import incrementPending from './population-pending-increment.sql';
+import { updatePopulation } from './population-reservation.ts';
 import readRealm from './voter-realm-read.sql';
 import readJob from './voter-realm-job-read.sql';
 import updateRealm from './voter-realm-update.sql';
@@ -52,11 +48,10 @@ import deleteVoterRealms from './erasure-status-delete-realms.sql';
 import { finishVoterRealmRemoval, type VoterRealmJob } from './voter-realms.ts';
 import { reconcileMergedSubjectVote, resolveSubjectTarget } from './merge-job.ts';
 
-export const RATING_SEGMENT_WORKFLOW = 'rating.segmentJob';
 export const RATING_SEGMENT_PAGE_SIZE = 100;
 const REALM_CHANGED = 'com.rezics.rating.voter-realm.changed.v1';
+const ELIGIBILITY_CHANGED = 'com.rezics.rating.eligibility.changed.v1';
 const SEGMENT_PAGE = 'com.rezics.rating.segment.page.v1';
-const POPULATION_PENDING = 'com.rezics.rating.population.pending.v1';
 const COUNTER_CHANGED = 'com.rezics.access.rating-counter.changed.v1';
 
 export type SegmentCursor = { questionId: string; targetId: string };
@@ -172,6 +167,15 @@ function validateCursor(cursor: SegmentCursor | null): void {
     throw new TypeError('Invalid rating segment cursor');
 }
 
+// Both the receipt and the event must fit even if every vote belongs to
+// Global and every capped Realm. Reserve 2 KiB for the wrapper and cursor,
+// 512 bytes for each vote's identifiers, time, numbers and field names, and
+// 40 bytes per quoted UUID with its separator. Recompute in the voter command.
+function segmentVoteLimit(cappedRealms: number) {
+  const perVote = 512 + 40 * (1 + cappedRealms);
+  return Math.min(RATING_SEGMENT_PAGE_SIZE, Math.floor((MAX_HISTORY_PAYLOAD_BYTES - 2048) / perVote));
+}
+
 /** Read a bounded keyset page from the voter's partition without loading the member's full vote set. */
 export async function readRatingSegmentVotes(client: Queryable, input: VotePageInput): Promise<StoredSegmentVote[]> {
   if (
@@ -244,43 +248,10 @@ async function changePopulationPending(
 ) {
   const route = routeOf(populationId);
   if (route === null) throw new TypeError('Invalid rating population address');
-  const action = start ? 'rating.segment.pending.start' : 'rating.segment.pending.finish';
-  const digest = createHash('sha256')
-    .update(JSON.stringify([action, populationId, job.transitionId]))
-    .digest();
-  const outcome = await (capabilities?.command ?? runCommand)(
-    pool,
-    {
-      maintenance: true,
-      principal: { kind: 'account', id: job.voterId },
-      partition: partitionOf(route),
-      receipt: {
-        kind: action,
-        key: `${job.transitionId}:${populationId}`,
-        digest,
-      },
-    },
-    async (tx) => {
-      const row = start
-        ? await incrementPending.run(tx, { route, population_id: populationId })
-        : await decrementPending.run(tx, { route, population_id: populationId });
-      if (!row)
-        throw new Error(
-          start ? 'Could not start rating population job' : 'Rating population pending count would become negative',
-        );
-      return {
-        value: null,
-        events: [
-          {
-            type: POPULATION_PENDING,
-            subject: populationId,
-            data: { populationId, pendingJobs: Number(row.pending_jobs) },
-          },
-        ],
-      };
-    },
-  );
-  if (!outcome) throw new Error('Rating population partition is unavailable while updating its pending count');
+  // The same transition can be delivered by a removal handoff and a later
+  // membership event. Use the same opaque UUIDv8 reservation on either path.
+  const token = derivedId(job.transitionId, `rating.segment.population/v1/${populationId}`, route);
+  await updatePopulation(pool, capabilities?.command ?? runCommand, token, populationId, start);
 }
 
 /** Mark each affected population as updating once for this durable transition. */
@@ -378,6 +349,7 @@ export async function processRatingSegmentPage(
       if (cursor === null && input.after !== null)
         throw new Error('Rating eligibility cursor was reset within one transition');
 
+      const realms = await readCapped.run(tx, { route: voterRoute, voter_id: input.voterId });
       const votes = await readRatingSegmentVotes(tx, {
         route: voterRoute,
         voterId: input.voterId,
@@ -385,12 +357,11 @@ export async function processRatingSegmentPage(
         // A terminal turn bounds destination work too, even for 100 Realms.
         limit: terminal
           ? Math.max(1, Math.floor(RATING_SEGMENT_PAGE_SIZE / input.populations.length))
-          : RATING_SEGMENT_PAGE_SIZE,
+          : segmentVoteLimit(realms.length),
         direction: input.direction,
         limitKey: null,
       });
       if (votes.length > 0) {
-        const realms = await readCapped.run(tx, { route: voterRoute, voter_id: input.voterId });
         const mergeEvents: CommandEvent[] = [];
         const page: SegmentVote[] = [];
         const resolvedTargets = new Map<string, string>();
@@ -511,11 +482,14 @@ export async function processRatingSegmentPage(
     }
 
     if (isRatingRekeyJob(input)) {
+      const eligibility = await readVoterState.run(tx, { route: voterRoute, voter_id: input.voterId });
+      const allowMissing = !eligibility || eligibility.state === 'eligible' || eligibility.state === 'returning';
+      const realms = allowMissing ? await readCapped.run(tx, { route: voterRoute, voter_id: input.voterId }) : [];
       const votes = await readRatingSegmentVotes(tx, {
         route: voterRoute,
         voterId: input.voterId,
         after: input.after,
-        limit: RATING_SEGMENT_PAGE_SIZE,
+        limit: segmentVoteLimit(realms.length),
         direction: input.direction,
         limitKey: null,
       });
@@ -525,9 +499,6 @@ export async function processRatingSegmentPage(
           events: [{ type: SEGMENT_PAGE, subject: input.voterId, data: data([]) }],
         };
 
-      const eligibility = await readVoterState.run(tx, { route: voterRoute, voter_id: input.voterId });
-      const allowMissing = !eligibility || eligibility.state === 'eligible' || eligibility.state === 'returning';
-      const realms = allowMissing ? await readCapped.run(tx, { route: voterRoute, voter_id: input.voterId }) : [];
       const page = votes.map((vote) => ({
         ...vote,
         changedAt: vote.changedAt,
@@ -720,109 +691,172 @@ export async function processRatingSegmentPage(
   return outcome.value;
 }
 
-/** Start the current row's durable workflow from its transition id, which prevents duplicate join events from forking jobs. */
-export function createRatingSegmentJobEffect(
-  pool: Pool,
-  client: WorkContext['client'],
-  capabilities?: RatingCapabilities,
-): Effect {
-  return coordinateRatingEffect(pool, {
-    name: 'rating_segment_job',
-    types: [REALM_CHANGED, 'com.rezics.rating.eligibility.changed.v1', COUNTER_CHANGED],
-    async run(event: CloudEvent) {
-      let job: RatingSegmentJob | null;
-      if (event.type === COUNTER_CHANGED && Value.Check(ACCESS_EVENTS()[COUNTER_CHANGED], event.data)) {
-        const { accountId, at } = event.data as { accountId: string; at: string };
-        const voterRoute = routeOf(accountId);
-        if (voterRoute === null || event.subject !== accountId) throw new TypeError('Invalid rating re-key event');
-        const realms = await withConnection(pool, (connection) =>
-          readCapped.run(connection, { route: voterRoute, voter_id: accountId }),
-        );
-        job = {
-          voterId: accountId,
-          direction: 'rekey',
-          transitionId: event.id,
-          at,
-          populations: [GLOBAL_CONTEXT.id, ...realms.map(({ realmId }) => realmId)],
-        };
-      } else if (event.type === REALM_CHANGED && Value.Check(RATING_EVENTS()[REALM_CHANGED], event.data)) {
-        const { voterId, realmId } = event.data as { voterId: string; realmId: string };
-        job = await readRatingSegmentJob(pool, { voterId, realmId });
-      } else if (
-        event.type === 'com.rezics.rating.eligibility.changed.v1' &&
-        Value.Check(RATING_EVENTS()['com.rezics.rating.eligibility.changed.v1'], event.data)
-      ) {
-        const { voterId } = event.data as { voterId: string };
-        job = await readRatingEligibilityJob(pool, { voterId });
-      } else throw new TypeError('Invalid rating segment transition event');
-      if (!job) return;
-      const { voterRoute } = validateJob(job);
-      await beginRatingPopulationJob(pool, job, capabilities);
-      await client.enqueue(
-        {
-          workflowName: RATING_SEGMENT_WORKFLOW,
-          workflowID: ratingSegmentWorkflowId(job),
-          workflowIDReusePolicy: 'return-existing',
-          queueName: 'workflows',
-          queuePartitionKey: String(partitionOf(voterRoute)),
-        },
-        job,
-      );
-    },
-  });
+type SegmentSource =
+  | { action: 'realm'; voterId: string; realmId: string }
+  | { action: 'eligibility'; voterId: string }
+  | { action: 'rekey'; voterId: string; transitionId: string; at: string };
+
+// The queue pins the original outbox position. Resolve the voter and exact
+// transfer instant from that same event every time, including terminal retries.
+function segmentSource(event: CloudEvent): SegmentSource {
+  if (event.type === COUNTER_CHANGED && Value.Check(ACCESS_EVENTS()[COUNTER_CHANGED], event.data)) {
+    const { accountId, at } = event.data;
+    if (event.subject === accountId && validId(accountId) && validId(event.id) && Number.isFinite(Date.parse(at)))
+      return { action: 'rekey', voterId: accountId, transitionId: event.id, at };
+  } else if (event.type === REALM_CHANGED && Value.Check(RATING_EVENTS()[REALM_CHANGED], event.data)) {
+    const { voterId, realmId } = event.data;
+    if (event.subject === voterId && validId(voterId) && validId(realmId)) return { action: 'realm', voterId, realmId };
+  } else if (event.type === ELIGIBILITY_CHANGED && Value.Check(RATING_EVENTS()[ELIGIBILITY_CHANGED], event.data)) {
+    const { voterId } = event.data;
+    if (event.subject === voterId && validId(voterId)) return { action: 'eligibility', voterId };
+  }
+  throw new TypeError('Invalid rating segment transition event');
 }
 
-export function ratingSegmentWorkflowId(job: RatingSegmentJob): string {
+async function snapshotTransition(pool: Pool, source: SegmentSource): Promise<RatingSegmentJob | null> {
+  if (source.action === 'realm') return readRatingSegmentJob(pool, source);
+  if (source.action === 'eligibility') return readRatingEligibilityJob(pool, source);
+  const { voterId, transitionId, at } = source;
+  const realms = await withConnection(pool, (client) =>
+    readCapped.run(client, { route: routeOf(voterId)!, voter_id: voterId }),
+  );
+  return {
+    voterId,
+    direction: 'rekey',
+    transitionId,
+    at,
+    populations: [GLOBAL_CONTEXT.id, ...realms.map(({ realmId }) => realmId)],
+  };
+}
+
+const segmentProgress = Type.Object(
+  {
+    action: Type.Union([Type.Literal('realm'), Type.Literal('eligibility'), Type.Literal('rekey')]),
+    phase: Type.Union([Type.Literal('begin'), Type.Literal('page'), Type.Literal('finish')]),
+    direction: Type.Union([Type.Literal('adding'), Type.Literal('removing'), Type.Literal('rekey')]),
+    transitionId: Type.String(),
+    populations: Type.Array(Type.String(), { maxItems: 101, uniqueItems: true }),
+    after: Type.Union([
+      Type.Null(),
+      Type.Object({ questionId: Type.String(), targetId: Type.String() }, { additionalProperties: false }),
+    ]),
+    cleanupId: Type.Optional(Type.String()),
+    replacing: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
+type SegmentProgress = Static<typeof segmentProgress>;
+
+function resumeTransition(source: SegmentSource, progress: SegmentProgress): RatingSegmentJob {
+  const { voterId } = source;
+  const { action, phase, direction, transitionId, populations, after, cleanupId, replacing } = progress;
+  if (
+    action !== source.action ||
+    (phase !== 'page' && (after !== null || cleanupId !== undefined)) ||
+    (cleanupId !== undefined && (action !== 'eligibility' || direction !== 'removing' || !validId(cleanupId))) ||
+    (replacing !== undefined &&
+      (action !== 'realm' || direction !== 'adding' || !validId(replacing) || replacing === transitionId)) ||
+    [transitionId, ...populations, after?.questionId, after?.targetId, cleanupId, replacing].includes(voterId)
+  )
+    throw new TypeError('Invalid rating segment checkpoint');
+  validateCursor(after);
+  let job: RatingSegmentJob;
+  if (source.action === 'rekey') {
+    if (direction !== 'rekey' || transitionId !== source.transitionId)
+      throw new TypeError('Invalid rating re-key transition');
+    job = { voterId, direction, transitionId, populations, at: source.at };
+  } else {
+    if (direction === 'rekey') throw new TypeError('Invalid rating segment direction');
+    if (source.action === 'realm') {
+      if (populations.length !== 1 || (replacing === undefined && populations[0] !== source.realmId))
+        throw new TypeError('Invalid rating Realm transition');
+      job = { voterId, direction, transitionId, realmId: populations[0]! };
+    } else job = { voterId, direction, transitionId, eligibility: true, populations };
+  }
   validateJob(job);
-  const key = createHash('sha256')
-    .update(
-      JSON.stringify([
-        job.voterId,
-        isRatingEligibilityJob(job) ? 'eligibility' : isRatingRekeyJob(job) ? 'rekey' : job.realmId,
-        job.transitionId,
-      ]),
-    )
-    .digest('hex');
-  return `rating.segment:${key}`;
+  return job;
 }
 
-/** Register page and finish steps plus the membership-change starter effect. */
-export function registerRatingSegmentWork(
-  context: WorkContext,
-  ratingCounter?: RatingCounter,
+// Project only anonymous transition coordinates. Never serialize a native
+// page result, callback error or successor job into queue progress.
+function checkpoint(
+  source: SegmentSource,
+  job: RatingSegmentJob,
+  phase: SegmentProgress['phase'],
+  replacing?: string,
+  cursor?: SegmentCursor | null,
+  cleanupId?: string,
+) {
+  const progress: SegmentProgress = {
+    action: source.action,
+    phase,
+    direction: job.direction,
+    transitionId: job.transitionId,
+    populations: populationsForJob(job),
+    after: cursor ? { questionId: cursor.questionId, targetId: cursor.targetId } : null,
+    ...(replacing !== undefined && { replacing }),
+    ...(cleanupId !== undefined && { cleanupId }),
+  };
+  if (job.voterId !== source.voterId || !Value.Check(segmentProgress, progress))
+    throw new TypeError('Invalid rating segment transition');
+  resumeTransition(source, progress);
+  return { done: false, progress };
+}
+
+/** One durable boundary. Snapshot before the first pending write so a lost
+ * reply cannot swap a partially counted transition for a newer membership.
+ * Page receipts remain authoritative through foreground aggregate delivery. */
+export async function advanceRatingSegment(
+  pool: Pool,
+  event: CloudEvent,
+  progress: unknown,
+  counter: RatingCounter,
   capabilities?: RatingCapabilities,
-  installEffect = true,
-): void {
-  const processPage = (capabilities?.workflows ?? nativeRatingWorkflows).registerStep(
-    async (job: RatingSegmentJob, after: SegmentCursor | null, cleanupId: string | null) =>
-      processRatingSegmentPage(
-        context.pool,
-        { ...job, after, ...(cleanupId && { cleanupId }) },
-        ratingCounter,
-        capabilities,
-      ),
-    { name: 'rating.processSegmentPage', ...COMMAND_STEP_RETRIES },
+): Promise<{ done: boolean; progress: object | null }> {
+  const source = segmentSource(event);
+  if (typeof counter !== 'function') throw new TypeError('Missing rating counter');
+  if (progress === null) {
+    const job = await snapshotTransition(pool, source);
+    return job ? checkpoint(source, job, 'begin') : { done: true, progress: null };
+  }
+  if (!Value.Check(segmentProgress, progress)) throw new TypeError('Invalid rating segment progress');
+  const job = resumeTransition(source, progress);
+  const { phase, after, cleanupId, replacing } = progress;
+  if (phase === 'begin') {
+    if (replacing !== undefined && source.action === 'realm') {
+      const previous: RatingRealmSegmentJob = {
+        voterId: source.voterId,
+        realmId: source.realmId,
+        transitionId: replacing,
+        direction: 'removing',
+      };
+      await finishRatingPopulationJob(pool, previous, [job], capabilities);
+    } else await beginRatingPopulationJob(pool, job, capabilities);
+    return checkpoint(source, job, 'page', replacing);
+  }
+  if (phase === 'finish') {
+    await finishRatingPopulationJob(pool, job, [], capabilities);
+    return { done: true, progress: null };
+  }
+  const page = await processRatingSegmentPage(
+    pool,
+    { ...job, after, ...(cleanupId !== undefined && { cleanupId }) },
+    counter,
+    capabilities,
   );
-  const finishJob = (capabilities?.workflows ?? nativeRatingWorkflows).registerStep(
-    async (job: RatingSegmentJob, nextJobs: RatingSegmentJob[]) =>
-      finishRatingPopulationJob(context.pool, job, nextJobs, capabilities),
-    { name: 'rating.finishSegmentJob', ...COMMAND_STEP_RETRIES },
-  );
-  (capabilities?.workflows ?? nativeRatingWorkflows).registerWorkflow(
-    async (job: RatingSegmentJob) => {
-      let after: SegmentCursor | null = null;
-      let cleanupId: string | null = null;
-      for (;;) {
-        const result = await processPage(job, after, cleanupId);
-        cleanupId = result.cleanupId ?? null;
-        if (result.done) {
-          await finishJob(job, result.nextJobs);
-          return;
-        }
-        after = result.cursor;
-      }
-    },
-    { name: RATING_SEGMENT_WORKFLOW },
-  );
-  if (installEffect) context.addEffects([createRatingSegmentJobEffect(context.pool, context.client, capabilities)]);
+  if (!page.done) return checkpoint(source, job, 'page', replacing, page.cursor, page.cleanupId);
+  if (!page.nextJobs.length) return checkpoint(source, job, 'finish', replacing);
+  // A removal can promote or rejoin one Realm. Own its pages until settlement:
+  // the later membership event may already see a superseding transition. Both
+  // paths share the same transition/cursor receipts and pending counters.
+  const next = page.nextJobs[0]!;
+  if (
+    source.action !== 'realm' ||
+    job.direction !== 'removing' ||
+    page.nextJobs.length !== 1 ||
+    !('realmId' in next) ||
+    next.direction !== 'adding'
+  )
+    throw new TypeError('Invalid rating Realm handoff');
+  return checkpoint(source, next, 'begin', job.transitionId);
 }

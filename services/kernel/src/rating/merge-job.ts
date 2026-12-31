@@ -1,40 +1,46 @@
-import { coordinateRatingEffect } from './effect-source.ts';
 import { canCountAt } from './question-target.ts';
-import { nativeRatingWorkflows } from './adapters/workflows.ts';
-import { runCommand, type CommandEvent, type CommandTransaction } from '../command/command.ts';
+import {
+  MAX_COMMAND_EVENTS,
+  noEffect,
+  runCommand,
+  type CommandEvent,
+  type CommandTransaction,
+} from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
-import { createHash } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import { withConnection } from '../database/pool.ts';
-import type { Effect } from '../events/effects.ts';
+import {
+  beginTransaction,
+  rollbackTransaction,
+  withBoundedCommandConnection,
+  withBoundedReadConnection,
+} from '../database/pool.ts';
+import { effectWorkflowId } from '../events/effect-workflow-id.ts';
 import type { CloudEvent } from '../events/log.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { bindCommandHistoryEvidence, declareEventHistory, guardHistoryAccounts } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS, MAX_SCOPE_ACCOUNTS, type AccountReference } from '../history/contract/index.ts';
+import { deadlineFor } from '../request/deadline.ts';
+import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { identityEpochStore } from './dependencies.ts';
 import type { IdentityEpochState } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { SEMANTIC_EVENTS, SUBJECT_MERGED } from '../semantic/events.ts';
-import type { WorkContext } from '../work/registry.ts';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { IDENTITY_RATING_VOTE_EVENT as VOTE_CHANGED } from './events.ts';
 import { readVotePopulations } from './voter-realms.ts';
-import { readPopulationVoters } from './aggregate-effect.ts';
+import claimStatement from './merge-claim.sql';
+import openStatement from './merge-open.sql';
+import pageStatement from './merge-page.sql';
+import readStatement from './merge-read.sql';
+import saveStatement from './merge-save.sql';
 import voteLock from './vote-lock.sql';
 import voteCountedTargetLock from './vote-counted-target-lock.sql';
 import voteCountedTargetSet from './vote-counted-target-set.sql';
 import resolveTarget from './subject-resolve-target.sql';
 
-export const RATING_SUBJECT_MERGE_WORKFLOW = 'rating.subjectMerge';
-export const RATING_SUBJECT_MERGE_PAGE_SIZE = 100;
-const PAGE_COMPLETED = 'com.rezics.rating.subject-merge.page.v1';
+const RATING_SUBJECT_MERGE_PAGE_SIZE = 99;
+const MERGE_CONSUMER = 'rating_subject_merge_job';
 
-export type RatingMergeCursor = { questionId: string; voterId: string };
-export type RatingSubjectMergeJob = { id: string; survivor: string };
-export type RatingSubjectMergePage = {
-  cursor: RatingMergeCursor | null;
-  done: boolean;
-  voters: number;
-};
+type RatingSubjectMergeJob = { id: string; survivor: string };
 
 export class RatingSubjectTargetPendingError extends Error {
   readonly code: 'identity_epoch_pending' | 'identity_epoch_unavailable';
@@ -58,11 +64,6 @@ function validId(value: string): boolean {
 function validateJob(job: RatingSubjectMergeJob): void {
   if (!job || !validId(job.id) || !validId(job.survivor) || job.id === job.survivor)
     throw new TypeError('Invalid rating subject merge job');
-}
-
-function validateCursor(cursor: RatingMergeCursor | null): void {
-  if (cursor !== null && (!validId(cursor.questionId) || !validId(cursor.voterId)))
-    throw new TypeError('Invalid rating subject merge cursor');
 }
 
 function voteEvent(input: {
@@ -103,24 +104,36 @@ function newerVote(
   );
 }
 
-/** Reconcile one source vote with a subject's current survivor vote in its voter's partition. */
+type Reconciliation = {
+  route: number;
+  voterId: string;
+  questionId: string;
+  sourceTargetId: string;
+  survivorId: string;
+  mode: MergeMode;
+};
+type LockedVote = NonNullable<Awaited<ReturnType<typeof voteCountedTargetLock.run>>>;
+
+/** Segment membership can restore a vote by its original cast target. */
 export async function reconcileMergedSubjectVote(
   tx: CommandTransaction,
-  input: {
-    route: number;
-    voterId: string;
-    questionId: string;
-    sourceTargetId: string;
-    survivorId: string;
-    mode: MergeMode;
-  },
+  input: Reconciliation & { mode: 'return' },
+): Promise<CommandEvent[]> {
+  const source = await voteLock.run(tx, {
+    route: input.route,
+    voter_id: input.voterId,
+    question_id: input.questionId,
+    target_id: input.sourceTargetId,
+  });
+  return source ? reconcileLockedVote(tx, input, source) : [];
+}
+
+async function reconcileLockedVote(
+  tx: CommandTransaction,
+  input: Reconciliation,
+  source: LockedVote,
 ): Promise<CommandEvent[]> {
   const key = { route: input.route, voter_id: input.voterId, question_id: input.questionId };
-  const source =
-    input.mode === 'merge'
-      ? await voteCountedTargetLock.run(tx, { ...key, counted_target: input.sourceTargetId })
-      : await voteLock.run(tx, { ...key, target_id: input.sourceTargetId });
-  if (!source) return [];
   const sourceTargetId = source.targetId as string;
   const sourceCountedTarget = source.countedTarget as string | null;
   if (input.mode === 'merge' && sourceCountedTarget !== input.sourceTargetId) return [];
@@ -321,145 +334,221 @@ export async function resolveSubjectTarget(
   return row.subjectId;
 }
 
-async function processVoterPartition(
-  pool: Pool,
-  job: RatingSubjectMergeJob,
-  after: RatingMergeCursor | null,
-  partition: number,
-  voters: Array<{ questionId: string; voterId: string; units: number | null; revision: number; at: string }>,
-  capabilities?: RatingCapabilities,
-): Promise<void> {
-  const key = `${job.id}:${after?.questionId ?? 'start'}:${after?.voterId ?? 'start'}:${partition}`;
-  const digest = createHash('sha256')
-    .update(JSON.stringify([job.id, job.survivor, after, partition]))
-    .digest();
-  const outcome = await (capabilities?.command ?? runCommand)(
-    pool,
-    {
-      maintenance: true,
-      principal: { kind: 'account', id: job.id },
-      partition,
-      receipt: {
-        kind: 'rating.subject-merge.page',
-        key,
-        digest,
-      },
-    },
-    async (tx) => {
-      const events: CommandEvent[] = [];
-      for (const voter of voters) {
-        events.push(
-          ...(await reconcileMergedSubjectVote(tx, {
-            route: routeOf(voter.voterId)!,
-            voterId: voter.voterId,
-            questionId: voter.questionId,
-            sourceTargetId: job.id,
-            survivorId: job.survivor,
-            mode: 'merge',
-          })),
-        );
-      }
-      events.push({
-        type: PAGE_COMPLETED,
-        subject: job.id,
-        data: { id: job.id, survivor: job.survivor, voters: new Set(voters.map(({ voterId }) => voterId)).size },
-      });
-      return { value: null, events };
-    },
-  );
-  if (!outcome) throw new Error('Rating subject merge voter partition is unavailable');
-}
+type MergeClaim = (typeof claimStatement)['~reylo']['input'];
 
-/** Read a keyset page of at most 100 Global voters, then reconcile it in voter-partition commands. */
-export async function processRatingSubjectMergePage(
-  pool: Pool,
-  input: RatingSubjectMergeJob & { after: RatingMergeCursor | null },
-  capabilities?: RatingCapabilities,
-): Promise<RatingSubjectMergePage> {
-  validateJob(input);
-  validateCursor(input.after);
-  const rows = await withConnection(pool, (client) =>
-    readPopulationVoters(client, {
-      populationId: GLOBAL_CONTEXT.id,
-      targetId: input.id,
-      after: input.after,
-      limit: RATING_SUBJECT_MERGE_PAGE_SIZE,
-    }),
-  );
-  const voterIds = [...new Set(rows.map(({ voterId }) => voterId))];
-  const last = rows.at(-1);
-  const cursor = last ? { questionId: last.questionId, voterId: last.voterId } : input.after;
-  const groups = new Map<number, typeof rows>();
-  for (const row of rows) {
-    const route = routeOf(row.voterId);
-    if (route === null) throw new Error('Rating population voter has an invalid route');
-    const partition = partitionOf(route);
-    const group = groups.get(partition) ?? [];
-    group.push(row);
-    groups.set(partition, group);
-  }
-  await Promise.all(
-    [...groups].map(([partition, voters]) =>
-      processVoterPartition(pool, input, input.after, partition, voters, capabilities),
-    ),
-  );
-  return { cursor, done: voterIds.length < RATING_SUBJECT_MERGE_PAGE_SIZE, voters: voterIds.length };
-}
-
-export function ratingSubjectMergeWorkflowId(subjectId: string): string {
-  if (!validId(subjectId)) throw new TypeError('Invalid rating subject merge id');
-  return `rating.subjectMerge:${subjectId}`;
-}
-
-export function createRatingSubjectMergeJobEffect(pool: Pool, context: WorkContext['client']): Effect {
-  return coordinateRatingEffect(pool, {
-    name: 'rating_subject_merge_job',
-    types: [SUBJECT_MERGED],
-    async run(event: CloudEvent) {
-      if (event.type !== SUBJECT_MERGED || !Value.Check(SEMANTIC_EVENTS[SUBJECT_MERGED], event.data))
-        throw new TypeError('Invalid subject merge event');
-      const job = event.data as RatingSubjectMergeJob;
-      if (event.subject !== job.id) throw new TypeError('Rating subject merge event subject mismatch');
-      validateJob(job);
-      await context.enqueue(
-        {
-          workflowName: RATING_SUBJECT_MERGE_WORKFLOW,
-          workflowID: ratingSubjectMergeWorkflowId(job.id),
-          workflowIDReusePolicy: 'return-existing',
-          queueName: 'workflows',
-          queuePartitionKey: String(partitionOf(routeOf(job.id)!)),
-        },
-        job,
-      );
-    },
+/** Keep the lease, delivery and original event locked only while opening or
+ * saving the checkpoint. Voter commands take independent short transactions. */
+async function withMergeClaim<T>(pool: Pool, claim: MergeClaim, work: (tx: PoolClient) => Promise<T>) {
+  return withBoundedCommandConnection(pool, deadlineFor(15_000), async (tx) => {
+    await beginTransaction(tx, tx, 'BEGIN ISOLATION LEVEL READ COMMITTED');
+    try {
+      if (!(await claimStatement.run(tx, claim))) throw new Error('Rating merge delivery is not current');
+      const result = await work(tx);
+      await tx.query('COMMIT');
+      return result;
+    } catch (error) {
+      await rollbackTransaction(tx);
+      throw error;
+    }
   });
 }
 
-export function registerRatingSubjectMergeWork(
-  context: WorkContext,
+type MergeVote = { questionId: string; voterId: string };
+
+async function processVoterPartition(
+  pool: Pool,
+  job: RatingSubjectMergeJob,
+  partition: number,
+  votes: MergeVote[],
   capabilities?: RatingCapabilities,
-  installEffect = true,
-): void {
-  const processPage = (capabilities?.workflows ?? nativeRatingWorkflows).registerStep(
-    async (job: RatingSubjectMergeJob, after: RatingMergeCursor | null) =>
-      processRatingSubjectMergePage(context.pool, { ...job, after }, capabilities),
-    { name: 'rating.processSubjectMergePage', ...COMMAND_STEP_RETRIES },
-  );
-  (capabilities?.workflows ?? nativeRatingWorkflows).registerWorkflow(
-    async (job: RatingSubjectMergeJob) => {
-      let after: RatingMergeCursor | null = null;
-      for (;;) {
-        const result = await processPage(job, after);
-        if (result.done) return;
-        if (
-          !result.cursor ||
-          (after?.voterId === result.cursor.voterId && after.questionId === result.cursor.questionId)
-        )
-          throw new Error('Rating subject merge page did not advance its cursor');
-        after = result.cursor;
+): Promise<void> {
+  // The union of the native parties of all events in a command must fit
+  // History's account limit even when every row has a distinct owner.
+  const votesPerCommand = MAX_SCOPE_ACCOUNTS - 1;
+  for (let offset = 0; offset < votes.length; offset += votesPerCommand) {
+    const batch = votes.slice(offset, offset + votesPerCommand);
+    await (capabilities?.command ?? runCommand)(pool, { maintenance: true, partition }, async (tx) => {
+      const locked: LockedVote[] = [];
+      const owners = new Map<string, AccountReference>();
+      for (const { voterId, questionId } of batch) {
+        const source = await voteCountedTargetLock.run(tx, {
+          route: routeOf(voterId)!,
+          voter_id: voterId,
+          question_id: questionId,
+          counted_target: job.id,
+        });
+        if (!source) continue;
+        locked.push(source);
+        owners.set(source.voterId, {
+          accountId: source.voterId,
+          accountRoute: source.route,
+          roles: ACCOUNT_ROLE_BITS.voter,
+        });
       }
-    },
-    { name: RATING_SUBJECT_MERGE_WORKFLOW },
+      // An already removed source is a replay. Never mint a fresh guard for
+      // such a voter, or modify any still-present vote behind a closed seal.
+      if (!locked.length) return noEffect(null);
+      await guardHistoryAccounts(tx, partition, [...owners.values()]);
+      const events: CommandEvent[] = [];
+      for (const source of locked) {
+        const moved = await reconcileLockedVote(
+          tx,
+          {
+            route: source.route,
+            voterId: source.voterId,
+            questionId: source.questionId,
+            sourceTargetId: job.id,
+            survivorId: job.survivor,
+            mode: 'merge',
+          },
+          source,
+        );
+        events.push(...moved);
+      }
+      // The locked counted_target transition and its outbox commit atomically.
+      // A retry after any subset of partitions committed sees those rows as absent.
+      if (events.length === 0) return noEffect(null);
+      // This is a service command. Every changed vote comes from the locked
+      // voter row and has its own original account locator.
+      bindCommandHistoryEvidence(tx, []);
+      await declareEventHistory(
+        tx,
+        events.map((event) => {
+          const owner = event.subject && owners.get(event.subject);
+          if (event.type !== VOTE_CHANGED || !owner) throw new Error('Missing merge vote owner');
+          return { artifactType: 'outbox-event/v1', accounts: [owner] };
+        }),
+      );
+      return { value: null, events };
+    });
+  }
+}
+
+const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function progressToken(progress: unknown) {
+  if (progress === null) return null;
+  if (
+    !progress ||
+    typeof progress !== 'object' ||
+    Array.isArray(progress) ||
+    Object.keys(progress).length !== 1 ||
+    !Object.hasOwn(progress, 'token') ||
+    !('token' in progress) ||
+    typeof progress.token !== 'string' ||
+    !tokenPattern.test(progress.token)
+  )
+    throw new TypeError('Invalid rating merge progress');
+  return progress.token;
+}
+
+/** Only the random delivery token crosses a page boundary. The disposable,
+ * FK-backed first unprocessed vote stays in the owning database. */
+export async function advanceRatingMerge(
+  pool: Pool,
+  event: CloudEvent,
+  progress: unknown,
+  capabilities: RatingCapabilities | undefined,
+  { eventSeq, lease }: { eventSeq: number; lease: string },
+): Promise<{ done: boolean; progress: object | null }> {
+  if (
+    event.specversion !== '1.0' ||
+    event.datacontenttype !== 'application/json' ||
+    event.type !== SUBJECT_MERGED ||
+    !Value.Check(SEMANTIC_EVENTS[SUBJECT_MERGED], event.data)
+  )
+    throw new TypeError('Invalid subject merge event');
+  const job = event.data as RatingSubjectMergeJob;
+  validateJob(job);
+  const source = /^urn:rezics:log:(0|[1-9][0-9]{0,3})\.([1-9][0-9]{0,9})$/.exec(event.source);
+  if (
+    event.subject !== job.id ||
+    typeof event.source !== 'string' ||
+    !source ||
+    Number(source[1]) >= PARTITIONS ||
+    Number(source[2]) > 2147483647 ||
+    typeof event.id !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(event.id) ||
+    typeof event.time !== 'string' ||
+    typeof event.sequence !== 'string' ||
+    !/^[0-9]{19}$/.test(event.sequence) ||
+    BigInt(event.sequence) < 1n ||
+    BigInt(event.sequence) > 9223372036854775807n ||
+    !Number.isInteger(eventSeq) ||
+    eventSeq < 0 ||
+    eventSeq >= MAX_COMMAND_EVENTS ||
+    typeof lease !== 'string' ||
+    !tokenPattern.test(lease)
+  )
+    throw new TypeError('Invalid rating merge delivery');
+  const token = progressToken(progress);
+  const slot = { partition_no: Number(source[1]), position: BigInt(event.sequence), event_seq: eventSeq };
+  const target = { route: routeOf(job.id)!, target_id: job.id };
+  const population = { ...target, population_id: GLOBAL_CONTEXT.id };
+  const epoch = Number(source[2]);
+  const workflow_id = effectWorkflowId(
+    { partition: slot.partition_no, position: slot.position, epoch },
+    eventSeq,
+    MERGE_CONSUMER,
   );
-  if (installEffect) context.addEffects([createRatingSubjectMergeJobEffect(context.pool, context.client)]);
+  const claim = {
+    ...slot,
+    token,
+    lease,
+    epoch,
+    workflow_id,
+    event_id: event.id,
+    event_time: event.time,
+    target_id: job.id,
+    survivor_id: job.survivor,
+  };
+  const anchor = await withMergeClaim(pool, claim, async (tx) => {
+    if (token === null) await openStatement.run(tx, { ...slot, ...population });
+    return readStatement.run(tx, { ...slot, ...target, token });
+  });
+  if (!anchor) throw new Error('Rating merge checkpoint is unavailable');
+  if (anchor.done) return { done: true, progress: null };
+
+  const votes = await withBoundedReadConnection(pool, deadlineFor(15_000), (tx) =>
+    pageStatement.run(tx, {
+      ...population,
+      voter_id: anchor.voterId,
+      question_id: anchor.questionId,
+      page_size: RATING_SUBJECT_MERGE_PAGE_SIZE,
+    }),
+  );
+  const groups = new Map<number, MergeVote[]>();
+  for (const vote of votes) {
+    const route = routeOf(vote.voterId);
+    if (route === null || !validId(vote.questionId)) throw new Error('Invalid rating merge vote');
+    const home = partitionOf(route);
+    const group = groups.get(home) ?? [];
+    group.push(vote);
+    groups.set(home, group);
+  }
+  const settled = await Promise.allSettled(
+    [...groups].map(([partition, rows]) => processVoterPartition(pool, job, partition, rows, capabilities)),
+  );
+  for (const result of settled) if (result.status === 'rejected') throw result.reason;
+
+  const last = votes.at(-1);
+  const saved = await withMergeClaim(pool, claim, async (tx) => {
+    const saved = await saveStatement.run(tx, {
+      ...population,
+      token: anchor.token,
+      revision: BigInt(anchor.revision),
+      full: votes.length === RATING_SUBJECT_MERGE_PAGE_SIZE,
+      voter_id: last?.voterId ?? null,
+      question_id: last?.questionId ?? null,
+    });
+    if (saved) return saved;
+    // Deleting a pending Global vote can move or finish the checkpoint
+    // while these commands run. Accept only a newer marker for this lease.
+    const current = await readStatement.run(tx, { ...slot, ...target, token: anchor.token });
+    if (!current || BigInt(current.revision) <= BigInt(anchor.revision))
+      throw new Error('Rating merge checkpoint changed');
+    return current;
+  });
+  if (typeof saved.done !== 'boolean') throw new Error('Rating merge checkpoint is unavailable');
+  return { done: saved.done, progress: saved.done ? null : { token: anchor.token } };
 }

@@ -1,35 +1,31 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
+import type { RatingCounter } from '../../src/access/rating-counter.ts';
+import { readCommittedProjectionEnvelope, type CloudEvent } from '../../src/events/log.ts';
 import { applyRatingChanges, applyRatingSegmentPageEvent, readAggregate } from '../../src/rating/aggregate-effect.ts';
-import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/composition/work.ts';
-import type { WorkModule } from '../../src/work/registry.ts';
 import {
+  advanceRatingSegment,
   beginRatingPopulationJob,
-  createRatingSegmentJobEffect,
   finishRatingPopulationJob,
   processRatingSegmentPage,
-  ratingSegmentWorkflowId,
-  registerRatingSegmentWork,
   readRatingSegmentJob,
+  type RatingRealmSegmentJob,
   type RatingSegmentJob,
   type SegmentCursor,
   type SegmentPageEventData,
 } from '../../src/rating/segment-job.ts';
 import { createVoterRealmsEffect } from '../../src/rating/voter-realms.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
-import type { CloudEvent } from '../../src/events/log.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 const route = 0x3a07;
+const partition = partitionOf(route);
 const at = '2026-10-27T10:00:00.000Z';
 const countingKey = (voterId: string) => createHash('sha256').update(voterId).digest('hex');
 const target = (ordinal: number) => `00000000-0000-7000-8000-3a07${ordinal.toString(16).padStart(8, '0')}`;
 let database: GrowthDatabase;
 let realmEffect: ReturnType<typeof createVoterRealmsEffect>;
-let worker: Awaited<ReturnType<typeof composeWork>>;
-let workClient: Awaited<ReturnType<typeof createWorkClient>>;
 
 function membership(voterId: string, realmId: string, role: 'member' | null): CloudEvent {
   return {
@@ -61,7 +57,7 @@ async function seedVotes(voterId: string, count: number): Promise<void> {
   );
 }
 
-async function job(voterId: string, realmId: string): Promise<RatingSegmentJob> {
+async function job(voterId: string, realmId: string): Promise<RatingRealmSegmentJob> {
   const value = await readRatingSegmentJob(database.pool, { voterId, realmId });
   if (!value) throw new Error('Expected an active voter Realm job');
   return value;
@@ -96,67 +92,104 @@ async function applyPage(data: SegmentPageEventData): Promise<void> {
 beforeAll(async () => {
   database = await openGrowthDatabase();
   realmEffect = createVoterRealmsEffect(database.pool);
-  workClient = await createWorkClient(database.url);
-  const module: WorkModule = { name: 'rating-segment-test', register: registerRatingSegmentWork };
-  worker = await composeWork([module], { databaseUrl: database.url, pool: database.pool, client: workClient });
-  await worker.launch();
 });
 
 afterAll(async () => {
-  await worker?.shutdown();
-  await workClient?.close();
   if (database) await database.close();
 });
 
-test('the registered DBOS workflow pages a join and clears the Realm freshness counter', async () => {
+async function realmDelivery({ voterId, realmId }: RatingRealmSegmentJob) {
+  const source = (
+    await database.admin.query<{ epoch: number; position: string }>(
+      `SELECT epoch,position::text FROM core.outbox
+       WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.rating.voter-realm.changed.v1'
+         AND data->>'realmId'=$3 ORDER BY core.outbox.position DESC LIMIT 1`,
+      [partition, voterId, realmId],
+    )
+  ).rows[0];
+  if (!source) throw new Error('Missing voter Realm source');
+  const original = await readCommittedProjectionEnvelope(
+    database.pool,
+    { partition, epoch: source.epoch, position: BigInt(source.position) },
+    1,
+  );
+  const event = original?.events[0];
+  if (!event || event.type !== 'com.rezics.rating.voter-realm.changed.v1' || event.subject !== voterId)
+    throw new Error('Missing original voter Realm transition');
+
+  const counter: RatingCounter = async (_client, id) => countingKey(id);
+  return async (progress: object | null, resolve = counter) => {
+    const result = await advanceRatingSegment(database.pool, event, JSON.parse(JSON.stringify(progress)), resolve);
+    expect(result.progress === null).toBe(result.done);
+    const stored = JSON.stringify(result.progress);
+    expect(stored).not.toContain(voterId);
+    expect(stored).not.toContain(countingKey(voterId));
+    expect(stored).not.toMatch(/"(?:votes|eventData|nextJobs|accountId|voterId|error|payload)"/);
+    return result;
+  };
+}
+
+async function pending(realmId: string): Promise<number> {
+  const result = await database.admin.query<{ pending_jobs: number }>(
+    `SELECT pending_jobs FROM rating.population_pending WHERE route = $1 AND population_id = $2`,
+    [routeOf(realmId), realmId],
+  );
+  return result.rows[0]!.pending_jobs;
+}
+
+test('a native Realm delivery retries its committed page and resumes without persisting voter identity', async () => {
   const voterId = newId(route);
   const realmId = newId(0x6b07);
   await seedVotes(voterId, 235);
   await realmEffect.run(membership(voterId, realmId, 'member'));
-  const current = await job(voterId, realmId);
-  const event: CloudEvent = {
-    specversion: '1.0',
-    id: randomUUID(),
-    source: 'urn:rezics:log:1.1',
-    type: 'com.rezics.rating.voter-realm.changed.v1',
-    time: at,
-    datacontenttype: 'application/json',
-    sequence: '1',
-    data: { voterId, realmId },
+  const advance = await realmDelivery(await job(voterId, realmId));
+  const pageSizes = async () => {
+    const pages = await database.admin.query<{ size: number }>(
+      `SELECT jsonb_array_length(o.data->'votes') AS size FROM core.outbox o
+       WHERE o.partition_no=$1 AND o.subject=$2 AND o.type='com.rezics.rating.segment.page.v1'
+       ORDER BY o.position,o.event_seq LIMIT 5`,
+      [partition, voterId],
+    );
+    return pages.rows.map(({ size }) => size);
   };
-  await createRatingSegmentJobEffect(database.pool, workClient).run(event);
-  await workClient.retrieveWorkflow(ratingSegmentWorkflowId(current)).getResult({ pollingIntervalMs: 10 });
+  const snapshot = await advance(null);
+  let page = await advance(snapshot.progress);
+  await expect(
+    advance(page.progress, async () => {
+      throw new Error('Interrupted after the page commit');
+    }),
+  ).rejects.toThrow('Interrupted after the page commit');
+  expect(await pageSizes()).toEqual([100]);
+  const sizes: number[] = [];
+  for (const size of [100, 100, 35, 0]) {
+    page = await advance(page.progress);
+    expect(page.done).toBe(false);
+    sizes.push(size);
+    expect(await pageSizes()).toEqual(sizes);
+  }
+  const finish = await advance(page.progress);
+  expect(finish).toEqual({ done: true, progress: null });
+  expect(await advance(page.progress)).toEqual(finish);
 
   const row = await database.admin.query(
     `SELECT state FROM rating.voter_realm WHERE route = $1 AND voter_id = $2 AND realm_id = $3`,
     [route, voterId, realmId],
   );
   expect(row.rows[0].state).toBe('counted');
-  const pending = await database.admin.query(
-    `SELECT pending_jobs FROM rating.population_pending WHERE route = $1 AND population_id = $2`,
-    [0x6b07, realmId],
-  );
-  expect(pending.rows[0].pending_jobs).toBe(0);
+  expect(await pending(realmId)).toBe(0);
+  // A late start can only observe its already released reservation.
+  await advance(snapshot.progress);
+  expect(await pending(realmId)).toBe(0);
+  expect(
+    (
+      await database.admin.query(
+        `SELECT FROM core.receipt WHERE partition_no=$1 AND principal_id=$2
+       AND command_kind IN ('rating.segment.pending.start','rating.segment.pending.finish')`,
+        [partitionOf(routeOf(realmId)!), voterId],
+      )
+    ).rows,
+  ).toEqual([]);
 
-  const pages = await database.admin.query(
-    `SELECT id::text AS id, partition_no, epoch, position, recorded_at::text AS time, data
-     FROM core.outbox WHERE subject = $1 AND type = 'com.rezics.rating.segment.page.v1'
-     ORDER BY position, event_seq`,
-    [voterId],
-  );
-  expect(pages.rows.map((page) => (page.data.votes as unknown[]).length)).toEqual([100, 100, 35, 0]);
-  for (const page of pages.rows) {
-    await applyRatingSegmentPageEvent(database.pool, async (_client, id) => countingKey(id), {
-      specversion: '1.0',
-      id: page.id,
-      source: `urn:rezics:log:${page.partition_no}.${page.epoch}`,
-      type: 'com.rezics.rating.segment.page.v1',
-      time: page.time,
-      sequence: String(page.position).padStart(19, '0'),
-      datacontenttype: 'application/json',
-      data: page.data,
-    });
-  }
   expect(
     await readAggregate(database.pool, {
       questionId: STANDARD_QUESTION_ID,
@@ -186,7 +219,7 @@ test('joining adds existing votes in resumable pages of at most 100, while repla
   expect(first.eventData.votes).toHaveLength(100);
   await applyPage(first.eventData);
 
-  // A worker crash after the voter command commits but before DBOS stores its step output must not reapply the page.
+  // A crash before saving the cursor must not reapply the committed voter page.
   const replay = await processRatingSegmentPage(database.pool, { ...current, after: null });
   expect(replay.cursor).toEqual(first.cursor);
   expect(replay.eventData.votes).toEqual([]);
@@ -220,22 +253,47 @@ test('joining adds existing votes in resumable pages of at most 100, while repla
   expect(aggregate).toMatchObject({ count: 1n, sum: 13n, updating: false });
 });
 
-test('leaving during adding removes the applied prefix, then rejoining during removal restores each vote once', async () => {
+test('rejoining during prefix removal hands off all pages once even when the native replies are lost', async () => {
   const voterId = newId(route);
   const realmId = newId(0x6b07);
   await seedVotes(voterId, 235);
   await realmEffect.run(membership(voterId, realmId, 'member'));
-  const adding = await job(voterId, realmId);
-  await beginRatingPopulationJob(database.pool, adding);
-  const first = await processRatingSegmentPage(database.pool, { ...adding, after: null });
-  expect(first.eventData.votes).toHaveLength(100);
-  await applyPage(first.eventData);
+  const add = await realmDelivery(await job(voterId, realmId));
+  const adding = await add(null);
+  const started = await add(adding.progress);
+  const prefix = await add(started.progress);
+  expect(prefix.progress).toMatchObject({ after: { targetId: target(100) } });
 
   await realmEffect.run(membership(voterId, realmId, null));
   const removing = await job(voterId, realmId);
   expect(removing.direction).toBe('removing');
+  // The lost page reply still belongs to the original addition after the leave commits.
+  expect(await add(started.progress)).toEqual(prefix);
+  const superseded = await add(prefix.progress);
+  expect(await add(superseded.progress)).toEqual({ done: true, progress: null });
+  expect(await pending(realmId)).toBe(0);
+
+  const remove = await realmDelivery(removing);
+  const removal = await remove(null);
+  const begun = await remove(removal.progress);
   await realmEffect.run(membership(voterId, realmId, 'member'));
-  await pageAll(removing);
+  expect(await remove(removal.progress)).toEqual(begun);
+  expect(await pending(realmId)).toBe(1);
+  const removed = await remove(begun.progress);
+  expect(removed.progress).toMatchObject({ after: { targetId: target(100) } });
+  const handoff = await remove(removed.progress);
+  const readding = await job(voterId, realmId);
+  expect(handoff.progress).toMatchObject({
+    phase: 'begin',
+    direction: 'adding',
+    replacing: removing.transitionId,
+    transitionId: readding.transitionId,
+  });
+  // Lose both the terminal removal reply and the replacement's pending-counter reply.
+  expect(await remove(removed.progress)).toEqual(handoff);
+  let replacement = await remove(handoff.progress);
+  expect(await remove(handoff.progress)).toEqual(replacement);
+  expect(await pending(realmId)).toBe(1);
 
   expect(
     await readAggregate(database.pool, {
@@ -245,9 +303,15 @@ test('leaving during adding removes the applied prefix, then rejoining during re
     }),
   ).toMatchObject({ count: 0n, updating: true });
 
-  const readding = await job(voterId, realmId);
-  expect(readding.direction).toBe('adding');
-  await pageAll(readding);
+  // The original removal source must own its successor to completion.
+  for (const through of [100, 200, 235]) {
+    replacement = await remove(replacement.progress);
+    expect(replacement.progress).toMatchObject({ direction: 'adding', after: { targetId: target(through) } });
+  }
+  const terminal = await remove(replacement.progress);
+  expect(await remove(terminal.progress)).toEqual({ done: true, progress: null });
+  expect(await pending(realmId)).toBe(0);
+  expect(await readRatingSegmentJob(database.pool, { voterId, realmId })).toBeNull();
 
   const aggregate = await readAggregate(database.pool, {
     questionId: STANDARD_QUESTION_ID,

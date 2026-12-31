@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createInitiatorRestorer } from '../../../src/access/durable-initiator.ts';
 import { createAccountsWorkModule } from '../../../src/access/membership-work.ts';
+import { createRatingCounter } from '../../../src/access/rating-counter.ts';
 import { GLOBAL_CONTEXT } from '../../../src/access/gates/catalogue.ts';
 import type { AccessRealmRoleReader } from '../../../src/request/access.ts';
 import { createRealmMembership, readMembershipInitiator } from '../../../src/community/membership.ts';
@@ -11,7 +12,11 @@ import { createCommunityWorkModule } from '../../../src/community/work.ts';
 const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.now() });
 import { createKernel } from '../../../src/http/kernel.ts';
 import { IDEMPOTENCY_HEADER } from '../../../src/http/request.ts';
-import { createRatingWorkModule } from '../../../src/rating/work-module.ts';
+import {
+  advanceRatingDelivery,
+  createRatingWorkModule,
+  ratingWorkDeclarations,
+} from '../../../src/rating/work-module.ts';
 import { readAggregate } from '../../../src/rating/aggregate-effect.ts';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
@@ -24,8 +29,6 @@ import { createWorkClient } from '../../../src/work/client.ts';
 import { composeAccessApplication } from '../../../src/composition/access.ts';
 import { composeWork } from '../../../src/composition/work.ts';
 import { effectsRelay } from '../../../src/events/effects.ts';
-import type { RatingSegmentJob } from '../../../src/rating/segment-job.ts';
-import { ratingSegmentWorkflowId } from '../../../src/rating/segment-job.ts';
 import { createProductionAccess } from '../../community/membership-fixture.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
@@ -49,7 +52,8 @@ const sessionKeys = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(0x6
 const accessActions = [...actorScopes, 'account:suspend', 'account:reinstate'];
 
 type TerminalKind = 'realm' | 'eligibility';
-type PageObservation = { position: string; epoch: number; votes: unknown[]; direction: string };
+type SourceSlot = { position: string; eventSeq: number };
+export type PageObservation = SourceSlot & { epoch: number; voteCount: number; direction: string };
 
 export type TerminalGrowthFixture = {
   readonly database: GrowthDatabase;
@@ -60,20 +64,13 @@ export type TerminalGrowthFixture = {
   readonly targetIds: readonly string[];
   readonly ids: typeof voters;
   readonly selectedNeighbourhood: (voterId: string) => Promise<{ memberships: number; populations: string[] }>;
-  readonly registeredAggregateEffect: (position: string) => Promise<boolean>;
+  aggregateDelivered(page: PageObservation): Promise<boolean>;
   addRealmMembership(voterId: string): Promise<PageObservation[]>;
   removeRealmMembership(voterId: string): Promise<PageObservation[]>;
   suspend(voterId: string): Promise<PageObservation[]>;
   reinstate(voterId: string): Promise<PageObservation[]>;
-  replayFirstPage(
-    voterId: string,
-    pagePosition: string,
-    populationId: string,
-    targetId: string,
-    before: unknown,
-  ): Promise<void>;
+  replayFirstPage(page: PageObservation, populationId: string, targetId: string, before: unknown): Promise<void>;
   readAggregate(populationId: string, targetId: string): Promise<unknown>;
-  latestPagePosition(voterId: string): Promise<bigint>;
   checkpoint(): Promise<bigint>;
   close(): Promise<void>;
 };
@@ -132,8 +129,9 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
   try {
     await bootstrapRelease(database.pool, bundledRelease);
     await database.admin.query(
-      `INSERT INTO access.account (route, account_id, kind, state, transaction_id)
-       SELECT $1, account_id, 'actor', 'active', account_id FROM unnest($2::uuid[]) AS account_id`,
+      `INSERT INTO access.account (route, account_id, kind, state, transaction_id, display_name)
+       SELECT $1, account_id, 'actor', 'active', account_id, 'Terminal voter ' || account_id::text
+       FROM unnest($2::uuid[]) AS account_id`,
       [route, Object.values(voters)],
     );
     await database.admin.query(
@@ -189,12 +187,20 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       KERNEL_ROUTE_KEY: routeKeyText,
       KERNEL_SESSION_KEYS: `1:${Buffer.from(sessionKeys.keys.get(1)!).toString('base64url')}`,
     };
+    const counter = createRatingCounter({ secret: new Uint8Array(32).fill(0x71) });
+    const declarations = ratingWorkDeclarations();
+    const ratingConsumers = declarations.effects.map(({ name }) => name);
     composeAccessApplication();
     runtime = await composeWork(
       [
         createAccountsWorkModule({ realm: membership, access: production.access, authorize: membership.authorize }),
         communityWorkModule,
-        createRatingWorkModule(async () => '0'.repeat(64)),
+        // Run the native page service in the measured call so its work is
+        // attributed to the transition instead of an independent timer.
+        createRatingWorkModule(counter, undefined, {
+          ...declarations,
+          services: declarations.services.filter(({ name }) => name !== 'rating.delivery'),
+        }),
       ],
       {
         databaseUrl: database.url,
@@ -222,15 +228,6 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
     const relay = effectsRelay(database.pool, runtime.effects);
     const partition = route >>> 4;
 
-    async function latestPagePosition(voterId: string): Promise<bigint> {
-      const result = await database.admin.query<{ position: string }>(
-        `SELECT coalesce(max(position), 0)::text AS position FROM core.outbox
-         WHERE subject = $1 AND type = 'com.rezics.rating.segment.page.v1'`,
-        [voterId],
-      );
-      return BigInt(result.rows[0]!.position);
-    }
-
     async function checkpoint(): Promise<bigint> {
       const result = await database.admin.query<{ position: string }>(
         `SELECT position::text FROM core.consumer_checkpoint WHERE partition_no = $1 AND consumer = 'effects'`,
@@ -239,55 +236,71 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       return BigInt(result.rows[0]?.position ?? '0');
     }
 
-    async function commandPosition(voterId: string, commandKind: string): Promise<bigint> {
-      const result = await database.admin.query<{ position: string }>(
-        `SELECT coalesce(max(position), 0)::text AS position FROM core.receipt
-         WHERE partition_no = $1 AND principal_id = $2 AND command_kind = $3`,
-        [partition, voterId, commandKind],
-      );
-      return BigInt(result.rows[0]!.position);
-    }
-
     async function selectedNeighbourhood(voterId: string) {
-      const [memberships, state] = await Promise.all([
+      // voter_state.populations is only populated during a transition. Check
+      // the actual contribution at the same target used for the aggregate.
+      const target = targetIds[0]!;
+      const [memberships, votes] = await Promise.all([
         database.admin.query<{ count: number }>(
           `SELECT count(*)::int AS count FROM rating.voter_realm
            WHERE route = $1 AND voter_id = $2 AND state <> 'uncounted'`,
           [route, voterId],
         ),
-        database.admin.query<{ populations: string[] }>(
-          `SELECT populations FROM rating.voter_state WHERE route = $1 AND voter_id = $2`,
-          [route, voterId],
+        database.admin.query<{ population_id: string }>(
+          `SELECT population_id FROM rating.population_vote
+           WHERE route=$1 AND question_id=$2 AND population_id=ANY($3::uuid[])
+             AND target_id=$4 AND voter_id=$5 AND units IS NOT NULL
+           ORDER BY array_position($3::uuid[],population_id)`,
+          [routeOf(target), STANDARD_QUESTION_ID, [GLOBAL_CONTEXT.id, realmId], target, voterId],
         ),
       ]);
-      return { memberships: memberships.rows[0]?.count ?? 0, populations: state.rows[0]?.populations ?? [] };
+      return {
+        memberships: memberships.rows[0]?.count ?? 0,
+        populations: votes.rows.map(({ population_id }) => population_id),
+      };
     }
 
-    async function registeredAggregateEffect(position: string): Promise<boolean> {
-      const result = await database.admin.query<{ state: string }>(
-        `SELECT state FROM core.history_event_consumer
-         WHERE partition_no = $1 AND position = $2 AND consumer = 'effects'
-           AND workflow_id LIKE '%:rating_aggregate'`,
-        [partition, position],
+    async function delivered(slot: SourceSlot, consumer: 'rating_aggregate' | 'rating_segment_job'): Promise<boolean> {
+      const result = await database.admin.query(
+        `SELECT 1 FROM core.history_event_consumer c
+         WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer=$4
+           AND state='completed' AND coordinate_only
+           AND NOT EXISTS (SELECT 1 FROM rating.delivery d
+                           WHERE (d.partition_no,d.position,d.event_seq,d.consumer)=
+                                 (c.partition_no,c.position,c.event_seq,c.consumer))`,
+        [partition, slot.position, slot.eventSeq, consumer],
       );
-      return result.rows.length > 0 && result.rows.every(({ state }) => state === 'completed');
+      return result.rowCount === 1;
     }
 
     async function drainEffects(): Promise<void> {
-      for (let round = 0; round < 200; round++) {
+      const deadline = Date.now() + 120_000;
+      while (Date.now() < deadline) {
         const before = await checkpoint();
         const batch = await relay.run(partition);
         if (batch.status === 'busy') continue;
         if (batch.status === 'stopped') throw new Error(`Effects relay stopped: ${batch.reason}`);
-        if (batch.envelopes === 0) return;
-        const workflows = await database.admin.query<{ workflow_id: string }>(
-          `SELECT DISTINCT workflow_id FROM core.history_event_consumer
-           WHERE partition_no = $1 AND consumer = 'effects' AND position > $2 AND position <= $3`,
-          [partition, before.toString(), batch.position.toString()],
-        );
-        await Promise.all(
-          workflows.rows.map(({ workflow_id }) => workClient!.retrieveWorkflow(workflow_id).getResult()),
-        );
+        if (batch.envelopes) {
+          // Accounts and Community still own their original generic workflows.
+          const workflows = await database.admin.query<{ workflow_id: string }>(
+            `SELECT c.workflow_id FROM core.history_event_consumer c
+             JOIN dbos.workflow_status w ON w.workflow_uuid=c.workflow_id AND w.name='effect'
+             WHERE c.partition_no=$1 AND c.position>$2 AND c.position<=$3
+               AND c.consumer<>ALL($4::text[])`,
+            [partition, before.toString(), batch.position.toString(), ratingConsumers],
+          );
+          await Promise.all(
+            workflows.rows.map(({ workflow_id }) => workClient!.retrieveWorkflow(workflow_id).getResult()),
+          );
+        }
+        let advanced = false;
+        while (Date.now() < deadline && (await advanceRatingDelivery(database.pool, counter))) advanced = true;
+        if (advanced || batch.envelopes) continue;
+        const pending = await database.admin.query('SELECT 1 FROM rating.delivery WHERE partition_no=$1 LIMIT 1', [
+          partition,
+        ]);
+        if (!pending.rowCount) return;
+        await Bun.sleep(10);
       }
       throw new Error('Effects relay did not reach a settled checkpoint');
     }
@@ -313,64 +326,36 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       return value.workflowId;
     }
 
-    async function eligibilityJob(
-      voterId: string,
-      direction: 'adding' | 'removing',
-      transitionId: string,
-    ): Promise<RatingSegmentJob> {
-      const result = await database.admin.query<{ transition_id: string; populations: string[] }>(
-        `SELECT transition_id, populations FROM rating.voter_state WHERE route = $1 AND voter_id = $2`,
-        [route, voterId],
+    async function requireSegmentDelivery(voterId: string, kind: TerminalKind, floor: bigint) {
+      const event =
+        kind === 'realm' ? 'com.rezics.rating.voter-realm.changed.v1' : 'com.rezics.rating.eligibility.changed.v1';
+      const result = await database.admin.query<SourceSlot>(
+        `SELECT o.position::text AS position,o.event_seq AS "eventSeq"
+         FROM core.outbox o WHERE o.partition_no=$1 AND o.position>$2 AND o.subject=$3 AND o.type=$4
+           AND o.data->>'voterId'=o.subject LIMIT 2`,
+        [partition, floor.toString(), voterId, event],
       );
-      if (!result.rows[0]) throw new Error('Rating eligibility transition did not create voter state');
-      return {
-        voterId,
-        eligibility: true,
-        direction,
-        transitionId,
-        populations: result.rows[0].populations,
-      };
-    }
-
-    async function commandTransitionId(voterId: string, commandKind: string, floor: bigint): Promise<string> {
-      const result = await database.admin.query<{ transaction_id: string }>(
-        `SELECT transaction_id::text FROM core.receipt
-         WHERE partition_no = $1 AND principal_id = $2 AND command_kind = $3 AND position > $4
-         ORDER BY position DESC LIMIT 1`,
-        [partition, voterId, commandKind, floor.toString()],
-      );
-      if (!result.rows[0]) throw new Error(`Registered ${commandKind} producer did not retain its transition receipt`);
-      return result.rows[0].transaction_id;
+      if (result.rowCount !== 1 || !(await delivered(result.rows[0]!, 'rating_segment_job')))
+        throw new Error(`Missing completed native segment delivery for ${event}`);
     }
 
     async function pagesSince(voterId: string, floor: bigint): Promise<PageObservation[]> {
-      const result = await database.admin.query<{
-        position: string;
-        epoch: number;
-        data: { votes: unknown[]; direction: string };
-      }>(
-        `SELECT position::text, epoch, data FROM core.outbox
-         WHERE subject = $1 AND type = 'com.rezics.rating.segment.page.v1' AND position > $2
-         ORDER BY position, event_seq`,
-        [voterId, floor.toString()],
+      // Keep one extra row so a duplicate past the expected terminal page fails the assertion.
+      const result = await database.admin.query<PageObservation>(
+        `SELECT o.position::text AS position,o.epoch,o.event_seq AS "eventSeq",
+                jsonb_array_length(o.data->'votes') AS "voteCount",o.data->>'direction' AS direction
+         FROM core.outbox o
+         WHERE o.partition_no=$1 AND o.position>$2 AND o.subject=$3 AND o.type='com.rezics.rating.segment.page.v1'
+         ORDER BY o.position,o.event_seq LIMIT 3`,
+        [partition, floor.toString(), voterId],
       );
-      return result.rows.map(({ position, epoch, data }) => ({ position, epoch, ...data }));
-    }
-
-    async function completeRegisteredJob(job: RatingSegmentJob): Promise<void> {
-      await workClient!.retrieveWorkflow(ratingSegmentWorkflowId(job)).getResult();
-      await drainEffects();
+      return result.rows;
     }
 
     async function transition(kind: TerminalKind, voterId: string, direction: 'adding' | 'removing') {
-      const floor = await latestPagePosition(voterId);
-      const receiptKind = kind === 'realm' ? 'rating.voter-realm.membership' : 'rating.voter-eligibility.event';
-      const receiptFloor = await commandPosition(voterId, receiptKind);
+      const floor = await checkpoint();
       if (kind === 'realm') {
         await request(direction === 'adding' ? 'POST' : 'DELETE', `/v1/realms/${realmId}/membership`, voterId);
-        await drainEffects();
-        const transitionId = await commandTransitionId(voterId, receiptKind, receiptFloor);
-        await completeRegisteredJob({ voterId, realmId, direction, transitionId });
       } else {
         const actor = await production.authenticate(database.pool, staffId, accessActions, 'rating-terminal-staff');
         const context = { pool: database.pool, deadline: Date.now() + 30_000, actor };
@@ -378,10 +363,9 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
         const input = { accountId: voterId, key: randomUUID(), reason: 'Rating eligibility growth fixture' };
         if (direction === 'removing') await createSuspensionCommands(config).suspend(context, input);
         else await createReinstatementCommands(config).reinstate(context, input);
-        await drainEffects();
-        const transitionId = await commandTransitionId(voterId, receiptKind, receiptFloor);
-        await completeRegisteredJob(await eligibilityJob(voterId, direction, transitionId));
       }
+      await drainEffects();
+      await requireSegmentDelivery(voterId, kind, floor);
       return pagesSince(voterId, floor);
     }
 
@@ -399,29 +383,15 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
     }
 
     async function replayFirstPage(
-      voterId: string,
-      pagePosition: string,
+      page: PageObservation,
       populationId: string,
       targetId: string,
       before: unknown,
     ): Promise<void> {
-      const pages = await database.admin.query<{
-        partition_no: number;
-        epoch: number;
-        position: string;
-        data: { votes: unknown[] };
-      }>(
-        `SELECT partition_no, epoch, position::text, data FROM core.outbox
-         WHERE subject = $1 AND type = 'com.rezics.rating.segment.page.v1'
-           AND position = $2
-         ORDER BY event_seq LIMIT 1`,
-        [voterId, pagePosition],
-      );
-      const page = pages.rows[0];
-      if (!page || page.data.votes.length !== 100) throw new Error('Replay must target the applied 100-vote page');
+      if (page.voteCount !== 100) throw new Error('Replay must target the applied 100-vote page');
       const start = await database.admin.query<{ epoch: number | null; position: string }>(
         `SELECT epoch, position::text FROM core.consumer_checkpoint WHERE partition_no = $1 AND consumer = 'effects'`,
-        [page.partition_no],
+        [partition],
       );
       if (
         !start.rows[0] ||
@@ -432,9 +402,10 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       await database.admin.query(
         `UPDATE core.consumer_checkpoint SET epoch = $2, position = $3, updated_at = clock_timestamp()
          WHERE partition_no = $1 AND consumer = 'effects'`,
-        [page.partition_no, page.epoch, (BigInt(page.position) - 1n).toString()],
+        [partition, page.epoch, (BigInt(page.position) - 1n).toString()],
       );
       await drainEffects();
+      if (!(await delivered(page, 'rating_aggregate'))) throw new Error('Replay lost the native aggregate receipt');
       const after = await aggregateSnapshot(database.admin, populationId, targetId);
       if (!isDeepStrictEqual(after, before)) throw new Error('Replaying the registered page changed its aggregate');
     }
@@ -458,14 +429,13 @@ export async function openTerminalGrowthFixture(): Promise<TerminalGrowthFixture
       targetIds,
       ids: voters,
       selectedNeighbourhood,
-      registeredAggregateEffect,
+      aggregateDelivered: (page) => delivered(page, 'rating_aggregate'),
       addRealmMembership,
       removeRealmMembership,
       suspend,
       reinstate,
       replayFirstPage,
       readAggregate,
-      latestPagePosition,
       checkpoint,
       async close() {
         await runtime?.shutdown();

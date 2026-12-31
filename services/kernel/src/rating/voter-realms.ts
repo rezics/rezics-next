@@ -3,7 +3,6 @@ import {
   RetiredRatingProjection,
   voterProjectionAuthorization,
 } from './history-voter-projection.ts';
-import { coordinateRatingEffect } from './effect-source.ts';
 import { noEffect, runCommand, currentCommand, type CommandTransaction } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createHash } from 'node:crypto';
@@ -82,7 +81,7 @@ export async function finishVoterRealmRemoval(
 
 /** Membership effects and vote writes serialize on the same voter partition. */
 export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabilities): Effect {
-  return coordinateRatingEffect(pool, {
+  return {
     name: 'rating_voter_realms',
     types: [MEMBERSHIP],
     async run(event) {
@@ -169,7 +168,7 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
         if (!(error instanceof RetiredRatingProjection)) throw error;
       });
     },
-  });
+  };
 }
 
 type VoteKey = { questionId: string; targetId: string };

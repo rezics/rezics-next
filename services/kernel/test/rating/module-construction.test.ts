@@ -7,8 +7,10 @@ import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import type { WorkContext } from '../../src/work/registry.ts';
-import type { Effect } from '../../src/events/effects.ts';
-import type { CloudEvent } from '../../src/events/log.ts';
+import { registerEffects, type NativeEffect } from '../../src/events/effects.ts';
+import { readCommittedProjectionEnvelope, type Envelope } from '../../src/events/log.ts';
+import { withConnection } from '../../src/database/pool.ts';
+import { advanceRatingDelivery } from '../../src/rating/work-module.ts';
 import { EVENT_TYPES } from '../../src/events/catalogue.ts';
 import { composeRatingDependencies } from '../../src/composition/rating.ts';
 import { createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
@@ -178,9 +180,6 @@ test('shared native runtime installs Rating declarations without prior bind or t
     expect(constructed.definition.work.effects.map((entry) => entry.name)).toEqual(
       definition.work.effects.map((entry) => entry.name),
     );
-    expect(constructed.definition.work.workflows.map((entry) => entry.name)).toEqual(
-      definition.work.workflows.map((entry) => entry.name),
-    );
     expect(constructed.definition.work.services.map((entry) => entry.name)).toEqual(
       definition.work.services.map((entry) => entry.name),
     );
@@ -224,41 +223,82 @@ test('vote execution, immutable replay and aggregate delivery use one supplied c
   at = new Date(Date.parse(at) + 60_000).toISOString();
   expect(await commands.votes.putVote(actor, input, key)).toEqual(vote);
   expect(executions).toBeGreaterThanOrEqual(2);
-  const effects: Effect[] = [];
-  await rating
-    .work(async () => '01'.padEnd(64, '0'))
-    .register({
-      pool: database.pool,
-      env: {},
-      clock: () => {
-        throw new Error('Host clock must not replace the supplied capability');
-      },
-      addEffects: (entries: Effect[]) => effects.push(...entries),
-    } as unknown as WorkContext);
-  expect(effects.map((effect) => effect.name)).toEqual(
-    rating.definition.work.effects.filter((entry) => !entry.requiresClient).map((entry) => entry.name),
-  );
+  const effects: NativeEffect[] = [];
+  let loseLease = true;
+  const counter = async () => {
+    if (loseLease) {
+      // Simulate a second claim while the first worker has released its queue checkout.
+      await database.admin.query(
+        `UPDATE rating.delivery_lane SET lease=gen_random_uuid(),next_run=clock_timestamp()
+         WHERE partition_no=$1 AND consumer='rating_aggregate'`,
+        [partitionOf(route)],
+      );
+      loseLease = false;
+    }
+    return '01'.padEnd(64, '0');
+  };
+  await rating.work(counter).register({
+    pool: database.pool,
+    env: {},
+    clock: () => {
+      throw new Error('Host clock must not replace the supplied capability');
+    },
+    addNativeEffects: (entries: NativeEffect[]) => effects.push(...entries),
+    addService() {},
+  } as unknown as WorkContext);
+  expect(effects.map((effect) => effect.name)).toEqual(rating.definition.work.effects.map((entry) => entry.name));
+  const relay = registerEffects(effects, database.pool);
   const row = (
     await database.admin.query(
-      `SELECT id,partition_no,epoch,position::text,data,recorded_at::text AS time FROM core.outbox
-     WHERE type='com.rezics.rating.vote.changed.v1' AND subject=$1 ORDER BY position DESC LIMIT 1`,
-      [accountId],
+      `SELECT partition_no,epoch,position::text,event_seq FROM core.outbox
+     WHERE partition_no=$1 AND type='com.rezics.rating.vote.changed.v1' AND subject=$2
+     ORDER BY position DESC LIMIT 1`,
+      [partitionOf(route), accountId],
     )
   ).rows[0]!;
-  const event: CloudEvent = {
-    specversion: '1.0',
-    id: row.id,
-    source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
-    type: 'com.rezics.rating.vote.changed.v1',
-    subject: accountId,
-    time: row.time,
-    datacontenttype: 'application/json',
-    sequence: row.position.padStart(19, '0'),
-    data: row.data,
-  };
-  const aggregate = effects.find((effect) => effect.name === 'rating_aggregate')!;
+  const envelope = await readCommittedProjectionEnvelope(
+    database.pool,
+    { partition: row.partition_no, epoch: row.epoch, position: BigInt(row.position) },
+    64,
+    'projector',
+  );
+  if (!envelope) throw new Error('Missing committed vote envelope');
+  const admit = (source: Envelope) =>
+    withConnection(database.pool, async (client) => {
+      await client.query('BEGIN');
+      try {
+        await relay.admit!(client, [source]);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+  const state = async () =>
+    (
+      await database.admin.query(
+        `SELECT h.state,h.coordinate_only, d.event_id IS NOT NULL AS pending
+     FROM core.history_event_consumer h LEFT JOIN rating.delivery d USING(partition_no,position,event_seq,consumer)
+     WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer='rating_aggregate'`,
+        [row.partition_no, row.position, row.event_seq],
+      )
+    ).rows;
+  await expect(
+    admit({
+      ...envelope,
+      events: envelope.events.map((event, seq) =>
+        seq === row.event_seq ? { ...event, data: { ...(event.data as object), units: 13 } } : event,
+      ),
+    }),
+  ).rejects.toThrow('Missing fresh Rating delivery original');
+  expect(await state()).toEqual([]);
+  await admit(envelope);
   const before = executions;
-  await aggregate.run(event);
+  await expect(advanceRatingDelivery(database.pool, counter, capabilities)).rejects.toThrow('lease changed');
+  expect(await state()).toEqual([{ state: 'open', coordinate_only: false, pending: true }]);
+  await admit(envelope);
+  expect(await advanceRatingDelivery(database.pool, counter, capabilities)).toBe(true);
+  expect(await state()).toEqual([{ state: 'completed', coordinate_only: true, pending: false }]);
   const figure = await commands.aggregate({
     questionId: STANDARD_QUESTION_ID,
     populationId: GLOBAL_CONTEXT,
@@ -266,7 +306,8 @@ test('vote execution, immutable replay and aggregate delivery use one supplied c
   });
   expect(figure).toMatchObject({ count: 1, remaining: 4 });
   expect(executions).toBeGreaterThan(before);
-  await aggregate.run(event);
+  await admit(envelope);
+  expect(await advanceRatingDelivery(database.pool, counter, capabilities)).toBe(false);
   expect(
     await commands.aggregate({
       questionId: STANDARD_QUESTION_ID,

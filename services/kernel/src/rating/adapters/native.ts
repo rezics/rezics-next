@@ -1,4 +1,3 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomBytes } from 'node:crypto';
 import { systemClock } from '../../clock.ts';
 import { runCommand } from '../../command/command.ts';
@@ -16,6 +15,5 @@ export function createNativeRatingCapabilities(ambient: Partial<RatingAmbient> =
     randomBytes: ambient.randomBytes ?? randomBytes,
     command,
     projectBatch,
-    workflows: DBOS,
   });
 }

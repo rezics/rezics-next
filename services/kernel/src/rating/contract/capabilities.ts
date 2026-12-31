@@ -1,4 +1,3 @@
-import type { DBOS } from '@dbos-inc/dbos-sdk';
 import type { runCommand } from '../../command/command.ts';
 import type { projectBatch } from '../../events/log.ts';
 
@@ -14,7 +13,6 @@ export type RatingCapabilities = RatingAmbient &
   Readonly<{
     command: typeof runCommand;
     projectBatch: typeof projectBatch;
-    workflows: Pick<typeof DBOS, 'registerStep' | 'registerWorkflow'>;
   }>;
 
 export type RatingCapabilityOptions = {

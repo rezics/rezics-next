@@ -274,25 +274,37 @@ export async function flushPopulationTotalDeliveries(
   populations?: readonly string[],
   capabilities?: RatingCapabilities,
 ): Promise<void> {
+  while (await advancePopulationTotalDeliveries(pool, partition, populations, capabilities)) {
+    // Foreground readers require the complete selected prefix.
+  }
+}
+
+/** Each serial is its own durable cursor. A worker releases its turn after one page. */
+export async function advancePopulationTotalDeliveries(
+  pool: Pool,
+  partition: number,
+  populations?: readonly string[],
+  capabilities?: RatingCapabilities,
+): Promise<boolean> {
   if (populations && (populations.length === 0 || populations.length > MAX_RATING_CHANGE_PAGE))
     throw new RangeError(
       `Rating population delivery selection must contain 1 to ${MAX_RATING_CHANGE_PAGE} populations`,
     );
-  for (;;) {
-    const page = await withReadTransaction(pool, async (client) => {
-      await partitionReadClient(client, partition);
-      return client.query<{ payload: PopulationTotalDelivery }>(
-        populations
-          ? `SELECT payload FROM rating.population_total_delivery WHERE partition_no=$1 AND pending
+
+  const page = await withReadTransaction(pool, async (client) => {
+    await partitionReadClient(client, partition);
+    return client.query<{ payload: PopulationTotalDelivery }>(
+      populations
+        ? `SELECT payload FROM rating.population_total_delivery WHERE partition_no=$1 AND pending
              AND population_id=ANY($3::uuid[]) ORDER BY population_id,serial LIMIT $2`
-          : `SELECT payload FROM rating.population_total_delivery WHERE partition_no=$1 AND pending
+        : `SELECT payload FROM rating.population_total_delivery WHERE partition_no=$1 AND pending
              ORDER BY population_id,serial LIMIT $2`,
-        populations ? [partition, MAX_RATING_CHANGE_PAGE, populations] : [partition, MAX_RATING_CHANGE_PAGE],
-      );
-    });
-    if (page.rows.length === 0) return;
-    for (const { payload } of page.rows) await deliver(pool, payload, capabilities);
-  }
+      populations ? [partition, MAX_RATING_CHANGE_PAGE, populations] : [partition, MAX_RATING_CHANGE_PAGE],
+    );
+  });
+
+  for (const { payload } of page.rows) await deliver(pool, payload, capabilities);
+  return page.rows.length > 0;
 }
 
 export function createPopulationTotalEffect(pool: Pool, capabilities?: RatingCapabilities): Effect {

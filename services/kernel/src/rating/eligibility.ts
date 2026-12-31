@@ -1,6 +1,5 @@
 import tombstone from './erasure-tombstone.sql';
 import admitTerminal from './erasure-dispatch-admit.sql';
-import { coordinateRatingEffect } from './effect-source.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingProjectionOpen } from './erasure-guard.ts';
@@ -59,7 +58,7 @@ function eventState(type: EligibilityEvent, current: EligibilityState, purgeVote
 
 /** Consume account eligibility events in the voter's partition and start one shared segment workflow. */
 export function createVoterEligibilityEffect(pool: Pool, capabilities?: RatingCapabilities): Effect {
-  return coordinateRatingEffect(pool, {
+  return {
     name: 'rating_voter_eligibility',
     types: [SUSPENDED, REINSTATED, TOMBSTONED],
     async run(event: CloudEvent) {
@@ -129,7 +128,7 @@ export function createVoterEligibilityEffect(pool: Pool, capabilities?: RatingCa
         },
       );
     },
-  });
+  };
 }
 
 /** Read an active eligibility transition as the same durable segment workflow used for Realm jobs. */

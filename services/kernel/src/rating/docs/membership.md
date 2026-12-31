@@ -4,6 +4,18 @@
 
 [Voter Realms](../voter-realms.ts) and [eligibility](../eligibility.ts) drive [segment jobs](../segment-job.ts). [Publication](figures.md) exposes pending work separately from a ready figure.
 
+[Segment delivery](../segment-job.ts) first records the current transition and affected populations in a
+bounded checkpoint. It reloads the voter from the original event on every attempt. A controller transfer
+also reloads the exact transfer instant, so a later controller or membership change cannot replace that
+snapshot. A page releases its voter transaction before delivering the aggregate. A lost reply replays the
+same page and source position. A rejoin or waiting Realm starts its pending count before the old removal
+releases its count. The same source continues the successor until settlement.
+
+The [population reservation](../population-reservation.ts) and pending count commit together at the
+population home. Ordinary transitions derive an opaque token from the transition and population.
+The deletion dispatcher uses a separate random token. A completed reservation prevents an old start
+from incrementing the count again. Neither command supplies an account principal.
+
 ## Voter Realm membership
 
 `rating.voter_realm` belongs to the voter's route. Membership events update it in one command in the voter's
@@ -24,9 +36,9 @@ every `counted` Realm, `adding` Realms only for keys at or before their cursor, 
 keys in `(cursor, limit]`. Keys are ordered by `(question_id, target_id)`. A NULL add cursor means no keys have
 been applied; a NULL removal cursor or limit means no lower or upper bound respectively. These bounds preserve
 exactly the applied prefix when a member leaves during adding. The pager reads at most 100 current votes by
-`(question_id, target_id)` keyset in the voter's partition. Each active transition has a stable transition id used
-as its DBOS workflow id; the voter Realm cursor is the page checkpoint. Adding advances from its applied prefix,
-while removing reads only its remaining range through the saved limit. Finished removals either restart as adding
+`(question_id, target_id)` keyset in the voter's partition. A stable transition ID and voter Realm cursor
+identify the applied prefix. Adding continues from that prefix. Removing reads only the remaining range
+through the saved limit. Finished removals either restart as adding
 with a fresh transition id or delete the row and promote the earliest waiting Realm. `rating.population_pending` on
 the Realm's route counts active jobs, and aggregate reads report `updating` while that count is positive.
 
@@ -47,10 +59,12 @@ ensure the row exists and emit no populations while the voter is leaving or inel
 again while its pages run so newer vote revisions can be applied idempotently alongside the page events.
 
 Suspension starts a `leaving` transition and reinstatement starts a `returning` transition. They use the same durable
-segment workflow, page step and `com.rezics.rating.segment.page.v1` event as Realm membership jobs. Each page reads
-at most 100 votes by keyset from the voter partition, lowering the limit for larger population sets to keep each receipt and event below 64 KiB. Each vote carries the populations where that key currently
-counts: Global and the Realm populations admitted by their `counted`, `adding` or `removing` cursor. Removal
-subtracts those populations; return adds them. The page checkpoint commits with the event, so replay resumes from
+[native page service](construction.md#deliver-committed-events) and `com.rezics.rating.segment.page.v1`
+event as Realm membership jobs. Each page reads at most 100 votes by keyset from the voter partition.
+Eligibility and controller transfers reduce that limit as the capped Realm set grows. At 100 Realms each
+page fits 13 votes, keeping both the source event and its replay receipt within 64 KiB. Each vote carries
+Global and the Realm populations admitted by their `counted`, `adding` or `removing` cursor. Removal
+subtracts those populations and return adds them. The page checkpoint commits with the event, so replay resumes from
 the stored cursor without applying a page twice.
 
 A suspension retains definitions, votes and Realm memberships for reinstatement. Before replaying a
