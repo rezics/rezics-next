@@ -4,7 +4,8 @@ import {
   createCollectionBulkOperations,
   readCollectionBulkInitiator,
 } from '../../src/library/collection-bulk-operation.ts';
-import { expireCollectionBulkPage, runCollectionBulkPage } from '../../src/library/collection-bulk-work.ts';
+import { expireCollectionBulkPage } from '../../src/library/collection-bulk-retention.ts';
+import { runCollectionBulkPage } from '../../src/library/collection-bulk-work.ts';
 import { pageCollectionBulkManifest, readCollectionBulk } from '../../src/library/collection-bulk-store.ts';
 import { executeCollectionAddTarget, executeStatusTarget } from '../../src/library/bulk-contract.ts';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';

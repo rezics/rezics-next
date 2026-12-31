@@ -1,4 +1,4 @@
-import { registerLibrarySweep } from './native-maintenance.ts';
+import { registerCollectionBulkExpiry } from './collection-bulk-retention.ts';
 import type { ResourceReader } from '../resource/reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { isDeepStrictEqual } from 'node:util';
@@ -19,8 +19,7 @@ import type { DurableInitiatorReader, DurableInitiatorRecord } from '../access/d
 import { readMembershipWorkConfig } from './access-port.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Access } from '../request/access.ts';
-import { partitionOf, routeOf, ROUTES } from '../route/route.ts';
-import { nextMaintenanceRoute } from './maintenance-route-sweep.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { enqueueAndDiscardHandle } from './collection-bulk-enqueue.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -430,77 +429,6 @@ export async function runCollectionBulkPage(deps: Dependencies, input: Collectio
   return targets.length === 100;
 }
 
-/** Indexed results cleanup: at most one header and 100 manifest rows per command.
- * A tombstone remains owned by Accounts' installed erasure participant. */
-export async function expireCollectionBulkPage(
-  deps: Pick<Dependencies, 'pool' | 'clock'>,
-  route: number,
-): Promise<boolean> {
-  const due = await withConnection(
-    deps.pool,
-    async (tx) =>
-      (
-        await tx.query<CollectionBulkKey>(
-          `SELECT route,operation_id AS "operationId",account_id AS "accountId" FROM library.bulk_operation
-      WHERE route=$1 AND results_expire_at<=$2 ORDER BY results_expire_at,operation_id LIMIT 1`,
-          [route, deps.clock().toISOString()],
-        )
-      ).rows[0],
-  );
-  if (!due) return false;
-  let live = false;
-  const result = await runCommand(
-    deps.pool,
-    {
-      maintenance: true,
-      partition: partitionOf(route),
-      clock: deps.clock,
-      deadline: workStepDeadline(),
-      authorization: {
-        action: 'library:bulk-retention',
-        resource: { route, id: due.accountId },
-        denied: () => new Error('Bulk retention account fence unavailable'),
-        async authorize(tx) {
-          live = false;
-          try {
-            await shareAccount(tx, due.accountId);
-            live = true;
-          } catch (error) {
-            if (!(error instanceof LifecycleDeniedError)) throw error;
-          }
-          return 'execute';
-        },
-      },
-    },
-    async (tx, command) => {
-      if (!live) return noEffect(false);
-      const root = await tx.query(
-        `SELECT operation_id FROM library.bulk_operation WHERE route=$1 AND operation_id=$2
-        AND account_id=$3 AND results_expire_at<=$4 FOR UPDATE`,
-        [route, due.operationId, due.accountId, authoritativeTimeValue(command.time)],
-      );
-      if (!root.rowCount) return noEffect(false);
-      await tx.query(
-        `WITH keys AS MATERIALIZED (SELECT ordinal FROM library.bulk_target WHERE route=$1 AND operation_id=$2
-          AND account_id=$3 ORDER BY ordinal LIMIT 100)
-        DELETE FROM library.bulk_target AS target USING keys WHERE target.route=$1 AND target.operation_id=$2
-          AND target.account_id=$3 AND target.ordinal=keys.ordinal`,
-        [route, due.operationId, due.accountId],
-      );
-      const deleted = await tx.query(
-        `DELETE FROM library.bulk_operation WHERE route=$1 AND operation_id=$2 AND account_id=$3
-        AND NOT EXISTS (SELECT 1 FROM library.bulk_target WHERE route=$1 AND operation_id=$2 ORDER BY ordinal LIMIT 1)`,
-        [route, due.operationId, due.accountId],
-      );
-      return {
-        value: !deleted.rowCount,
-        events: [{ type: BULK_CHANGED_EVENT, subject: due.accountId, data: { operationId: due.operationId } }],
-      };
-    },
-  );
-  return result.value;
-}
-
 /** Existing Library WorkModule and Core outbox only; no process or queue is started here. */
 export async function registerCollectionBulkWork(context: WorkContext) {
   const { pool, client, clock } = context;
@@ -551,22 +479,5 @@ export async function registerCollectionBulkWork(context: WorkContext) {
       },
     },
   ]);
-  await registerLibrarySweep<{ from: number; selected?: number }>(context, {
-    schedule: 'library.collectionBulk.expiry.every-10-minutes',
-    workflow: 'library.collectionBulkExpirySweep',
-    intervalMinutes: 10,
-    start: () => ({ from: 0 }),
-    onFailure({ selected }) {
-      return selected !== undefined && selected + 1 < ROUTES ? { from: selected + 1 } : null;
-    },
-    async page(input) {
-      delete input.selected;
-      const route = await nextMaintenanceRoute(pool, 'bulk', input.from);
-      if (route === undefined) return null;
-      input.selected = route;
-      const more = await expireCollectionBulkPage({ pool, clock }, route);
-      if (more) return { from: route };
-      return route + 1 < ROUTES ? { from: route + 1 } : null;
-    },
-  });
+  await registerCollectionBulkExpiry(context);
 }

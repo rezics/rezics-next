@@ -2,6 +2,10 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import type { DurableInitiatorRecord } from '../../src/access/durable-initiator.ts';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
+import { noEffect, runCommand } from '../../src/command/command.ts';
+import { sealHistoryAccount } from '../../src/history/adapters/gates.ts';
+import { libraryBulkReceiptReadiness } from '../../src/history/adapters/library-bulk-receipts.ts';
+import type { HistoryArtifact } from '../../src/history/contract/index.ts';
 import { HistorySealedError } from '../../src/history/contract/errors.ts';
 import { ACCOUNT_ROLE_BITS as R } from '../../src/history/contract/contracts.ts';
 import { decodeLocator } from '../../src/history/contract/locator.ts';
@@ -13,6 +17,8 @@ import {
   type CollectionBulkIntent,
   type CollectionBulkTarget,
 } from '../../src/library/collection-bulk-store.ts';
+import { expireCollectionBulkPage } from '../../src/library/collection-bulk-retention.ts';
+import { acknowledgeCollectionBulkOutcome } from '../../src/library/collection-bulk-work.ts';
 import { executeCollectionAddTarget } from '../../src/library/collection-bulk-add.ts';
 import { executeCollectionRemoveTarget } from '../../src/library/collection-bulk-remove.ts';
 import type { BulkDependencies, TargetCommand } from '../../src/library/bulk-contract.ts';
@@ -122,7 +128,7 @@ async function expectTargetHistory(
   curatorId: string,
   transactionId: string,
   emitsEvent: boolean,
-): Promise<void> {
+): Promise<HistoryArtifact> {
   const partition = partitionOf(routeOf(curatorId)!);
   const receipt = (
     await f.pool.query<{ idempotency_key: string }>(
@@ -136,8 +142,9 @@ async function expectTargetHistory(
   expect(namespace).toBe('rk1');
   const receiptToken = Buffer.from(token!, 'base64url').toString('hex');
   const outbox = await f.pool.query<{ position: string; event_seq: number }>(
-    `SELECT position::text AS position,event_seq FROM core.outbox
-     WHERE partition_no=$1 AND transaction_id=$2 ORDER BY event_seq`,
+    `SELECT o.position::text AS position,o.event_seq FROM editorial.write_basis b
+     JOIN core.outbox o USING(partition_no,epoch,position)
+     WHERE b.partition_no=$1 AND b.transaction_id=$2 ORDER BY o.event_seq`,
     [partition, transactionId],
   );
   const candidates = await f.pool.query<{
@@ -150,18 +157,18 @@ async function expectTargetHistory(
      WHERE partition_no=$1 AND account_route=ANY($2::integer[]) AND account_id=ANY($3::uuid[])`,
     [partition, [routeOf(actor.accountId), routeOf(curatorId)], [actor.accountId, curatorId]],
   );
-  const receiptRoles = candidates.rows
-    .filter(({ artifact_type, locator }) => {
-      if (artifact_type !== 'command-receipt/v1') return false;
-      const decoded = decodeLocator('command-receipt/v1', locator);
-      return (
-        decoded.artifactType === artifact_type &&
-        decoded.principalId === actor.accountId &&
-        decoded.commandKindId === 4000 &&
-        decoded.keyVersion === Number(version) &&
-        decoded.keyToken === receiptToken
-      );
-    })
+  const receiptRows = candidates.rows.filter(({ artifact_type, locator }) => {
+    if (artifact_type !== 'command-receipt/v1') return false;
+    const decoded = decodeLocator('command-receipt/v1', locator);
+    return (
+      decoded.artifactType === artifact_type &&
+      decoded.principalId === actor.accountId &&
+      decoded.commandKindId === 4000 &&
+      decoded.keyVersion === Number(version) &&
+      decoded.keyToken === receiptToken
+    );
+  });
+  const receiptRoles = receiptRows
     .map(({ account_id, roles }) => ({ account_id, roles }))
     .sort((a, b) => a.account_id.localeCompare(b.account_id));
   expect(receiptRoles).toEqual(
@@ -190,11 +197,20 @@ async function expectTargetHistory(
         ].sort((a, b) => a.account_id.localeCompare(b.account_id))
       : [],
   );
+  return {
+    partition,
+    locator: decodeLocator('command-receipt/v1', receiptRows[0]!.locator),
+    accounts: receiptRows.map(({ account_id, roles }) => ({
+      accountRoute: routeOf(account_id)!,
+      accountId: account_id,
+      roles,
+    })),
+  };
 }
 
 test('remote add and remove receipts retain verified actor and curator roles with exact event scopes', async () => {
   expect(commandHistoryKind(4000)).toBe('library.collectionBulk.target');
-  const actor = f.owner.actor;
+  const { actor } = await f.identity([...batchScopes, 'account:delete'], 2);
   const curator = await f.identity(batchScopes, 1);
   const collection = (
     await f.commands.createCollection(
@@ -237,7 +253,7 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   expect(added.kind).toBe('terminal');
   if (added.kind !== 'terminal') throw new Error('Expected a committed Collection add receipt');
   expect(await executeCollectionAddTarget(add.dependencies, add.command)).toEqual(added);
-  await expectTargetHistory(actor, curator.actor.accountId, added.evidence.transactionId!, false);
+  const addReceipt = await expectTargetHistory(actor, curator.actor.accountId, added.evidence.transactionId!, false);
 
   const member = (
     await f.pool.query<{ memberId: string; revision: string; transactionId: string; addedAt: string }>(
@@ -274,7 +290,61 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   expect(removed).toMatchObject({ kind: 'terminal', evidence: { outcome: 'applied' } });
   if (removed.kind !== 'terminal') throw new Error('Expected a committed Collection removal');
   expect(await executeCollectionRemoveTarget(remove.dependencies, remove.command)).toEqual(removed);
-  await expectTargetHistory(actor, curator.actor.accountId, removed.evidence.transactionId!, true);
+  const removeReceipt = await expectTargetHistory(actor, curator.actor.accountId, removed.evidence.transactionId!, true);
+
+  // Lose one remote response until after the retention pass. A native receipt
+  // on its own must not release the manifest or allow History to infer an ACK.
+  await acknowledgeCollectionBulkOutcome(add.dependencies, added.evidence);
+  const expiry = { pool: f.pool, clock: () => new Date(Date.now() + 49 * 3_600_000) };
+  const pending = async () =>
+    (
+      await f.pool.query(
+        `SELECT operation_id,awaiting_history FROM library.bulk_operation
+         WHERE route=$1 AND account_id=$2 ORDER BY operation_id`,
+        [route, actor.accountId],
+      )
+    ).rows;
+  const first = await expireCollectionBulkPage(expiry, route);
+  expect(first?.operationId).toBe(add.command.source.id);
+  await expireCollectionBulkPage(expiry, route, first!);
+  expect(await pending()).toEqual([{ operation_id: remove.command.source.id, awaiting_history: true }]);
+  expect(await expireCollectionBulkPage(expiry, route)).toBeNull();
+  await acknowledgeCollectionBulkOutcome(remove.dependencies, removed.evidence);
+  expect((await expireCollectionBulkPage(expiry, route))?.operationId).toBe(remove.command.source.id);
+  expect(await pending()).toEqual([]);
+  const acknowledgements = await f.pool.query(
+    `SELECT r.transaction_id FROM library.bulk_receipt_ack a JOIN core.receipt r
+       ON r.partition_no=$2 AND r.transaction_id=a.transaction_id AND r.payload_state='present'
+       AND sha256(convert_to(r.response::text,'UTF8'))=a.evidence_digest
+     WHERE a.route=$1 AND r.principal_id=$3 AND r.command_kind='library.collectionBulk.target'`,
+    [route, addReceipt.partition, actor.accountId],
+  );
+  expect(acknowledgements.rows.map((row) => row.transaction_id).sort()).toEqual(
+    [added.evidence.transactionId, removed.evidence.transactionId].sort(),
+  );
+
+  await createLifecycleCommands({ pool: f.pool, access: f.access }).tombstone(
+    { actor, deadline: Date.now() + 30_000 },
+    { accountId: actor.accountId, key: entryKey() },
+  );
+  const readiness = await runCommand(
+    f.pool,
+    { maintenance: true, partition: addReceipt.partition, deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const { rows } = await tx.query<{ version: number; at: string }>(
+        'SELECT version,at::text AS at FROM access.erasure WHERE route=$1 AND account_id=$2',
+        [route, actor.accountId],
+      );
+      if (!rows[0]) throw new Error('Missing terminal Library source barrier');
+      const barrier = { accountRoute: route, accountId: actor.accountId, ...rows[0] };
+      await sealHistoryAccount(tx, addReceipt.partition, route, actor.accountId);
+      return noEffect([
+        await libraryBulkReceiptReadiness(tx, addReceipt, barrier),
+        await libraryBulkReceiptReadiness(tx, removeReceipt, barrier),
+      ]);
+    },
+  );
+  expect(readiness.value).toEqual([{ ready: true }, { ready: true }]);
 });
 
 test('a sealed curator locator fence rolls back the remote target receipt and Collection effect', async () => {
@@ -309,12 +379,12 @@ test('a sealed curator locator fence rolls back the remote target receipt and Co
   );
   const curatorRoute = routeOf(curator.actor.accountId)!;
   const partition = partitionOf(routeOf(collection.id)!);
-  await f.pool.query(
-    `INSERT INTO core.history_seal(partition_no,account_route,account_id,barrier_id,phase)
-     VALUES($1,$2,$3,$4,'sealed') ON CONFLICT(partition_no,account_route,account_id)
-     DO UPDATE SET barrier_id=EXCLUDED.barrier_id,phase=EXCLUDED.phase`,
-    [partition, curatorRoute, curator.actor.accountId, newId(curatorRoute)],
-  );
+  // Isolate the History writer gate while the Access account is still live.
+  await f.pool.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
+    curatorRoute,
+    curator.actor.accountId,
+  ]);
+  await sealHistoryAccount(f.pool, partition, curatorRoute, curator.actor.accountId);
   await expect(executeCollectionAddTarget(command.dependencies, command.command)).rejects.toBeInstanceOf(
     HistorySealedError,
   );
