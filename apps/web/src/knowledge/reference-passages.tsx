@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { normalizeReplyText, visibleTextExcerpt, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -131,28 +132,15 @@ export function ReferencePassages({
           </li>
         ))}
       </ol>
-      <div className="flex flex-wrap gap-2">
-        {start > 0 && (
-          <Button
-            type="button"
-            variant="outline"
-            className={knowledgeControl}
-            onClick={() => changePage(start - windowSize)}
-          >
-            {m.knowledge_backlinks_previous({}, options)}
-          </Button>
-        )}
-        {start + windowSize < rows.length && (
-          <Button
-            type="button"
-            variant="outline"
-            className={knowledgeControl}
-            onClick={() => changePage(start + windowSize)}
-          >
-            {m.knowledge_navigation_more({}, options)}
-          </Button>
-        )}
-      </div>
+      <OffsetPageNavigation
+        label={m.knowledge_block_citation_choose({}, options)}
+        offset={start}
+        size={windowSize}
+        total={rows.length}
+        onOffsetChange={changePage}
+        locale={locale}
+        showRange={false}
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -228,29 +229,15 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
           );
         })}
       </div>
-      {rows.length > pageSize && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
-            className={knowledgeControl}
-            type="button"
-            variant="outline"
-            disabled={busy || !offset}
-            onClick={() => setOffset(offset - pageSize)}
-          >
-            {m.knowledge_backlinks_previous({}, options)}
-          </Button>
-          {offset + 1}–{Math.min(rows.length, offset + pageSize)} / {rows.length}
-          <Button
-            className={knowledgeControl}
-            type="button"
-            variant="outline"
-            disabled={busy || offset + pageSize >= rows.length}
-            onClick={() => setOffset(offset + pageSize)}
-          >
-            {m.knowledge_handover_next({}, options)}
-          </Button>
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={m.knowledge_parallel_base({}, options)}
+        offset={offset}
+        size={pageSize}
+        total={rows.length}
+        onOffsetChange={setOffset}
+        locale={locale}
+        disabled={busy}
+      />
       {state === 'failed' && <p role="alert">{m.noterescue_failed({}, options)}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" className={knowledgeControl} disabled={busy} onClick={useSelection}>

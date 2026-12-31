@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { MUSIC_PAGE_SIZE, type MusicRelease } from '@rezics/operations/music';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -66,19 +67,13 @@ function CataloguePage({ target, access }: { target: Target; access: MusicAccess
   if (single && (!items?.length || failed)) return null;
   const controls = (
     <div className="grid min-w-0 gap-2">
-      {total > MUSIC_PAGE_SIZE && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" disabled={start === 0} onClick={() => setStart(start - MUSIC_PAGE_SIZE)}>
-            {m.board_directory_previous()}
-          </Button>
-          <span>
-            {start + 1}–{end} / {total}
-          </span>
-          <Button variant="outline" disabled={end === total} onClick={() => setStart(end)}>
-            {m.board_directory_next()}
-          </Button>
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={m.open_music_title()}
+        offset={start}
+        size={MUSIC_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setStart}
+      />
       {failed ? (
         <Button variant="outline" onClick={() => reload(generation + 1)}>
           {m.guide_retry()}

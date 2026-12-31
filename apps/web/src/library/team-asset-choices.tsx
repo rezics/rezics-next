@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -217,18 +218,13 @@ export function TeamMemberList<T>({
           );
         })}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        {start > 0 && (
-          <Button type="button" variant="outline" onClick={() => setStart(start - 12)}>
-            {m.buyer_history_previous()}
-          </Button>
-        )}
-        {start + 12 < members.length && (
-          <Button type="button" variant="outline" onClick={() => setStart(start + 12)}>
-            {m.buyer_history_next()}
-          </Button>
-        )}
-      </div>
+      <OffsetPageNavigation
+        label={m.library_team_member()}
+        offset={start}
+        size={12}
+        total={members.length}
+        onOffsetChange={setStart}
+      />
     </>
   );
 }

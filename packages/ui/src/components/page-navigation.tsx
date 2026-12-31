@@ -80,6 +80,8 @@ type Destination =
   | { hrefForPage?: (page: number) => string; onPageChange: (page: number) => void; disabled?: boolean };
 
 export type IndexedPageNavigationProps = Destination & {
+  /** First reachable page of a retained window. */
+  from?: number;
   page: number;
   /** Last independently reachable page, even when the result count is higher. */
   pages: number;
@@ -91,12 +93,12 @@ export type IndexedPageNavigationProps = Destination & {
 };
 
 // Keep both ends, the current page and its neighbours. Never hide just one page behind a gap.
-export function numberedDestinations(page: number, pages: number) {
-  if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
-  const start = Math.max(1, Math.min(page - 1, pages - 2));
+export function numberedDestinations(page: number, pages: number, from = 1) {
+  if (pages - from < 5) return Array.from({ length: pages - from + 1 }, (_, i) => i + from);
+  const start = Math.max(from, Math.min(page - 1, pages - 2));
   const end = start + 2;
   return [
-    ...(start > 3 ? [1, null] : Array.from({ length: start - 1 }, (_, i) => i + 1)),
+    ...(start > from + 2 ? [from, null] : Array.from({ length: start - from }, (_, i) => i + from)),
     start,
     start + 1,
     end,
@@ -243,7 +245,7 @@ export function PageJump({
 
 /** Use only with an exact, independently addressable range. Private selections never need an address. */
 export function IndexedPageNavigation(owner: IndexedPageNavigationProps) {
-  const { page, pages, labels, className, disabled, continuation, hrefForPage, onPageChange } = owner;
+  const { from = 1, page, pages, labels, className, disabled, continuation, hrefForPage, onPageChange } = owner;
   const locale = useLocale().locale;
   const navigation = useRef<HTMLElement>(null);
   const requested = useRef<number | null>(null);
@@ -256,7 +258,7 @@ export function IndexedPageNavigation(owner: IndexedPageNavigationProps) {
     if (!nav || page !== target || nav.ownerDocument.activeElement !== nav.ownerDocument.body) return;
     nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
   }, [page, disabled]);
-  if (pages < 2 && !continuation) return null;
+  if (pages <= from && !continuation) return null;
   function choose(target: number) {
     if (!owner.onPageChange) window.location.assign(owner.hrefForPage(target));
     else {
@@ -265,7 +267,7 @@ export function IndexedPageNavigation(owner: IndexedPageNavigationProps) {
     }
   }
   const name = labels.page ?? pageNavigationLabels(owner.locale ?? locale).page;
-  const numbers = numberedDestinations(page, pages);
+  const numbers = numberedDestinations(page, pages, from);
   const items = (gap: Gap) =>
     numbers.map((target, index) => {
       if (target === null) return gap(numbers[index - 1]! + 1, numbers[index + 1]! - 1);
@@ -319,7 +321,7 @@ export function IndexedPageNavigation(owner: IndexedPageNavigationProps) {
         )
           return;
         const target = event.key === 'PageDown' ? page + 1 : event.key === 'PageUp' ? page - 1 : undefined;
-        if (!target || target > pages) return;
+        if (!target || target < from || target > pages) return;
         event.preventDefault();
         choose(target);
       }}
@@ -328,8 +330,8 @@ export function IndexedPageNavigation(owner: IndexedPageNavigationProps) {
     >
       {numbers.includes(null) ? (
         <PageJump
-          key={`${page}/${pages}/${!!disabled}`}
-          from={1}
+          key={`${from}/${page}/${pages}/${!!disabled}`}
+          from={from}
           to={pages}
           page={page}
           locale={owner.locale ?? locale}

@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -225,7 +226,7 @@ export function ChapterFind({
             move(1);
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
+            if (event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node)) return;
             if (event.key === 'Escape') {
               event.preventDefault();
               close();
@@ -345,19 +346,6 @@ export function ChapterFind({
               id={listId}
               className="chapter-find-results min-w-0 overflow-y-auto overscroll-contain border-t"
             >
-              {first > 0 && (
-                <li>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className={control}
-                    onClick={() => browse(first - pageSize)}
-                  >
-                    {m.reader_find_earlier({}, options)}
-                  </Button>
-                </li>
-              )}
               {Array.from({ length: end - first }, (_, i) => {
                 const ordinal = first + i;
                 const { before, match, after } = chapterExcerpt(matches.at(ordinal));
@@ -383,11 +371,17 @@ export function ChapterFind({
                   </li>
                 );
               })}
-              {end < count && (
+              {count > pageSize && (
                 <li>
-                  <Button type="button" size="sm" variant="ghost" className={control} onClick={() => browse(end)}>
-                    {m.reader_find_later({}, options)}
-                  </Button>
+                  <OffsetPageNavigation
+                    label={m.reader_find_open({}, options)}
+                    offset={first}
+                    size={pageSize}
+                    total={count}
+                    onOffsetChange={browse}
+                    locale={locale}
+                    showRange={false}
+                  />
                 </li>
               )}
             </ol>

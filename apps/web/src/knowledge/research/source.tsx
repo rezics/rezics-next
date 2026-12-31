@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -114,17 +115,13 @@ export function SourcePassage({
           }}
         />
       )}
-      {matches.length > size && (
-        <ChoiceField
-          aria-label={m.arc_reader_pages()}
-          value={String(offset)}
-          items={Array.from({ length: Math.ceil(matches.length / size) }, (_, index) => ({
-            value: String(index * size),
-            label: index * size + 1 + '–' + Math.min(matches.length, (index + 1) * size) + ' / ' + matches.length,
-          }))}
-          onValueChange={(value) => setStart(Number(value))}
-        />
-      )}
+      <OffsetPageNavigation
+        label={m.arc_reader_pages()}
+        offset={offset}
+        size={size}
+        total={matches.length}
+        onOffsetChange={setStart}
+      />
       <ChoiceField
         wrap
         {...(adding ? { 'aria-label': m.research_list_add() } : { label: m.knowledge_block_citation_choose() })}

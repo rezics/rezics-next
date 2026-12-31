@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { OPENING_REQUEST_LIMIT, openingPrice } from '@rezics/openings';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -260,23 +261,13 @@ export function Groups({ scenario, edit }: { scenario: Scenario; edit: (index: n
           );
         })}
       </ul>
-      {groups.length > pageSize && (
-        <div className={line + ' justify-between'}>
-          <Button variant="outline" disabled={!offset} onClick={() => setPage(offset / pageSize - 1)}>
-            {m.geography_previous()}
-          </Button>
-          <span>
-            {offset + 1}–{Math.min(groups.length, offset + pageSize)} / {groups.length}
-          </span>
-          <Button
-            variant="outline"
-            disabled={offset + pageSize >= groups.length}
-            onClick={() => setPage(offset / pageSize + 1)}
-          >
-            {m.geography_next()}
-          </Button>
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={m.opening_lab_groups()}
+        offset={offset}
+        size={pageSize}
+        total={groups.length}
+        onOffsetChange={(next) => setPage(next / pageSize)}
+      />
     </section>
   );
 }

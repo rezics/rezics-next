@@ -1,5 +1,4 @@
 import { cohortKey } from '@rezics/document/benchmark-tasks';
-import { ChoiceField } from '@rezics/ui/choice-field';
 import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
@@ -21,7 +20,7 @@ export function useRankingPages<T extends Parameters<typeof cohortKey>[0]>(
   const current = Math.floor(Math.max(0, index) / size);
   const offset = current * size;
   const start = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
   const turning = useRef(false);
   function turn(page: number) {
     if (page === current + 1) return;
@@ -31,38 +30,30 @@ export function useRankingPages<T extends Parameters<typeof cohortKey>[0]>(
   useLayoutEffect(() => {
     if (!turning.current) return;
     turning.current = false;
-    picker.current?.focus({ preventScroll: true });
+    picker.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
     start.current?.scrollIntoView({ block: 'start' });
   }, [current]);
   const pageName = (page: number) => m.library_window_number({ page });
+  const controls = count > 1 && (
+    <CataloguePageNavigation
+      page={current + 1}
+      pages={count}
+      onPageChange={turn}
+      labels={{ navigation: label, previous: m.geography_previous(), next: m.geography_next(), page: pageName }}
+    />
+  );
   return {
     start,
     offset,
     visible: items.slice(offset, offset + size),
     status: count > 1 && (
-      <ChoiceField
-        ref={picker}
-        className="w-fit tabular-nums"
-        aria-label={label + ' · ' + m.catalogue_page_jump()}
-        value={String(current + 1)}
-        onValueChange={(value) => turn(Number(value))}
-        items={Array.from({ length: count }, (_, i) => {
-          const first = i * size + 1;
-          const last = Math.min((i + 1) * size, items.length);
-          return {
-            value: String(i + 1),
-            label: pageName(i + 1) + ' · #' + first + (last > first ? '–' + last : '') + ' / ' + items.length,
-          };
-        })}
-      />
+      <div ref={picker} className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm tabular-nums">
+        <span>
+          #{offset + 1}–{Math.min(offset + size, items.length)} / {items.length}
+        </span>
+        <div className="min-w-0">{controls}</div>
+      </div>
     ),
-    controls: count > 1 && (
-      <CataloguePageNavigation
-        page={current + 1}
-        pages={count}
-        onPageChange={turn}
-        labels={{ navigation: label, previous: m.geography_previous(), next: m.geography_next(), page: pageName }}
-      />
-    ),
+    controls,
   };
 }

@@ -1,4 +1,4 @@
-import { chooseSelectOptionByName, chooseSelectValue } from '../support/select-option';
+import { chooseSelectOptionByName } from '../support/select-option';
 import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -164,8 +164,16 @@ export const VersionBelowIndex: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    const picker = { name: m.benchmark_index() + ' · ' + m.catalogue_page_jump() };
-    await chooseSelectValue(await page.findByRole('combobox', picker), '5');
+    const pages = () => within(page.getAllByRole('navigation', { name: m.benchmark_index() })[0]!);
+    await page.findAllByRole('navigation', { name: m.benchmark_index() });
+    await userEvent.click(pages().getByRole('button', { name: m.catalogue_page_jump() }));
+    const editor = await within(canvasElement.ownerDocument.body).findByRole('textbox', {
+      name: m.catalogue_page_jump(),
+    });
+    await userEvent.type(editor, '5{Enter}');
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 5 }) })).toHaveFocus(),
+    );
     await userEvent.click(page.getByRole('button', { name: m.benchmark_versions() }));
     const version = { name: 'Timetable extraction · 1.0' };
     await userEvent.click(page.getByRole('link', version));
@@ -174,7 +182,7 @@ export const VersionBelowIndex: Story = {
     view.history.back();
     // The version can receive focus while the results above it are still loading.
     await waitFor(() => {
-      expect(page.getByRole('combobox', picker)).toHaveTextContent(m.library_window_number({ page: 5 }));
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 5 }) })).toBeVisible();
       const link = page.getByRole('link', version);
       expect(link).toHaveFocus();
       const { top, bottom } = link.getBoundingClientRect();

@@ -643,10 +643,10 @@ export const SelectedAmbiguousTitles: Story = {
     await expect(review.getByText('Min Park')).toBeVisible();
     await expect(review.queryByText(selectionId(1))).toBeNull();
     await expect(review.getByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await userEvent.click(review.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(review.getByText('Elena Costa')).toBeVisible();
     await expect(review.queryByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeNull();
-    await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
+    await userEvent.click(review.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     await expect(review.getByText('Min Park')).toBeVisible();
   },
 };
@@ -668,7 +668,7 @@ export const SelectedStatusAcrossPages: Story = {
   play: async ({ canvasElement }) => {
     const review = await reviewSelection(canvasElement);
     const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
-    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await userEvent.click(review.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(review.getByText('Elena Costa')).toBeVisible();
     await userEvent.click(review.getByRole('combobox', { name: m.library_selection_state() }));
     await userEvent.click(await within(document.body).findByRole('option', { name: options[1]!.label.text }));

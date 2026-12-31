@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
@@ -207,32 +208,21 @@ export function PeopleNamesView({
                             o,
                           )}
                         </p>
-                        {page > 0 && (
-                          <Button
-                            variant="outline"
-                            className={wrapTarget}
-                            onClick={() => {
-                              setReturnedGroups(undefined);
-                              setPage((value) => value - 1);
-                              summary.current?.focus();
-                            }}
-                          >
-                            {m.people_names_previous({}, o)}
-                          </Button>
-                        )}
-                        {offset + PEOPLE_NAME_GROUP_WINDOW < groups.length && (
-                          <Button
-                            variant="outline"
-                            className={wrapTarget}
-                            onClick={() => {
-                              setReturnedGroups(undefined);
-                              setPage((value) => value + 1);
-                              summary.current?.focus();
-                            }}
-                          >
-                            {m.people_names_next({}, o)}
-                          </Button>
-                        )}
+                        <CataloguePageNavigation
+                          locale={locale}
+                          page={1 + offset / PEOPLE_NAME_GROUP_WINDOW}
+                          pages={Math.ceil(groups.length / PEOPLE_NAME_GROUP_WINDOW)}
+                          labels={{
+                            navigation: kind === 'work' ? m.work_names_title({}, o) : m.people_names_heading({}, o),
+                            previous: m.people_names_previous({}, o),
+                            next: m.people_names_next({}, o),
+                          }}
+                          onPageChange={(target) => {
+                            setReturnedGroups(undefined);
+                            setPage(target - 1);
+                            summary.current?.focus();
+                          }}
+                        />
                       </div>
                     )}
                   </>
@@ -373,30 +363,20 @@ function NameGroup({
               o,
             )}
           </p>
-          {page > 0 && (
-            <Button
-              variant="outline"
-              className={wrapTarget}
-              onClick={() => {
-                setPage((value) => value - 1);
-                summary.current?.focus();
-              }}
-            >
-              {m.people_names_previous({}, o)}
-            </Button>
-          )}
-          {offset + PEOPLE_NAME_ROW_WINDOW < group.names.length && (
-            <Button
-              variant="outline"
-              className={wrapTarget}
-              onClick={() => {
-                setPage((value) => value + 1);
-                summary.current?.focus();
-              }}
-            >
-              {m.people_names_more({}, o)}
-            </Button>
-          )}
+          <CataloguePageNavigation
+            locale={locale}
+            page={1 + offset / PEOPLE_NAME_ROW_WINDOW}
+            pages={Math.ceil(group.names.length / PEOPLE_NAME_ROW_WINDOW)}
+            labels={{
+              navigation: language,
+              previous: m.people_names_previous({}, o),
+              next: m.people_names_more({}, o),
+            }}
+            onPageChange={(target) => {
+              setPage(target - 1);
+              summary.current?.focus();
+            }}
+          />
         </div>
       )}
     </details>

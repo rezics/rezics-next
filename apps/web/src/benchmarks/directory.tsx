@@ -77,19 +77,18 @@ function Index({
               (matrix ? '@3xl:grid ' + tracks : '')
             }
           >
-            {status ? (
-              <div className="flex flex-wrap items-center gap-x-2 justify-between @3xl:justify-start">
+            {status && (
+              <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 justify-between">
                 {status}
                 <Button variant="ghost" size="sm" onClick={showVersions}>
                   {m.benchmark_versions()}
                   <Direction aria-hidden />
                 </Button>
               </div>
-            ) : (
-              <span>{m.conversation_release()}</span>
             )}
             {matrix && (
               <>
+                <span className="hidden @3xl:block">{m.conversation_release()}</span>
                 <span className="hidden @3xl:block">{m.benchmark_index()}</span>
                 {selection.map(({ detail, weight }) => (
                   <div key={detail.id} className="hidden @3xl:block min-w-0 wrap-anywhere">

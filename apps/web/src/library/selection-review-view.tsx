@@ -1,8 +1,8 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -36,54 +36,18 @@ export function SelectionReviewList(props: ReviewListProps) {
 function ReviewItems({ items, labelledBy, summary, requestedState, peers = [] }: ReviewListProps) {
   const [start, setStart] = useState(0);
   const end = Math.min(start + reviewPageSize, items.length);
-  const paged = items.length > reviewPageSize;
-  const id = useId();
   const identity = selectionIdentity([...items, ...peers]);
   return (
     <div className="min-w-0">
-      {paged ? summary : null}
-      {paged || summary ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-          {paged ? (
-            <nav aria-label={labelledBy} className="flex items-center gap-2 py-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
-                aria-label={m.library_window_previous()}
-                aria-controls={id}
-                focusableWhenDisabled
-                disabled={start === 0}
-                onClick={() => setStart(Math.max(0, start - reviewPageSize))}
-              >
-                <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />
-              </Button>
-              <span role="status" className="text-sm tabular-nums">
-                {start + 1}–{end} / {items.length}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="ui-touch-target aria-disabled:cursor-default aria-disabled:opacity-50"
-                aria-label={m.library_next_page()}
-                aria-controls={id}
-                focusableWhenDisabled
-                disabled={end === items.length}
-                onClick={() => {
-                  if (end < items.length) setStart(end);
-                }}
-              >
-                <ChevronRightIcon aria-hidden className="rtl:rotate-180" />
-              </Button>
-            </nav>
-          ) : (
-            summary
-          )}
-        </div>
-      ) : null}
-      <ol id={id} aria-label={labelledBy} start={start + 1} className="min-w-0 divide-y border-y text-sm">
+      {summary}
+      <OffsetPageNavigation
+        label={labelledBy}
+        offset={start}
+        size={reviewPageSize}
+        total={items.length}
+        onOffsetChange={setStart}
+      />
+      <ol aria-label={labelledBy} start={start + 1} className="min-w-0 divide-y border-y text-sm">
         {items.slice(start, end).map((item, index) => (
           <li
             key={item.subjectId}
