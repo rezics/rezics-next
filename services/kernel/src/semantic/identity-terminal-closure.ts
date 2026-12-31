@@ -7,7 +7,7 @@ import { terminalClosureUnavailable as unavailable } from './identity-epoch-guar
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { reserveIdentityTerminalClosure } from './identity-epoch-mapping.ts';
 import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
-import { bindSemanticProducerRoles } from './erasure-producer.ts';
+import { bindSemanticProducerRoles, recordSemanticSourceDisposition } from './erasure-producer.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { IDENTITY_EPOCH_BOOTSTRAP } from './events.ts';
 import bootstrapHome from './identity-epoch-bootstrap-insert-bootstrap-home.sql';
@@ -599,7 +599,9 @@ async function releaseCopies(tx: CommandTransaction, reservation: string, copies
   if (released.rowCount !== 1) throw unavailable();
   // An empty counter alone is insufficient: each actual retained range must
   // also be empty in this serialized home before releasing its physical slot.
-  await tx.query(deleteEmptySlot.sql, [partition, reservation]);
+  const removed = await tx.query<{ erasure_key: string }>(deleteEmptySlot.sql, [partition, reservation]);
+  if (removed.rowCount === 1)
+    recordSemanticSourceDisposition(tx, 'identity_epoch_mapping_generation', removed.rows[0]!.erasure_key, 'removed');
 }
 
 /** Bottom-up, at most one successor lookup per source. No recursive alias walk,

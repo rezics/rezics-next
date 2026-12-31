@@ -1,4 +1,5 @@
 import { semanticLocatorTypes, subjectCreated } from './effect-types.ts';
+import { coordinateSemanticEffect } from './effect-source.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { canonicalGenerationAnnouncement } from './canonical-generation-delivery.ts';
 import { minimizeSemanticRecordPayload } from './retention-payload.ts';
@@ -17,7 +18,7 @@ import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
 import { minimizeAccountErasureZone } from '../zones/account-erasure-zone.ts';
-import { erasureRecordPredicate, isKnownErasureStore } from './account-erasure-stores.ts';
+import { erasureRecordPredicate, identityMappingProofKeys, isKnownErasureStore } from './account-erasure-stores.ts';
 import {
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
   SEMANTIC_ERASURE_CHECKPOINT,
@@ -31,6 +32,8 @@ import {
 import type { Effect, EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import {
+  mappingRetentionReady,
+  readSemanticSourceDisposition,
   readSourceMemberVersion,
   recordSemanticSourceCommit,
   recordSemanticSourceDisposition,
@@ -124,7 +127,7 @@ async function prepareOriginal(
   jobId: string,
   continuation: 'event' | 'workflow',
 ): Promise<SemanticErasureStep> {
-  const result = await runCommand<SemanticErasureStep>(pool, { partition, ...platform }, async (tx) => {
+  const result = await runCommand<SemanticErasureStep>(pool, { partition, maintenance: true }, async (tx) => {
     const {
       rows: [expanded],
     } = await tx.query<{ roles: number; bytes: number }>(
@@ -176,9 +179,9 @@ function home(accountId: string) {
   if (route === null) throw new TypeError('Erasure requires a routed account id');
   return { route, partition: partitionOf(route) };
 }
-const wake = (jobId: string) => [{ type: SEMANTIC_ERASURE_SCHEDULED, subject: jobId, data: { jobId } }];
+const wake = (jobId: string) => [{ type: SEMANTIC_ERASURE_SCHEDULED, data: { jobId } }];
 const event = (jobId?: string) => [
-  { type: SEMANTIC_ERASURE_CHECKPOINT, ...(jobId ? { subject: jobId } : {}), data: {} },
+  { type: SEMANTIC_ERASURE_CHECKPOINT, data: jobId ? { jobId } : {} },
 ];
 export { event as semanticErasureProgressEvents };
 
@@ -207,7 +210,7 @@ export async function readSemanticErasure(pool: Pool, accountId: string): Promis
 /** Close the actual account-home participant fence before any local paging or effect inbox discovery. */
 export async function beginSemanticErasure(pool: Pool, accountId: string): Promise<void> {
   const { route, partition } = home(accountId);
-  await runCommand(pool, { partition, ...platform }, async (tx) => {
+  await runCommand(pool, { partition, maintenance: true }, async (tx) => {
     const obligation = await tx.query(
       'SELECT at::text,version FROM access.erasure WHERE route=$1 AND account_id=$2 FOR SHARE',
       [route, accountId],
@@ -290,22 +293,13 @@ async function minimizePayload(
 ): Promise<{ defer: boolean; rawKeys: number; bytes: number } | undefined> {
   const { store, record_key: key, role } = locator;
   if (!isKnownErasureStore(store)) throw new TypeError('Unknown Semantic erasure store');
-  // These copies still protect native retry/undo custody. Without an owning
-  // minimizer, retain the exact pending obligation rather than acknowledging it.
-  if (
-    (store === 'identity_epoch_mapping_generation' && nativePresent) ||
-    [
-      'identity_epoch_mapping_head',
-      'identity_epoch_mapping_plan',
-      'identity_epoch_mapping_effect',
-      'identity_epoch_mapping_payload',
-      'identity_epoch_mapping_fence',
-      'identity_epoch_mapping_withdrawal',
-      'identity_epoch_mapping_undo',
-      'identity_epoch_mapping_point_custody',
-    ].includes(store)
-  )
-    return { defer: true, rawKeys: 0, bytes: 0 };
+  const proofKeys = identityMappingProofKeys(store);
+  if (proofKeys) {
+    const ready = nativePresent
+      ? await mappingRetentionReady(tx, store, key, locator.source_transaction_id)
+      : (await readSemanticSourceDisposition(tx, store, key, locator.source_transaction_id)) === 'removed';
+    if (!ready) return { defer: true, rawKeys: proofKeys, bytes: 0 };
+  }
   const low = partition * 16;
   const high = low + 15;
   const values = [low, high, key];
@@ -318,7 +312,7 @@ async function minimizePayload(
       [partition, accountId, role, locator.source_transaction_id, locator.source_position, locator.delivery_position],
     );
   }
-  if (store === 'identity_epoch_mapping_generation') return;
+  if (proofKeys && store !== 'identity_epoch_job') return { defer: false, rawKeys: proofKeys, bytes: 0 };
   if (role === 'acting-human' && store !== 'write_basis' && store !== 'context_directory_entry') return;
   if (store === 'record_source_set' || store === 'record_source_set_member') return;
   if (store === 'write_basis') {
@@ -603,9 +597,10 @@ async function minimizePayload(
   } else if (store === 'identity_epoch_job') {
     await tx.query(
       `UPDATE semantic.identity_epoch_job SET receipt='{"kind":"erased"}',receipt_key='erased:'||job_id::text,
-      intent=intent-'verificationReceipt' WHERE partition_no=$1 AND erasure_key=$2`,
+      intent=intent-'verificationReceipt' WHERE partition_no=$1 AND erasure_key=$2 AND receipt->>'kind'='subject.merge'`,
       [partition, key],
     );
+    return { defer: false, rawKeys: proofKeys, bytes: 0 };
   } else if (store === 'outbound_link' || store === 'inbound_link') {
     if (!retain) await minimizeProjection(tx, partition, locator);
   }
@@ -648,7 +643,9 @@ async function minimize(
     if (!removed.rowCount) return { defer: true, rawKeys: 1, bytes: 0 };
   }
   const result = await minimizePayload(tx, partition, accountId, locator, retain, nativePresent, events);
-  if (!result?.defer)
+  // An earlier native removal is already the receipt. Replacing it with
+  // this cleanup commit would discard the actual released mapping proof.
+  if (!result?.defer && nativePresent)
     recordSemanticSourceDisposition(
       tx,
       store,
@@ -757,7 +754,7 @@ export async function stepSemanticErasure(
   if (progress.state === 'pending-shared-custody') return { changed: false, localComplete: true, rawKeys: 0, bytes: 0 };
   const partition = progress.partition;
   if (partition === 0) {
-    const removed = await runCommand(pool, { partition: home(accountId).partition, ...platform }, async (tx) => {
+    const removed = await runCommand(pool, { partition: home(accountId).partition, maintenance: true }, async (tx) => {
       const count = await eraseBookCardPublicationPage(tx, accountId);
       if (!count) return noEffect(0);
       // A publication can be the only applicable copy. Its removal and the
@@ -827,6 +824,8 @@ export async function stepSemanticErasure(
     );
     const locator = page.rows[0];
     if (!locator) {
+      if (progress.sourceProtocol === 1 && (await identityWriterPending(tx, partition, accountId)))
+        return noEffect({ empty: false, applied: gate.rows[0].applied as boolean, rawKeys: 4, bytes: 0, blocked: true });
       if (progress.sourceProtocol === 1)
         await tx.query(
           `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
@@ -864,6 +863,19 @@ export async function stepSemanticErasure(
       });
     const events: CommandEvent[] = event(progress.jobId);
     const child = await minimize(tx, partition, accountId, locator, retain, events);
+    // Waiting for a mapping release or undo transfer cannot make progress
+    // by issuing the identical marker again. Preserve this exact cursor.
+    if (
+      child?.defer &&
+      (identityMappingProofKeys(locator.store) || locator.store.startsWith('identity_epoch_source_consumer_'))
+    )
+      return noEffect({
+        empty: false,
+        applied: gate.rows[0].applied as boolean,
+        rawKeys: 1 + child.rawKeys,
+        bytes: bytes + child.bytes,
+        blocked: true,
+      });
     if (!child?.defer)
       await tx.query(
         `UPDATE semantic.erasure_locator SET state='minimized'
@@ -885,6 +897,8 @@ export async function stepSemanticErasure(
       events,
     };
   });
+  if ('blocked' in result.value && result.value.blocked)
+    return { changed: false, localComplete: false, rawKeys: result.value.rawKeys, bytes: result.value.bytes };
   if ('settle' in result.value && result.value.settle && probe)
     await settleLocatorObligation(pool, partition, accountId, probe);
   await advanceLocalProgress(
@@ -913,7 +927,7 @@ async function advanceLocalProgress(
   sealed?: SemanticErasureProgress,
 ) {
   const { route, partition: accountHome } = home(accountId);
-  const advanced = await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
+  const advanced = await runCommand(pool, { partition: accountHome, maintenance: true }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     const current = await tx.query(
@@ -956,6 +970,24 @@ async function advanceLocalProgress(
   return advanced.value;
 }
 
+/** A source can still append immutable consumer custody for a subject,
+ * requester or decider after the account barrier. Its own committed transition
+ * removes exactly those role obligations. Closing admission earlier prevents
+ * the consumer from ever recording its terminal proof. */
+async function identityWriterPending(tx: CommandTransaction, partition: number, accountId: string) {
+  const writers = await tx.query(
+    `SELECT 1 WHERE
+      EXISTS (SELECT FROM access.agent_identity_intent
+              WHERE account_id=$2 AND route BETWEEN $1*16 AND $1*16+15 AND NOT minimized LIMIT 1 FOR SHARE)
+      OR EXISTS (SELECT FROM access.agent_identity_intent
+                 WHERE requested_by=$2 AND route BETWEEN $1*16 AND $1*16+15 LIMIT 1 FOR SHARE)
+      OR EXISTS (SELECT FROM access.agent_identity_intent
+                 WHERE decided_by=$2 AND route BETWEEN $1*16 AND $1*16+15 LIMIT 1 FOR SHARE)`,
+    [partition, accountId],
+  );
+  return writers.rowCount !== 0;
+}
+
 /** Each seal and its optional EOF still commit in their actual Source home.
  * The next transaction starts after that connection has been released. */
 async function sealEmptyHome(
@@ -974,7 +1006,8 @@ async function sealEmptyHome(
              ORDER BY priority,store,record_key,role LIMIT 1 FOR UPDATE)`,
       [partition, accountId],
     );
-    if (pending.rowCount) return noEffect<boolean | null>(null);
+    if (pending.rowCount || (progress.sourceProtocol === 1 && (await identityWriterPending(tx, partition, accountId))))
+      return noEffect<boolean | null>(null);
     if (progress.sourceProtocol === 1) {
       const seal = await tx.query(
         `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
@@ -1019,7 +1052,7 @@ async function sealEmptyHome(
 
 /** Reuse the durable cursor only for a contiguous, independently sealed prefix.
  * The first positive probe, original or outstanding late receipt stays at the head.
- * Each tried home charges the two admission probes, seal, Source record probe,
+ * Each tried home charges the two admission probes, three identity role probes, seal, Source record probe,
  * optional EOF and native commit, home record and event. Reserve twenty keys for
  * initial discovery and the final inbox check within the 100-key limit. */
 async function advanceEmptyHome(
@@ -1033,7 +1066,7 @@ async function advanceEmptyHome(
   if (continuation === 'workflow' && progress.sourceProtocol === 1) {
     const { route } = home(accountId);
     const reserve = 20;
-    const perHome = 8;
+    const perHome = 11;
     const limit = Math.min(4096, partition + Math.floor((SEMANTIC_ERASURE_LIMITS.rawKeys - reserve) / perHome));
     const late = await indexedRead(pool, (client) =>
       client.query<{ source_partition: number }>(
@@ -1059,11 +1092,16 @@ async function advanceEmptyHome(
   }
   if (progress.sourceProtocol === 1 || partition === 4095) {
     const accepted = await sealEmptyHome(pool, accountId, progress, partition, applied);
-    if (accepted === null) return { changed: false, localComplete: false, rawKeys: 2, bytes: 0 };
+    if (accepted === null) return { changed: false, localComplete: false, rawKeys: 5, bytes: 0 };
     applied ||= accepted;
   }
   const changed = await advanceLocalProgress(pool, accountId, partition, partition + 1, applied, continuation);
-  return { changed, localComplete: changed && partition === 4095, rawKeys: 1, bytes: 0 };
+  return {
+    changed,
+    localComplete: changed && partition === 4095,
+    rawKeys: progress.sourceProtocol === 1 ? 11 : 1,
+    bytes: 0,
+  };
 }
 
 type LateKey = Pick<Locator, 'store' | 'record_key' | 'role' | 'delivery_position'>;
@@ -1082,7 +1120,7 @@ async function recordLocatorObligations(
   const locator = locators[0]!;
   const { route, partition: accountHome } = home(accountId);
   return (
-    await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
+    await runCommand(pool, { partition: accountHome, maintenance: true }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan=off');
       await tx.query('SET LOCAL enable_bitmapscan=off');
       await tx.query(`INSERT INTO semantic.erasure_fence(route,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [
@@ -1285,7 +1323,7 @@ async function settleLocatorObligation(
   resumeLocal = false,
 ) {
   const { route, partition: accountHome } = home(accountId);
-  const disposition = await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
+  const disposition = await runCommand(pool, { partition: accountHome, maintenance: true }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     const receipt = await tx.query<{ state: string }>(
@@ -1324,7 +1362,7 @@ async function resolveMinimizedLocator(
       locator: lateKey(partition, locator),
     },
   );
-  await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
+  await runCommand(pool, { partition: accountHome, maintenance: true }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     await tx.query(
@@ -1438,7 +1476,7 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
         if (!late) admitted = sameAccount;
         else if (await settleLateLocator(pool, partition, first.account_id, first)) admitted = [first];
       }
-      await runCommand(pool, { partition, ...platform }, async (tx) => {
+      await runCommand(pool, { partition, maintenance: true }, async (tx) => {
         const locked = await tx.query(
           `SELECT after_store,after_key::text,after_account::text,after_role,complete
           FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2 FOR UPDATE`,
@@ -1490,9 +1528,15 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       });
     },
   };
+  // A scheduled continuation addresses an earlier delivery. Resolve its
+  // own slot and Access work before using that earlier source position.
+  const scheduled = coordinateSemanticEffect(pool, effect).coordinateInput;
   return {
     ...effect,
-    coordinateInput: { types: effect.types.filter((type) => type !== SEMANTIC_LOCATOR_SCHEDULED), run: effect.run },
+    coordinateInput: {
+      types: effect.types,
+      run: (event) => event.type === SEMANTIC_LOCATOR_SCHEDULED ? scheduled.run(event) : effect.run(event),
+    },
     transferLocatorSources,
   };
 }

@@ -911,8 +911,9 @@ test('erasing a hidden label announces its native canonical generation without s
       await f.db.admin.query(
         `SELECT notice.data FROM core.outbox notice JOIN core.outbox progress USING(partition_no,position)
          JOIN semantic.partition_subjects home USING(partition_no)
-         WHERE notice.partition_no=$1 AND notice.type=$2 AND progress.type=$3 AND progress.data='{}'::jsonb
-           AND progress.subject=(SELECT job_id::text FROM semantic.erasure_progress WHERE route=$5 AND account_id=$4)
+         WHERE notice.partition_no=$1 AND notice.type=$2 AND progress.type=$3 AND progress.subject IS NULL
+           AND progress.data=(SELECT jsonb_build_object('jobId',job_id) FROM semantic.erasure_progress
+                              WHERE route=$5 AND account_id=$4)
            AND (notice.data->>'generation')::bigint=home.canonical_generation
            AND home.canonical_announced_generation=home.canonical_generation`,
         [partition, CANONICAL_GENERATION_COMMITTED, SEMANTIC_ERASURE_CHECKPOINT, author.accountId, routeOf(author.accountId)],
@@ -1058,14 +1059,14 @@ test('a lost empty-prefix checkpoint reuses every home seal and its native EOF',
   }
   expect(await readSemanticErasure(f.db.pool, id)).toMatchObject({ partition: 0, state: 'local' });
   const first = await retained();
-  expect(first.map((row) => row.partition_no)).toEqual(Array.from({ length: 10 }, (_, i) => i));
-  expect(new Set(first.map((row) => row.transaction_id)).size).toBe(10);
+  expect(first.map((row) => row.partition_no)).toEqual(Array.from({ length: 7 }, (_, i) => i));
+  expect(new Set(first.map((row) => row.transaction_id)).size).toBe(7);
   expect(await stepSemanticErasure(f.db.pool, id, 'workflow')).toEqual({
     changed: true,
     localComplete: false,
-    rawKeys: 100,
+    rawKeys: 97,
     bytes: 0,
   });
-  expect(await readSemanticErasure(f.db.pool, id)).toMatchObject({ partition: 10, state: 'local' });
+  expect(await readSemanticErasure(f.db.pool, id)).toMatchObject({ partition: 7, state: 'local' });
   expect(await retained()).toEqual(first);
 }, 60_000);

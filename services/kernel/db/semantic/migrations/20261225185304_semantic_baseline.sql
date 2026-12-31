@@ -1720,6 +1720,38 @@ BEGIN
  WHEN 'identity_epoch_job' THEN SELECT true,NULL::uuid,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.identity_epoch_job r WHERE r.erasure_key=NEW.record_key AND partition_no=NEW.partition_no;
  WHEN 'identity_epoch_home_gate' THEN SELECT true,r.original,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.identity_epoch_home_gate r WHERE r.erasure_key=NEW.record_key AND r.route/16=NEW.partition_no;
  WHEN 'identity_epoch_mapping' THEN SELECT true,r.original,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.identity_epoch_mapping r WHERE r.erasure_key=NEW.record_key AND r.route/16=NEW.partition_no;
+ -- These stores retain their own command proof. They are technical identity
+ -- state, not additional Subject observations on a different route.
+ WHEN 'identity_epoch_mapping_fence' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_fence
+  WHERE route/16=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_generation' THEN
+  -- A final allocation release can update and delete the last slot in one
+  -- command. Only that command's own removal receipt covers the deleted row.
+  SELECT EXISTS(SELECT FROM semantic.identity_epoch_mapping_generation
+   WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key)
+   OR EXISTS(SELECT FROM semantic.erasure_source_disposition d
+    JOIN semantic.erasure_source_commit c USING(partition_no,transaction_id)
+    WHERE (d.partition_no,d.store,d.record_key,d.disposition)=(NEW.partition_no,NEW.store,NEW.record_key,'removed')
+     AND d.xmin=pg_current_xact_id()::xid AND c.xmin=d.xmin)
+  INTO v_present;
+ WHEN 'identity_epoch_mapping_head' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_head
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_plan' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_plan
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_effect' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_effect
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_payload' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_payload
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_point_custody' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_point_custody
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_undo' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_undo
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_mapping_withdrawal' THEN SELECT true INTO v_present FROM semantic.identity_epoch_mapping_withdrawal
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_source_consumer_custody' THEN SELECT true INTO v_present FROM semantic.identity_epoch_source_consumer_custody
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
+ WHEN 'identity_epoch_source_consumer_terminal' THEN SELECT true INTO v_present FROM semantic.identity_epoch_source_consumer_terminal
+  WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'identity_epoch_ack' THEN SELECT true,NULL::uuid,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.identity_epoch_ack r WHERE r.erasure_key=NEW.record_key AND partition_no=NEW.partition_no;
  WHEN 'identity_epoch_admission_attempt' THEN SELECT true,NULL::uuid,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.identity_epoch_admission_attempt r WHERE r.erasure_key=NEW.record_key AND partition_no=NEW.partition_no;
  WHEN 'identity_epoch_admission_plan' THEN SELECT true,NULL::uuid,NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::text,NULL::uuid,NULL::text,NULL::text,NULL::text INTO v_present,v_original,v_old_terminal,v_slot,v_candidate,v_property_id,v_release_id,v_context,v_source_name,v_external_id,v_field_group FROM semantic.identity_epoch_admission_plan r WHERE r.erasure_key=NEW.record_key AND partition_no=NEW.partition_no;
@@ -1785,7 +1817,7 @@ DECLARE
  source_store text := coalesce(TG_ARGV[0],TG_TABLE_NAME);
 BEGIN
  IF source_store='release_composite' THEN native_home:=OLD.extension_route/16;
- ELSIF source_store LIKE 'identity_epoch_%' AND source_store NOT IN ('identity_epoch_mapping','identity_epoch_home_gate') THEN native_home:=OLD.partition_no;
+ ELSIF source_store LIKE 'identity_epoch_%' AND source_store NOT IN ('identity_epoch_mapping','identity_epoch_home_gate','identity_epoch_mapping_fence') THEN native_home:=OLD.partition_no;
  ELSE native_home:=OLD.route/16;
  END IF;
  SELECT b.transaction_id INTO native_tx FROM core.partition p JOIN editorial.write_basis b
@@ -13326,7 +13358,7 @@ CREATE UNIQUE INDEX identity_epoch_mapping_erasure_key ON semantic.identity_epoc
 
 CREATE INDEX identity_epoch_mapping_fact_revision ON semantic.revision (route, subject_id, revision DESC) WHERE (kind <> 'merge'::text);
 
-CREATE UNIQUE INDEX identity_epoch_mapping_fence_erasure_key ON semantic.identity_epoch_mapping_fence (route, erasure_key);
+CREATE UNIQUE INDEX identity_epoch_mapping_fence_erasure_key ON semantic.identity_epoch_mapping_fence ((route / 16), erasure_key);
 
 CREATE INDEX identity_epoch_mapping_fence_native_frame ON semantic.identity_epoch_mapping_fence (((route / 16)), transaction_id);
 

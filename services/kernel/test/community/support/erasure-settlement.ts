@@ -110,7 +110,7 @@ export async function erasureRelayCut(pool: Pool, requests: ReadonlyMap<string, 
       `WITH gaps AS MATERIALIZED (${lag}),
       entry AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS i(partition_no integer,epoch integer,position bigint)),
       owners AS MATERIALIZED (
-        SELECT p.job_id::text AS subject FROM jsonb_to_recordset($2::jsonb) r(route integer,id uuid,at timestamptz)
+        SELECT p.job_id::text AS job_id FROM jsonb_to_recordset($2::jsonb) r(route integer,id uuid,at timestamptz)
         JOIN access.erasure e ON (e.route,e.account_id)=(r.route,r.id)
         JOIN semantic.erasure_progress p ON (p.route,p.account_id,p.at)=(e.route,e.account_id,e.at)
         JOIN semantic.erasure_fence f ON (f.route,f.account_id,f.at)=(e.route,e.account_id,e.at)
@@ -126,10 +126,12 @@ export async function erasureRelayCut(pool: Pool, requests: ReadonlyMap<string, 
         SELECT count(*) FROM gaps g
         JOIN core.outbox o ON o.partition_no=g.partition_no AND o.epoch=g.epoch AND o.position>g.paid
           AND o.position<=LEAST(g.position,g.paid+$5::bigint) AND o.event_seq=0 AND o.event_count=1
-        JOIN editorial.write_basis b ON (b.partition_no,b.epoch,b.position)=(o.partition_no,o.epoch,o.position)
-        JOIN owners x ON x.subject=o.subject
-        WHERE o.type=$4 AND o.data='{}'::jsonb
-          AND b.client_id IN ('internal-semantic-erasure','internal-semantic-erasure-source')
+        LEFT JOIN editorial.write_basis b ON (b.partition_no,b.epoch,b.position)=(o.partition_no,o.epoch,o.position)
+        JOIN owners x ON x.job_id=o.data->>'jobId'
+        WHERE o.type=$4 AND o.subject IS NULL AND o.data=jsonb_build_object('jobId',x.job_id)
+          AND o.history_roles=0 AND (b.transaction_id IS NULL OR (
+            b.principal_kind='account' AND b.principal_id='00000000-0000-8000-8000-000000000001'
+            AND b.client_id='internal-semantic-erasure' AND b.requested_by IS NULL))
       ) AS ready FROM required`,
       [JSON.stringify(initial.rows), JSON.stringify(accounts), owners, SEMANTIC_ERASURE_CHECKPOINT, relayLimit],
     );

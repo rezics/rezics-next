@@ -1,3 +1,4 @@
+import mappingDisposition from './account-erasure-mapping.sql';
 import { declareCopyHistory, semanticRolePrefix } from './account-erasure-roles.ts';
 import { prepareSubjectBirth } from '../command/subject-installation.ts';
 import type { Pool } from 'pg';
@@ -17,6 +18,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition, type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import {
   erasureRecordPredicate,
+  identityMappingProofKeys,
   isKnownErasureStore,
   SEMANTIC_RECEIVING_ERASURE_STORES,
 } from './account-erasure-stores.ts';
@@ -327,6 +329,32 @@ async function sourceVersion(
   );
 }
 
+/** A released payload or generation has only a same-command removal
+ * receipt. A live one can still serve a retry. Permanent mapping frames
+ * are retained only against the published native control and effect. */
+export async function mappingRetentionReady(
+  tx: CommandTransaction,
+  store: string,
+  key: string,
+  owner: string | null,
+) {
+  if (!owner || !isKnownErasureStore(store) || !identityMappingProofKeys(store)) return false;
+  if (store === 'identity_epoch_mapping_generation' || store === 'identity_epoch_mapping_payload') return false;
+  const { partition } = currentCommand(tx);
+  const current = await tx.query(
+    `SELECT 1 FROM semantic.${store} WHERE ${erasureRecordPredicate(store)} LIMIT 1 FOR SHARE`,
+    [partition, key],
+  );
+  if (!current.rowCount) return false;
+  const row = await mappingDisposition.run(tx, {
+    partition_no: partition,
+    record_key: key,
+    store,
+    origin: owner,
+  });
+  return row?.closed === true;
+}
+
 /** Recheck real payload and minimizer custody in the actual same-home command. Missing
  * payload is accepted only with its real native removal receipt, never by absence alone.
  */
@@ -352,6 +380,24 @@ export async function readSemanticSourceDisposition(
     )
   ).rows[0];
   if (!row || row.native_xmin !== version || (row.disposition === 'removed') !== (version === null)) return null;
+  if (identityMappingProofKeys(store)) {
+    if (store === 'identity_epoch_mapping_generation' || store === 'identity_epoch_mapping_payload') {
+      if (row.disposition !== 'removed') return null;
+      const removal = await tx.query(
+        `SELECT 1 FROM semantic.erasure_source_disposition d
+         JOIN semantic.identity_epoch_native_commit n USING(partition_no,transaction_id)
+         JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position>=n.position
+         WHERE d.partition_no=$1 AND d.store=$2 AND d.record_key=$3 AND d.disposition='removed'
+           AND d.native_xmin IS NULL AND n.xmin=d.xmin AND p.write_state='active' AND p.moved_to IS NULL
+           AND (n.purpose='mapping' OR ($2='identity_epoch_mapping_generation'
+                                       AND n.purpose IN ('identity-generation-reclaim','bootstrap')))
+         FOR SHARE OF d,n,p`,
+        [partition, store, key],
+      );
+      return removal.rowCount === 1 ? 'removed' : null;
+    }
+    if (row.disposition !== 'retained-nonpersonal' || !(await mappingRetentionReady(tx, store, key, owner))) return null;
+  }
   if ((SEMANTIC_RECEIVING_ERASURE_STORES as readonly string[]).includes(store)) {
     // Receiving skeletons are not terminal merely because the local minimizer retained them.
     // Resolve the real accepted effect and released native gate/custody, never their JSON hints.

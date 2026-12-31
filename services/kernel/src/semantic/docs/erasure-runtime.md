@@ -30,9 +30,12 @@ The sole default WorkModule registers `registerSemanticErasureWork(context)`. Th
 exact work ID in native progress before enqueueing with `return-existing`; enqueue failure remains retryable by
 the original effect. This is a pending shared-work locator, never custody. A random job ID selects a single native account and
 its unchanged T. DBOS and wake events carry only technical coordinates. A step processes one original or locator page in one home. A protocol 1 workflow that
-finds no pending work can close a contiguous prefix of up to ten empty homes in that step. Each seal, local
+finds no pending work can close a contiguous prefix of up to seven empty homes in that step. Each seal, local
 completion and any empty Source hold still commit under the actual home gate. Release its checkout before
-entering the next home. Stop before the first original, pending locator or unsettled late receipt. Under the
+entering the next home. Stop before the first original, pending locator or unsettled late receipt.
+The three indexed roles in the native Access intent also hold the home open while an identity
+consumer can still write. A minimized subject does not discharge a different requester or decider.
+A blocked local pass yields its seat and keeps a delayed retry. Under the
 locked account cursor verify T, protocol, version, starting partition, phase and the absence of late receipts
 across the prefix again. Only this command advances the account and retains the union of applicable homes.
 If it loses the race, replay starts from durable progress and verifies each retained seal. No seal can certify
@@ -61,9 +64,18 @@ absence; the child deletion and its required custody coordinate commit atomicall
 with a surviving current owner remain eligible. Warm composed caches recheck current custody at T. Platform immutable exceptions require both the exact pending native locator and the
 committed local obligation, and admit only the field-minimal mutation. They do not disable triggers or TRUNCATE.
 Latest private facts keep an empty retract marker, preventing resurrection of an earlier value. Communal subjects,
-public definition releases and published identity mappings survive. Identity jobs retain the communal transform
-and native scope/proof coordinates while dropping raw receipt keys, digest-bearing command receipts and private
-verification receipt text. An erased receipt is an observation, never an admission input or authority.
+public definition releases and published identity mappings survive. A released subject merge retains its communal
+transform and native scope while dropping its command receipt and key. An erased receipt cannot admit work.
+Identity verification receipts and their personal consumer records remain pending until the owning
+[consumer protocol](../identity-source-consumer-custody-contract.md) can discharge or transfer the exact undo scope.
+
+Each mapping unit captures the actual role and physical ordinal on its native home. Removed payloads and
+generation slots require a same-transaction deletion receipt and a live native commit. Retained technical
+records require the published mapping step, Follow frontier, native unit receipt and both participant
+acknowledgements. A foreign unit without an imported release, a live generation or an undo image containing
+personal values remains pending. Immutable withdrawal images carry only the role count. Undo reads the exact
+bounded set from the original command and blocks on missing or excessive roles. An installed link or page
+change has its own History declaration. A unit with no such event emits one technical progress marker.
 
 ### Cost: owned native continuation
 
@@ -79,8 +91,8 @@ verification receipt text. An erased receipt is an observation, never an admissi
   All raw keys and their returned bytes count, including rejected and absent keys. The shared growth
   harness records SQL, pool, row, block, request and response costs.
   Total steps grow with owned roles plus fixed routing discovery.
-  A protocol 1 empty workflow step reserves twenty raw keys for entry and account checks, then eight for each
-  attempted home including a rejected probe. A fresh seal pays for two pending probes, seal, Source lookup,
+  A protocol 1 empty workflow step reserves twenty raw keys for entry and account checks, then eleven for each
+  attempted home including a rejected probe. A fresh seal pays for two pending probes, three identity probes, seal, Source lookup,
   optional hold, native commitment, local completion and event. Replay can check the old seal in place of the
   Source lookup and hold. Count each native command and the DBOS receipt. Inbox and late-item seeks stay bounded even before
   fresh planner statistics.
@@ -166,7 +178,7 @@ before the first fresh handoff. Dispatch, delay and workflow success never prove
 Charge up to eight additional custody calls per turn. Each either authorizes a local page or ends that
 turn. With one patch and one post, that is at most 18 operation outputs plus status, input and output
 inside Work's 64-operation and 139-execution-row budgets. The page limits above still apply separately.
-A fault-free protocol 1 walk of 4,096 empty homes at ten per page spends 410 local steps and 51 ready
+A fault-free protocol 1 walk of 4,096 empty homes at seven per page spends 586 local steps and 73 ready
 handoffs before any further Source work. Every handoff costs one account command, one scheduled event,
 its short effect and owner lookup, one successor admission and its receipts. Add producer waits, retries,
 nonempty pages and reopened homes separately. No queue seat, polling interval or creation command changes.

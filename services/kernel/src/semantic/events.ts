@@ -268,7 +268,7 @@ export const SEMANTIC_EVENTS = {
     { position: Type.String({ pattern: '^[0-9]+$' }) },
     { additionalProperties: false },
   ),
-  [SEMANTIC_ERASURE_CHECKPOINT]: Type.Object({}, { additionalProperties: false }),
+  [SEMANTIC_ERASURE_CHECKPOINT]: Type.Object({ jobId: Type.Optional(UUID) }, { additionalProperties: false }),
   [SEMANTIC_ERASURE_PROGRESS]: Type.Object({ accountId: UUID }, { additionalProperties: false }),
   [IDENTITY_EPOCH_HOME_AVAILABLE]: Type.Object(
     { partition: Type.Integer({ minimum: 0, maximum: 4095 }), after: UUID },

@@ -1,3 +1,4 @@
+import { identityMappingProofKeys } from './account-erasure-stores.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import type { ContentImportedFieldGroup } from './contract/domain-ports.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
@@ -150,6 +151,12 @@ class BudgetEnded extends Error {
 const WIRE_BYTES = 65536;
 /** fence.sql always writes editorial.write_basis when this producer supplies platform basis. */
 const BASIS_CHILD = 1;
+// The local Source fence includes a JSONB service basis. Price its encoded
+// representation and the longest historyRoles binding in addition to the
+// receipt-free dispatch control, whose own basis is null.
+const BASIS_BYTES = Buffer.byteLength(
+  JSON.stringify(JSON.stringify({ principal: platform.principal, ...platform.basis })),
+) + 3;
 const SELECT_BODY = 2;
 const SEEK_BODY = 2;
 const HOLD_EOF_BODY = 3;
@@ -166,6 +173,7 @@ const STATEMENT_BYTES = 256;
 const effectFence = () => ({
   keys: FENCE.eventFence.work.nativeRows + BASIS_CHILD,
   bytes:
+    BASIS_BYTES +
     FENCE.eventFence.work.bytes +
     FENCE.eventShape.work.bytes +
     FENCE.eventSerialization.work.bytes +
@@ -797,7 +805,8 @@ function sourceFactory(
             const observe = !!detail.original && originalHome === next.source_partition;
             // Only derived (v8) originals can probe the native account-erasure index.
             const erasurePoint = detail.original?.[14] === '8' ? 1 : 0;
-            const holdBody = observe ? HOLD_OBSERVE_BODY + erasurePoint : HOLD_ROLE_BODY;
+            const holdBody =
+              (observe ? HOLD_OBSERVE_BODY + erasurePoint : HOLD_ROLE_BODY) + identityMappingProofKeys(next.store);
             const crossBody = HOLD_CROSS_BODY + erasurePoint;
             const fence = effectFence();
             budget.afford(

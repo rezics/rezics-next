@@ -667,7 +667,7 @@ test('default Semantic composition registers its real locator and bounded local 
   expect(canonical?.types).not.toContain('com.rezics.semantic.erasure.locator-admitted.v1');
   expect(locator?.types).not.toContain('com.rezics.semantic.erasure.locator-admitted.v1');
   expect(locator?.types).toContain('com.rezics.zone.configured.v1');
-  expect(locator?.types).toContain('com.rezics.semantic.erasure.locator-scheduled.v1');
+  expect(locator?.coordinateInput?.types).toContain('com.rezics.semantic.erasure.locator-scheduled.v1');
   expect(locator?.types).toContain('com.rezics.semantic.canonical-generation.delivered.v1');
   expect(locator?.types).toContain('com.rezics.semantic.canonical-generation.rebuild-continued.v1');
   expect(locator?.types).not.toContain('com.rezics.semantic.canonical-generation.committed.v1');
