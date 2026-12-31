@@ -191,15 +191,68 @@ test('the real retention timer and opaque erasure turn bind, but a later checkpo
   });
 }, timeout);
 
+// The fixture supplies an installed declaration only. The History writer must
+// independently observe and validate each original slot when it commits.
+async function declareEvent(db: Pool, type: string, variant: 'associated' | 'technical') {
+  await db.query(
+    `INSERT INTO core.history_registry(singleton,digest,gaps) VALUES(true,repeat('a',64),'[]')
+     ON CONFLICT(singleton) DO UPDATE SET digest=EXCLUDED.digest,gaps=EXCLUDED.gaps`,
+  );
+  await db.query(
+    `INSERT INTO core.history_writer_policy(singleton,registry_digest)
+     SELECT true,digest FROM core.history_registry WHERE singleton ON CONFLICT DO NOTHING`,
+  );
+  await db.query(
+    `INSERT INTO core.history_writer_type(producer,kind_id,variant,approved) VALUES($1,0,$2,true)
+     ON CONFLICT(producer,kind_id,variant) DO UPDATE SET approved=true`,
+    [type, variant],
+  );
+}
+
+const consumer = 'fixture_consumer';
+const workflow = (position: number) => `fx:1:4:${position}:0:${consumer}`;
+
+async function technicalEvent(
+  db: Pool,
+  position: number,
+  type: string,
+  subject: string | null,
+  data: object,
+  completed = false,
+) {
+  await transaction(db, async (tx) => {
+    await tx.query('UPDATE core.partition SET position=$1 WHERE partition_no=4', [position]);
+    await tx.query(
+      `INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,subject,data,history_roles)
+       VALUES(4,$1,0,1,1,gen_random_uuid(),$2,$3,$4,0)`,
+      [position, type, subject, data],
+    );
+    await tx.query(
+      `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id,state,coordinate_only)
+       VALUES(4,$1,0,$2,$3,$4,$5)`,
+      [position, consumer, workflow(position), completed ? 'completed' : 'open', completed],
+    );
+  });
+}
+
+async function dispatch(work: WorkClient, position: number, type: string) {
+  await work.enqueue(
+    { workflowID: workflow(position), workflowName: 'effect', queueName: 'effects', queuePartitionKey: `${consumer}:4` },
+    consumer,
+    { source: 'urn:rezics:log:4.1', sequence: position.toString().padStart(19, '0'), type },
+  );
+}
+
 test('only the matching coordinate-only completion covers the original event role', async () => {
   await isolated(async (db, work) => {
     const accountId = newId(route);
-    const consumer = 'fixture_consumer';
-    const workflowID = `fx:1:4:3:0:${consumer}`;
+    const workflowID = workflow(3);
+    await declareEvent(db, 'fixture.changed', 'associated');
     const key = Buffer.from(encodeLocator({
       artifactType: 'outbox-event/v1', partitionNo: 4, position: 3n, eventSeq: 0,
     }));
     await transaction(db, async (tx) => {
+      await tx.query('UPDATE core.partition SET position=3 WHERE partition_no=4');
       await tx.query(
         `INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,subject,data,history_roles)
          VALUES(4,3,0,1,1,gen_random_uuid(),'fixture.changed',$1,'{}',1)`,
@@ -215,11 +268,7 @@ test('only the matching coordinate-only completion covers the original event rol
         [consumer, workflowID],
       );
     });
-    await work.enqueue(
-      { workflowID, workflowName: 'effect', queueName: 'effects', queuePartitionKey: `${consumer}:4` },
-      consumer,
-      { source: 'urn:rezics:log:4.1', sequence: '0000000000000000003', type: 'fixture.changed' },
-    );
+    await dispatch(work, 3, 'fixture.changed');
     const barrier = await erasure(db, accountId);
     await work.deleteWorkflows([workflowID], false);
     expect(await cut(db, barrier)).toEqual({ state: 'pending', gap: 'sdk-coordinate-receipt-pending' });
@@ -289,5 +338,86 @@ test('a missing source role revokes nonzero homes even after a distinct root-lev
       ],
     );
     expect(await cut(db, barrier, 4)).toEqual({ state: 'pending', gap: 'sdk-source-unverified' });
+  });
+}, timeout);
+
+test('public resource coordinates require current writer approval even after SDK retention', async () => {
+  await isolated(async (db, work) => {
+    const id = newId(route);
+    const slots = [
+      ['com.rezics.library.subject.listed.v1', id, { subjectId: id }],
+      ['com.rezics.rating.public_figure.changed.v1', id, { subjectId: id }],
+      ['com.rezics.rating.realm_rank.changed.v1', id, { subjectId: id }],
+      ['com.rezics.content.post.erased.v1', id, { postId: id, accountErasure: true }],
+      ['com.rezics.content.moderation.erasure.v1', null, { postIds: [], mediaIds: [] }],
+      ['com.rezics.content.media.collection-pending.v1', id, { mediaId: id, containerId: newId(route) }],
+      ['com.rezics.content.media.collected.v1', id, { mediaId: id, containerId: newId(route) }],
+      ['com.rezics.content.media.purged.v1', id, { mediaId: id, containerId: newId(route) }],
+      ['com.rezics.content.report-target.projected.v1', id, { targetId: id, targetKind: 'post' }],
+    ] as const;
+    for (const [index, [type, subject, data]] of slots.entries()) {
+      const position = index + 1;
+      await declareEvent(db, type, 'technical');
+      await technicalEvent(db, position, type, subject, data);
+      await dispatch(work, position, type);
+      await db.query(
+        "UPDATE core.history_event_consumer SET state='completed',coordinate_only=true WHERE workflow_id=$1",
+        [workflow(position)],
+      );
+    }
+    const barrier = await erasure(db);
+    expect((await cut(db, barrier)).state).toBe('covered');
+    expect((await db.query("SELECT FROM core.work_history_sdk WHERE kind='coordinate'")).rowCount).toBe(slots.length);
+    await work.deleteWorkflows(slots.map((_, index) => workflow(index + 1)), false);
+    await db.query(
+      "UPDATE core.history_writer_type SET approved=false WHERE producer=$1 AND kind_id=0 AND variant='technical'",
+      [slots[0][0]],
+    );
+    expect(await cut(db, barrier)).toEqual({ state: 'pending', gap: 'sdk-event-writer-unavailable' });
+  });
+}, timeout);
+
+test('an observed but unapproved producer cannot use an already completed receipt', async () => {
+  await isolated(async (db, work) => {
+    const type = 'com.rezics.fixture.undeclared.v1';
+    await declareEvent(db, type, 'associated');
+    await technicalEvent(db, 1, type, null, {}, true);
+    await dispatch(work, 1, type);
+    await work.deleteWorkflows([workflow(1)], false);
+    await declareEvent(db, type, 'technical');
+    expect(await cut(db, await erasure(db))).toEqual({ state: 'pending', gap: 'sdk-event-origin-unverified' });
+  });
+}, timeout);
+
+test('an approved earlier slot cannot certify an unbound subject on the same home', async () => {
+  await isolated(async (db, work) => {
+    const type = 'com.rezics.content.post.erased.v1';
+    const postId = newId(route);
+    await declareEvent(db, type, 'technical');
+    await technicalEvent(db, 1, type, postId, { postId, accountErasure: true }, true);
+    await dispatch(work, 1, type);
+    const barrier = await erasure(db);
+    expect((await cut(db, barrier)).state).toBe('covered');
+    await technicalEvent(db, 2, type, newId(route), { postId, accountErasure: true }, true);
+    await dispatch(work, 2, type);
+    expect(await cut(db, barrier)).toEqual({ state: 'pending', gap: 'sdk-event-origin-unverified' });
+  });
+}, timeout);
+
+test('the outbox minimizer can retire an original but a rewritten source invalidates its proof', async () => {
+  await isolated(async (db, work) => {
+    const type = 'com.rezics.library.subject.listed.v1';
+    const subjectId = newId(route);
+    await declareEvent(db, type, 'technical');
+    await technicalEvent(db, 1, type, subjectId, { subjectId }, true);
+    await dispatch(work, 1, type);
+    await db.query(
+      "UPDATE core.outbox SET data='{}',subject=NULL,payload_state='minimized' WHERE partition_no=4 AND position=1",
+    );
+    const barrier = await erasure(db);
+    expect((await cut(db, barrier)).state).toBe('covered');
+    await technicalEvent(db, 2, type, subjectId, { subjectId });
+    await db.query('UPDATE core.outbox SET subject=$1 WHERE partition_no=4 AND position=2', [newId(route)]);
+    expect(await cut(db, barrier)).toEqual({ state: 'pending', gap: 'sdk-event-source-replaced' });
   });
 }, timeout);

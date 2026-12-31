@@ -55,10 +55,17 @@ clears an earlier charge.
   entry on its original home. The native transaction clears only those entries it can match. The
   [History minimizer](../../history/adapters/durable.ts) still owns readiness, retirement and absence.
 - **Coordinate effects** require the precise outbox epoch, partition, position, event sequence and type,
-  plus the original consumer, queue and serialized coordinates. An open slot charges each authoritative
-  outbox role until that consumer confirms coordinate-only completion. A declared zero-role event with
-  no subject has no account to charge. A full event, unknown role count or replacement slot cannot use
-  this path. Deferred native delivery creating no SDK rows remains with its native owner.
+  plus the original consumer, queue and serialized coordinates. Before admitting either an open or a
+  completed receipt, Work locks the committed slot on its active home and verifies an unbroken
+  [History writer origin](../../../db/migrations/20261230231522_shared_history_writer.sql), the installed
+  roster and the exact observed and approved producer variant. The writer owns the resource check.
+  For example, a public subject update can carry its subject ID, and an account-erasure marker can
+  carry the erased post ID. A zero-role event must have no inverse accounts. An anonymous report
+  also requires its paired command writer. An open associated event charges each original role until
+  the same consumer confirms coordinate-only completion. Normal payload minimization leaves the
+  observation intact. Changed source identity, missing roles, a full SDK payload or an unapproved
+  variant cannot acquire coverage. Withdrawal of approval reopens coverage even after SDK deletion.
+  Deferred native delivery creating no SDK rows remains with its native owner.
 - **Opaque erasure jobs** require their original native progress record. Access uses the random progress ID
   and exact dispatch turn. Content, Community and Semantic use the random job, original barrier and expected
   operation. A continuation child must share its predecessor's verified job. Raw account arguments are never
@@ -81,8 +88,9 @@ permanent controls. The cut contains only the installation ID, generation, parti
 homes cannot stand in for the SDK's receiving home zero. A first unknown copy or an invalid source
 revokes the domain in that transaction. Receipt changes wake only the relevant original account roles.
 
-The seal uses one statement with point lookups and indexed existence probes. It does not enumerate
-retained SDK rows. Admission uses at most one current input of 65,536 bytes, a 1,024-byte workflow ID
+The seal uses one statement with point lookups and indexed existence probes. Once this store has
+admitted a coordinate delivery, the seal also checks the current roster and the partial index of
+observed writers without approval. Neither check enumerates retained SDK rows. Admission uses at most one current input of 65,536 bytes, a 1,024-byte workflow ID
 bound for the indexed identity, 512 bytes for the queue or step name, 1,024 bytes for linkage and
 one source lookup by actual ID. One original or effect examines at most 65 role rows to validate a
 64-account ceiling. Handoff examines two homes and clears at most 64 entries on each. Later writes do

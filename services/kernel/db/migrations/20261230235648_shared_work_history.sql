@@ -28,6 +28,8 @@ CREATE TABLE core.work_history_sdk (
 
 CREATE UNIQUE INDEX work_history_sdk_work ON core.work_history_sdk(work_id) WHERE work_id IS NOT NULL;
 
+CREATE INDEX work_history_sdk_coordinate ON core.work_history_sdk(actual) WHERE kind='coordinate';
+
 CREATE TABLE core.work_history_original (
   partition_no integer NOT NULL,
   work_id uuid NOT NULL,
@@ -421,37 +423,82 @@ BEGIN
   RETURN false;
 END $$;
 
--- Observe only coordinate delivery of the exact original slot. The unresolved
--- receipt is charged to its native role union until the handler confirms it.
+-- History's deferred writer owns attribution, including resource subjects,
+-- same-transaction inverse roles and the anonymous report pair. Keep the
+-- attested source immutable between that transaction and effect dispatch.
+CREATE FUNCTION core.work_history_event_change() RETURNS trigger
+  LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+  IF (OLD.partition_no,OLD.epoch,OLD.position,OLD.event_seq,OLD.event_count,OLD.id,OLD.type,OLD.history_roles)
+      IS DISTINCT FROM
+     (NEW.partition_no,NEW.epoch,NEW.position,NEW.event_seq,NEW.event_count,NEW.id,NEW.type,NEW.history_roles)
+     OR (NEW.payload_state<>'minimized' AND
+         (OLD.subject,OLD.data,OLD.payload_state) IS DISTINCT FROM (NEW.subject,NEW.data,NEW.payload_state)) THEN
+    PERFORM core.work_history_block('sdk-event-source-replaced');
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION core.work_history_event_guards() RETURNS boolean
+  LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT (SELECT count(*) FROM pg_trigger WHERE tgenabled='A' AND (tgrelid,tgname,tgfoid) IN (
+    ('core.outbox'::regclass,'history_outbox_writer','core.history_require_writer()'::regprocedure),
+    ('core.receipt'::regclass,'history_receipt_writer','core.history_require_writer()'::regprocedure),
+    ('core.outbox'::regclass,'work_history_event_change','core.work_history_event_change()'::regprocedure)
+  ))=3
+$$;
+
+-- Validate the original writer before either an open dispatch or an already
+-- completed receipt can enter SDK custody. A declaration alone cannot prove
+-- a slot. Its home must have an unbroken writer origin and the event must
+-- already have committed under that origin.
 CREATE FUNCTION core.work_history_event(actual text, queue text, shard text, args jsonb)
 RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE event record; source bytea; ref record; n int:=0;
 BEGIN
   IF pg_trigger_depth()=0 THEN RAISE EXCEPTION 'Native work history observer required'; END IF;
-  SELECT c.*,o.epoch,o.type,o.history_roles,o.subject IS NULL AS no_subject INTO event
+  IF NOT core.work_history_event_guards() THEN RETURN false; END IF;
+  SELECT c.*,o.epoch,o.type,o.history_roles,t.variant INTO event
     FROM core.history_event_consumer c JOIN core.outbox o USING(partition_no,position,event_seq)
+    JOIN core.history_writer_home h ON h.partition_no=o.partition_no AND h.epoch=o.epoch AND h.gap IS NULL
+    JOIN core.partition p ON (p.partition_no,p.node,p.epoch)=(h.partition_no,h.node,h.epoch)
+      AND p.write_state='active' AND p.moved_to IS NULL AND p.position>=o.position
+    JOIN core.history_writer_policy policy ON policy.singleton
+    JOIN core.history_registry registry ON registry.singleton AND registry.digest=policy.registry_digest
+    JOIN core.history_writer_type t ON t.producer=o.type AND t.kind_id=0 AND t.observed AND t.approved
+      AND t.variant=CASE
+        WHEN o.history_roles BETWEEN 1 AND 64 THEN 'associated'
+        WHEN o.history_roles=0 AND o.type='com.rezics.content.report.created.v1' THEN 'anonymous-report'
+        WHEN o.history_roles=0 THEN 'technical'
+      END
    WHERE c.workflow_id=actual AND actual='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':'||c.consumer
+     AND o.xmin<>pg_current_xact_id()::xid AND o.payload_state='present'
      AND ((queue IN ('effects','locator-effects','media','moderation-assessment') AND shard=c.consumer||':'||c.partition_no)
          OR (queue='governance' AND shard IS NULL))
      AND args=jsonb_build_array(c.consumer,jsonb_build_object('source','urn:rezics:log:'||o.partition_no||'.'||o.epoch,
        'sequence',lpad(o.position::text,19,'0'),'type',o.type))
-     FOR SHARE OF c,o;
-  IF NOT FOUND THEN RETURN false; END IF;
-  IF event.state='completed' AND event.coordinate_only THEN RETURN true; END IF;
-  IF event.state<>'open' OR event.history_roles IS NULL THEN RETURN false; END IF;
-  IF event.history_roles=0 AND event.no_subject THEN
-    INSERT INTO core.work_history_coordinate VALUES(actual,''::bytea);
-    RETURN true;
-  END IF;
+     AND (t.variant<>'anonymous-report' OR o.subject IS NOT NULL)
+     FOR SHARE OF c,o,h,p,policy,registry,t;
+  IF NOT FOUND OR NOT (event.state='open' OR (event.state='completed' AND event.coordinate_only)) THEN RETURN false; END IF;
+  IF event.variant='anonymous-report' AND NOT EXISTS (
+      SELECT FROM core.history_writer_type WHERE producer='content.report.create' AND kind_id=2108
+        AND variant='anonymous-report' AND approved AND observed FOR SHARE
+    ) THEN RETURN false; END IF;
   source:=decode('0102','hex')||int2send(event.partition_no::smallint)||int8send(event.position)||int2send(event.event_seq::smallint);
   FOR ref IN SELECT account_route,account_id FROM core.history_locator WHERE partition_no=event.partition_no
       AND artifact_type='outbox-event/v1' AND locator=source ORDER BY account_route,account_id LIMIT 65 FOR SHARE LOOP
     n:=n+1;
-    IF n>64 THEN RETURN false; END IF;
-    INSERT INTO core.work_history_coordinate VALUES(actual,sha256(uuid_send(ref.account_id)));
-    PERFORM core.history_family_touch(ref.account_route,ref.account_id);
+    IF n>event.history_roles THEN RETURN false; END IF;
+    IF event.state='open' THEN
+      INSERT INTO core.work_history_coordinate VALUES(actual,sha256(uuid_send(ref.account_id)));
+      PERFORM core.history_family_touch(ref.account_route,ref.account_id);
+    END IF;
   END LOOP;
-  RETURN n BETWEEN 1 AND 64 AND n=event.history_roles;
+  IF n<>event.history_roles THEN RETURN false; END IF;
+  IF n=0 AND event.state='open' THEN
+    INSERT INTO core.work_history_coordinate VALUES(actual,''::bytea);
+  END IF;
+  RETURN true;
 END $$;
 
 CREATE FUNCTION core.work_history_confirm_event() RETURNS trigger
@@ -636,7 +683,7 @@ CREATE INDEX work_history_locator_prefix ON core.history_locator(partition_no) W
 
 -- Synchronize the native bind and the source trigger installation. Writers
 -- waiting for installation either see the active observer or record a miss.
-LOCK TABLE core.history_work, core.history_locator, core.history_event_consumer,
+LOCK TABLE core.outbox, core.history_work, core.history_locator, core.history_event_consumer,
   core.agent_identity_work, core.operational_work_original IN SHARE ROW EXCLUSIVE MODE;
 
 SELECT dbos.bind_workflow_history('core.work_history_capture(text,text,text,text,text,text,boolean)'::regprocedure);
@@ -659,6 +706,9 @@ CREATE CONSTRAINT TRIGGER work_history_enroll AFTER INSERT ON core.history_work
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.work_history_enroll();
 CREATE TRIGGER work_history_watch AFTER UPDATE OR DELETE ON core.history_work
   FOR EACH ROW EXECUTE FUNCTION core.work_history_watch();
+CREATE TRIGGER work_history_event_change AFTER UPDATE ON core.outbox
+  FOR EACH ROW EXECUTE FUNCTION core.work_history_event_change();
+ALTER TABLE core.outbox ENABLE ALWAYS TRIGGER work_history_event_change;
 CREATE TRIGGER work_history_confirm_event AFTER UPDATE OR DELETE ON core.history_event_consumer
   FOR EACH ROW EXECUTE FUNCTION core.work_history_confirm_event();
 CREATE CONSTRAINT TRIGGER work_history_locator_insert AFTER INSERT ON core.history_locator
@@ -692,7 +742,8 @@ END $$;
 
 CREATE FUNCTION core.work_history_guards() RETURNS boolean
   LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
-  SELECT EXISTS (SELECT FROM dbos.workflow_history_control h WHERE singleton AND version=1
+  SELECT core.work_history_event_guards()
+    AND EXISTS (SELECT FROM dbos.workflow_history_control h WHERE singleton AND version=1
       AND h.receiver='core.work_history_capture(text,text,text,text,text,text,boolean)'::regprocedure)
     AND (SELECT count(*) FROM pg_trigger WHERE tgrelid='dbos.workflow_history_control'::regclass AND tgenabled='A'
       AND tgname IN ('preserve_workflow_history','preserve_workflow_history_truncate')
