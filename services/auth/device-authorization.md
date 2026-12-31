@@ -58,7 +58,12 @@ The signed scopes identify reviewed capabilities. Kernel derives allowed native 
 matched operation alone. For example, `agent_memos:create` enables `knowledge_memo.create` without
 authorizing a different route that uses `account:update`. Viewer OpenAPI uses the same operation list.
 A missing operation, unsupported capability, ordinary bearer or delegated identity fails closed.
-The sidebar update additionally rejects other preference fields. Split Main retains its progress-only
+Keep [research table permissions](../../docs/capabilities/knowledge/research-table.md#keep-findings-from-a-personal-agent)
+separate from private notes. `agent_tables:revise` allows full versioned replacement even if a
+particular host accepts only additions. The personal progress reader can check
+`hosted_catalogue.get` and `hosted_catalogue.resolve_metadata` as a reader of published content.
+It gains no manuscript access. The sidebar update additionally rejects other preference fields.
+Split Main retains its progress-only
 route restrictions. Each connection appears under Security → Devices and sessions with its own
 reference, deadlines and permissions, independent of other hosts with the same name.
 

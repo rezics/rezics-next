@@ -5,62 +5,104 @@
     {
       "topic": "api",
       "name": "rezics-api",
-      "description": "Find enabled REZICS tools, selected exports in a trusted host and installed Kernel operations for the current viewer.",
+      "description": "Discover available tools and host exports, or inspect a Kernel operation for the current viewer and interpret its inputs, access and response.",
       "href": "/agents/skills/rezics-api/SKILL.md"
     },
     {
       "topic": "publishing",
       "name": "rezics-publishing",
-      "description": "Review a host-selected publishing grant and publish approved public discussions for its author.",
+      "description": "Inspect the current publishing grant and publish an approved public discussion or reply with a shared REZICS byline.",
       "href": "/agents/skills/rezics-publishing/SKILL.md"
     },
     {
       "topic": "reading",
       "name": "rezics-reading",
-      "description": "Help a reader choose a book with their own model, check individual editions, rank known facts and explain uncertainty.",
+      "description": "Help a reader choose the next book, preserving edition facts, reading preferences and uncertainty.",
       "href": "/agents/skills/rezics-reading/SKILL.md"
     },
     {
       "topic": "feeds",
       "name": "rezics-feeds",
-      "description": "Curate Home or Following, preview ranking rules and edit private feeds, tabs and sidebar groups.",
+      "description": "Curate Home or Following, preview ranking rules and edit the reader’s private feeds, tabs and sidebar.",
       "href": "/agents/skills/rezics-feeds/SKILL.md"
     },
     {
       "topic": "library",
       "name": "rezics-library",
-      "description": "Compare book editions, manage reading plans and Read next, resume reading or inspect a confirmed private export with a trusted host.",
+      "description": "Review Library entries, labels, private notes and priorities. Manage reading plans, goals, check-ins, bookmarks and feedback, resume reading or recover an approved export.",
       "href": "/agents/skills/rezics-library/SKILL.md"
     },
     {
       "topic": "subjects",
       "name": "rezics-subjects",
-      "description": "Discover tags, explain revisions, read About articles, review files and packages or propose sourced facts.",
+      "description": "Trace Wiki relationships, versions and evidence, watch for newly linked Editions and authored Books, read About articles and files, review contributions and follow decisions.",
       "href": "/agents/skills/rezics-subjects/SKILL.md"
     },
     {
       "topic": "conversations",
       "name": "rezics-conversations",
-      "description": "Import a single chat, identify the models behind replies and review a selected excerpt for publication.",
+      "description": "Import an AI or group chat into REZICS, identify the model behind each reply, prepare a private excerpt, publish a reviewed selection, or continue a specific branch.",
       "href": "/agents/skills/rezics-conversations/SKILL.md"
     },
     {
       "topic": "knowledge",
       "name": "rezics-knowledge",
-      "description": "Draft a Knowledge document in a notebook, cite an exact Conversation reply and review publication.",
+      "description": "Check citations and backlinks, compare revisions, keep evidence in a private table, review drafts, manage notebook outlines and recover notes.",
       "href": "/agents/skills/rezics-knowledge/SKILL.md"
     },
     {
       "topic": "benchmarks",
       "name": "rezics-benchmarks",
-      "description": "Find comparable evaluation evidence, publish tasks and submit attributable results.",
+      "description": "Compare or record benchmark reports, inspect task-based versions and submit attributed answers.",
       "href": "/agents/skills/rezics-benchmarks/SKILL.md"
     },
     {
       "topic": "openings",
       "name": "rezics-openings",
-      "description": "Find an opening, return to private requests and proposals, or review one availability reply.",
+      "description": "Find listings and saved requests, review an exact proposal, or submit one person-selected request or availability reply.",
       "href": "/agents/skills/rezics-openings/SKILL.md"
+    },
+    {
+      "topic": "handoff",
+      "name": "rezics-handoff",
+      "description": "Review a selection supplied from REZICS and return a proposal for the person to edit in the original Web visit.",
+      "href": "/agents/skills/rezics-handoff/SKILL.md"
+    },
+    {
+      "topic": "collections",
+      "name": "rezics-collections",
+      "description": "Edit ordered lists and saved rules, review bulk Library changes across pages, and recover or restore exact targets.",
+      "href": "/agents/skills/rezics-collections/SKILL.md"
+    },
+    {
+      "topic": "community",
+      "name": "rezics-community",
+      "description": "Read discussions and replies, prepare a post, manage follows and watches, check notifications or plan a reading club.",
+      "href": "/agents/skills/rezics-community/SKILL.md"
+    },
+    {
+      "topic": "studio",
+      "name": "rezics-studio",
+      "description": "Read and edit a private manuscript, arrange exact chapter versions and review a prepared Book release before activation.",
+      "href": "/agents/skills/rezics-studio/SKILL.md"
+    },
+    {
+      "topic": "changes",
+      "name": "rezics-changes",
+      "description": "Check one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.",
+      "href": "/agents/skills/rezics-changes/SKILL.md"
+    },
+    {
+      "topic": "rules",
+      "name": "rezics-rules",
+      "description": "Preview personal reading recipes, review list suggestions and check for new activity from your own host.",
+      "href": "/agents/skills/rezics-rules/SKILL.md"
+    },
+    {
+      "topic": "continuity",
+      "name": "rezics-continuity",
+      "description": "Resume a private shelf or Collection review, check saved decisions and outcomes, and pause for the owner to take over.",
+      "href": "/agents/skills/rezics-continuity/SKILL.md"
     }
   ]
 }

@@ -94,7 +94,10 @@ the operation or retry the same confirmation in this visit.
   and keep the sources you want. Opening a private draft leaves both entries unchanged.
 - In [a manual list](../personal/collections.md#ask-your-assistant-to-arrange-entries),
   check the entries to reorder. Review reasons, keep some positions fixed and undo a
-  change before saving. To consider the [whole filtered result](../personal/collections.md#consider-the-whole-filtered-result),
+  change before saving. If you have early access, you can also ask
+  [Platform Agent](../../capabilities/knowledge/ai.md#choose-a-provider) about 2–20 selected
+  titles. Check the titles, including private ones, and the Wallet price before paying.
+  To consider the [whole filtered result](../personal/collections.md#consider-the-whole-filtered-result),
   approve the separate list request with a connected host. Copying a prompt alone shares
   only the selected entries.
 

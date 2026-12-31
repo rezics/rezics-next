@@ -54,7 +54,15 @@ There is no model-callable spending tool.
 The trusted host keeps one private credential and signing key per account connection and gives its
 tools only the account-bound transport. The lower-level `@rezics/client/device` entry provides separate
 Library and personal clients for the [issuer protocol](../../services/auth/device-authorization.md).
-Keep both entries in the trusted process.
+Keep both entries in the trusted process. To approve calls as you work, run the
+[separate local reviewer](../../examples/agents/live-review.md) or implement the
+[host decision callback](../../examples/agents/approval.md#embed-a-review-in-another-client).
+An active session never replaces the review of a proposed write.
+
+For [citation review](./examples/knowledge-table.ts), pass only the selected findings to the
+preparation tool. A `KnowledgeTableProposal` includes the destination and expected snapshot.
+Review it before saving. Creating a new table and revising an existing table use separate
+permissions. Read the saved version to verify what other clients will see.
 
 Use [the shared Catalogue adapter](src/distribution.ts) through `@rezics/client/distribution`
 for file and package reads. Web, CLI and the Subjects tools use one typed transport with the

@@ -8,6 +8,31 @@ Model Context Protocol (MCP) client. The host decides which tools to offer.
 A connected assistant can act only within the access you give it. A bot that
 needs its own identity uses an [automated account](automated-accounts.md).
 
+## Start with one selection
+
+In Web, [ask about a passage or selected entries](agent-handoff.md). Read the exact
+prompt, send it to your assistant and paste the response back. You can revise, keep
+or decline suggestions before applying them. Try [reordering part of a list](../personal/collections.md#ask-your-assistant-to-arrange-entries)
+or [checking evidence](../knowledge/analytics.md#ask-an-assistant-about-the-evidence).
+The assistant needs only the material you choose to share.
+
+## Connect an assistant you use regularly
+
+Open **Settings → Account → Connect my assistant** for a read-only example.
+[Name a connection](../../../examples/agents/personal.md) in a trusted host and check
+its request in Account. Choose one request, eight hours, one day or up to ninety days.
+Reading a page, changing a record and checking the result can take several requests.
+Review [which tools and records](../../../examples/agents/approval.md) the host will
+allow. The account grant limits the connection. The host can restrict a task further
+to one notebook or one exact edit. Keep both approvals outside the assistant's reach.
+For an interactive session, you can [review each call](../../../examples/agents/live-review.md)
+in your own terminal. Check the proposed arguments and effect. Press Enter to decline a call.
+
+If you enabled the local activity log, review recent tool calls on that host.
+In **Account → Security → Devices and sessions**,
+match the connection by its session ID to remove a permission or end the session.
+Ending a connection cannot recall data you shared or undo work already submitted.
+
 ## Decide what the assistant needs
 
 | Task | Access to enable |
@@ -17,9 +42,15 @@ needs its own identity uses an [automated account](automated-accounts.md).
 | Compare a Markdown draft with an external edit | Give [Local Editor](../applications/local-editor.md#headless-markdown-session) access to the original and one new copy. |
 | Look up a model release or check a credit | Connect to REZICS for public [Catalogue](../knowledge/catalogue.md) reads. |
 | Review your own notebook | Connect your account with read access. |
+| Find citations affected by a revision | Give the host read access to the [citing note and both versions](../../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md). Review each repair separately. |
+| Keep checked findings together | Approve the selected references and destination [research table](../../capabilities/knowledge/research-table.md#keep-findings-from-a-personal-agent). Creating or revising a table needs its own permission. |
+| Suggest a status for several books | Choose a [numbered selection](agent-handoff.md#suggest-a-shelf-status) or share a private proposal made with read access. Preview the entries before confirming. |
 | Resume a book or export Library records | Choose Library explicitly. Approve the receiving host separately before exporting private records. |
 | Save a private note | Allow draft changes and choose the notebook. |
-| Publish an approved selection | Allow publishing and review the exact author, content and destination. |
+| Check a series for possible gaps | Approve the [series review](../personal/collections.md#review-a-series) and inspect each edition before adding it to Read next. |
+| Review new work since the last visit | Choose a [watch list](../../../examples/agents/watch.md) and review each source separately. For a saved book, take the last completed revision number to **Catalogue changes** in Library. |
+| Continue an interrupted cleanup | Use the [task desk](../../../examples/agents/task-desk.md) to check decisions, handle an item yourself or assign another assistant. |
+| Publish an approved selection | Use a [separate publishing host](../../../examples/agents/README.md#publish-as-a-designated-author) and review the exact author, content and destination. |
 
 Ask the assistant to list the tools available in this session. Start with read
 access. Keep credentials in the trusted host and out of prompts. A model can see
@@ -29,6 +60,15 @@ Remove private details before sending an excerpt to a remote model.
 The [host guide](../../../examples/agents/README.md) explains how to inspect an operation,
 choose the account and restrict a session. Browser, [REZICS Library](../applications/library.md) and Vault have separate
 approval steps. A general REZICS connection cannot unlock them.
+
+## Choose a model
+
+Use your own assistant or an available [browser model](../../capabilities/knowledge/ai.md#choose-a-provider).
+Platform Agent requires individual early access. It can prepare a book plan, compare
+matches, introduce a book, tune a feed or arrange selected List entries. Check the
+prompt and maximum price before approving each paid request. A personal connection
+cannot spend Wallet funds. If an answer is interrupted, check the original quote
+in Wallet before starting another request.
 
 ## Compare two answers
 

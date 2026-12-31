@@ -11,6 +11,8 @@ to read a Library, publish a rating, change a feed, edit a queue or spend from a
 | Personal introduction | A reviewed request, title, languages, character count and selected public descriptive traits | Show short plain text beside the evidence. No automatic review, link, warning override or book mutation. |
 | [Find music for a scene](../catalogue/open-music.md) | Scene and vocabulary, or the request and numbered titles and excerpts | Review an editable plan or accept a complete permutation of one disclosed page. Use a personal model only. |
 | [Tune a feed](../../../apps/web/src/feeds/model-assist.md) | A request and up to 20 optionally selected, numbered summaries | Validate the order and draft rules. The feed still decides eligibility, and the reader decides whether to save. |
+| [Arrange part of a List](../../products/personal/collections.md#ask-your-assistant-to-arrange-entries) | A request and 2–20 selected titles with their positions, including any private titles you approve | Validate the order and reasons, then recheck the original selection. The reader can keep positions fixed, rearrange and undo before saving. |
+| [Review a selection](../../products/platform/agent-handoff.md) | Only the approved passages, comparison or graph evidence, filters or shelf fields | A personal assistant returns an editable proposal to the original visit. Check the ticket, selected identities and current version. |
 
 The [task contracts](../../../packages/operations/src/inference.ts) and
 [Web exchange](../../../apps/web/src/ai/model-exchange.tsx) keep these choices independent of
@@ -20,10 +22,10 @@ text and model output as untrusted. A valid JSON shape establishes neither inten
 
 ## Display choices
 
-In **Settings → Display → AI assistance**, readers can independently hide personalized
-book introductions and the option to pay with Wallet. Both controls are shown by default
-where the host offers them. These switches only change this browser. A blocked storage
-write applies to the current tab. Neither setting sends text, grants access or approves a charge.
+In **Settings → Display → AI assistance**, readers can hide personalized book introductions.
+Individually admitted readers can also hide or restore the Wallet option. These switches
+only change this browser. A blocked storage write applies to the current tab. Neither setting
+sends text, grants access or approves a charge.
 
 An introduction already opened for a book keeps its prompt and answer until the reader
 leaves that interaction. A submitted payment keeps its status, receipt and recovery actions
@@ -46,13 +48,17 @@ book plans and feeds, and direct agent operations stay available.
    key or paid account. The pasted reply carries the original ticket.
 3. **Platform Agent** is optional and closed by default. Only an individually
    [admitted reader](../../../services/kernel/src/access/gates/README.md#platform-agent)
-   sees its Wallet option. It has no operator role. The reader sees the provider, prompt,
+   sees its Wallet option for book plans, shortlist comparisons, introductions,
+   feed tuning and selected List ordering. It has no operator role. The reader sees the provider, prompt,
    account, model, rates, maximum and expiry before deciding to send. A quote goes to
    REZICS only. Each paid call needs its own reviewed approval. Reject a stale prompt,
    including after a staged client update. A failed or unavailable personal model cannot
    switch to paid inference automatically. Planning, comparing matches and requesting an
    introduction are separate decisions. Discard a quote before payment to start over.
-   Stopping a submitted request ends the wait. Check Wallet for the original quote ID.
+   Stopping a submitted request ends the wait. Return to payment to recover an interrupted
+   request using its original key. If settlement is unknown, keep the quote ID and check
+   Wallet before changing results or requesting another quote. Closing the view ends local
+   recovery. A settled receipt can survive even when the answer cannot be recovered.
 
 ## Operating boundaries
 
@@ -60,8 +66,10 @@ The product controls which data leaves its surface. Personal selection happens a
 review. Do not send shelf snapshots, ownership, reading history, private notes, warning lists,
 links or account identifiers as book facts. A reader can include identifying text in their
 own request. A connected personal model can see the tools and data the host discloses.
-Feed excerpts may contain private text. Closing or resetting a draft cannot recall a request
-already copied or dispatched.
+Feed excerpts and List titles may contain private text. A paid List request omits the List
+identifier, notes, filter and other entries. The [separate whole-result review](../../../examples/agents/list-review.md)
+stays with the personal host. Closing or resetting a draft cannot recall a request already
+copied or dispatched.
 
 [Kernel](../../../services/kernel/src/ai/README.md) accepts the fixed task union, compares the
 displayed prompt, selects the installed adapter and settles verified usage.

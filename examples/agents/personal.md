@@ -63,7 +63,15 @@ account with `REZICS_ACCOUNT_ID` for future runs. Do not combine this session wi
 publisher, or endpoint override. Choose `read` for reads or `draft` for private edits with `REZICS_AGENT_ACCESS`.
 Choose `publish` only to approve a change that may affect others, such as the visibility of a
 Library entry or an edit to a public list. The account permissions still apply.
-The browser limits the account permissions. The [host approval](approval.md) below further restricts
+
+For interactive work, you can [review each call in your own terminal](live-review.md).
+Start `rezics-agent review` before the paired MCP host. Use the same session, explicit topics,
+access and `REZICS_AGENT_REVIEW_SOCKET` in both. Check the tool, effect and arguments before
+answering. Press Enter to decline. An optional saved policy still limits what you can approve.
+
+### Approve a fixed task
+
+The [host approval](approval.md) below further restricts
 the assistant to one search and one exact memo. Run this in the same terminal. It creates a fresh
 review directory and command key. Keep the proposal for recovery. The model cannot call `connect`,
 choose a session path or approve itself.

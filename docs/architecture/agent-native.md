@@ -75,12 +75,33 @@ The [mount adapter](../../services/kernel/src/http/operation-adapter.ts) builds 
 Use [the generated client](../../packages/client/README.md)
 or that installed HTTP operation from an authorized integration. The
 [repository contract](../../contracts/openapi.json) describes development coverage.
-Subject tools declare their operations once in the dispatcher. The installed catalogue links a
+Tools declare their operations in the dispatcher. The installed catalogue links a
 visible operation to workflows enabled on that host. Check each named tool's input schema for
 the supported subset. The [contract check](../../packages/client/tests/agent-subject-discovery.test.ts)
 guards the declared IDs and visibility. The current installation, grants, exposure gates and target
 still determine execution.
 Do not give a model a generic HTTP, database or shell proxy.
+
+### Access and continuity
+
+Start with the [offline coverage report](../../examples/agents/audit.md). Follow a tool into
+its actual branch, including reads needed to verify a result. A visible contract describes a
+possible operation. The current account, host and exact object decide what is executable.
+Use `rezics_meaning` for cross-product evidence and the released Definitions for a specific claim.
+Keep [personal connection scopes](../../examples/agents/personal.md) and [host approval](../../examples/agents/approval.md)
+separate. The [interactive reviewer](../../examples/agents/live-review.md) can narrow a paired
+session call by call. Keep its answers outside the tool transport.
+Use a [selection handoff](../products/platform/agent-handoff.md) when the assistant
+needs only an excerpt. Send the smallest projection, validate the answer as a proposal and let
+the original owner check currentness and authorization before executing the native command.
+
+Return [native results](../../examples/agents/views.md). Keep private records and checkpoints out
+of links. A [continuing task](../../examples/agents/continuity.md) retains reviewed business state
+in the owner's host. A [watch](../../examples/agents/watch.md) keeps completed and pending
+positions distinct. Reuse these contracts across hosts without storing model reasoning.
+[Platform inference](../capabilities/knowledge/ai.md) requires separate reader admission,
+disclosure and settlement. The [operator's citation review](../../services/kernel/scripts/catalogue-agent/README.md)
+uses its own installation and identities. Neither obtains the authority of a personal connection.
 
 ### Web and Kernel
 

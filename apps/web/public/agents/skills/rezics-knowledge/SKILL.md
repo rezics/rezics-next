@@ -1,6 +1,6 @@
 ---
 name: rezics-knowledge
-description: Check citations and backlinks, compare saved revisions, protect Research drafts, manage notebook outlines and recover notes.
+description: Check citations and backlinks, compare revisions, keep evidence in a private table, review drafts, manage notebook outlines and recover notes.
 ---
 
 # Write and cite Knowledge on REZICS

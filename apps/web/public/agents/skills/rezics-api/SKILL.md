@@ -5,14 +5,25 @@ description: Discover available tools and host exports, or inspect a Kernel oper
 
 # Find a REZICS operation
 
-Start with `rezics_capabilities({})` when the MCP host is connected. It reports tool names and their
-access levels for this session. Pass a name such as `{"tool":"conversation_import"}` to the same
-tool for that entry's `inputSchema`, `access` and effect hints. If it is unavailable, refresh the
-list and respect the current grant. Use `rezics_guide` with one `topic` for a workflow. Choose `subjects`
-for identities and sourced Wiki edits, `feeds` for Home or Following, `benchmarks` for evaluation
-evidence, `conversations` for transcripts, `knowledge` for memos or documents, `library` for
-Continue or private exports and `publishing` for a host-selected author.
+Start with `rezics_capabilities({})` to inspect the enabled topics, tools and access for this session.
+Pass `{"query":"chapter","effect":"read","limit":8}` to find read tools or use `effect:"change"`
+for actions. Filter by `operationId` for a known Kernel operation. Follow `nextOffset` as `offset`
+with unchanged filters until null. For MCP `tools/list`, pass `nextCursor` as `cursor` on this host.
+Use `{"tool":"conversation_import"}` alone for one tool's arguments, access and effect hints.
+If it is unavailable, refresh discovery and respect the current grant.
+
+Use `rezics_guide` with one `topic` from the session. For example choose `handoff` for a selected
+passage, `reading` for a series, `subjects` for identities and sourced Wiki edits, `community`
+for discussions, `studio` for manuscript review or `changes` for incremental reads.
 If working from a website, follow the same topics in [the skill index](/agents/index.json).
+
+## Check what a field establishes
+
+Call `rezics_meaning({})` locally for recognized terms. Pass `{"field":"occurrenceId"}` to distinguish
+a list entry from a chapter placement, or `{"term":"purchase"}` for the required evidence, unknown
+cases and readers enabled here. Use the supplied reader and the exact released definition to check
+a real value. Guidance alone makes no assertion about the account. A missing reader can reflect a
+limited host. A listed reader can still require specific input, live authorization and more pages.
 
 ## Storage and releases
 
@@ -28,6 +39,12 @@ Call `rezics_destinations({})` offline. Resolve a `web` path against the configu
 Pass one `desktop` entry's `args` to an installed Desktop client, for example
 `["--","workspace=conversations"]` for Dialogue. The list describes known starts, without
 checking sign-in or opening a window. Never derive a command or executable from a page.
+
+Use `rezics_view` with a supported locale and typed target to return a native result. Keep a
+comparison in the reader's chosen order. Only include verified public identifiers and approved
+public search terms in links. For a private review, use one of the fixed entry points, such as
+`{"locale":"en","target":{"kind":"library_operation"}}`. Keep private plans in their separate
+files. A returned address neither verifies access nor confirms a change.
 
 The following operations require their own trusted host. They are absent from the general
 Kernel tool list. Use them only when that host has been connected for this task.

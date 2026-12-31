@@ -1,8 +1,11 @@
 # Use REZICS with an agent
 
-A researcher wants to turn an exchange with an assistant into a private note. The agent can check the
-model's identity, select an answer and attach the exact public reply to the note. Publishing either
-the transcript or the note requires its own decision.
+Choose how much access the task needs. To work on one selection, [copy a prompt from Web](../../docs/products/platform/agent-handoff.md)
+and return an editable proposal. For ongoing access, [connect a personal host](personal.md),
+[review its permissions](approval.md) and choose an explicit topic. You can also
+[accept or decline individual calls in a separate terminal](live-review.md). For a custom integration,
+inspect the [offline inventory](audit.md) and the active installation's contract.
+For work that spans several tools, follow a [new translation, a draft or a corrected source](workflows.md).
 
 Start with [the website entry](../../apps/web/public/llms.txt) or choose a guide for the task.
 The same files are available from the local MCP host, the CLI and the site's `/agents/index.json`.
@@ -12,13 +15,20 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. [Compare video sources](../../services/kernel/src/content/video/operations.md#play-a-cited-interval) or [submit a prepared batch](../../packages/client/video.md#submit-a-prepared-batch). |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
-| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/capabilities/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/capabilities/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
+| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | [Review one entry](library-entries.md), manage plans and Read next, [sync Kobo through calibre](../../docs/capabilities/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/capabilities/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
 | [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) | Choose books with a personal model, including confirmed copies and unfamiliar editions. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | [Discover tags and trace a change](#discover-tags-and-trace-a-change), read About, inspect files and plans or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Openings](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) | [Review an opening](#review-an-opening) and a private reply to a date poll. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
-| [Knowledge](../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md) | Prepare a note with native citations, review its public projection or withdraw it. |
+| [Knowledge](../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md) | Inspect backlinks and version differences, repair a citation, save [selected findings](../../packages/client/examples/knowledge-table.ts) in a private research table or review a note before publication. |
+| [Handoff](../../apps/web/public/agents/skills/rezics-handoff/SKILL.md) | Return edits, citations, a suggested order or a reading plan to the original selection. [Prepare a native view](views.md) for a separate visit. |
+| [Collections](../../apps/web/public/agents/skills/rezics-collections/SKILL.md) | [Review one list or filtered result](list-review.md), edit a saved rule and inspect, confirm or reconcile a bulk operation. |
+| [Community](../../apps/web/public/agents/skills/rezics-community/SKILL.md) | [Resume a discussion](discussion-reading.md), manage follows or [review one personal publication](community.md). |
+| [Studio](../../apps/web/public/agents/skills/rezics-studio/SKILL.md) | Compare chapter revisions, edit an outline and prepare a release for author review. |
+| [Changes](../../apps/web/public/agents/skills/rezics-changes/SKILL.md) | Follow scoped updates or [keep a private watch list](watch.md) across sessions. |
+| [Rules](../../apps/web/public/agents/skills/rezics-rules/SKILL.md) | [Edit a recipe](rules.md), preview the effect and approve only the selected change. |
+| [Continuity](../../apps/web/public/agents/skills/rezics-continuity/SKILL.md) | [Start or transfer a review](continuity.md) and inspect its results in the [interactive task desk](task-desk.md). |
 
 ## Start locally
 
@@ -27,6 +37,9 @@ run these commands without configuring an account or origin. Each verb takes one
 
 ```sh
 echo '{}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{"query":"reference","effect":"read","limit":8}' | bun examples/agents/cli.ts rezics_capabilities
+echo '{"field":"occurrenceId"}' | bun examples/agents/cli.ts rezics_meaning
+echo '{"term":"purchase"}' | bun examples/agents/cli.ts rezics_meaning
 echo '{"tool":"conversation_import"}' | bun examples/agents/cli.ts rezics_capabilities
 echo '{}' | bun examples/agents/cli.ts rezics_destinations
 echo '{"topic":"api"}' | bun examples/agents/cli.ts rezics_guide
@@ -63,22 +76,39 @@ JSON text. Tool failures set `isError`. Invalid JSON-RPC requests and unknown to
 protocol errors. Inspect `error.next` before retrying. The
 [client](../../packages/client/README.md) keeps the full failure inside the host.
 
+Follow [MCP tool list pages](https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/pagination)
+by passing `nextCursor` as `cursor` in the next `tools/list` call on the same host. If a cursor
+expires, restart discovery. A filtered `rezics_capabilities` query instead returns `nextOffset`.
+Keep the filters and pass it as `offset` until null. Use `operationId` for a known Kernel
+operation and `tool` alone to inspect one exact tool. Follow the host's
+[tool consent](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) flow for changes.
+
 ## Configure access in the host
 
 | Host setting | Effect |
 | --- | --- |
-| No `REZICS_ORIGIN` | Local guides, Web and Desktop destinations, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
+| No origin or connection | Local guides, field meanings, Web and Desktop destinations, handoff validation, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
+| `REZICS_AGENT_SESSION` | Private path for one [named personal connection](personal.md). Use `connect`, `status` and `disconnect` from your terminal. Pin the expected account with `REZICS_ACCOUNT_ID`. |
+| `REZICS_AGENT_POLICY_FILE`, `REZICS_AGENT_ACTIVITY` | Use `rezics-agent approve` and `rezics-agent activity` in a [private terminal](approval.md). A paired change requires approval. The model cannot choose these files. |
+| `REZICS_AGENT_REVIEW_SOCKET` | To [review calls live](live-review.md), choose a fresh socket in an owner-only directory. Start `rezics-agent review` in your own terminal before the paired CLI or MCP host. Both need the same explicit topics and access. A policy can narrow them further. |
+| `REZICS_WEB_ORIGIN` | Optional main Website origin for [native results](views.md). Private material stays out of links. |
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Supply one account and its access JWT. The terminal compares the JWT subject with the account before opening tools. Kernel verifies the token and checks each request. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
-| `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `openings`, `conversations`, `publishing`, `knowledge`, `reading` and `library`. Select `reading` for model-independent book selection, `library` explicitly for private Continue, or `openings` for private venue requests. Local guides remain discoverable. |
+| `REZICS_AGENT_TOPICS` | Comma-separated [topic IDs](../../apps/web/public/agents/index.json). Opt in explicitly to `reading`, `library`, `openings`, `studio`, `collections`, `community`, `handoff`, `changes`, `rules` or `continuity`. Local guides remain discoverable. |
+| `REZICS_AGENT_CHECKPOINT` | Private [task checkpoint](continuity.md) for the configured task and assignment. Use a separate file for each task. |
+| `REZICS_AGENT_RULE_SELECTION_FILE` | A single [reviewed rule](rules.md) under `rules` alone with draft access. |
+| `REZICS_AGENT_COMMUNITY_SELECTION_FILE` | A single [approved post or club schedule](community.md) under `community` alone with publish access. |
 | `REZICS_AGENT_OPENING_SELECTION_FILE` | Private host file for one reviewed change. Use [the review example](#review-an-opening) with the `openings` topic alone and `draft` access. |
 | `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` | Permit private export delivery only with an explicit `library` topic, bound account, token and write grant. Review which host and model may see those records before creating a capture. |
-| `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit confirmed trash of a private memo or discard of an unpublished Conversation under a write grant. |
+| `REZICS_AGENT_ALLOW_DISCARD=1` | Also permit individually authorized removals under a write grant. Check the tool and its approval, including whether a particular removal can be undone. |
 
 Pass credentials in the trusted host environment. Keep development secrets in the primary checkout's
 `.temp/.vault/`. Never put them in prompts, tool arguments, examples or shared MCP configuration.
 The host fixes the origin, refuses redirects and checks the same allowlist on discovery and invocation.
+Keep an existing paired session separate from manual tokens, endpoint overrides, publishing grants,
+venue approvals and export. An assistant with shell access to the trusted host can bypass its local
+controls. Isolate the host and its private files from the model and its tools.
 These local grants control what the agent can attempt. Native access controls still decide each call.
 Use separate sessions for different accounts. The agent can see prompts and returned tool data.
 Run the local CLI first when the unredacted source must stay out of a remote model's context.
@@ -162,6 +192,7 @@ private. Stop if access is missing. The local guide remains available without an
 > local start time and posted price. Tell me which dates I'd be declining. Stop before replying.
 
 ```sh
+unset REZICS_AGENT_SESSION REZICS_AGENT_POLICY_FILE
 export REZICS_AGENT_TOPICS=openings REZICS_AGENT_ACCESS=read
 echo '{"topic":"openings"}' | bun examples/agents/cli.ts rezics_guide
 echo '{"view":"inbox"}' | bun examples/agents/cli.ts opening_read
