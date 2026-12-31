@@ -26,7 +26,7 @@ type Destination =
   | {
       href?: never;
       onMove?: never;
-      onSelect: (target: string | undefined, movement: PageMove, trigger: HTMLButtonElement) => void;
+      onSelect: (target: string | undefined, movement: PageMove, trigger: HTMLButtonElement, keyboard: boolean) => void;
     };
 
 type Position = { cursor: string | undefined; move: PageMove };
@@ -128,7 +128,7 @@ export function VisitedPageNavigation({
         <PageButton
           key={number ?? move}
           {...props}
-          onClick={(event) => !busy && onSelect(cursor, move, event.currentTarget)}
+          onClick={(event) => !busy && onSelect(cursor, move, event.currentTarget, !event.detail)}
         >
           {number ?? label}
         </PageButton>
@@ -194,7 +194,7 @@ export function VisitedPageNavigation({
           busy={busy}
           onJump={(number, trigger) => {
             const { cursor, move } = destination(number);
-            if (onSelect) return onSelect(cursor, move, trigger);
+            if (onSelect) return onSelect(cursor, move, trigger, true);
             const address = href(cursor);
             if (!onMove || onMove({ href: address, trigger, keyboard: true }, cursor, move) === false)
               window.location.assign(address);

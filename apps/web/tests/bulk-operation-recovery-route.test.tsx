@@ -138,16 +138,17 @@ const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 test('coordinates retain eight predecessors, commit only staged success and drop forward branches', () => {
   const path = new BulkOutcomeWindows();
   for (let i = 0; i < 12; i++) path.commit(path.stage('next', `cursor-${i}`));
-  expect(path.predecessors).toHaveLength(8);
+  expect(path.trail.prior).toHaveLength(8);
   const failed = path.stage('next', 'failed');
   expect(path.cursor).toBe('cursor-11');
-  path.commit(path.stage('previous'));
+  path.commit(path.stage('previous', 'cursor-7'));
+  expect(path.trail.page).toBe(9);
   expect(path.commit(failed)).toBe(false);
   path.commit(path.stage('next', 'new-native-next'));
-  expect(path.predecessors.at(-1)).toBe('cursor-10');
+  expect(path.trail.prior.at(-1)).toBe('cursor-7');
   path.commit(path.stage('first'));
   expect(path.cursor).toBeUndefined();
-  expect(path.predecessors).toEqual([]);
+  expect(path.trail.prior).toEqual([]);
 });
 
 test('production route replaces three windows, retries exact reads independently of captured cancellation and retires late disclosure', async () => {
@@ -194,7 +195,7 @@ test('production route replaces three windows, retries exact reads independently
       resolve = finish;
     });
     late = () => pending;
-    await click(m.library_bulk_recovery_read_more());
+    await click('2');
     late = undefined;
     return resolve;
   };
@@ -226,36 +227,36 @@ test('production route replaces three windows, retries exact reads independently
     expect(reads).toHaveLength(beforeJumps);
     expect(commands).toHaveLength(1);
     expect(host.textContent).toContain(m.rwmultiresult_shown({ shown: 20, total: 20 }));
-    await click(m.library_bulk_recovery_read_more());
+    await click('2');
     expect(reads.at(-1)?.cursor).toBe('b');
     expect(host.querySelectorAll('ol li')).toHaveLength(20);
     fail = true;
-    await click(m.library_bulk_recovery_read_more());
+    await click('3');
     await click(m.library_vndb_browse_refresh());
     expect(reads.at(-1)?.cursor).toBe('b');
     fail = true;
-    await click(m.library_bulk_recovery_read_more());
+    await click('3');
     await click(m.library_bulk_recovery_read_again());
     expect(reads.slice(-2).map((r) => r.cursor)).toEqual(['c', 'c']);
     expect(host.querySelectorAll('ol li')).toHaveLength(0);
     expect(host.textContent).toContain(m.public_read_sparse());
     expect(host.textContent).not.toContain(m.rwmultiresult_filter());
-    await click(m.library_bulk_recovery_read_more());
+    await click('4');
     expect(reads.at(-1)?.cursor).toBe('d');
     expect(host.querySelectorAll('ol li')).toHaveLength(0);
     expect(host.textContent).not.toContain(m.public_read_sparse());
     expect(host.textContent).toContain(m.bulk_operation_empty_page());
-    await click(m.library_window_previous());
+    await click('3');
     expect(reads.at(-1)?.cursor).toBe('c');
-    await click(m.library_window_previous());
+    await click('2');
     expect(reads.at(-1)?.cursor).toBe('b');
-    await click(m.library_window_previous());
+    await click('1');
     expect(reads.at(-1)?.cursor).toBeUndefined();
-    await click(m.library_bulk_recovery_read_more());
+    await click('2');
     changed = true;
     await click(m.library_vndb_browse_refresh());
     expect(host.textContent).toContain(m.library_bulk_recovery_outcome_success());
-    await click(m.library_window_first());
+    await click('1');
     expect(reads.at(-1)).toEqual({ operationId });
     await click(m.library_bulk_recovery_cancel_retry());
     expect(commands).toHaveLength(2);
@@ -265,7 +266,7 @@ test('production route replaces three windows, retries exact reads independently
       headers: { 'X-CSRF-Token': 'csrf' },
     });
     invalid = true;
-    await click(m.library_bulk_recovery_read_more());
+    await click('2');
     expect(reads.at(-1)).toEqual({ operationId });
     const finishRetiredViewer = await delayNext();
     await act(async () => {

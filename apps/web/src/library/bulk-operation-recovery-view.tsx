@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageMove, PageTrail } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -27,14 +29,14 @@ type Props = {
   authorized: boolean;
   read: LibraryBulkRecoveryRead;
   readAgain: (operationId: string) => void;
-  readMore: (operationId: string, cursor: string) => void;
+  readPage: (operationId: string, cursor: string | undefined, move: PageMove) => void;
+  cursor?: string | undefined;
+  trail?: PageTrail;
   cancel?: () => void;
   retryCancel?: () => void;
   cancelState?: 'idle' | 'capturing' | 'pending' | 'uncertain' | 'refused' | 'accepted';
   cancelAvailable?: boolean;
   busy?: boolean;
-  previous?: (() => void) | undefined;
-  first?: (() => void) | undefined;
   readRetry?: () => void;
   readFailed?: boolean;
 };
@@ -155,14 +157,14 @@ export function LibraryBulkOperationRecoveryView({
   authorized,
   read,
   readAgain,
-  readMore,
+  readPage,
   cancel = () => {},
   retryCancel = () => {},
   cancelState = 'idle',
   cancelAvailable = true,
   busy = false,
-  previous,
-  first,
+  cursor,
+  trail,
   readRetry,
   readFailed = false,
 }: Props) {
@@ -182,8 +184,8 @@ export function LibraryBulkOperationRecoveryView({
       focus.current.settle(String(sequence.current), null, null, heading.current);
   }, [authorized, busy, readFailed, read]);
   useEffect(() => () => focus.current.retire(), []);
-  function activate(event: React.MouseEvent<HTMLButtonElement>, run: () => void) {
-    if (event.detail === 0) focus.current.capture(String(++sequence.current), null, 'read', event.currentTarget);
+  function activate(trigger: HTMLButtonElement, keyboard: boolean, run: () => void) {
+    if (keyboard) focus.current.capture(String(++sequence.current), null, 'read', trigger);
     else focus.current.retire();
     run();
   }
@@ -312,50 +314,27 @@ export function LibraryBulkOperationRecoveryView({
           <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold tracking-tight">
             {m.bulk_operation_results()}
           </h2>
-          <nav className="flex flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
-            {previous ? (
-              <Button
-                className="ui-control-sm shrink"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={(event) => activate(event, previous)}
-              >
-                {m.library_window_previous()}
-              </Button>
-            ) : null}
-            {first ? (
-              <Button
-                className="ui-control-sm shrink"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={(event) => activate(event, first)}
-              >
-                {m.library_window_first()}
-              </Button>
-            ) : null}
-            {read.next ? (
-              <Button
-                className="ui-control-sm shrink"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={(event) => activate(event, () => readMore(addressOperationId, read.next!))}
-              >
-                {m.library_bulk_recovery_read_more()}
-              </Button>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <VisitedPageNavigation
+              section={m.bulk_operation_results()}
+              current={cursor}
+              trail={trail}
+              offered={read.next}
+              busy={busy}
+              onSelect={(target, move, trigger, keyboard) =>
+                activate(trigger, keyboard, () => readPage(addressOperationId, target, move))
+              }
+            />
             <Button
               className="ui-control-sm shrink"
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={(event) => activate(event, () => readAgain(addressOperationId))}
+              onClick={(event) => activate(event.currentTarget, !event.detail, () => readAgain(addressOperationId))}
             >
               {m.library_vndb_browse_refresh()}
             </Button>
-          </nav>
+          </div>
         </div>
         {readFailed ? (
           <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
@@ -366,7 +345,7 @@ export function LibraryBulkOperationRecoveryView({
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                onClick={(event) => activate(event, readRetry)}
+                onClick={(event) => activate(event.currentTarget, !event.detail, readRetry)}
               >
                 {m.library_bulk_recovery_read_again()}
               </Button>

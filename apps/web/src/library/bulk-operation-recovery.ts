@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageMove } from '../search/visited-pages';
 import { hasAudience, usesCollection } from './bulk-collection-destination';
 import type { BulkOperation, BulkOutcomes, BulkOutcomePageRead } from './bulk-operation-recovery-native';
 
@@ -90,25 +91,16 @@ export function appendBulkOutcomePage(input: {
 /** Coordinates only; a staged request never changes the accepted path until success. */
 export class BulkOutcomeWindows {
   cursor: string | undefined;
-  predecessors: Array<string | undefined> = [];
-  target: { cursor: string | undefined; kind: 'next' | 'previous' | 'first' | 'refresh' } | undefined;
-  stage(kind: 'next' | 'previous' | 'first' | 'refresh', next?: string | null) {
-    const cursor =
-      kind === 'first'
-        ? undefined
-        : kind === 'previous'
-          ? this.predecessors.at(-1)
-          : kind === 'next'
-            ? (next ?? undefined)
-            : this.cursor;
+  trail = startTrail(undefined);
+  target: { cursor: string | undefined; kind: PageMove | 'refresh' } | undefined;
+  stage(kind: PageMove | 'refresh', destination?: string) {
+    const cursor = kind === 'refresh' ? this.cursor : kind === 'first' ? undefined : destination;
     this.target = { cursor, kind };
     return this.target;
   }
   commit(target: NonNullable<BulkOutcomeWindows['target']>) {
     if (this.target !== target) return false;
-    if (target.kind === 'next') this.predecessors = [...this.predecessors, this.cursor].slice(-8);
-    if (target.kind === 'previous') this.predecessors.pop();
-    if (target.kind === 'first') this.predecessors = [];
+    if (target.kind !== 'refresh') this.trail = advanceTrail(this.trail, this.cursor, target.cursor, target.kind);
     this.cursor = target.cursor;
     this.target = undefined;
     return true;

@@ -134,7 +134,7 @@ function fixture({
         authorized={authorized}
         read={read}
         readAgain={fn()}
-        readMore={fn()}
+        readPage={fn()}
         cancel={fn()}
       />
     ),
@@ -234,7 +234,17 @@ function MixedPageJourney() {
         authorized
         read={{ state: 'available', operation: report, outcomes, next }}
         readAgain={() => setFailed(false)}
-        readMore={(id, cursor) => {
+        cursor={page === 'start' ? undefined : page}
+        trail={
+          page === 'last'
+            ? { page: 3, prior: [undefined, 'sparse'] }
+            : page === 'sparse'
+              ? { page: 2, prior: [undefined] }
+              : { page: 1, prior: [] }
+        }
+        readPage={(id, cursor, move) => {
+          if (move === 'first') return setPage('start');
+          if (move === 'previous' && cursor === 'sparse') return setPage(cursor);
           if (id !== operationId || cursor !== next) throw new Error('Unexpected report page');
           if (cursor === 'sparse' && !failed) setFailed(true);
           else {
@@ -248,8 +258,6 @@ function MixedPageJourney() {
           setFailed(false);
           setPage('sparse');
         }}
-        previous={page === 'start' ? undefined : () => setPage(page === 'last' ? 'sparse' : 'start')}
-        first={page === 'start' ? undefined : () => setPage('start')}
       />
     </PatternStory>
   );
@@ -279,7 +287,7 @@ export const MixedPageReview: Story = {
     await expect(canvas.getByRole('combobox', { name: m.rwmultiresult_filter() })).toHaveFocus();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
     await filter(m.library_bulk_status_conflict());
-    await click(m.library_bulk_recovery_read_more());
+    await userEvent.click(canvas.getByText('2', { selector: 'nav button' }));
     await expect(canvas.getByText(m.rwshelfoperation_read_retry())).toBeVisible();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
     await expect(canvas.getByText(m.library_bulk_recovery_reason_missing())).toBeVisible();
@@ -288,10 +296,10 @@ export const MixedPageReview: Story = {
     await click(m.library_bulk_recovery_read_again());
     await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
     await expect(canvas.queryByRole('combobox', { name: m.rwmultiresult_filter() })).toBeNull();
-    await click(m.library_bulk_recovery_read_more());
+    await userEvent.click(canvas.getByText('3', { selector: 'nav button' }));
     await userEvent.click(canvas.getByText(m.library_archive_present_item({ number: 21 })));
     await expect(canvas.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000021')).toBeVisible();
-    await click(m.library_window_first());
+    await userEvent.click(canvas.getByText('1', { selector: 'nav button' }));
     await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
     await click(m.rwmultiresult_controls());
     await expect(canvas.getByRole('heading', { name: m.library_bulk_recovery_heading() })).toHaveFocus();
@@ -319,7 +327,7 @@ function CancellationJourney() {
       readAgain={() => {
         if (stage === 'requested') setStage('cancelled');
       }}
-      readMore={fn()}
+      readPage={fn()}
       cancelState={stage === 'uncertain' ? 'uncertain' : 'accepted'}
       retryCancel={() => setStage('requested')}
     />
@@ -434,7 +442,7 @@ export const RemovalReport: Story = {
           ],
         }}
         readAgain={fn()}
-        readMore={fn()}
+        readPage={fn()}
       />
     </PatternStory>
   ),

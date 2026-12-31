@@ -115,10 +115,8 @@ function UndoReader({
       attempts={model.current?.attempts ?? EMPTY_ATTEMPTS}
       locale={locale}
       onRead={() => void model.current?.read()}
-      onPrevious={() => void model.current?.previous()}
-      onFirst={() => void model.current?.first()}
+      onPage={(target, move) => void model.current?.selectPage(target, move)}
       onRetryRead={() => void model.current?.retryRead()}
-      onMore={() => void model.current?.more()}
       onRestore={(ordinal, retry) => void model.current?.restore(ordinal, retry)}
     />
   );
