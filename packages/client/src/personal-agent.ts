@@ -9,7 +9,8 @@ import {
 import { calculateJwkThumbprint, decodeJwt } from 'jose';
 import { createPersonalAgentClient, deviceAccess, validPersonalAgentGrant, type DeviceGrant } from './device.ts';
 
-export { PERSONAL_AGENT_SCOPES };
+export { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_SCOPES, personalAgentAllows };
+export { personalAgentActions, type PersonalAgentScope } from '@rezics/auth-contract';
 
 /** A dedicated private record with durable compare-and-swap, owned by the trusted host. */
 export type PersonalSessionStore = {

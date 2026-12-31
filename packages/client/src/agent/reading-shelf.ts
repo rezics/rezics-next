@@ -63,23 +63,31 @@ function withShelfRecovery(entry: AgentTool): AgentTool {
   };
 }
 
+// The Everything window additionally reads the built-in collection. Exact book lookups use tracked records.
+export function canReadEverything(context: AgentContext) {
+  return context.canUseAction('library_record.list', 'collection:read');
+}
+
 export function readingShelfTools(context: AgentContext) {
   const viewer = () => ({ accountId: context.account() });
+  const everything = canReadEverything(context);
+  const candidates = tool(
+    'library_book_candidates',
+    'Read one private page of owned or planned books. Follow next even when empty. Report unavailable rows and unknown read, language and character counts. Never inherit these facts across editions.',
+    t.Object({ language, cursor }, closed),
+    async (input) => shelfPage(await readBookCandidates(context.kernel(), input)),
+    { access: 'private', operations: bookReads },
+  );
   return [
     tool(
       'library_books',
-      'Read one private page of books in Everything. Supply subjectId to inspect a book, its work and verified editions. Keep exact Subject IDs and independent readings. Follow next with unchanged selection even on empty pages. Use sessionsNext and holdingsNext separately.',
-      t.Object({ language, subjectId: t.Optional(id), cursor: editionCursor }, closed),
+      (everything ? 'Read one private page of books in Everything. ' : '') +
+        'Supply subjectId to inspect a book, its work and verified editions. Keep exact Subject IDs and independent readings. Follow next with unchanged selection even on empty pages. Use sessionsNext and holdingsNext separately.',
+      t.Object({ language, subjectId: everything ? t.Optional(id) : id, cursor: editionCursor }, closed),
       async (input) => shelfPage(await readBookShelf(context.kernel(), input)),
       { access: 'private', operations: [...bookReads, 'subject.links'] },
     ),
-    tool(
-      'library_book_candidates',
-      'Read one private page of owned or planned books. Follow next even when empty. Report unavailable rows and unknown read, language and character counts. Never inherit these facts across editions.',
-      t.Object({ language, cursor }, closed),
-      async (input) => shelfPage(await readBookCandidates(context.kernel(), input)),
-      { access: 'private', operations: bookReads },
-    ),
+    ...(everything ? [candidates] : []),
     tool(
       'library_book_sessions',
       'Read separate sessions for one exact book. Continue with sessionsNext from that book or next from this tool. Keep versionSubjectId and each reread distinct. Open its id with library_progress_get.',
