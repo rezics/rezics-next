@@ -9,6 +9,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createThread, revisePost, threadTarget } from '../../src/content/commands.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
+import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
 import {
   createRealmSubjectLifecycle,
@@ -157,6 +158,16 @@ test.serial(
         threadId: discussion.threadId,
         itemId: discussion.itemId,
       });
+      // The first label creates an identity revision even for a person with no opening links.
+      const { subject } = await ensureAccountAgent(world.db.pool, {
+        account: world.owner.accountId,
+        kind: 'person',
+        name: 'Harbour reader',
+      });
+      const identity = await nativeEvent(world.db.admin, 'com.rezics.subject.revised.v1', {
+        id: subject.id,
+        kind: 'identity',
+      });
 
       // The native Auth host already owns a workflow runtime in this process.
       // Launch Content separately, with the same migrated fixture database.
@@ -196,6 +207,27 @@ test.serial(
         pool: world.db.pool,
         readIdentityMappings: readTestRealmSubjectIdentityMappings,
       });
+      const identityTicket = async () => {
+        const { rows } = await world.db.admin.query(
+          `SELECT w.complete FROM content.realm_subject_identity_work w
+           JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.id) =
+             (w.source_partition,w.source_epoch,w.source_position,w.event_id)
+           JOIN core.history_event_consumer c USING (partition_no,position,event_seq)
+           WHERE w.route=$1 AND w.original_id=$2 AND w.event_id=$3 AND c.consumer=$4 AND c.state='completed'`,
+          [routeOf(subject.id), subject.id, identity.id, REALM_SUBJECT_LIFECYCLE_EFFECT],
+        );
+        return rows[0];
+      };
+      expect(await until(identityTicket)).toEqual({ complete: false });
+      const jobs = await world.db.admin.query(
+        `SELECT 1 FROM dbos.workflow_status WHERE name='content.realmSubject.identity' AND workflow_uuid LIKE $1`,
+        ['%:' + identity.id + ':%'],
+      );
+      expect(jobs.rowCount).toBe(0);
+      // The fixture runs only the relay. Resume the committed work in a new lifecycle.
+      expect(await lifecycle.repairIdentityPage(Date.now() + 30_000)).toBe(true);
+      await lifecycle.effect.run(toCloudEvent(identity));
+      expect(await identityTicket()).toEqual({ complete: true });
       await lifecycle.effect.run(toCloudEvent(openingEvent));
       await lifecycle.effect.run(toCloudEvent(revisionEvent));
       expect(await replacementCandidate()).toMatchObject({ active: true, revision_id: revised.revisionId });

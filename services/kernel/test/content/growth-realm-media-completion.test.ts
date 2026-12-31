@@ -195,7 +195,7 @@ for (const axis of ['population', 'history'] as const satisfies readonly Axis[])
       );
       await f.base.grant(f.base.alice.accountId, f.realmId, ['realm:manage']);
 
-      // Publication is a separate observation with its real registered effect and Sharp workflow.
+      // The registered upload effect runs Sharp and publishes the derivatives.
       // Completion above asserts uploaded with zero derivatives and makes no availability claim.
       await trace.close();
       await f.startPublication();
@@ -217,7 +217,7 @@ for (const axis of ['population', 'history'] as const satisfies readonly Axis[])
           counted: {
             read: (value) => value as { workflows: number; originals: number; variants: number },
             bounds: { workflows: 'constant', originals: 'constant', variants: 'constant' },
-            limits: { workflows: 2, originals: 20 * 1024 * 1024, variants: 12 },
+            limits: { workflows: 1, originals: 20 * 1024 * 1024, variants: 12 },
           },
         }),
       );

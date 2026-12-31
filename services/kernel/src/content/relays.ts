@@ -32,11 +32,7 @@ import { createThreadWatchNoticeEffect } from './watch-notices.ts';
 import { createDiscussionNoticeEffect } from './discussion-notices.ts';
 import { createBoardWatchNoticeEffect } from './board-watch-notices.ts';
 import readOutboxEvent from './read-outbox-event-index.sql';
-import {
-  createRealmSubjectLifecycle,
-  REALM_SUBJECT_IDENTITY_WORKFLOW,
-  realmSubjectIdentityWorkflowId,
-} from './realm-subject-lifecycle.ts';
+import { createRealmSubjectLifecycle } from './realm-subject-lifecycle.ts';
 import {
   CONTENT_QUEUES,
   CONTENT_WORKFLOWS,
@@ -51,7 +47,6 @@ import { admitWorkEventEnvelope } from './core/index.ts';
 
 const authorRequested = 'com.rezics.content.author-erasure.requested.v1';
 const importRequested = 'com.rezics.content.media.import-requested.v1';
-type EnqueueKind = 'image' | 'purge' | 'authorErase';
 type Source = { partition: number; epoch: number; position: bigint };
 
 function sourceIdentity(event: CloudEvent, objectId: string): Source {
@@ -130,40 +125,51 @@ function workEventObjectId(event: CloudEvent, types: string[], key: 'mediaId' | 
   return (event.data as Record<typeof key, string>)[key];
 }
 
-function enqueueEffect(pool: Pool, client: WorkClient, name: string, types: string[], kind: EnqueueKind): Effect {
+// Image and cleanup use the relay's own durable receipt and queue. Never
+// copy the media id or a variant inventory into another workflow.
+export function createMediaEffects(
+  pool: Pool,
+  handle: { image(mediaId: string): Promise<void>; purge(mediaId: string): Promise<void> },
+): Effect[] {
+  function media(name: string, types: string[], kind: 'image' | 'purge'): Effect {
+    return {
+      name,
+      types,
+      queue: CONTENT_QUEUES[kind],
+      async run(event) {
+        const mediaId = workEventObjectId(event, types, 'mediaId');
+        const source = sourceIdentity(event, mediaId);
+        await withConnection(pool, (connection) => eventIndex(connection, source, event));
+        await handle[kind](mediaId);
+      },
+    };
+  }
+  return [
+    media('content_media_image', [MEDIA_WORK_EVENTS.image], 'image'),
+    media('content_media_purge', [...MEDIA_WORK_EVENTS.purge], 'purge'),
+  ];
+}
+
+function enqueueAuthorErasure(pool: Pool, client: WorkClient): Effect {
+  const types = [authorRequested];
   return {
-    name,
+    name: 'content_author_erasure',
     types,
-    ...(kind === 'image' ? { queue: CONTENT_QUEUES.image } : {}),
     async run(event) {
-      const objectId = workEventObjectId(event, types, kind === 'authorErase' ? 'operationId' : 'mediaId');
-      const source = sourceIdentity(event, objectId);
-      // Release the source connection/transaction before native durable enqueue.
-      // Binding may commit before enqueue fails; replay binds the same identity.
-      const { index, workflowID } =
-        kind === 'authorErase'
-          ? await bindErasure(pool, source, event, objectId)
-          : await withConnection(pool, async (connection) => {
-              const index = await eventIndex(connection, source, event);
-              return {
-                index,
-                workflowID: contentWorkWorkflowId(source, index, kind, kind === 'image' ? undefined : objectId),
-              };
-            });
+      const operationId = workEventObjectId(event, types, 'operationId');
+      const source = sourceIdentity(event, operationId);
+      // Release the source connection before enqueue. A retry binds the same identity.
+      const { index, workflowID } = await bindErasure(pool, source, event, operationId);
       if (workflowID === null) return;
       await client.enqueue(
         {
           applicationName: WORK_APPLICATION,
-          workflowName: CONTENT_WORKFLOWS[kind],
-          queueName: CONTENT_QUEUES[kind],
+          workflowName: CONTENT_WORKFLOWS.authorErase,
+          queueName: CONTENT_QUEUES.authorErase,
           workflowID,
           workflowIDReusePolicy: 'return-existing',
-          ...(kind === 'image' ? contentWorkQueueOptions(source) : {}),
         },
-        {
-          ...(kind === 'authorErase' ? { operationId: objectId } : { mediaId: objectId }),
-          source: contentWorkSource(source, index),
-        },
+        { operationId, source: contentWorkSource(source, index) },
       );
     },
   };
@@ -267,31 +273,14 @@ export function contentEffects(
   readIdentityMappings: (pool: Pool, originals: readonly string[]) => Promise<readonly RealmSubjectIdentityMapping[]>,
   receiveCanonicalGeneration?: CanonicalGenerationReceiver,
 ): Effect[] {
-  const realmSubject = createRealmSubjectLifecycle({
-    pool,
-    readIdentityMappings,
-    enqueueIdentity: async (work) => {
-      await client.enqueue(
-        {
-          applicationName: WORK_APPLICATION,
-          workflowName: REALM_SUBJECT_IDENTITY_WORKFLOW,
-          queueName: 'maintenance',
-          workflowID: realmSubjectIdentityWorkflowId(work),
-          workflowIDReusePolicy: 'return-existing',
-        },
-        work,
-      );
-    },
-  });
+  const realmSubject = createRealmSubjectLifecycle({ pool, readIdentityMappings });
   return [
     createBoardEffect(pool),
     createReportEffect(pool),
     createReportAssignmentEffect(pool),
     createReportOutcomeEffect(pool),
     createModerationDecisionEffect(pool),
-    enqueueEffect(pool, client, 'content_media_image', [MEDIA_WORK_EVENTS.image], 'image'),
-    enqueueEffect(pool, client, 'content_media_purge', [...MEDIA_WORK_EVENTS.purge], 'purge'),
-    enqueueEffect(pool, client, 'content_author_erasure', [authorRequested], 'authorErase'),
+    enqueueAuthorErasure(pool, client),
     enqueueSubjectReactionMergeEffect(pool, client),
     realmSubject.effect,
     ...(receiveCanonicalGeneration ? [createCanonicalWorkEffect(pool, receiveCanonicalGeneration)] : []),

@@ -12,8 +12,8 @@ const registerContent = createContentWorkModule({
 });
 import { relayEffects } from '../../src/events/effects.ts';
 import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
-import type { Envelope } from '../../src/events/log.ts';
-import { contentWorkWorkflowId } from '../../src/content/work-contract.ts';
+import type { MediaVariant } from '../../src/content/media.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
@@ -190,6 +190,8 @@ export type NativeEventSource = {
 };
 
 export async function uploadedEvent(pool: Pool, mediaId: string): Promise<NativeEventSource> {
+  const route = routeOf(mediaId);
+  if (route === null) throw new Error('Expected a routable media ID');
   const result = await pool.query<{
     partition_no: number;
     epoch: number;
@@ -199,9 +201,9 @@ export async function uploadedEvent(pool: Pool, mediaId: string): Promise<Native
   }>(
     `SELECT partition_no,epoch,position::text,event_seq,type
        FROM core.outbox
-      WHERE subject=$1 AND type='com.rezics.content.media.uploaded.v1'
-      ORDER BY position,event_seq`,
-    [mediaId],
+      WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.media.uploaded.v1'
+      ORDER BY position,event_seq LIMIT 2`,
+    [partitionOf(route), mediaId],
   );
   if (result.rows.length !== 1) throw new Error(`Expected one committed upload event for ${mediaId}`);
   const event = result.rows[0]!;
@@ -214,16 +216,33 @@ export async function uploadedEvent(pool: Pool, mediaId: string): Promise<Native
   };
 }
 
-export function imageWorkflowIds(source: NativeEventSource) {
-  const envelope = {
-    partition: source.partition,
-    epoch: source.epoch,
-    position: source.position,
-  } as Envelope;
-  return {
-    effect: effectWorkflowId(envelope, source.eventSeq, 'content_media_image'),
-    image: contentWorkWorkflowId(envelope, source.eventSeq, 'image'),
-  };
+export function imageEffectId(source: NativeEventSource) {
+  return effectWorkflowId(source, source.eventSeq, 'content_media_image');
+}
+
+export type NativeImage = Readonly<{
+  mediaId: string;
+  state: 'available' | 'rejected';
+  variants: readonly MediaVariant[];
+}>;
+
+/** The effect returns void. Read the terminal state and its exact derivatives in one snapshot. */
+export async function readNativeImage(pool: Pool, mediaId: string): Promise<NativeImage> {
+  const route = routeOf(mediaId);
+  if (route === null) throw new Error('Expected a routable media ID');
+  const { rows } = await pool.query<NativeImage>(
+    `SELECT m.media_id AS "mediaId", m.state,
+            coalesce((SELECT jsonb_agg(v ORDER BY v.format, v.width) FROM (
+              SELECT format, width, height, media_type AS "mediaType", byte_count AS "byteCount", sha256, key
+              FROM content.media_variant WHERE route=$1 AND media_id=$2 ORDER BY format, width LIMIT 13
+            ) v), '[]'::jsonb) AS variants
+       FROM content.media m WHERE m.route=$1 AND m.media_id=$2 AND m.state IN ('available', 'rejected')`,
+    [route, mediaId],
+  );
+  const image = rows[0];
+  if (!image || image.variants.length > 12 || (image.state === 'available') !== image.variants.length > 0)
+    throw new Error(`Invalid native image publication for ${mediaId}`);
+  return image;
 }
 
 export type NativeCollectionRuntime = {
@@ -372,19 +391,7 @@ export type HttpMedia = {
   readonly containerId: string;
   readonly sourceBytes: Uint8Array;
   readonly sourceDigest: string;
-  readonly image: {
-    readonly mediaId: string;
-    readonly state: 'available' | 'rejected' | 'already_terminal';
-    readonly variants: readonly {
-      readonly format: 'webp' | 'avif';
-      readonly width: number;
-      readonly height: number;
-      readonly mediaType: string;
-      readonly byteCount: number;
-      readonly sha256: string;
-      readonly key: string;
-    }[];
-  };
+  readonly image: NativeImage;
   readonly source: NativeEventSource;
 };
 
@@ -406,7 +413,7 @@ export async function createHttpMedia(options: {
   let stage = 'HTTP reservation';
   let mediaId: string | undefined;
   let source: NativeEventSource | undefined;
-  let ids: ReturnType<typeof imageWorkflowIds> | undefined;
+  let effectId: string | undefined;
   try {
     const reserved = await awaitNativeStage(
       stage,
@@ -456,18 +463,14 @@ export async function createHttpMedia(options: {
 
     stage = `committed upload event lookup for ${mediaId}`;
     source = await awaitNativeStage(stage, uploadedEvent(options.system.database.pool, mediaId));
-    ids = imageWorkflowIds(source);
+    effectId = imageEffectId(source);
     const sourceId = `${source.partition}.${source.epoch}.${source.position}.${source.eventSeq}`;
-    stage = `registered effect relay for source ${sourceId} (${ids.effect})`;
+    stage = `registered effect relay for source ${sourceId} (${effectId})`;
     await awaitNativeStage(stage, options.runtime.relayThrough(source.partition, source.position));
-    stage = `registered effect result for source ${sourceId} (${ids.effect})`;
-    await awaitNativeStage(stage, options.runtime.client.retrieveWorkflow(ids.effect).getResult());
-    stage = `production Sharp image result for source ${sourceId} (${ids.image})`;
-    const image = (await awaitNativeStage(
-      stage,
-      options.runtime.client.retrieveWorkflow(ids.image).getResult(),
-    )) as HttpMedia['image'];
-    if (image.mediaId !== mediaId) throw new Error('Native image workflow result is not linked to its upload source');
+    stage = `registered image effect for source ${sourceId} (${effectId})`;
+    await awaitNativeStage(stage, options.runtime.client.retrieveWorkflow(effectId).getResult());
+    stage = `native image publication for source ${sourceId}`;
+    const image = await awaitNativeStage(stage, readNativeImage(options.system.database.pool, mediaId));
     return {
       id: mediaId,
       reservationKey,
@@ -481,10 +484,10 @@ export async function createHttpMedia(options: {
     const sourceId = source
       ? `${source.partition}.${source.epoch}.${source.position}.${source.eventSeq}`
       : 'not committed';
-    const workflowIds = ids ? ` effect=${ids.effect} image=${ids.image}` : '';
+    const effect = effectId ? ` effect=${effectId}` : '';
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Native HTTP media ${options.keyPrefix.slice(0, 80)} failed at ${stage}; media=${mediaId ?? 'unknown'}; source=${sourceId}${workflowIds}; ${detail.slice(0, 1_000)}`,
+      `Native HTTP media ${options.keyPrefix.slice(0, 80)} failed at ${stage}; media=${mediaId ?? 'unknown'}, source=${sourceId}${effect}, ${detail.slice(0, 1_000)}`,
       { cause: error },
     );
   }

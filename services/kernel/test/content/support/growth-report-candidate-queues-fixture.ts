@@ -1,3 +1,4 @@
+import { dispatchContentEffects } from './dispatch-content-effects.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
@@ -393,7 +394,7 @@ async function startRegisteredContentRunner(base: ReactionRelayBase, pool: Pool,
     await work.launch();
     return {
       async dispatch(envelope: Envelope): Promise<void> {
-        await work!.effects.enqueue([envelope]);
+        await dispatchContentEffects(pool, work!.effects, [envelope]);
         for (const [index, event] of envelope.events.entries()) {
           for (const effect of registered.filter((candidate) => candidate.types.includes(event.type)))
             await client

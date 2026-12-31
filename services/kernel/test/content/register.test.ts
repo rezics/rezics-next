@@ -227,29 +227,41 @@ if (process.argv.includes('--content-registration')) {
         CONTENT_WORKFLOWS.collect,
         CONTENT_WORKFLOWS.authorErase,
         CONTENT_WORKFLOWS.importFromUrl,
-        'content.collect.partition',
         'content.board-rank.refresh',
         'content.notice-retention',
-        'content.notice-retention.partition',
         'content.board-slow.recovery',
         'content.board-slow.retention',
-        'content.erasePostRevisions',
         'content.publication-frequency.retention',
         'content.publication-frequency.shadow',
-        'content.moderation.assess-publication',
         KNOWLEDGE_LIFECYCLE_RESTORE_WORKFLOW,
       ]),
     );
-    expect(registration.steps).toContain(KNOWLEDGE_LIFECYCLE_RESTORE_STEP);
+    expect(registration.steps).toEqual(
+      expect.arrayContaining([
+        KNOWLEDGE_LIFECYCLE_RESTORE_STEP,
+        'content.collect.page',
+        'content.notice-retention.page',
+        'content.review-census.window',
+      ]),
+    );
+    expect(registration.workflows).not.toContain('content.collect.partition');
+    expect(registration.workflows).not.toContain('content.notice-retention.partition');
+    expect(registration.workflows).not.toContain('content.review-census.partition');
+    expect(registration.workflows).not.toContain('content.erasePostRevisions');
+    expect(registration.workflows).not.toContain('content.moderation.assess-publication');
     expect(registration.effects.map((effect) => effect.name)).toEqual([
       'content_review_discovery_source',
       'content_review_discovery_dispatch',
       'content_account_erasure',
+      'content_media_image',
+      'content_media_purge',
       'content_url_import',
       'content_post_erased',
       'content_realm_discovery_source',
       'content_reaction_count',
       'content_subject_thread',
+      'content_hosted_catalogue_subject',
+      'content_manuscript_discovery',
       'content_author_item',
       'content_report_reporter',
       'content_community_poll_ballot_locator',
@@ -257,16 +269,14 @@ if (process.argv.includes('--content-registration')) {
       'content_party_locator',
       'content_account_upload_index',
       'content_report_locator_installation',
-      'content_moderation_directory',
       'content_publication_frequency',
       'content_publication_frequency_shadow',
       'content_conversation_activity',
       'content_board_thread',
       'content_report_target',
+      'content_report_assignment',
       'content_report_outcome',
       'content_moderation_decision',
-      'content_media_image',
-      'content_media_purge',
       'content_author_erasure',
       'content_subject_reaction_merge',
       'content_realm_subject_lifecycle',
@@ -388,6 +398,14 @@ if (process.argv.includes('--content-registration')) {
         cronTimezone: 'UTC',
         automaticBackfill: false,
       },
+      ...['content.benchmark.execute', 'content.video.process', 'content.files.retire'].map((workflowName) => ({
+        scheduleName: workflowName + '.every-minute',
+        workflowName,
+        schedule: '* * * * *',
+        queueName: 'maintenance',
+        cronTimezone: 'UTC',
+        automaticBackfill: false,
+      })),
       {
         scheduleName: 'content.publication-frequency.shadow.every-minute',
         workflowName: 'content.publication-frequency.shadow',
@@ -411,15 +429,14 @@ if (process.argv.includes('--content-registration')) {
         'content.purge.step',
         'content.import.step',
         'content.authorErase.step',
-        'content.collect.step',
-        'content.notice-retention.cutoff',
+        'content.collect.page',
+        'content.hosted-publication-retention.page',
         'content.notice-retention.page',
         'content.board-slow.recovery.page',
         'content.board-slow.retention.page',
         'content.publication-frequency.retention.page',
         'content.publication-frequency.shadow.settle',
         'content.publication-frequency.shadow.prune',
-        'content.moderation.assess-publication.classify',
       ]),
     );
     expect(absenceLines(full.output)).toEqual([]);

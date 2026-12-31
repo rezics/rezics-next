@@ -1,12 +1,12 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { documentTextWithoutSpoilers } from '@rezics/document';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
+import { jsonParameter } from '../database/json.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { WORK_APPLICATION } from '../work/client.ts';
-import type { WorkContext } from '../work/registry.ts';
-import { moderationReadSnapshot } from './moderation-read-connection.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
 import { withWritableNoticeRoute } from './notices.ts';
 import {
   ContentNotFoundError,
@@ -19,26 +19,33 @@ import {
   assessPublicationSignal,
   createPublicationClassifier,
   readPublicationClassifierConfig,
+  type PublicationAssessment,
   type PublicationAssessmentSignal,
 } from './publication-assessment.ts';
+import claim from './publication-assessment-claim.sql';
+import currentLease from './publication-assessment-current.sql';
+import pending from './publication-assessment-due.sql';
+import settle from './publication-assessment-settle.sql';
 
-const WORKFLOW = 'content.moderation.assess-publication';
 const SOURCE_DEADLINE_MS = 3_000;
 const DISCLOSURE_DEADLINE_MS = 12_000;
-const MAX_AGE_MS = 24 * 60 * 60 * 1_000;
+const first = {
+  through: 'infinity',
+  due_at: '-infinity',
+  route: -1,
+  board_id: '00000000-0000-0000-0000-000000000000',
+  signal_id: '00000000-0000-0000-0000-000000000000',
+};
 
-function operands(signal: PublicationAssessmentSignal) {
-  const route = routeOf(signal.boardId);
+function validSignal(route: number, signal: PublicationAssessmentSignal) {
   const postRoute = routeOf(signal.postId);
-  if (
-    route === null ||
-    routeOf(signal.id) === null ||
-    postRoute === null ||
-    routeOf(signal.revisionId) !== postRoute ||
-    routeOf(signal.threadId) !== postRoute
-  )
-    return null;
-  return [route, signal.boardId, signal.id, signal.postId, signal.threadId, signal.revisionId] as const;
+  return (
+    routeOf(signal.boardId) === route &&
+    routeOf(signal.id) !== null &&
+    postRoute !== null &&
+    routeOf(signal.revisionId) === postRoute &&
+    routeOf(signal.threadId) === postRoute
+  );
 }
 
 function selectedPublicBody(signal: PublicationAssessmentSignal, value: PostEntry | null) {
@@ -61,123 +68,131 @@ export function registerPublicationAssessmentWork(
   fetch: (request: Request) => Promise<Response>,
   access: Access,
   now: () => number,
-): ((signal: PublicationAssessmentSignal) => Promise<void>) | undefined {
-  let config: ReturnType<typeof readPublicationClassifierConfig> = null;
+): boolean {
+  let config: ReturnType<typeof readPublicationClassifierConfig>;
   try {
     config = readPublicationClassifierConfig(context.env);
   } catch {
     console.warn('Content moderation classifier disabled: invalid configuration');
+    return false;
   }
+  if (!config) return false;
   const { pool, clock } = context;
-  const dependencies: ContentReadDependencies | null = config && {
+  const dependencies: ContentReadDependencies = {
     pool,
     access,
     clock,
     deadlineNow: now,
     tokens: readMembershipWorkConfig(context.env).referenceKeys,
   };
-  const classifier = config && createPublicationClassifier(config, fetch);
-  const model = config?.model;
-  const step = DBOS.registerStep(
-    async (signal: PublicationAssessmentSignal) => {
-      if (!classifier || !dependencies || !model) return;
-      const key = operands(signal);
-      if (!key) return;
-      const ageCutoff = new Date(clock().getTime() - MAX_AGE_MS);
-      const [route] = key;
-      const { value: pending } = await moderationReadSnapshot(
-        pool,
-        route,
-        now() + SOURCE_DEADLINE_MS,
-        async (client) => {
-          const exists = await client.query(
-            `SELECT 1 FROM content.publication_frequency_signal
-           WHERE route=$1 AND board_id=$2 AND signal_id=$3 AND post_id=$4 AND thread_id=$5 AND revision_id=$6
-             AND detected_at >= $7 AND assessment IS NULL`,
-            [...key, ageCutoff],
-          );
-          return exists.rowCount === 1;
-        },
-      );
-      if (!pending) return;
+  const classifier = createPublicationClassifier(config, fetch);
+  const { model } = config;
+  let after = first;
 
-      let retained: Parameters<RetainContentRead<PostEntry>>[0] | undefined;
-      await assessPublicationSignal(
-        {
-          classify: classifier,
-          model,
-          clock,
-          async readText(ref) {
-            try {
-              const { value } = await readPost(
-                dependencies,
-                ref.threadId,
-                ref.postId,
-                {
-                  actor: { kind: 'anonymous' },
-                  deadline: now() + DISCLOSURE_DEADLINE_MS,
-                },
-                undefined,
-                (current) => {
-                  retained = current;
-                },
-              );
-              const body = selectedPublicBody(ref, value);
-              return body ? documentTextWithoutSpoilers(body) : null;
-            } catch (error) {
-              if (!isConcealed(error)) throw error;
-              return null;
-            }
-          },
-          async stillCurrent(ref) {
-            try {
-              return retained !== undefined && selectedPublicBody(ref, (await retained()).value) !== null;
-            } catch (error) {
-              if (!isConcealed(error)) throw error;
-              return false;
-            }
-          },
-          async save(_ref, assessment) {
-            await withWritableNoticeRoute(
-              pool,
-              route,
-              async (client) => {
-                await client.query(
-                  `UPDATE content.publication_frequency_signal SET assessment=$8::jsonb
-                 WHERE route=$1 AND board_id=$2 AND signal_id=$3 AND post_id=$4 AND thread_id=$5 AND revision_id=$6
-                   AND detected_at >= $7 AND assessment IS NULL`,
-                  [...key, new Date(clock().getTime() - MAX_AGE_MS), JSON.stringify(assessment)],
-                );
-              },
-              now() + SOURCE_DEADLINE_MS,
-            );
-          },
-        },
-        signal,
-      );
-    },
-    {
-      name: `${WORKFLOW}.classify`,
-      retriesAllowed: true,
-      intervalSeconds: 5,
-      backoffRate: 2,
-      maxAttempts: 3,
-    },
-  );
-  DBOS.registerWorkflow((signal: PublicationAssessmentSignal) => step(signal), { name: WORKFLOW });
-  if (!config) return undefined;
-  return async (signal) => {
-    if (!operands(signal)) return;
-    const { id, boardId, postId, threadId, revisionId } = signal;
-    await context.client.enqueue(
-      {
-        applicationName: WORK_APPLICATION,
-        workflowName: WORKFLOW,
-        workflowID: `${WORKFLOW}:${id}`,
-        workflowIDReusePolicy: 'return-existing',
-        queueName: 'moderation-assessment',
-      },
-      { id, boardId, postId, threadId, revisionId },
+  async function page(): Promise<boolean> {
+    const due = await withBoundedReadConnection(pool, now() + SOURCE_DEADLINE_MS, (client) =>
+      pending.run(client, after),
     );
-  };
+    if (!due) {
+      after = first;
+      return false;
+    }
+    if (!due.due_at || !due.through) throw new Error('Missing publication assessment cursor');
+    // A pass has a fixed upper bound. Skip unavailable homes until the next pass.
+    const { route, board_id, signal_id, due_at, through } = due;
+    after = { route, board_id, signal_id, due_at, through };
+    if (!due.writable) return true;
+    const key = { route, board_id, signal_id };
+    const owned = await withWritableNoticeRoute(
+      pool,
+      route,
+      (client) => nativeSourceQuery(client, claim, { ...key, due_at, as_of: clock().toISOString() }),
+      now() + SOURCE_DEADLINE_MS,
+    );
+    if (!owned?.lease) return true;
+    const { post_id, thread_id, revision_id, assessment_attempt, lease } = owned;
+    const claimKey = { ...key, post_id, thread_id, revision_id, assessment_attempt, lease };
+    const signal = { id: signal_id, boardId: board_id, postId: post_id, threadId: thread_id, revisionId: revision_id };
+    let retained: Parameters<RetainContentRead<PostEntry>>[0] | undefined;
+    let result: PublicationAssessment | null = null;
+    let retry = false;
+    try {
+      if (validSignal(route, signal)) {
+        await assessPublicationSignal(
+          {
+            model,
+            clock,
+            async classify(input) {
+              // Disclosure can outlast a lease. Recheck before text leaves Content.
+              const current = await withWritableNoticeRoute(
+                pool,
+                route,
+                (client) => nativeSourceQuery(client, currentLease, { ...claimKey, as_of: clock().toISOString() }),
+                now() + SOURCE_DEADLINE_MS,
+              );
+              return current ? classifier(input) : null;
+            },
+            async readText(ref) {
+              try {
+                const { value } = await readPost(
+                  dependencies,
+                  ref.threadId,
+                  ref.postId,
+                  {
+                    actor: { kind: 'anonymous' },
+                    deadline: now() + DISCLOSURE_DEADLINE_MS,
+                  },
+                  undefined,
+                  (current) => {
+                    retained = current;
+                  },
+                );
+                const body = selectedPublicBody(ref, value);
+                return body ? documentTextWithoutSpoilers(body) : null;
+              } catch (error) {
+                if (!isConcealed(error)) throw error;
+                return null;
+              }
+            },
+            async stillCurrent(ref) {
+              try {
+                return retained !== undefined && selectedPublicBody(ref, (await retained()).value) !== null;
+              } catch (error) {
+                if (!isConcealed(error)) throw error;
+                return false;
+              }
+            },
+            async save(_ref, assessment) {
+              result = assessment;
+            },
+          },
+          signal,
+        );
+      }
+    } catch {
+      retry = true;
+    }
+    await withWritableNoticeRoute(
+      pool,
+      route,
+      (client) =>
+        nativeSourceQuery(client, settle, {
+          ...claimKey,
+          as_of: clock().toISOString(),
+          assessment: result === null ? null : jsonParameter(result),
+          retry,
+        }),
+      now() + SOURCE_DEADLINE_MS,
+    );
+    return true;
+  }
+
+  context.addService(() =>
+    startPageService(
+      pool,
+      { consumer: 'content_publication_assessment', activeMs: 0, idleMs: 500, retryMs: 1_000 },
+      page,
+    ),
+  );
+  return true;
 }

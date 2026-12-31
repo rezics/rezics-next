@@ -942,7 +942,7 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
     }
   });
 
-  test('native URL workflow invokes the production import rejection and governance cleanup with ID-only source', async () => {
+  test('native URL workflow commits rejection before cleaning up the ID-only import', async () => {
     const store = storageFixture();
     const pool = new pg.Pool({ connectionString: databaseUrl });
     configureTestReceiptKeys(pool);

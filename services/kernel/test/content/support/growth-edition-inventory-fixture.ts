@@ -1,3 +1,4 @@
+import { dispatchContentEffects } from './dispatch-content-effects.ts';
 import { createEditionSource, editionReceiptKey } from './edition-source.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { expect } from 'bun:test';
@@ -265,7 +266,7 @@ export async function createGrowthEditionInventoryFixture() {
       expect(envelope.position).toBe(BigInt(receipt.position));
       const eventSeq = envelope.events.findIndex((event) => event.type === 'com.rezics.content.edition.created.v1');
       expect(envelope.events[eventSeq]?.subject).toBe(edition.editionId);
-      await work!.effects.enqueue([envelope]);
+      await dispatchContentEffects(native.database.pool, work!.effects, [envelope]);
       await workerClient!
         .retrieveWorkflow(effectWorkflowId(envelope, eventSeq, indexEffect!.name))
         .getResult({ pollingIntervalMs: 10 });

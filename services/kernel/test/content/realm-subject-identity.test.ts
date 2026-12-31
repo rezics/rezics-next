@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { createRealmSubjectCandidates, projectRealmSubjectIdentity } from '../../src/content/realm-subject-candidates.ts';
+import {
+  createRealmSubjectCandidates,
+  projectRealmSubjectIdentity,
+} from '../../src/content/realm-subject-candidates.ts';
 import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
 import {
   createRealmSubjectLifecycle,
@@ -22,7 +25,10 @@ test.serial(
     try {
       const { pool, admin } = world.db;
       const realm = world.realm.realmId as string;
-      const lifecycle = createRealmSubjectLifecycle({ pool, readIdentityMappings: readTestRealmSubjectIdentityMappings });
+      const lifecycle = createRealmSubjectLifecycle({
+        pool,
+        readIdentityMappings: readTestRealmSubjectIdentityMappings,
+      });
       const store = createRealmSubjectCandidates(pool);
       // Unresolved but routable originals exercise null mappings and signed deltas across 128 homes.
       const originals = [world.conceptId, ...Array.from({ length: 127 }, (_, i) => newId(16 * i))];
@@ -35,11 +41,13 @@ test.serial(
         visibility: 'published',
       });
       const state = async () =>
-        (await admin.query<{ original_id: string; active: boolean; published: string }>(
-          `SELECT original_id,active,thread_published_at::text AS published
+        (
+          await admin.query<{ original_id: string; active: boolean; published: string }>(
+            `SELECT original_id,active,thread_published_at::text AS published
            FROM content.realm_subject_candidate WHERE route=$1 AND realm_id=$2 AND thread_id=$3 ORDER BY original_id`,
-          [routeOf(realm), realm, thread.id],
-        )).rows;
+            [routeOf(realm), realm, thread.id],
+          )
+        ).rows;
       const trace = observeSql(pool);
       try {
         expect(await lifecycle.repairPage()).toEqual({ examined: 1, failures: 0 });
@@ -136,14 +144,22 @@ test.serial(
       const identityRoute = routeOf(original)!;
       const snapshot = async () =>
         (await store.byOriginal(original, { route: -1, realm: zero, thread: zero }, deadline()))[0]!;
-      async function ticket(position: string) {
-        const work = { original, partition: partitionOf(identityRoute), epoch: 1, position, eventId: crypto.randomUUID() };
+      async function ticket(position: string, subject = original) {
+        const eventId = crypto.randomUUID();
         await admin.query(
           `INSERT INTO content.realm_subject_identity_work
            (route,source_partition,source_epoch,source_position,event_id,original_id) VALUES ($1,$2,1,$3,$4,$5)`,
-          [identityRoute, work.partition, position, work.eventId, original],
+          [identityRoute, partitionOf(identityRoute), position, eventId, subject],
         );
-        return work;
+        return eventId;
+      }
+      async function progress(eventId: string) {
+        const { rows } = await admin.query(
+          `SELECT after_thread_id,complete FROM content.realm_subject_identity_work
+           WHERE route=$1 AND event_id=$2`,
+          [identityRoute, eventId],
+        );
+        return rows[0];
       }
 
       // The native home advances beyond the opening without changing its links.
@@ -153,17 +169,20 @@ test.serial(
       });
       const redirect = { terminal: sibling, identityEpoch: '2' };
       const repair = createRealmSubjectLifecycle({ pool, readIdentityMappings: async () => [redirect] });
-      const baseline = await ticket('1');
+      // A blocked key cannot strand its neighbour or lose a bit of the native position.
+      const unrelated = await ticket('9007199254740992', newId(identityRoute));
+      const baseline = await ticket('9007199254740993');
       const pending = createRealmSubjectLifecycle({
         pool,
         readIdentityMappings: async () =>
-          projectRealmSubjectIdentityMappings([
-            { state: 'pending', original, job: { jobId: baseline.eventId, epoch: 2n } },
-          ]),
+          projectRealmSubjectIdentityMappings([{ state: 'pending', original, job: { jobId: baseline, epoch: 2n } }]),
       });
-      await expect(pending.identityPage(baseline, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      await expect(pending.repairIdentityPage(deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
       expect(await snapshot()).toMatchObject(first);
-      expect((await repair.identityPage(baseline, deadline())).state).toBe('more');
+      expect(await pending.repairIdentityPage(deadline())).toBe(true);
+      expect(await progress(unrelated)).toMatchObject({ complete: true });
+      expect(await progress(baseline)).toEqual({ after_thread_id: zero, complete: false });
+      expect(await repair.repairIdentityPage(deadline())).toBe(true);
       expect(await snapshot()).toMatchObject({
         ...first,
         ...redirect,
@@ -172,7 +191,11 @@ test.serial(
         position: cut.position,
         discussionType: 'skos:Concept',
       });
-      expect((await repair.identityPage(baseline, deadline())).state).toBe('done');
+      // Another worker can finish the exact cursor without revisiting the first mapping.
+      expect(await progress(baseline)).toEqual({ after_thread_id: threadId, complete: false });
+      expect(await pending.repairIdentityPage(deadline())).toBe(true);
+      expect(await progress(baseline)).toMatchObject({ complete: true });
+      expect(await repair.repairIdentityPage(deadline())).toBe(false);
       // A second producer finishes the same ordinal before the slower read returns.
       const delayed = createRealmSubjectCensus(pool, async () => {
         await census.step(route, deadline());
@@ -185,7 +208,7 @@ test.serial(
       expect(await store.fence(realm, threadId, cut, deadline())).toBe(true);
       await store.write({ ...first, discussionType: null }, cut, 'live', deadline(), await snapshot());
       const stale = await snapshot();
-      const live = await ticket('2');
+      const live = await ticket('9007199254740994');
       const raced = createRealmSubjectLifecycle({
         pool,
         async readIdentityMappings() {
@@ -193,10 +216,13 @@ test.serial(
           return [{ terminal: original, identityEpoch: '9007199254740994' }];
         },
       });
-      await expect(raced.identityPage(live, deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      await expect(raced.repairIdentityPage(deadline())).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(await progress(live)).toEqual({ after_thread_id: zero, complete: false });
       expect(await snapshot()).toMatchObject({ ...redirect, live: true, position: cut.position });
       const current = await coverage();
-      expect((await repair.identityPage(live, deadline())).state).toBe('more');
+      expect(await repair.repairIdentityPage(deadline())).toBe(true);
+      expect(await progress(live)).toEqual({ after_thread_id: threadId, complete: false });
+      await repair.repairIdentityPage(deadline());
       expect(await coverage()).toEqual(current);
       expect(await store.write({ ...second, discussionType: 'skos:Concept' }, cut, 'live', deadline())).toBe(true);
 
@@ -210,7 +236,11 @@ test.serial(
       ).rejects.toMatchObject({ code: 'dependency_unavailable' });
       expect((await snapshot()).active).toBe(false);
       // A withdrawn association no longer depends on the retired Subject's availability.
-      expect((await pending.identityPage(await ticket('3'), deadline())).state).toBe('more');
+      const withdrawn = await ticket('9007199254740995');
+      expect(await pending.repairIdentityPage(deadline())).toBe(true);
+      expect(await progress(withdrawn)).toEqual({ after_thread_id: threadId, complete: false });
+      await pending.repairIdentityPage(deadline());
+      expect(await progress(withdrawn)).toMatchObject({ complete: true });
       expect(await coverage()).toEqual(removed);
     } finally {
       await world.close();

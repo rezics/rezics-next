@@ -126,16 +126,16 @@ without reading the retired original's Semantic home.
 
 Captured-cut work runs on the Content maintenance queue. The minute schedule advances at most 16 route pages per
 invocation, with at most 32 census steps per route page. Its singleton route cursor and each census route's cut,
-generation, keyset and ordinal survive retries. Identity changes enqueue one durable keyed repair and continue in
-32-candidate pages. A page that has not finished, has an unavailable mapping, or loses its native home leaves
+generation, keyset and ordinal survive retries. Identity changes [record one native repair](realm-subject-identity-record.sql)
+per source event and continue in 32-candidate pages. An unfinished page, an unavailable mapping or a lost native home leaves
 maintenance unavailable. A scope event is only an invalidation wake and never advances census coverage.
 
 [`realm-subject-scope.ts`](realm-subject-scope.ts) observes the current Realm head and lifecycle together with monotone invalidation generations. Board creation or board takedown
 advances the owning Realm's board-set generation, invalidating observations that include either discussion or review
 threads without descendant candidate fanout. Realm lifecycle or revision events advance the Realm generation. Reader bans and grants remain current disclosure checks and cause no population-wide fanout.
 
-`registerContent` mounts the effect. [Content work](work.ts) registers the identity
-continuation workflow and bounded census schedule. `createRealmSubjectLifecycle` exposes the maintenance and scope
+[Content registration](register.ts) mounts the effect. [Content work](work.ts) starts the native identity
+page service and the bounded census schedule. `createRealmSubjectLifecycle` exposes the maintenance and scope
 capabilities consumed by `createRealmSubjectSearchSource`, which supplies the exact current disclosure port to
 `createRealmSubjectSource`. Missing native maintenance coverage, current Access authority or disclosure remains
 unavailable. A structural census alone never claims a ready population. The factory, lifecycle and disclosure owners
@@ -232,12 +232,24 @@ type, source version and opening revision must still match. A lost update keeps 
 pending. The original, first publication key, live status and sibling links stay intact.
 Terminal and epoch identify the mapping together because epochs belong to control homes.
 
-Read one indexed page of up to 32 candidates for this original, with the current opening
-and Board for each matching Thread. Check the mapping and original type twice, update
-at most 32 matching candidates conditionally and advance one cursor. Each workflow
-hands the next page to a new workflow identity. [Identity repair](../../test/content/realm-subject-identity.test.ts)
-interleaves concurrent changes to a mapping, census and delivery of the same original,
-and withdrawal during repair.
+The lifecycle effect verifies the original event and commits its repair before
+acknowledgement. Replaying the event preserves the native cursor and completion flag.
+Each service turn [selects one pending event](realm-subject-identity-pending.sql)
+in descending key order. At the end of a pass it seeks again from the top. The local
+scan position advances even on failure, so a blocked home leaves other work eligible.
+A restart can revisit any unfinished event. The service reports only activity or
+failure under a fixed name. Subject identifiers and candidate cursors stay in Content.
+
+[Read the original and cursor](realm-subject-identity-read.sql) at the event's
+current home. Read up to 32 indexed candidates for that original and the current
+opening and Board for each matching Thread. Check the mapping and original type
+twice before [advancing the exact cursor](realm-subject-identity-advance.sql).
+An empty candidate page completes the event. A failed verification or concurrent
+advance leaves the next attempt to read the committed state.
+[Identity repair](../../test/content/realm-subject-identity.test.ts) covers
+interrupted passes, concurrent mapping changes and withdrawal during repair.
+[Account label delivery](../../test/content/realm-subject-lifecycle.test.ts)
+checks native recovery and replay without a separate SDK workflow.
 
 #### Captured census continuation
 

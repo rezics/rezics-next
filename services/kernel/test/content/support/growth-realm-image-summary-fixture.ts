@@ -13,7 +13,7 @@ import { mediaRealmDownloadFixture } from '../media-realm-download-fixture.ts';
 import {
   composeNativeCollectionRuntime,
   createMediaObjectStore,
-  imageWorkflowIds,
+  imageEffectId,
   uploadedEvent,
 } from '../media-native-collection-fixture.ts';
 
@@ -87,23 +87,25 @@ export async function realmImageSummaryFixture() {
         key: completionKey,
       });
       const source = await uploadedEvent(db.pool, id);
-      const ids = imageWorkflowIds(source);
+      const effect = imageEffectId(source);
+      const readState = async () => {
+        const { rows } = await db.admin.query('SELECT state FROM content.media WHERE route=$1 AND media_id=$2', [
+          route,
+          id,
+        ]);
+        return rows[0]?.state;
+      };
       await work.relayThrough(source.partition, source.position);
-      await work.client.retrieveWorkflow(ids.effect).getResult();
-      expect(await work.client.retrieveWorkflow(ids.image).getResult()).toMatchObject({
-        mediaId: id,
-        state: 'available',
-      });
+      await work.client.retrieveWorkflow(effect).getResult();
+      expect(await readState()).toBe('available');
       const objects = store.inspect(`m/${id}/`);
-      // Native receipt replay and terminal workflow retrieval cannot republish derivatives.
+      // Native receipt replay and rereading the completed effect cannot republish derivatives.
       await native.checked('POST', `/v1/media/${id}:complete`, body, 200, {
         bearer: alice.websiteBearer,
         key: completionKey,
       });
-      expect(await work.client.retrieveWorkflow(ids.image).getResult()).toMatchObject({
-        mediaId: id,
-        state: 'available',
-      });
+      await work.client.retrieveWorkflow(effect).getResult();
+      expect(await readState()).toBe('available');
       expect(store.inspect(`m/${id}/`)).toEqual(objects);
       expect(
         (
@@ -239,9 +241,7 @@ export async function realmImageSummaryFixture() {
             const end = new Date(Date.UTC(2000, 0, 1) + ordinal * 2000 + 1000).toISOString();
             const rows: Record<string, Row[]> = {};
             if (axis === 'population' || ordinal === 0) {
-              rows['community.realm'] = [
-                { ...templates.realm, route, realm_id: rid,  head_revision_id: revision },
-              ];
+              rows['community.realm'] = [{ ...templates.realm, route, realm_id: rid, head_revision_id: revision }];
             }
             rows['community.realm_revision'] = [
               {

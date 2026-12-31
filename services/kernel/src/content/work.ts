@@ -8,17 +8,14 @@ import { runAuthorErasure, type NativeDurableStep } from './erasure-workflow.ts'
 import { processImportedMedia } from './media-import-job.ts';
 import type { MediaImportFetchConfig } from './media-import.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerContentPage } from './scheduled-page.ts';
 import { Value } from 'typebox/value';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
-import { WORK_APPLICATION } from '../work/client.ts';
-import type { WorkContext, WorkModule } from '../work/registry.ts';
-import {
-  readDueContentRetention,
-  type RetentionFamily,
-  type RetentionFrontier,
-  type RetentionPartition,
-} from './retention-routes.ts';
+import { startPageService, type WorkContext, type WorkModule } from '../work/registry.ts';
+import { advanceHostedRetentionSegment, advanceRetentionPage } from './retention-routes.ts';
 import { clearErasedPostRevisions } from './erased-post-cleanup.ts';
+import type { Effect } from '../events/effects.ts';
+import { coordinateContentEffect } from './effect-source.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import {
   CONTENT_RANK_HOME_WINDOW,
@@ -49,7 +46,7 @@ import { createCommunityPollBallotLocatorEffect } from './community-poll-erasure
 import { createCreatorEditionIndexEffect } from './edition-index.ts';
 import { createAccountUploadIndexEffect } from './account-erasure-uploads.ts';
 import { registerAccountErasureWork } from './account-erasure.ts';
-import { createUrlImportEffect } from './relays.ts';
+import { createMediaEffects, createUrlImportEffect } from './relays.ts';
 import { createSubjectThreadEffect } from './subject-thread-index.ts';
 import { createManuscriptDiscoveryEffect } from './manuscript-discovery-index.ts';
 import { createHostedCatalogueSubjectEffect } from './hosted-catalogue-subject-index.ts';
@@ -66,9 +63,6 @@ import {
   REALM_SUBJECT_CENSUS_PAGE,
   REALM_SUBJECT_CENSUS_SCHEDULE,
   REALM_SUBJECT_CENSUS_WORKFLOW,
-  REALM_SUBJECT_IDENTITY_WORKFLOW,
-  realmSubjectIdentityWorkflowId,
-  type RealmSubjectIdentityWork,
 } from './realm-subject-lifecycle.ts';
 import type { MediaStorage } from './media-storage.ts';
 import {
@@ -88,11 +82,9 @@ export const CONTENT_CONVERSATION_ACTIVITY_REPAIR_SCHEDULE = 'content.conversati
 export const CONTENT_NOTICE_RETENTION_SCHEDULE = 'content.notice-retention.hourly';
 export const BOARD_SLOW_RECOVERY_SCHEDULE = 'content.board-slow.recovery.each-minute';
 export const BOARD_SLOW_RETENTION_SCHEDULE = 'content.board-slow.retention.daily';
-const PARTITION_WORKFLOW = 'content.collect.partition';
 const BOARD_RANK_WORKFLOW = 'content.board-rank.refresh';
 const CONVERSATION_ACTIVITY_REPAIR_WORKFLOW = 'content.conversation-activity.repair';
 const NOTICE_RETENTION_WORKFLOW = 'content.notice-retention';
-const NOTICE_RETENTION_PARTITION_WORKFLOW = 'content.notice-retention.partition';
 const BOARD_SLOW_RECOVERY_WORKFLOW = 'content.board-slow.recovery';
 const BOARD_SLOW_RETENTION_WORKFLOW = 'content.board-slow.retention';
 const BATCH_SIZE = 100;
@@ -125,6 +117,19 @@ type ContentWorkOptions = Readonly<{
   /** Test-only switch for phase tests that exercise the bounded page without its event-driven coordinator. */
   registerErasureParticipant?: boolean;
 }>;
+
+/** Use the original queue and receipt for automatic image work. Rejection
+ * commits its cleanup fence and event before the idempotent prefix delete. */
+export function createMediaWorkEffects(pool: Pool, storage: MediaStorage): Effect[] {
+  return createMediaEffects(pool, {
+    async image(mediaId) {
+      await createImageJob(pool, storage).process(mediaId);
+    },
+    async purge(mediaId) {
+      await createErasureJob(pool, storage).purgeObject(mediaId);
+    },
+  }).map((effect) => coordinateContentEffect(pool, effect));
+}
 
 /** Registers into the shared kernel runtime; owns neither queues nor process resources. */
 export function createContentWork(options: ContentWorkOptions): WorkModule {
@@ -160,70 +165,60 @@ async function registerWork(
   });
   if (options.registerErasureParticipant !== false) registerAccountErasureWork(context, storage, options.routeKey);
   const retry = contentStepRetryOptions(options.stepRetryDelaySeconds);
-  const repairClassifications = DBOS.registerStep(
-    (pass: string | null) => repairDiscussionClassificationPage(context.pool, now() + 30_000, undefined, pass),
-    { name: 'content.discussion-classification.repair.page', retriesAllowed: false },
-  );
-  DBOS.registerWorkflow(
+  const repairClassifications = registerContentPage(
     async () => {
+      // Never serialize an owner pass. The native reservation advances the
+      // frontier, and a concurrent wrap stops this turn.
       let pass: string | null = null;
       let failures = 0;
       for (let page = 0; page < 16; page++) {
-        const turn = await repairClassifications(pass);
+        const turn = await repairDiscussionClassificationPage(context.pool, now() + 30_000, undefined, pass);
         failures += turn.failures;
         pass = turn.continuation;
         if (!pass) break;
       }
-      return { failures };
+      if (failures) console.warn('Discussion classification repairs deferred', failures);
     },
-    { name: CLASSIFICATION_REPAIR_WORKFLOW },
+    { name: 'content.discussion-classification.repair.page', retriesAllowed: false },
   );
-  const repairDrafts = DBOS.registerStep(() => repairOwnDraftPage(context.pool), {
+  DBOS.registerWorkflow(async () => repairClassifications(), { name: CLASSIFICATION_REPAIR_WORKFLOW });
+  const repairDrafts = registerContentPage(async () => (await repairOwnDraftPage(context.pool)).complete, {
     name: 'content.ownDrafts.repair.page',
     ...retry,
   });
   DBOS.registerWorkflow(
     async () => {
-      for (let page = 0; page < 16; page++) if ((await repairDrafts()).complete) return;
+      for (let page = 0; page < 16; page++) if (await repairDrafts()) return;
     },
     { name: OWN_DRAFT_REPAIR_WORKFLOW },
   );
   for (const queue of Object.values(CONTENT_QUEUES)) {
     if (!(queue in context.queues)) throw new Error('Content requires shared kernel queues');
   }
-  const realmSubjectIdentityPage = DBOS.registerStep(
-    async (work: RealmSubjectIdentityWork) => realmSubject.identityPage(work, now() + 30_000),
-    { name: 'content.realmSubject.identity.page', ...retry },
+  context.addService(() =>
+    startPageService(
+      context.pool,
+      { consumer: 'content_realm_subject_identity', activeMs: 0, idleMs: 500, retryMs: 1_000 },
+      () => realmSubject.repairIdentityPage(now() + 30_000),
+    ),
   );
-  DBOS.registerWorkflow(
-    async (work: RealmSubjectIdentityWork) => {
-      const page = await realmSubjectIdentityPage(work);
-      if (page.state === 'unknown') throw new Error('Realm Subject identity page is unavailable');
-      if (page.state === 'more') {
-        if (!page.after) throw new Error('Realm Subject identity continuation has no key');
-        await context.client.enqueue(
-          {
-            applicationName: WORK_APPLICATION,
-            workflowName: REALM_SUBJECT_IDENTITY_WORKFLOW,
-            queueName: 'maintenance',
-            workflowID: realmSubjectIdentityWorkflowId(work, page.after),
-            workflowIDReusePolicy: 'return-existing',
-          },
-          work,
-        );
-      }
+  const repairRealmSubjects = registerContentPage(
+    async () => {
+      const { failures } = await realmSubject.repairPage(now() + 30_000);
+      if (failures) console.warn('Realm Subject repairs deferred', failures);
     },
-    { name: REALM_SUBJECT_IDENTITY_WORKFLOW },
+    {
+      name: 'content.realmSubject.repair.page',
+      retriesAllowed: false,
+    },
   );
-  const repairRealmSubjects = DBOS.registerStep(() => realmSubject.repairPage(now() + 30_000), {
-    name: 'content.realmSubject.repair.page',
-    retriesAllowed: false,
-  });
-  const realmSubjectCensusPage = DBOS.registerStep(
+  const realmSubjectCensusPage = registerContentPage(
     async () => {
       const cursor = await realmSubject.sweepCursor(now() + 30_000);
-      if (cursor.complete) return { state: 'complete' as const };
-      return realmSubject.sweep(cursor.route, REALM_SUBJECT_CENSUS_PAGE, now() + 30_000);
+      return (
+        cursor.complete ||
+        (await realmSubject.sweep(cursor.route, REALM_SUBJECT_CENSUS_PAGE, now() + 30_000)).state === 'complete'
+      );
     },
     { name: 'content.realmSubject.census.page', ...retry },
   );
@@ -233,11 +228,12 @@ async function registerWork(
       await repairRealmSubjects();
       // Sixteen route pages per invocation keep the scheduled source walk finite.
       for (let page = 0; page < 16; page++) {
-        if ((await realmSubjectCensusPage()).state === 'complete') return;
+        if (await realmSubjectCensusPage()) return;
       }
     },
     { name: REALM_SUBJECT_CENSUS_WORKFLOW },
   );
+  context.addEffects(createMediaWorkEffects(context.pool, storage));
   const purge = DBOS.registerStep(
     async (input: ContentWorkInput) => {
       validateInput(input);
@@ -247,34 +243,10 @@ async function registerWork(
   );
   DBOS.registerWorkflow(async (input: ContentWorkInput) => purge(input), { name: CONTENT_WORKFLOWS.purge });
 
-  function rejectionStorage(input: ContentWorkInput): MediaStorage {
-    // The production image job commits rejection before requesting cleanup. Route
-    // that cleanup through the independent governance queue, including on replay.
-    const imageStorage: MediaStorage = {
-      get: (key) => storage.get(key),
-      put: (key, bytes, metadata) => storage.put(key, bytes, metadata),
-      async deletePrefix(prefix) {
-        if (prefix !== `m/${input.mediaId}/`) throw new Error('Invalid rejected image prefix');
-        const workflowID = contentWorkWorkflowId(
-          { ...input.source, position: BigInt(input.source.position) },
-          input.source.eventIndex,
-          'purge',
-          input.mediaId,
-        );
-        const cleanup = await context.client.enqueue(
-          { workflowName: CONTENT_WORKFLOWS.purge, queueName: CONTENT_QUEUES.purge, workflowID },
-          input,
-        );
-        await cleanup.getResult();
-      },
-    };
-    return imageStorage;
-  }
   const image = DBOS.registerStep(
     async (input: ContentWorkInput) => {
       validateInput(input);
-      const imageStorage = rejectionStorage(input);
-      return createImageJob(context.pool, imageStorage).process(input.mediaId);
+      return createImageJob(context.pool, storage).process(input.mediaId);
     },
     { name: 'content.image.step', ...retry },
   );
@@ -290,7 +262,7 @@ async function registerWork(
           routeKey: options.routeKey,
           clock: context.clock,
           fetchConfig: options.fetchConfig,
-          storage: rejectionStorage(input),
+          storage,
         },
         input.mediaId,
       );
@@ -355,235 +327,148 @@ async function registerWork(
     { name: CONTENT_WORKFLOWS.subjectReactionMerge },
   );
 
-  const collect = DBOS.registerStep(
-    async (partition: number) => {
-      await recoverDiscoveryMutations(context.pool, partition);
-      const outcome = await createCollectionJob(context.pool, storage, { clock: context.clock }).collectPartition(
-        partition,
-        BATCH_SIZE,
-      );
-      // A stalled pending fence remains retryable native work; no custom checkpoint.
-      if (!outcome.complete && outcome.examined === 0) throw new Error('Content collection has pending work');
-      return outcome;
-    },
-    { name: 'content.collect.step', ...retry },
+  const selected = new Set(partitions);
+  const collect = registerContentPage(
+    async () =>
+      advanceRetentionPage(
+        context.pool,
+        'collect',
+        context.clock(),
+        selected,
+        PARTITION_CONCURRENCY,
+        async ({ partition, media }) => {
+          if (!media) return true;
+          await recoverDiscoveryMutations(context.pool, partition);
+          const outcome = await createCollectionJob(context.pool, storage, { clock: context.clock }).collectPartition(
+            partition,
+            BATCH_SIZE,
+          );
+          if (!outcome.complete && outcome.examined === 0) throw new Error('Content collection has pending work');
+          return outcome.complete;
+        },
+      ),
+    { name: 'content.collect.page', ...retry },
   );
-  const hostedPublicationRetentionCutoff = DBOS.registerStep(async () => new Date(now()).toISOString(), {
-    name: 'content.hosted-publication-retention.cutoff',
-    ...retry,
-  });
-  const hostedPublicationRetentionPage = DBOS.registerStep(
-    async (passId: string, cutoff: string) => advanceHostedPublicationRetention(context.pool, passId, new Date(cutoff)),
+  const hostedPublicationRetention = registerContentPage(
+    async (passId: string, last: boolean) =>
+      advanceHostedRetentionSegment(
+        context.pool,
+        new Date(now()),
+        last,
+        async (cutoff) => (await advanceHostedPublicationRetention(context.pool, passId, cutoff)).hasMoreWork,
+      ),
     { name: 'content.hosted-publication-retention.page', ...retry },
   );
-  const dueContent = DBOS.registerStep(
-    async (family: RetentionFamily, cutoff: string | null, frontier: RetentionFrontier) =>
-      readDueContentRetention(context.pool, family, cutoff ?? context.clock().toISOString(), frontier),
-    { name: 'content.retention.due', ...retry },
-  );
-  const selectedPartitions = new Set(partitions);
-  async function drainDue(
-    family: RetentionFamily,
-    cutoff: string | null,
-    run: (work: RetentionPartition, cutoff: string, id: string) => Promise<unknown>,
-  ) {
-    let frontier: RetentionFrontier = {};
-    const sweep = DBOS.workflowID!;
-    for (let page = 0; ; page++) {
-      const due = await dueContent(family, cutoff, frontier);
-      const selected = due.work.filter((work) => selectedPartitions.has(work.partition));
-      for (let offset = 0; offset < selected.length; offset += PARTITION_CONCURRENCY) {
-        await Promise.all(
-          selected
-            .slice(offset, offset + PARTITION_CONCURRENCY)
-            .map((work) => run(work, due.cutoff, `${sweep}:due:${page}:partition:${work.partition}`)),
-        );
-      }
-      if (due.complete) return;
-      cutoff = due.cutoff;
-      frontier = due.frontier;
-    }
-  }
-  const drain = DBOS.registerWorkflow(
-    async (partition: number, selected?: { routes: number[]; media: boolean; cutoff: string }) => {
-      if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
-        throw new RangeError('Invalid collection partition');
-      if (selected && !selected.media) return;
-      // Each bounded batch is its own durable step, so recovery replays progress.
-      while (!(await collect(partition)).complete) {
-        /* Drain actual changed rows only. */
-      }
-    },
-    { name: PARTITION_WORKFLOW },
-  );
   DBOS.registerWorkflow(
-    async (_scheduledDate: Date, _context: unknown) => {
-      // The scheduled timestamp never supplies a command cutoff. The job obtains T.
+    async () => {
       const sweep = DBOS.workflowID!;
-      const cutoff = await hostedPublicationRetentionCutoff();
-      for (let segment = 0; segment < HOSTED_PUBLICATION_RETENTION_SWEEP_STEP_BUDGET; segment++) {
-        const result = await hostedPublicationRetentionPage(`${sweep}:retention:${segment}`, cutoff);
-        if (!result.hasMoreWork) break;
+      const budget = HOSTED_PUBLICATION_RETENTION_SWEEP_STEP_BUDGET;
+      for (let segment = 0; segment < budget; segment++) {
+        if (!(await hostedPublicationRetention(`${sweep}:retention:${segment}`, segment + 1 === budget))) break;
       }
-      if (await DBOS.patch('content.collect.due-routes')) {
-        await drainDue('collect', null, async (work, cutoff, workflowID) => {
-          const handle = await DBOS.startWorkflow(drain, { workflowID })(work.partition, {
-            routes: work.routes,
-            media: work.media,
-            cutoff,
-          });
-          await handle.getResult();
-        });
-        return;
-      }
-      // A maintenance slot stays occupied until all children complete. Queuing
-      // children behind their parents would deadlock when two sweeps overlap.
-      for (let offset = 0; offset < partitions.length; offset += PARTITION_CONCURRENCY) {
-        const handles = await Promise.all(
-          partitions.slice(offset, offset + PARTITION_CONCURRENCY).map((partition) =>
-            DBOS.startWorkflow(drain, {
-              workflowID: `${sweep}:partition:${partition}`,
-            })(partition),
-          ),
-        );
-        await Promise.all(handles.map((handle) => handle.getResult()));
+      while (!(await collect())) {
+        // The native pass retains the cutoff and advances only drained witnesses.
       }
     },
     { name: CONTENT_WORKFLOWS.collect },
   );
-  const rankHomes = DBOS.registerStep(
+  const refreshRanks = registerContentPage(
     async (homes: readonly number[]) => {
       const application = tryContentApplication();
       const deadline = now() + CONTENT_WORKER_STEP_MS;
-      return application
-        ? application.pendingRankHomes(context.pool, homes, deadline)
-        : pendingBoardRankHomes(context.pool, context.clock(), homes, deadline);
-    },
-    { name: 'content.board-rank.refresh.homes', ...retry },
-  );
-  const refreshRanks = DBOS.registerStep(
-    async (chunk: readonly number[]) => {
-      const application = tryContentApplication();
-      if (application) {
-        return Promise.all(chunk.map((partition) => application.refreshRanks(context.pool, [partition])));
-      }
-      const at = context.clock();
-      return Promise.all(chunk.map((partition) => refreshBoardRankBatch(context.pool, at, [partition])));
-    },
-    {
-      name: 'content.board-rank.refresh.step',
-      ...retry,
-    },
-  );
-  DBOS.registerWorkflow(
-    async (_scheduledDate: Date, _context: unknown) => {
-      // Preserve the recorded eight-home step sequence for sweeps already in progress.
-      const selectDue = await DBOS.patch('content.board-rank.select-homes');
-      const width = selectDue ? CONTENT_RANK_HOME_WINDOW : PARTITION_CONCURRENCY;
-      for (let offset = 0; offset < partitions.length; offset += width) {
-        const requested = partitions.slice(offset, offset + width);
-        const due = selectDue ? await rankHomes(requested) : requested;
-        for (let index = 0; index < due.length; index += PARTITION_CONCURRENCY)
-          await refreshRanks(due.slice(index, index + PARTITION_CONCURRENCY));
-      }
-    },
-    {
-      name: BOARD_RANK_WORKFLOW,
-    },
-  );
-  const conversationActivityHomes = DBOS.registerStep(
-    (homes: readonly number[]) => pendingConversationActivityHomes(context.pool, homes, now() + 30_000),
-    { name: 'content.conversation-activity.repair.homes', ...retry },
-  );
-  const conversationActivityRepairPage = DBOS.registerStep(
-    async (partition: number) => repairConversationActivityPage(context.pool, partition, now() + 30_000),
-    { name: 'content.conversation-activity.repair.page', ...retry },
-  );
-  DBOS.registerWorkflow(
-    async (_scheduledDate: Date, _context: unknown) => {
-      const selectDue = await DBOS.patch('content.conversation-activity.select-homes');
-      const width = selectDue ? CONVERSATION_ACTIVITY_HOME_WINDOW : PARTITION_CONCURRENCY;
-      for (let offset = 0; offset < partitions.length; offset += width) {
-        const window = partitions.slice(offset, offset + width);
-        const homes = selectDue ? await conversationActivityHomes(window) : window;
-        for (let n = 0; n < homes.length; n += PARTITION_CONCURRENCY)
-          await Promise.all(homes.slice(n, n + PARTITION_CONCURRENCY).map(conversationActivityRepairPage));
-      }
-    },
-    { name: CONVERSATION_ACTIVITY_REPAIR_WORKFLOW },
-  );
-  const noticeRetentionCutoff = DBOS.registerStep(
-    async () => new Date(context.clock().getTime() - NOTICE_RETENTION_MS).toISOString(),
-    { name: 'content.notice-retention.cutoff', ...retry },
-  );
-  const noticeRetentionPage = DBOS.registerStep(
-    async (route: number, cutoff: string) => deleteExpiredNoticesPage(context.pool, route, new Date(cutoff)),
-    { name: 'content.notice-retention.page', ...retry },
-  );
-  const noticeRetentionPartition = DBOS.registerWorkflow(
-    async (partition: number, cutoff: string, selected?: number[]) => {
-      if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
-        throw new RangeError('Invalid notice retention partition');
-      const routes = selected ?? Array.from({ length: 16 }, (_, offset) => partition * 16 + offset);
-      for (const route of routes) {
-        if (partitionOf(route) !== partition) throw new RangeError('Invalid notice retention route');
-        for (;;) {
-          if ((await noticeRetentionPage(route, cutoff)) < NOTICE_PAGE_SIZE) break;
+      const due = application
+        ? await application.pendingRankHomes(context.pool, homes, deadline)
+        : await pendingBoardRankHomes(context.pool, context.clock(), homes, deadline);
+      for (let index = 0; index < due.length; index += PARTITION_CONCURRENCY) {
+        const chunk = due.slice(index, index + PARTITION_CONCURRENCY);
+        if (application)
+          await Promise.all(chunk.map((partition) => application.refreshRanks(context.pool, [partition])));
+        else {
+          const at = context.clock();
+          await Promise.all(chunk.map((partition) => refreshBoardRankBatch(context.pool, at, [partition])));
         }
       }
     },
-    { name: NOTICE_RETENTION_PARTITION_WORKFLOW },
+    { name: 'content.board-rank.refresh.step', ...retry },
   );
   DBOS.registerWorkflow(
-    async (_scheduledDate: Date, _context: unknown) => {
-      const cutoff = await noticeRetentionCutoff();
-      if (await DBOS.patch('content.notice-retention.due-routes')) {
-        await drainDue('notice', cutoff, async (work, cut, workflowID) => {
-          const handle = await DBOS.startWorkflow(noticeRetentionPartition, { workflowID })(
-            work.partition,
-            cut,
-            work.routes,
-          );
-          await handle.getResult();
-        });
-        return;
-      }
-      const sweep = DBOS.workflowID!;
-      for (let offset = 0; offset < partitions.length; offset += PARTITION_CONCURRENCY) {
-        const handles = await Promise.all(
-          partitions.slice(offset, offset + PARTITION_CONCURRENCY).map((partition) =>
-            DBOS.startWorkflow(noticeRetentionPartition, {
-              workflowID: `${sweep}:partition:${partition}`,
-            })(partition, cutoff),
-          ),
+    async () => {
+      for (let offset = 0; offset < partitions.length; offset += CONTENT_RANK_HOME_WINDOW)
+        await refreshRanks(partitions.slice(offset, offset + CONTENT_RANK_HOME_WINDOW));
+    },
+    { name: BOARD_RANK_WORKFLOW },
+  );
+  const conversationActivityRepairPage = registerContentPage(
+    async (homes: readonly number[]) => {
+      const due = await pendingConversationActivityHomes(context.pool, homes, now() + 30_000);
+      for (let index = 0; index < due.length; index += PARTITION_CONCURRENCY)
+        await Promise.all(
+          due
+            .slice(index, index + PARTITION_CONCURRENCY)
+            .map((partition) => repairConversationActivityPage(context.pool, partition, now() + 30_000)),
         );
-        await Promise.all(handles.map((handle) => handle.getResult()));
+    },
+    { name: 'content.conversation-activity.repair.page', ...retry },
+  );
+  DBOS.registerWorkflow(
+    async () => {
+      for (let offset = 0; offset < partitions.length; offset += CONVERSATION_ACTIVITY_HOME_WINDOW)
+        await conversationActivityRepairPage(partitions.slice(offset, offset + CONVERSATION_ACTIVITY_HOME_WINDOW));
+    },
+    { name: CONVERSATION_ACTIVITY_REPAIR_WORKFLOW },
+  );
+  const noticeRetentionPage = registerContentPage(
+    async () =>
+      advanceRetentionPage(
+        context.pool,
+        'notice',
+        new Date(context.clock().getTime() - NOTICE_RETENTION_MS),
+        selected,
+        PARTITION_CONCURRENCY,
+        async ({ partition, routes }, cutoff) => {
+          let drained = true;
+          for (const route of routes) {
+            if (partitionOf(route) !== partition) throw new RangeError('Invalid notice retention route');
+            if ((await deleteExpiredNoticesPage(context.pool, route, cutoff)) === NOTICE_PAGE_SIZE) drained = false;
+          }
+          return drained;
+        },
+      ),
+    { name: 'content.notice-retention.page', ...retry },
+  );
+  DBOS.registerWorkflow(
+    async () => {
+      while (!(await noticeRetentionPage())) {
+        // Re-elect the remaining due keys from committed index progress.
       }
     },
     { name: NOTICE_RETENTION_WORKFLOW },
   );
-  const boardSlowRecoveryPage = DBOS.registerStep(
-    async () => recoverBoardSlowModePage(context.pool, BOARD_SLOW_RECOVERY_PAGE_SIZE, context.clock(), now() + 120_000),
+  const boardSlowRecoveryPage = registerContentPage(
+    async () =>
+      (await recoverBoardSlowModePage(context.pool, BOARD_SLOW_RECOVERY_PAGE_SIZE, context.clock(), now() + 120_000)) >=
+      BOARD_SLOW_RECOVERY_PAGE_SIZE,
     { name: 'content.board-slow.recovery.page', ...retry },
   );
   DBOS.registerWorkflow(
     async (_scheduledDate: Date, _context: unknown) => {
       for (let page = 0; page < 16; page++) {
-        if ((await boardSlowRecoveryPage()) < BOARD_SLOW_RECOVERY_PAGE_SIZE) return;
+        if (!(await boardSlowRecoveryPage())) return;
       }
     },
     { name: BOARD_SLOW_RECOVERY_WORKFLOW },
   );
-  const boardSlowRetentionPage = DBOS.registerStep(
+  const boardSlowRetentionPage = registerContentPage(
     async (cutoff: string) =>
-      pruneBoardSlowModeHistoryPage(context.pool, BOARD_SLOW_RECOVERY_PAGE_SIZE, cutoff, now() + 120_000),
+      (await pruneBoardSlowModeHistoryPage(context.pool, BOARD_SLOW_RECOVERY_PAGE_SIZE, cutoff, now() + 120_000)) >=
+      BOARD_SLOW_RECOVERY_PAGE_SIZE,
     { name: 'content.board-slow.retention.page', ...retry },
   );
   DBOS.registerWorkflow(
     async (_scheduledDate: Date, _context: unknown) => {
       const cutoff = new Date(context.clock().getTime() - BOARD_SLOW_RETENTION_MS).toISOString();
       for (let page = 0; page < 16; page++) {
-        if ((await boardSlowRetentionPage(cutoff)) < BOARD_SLOW_RECOVERY_PAGE_SIZE) return;
+        if (!(await boardSlowRetentionPage(cutoff))) return;
       }
     },
     { name: BOARD_SLOW_RETENTION_WORKFLOW },
@@ -676,57 +561,40 @@ async function registerWork(
   // The erased-post event carries only identity. The committed tombstone is the
   // authority, so a retry or a new event id reads it again and leaves erased rows unchanged.
   const erasedPostEvent = 'com.rezics.content.post.erased.v1' as const;
-  const clearErasedPost = DBOS.registerStep(async (_name: string, action: () => Promise<unknown>) => action(), {
-    name: 'content.erasePostRevisions.step',
-    ...retry,
-  });
-  DBOS.registerWorkflow(
-    async (postId: string, accountErasure: boolean = false) =>
-      clearErasedPostRevisions(
+  const postErased: Effect = {
+    name: 'content_post_erased',
+    queue: 'governance',
+    types: [erasedPostEvent],
+    async run(event) {
+      if (event.type !== erasedPostEvent || !Value.Check(CONTENT_EVENTS()[erasedPostEvent], event.data))
+        throw new TypeError('Invalid erased post event');
+      const data = event.data as { postId: string; accountErasure?: true };
+      if (data.accountErasure !== true) return;
+      await clearErasedPostRevisions(
         context.pool,
-        { postId, accountErasure },
+        { postId: data.postId, accountErasure: true, collectPageSizes: false },
         () => now() + 120_000,
         context.clock,
-        <T>(name: string, action: () => Promise<T>) => clearErasedPost(name, action) as Promise<T>,
+        undefined,
         createErasureJob(context.pool, storage),
-      ),
-    { name: 'content.erasePostRevisions' },
-  );
-  context.addEffects([
-    {
-      name: 'content_post_erased',
-      types: [erasedPostEvent],
-      async run(event) {
-        if (event.type !== erasedPostEvent || !Value.Check(CONTENT_EVENTS()[erasedPostEvent], event.data))
-          throw new TypeError('Invalid erased post event');
-        const data = event.data as { postId: string; accountErasure?: true };
-        if (data.accountErasure !== true) return;
-        await context.client.enqueue(
-          {
-            applicationName: WORK_APPLICATION,
-            workflowName: 'content.erasePostRevisions',
-            queueName: 'governance',
-            workflowID: `content.erasePost:${event.id}`,
-            workflowIDReusePolicy: 'return-existing',
-          },
-          data.postId,
-          data.accountErasure === true,
-        );
-      },
+      );
     },
-  ]);
+  };
+  context.addEffects([coordinateContentEffect(context.pool, postErased)]);
   // Projections consume the source events after the source read has been released.
-  context.addEffects([
-    createDiscoveryMutationEffect(context.pool),
-    createReactionCountEffect(context.pool),
-    createSubjectThreadEffect(context.pool),
-    createHostedCatalogueSubjectEffect(context.pool),
-    createManuscriptDiscoveryEffect(context.pool),
-    createAuthorItemEffect(context.pool),
-    createReportLocatorEffect(context.pool),
-    createCommunityPollBallotLocatorEffect(context.pool),
-    createCreatorEditionIndexEffect(context.pool, context.clock),
-    createPartyLocatorEffect(context.pool),
-    createAccountUploadIndexEffect(context.pool, storage),
-  ]);
+  context.addEffects(
+    [
+      createDiscoveryMutationEffect(context.pool),
+      createReactionCountEffect(context.pool),
+      createSubjectThreadEffect(context.pool),
+      createHostedCatalogueSubjectEffect(context.pool),
+      createManuscriptDiscoveryEffect(context.pool),
+      createAuthorItemEffect(context.pool),
+      createReportLocatorEffect(context.pool),
+      createCommunityPollBallotLocatorEffect(context.pool),
+      createCreatorEditionIndexEffect(context.pool, context.clock),
+      createPartyLocatorEffect(context.pool),
+      createAccountUploadIndexEffect(context.pool, storage),
+    ].map((effect) => coordinateContentEffect(context.pool, effect)),
+  );
 }

@@ -1,3 +1,4 @@
+import { dispatchContentEffects } from './dispatch-content-effects.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -439,7 +440,7 @@ async function startProjection(system: Awaited<ReturnType<typeof createNativeCon
       throw new Error('Missing registered report target projection');
     return {
       async produce(envelope: Envelope) {
-        await work!.effects.enqueue([envelope]);
+        await dispatchContentEffects(pool, work!.effects, [envelope]);
         for (const [index, event] of envelope.events.entries())
           for (const effect of registered.filter((candidate) => candidate.types.includes(event.type)))
             await client

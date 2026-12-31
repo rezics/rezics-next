@@ -5,10 +5,12 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definiti
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import {
   MEDIA_NATIVE_GROWTH_BASE,
-  imageWorkflowIds,
+  imageEffectId,
+  readNativeImage,
   uploadedEvent,
   type MediaObjectStore,
   type NativeCollectionRuntime,
+  type NativeImage,
 } from '../media-native-collection-fixture.ts';
 import type { ContentCredential, ContentSystem } from './system.ts';
 import { seed, type GrowthDatabase } from '../../support/growth.ts';
@@ -37,16 +39,8 @@ export type RealmAsset = Readonly<{
   sourceDigest: string;
   image: {
     readonly mediaId: string;
-    readonly state: 'reserved' | 'available' | 'rejected' | 'already_terminal';
-    readonly variants: readonly {
-      readonly format: 'webp' | 'avif';
-      readonly width: number;
-      readonly height: number;
-      readonly mediaType: string;
-      readonly byteCount: number;
-      readonly sha256: string;
-      readonly key: string;
-    }[];
+    readonly state: 'reserved' | NativeImage['state'];
+    readonly variants: NativeImage['variants'];
   };
 }>;
 
@@ -170,10 +164,9 @@ export async function createRealmAsset(
     throw new Error(`Native Realm ${purpose} completion failed (${completion.response.status})`);
 
   const source = await uploadedEvent(system.database.pool, mediaId);
-  const workflows = imageWorkflowIds(source);
   await runtime.relayThrough(source.partition, source.position);
-  await runtime.client.retrieveWorkflow(workflows.effect).getResult();
-  const image = (await runtime.client.retrieveWorkflow(workflows.image).getResult()) as RealmAsset['image'];
+  await runtime.client.retrieveWorkflow(imageEffectId(source)).getResult();
+  const image = await readNativeImage(system.database.pool, mediaId);
   if (image.mediaId !== mediaId || image.state !== 'available' || image.variants.length === 0)
     throw new Error('Registered image effect did not publish the native Realm asset');
   return { id: mediaId, purpose, reservationKey, sourceBytes: bytes, sourceDigest, image };

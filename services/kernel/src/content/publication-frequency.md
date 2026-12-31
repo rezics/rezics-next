@@ -13,8 +13,9 @@ A cross-Board detector needs its own platform authority and disclosure contract 
 Each delivery makes one exact source lookup and a bounded Board transaction. The HMAC key binds the account to the Board
 without placing the account ID in the observation store. A window holds at most six distinct Post IDs, expires after 24 hours,
 and is skipped if a delivery arrives after expiry. A window can emit only one signal. Identical delivery neither advances the
-count nor changes which exact native event is retained. A callback for durable assessment work runs only after the signal
-commits. A retry can enqueue the same stable signal after an interrupted handoff.
+count nor changes which exact native event is retained. With a configured classifier, the same transaction marks a
+new signal due for assessment if the source publication is less than 24 hours old. Replaying an event preserves the
+signal's original eligibility, attempts and outcome. Enabling classification leaves earlier signals untouched.
 
 A signal contains the Board, Post, Thread, exact first-publication revision, source event ID and time. The Board list needs
 current sign-in, ordinary Board and exact target disclosure, the Board's current `moderation:read_reports` grant, and the exact

@@ -1,3 +1,4 @@
+import { dispatchContentEffects } from './dispatch-content-effects.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
@@ -219,7 +220,7 @@ export async function createGrowthAppealBoundariesFixture() {
       if (result.status !== 'read' || !envelope || BigInt(envelope.position) !== position)
         throw new Error(`Could not read the committed Content envelope for receipt ${key}`);
 
-      await work!.effects.enqueue([envelope]);
+      await dispatchContentEffects(db!.pool, work!.effects, [envelope]);
       let completed = 0;
       for (const [eventSeq, event] of envelope.events.entries()) {
         for (const effect of registered.filter((candidate) => candidate.types.includes(event.type))) {

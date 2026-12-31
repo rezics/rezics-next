@@ -31,11 +31,17 @@ before adopting a provider or approving any automated enforcement policy. The pr
 decision on processing and retention of public text. See [NIST AI 600-1](https://doi.org/10.6028/NIST.AI.600-1) and
 [OWASP prompt injection guidance](https://genai.owasp.org/llm2026/llm012026-prompt-injection/).
 
-Classification owns a separate durable queue with one concurrent job per worker. Only a committed positive signal
-enqueues a locator. The worker skips an expired, already assessed or undisclosed signal. A failed provider request
-has at most three attempts within the durable job, with a stable request key across retries; a valid result writes
-once. Unconfigured and invalid configurations leave the classifier unbound. Frequency monitoring and manual review
-continue independently of the provider. Assessment storage follows the native signal's visibility and retention.
+Classification uses a partial index on due [Board signals](publication-frequency.md). Each configured worker
+claims one signal at a time. A pass fixes its upper time bound and steps past unavailable homes. A 45-second
+lease lets another worker recover an interrupted attempt. The worker releases its database connection before
+contacting the provider. It verifies the exact signal, revision and live lease before sending text and again
+when storing a result. Both operations require a publication less than 24 hours old.
+
+A temporary failure schedules another attempt after five seconds, then ten seconds. Each signal allows at most
+three attempts, including interrupted ones. Retries use a stable request key for the same policy, model, signal and
+revision. Concealed content and permanent refusals finish without an assessment. Missing or invalid configuration
+disables both admission and processing. Frequency monitoring and manual review continue independently. Assessment
+storage follows the native signal's visibility and retention.
 
 ## Public Account profile reports
 

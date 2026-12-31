@@ -1,4 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerContentPage } from '../scheduled-page.ts';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, noEffect, runCommand } from '../../command/command.ts';
 import { newId, partitionOf, PARTITIONS } from '../../route/route.ts';
@@ -250,7 +251,7 @@ export async function registerVideoWork(context: WorkContext, storage: VideoStor
   // A slow storage pair may outlast its minute. Leave the other local maintenance
   // slot available. The database lease still arbitrates work across processes.
   let busy = false;
-  const next = DBOS.registerStep(
+  const next = registerContentPage(
     async (window: number, stopAt: number) => {
       if (busy || Date.now() >= stopAt) return false;
       busy = true;

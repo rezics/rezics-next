@@ -72,10 +72,7 @@ test('measure the UTC boundary gap in native Board publication frequency review'
     { name: 'sparse', times: [0, 1, 2, 117, 118, 119], bucketCounts: [3, 3], withinMinute: false },
     { name: 'cutoff', times: [0, 1, 2, 58, 59, 60], bucketCounts: [5, 1], withinMinute: false },
   ] as const;
-  const observed: string[] = [];
-  const effect = createPublicationFrequencyEffect(pool, base.system.routeKey, async (signal) => {
-    observed.push(signal.id);
-  });
+  const effect = createPublicationFrequencyEffect(pool, base.system.routeKey);
 
   try {
     const scenarios = [];
@@ -152,7 +149,6 @@ test('measure the UTC boundary gap in native Board publication frequency review'
       );
       expect(list.text).not.toContain('Ferry reading notes');
     }
-    expect(observed).toEqual([scenarios[0]!.events.at(-1)!.id]);
     console.info('Publication frequency comparison:', JSON.stringify({ cohorts: cohortsObserved, nativeSignals: 1 }));
   } finally {
     await base.system.close();
@@ -628,26 +624,34 @@ test('rapid first publication is idempotent and separately visible to a current 
         ])
       ).rowCount,
     ).toBe(0);
-    const delivered: string[] = [];
-    const effect = createPublicationFrequencyEffect(pool, base.system.routeKey, async (signal) => {
-      delivered.push(signal.id);
-      if (delivered.length === 1) throw new Error('Injected after-commit enqueue refusal');
-    });
+    const effect = createPublicationFrequencyEffect(pool, base.system.routeKey);
     let last: CloudEvent | undefined;
     let target: Awaited<ReturnType<typeof base.createThread>> | undefined;
-    for (let count = 1; count <= 7; count++) {
-      await base.system.clock.setCommandTime(new Date(clock + count).toISOString());
-      target = await base.createThread(boardId, 'Publication frequency control');
-      const event = await publishedEvent(pool, target.postId);
-      if (count === 6) {
-        last = event;
-        await expect(effect.run(event)).rejects.toThrow('Injected after-commit enqueue refusal');
+    await pinPublicationTime(pool, preciseTime(Math.floor(Date.now() / 60_000) * 60_000, 0));
+    try {
+      for (let count = 1; count <= 7; count++) {
+        await base.system.clock.setCommandTime(new Date(clock + count).toISOString());
+        target = await base.createThread(boardId, 'Publication frequency control');
+        const event = await publishedEvent(pool, target.postId);
+        if (count === 6) last = event;
+        await effect.run(event);
+        await effect.run(event);
       }
-      await effect.run(event);
-      await effect.run(event);
+    } finally {
+      await pool.query('ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT now()');
     }
     if (!last) throw new Error('Threshold publication is missing');
-    expect(delivered).toEqual([last.id, last.id, last.id]);
+    // Enabling the provider later cannot enroll a previously unconfigured signal.
+    await createPublicationFrequencyEffect(pool, base.system.routeKey, true).run(last);
+    expect(
+      (
+        await pool.query(
+          `SELECT assessment_due_at, assessment_attempt FROM content.publication_frequency_signal
+           WHERE route=$1 AND board_id=$2 AND signal_id=$3`,
+          [routeOf(boardId), boardId, last.id],
+        )
+      ).rows,
+    ).toEqual([{ assessment_due_at: null, assessment_attempt: 0 }]);
     const count = await pool.query<{ count: number }>(
       'SELECT cardinality(post_ids) AS count FROM content.publication_frequency_window WHERE board_id=$1',
       [boardId],
@@ -797,20 +801,34 @@ test('rapid first publication is idempotent and separately visible to a current 
   }
 }, 120_000);
 
-test('the native worker returns public classification to the board moderator and withholds protected text', async () => {
+test('native assessment retries the same public signal, fences late results and withholds protected text', async () => {
   const base = await createReactionRelayBase();
   const { pool } = base.system.database;
   const databaseUrl = pool.options.connectionString!;
   let client: Awaited<ReturnType<typeof createWorkClient>> | undefined;
   let worker: Awaited<ReturnType<typeof composeWork>> | undefined;
   try {
+    const publicBoard = base.mainBoardId;
     const requests: unknown[] = [];
+    const keys: (string | null)[] = [];
+    const deliveries = new Map<string, CloudEvent>();
     const module = createContentWorkModule({
       readIdentityMappings: readTestRealmSubjectIdentityMappings,
       now: Date.now,
       async fetch(request) {
         expect(request.url).toBe('https://classifier.example.test/assess');
         requests.push(await request.json());
+        keys.push(request.headers.get('idempotency-key'));
+        if (requests.length === 1) return new Response(null, { status: 503 });
+        if (requests.length === 2) {
+          // The provider finishes after this attempt lost its lease.
+          await pool.query(
+            `UPDATE content.publication_frequency_signal SET assessment_due_at=statement_timestamp()
+             WHERE route=$1 AND board_id=$2 AND signal_id=$3 AND assessment_attempt=2`,
+            [routeOf(publicBoard), publicBoard, deliveries.get(publicBoard)!.id],
+          );
+          return Response.json({ category: 'none', confidence: 1 });
+        }
         return Response.json({ category: 'spam', confidence: 0.93 });
       },
     });
@@ -841,26 +859,67 @@ test('the native worker returns public classification to the board moderator and
       ],
       { databaseUrl, pool, client, env },
     );
-    await worker.launch();
     const frequency = registered.find((effect) => effect.name === 'content_publication_frequency');
     if (!frequency) throw new Error('Production publication frequency effect is absent');
 
     const clock = Math.ceil(Date.now() / 60_000) * 60_000 + 1_500;
     const protectedTarget = await base.createRealmTarget('Protected classifier board', 'protected', 'protected');
-    const publicBoard = base.mainBoardId;
-    for (const boardId of [publicBoard, protectedTarget.boardId]) {
-      let last: CloudEvent | undefined;
-      for (let count = 1; count <= 6; count++) {
-        await base.system.clock.setCommandTime(new Date(clock + count).toISOString());
-        const target = await base.createThread(boardId, 'Triage sample');
-        last = await publishedEvent(pool, target.postId);
-        await frequency.run(last);
+    await pinPublicationTime(pool, preciseTime(Math.floor(Date.now() / 60_000) * 60_000, 0));
+    try {
+      for (const boardId of [publicBoard, protectedTarget.boardId]) {
+        for (let count = 1; count <= 6; count++) {
+          await base.system.clock.setCommandTime(new Date(clock + count).toISOString());
+          const target = await base.createThread(boardId, 'Triage sample');
+          const event = await publishedEvent(pool, target.postId);
+          await frequency.run(event);
+          if (count === 6) deliveries.set(boardId, event);
+        }
       }
-      if (!last) throw new Error('Missing test publication');
-      await client.retrieveWorkflow(`content.moderation.assess-publication:${last.id}`).getResult();
-      await frequency.run(last);
+    } finally {
+      await pool.query('ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT now()');
     }
-    expect(requests).toEqual([{ policy: 'public-post-v1', model: 'fixture-model', text: 'Triage sample first post' }]);
+    const state = async (boardId: string, signalId: string) =>
+      (
+        await pool.query<{ pending: boolean; attempt: number; assessed: boolean }>(
+          `SELECT assessment_due_at IS NOT NULL AS pending, assessment_attempt AS attempt,
+                  assessment IS NOT NULL AS assessed
+           FROM content.publication_frequency_signal WHERE route=$1 AND board_id=$2 AND signal_id=$3`,
+          [routeOf(boardId), boardId, signalId],
+        )
+      ).rows[0];
+    for (const [boardId, event] of deliveries)
+      expect(await state(boardId, event.id)).toEqual({ pending: true, attempt: 0, assessed: false });
+    const stale = Bun.randomUUIDv7();
+    await pool.query(
+      `INSERT INTO content.publication_frequency_signal
+         (route,board_id,signal_id,post_id,thread_id,revision_id,detected_at,expires_at,assessment_due_at)
+       SELECT route,board_id,$4,post_id,thread_id,revision_id,now()-interval '25 hours',expires_at,now()
+       FROM content.publication_frequency_signal WHERE route=$1 AND board_id=$2 AND signal_id=$3`,
+      [routeOf(publicBoard), publicBoard, deliveries.get(publicBoard)!.id, stale],
+    );
+    await worker.launch();
+    for (const [boardId, last] of deliveries) {
+      await waitForFrequencyCondition(
+        async () => (await state(boardId, last.id))?.pending === false,
+        'native publication assessment',
+        30_000,
+      );
+      await frequency.run(last);
+      expect(await state(boardId, last.id)).toEqual({
+        pending: false,
+        attempt: boardId === publicBoard ? 3 : 1,
+        assessed: boardId === publicBoard,
+      });
+    }
+    expect(await state(publicBoard, stale)).toEqual({ pending: false, attempt: 0, assessed: false });
+    const oldJobs = await pool.query('SELECT 1 FROM dbos.workflow_status WHERE name=$1 LIMIT 1', [
+      'content.moderation.assess-publication',
+    ]);
+    expect(oldJobs.rows).toHaveLength(0);
+    expect(keys[0]).toMatch(/^[a-f0-9]{64}$/);
+    expect(keys).toEqual([keys[0], keys[0], keys[0]]);
+    const sample = { policy: 'public-post-v1', model: 'fixture-model', text: 'Triage sample first post' };
+    expect(requests).toEqual([sample, sample, sample]);
 
     await pool.query(
       `INSERT INTO access.resource_grant

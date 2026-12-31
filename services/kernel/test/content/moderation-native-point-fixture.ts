@@ -1,3 +1,4 @@
+import { dispatchContentEffects } from './support/dispatch-content-effects.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -150,18 +151,12 @@ async function startPointWork(pool: Pool, databaseUrl: string, routeKey: Uint8Ar
         for (const name of names)
           if (!registered.some((effect) => effect.name === name)) throw new Error(`Missing production effect ${name}`);
         // Dispatch the actual committed envelope through the registered production effects mechanism.
-        await work!.effects.enqueue([envelope]);
+        await dispatchContentEffects(pool, work!.effects, [envelope]);
         for (const [index, event] of envelope.events.entries()) {
           for (const effect of registered.filter((effect) => effect.types.includes(event.type)))
             await client
               .retrieveWorkflow(effectWorkflowId(envelope, index, effect.name))
               .getResult({ pollingIntervalMs: 10 });
-          if (
-            event.type === 'com.rezics.content.post.erased.v1' &&
-            (event.data as { accountErasure?: boolean }).accountErasure === true &&
-            names.includes('content_post_erased')
-          )
-            await client.retrieveWorkflow(`content.erasePost:${event.id}`).getResult({ pollingIntervalMs: 10 });
         }
       },
       async close() {

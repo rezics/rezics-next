@@ -1,4 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerContentPage } from './scheduled-page.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import type { Access } from '../request/access.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -12,7 +13,6 @@ import {
 export const REVIEW_CENSUS_WORKFLOW = 'content.review-census.sweep';
 export const REVIEW_CENSUS_SCHEDULE = 'content.review-census.hourly';
 export const REVIEW_CENSUS_BATCH_PAGES = 8;
-const partitionWorkflow = 'content.review-census.partition';
 const concurrency = 8;
 
 /** Bound one partition's maintenance turn. The next turn resumes the installation's
@@ -32,8 +32,10 @@ export async function maintainReviewCensusBatch(
 /** Registered by Content's default supervisor. Every owner read gets its own
  * deadline and releases its connections before the next durable step. */
 export function registerReviewCensusWork(context: WorkContext, access: Access, partitions: readonly number[]): void {
-  const page = DBOS.registerStep(
-    async (partition: number) => {
+  const maintainWindow = registerContentPage(
+    async (window: readonly number[]) => {
+      const due = await pendingReviewCensusHomes(context.pool, window, Date.now() + 30_000);
+      if (!due.length) return;
       const source = createReviewDiscoverySource(
         {
           pool: context.pool,
@@ -43,43 +45,21 @@ export function registerReviewCensusWork(context: WorkContext, access: Access, p
         },
         () => ({ actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 }),
       );
-      return source.maintainCensus(partition);
+      for (let offset = 0; offset < due.length; offset += concurrency) {
+        await Promise.all(
+          due
+            .slice(offset, offset + concurrency)
+            .map((partition) => maintainReviewCensusBatch(partition, (home) => source.maintainCensus(home))),
+        );
+      }
     },
-    {
-      name: 'content.review-census.page',
-      retriesAllowed: true,
-      intervalSeconds: 1,
-      backoffRate: 2,
-      maxAttempts: 10,
-    },
-  );
-  const maintain = DBOS.registerWorkflow((partition: number) => maintainReviewCensusBatch(partition, page), {
-    name: partitionWorkflow,
-  });
-  const due = DBOS.registerStep(
-    (homes: readonly number[]) => pendingReviewCensusHomes(context.pool, homes, Date.now() + 30_000),
-    { name: 'content.review-census.homes', retriesAllowed: true, intervalSeconds: 1, backoffRate: 2, maxAttempts: 10 },
+    { name: 'content.review-census.window', retriesAllowed: true, intervalSeconds: 1, backoffRate: 2, maxAttempts: 10 },
   );
   DBOS.registerWorkflow(
-    async (_scheduledDate: Date, _context: unknown) => {
-      const sweep = DBOS.workflowID!;
-      const selectDue = await DBOS.patch('content.review-census.select-homes');
-      const width = selectDue ? REVIEW_DISCOVERY_EMPTY_POSITION_LIMIT : concurrency;
-      for (let offset = 0; offset < partitions.length; offset += width) {
-        const window = partitions.slice(offset, offset + width);
-        const homes = selectDue ? await due(window) : window;
-        for (let n = 0; n < homes.length; n += concurrency) {
-          // Children execute directly so overlapping parent sweeps can finish.
-          const handles = await Promise.all(
-            homes
-              .slice(n, n + concurrency)
-              .map((partition) =>
-                DBOS.startWorkflow(maintain, { workflowID: `${sweep}:partition:${partition}` })(partition),
-              ),
-          );
-          await Promise.all(handles.map((handle) => handle.getResult()));
-        }
-      }
+    async () => {
+      const width = REVIEW_DISCOVERY_EMPTY_POSITION_LIMIT;
+      for (let offset = 0; offset < partitions.length; offset += width)
+        await maintainWindow(partitions.slice(offset, offset + width));
     },
     { name: REVIEW_CENSUS_WORKFLOW },
   );

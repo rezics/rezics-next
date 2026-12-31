@@ -9,7 +9,7 @@ import { developmentEnv } from '../scripts/database.ts';
 import { newId, partitionOf, routeOf } from '../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../src/semantic/definitions.ts';
 import { verifiedBaseRelease } from '../src/semantic/definition-release-read.ts';
-import { contentWorkWorkflowId } from '../src/content/work-contract.ts';
+import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import { planHttpListeners } from '../src/http/listeners.ts';
 import { ConfigError, readConfig, startServer } from '../src/server.ts';
 import { createContentSystem } from './content/support/system.ts';
@@ -675,14 +675,16 @@ test('the production API admits trusted content and leaves effects to the native
     );
     expect(uploadedEvent.rows).toHaveLength(1);
     const source = uploadedEvent.rows[0]!;
-    const workflowId = contentWorkWorkflowId(
+    const workflowId = effectWorkflowId(
       { partition: source.partition_no, epoch: source.epoch, position: BigInt(source.position) },
       source.event_seq,
-      'image',
+      'content_media_image',
     );
     await eventually(async () => {
       const durable = await system.database.pool.query<{ name: string; queue_name: string }>(
-        'SELECT name, queue_name FROM dbos.workflow_status WHERE workflow_uuid=$1',
+        `SELECT w.name, w.queue_name FROM dbos.workflow_status w
+         JOIN core.history_event_consumer c ON c.workflow_id=w.workflow_uuid
+         WHERE w.workflow_uuid=$1 AND w.status='SUCCESS' AND c.state='completed' AND c.coordinate_only`,
         [workflowId],
       );
       return durable.rows.length === 1;
@@ -691,7 +693,7 @@ test('the production API admits trusted content and leaves effects to the native
       'SELECT name, queue_name FROM dbos.workflow_status WHERE workflow_uuid=$1',
       [workflowId],
     );
-    expect(durableWork.rows[0]).toMatchObject({ name: 'content.image', queue_name: 'media' });
+    expect(durableWork.rows[0]).toMatchObject({ name: 'effect', queue_name: 'media' });
     const stoppedWorker = worker;
     await stoppedWorker.stop();
     worker = undefined;
@@ -723,12 +725,14 @@ test('the production API admits trusted content and leaves effects to the native
 
 async function nativeWorker(databaseUrl: string, routeKey: string) {
   const workerEntry = new URL('../src/worker.ts', import.meta.url).href;
+  const mediaEntry = new URL('../src/content/work.ts', import.meta.url).href;
   const relayEntry = new URL('../src/content/relays.ts', import.meta.url).href;
   const links = new URL('../src/semantic/links.ts', import.meta.url).href;
   const relays = new URL('../src/events/relays.ts', import.meta.url).href;
   const identityReaderEntry = new URL('./content/realm-identity-reader.ts', import.meta.url).href;
   const source = `
     import { startWorker } from ${JSON.stringify(workerEntry)};
+    import { createMediaWorkEffects } from ${JSON.stringify(mediaEntry)};
     import { contentEffects } from ${JSON.stringify(relayEntry)};
     import { linkProjection, contextRelationRepair } from ${JSON.stringify(links)};
     import { startRelays, relayConcurrencyForPool } from ${JSON.stringify(relays)};
@@ -739,6 +743,19 @@ async function nativeWorker(databaseUrl: string, routeKey: string) {
       [{ name: 'content-effects', register(context) {
         const { pool, client } = context;
         context.addEffects(contentEffects(pool, client, readTestRealmSubjectIdentityMappings));
+        // The fixture reports a synthetic digest. Exercise production rejection
+        // and its committed cleanup fence against isolated object bytes.
+        const objects = new Map();
+        context.addEffects(createMediaWorkEffects(pool, {
+          async get(key) {
+            if (!objects.has(key)) objects.set(key, new Uint8Array(256));
+            return objects.get(key);
+          },
+          async put() { throw new Error('Invalid fixture image produced a variant'); },
+          async deletePrefix(prefix) {
+            for (const key of objects.keys()) if (key.startsWith(prefix)) objects.delete(key);
+          },
+        }));
         // The Semantic module now owns the independent inbound link relay.
         const routeKey = Buffer.from(process.env.KERNEL_ROUTE_KEY, 'base64url');
         context.addService(async () => startRelays(pool, [
