@@ -27,13 +27,20 @@ export function WatchTools({ children }: { children: ReactNode }) {
     const slot = local.current;
     if (!slot) return;
     const element = slot.ownerDocument.createElement('div');
-    const place = () => moveSurface(element, rail?.getClientRects().length ? rail : slot);
+    const target = () => (rail?.getClientRects().length ? rail : slot);
+    const place = () => moveSurface(element, target());
     place();
     setHost(element);
-    const observer = new ResizeObserver(place);
+    // Moving the reader changes the rail's height. Let the current resize delivery finish first.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      if (element.parentElement !== target()) frame = requestAnimationFrame(place);
+    });
     if (rail) observer.observe(rail);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       element.remove();
     };
   }, [rail]);

@@ -118,7 +118,7 @@
     display: block;
     min-width: 0;
   }
-  .columns:not(:has([data-slot='watch-tools'], [data-slot='video-related']:not(:empty))) {
+  .columns:not(:has(.local, [data-slot='video-related']:not(:empty))) {
     grid-template-columns: minmax(0, 1fr);
     width: min(100%, 68rem);
     margin-inline: auto;
@@ -126,7 +126,7 @@
       display: none;
     }
   }
-  .columns:has([data-theater]):has([data-slot='watch-tools'], [data-slot='video-related']:not(:empty)) {
+  .columns:has([data-theater]):has(.local, [data-slot='video-related']:not(:empty)) {
     --theater-height: min(
       calc((100cqi - 1.5rem) * 0.5625),
       calc(100dvh - var(--video-top) - max(var(--bottom-nav-height, 0px), clamp(3rem, 9dvh, 7rem)))

@@ -1,3 +1,4 @@
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -897,9 +898,11 @@ export const ReleasePageInteraction: Story = {
     await expect(page.getByRole('link', reissue)).toBeVisible();
   },
 };
+const memberVideo = { admitted: [...defaultStoryAdmissions, 'knowledge_notebook.owned_list'] };
 const playTrailer = { name: (name: string) => name.startsWith(m.video_player_play()) };
 
 export const VideoWork: Story = {
+  parameters: memberVideo,
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
     await expect(await canvas.findByRole('button', playTrailer)).toBeVisible();
@@ -916,6 +919,7 @@ export const VideoWork: Story = {
 };
 export const VideoGuest: Story = { args: { entry: 'videoGuest' } };
 export const VideoRating: Story = {
+  parameters: memberVideo,
   name: 'Rate a video without leaving playback',
   tags: ['!dev', 'interaction'],
   args: { entry: 'trailer' },
@@ -945,6 +949,7 @@ export const VideoRating: Story = {
   },
 };
 export const StandaloneVideo: Story = {
+  parameters: memberVideo,
   name: 'Standalone video essay with ratings and viewing status',
   args: { entry: 'videoEssay' },
   async play({ canvasElement }) {
@@ -957,14 +962,17 @@ export const StandaloneVideo: Story = {
   },
 };
 export const VideoTranscript: Story = {
+  parameters: memberVideo,
   name: 'Video chapters and transcript share the watch panel',
   args: { entry: 'trailer' },
 };
 export const VideoRecommendationRetry: Story = {
+  parameters: memberVideo,
   name: 'Retry related videos without interrupting playback',
   args: { entry: 'trailer', state: 'recommendation-failure' },
 };
 export const WatchPanelNavigation: Story = {
+  parameters: memberVideo,
   name: 'Switch chapters and transcript without leaving the player',
   tags: ['!dev', 'interaction'],
   args: { entry: 'trailer' },
@@ -1002,7 +1010,10 @@ export const WatchPanelNavigation: Story = {
     await waitFor(() => expect(open).toHaveFocus());
   },
 };
-export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
+export const VideoWithoutDelivery: Story = {
+  parameters: memberVideo,
+  args: { entry: 'opening' },
+};
 export const IndependentArtwork: Story = {
   name: 'Independent illustration and its component model',
   args: { entry: 'artwork' },
