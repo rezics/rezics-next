@@ -5,4 +5,4 @@ WITH due AS MATERIALIZED (
 )
 DELETE FROM search.recent_search r USING due d
 WHERE (r.partition_no,r.route,r.account_id,r.id)=(d.partition_no,d.route,d.account_id,d.id)
-  AND r.expires_at<=:cutoff;
+  AND r.expires_at<=:cutoff::timestamptz;

@@ -7,7 +7,7 @@ WITH head AS MATERIALIZED (
     LIMIT 1
 ), rescheduled AS (
     UPDATE access.effect_delivery_home h SET next_attempt=greatest(statement_timestamp(),head.ready_at),lease=NULL
-    FROM head WHERE h.consumer=:consumer AND h.partition_no=:partition_no
+    FROM head WHERE h.consumer=:consumer::text AND h.partition_no=:partition_no::integer
 )
 DELETE FROM access.effect_delivery_home
-WHERE consumer=:consumer AND partition_no=:partition_no AND NOT EXISTS (SELECT FROM head);
+WHERE consumer=:consumer::text AND partition_no=:partition_no::integer AND NOT EXISTS (SELECT FROM head);

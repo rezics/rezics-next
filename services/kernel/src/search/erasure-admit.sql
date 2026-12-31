@@ -17,24 +17,24 @@ WITH original AS MATERIALIZED (
 ), admitted AS (
   INSERT INTO search.erasure_progress AS p
     (partition_no,account_id,version,at,protocol,phase,personal_requested,copies_requested,due_at)
-  SELECT :home,account_id,version,at,1,'sealing',:personal::boolean,NOT :personal,statement_timestamp()
+  SELECT :home::integer,account_id,version,at,1,'sealing',:personal::boolean,NOT :personal::boolean,statement_timestamp()
   FROM original
   ON CONFLICT (partition_no,account_id) DO UPDATE SET
     personal_requested=p.personal_requested OR EXCLUDED.personal_requested,
     copies_requested=p.copies_requested OR EXCLUDED.copies_requested,
     due_at=COALESCE(p.due_at,EXCLUDED.due_at)
   WHERE (p.version,p.at)=(EXCLUDED.version,EXCLUDED.at) AND NOT p.acked
-    AND CASE WHEN :personal THEN NOT p.personal_requested ELSE NOT p.copies_requested END
+    AND CASE WHEN :personal::boolean THEN NOT p.personal_requested ELSE NOT p.copies_requested END
   RETURNING true AS received
 )
 SELECT EXISTS(SELECT FROM admitted) OR EXISTS(
-  SELECT FROM original e JOIN search.erasure_progress p ON p.partition_no=:home
+  SELECT FROM original e JOIN search.erasure_progress p ON p.partition_no=:home::integer
     AND (p.account_id,p.version,p.at)=(e.account_id,e.version,e.at)
   WHERE CASE WHEN p.acked THEN p.phase='done' AND p.personal_complete AND p.source_complete
     AND EXISTS(
       SELECT FROM access.erasure_acknowledgement a
-      WHERE a.route=:route AND a.account_id=e.account_id AND a.participant='search'
+      WHERE a.route=:route::integer AND a.account_id=e.account_id AND a.participant='search'
         AND a.outcome=CASE WHEN p.ever_applied THEN 'erased' ELSE 'none' END AND a.retained='[]'::jsonb
     )
-    WHEN :personal THEN p.personal_requested ELSE p.copies_requested END
+    WHEN :personal::boolean THEN p.personal_requested ELSE p.copies_requested END
 ) AS received LIMIT 1;

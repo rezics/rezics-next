@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { startPageService, type WorkContext } from '../work/registry.ts';
@@ -27,7 +28,13 @@ async function admitCommerceErasure(tx: Pick<PoolClient, 'query'>, event: CloudE
   const epoch = Number(event.source.split('.').at(-1));
   if (!Number.isSafeInteger(epoch) || epoch < 1 || event.source !== `urn:rezics:log:${partitionOf(route)}.${epoch}`)
     throw new TypeError('Invalid Commerce erasure event origin');
-  const proof = await admission.run(tx, { route, account_id: id, event_id: event.id, position: event.sequence, epoch });
+  const proof = await nativeSourceQuery(tx, admission, {
+    route,
+    account_id: id,
+    event_id: event.id,
+    position: event.sequence,
+    epoch,
+  });
   if (!proof?.valid) throw new Error('Commerce erasure requires the original native tombstone and receipt');
 }
 
