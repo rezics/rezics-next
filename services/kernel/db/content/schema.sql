@@ -4041,7 +4041,7 @@ $$;
 CREATE FUNCTION content.project_save_storage() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE complete boolean;
+DECLARE complete boolean; reserved boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
     PERFORM content.set_file_usage(OLD.route,'save',OLD.storage_id,'account',OLD.account_id,'save',OLD.storage_id,NULL,
@@ -4049,12 +4049,13 @@ BEGIN
     RETURN OLD;
   END IF;
   complete := NEW.state='complete' AND NOT NEW.trashed;
+  -- Recovery keeps the full reservation, even for a discounted save. Irreversible
+  -- expiry releases it on the first page while remaining chunks stay measured.
+  reserved := NEW.trashed OR NEW.state='uploading';
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
-    -- Private recovery retains the declared reservation. Withdrawing a discounted
-    -- save must still work if this exceeds the current ceiling.
-    CASE WHEN complete THEN 0 ELSE NEW.size_bytes END,complete::int,(NOT complete)::int,
+    CASE WHEN reserved THEN NEW.size_bytes ELSE 0 END,complete::int,reserved::int,
     p_enforce=>NOT NEW.trashed AND NEW.state<>'expiring');
   RETURN NEW;
 END;
