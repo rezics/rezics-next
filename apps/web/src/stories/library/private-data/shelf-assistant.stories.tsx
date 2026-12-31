@@ -37,7 +37,9 @@ const targets = titles.map((title, index) => {
 });
 
 // Retain the native controller and human confirmation. Only its bounded reads and receipts run in memory.
-function fixture(entries: Map<string, PersonalEntry>, refreshEntries: () => Promise<void>, changed: boolean): Visit {
+type Scenario = 'normal' | 'changed' | 'interrupted';
+
+function fixture(entries: Map<string, PersonalEntry>, refreshEntries: () => Promise<void>, scenario: Scenario): Visit {
   let reads = 0;
   return {
     source: {
@@ -50,11 +52,12 @@ function fixture(entries: Map<string, PersonalEntry>, refreshEntries: () => Prom
     lease: { current: false, listeners: new Set() },
     refreshEntries,
     check: async ({ targets: checked }) =>
-      changed && ++reads > 1 && checked.includes(targets[0]!) ? [targets[0]!.entry.subjectId] : [],
+      scenario === 'changed' && ++reads > 1 && checked.includes(targets[0]!) ? [targets[0]!.entry.subjectId] : [],
     prepare: async (_, current, refresh) => {
       let selected: EntryAnnotationCorrectionSelection[] = [];
       const saved = new Set<string>();
       let cancelled = false;
+      let interrupted = scenario === 'interrupted';
       const page = (number: number): EntryAnnotationCorrectionPage => ({
         reviewId: 'example',
         epoch: 'example',
@@ -87,6 +90,11 @@ function fixture(entries: Map<string, PersonalEntry>, refreshEntries: () => Prom
               selected = command.items;
               return { kind: 'ready', value: page(0) };
             }
+            if (interrupted) {
+              // The first confirmation never reaches the server. Only an explicit retry may send it again.
+              interrupted = false;
+              throw new TypeError('Connection interrupted');
+            }
             const row = selected[command.body.position]!;
             const previous = entries.get(row.subjectId)!;
             saved.add(row.subjectId);
@@ -108,7 +116,7 @@ function fixture(entries: Map<string, PersonalEntry>, refreshEntries: () => Prom
   };
 }
 
-function Shelf({ changed = false }: { changed?: boolean }) {
+function Shelf({ scenario = 'normal' }: { scenario?: Scenario }) {
   const [entries] = useState(
     () =>
       new Map<string, PersonalEntry>(
@@ -141,7 +149,7 @@ function Shelf({ changed = false }: { changed?: boolean }) {
           </li>
         ))}
       </ol>
-      <Button ref={opener} onClick={() => setVisit(fixture(entries, async () => {}, changed))}>
+      <Button ref={opener} onClick={() => setVisit(fixture(entries, async () => {}, scenario))}>
         Suggest priorities
       </Button>
       <PriorityDialog visit={visit} close={() => setVisit(null)} finalFocus={() => opener.current ?? false} />
@@ -159,7 +167,14 @@ export const SelectedPriorities: StoryObj<typeof meta> = {
 export const ChangedEdition: StoryObj<typeof meta> = {
   render: () => (
     <PatternStory visitor="Signed In" path="/library?state=planned">
-      <Shelf changed />
+      <Shelf scenario="changed" />
+    </PatternStory>
+  ),
+};
+export const InterruptedConfirmation: StoryObj<typeof meta> = {
+  render: () => (
+    <PatternStory visitor="Signed In" path="/library?state=planned">
+      <Shelf scenario="interrupted" />
     </PatternStory>
   ),
 };

@@ -13,10 +13,12 @@ The original native epoch/position is the confirmation operand. Current readback
 this receiver, the viewer, origin and session. `native.ts` quotes each logical request key exactly once. The native
 review, rather than Web, owns per-item annotation request IDs and immutable operands. No annotation writer is copied.
 
-An uncertain confirmation or cancellation remains the exact command with its captured sender; retry dispatches that
-command. Cancellation first reconciles any uncertain item, then calls native cancel with the same epoch. Accepted
-items survive; not-started items remain unperformed. A create response loss has no confirmed edits and cannot be
-replayed as an acknowledged review. Returning can abandon that unused review to native expiry.
+An uncertain confirmation or cancellation retains its exact command and captured sender, including when the browser
+loses the Web response. The controller reconciles outstanding commands before cancellation. The review disables
+**Cancel remaining corrections** until the reader explicitly retries the original command. **Retry confirmation**
+appears beside the affected edition and can perform the edit if the first attempt never arrived. After reconciliation,
+cancellation uses the same epoch and retains accepted items. A failed follow-up read keeps the cancellation receipt.
+A lost create response has no confirmed edits. Returning can abandon that unused review to native expiry.
 
 Reopen pages to inspect every selected item's outcomes and current native facts. Stale/unavailable items keep native
 privacy: a recreated incarnation has no replacement values in its old review. Return and explicitly open another
@@ -61,5 +63,7 @@ once, since replacing that read earlier would retire the dialog while more items
 
 Use the [illustrative story](../stories/library/private-data/shelf-assistant.stories.tsx) for
 two same-title editions across the review boundary and a changed source. Its sender is in memory.
+In **Interrupted confirmation**, the first confirmation never arrives. Retry the affected edition,
+then cancel the other edit and return to the preserved shelf.
 The [mapping case](../../tests/shelf-priorities.test.ts) follows a reordered partial reply with
 manual edits into a second round and verifies the final native operands.
