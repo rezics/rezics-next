@@ -2,6 +2,14 @@ import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { createKernelClient, type KernelClient } from '../index.ts';
 import { decodeKernelFailure, parseRetryAfterDeadline, type KernelFailure, type KernelProblem } from '../problem.ts';
+import {
+  agentAuthority,
+  isAgentProposal,
+  type AgentAccess as Access,
+  type AgentActivity,
+  type AgentHost,
+  type PersonalAgentSession,
+} from './host-approval.ts';
 
 export const closed = { additionalProperties: false };
 export const id = t.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
@@ -105,11 +113,14 @@ export function result<T>(response: { status: number; data: T | null }): T {
   throw agentFailure(decodeKernelFailure(response));
 }
 
-type Access = 'local' | 'read' | 'private' | 'draft' | 'publish' | 'discard';
 export interface AgentOptions {
   origin?: string;
   accountId?: string;
   token?: string | (() => Promise<string>);
+  /** A paired, request-signing transport is mutually exclusive with raw credentials. */
+  personalSession?: PersonalAgentSession;
+  /** Host approval and activity stay out of tool arguments. */
+  host?: AgentHost;
   access?: 'read' | 'draft' | 'publish';
   allowDiscard?: boolean;
   fetch?: typeof fetch;
@@ -118,6 +129,9 @@ export interface AgentOptions {
 export interface AgentContext {
   kernel(): KernelClient;
   account(): string;
+  origin(): string;
+  allows(operationId: string): boolean;
+  canAccess(level: Access): boolean;
   describe(name: string): AgentTool['spec'] & { access: Access; operations?: readonly string[] };
   toolsFor(operationId: string): readonly string[];
 }
@@ -127,7 +141,7 @@ export function tool<T extends TSchema>(
   description: string,
   inputSchema: T,
   invoke: (input: Static<T>) => unknown,
-  policy: Access | { access: Access; operations: readonly string[] } = 'read',
+  policy: Access | { access: Access; operations: readonly string[]; anyOf?: readonly string[] } = 'read',
   effect?: 'read' | 'replace',
 ) {
   const { access, operations } = typeof policy === 'string' ? { access: policy, operations: [] } : policy;
@@ -145,6 +159,7 @@ export function tool<T extends TSchema>(
     spec,
     access,
     operations,
+    ...(typeof policy === 'object' && policy.anyOf && { anyOf: policy.anyOf }),
     async call(input: unknown) {
       if (!Value.Check(inputSchema, input)) {
         // Point to the contract, never reflect a supplied value, property name or source text.
@@ -167,8 +182,26 @@ export function tool<T extends TSchema>(
 
 export type AgentTool = ReturnType<typeof tool>;
 
+/** Check a proposal against this host's advertised schemas before a person
+ * reviews it. No tool or credential provider runs while preparing the review. */
+export function reviewAgentProposal(proposal: unknown, tools: readonly AgentTool['spec'][]) {
+  if (!isAgentProposal(proposal))
+    throw new AgentError('Provide one to 256 rules with a tool and either read selectors or exact arguments.');
+  return proposal.rules.map((rule) => {
+    const spec = tools.find(({ name }) => name === rule.tool);
+    if (!spec || ('read' in rule ? !spec.annotations.readOnlyHint : !Value.Check(spec.inputSchema, rule.exact)))
+      throw new AgentError('Review the enabled tools and their input schemas. Every change needs exact arguments.');
+    return {
+      rule,
+      description: spec.description,
+      readOnly: spec.annotations.readOnlyHint,
+      destructive: spec.annotations.destructiveHint === true,
+    };
+  });
+}
+
 /** One session, one trusted Kernel origin and one viewer. A tool can never supply transport options. */
-function connect(address: string, options: AgentOptions) {
+function connect(address: string, options: AgentOptions, current: () => boolean) {
   let url: URL;
   try {
     url = new URL(address);
@@ -185,7 +218,7 @@ function connect(address: string, options: AgentOptions) {
       !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)))
   )
     throw new AgentError('Expected an HTTPS Kernel origin or a loopback development origin.');
-  const transport = options.fetch ?? globalThis.fetch;
+  const transport = options.personalSession?.fetch.bind(options.personalSession) ?? options.fetch ?? globalThis.fetch;
   const token = options.token;
   return createKernelClient(url.origin, {
     ...(typeof token === 'string' && token ? { headers: { authorization: 'Bearer ' + token } } : {}),
@@ -202,6 +235,7 @@ function connect(address: string, options: AgentOptions) {
         if (!value) throw new AgentError('Account authentication required.');
         headers.set('authorization', 'Bearer ' + value);
       }
+      if (!current()) throw noGrant();
       const timeout = AbortSignal.timeout(30000);
       return transport(input, {
         ...init,
@@ -215,17 +249,51 @@ function connect(address: string, options: AgentOptions) {
   });
 }
 
+function noGrant() {
+  return new AgentError('This host has no current approval for that request. Review the selection and access.', {
+    code: 'approval_required',
+    next: 'check_access',
+  });
+}
+
+function withheld() {
+  return new AgentError('Access changed during the request. Reconcile any effect before trying another write.', {
+    code: 'access_changed',
+    next: 'reconcile',
+  });
+}
+
 export function dispatcher(options: AgentOptions, build: (context: AgentContext) => AgentTool[]) {
-  const { origin, accountId, token, access = 'read', allowDiscard = false } = options;
+  const { personalSession: paired, token, access = 'read', allowDiscard = false, host } = options;
+  const accountId = options.accountId ?? paired?.accountId;
+  const origin = options.origin ?? paired?.origin;
+  if (
+    paired &&
+    (token !== undefined ||
+      options.fetch !== undefined ||
+      !paired.origin ||
+      !paired.accountId ||
+      origin !== paired.origin ||
+      accountId !== paired.accountId ||
+      !paired.sessionId ||
+      !paired.clientId)
+  )
+    throw new AgentError('Use the paired client with its own account, origin and request signer.');
   if (accountId && !Value.Check(id, accountId)) throw new AgentError('Invalid account ID.');
   if (access !== 'read' && access !== 'draft' && access !== 'publish')
     throw new AgentError('Choose read, draft or publish access.');
-  const client = origin ? connect(origin, options) : undefined;
+  const grant = agentAuthority(origin, accountId, paired, host);
+  if (!grant?.current()) throw noGrant();
+  const authority = grant;
+  const observe = host?.observe?.bind(host);
+  const client = origin ? connect(origin, options, authority.current) : undefined;
   const allowed = new Map<string, AgentTool>();
+  const accepts = new Map<string, (input: unknown) => boolean>();
   const byOperation = new Map<string, string[]>();
   function lookup(name: string) {
     const entry = allowed.get(name);
-    if (!entry) throw new AgentError('Unknown or disabled tool.', { code: 'tool_unavailable', next: 'list_tools' });
+    if (!entry || !authority.current() || !authority.canUse(entry))
+      throw new AgentError('Unknown or disabled tool.', { code: 'tool_unavailable', next: 'list_tools' });
     return entry;
   }
   const context: AgentContext = {
@@ -234,12 +302,23 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
       return client;
     },
     account() {
-      if (!accountId || !token) throw new AgentError('Configure the account and token in the host first.');
+      if (!accountId || (!token && !paired)) throw new AgentError('Connect the account in the host first.');
       return accountId;
+    },
+    origin() {
+      if (!origin) throw new AgentError('Configure the Kernel origin first.');
+      return new URL(origin).origin;
+    },
+    allows(operationId) {
+      return !paired || paired.allows(operationId);
+    },
+    canAccess(level) {
+      return authority.current() && enabled(level);
     },
     describe(name) {
       const { spec, access, operations } = lookup(name);
-      return { ...spec, access, ...(operations.length && { operations: [...operations] }) };
+      const visible = operations.filter(context.allows);
+      return { ...spec, access, ...(visible.length && { operations: visible }) };
     },
     toolsFor(operationId) {
       return byOperation.get(operationId) ?? [];
@@ -249,29 +328,74 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     if (level === 'local') return true;
     if (!client) return false;
     if (level === 'read') return true;
-    if (!accountId || !token) return false;
+    if (!accountId || (!token && !paired)) return false;
     if (level === 'private') return true;
     if (level === 'discard') return allowDiscard === true && access !== 'read';
     return access === 'publish' || (access === 'draft' && level === 'draft');
   }
   for (const entry of build(context)) {
     if (!enabled(entry.access)) continue;
+    const permitted = authority.restrict(entry);
+    if (!permitted) continue;
     if (allowed.has(entry.spec.name)) throw new AgentError('Duplicate tool name.');
     allowed.set(entry.spec.name, entry);
+    accepts.set(entry.spec.name, permitted);
     for (const operation of entry.operations) {
+      if (paired && !paired.allows(operation)) continue;
       const names = byOperation.get(operation) ?? [];
       names.push(entry.spec.name);
       byOperation.set(operation, names);
     }
   }
+  // A single-use pairing can be spent by the first request while this MCP host stays open.
+  const entries = [...allowed.values()];
+  const visible = () => (authority.current() ? entries.filter(authority.canUse) : []);
   return {
-    tools: [...allowed.values()].map((entry) => entry.spec),
-    permissions: [...allowed.values()].map(({ spec, access }) => ({ name: spec.name, access })),
+    get tools() {
+      return visible().map((entry) => entry.spec);
+    },
+    get permissions() {
+      return visible().map(({ spec, access }) => ({ name: spec.name, access }));
+    },
     async call(name: string, input: unknown) {
       const entry = lookup(name);
+      const callId = observe ? crypto.randomUUID() : '';
+      const record = (phase: AgentActivity['phase']) => {
+        observe?.({ time: Date.now(), callId, phase, tool: name, access: entry.access });
+      };
+      let started = false;
       try {
-        return await entry.call(input);
+        // Preserve one input across host review and dispatch, even with an async consent dialog.
+        const request = host ? structuredClone(input) : input;
+        if (!accepts.get(name)?.(request)) throw noGrant();
+        if (authority.authorize && name !== 'rezics_capabilities' && name !== 'rezics_guide') {
+          if (!Value.Check(entry.spec.inputSchema, request))
+            throw new AgentError('Check the arguments before review.', {
+              code: 'invalid_arguments',
+              next: 'inspect_schema',
+            });
+          const accepted = await authority.authorize({
+            tool: name,
+            access: entry.access,
+            operations: entry.operations.filter(context.allows),
+            input: structuredClone(request),
+          });
+          if (accepted !== true || !authority.current() || !authority.canUse(entry)) throw noGrant();
+        }
+        record('started');
+        started = true;
+        const output = await entry.call(request);
+        if (!authority.current()) throw withheld();
+        record('returned');
+        return output;
       } catch (error) {
+        const stale = started && !authority.current();
+        try {
+          record(!started ? 'denied' : stale ? 'withheld' : 'failed');
+        } catch {
+          /* Preserve the original decision. */
+        }
+        if (stale) throw withheld();
         if (error instanceof AgentError) throw error;
         if (error instanceof SyntaxError) throw agentFailure(decodeKernelFailure(error));
         throw new AgentError(

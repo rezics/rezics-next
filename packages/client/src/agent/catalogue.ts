@@ -23,6 +23,7 @@ async function current(context: AgentContext, operationId?: string) {
       if (!object(definition)) continue;
       const operationId = definition.operationId;
       if (typeof operationId !== 'string' || !operationId || operationId.length > 256) continue;
+      if (!context.allows(operationId)) continue;
       if (ids.has(operationId) || ids.size >= 4096)
         throw new AgentError('Ambiguous or oversized Kernel operation catalogue.');
       ids.add(operationId);

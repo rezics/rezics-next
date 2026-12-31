@@ -1,0 +1,119 @@
+import { expect, test } from 'bun:test';
+import {
+  rezicsAgent,
+  reviewAgentProposal,
+  type AgentActivity,
+  type AgentHost,
+  type AgentPolicy,
+  type PersonalAgentSession,
+} from '../src/agent/index.ts';
+
+const accountId = crypto.randomUUID();
+const origin = 'https://kernel.test';
+const sessionId = crypto.randomUUID();
+const subjectId = crypto.randomUUID();
+const expiresAt = Date.now() + 60_000;
+const create = { key: crypto.randomUUID(), subjectId, title: 'Selected title' };
+const notebook = 'knowledge_create_notebook';
+const discover = 'knowledge_discover';
+const topics = ['knowledge'] as const;
+const paired = (send: () => Response): PersonalAgentSession => ({
+  accountId,
+  origin,
+  sessionId,
+  expiresAt,
+  scopes: [],
+  clientId: 'fixture',
+  fetch: (async () => send()) as typeof fetch,
+  isActive: () => true,
+  allows: () => true,
+});
+
+test('a paired connection alone cannot change a notebook or be mixed with another transport', async () => {
+  const personalSession = paired(() => {
+    throw new Error('unexpected transport');
+  });
+  const options = { personalSession, topics, access: 'draft' } as const;
+  expect(() => rezicsAgent({ ...options, token: 'other' })).toThrow('paired');
+  expect(() => rezicsAgent({ ...options, accountId: crypto.randomUUID() })).toThrow('paired');
+  const agent = rezicsAgent(options);
+  expect(agent.tools.some(({ name }) => name === notebook)).toBe(false);
+  await expect(agent.call(notebook, create)).rejects.toThrow('disabled');
+  const policy = { origin, accountId, expiresAt, rules: [{ tool: notebook, exact: create }] };
+  expect(() => rezicsAgent({ ...options, host: { policy } })).toThrow('approval');
+  const available = rezicsAgent({ ...options, host: { policy: { ...policy, sessionId } } });
+  expect(available.tools.some(({ name }) => name === notebook)).toBe(true);
+  expect(() => reviewAgentProposal({ rules: [{ tool: notebook, read: {} }] }, available.tools)).toThrow('exact');
+  expect(() => reviewAgentProposal({ rules: [{ tool: notebook, exact: {} }] }, available.tools)).toThrow('schemas');
+});
+
+test('reviewed reads keep their Subject across pages and suppress results after withdrawal', async () => {
+  const log: AgentActivity[] = [];
+  let active = true;
+  let calls = 0;
+  const policy: AgentPolicy = {
+    origin,
+    accountId,
+    sessionId,
+    expiresAt,
+    rules: [{ tool: discover, read: { subjectId } }],
+  };
+  const agent = rezicsAgent({
+    topics,
+    personalSession: paired(() => {
+      if (++calls === 2) active = false;
+      return Response.json({ items: ['private result'], next: 'next' });
+    }),
+    host: { policy, isCurrent: () => active, observe: (event) => log.push(event) },
+  });
+  policy.rules.length = 0;
+  expect(await agent.call('rezics_capabilities', { query: 'knowledge', effect: 'read', limit: 1 })).toMatchObject({
+    tools: [{ name: discover }],
+    nextOffset: null,
+  });
+  await expect(agent.call(discover, { subjectId: crypto.randomUUID() })).rejects.toThrow('approval');
+  expect(await agent.call(discover, { subjectId })).toMatchObject({ next: 'next' });
+  await expect(agent.call(discover, { subjectId, cursor: 'next' })).rejects.toThrow('Reconcile');
+  expect(calls).toBe(2);
+  expect(agent.tools).toEqual([]);
+  expect(log.filter(({ tool }) => tool === discover).map(({ phase }) => phase)).toEqual([
+    'denied',
+    'started',
+    'returned',
+    'started',
+    'withheld',
+  ]);
+  expect(JSON.stringify(log)).not.toContain(subjectId);
+  expect(JSON.stringify(log)).not.toContain('private result');
+});
+
+test('only the full reviewed command crosses an asynchronous host decision', async () => {
+  const bodies: unknown[] = [];
+  const policy = { origin, accountId, expiresAt, rules: [{ tool: notebook, exact: { ...create } }] };
+  const host: AgentHost = {
+    policy,
+    async authorize({ input }) {
+      await Promise.resolve();
+      (input as typeof create).title = 'dialog edit';
+      return true;
+    },
+  };
+  const agent = rezicsAgent({
+    host,
+    accountId,
+    origin,
+    topics,
+    token: 'test',
+    access: 'draft',
+    fetch: (async (input, init) => {
+      bodies.push(await new Request(input, init).json());
+      return Response.json({ notebookId: crypto.randomUUID(), structureRevisionId: crypto.randomUUID() });
+    }) as typeof fetch,
+  });
+  await expect(agent.call(notebook, { ...create, key: crypto.randomUUID() })).rejects.toThrow('approval');
+  const input = { ...create };
+  const sending = agent.call(notebook, input);
+  input.title = 'post-approval edit';
+  await sending;
+  expect(bodies).toEqual([{ subjectId, title: create.title }]);
+});

@@ -13,6 +13,15 @@ import { libraryTools } from './library.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
 export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
+export { reviewAgentProposal } from './runtime.ts';
+export type {
+  AgentAccess,
+  AgentActivity,
+  AgentDecision,
+  AgentHost,
+  AgentPolicy,
+  PersonalAgentSession,
+} from './host-approval.ts';
 
 export const agentTopics = [
   'api',
@@ -50,7 +59,14 @@ export interface RezicsAgentOptions extends AgentOptions {
 }
 
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
-export function rezicsAgent(options: RezicsAgentOptions = {}) {
+export function rezicsAgent(settings: RezicsAgentOptions = {}) {
+  const paired = settings.personalSession;
+  const options = paired
+    ? { ...settings, origin: settings.origin ?? paired.origin, accountId: settings.accountId ?? paired.accountId }
+    : settings;
+  if (paired && (options.publishingAs || options.openingSelection || options.allowLibraryExport))
+    throw new AgentError('Connect a personal client separately from publishing grants, venue access and export.');
+  const personal = !!(options.token || options.accountId || paired);
   const guides = options.guides ?? [];
   const summaries = guides.map(({ topic, name, description, href }) => ({ topic, name, description, href }));
   const enabled = (topic: NonNullable<RezicsAgentOptions['topics']>[number]) =>
@@ -59,13 +75,45 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     const tools: AgentTool[] = [
       tool(
         'rezics_capabilities',
-        'List this host’s enabled tools, access levels and guides. Pass one tool name to inspect its input schema and effects. Kernel permission is checked separately.',
-        t.Object({ tool: t.Optional(t.String({ minLength: 1, maxLength: 128 })) }, closed),
-        ({ tool }) => {
+        'List enabled tools and guides. Search descriptions with query, or filter by operationId or effect and follow nextOffset. Pass tool alone for its input schema and effects. Kernel checks each call.',
+        t.Object(
+          {
+            tool: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+            query: t.Optional(t.String({ minLength: 1, maxLength: 160 })),
+            operationId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
+            effect: t.Optional(t.Union([t.Literal('read'), t.Literal('change')])),
+            offset: t.Optional(t.Integer({ minimum: 0, maximum: 4096 })),
+            limit: t.Optional(t.Integer({ minimum: 1, maximum: 32 })),
+          },
+          closed,
+        ),
+        ({ tool, ...selection }) => {
+          if (tool && Object.keys(selection).length)
+            throw new AgentError('Pass tool alone to inspect a particular tool.');
           if (tool) return context.describe(tool);
+          if (Object.keys(selection).length) {
+            const { query, operationId, effect, offset = 0, limit = 12 } = selection;
+            const words = query?.toLowerCase().trim().split(/\s+/u) ?? [];
+            const linked = operationId ? new Set(context.toolsFor(operationId)) : null;
+            const matches = agent.permissions.filter(({ name }) => {
+              if (linked && !linked.has(name)) return false;
+              const { annotations, description } = context.describe(name);
+              if (effect && annotations.readOnlyHint !== (effect === 'read')) return false;
+              const text = (name + ' ' + description).toLowerCase();
+              return words.every((word) => text.includes(word));
+            });
+            return {
+              tools: matches.slice(offset, offset + limit).map(({ name, access }) => {
+                const { description, annotations, operations } = context.describe(name);
+                return { name, access, description, annotations, ...(operations && { operations }) };
+              }),
+              nextOffset: offset + limit < matches.length ? offset + limit : null,
+            };
+          }
           return {
             kernelConfigured: !!options.origin,
-            accountConfigured: !!(options.origin && options.accountId && options.token),
+            accountConfigured: !!(options.origin && options.accountId && (options.token || paired)),
+            ...(paired && { personalSession: { expiresAt: paired.expiresAt, scopes: [...paired.scopes] } }),
             guides: summaries,
             tools: agent.permissions,
           };
@@ -92,13 +140,12 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
       );
     if (enabled('publishing') && options.publishingAs) tools.push(...publishingTools(context, options.publishingAs));
     if (enabled('api')) tools.push(...catalogueTools(context));
-    if (options.topics?.includes('reading'))
-      tools.push(...readingTools(context, !!(options.token || options.accountId)));
+    if (options.topics?.includes('reading')) tools.push(...readingTools(context, personal));
     if (enabled('subjects')) {
       // A token provider may refresh credentials for one fixed reader. Never sample it to identify a visit.
       const direct =
         options.subjectSearchLifetime === 'call' || (typeof options.token === 'function' && !options.accountId);
-      const mode = direct ? 'direct' : options.token ? 'account' : 'guest';
+      const mode = direct ? 'direct' : options.token || paired ? 'account' : 'guest';
       tools.push(...subjectTools(context, options.topics?.includes('library') === true, mode));
     }
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
@@ -109,7 +156,7 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     // Existing hosts did not opt in to private reading sessions or archive delivery.
     if (options.topics?.includes('library')) tools.push(...libraryTools(context, options.allowLibraryExport === true));
     // A token alone would still personalize Home. Require the full private grant for any account configuration.
-    if (enabled('feeds')) tools.push(...feedTools(context, !!(options.accountId || options.token)));
+    if (enabled('feeds')) tools.push(...feedTools(context, personal));
     return tools;
   });
   return agent;
