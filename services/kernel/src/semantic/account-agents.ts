@@ -525,9 +525,15 @@ export async function ensureAccountAgent(
             throw new AccountAgentVerificationError('Unexpected terminal account agent write');
           return { value: result.value, events: [{ type: SEMANTIC_ERASURE_CHECKPOINT, data: {} }] };
         }
+        // Main has no implicit actor scope. Each projected slot belongs
+        // to the account as subject, including the unlabeled birth slot.
+        const accounts =
+          mainPosition === null
+            ? []
+            : [{ accountRoute: agentRoute, accountId: account, roles: ACCOUNT_ROLE_BITS.subject }];
         await declareEventHistory(
           tx,
-          result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
+          result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts })),
         );
         return { value: result.value, events: result.events };
       },
