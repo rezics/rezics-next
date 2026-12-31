@@ -40,7 +40,7 @@ test('publication command kinds are permanent and every producer fences before d
     {
       file: 'adapters/collection-publication-command.ts',
       effect: 'const collection = creation ? await creation.materialize(tx)',
-      events: 1,
+      events: 2,
     },
     {
       file: 'collection-publication.ts',
