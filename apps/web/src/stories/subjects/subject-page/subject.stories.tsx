@@ -1,3 +1,5 @@
+import { exploreRatings } from '../explore-ratings';
+import { visitedPageName } from '../../support/visited-page-name';
 import recordedSubject from '../../../kernel/recorded/subject.json';
 import { coverSrc } from '../../../media/cover-src';
 import { useCallback, useState } from 'react';
@@ -834,11 +836,10 @@ export const EditionsSecondPage: Story = {
   render: () => <PageStory visitor="Signed Out" path={continuedPath} />,
 };
 
-/** Connected route fixtures: assertions are authored, UNRUN in this source delivery. */
 export const RatingSourceFailure: Story = {
   name: 'Ratings / Independent source failure',
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const canvas = within(context.canvasElement);
     await expect(context.canvasElement.querySelector('[data-slot="public-rating-figure"]')).not.toBeNull();
     await expect(context.canvasElement.querySelector('[data-slot="rating-distribution"]')).not.toBeNull();
@@ -852,10 +853,10 @@ export const RatingSourceFailure: Story = {
 export const SparseRatingPopulations: Story = {
   name: 'Ratings / Sparse population page with next',
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.rating_population_empty_page())).toBeVisible();
-    const next = canvas.getByRole('button', { name: m.rating_population_next() });
+    const next = canvas.getByRole('button', { name: visitedPageName(2) });
     await userEvent.click(next);
     const first = await canvas.findByRole('checkbox', { name: 'The Quiet Novel Club' });
     await expect(canvas.getAllByRole('checkbox').length).toBeGreaterThan(3);
