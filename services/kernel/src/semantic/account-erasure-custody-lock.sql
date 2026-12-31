@@ -28,6 +28,8 @@ WHERE p.route=:route::integer AND p.account_id=:account_id::uuid AND p.at=:at::t
   AND NOT EXISTS (SELECT FROM semantic.erasure_shared_custody c WHERE c.account_id=p.account_id
     AND c.state='pending')
   AND NOT EXISTS (SELECT FROM semantic.book_card_publication_account b WHERE b.account_id=p.account_id)
+  AND NOT EXISTS (SELECT FROM semantic.identity_rating_repair_obligation o
+                  WHERE (o.partition_no,o.voter_id)=(p.route/16,p.account_id))
 FOR UPDATE OF f,p
 )
 UPDATE semantic.erasure_progress p SET custody_complete=true FROM locked l
