@@ -35,6 +35,8 @@ function sameSource(left: ReportView, right: ReportView): boolean {
   return (
     left.id === right.id &&
     left.triage?.revision === right.triage?.revision &&
+    left.triage?.assigneeId === right.triage?.assigneeId &&
+    left.triage?.offeredTo === right.triage?.offeredTo &&
     left.transactionId === right.transactionId &&
     left.target.kind === right.target.kind &&
     left.target.id === right.target.id &&
@@ -63,20 +65,24 @@ export async function readReportInspection(
       ? await readRelatedReportCases(dependencies, reportId, context)
       : undefined;
   const route = routeOf(reportId)!;
-  const notes = selected.value.triage
+  const currentNotes = async () => selected.value?.triage
     ? (
         await moderationReadSnapshot(dependencies.pool, route, context.deadline, (client) =>
           notesPage.run(client, { route, report_id: reportId }),
         )
       ).value.map((row) => {
-        if (!row.written_at || row.note === null) throw new Error('Incomplete report note');
+        if (!row.actor_id || !row.written_at || row.note === null) throw new Error('Incomplete report note');
         return { revision: row.revision, actorId: row.actor_id, writtenAt: row.written_at, text: row.note };
       })
     : [];
+  const notes = await currentNotes();
   const inspectRestricted =
     target.reportedRevision.state !== 'available' && (await canInspectOriginal(dependencies, selected.value, context));
   const final = await readModerationReportReference(dependencies, reportId, context);
-  if (!final.value || !sameSource(selected.value, final.value)) return { ...final, value: null };
+  // Erasure can remove an older private note without changing the head revision.
+  if (!final.value || !sameSource(selected.value, final.value) ||
+      (notes.length && JSON.stringify(notes) !== JSON.stringify(await currentNotes())))
+    return { ...final, value: null };
   return {
     ...final,
     value: {

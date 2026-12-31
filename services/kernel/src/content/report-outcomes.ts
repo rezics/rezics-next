@@ -34,6 +34,8 @@ import {
   type ReportTarget,
 } from './reports.ts';
 import type { RequestContext } from './model.ts';
+import { declareDecisionHistory, declareReportTransitionHistory } from './erasure-history.ts';
+import { reportStaffDeleted } from './account-erasure-report-staff.ts';
 import claimNotice from './claim-report-outcome-notice.sql';
 import read from './read-report-outcome.sql';
 import lockOwnedReport from './lock-owned-report.sql';
@@ -214,6 +216,8 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
       },
     },
     async (tx, command) => {
+      if (await reportStaffDeleted(tx, actor.accountId)) throw new ReportUnavailableError();
+      await declareReportTransitionHistory(tx, 'content.report.dismiss', actor.accountId);
       const changed = await resolve.run(tx, {
         route,
         report_id: id,
@@ -269,6 +273,7 @@ export async function withdrawReport(deps: ReportDependencies, actor: Actor, id:
       receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { reportId: id }) },
     },
     async (tx, command) => {
+      await declareReportTransitionHistory(tx, kind, actor.accountId);
       const changed = await resolve.run(tx, {
         route,
         report_id: id,
@@ -302,15 +307,18 @@ async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen
         row.created_at! > chosen.decided_at!
       )
         return noEffect(null);
+      const reviewer = chosen.decider_account_id && !(await reportStaffDeleted(tx, chosen.decider_account_id))
+        ? chosen.decider_account_id : null;
       const changed = await resolve.run(tx, {
         route,
         report_id: id,
         outcome: 'actioned',
         resolved_at: chosen.decided_at!,
-        resolved_by: chosen.decider_account_id,
+        resolved_by: reviewer,
         decision_id: chosen.decision_id,
       });
       if (!changed) return noEffect(null);
+      if (reviewer) await declareDecisionHistory(tx, reviewer);
       return { value: null, events: [{ type: resolved, subject: id, data: { reportId: id } }] };
     },
   );

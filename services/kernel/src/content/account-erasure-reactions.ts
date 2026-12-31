@@ -1,3 +1,4 @@
+import { eraseReportStaffPage } from './account-erasure-report-staff.ts';
 import recover from './account-erasure-report-recover.sql';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
@@ -166,8 +167,11 @@ export async function eraseAccountReactionsPage(
         events: [erasureEvent()],
       };
     });
+  const staff = page.length < pageSize
+    ? await eraseReportStaffPage(deps.pool, accountId, pageSize - page.length) : 0;
+  const found = page.length + staff;
   return {
-    next: page.length === pageSize ? { phase: 'reports', after: page.at(-1)!.report_id } : null,
-    found: page.length,
+    next: found === pageSize ? { phase: 'reports', after: null } : null,
+    found,
   };
 }

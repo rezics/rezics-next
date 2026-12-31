@@ -2800,6 +2800,15 @@ BEGIN
        = (to_jsonb(OLD) - ARRAY['outcome', 'resolved_at', 'resolved_by', 'decision_id']) THEN
     RETURN NEW;
   END IF;
+  IF TG_OP = 'UPDATE' AND NOT OLD.resolver_erased AND OLD.resolved_by IS NOT NULL
+     AND OLD.outcome IS NOT NULL AND NEW.resolver_erased AND NEW.resolved_by IS NULL
+     AND (to_jsonb(NEW) - ARRAY['resolved_by', 'resolver_erased'])
+       = (to_jsonb(OLD) - ARRAY['resolved_by', 'resolver_erased'])
+     AND EXISTS (SELECT FROM access.erasure e JOIN access.account a USING (route,account_id)
+                 WHERE e.route=(get_byte(uuid_send(OLD.resolved_by),10)*256+get_byte(uuid_send(OLD.resolved_by),11))
+                   AND e.account_id=OLD.resolved_by AND e.version=1 AND a.state='deleted' AND a.authn_fenced) THEN
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'UPDATE' AND NOT OLD.reporter_erased AND OLD.reporter_account_id IS NOT NULL
      AND NEW.reporter_erased AND NEW.reporter_account_id IS NULL AND NEW.evidence IS NULL
      AND NEW.rule_post_id IS NULL AND NEW.rule_revision_id IS NULL AND NEW.rule_block_id IS NULL
@@ -8610,6 +8619,7 @@ CREATE TABLE content.report (
     resolved_by uuid,
     decision_id uuid,
     reporter_erased boolean DEFAULT false NOT NULL,
+    resolver_erased boolean DEFAULT false NOT NULL,
     target_witness jsonb,
     rule_post_id uuid,
     rule_revision_id uuid,
@@ -8622,11 +8632,12 @@ CASE
     ELSE ((revision_id IS NULL) OR (target_kind = ANY (ARRAY['thread'::text, 'post'::text])))
 END),
     CONSTRAINT report_evidence_check CHECK ((char_length(evidence) <= 4096)),
-    CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)) OR ((outcome = 'withdrawn'::text) AND (decision_id IS NULL) AND (resolved_by IS NULL) AND ((reporter_account_id IS NOT NULL) OR reporter_erased)))))),
+    CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND ((resolved_by IS NOT NULL) OR resolver_erased)) OR ((outcome = 'withdrawn'::text) AND (decision_id IS NULL) AND (resolved_by IS NULL) AND ((reporter_account_id IS NOT NULL) OR reporter_erased)))))),
     CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text, 'realm_rule'::text]))),
     CONSTRAINT report_reporter_account_id_check CHECK (((reporter_account_id IS NULL) OR (reporter_account_id <> '00000000-0000-0000-0000-000000000000'::uuid))),
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
     CONSTRAINT report_required_evidence CHECK ((reporter_erased OR (reason <> ALL (ARRAY['illegal'::text, 'other'::text])) OR ((evidence IS NOT NULL) AND (char_length(evidence) > 0)))),
+    CONSTRAINT report_resolver_erased_shape CHECK (((NOT resolver_erased) OR ((resolved_by IS NULL) AND (outcome IS NOT NULL) AND (outcome = ANY (ARRAY['actioned'::text, 'dismissed'::text]))))),
     CONSTRAINT report_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT report_rule_reference CHECK ((((reason <> 'realm_rule'::text) OR (target_kind = ANY (ARRAY['thread'::text, 'post'::text]))) AND
 CASE
@@ -8789,12 +8800,14 @@ CREATE TABLE content.report_triage (
     route integer NOT NULL,
     report_id uuid NOT NULL,
     revision integer NOT NULL,
-    actor_id uuid NOT NULL,
+    actor_id uuid,
+    actor_erased boolean DEFAULT false NOT NULL,
     changed_at timestamp with time zone NOT NULL,
     assignee_id uuid,
     offered_to uuid,
     urgent boolean NOT NULL,
     note text,
+    CONSTRAINT report_triage_actor CHECK ((((actor_id IS NULL) = actor_erased) AND ((NOT actor_erased) OR (note IS NULL)))),
     CONSTRAINT report_triage_check CHECK (((offered_to IS NULL) OR ((assignee_id IS NOT NULL) AND (assignee_id <> offered_to)))),
     CONSTRAINT report_triage_note_check CHECK (((char_length(btrim(note)) >= 1) AND (char_length(btrim(note)) <= 1000))),
     CONSTRAINT report_triage_revision_check CHECK ((revision > 0))

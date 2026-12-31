@@ -256,6 +256,20 @@ and retires current locators on closure. Delivery order and replay cannot restor
 authority and any disclosed publication place. Pending assignments and offers must match the viewer in the
 live report. Each locator page uses a credential-bound cursor and never scans to refill missing entries.
 
+[Account erasure](erasure-contract.md#account-erasure) removes both active and retired task locators for the
+account. A deleted resolver leaves the outcome, resolution time and decision intact. An immutable
+dismissal may lose its resolver only against that resolver's committed account deletion. Each affected
+triage revision retains its sequence, time and priority. Erasing the author clears their note and actor
+together. Inspection rechecks the selected notes after hydration because this can leave the revision
+unchanged. Notes written by other reviewers keep their original attribution.
+
+Erasing an invitee cancels the offer and preserves the assignee. Erasing the assignee releases their
+case and cancels any unaccepted offer. The [invitation retirement](account-erasure-report-staff-invite.sql)
+commits in the invitee's partition before the source is cleared. Its version prevents an old delivery
+from restoring a cancelled task. A later accepted handoff keeps the new owner and the newer locator.
+[The replay scenario](../../test/content/account-erasure-reactions.test.ts) covers both directions and
+a dismissed case.
+
 ### Related moderation cases
 
 An exact moderator inspection accepts `GET /v1/reports/{id}?includeRelatedCases=true`. Ordinary inspection and

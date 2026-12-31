@@ -20,6 +20,9 @@ const receipts = {
   'content.post.revise': 'publication',
   'content.contribution.claim': 'claim',
   'content.report.create': 'report',
+  'content.report.triage': 'triage',
+  'content.report.dismiss': 'dismiss',
+  'content.report.withdraw': 'withdraw',
 } as const;
 
 const events = {
@@ -31,6 +34,9 @@ const events = {
   'com.rezics.content.authored-field.created.v1': 'field',
   'com.rezics.content.reaction.changed.v1': 'reaction',
   'com.rezics.content.report.created.v1': 'report',
+  'com.rezics.content.report.triaged.v1': 'triage',
+  'com.rezics.content.report.resolved.v1': 'dismiss',
+  'com.rezics.content.report.withdrawn.v1': 'withdraw',
   'com.rezics.content.thread.created.v1': 'publication',
   'com.rezics.content.post.created.v1': 'publication',
   'com.rezics.content.post.published.v1': 'publication',
@@ -55,7 +61,7 @@ function account(accountId: string, roles: number) {
  * may have a different author. Only avatar reservations have an account container. */
 export function declareContentHistory(
   tx: CommandTransaction,
-  kind: Exclude<Kind, 'content.contribution.claim' | 'content.report.create'>,
+  kind: Exclude<Kind, 'content.contribution.claim' | `content.report.${string}`>,
   accountId: string,
   eventCount: number,
   containerId?: string,
@@ -82,6 +88,31 @@ export function declareReportHistory(tx: CommandTransaction, reporter?: string, 
   });
 }
 
+/** The assignment relay reads the current and preceding owners and invitees.
+ * Record both sides once even when the reviewer also owns the case. */
+export function declareReportTransitionHistory(
+  tx: CommandTransaction,
+  kind: 'content.report.triage' | 'content.report.dismiss' | 'content.report.withdraw',
+  actorId: string,
+  assignments?: { owners: (string | null)[]; invites: (string | null)[] },
+) {
+  const roles = new Map<string, number>([[actorId, kind === 'content.report.withdraw' ? bits.reporter : bits.reviewer]]);
+  for (const id of assignments?.owners ?? []) if (id) roles.set(id, (roles.get(id) ?? 0) | bits.owner);
+  for (const id of assignments?.invites ?? []) if (id) roles.set(id, (roles.get(id) ?? 0) | bits['related-party']);
+  const accounts = [...roles].map(([id, mask]) => account(id, mask));
+  return declareCommandHistory(tx, kind, {
+    response: { artifactType: 'command-receipt/v1', accounts },
+    events: [{ artifactType: 'outbox-event/v1', accounts }],
+  });
+}
+
+/** A moderation decision may be applied asynchronously, without a command principal. */
+export function declareDecisionHistory(tx: CommandTransaction, reviewer: string) {
+  const accounts = [account(reviewer, bits.reviewer)];
+  bindCommandHistoryEvidence(tx, accounts);
+  return declareEventHistory(tx, [{ artifactType: 'outbox-event/v1', accounts }]);
+}
+
 /** Image workers have no authenticated caller. Their locked media row supplies
  * the uploader and, for an avatar, the same account in the container role. */
 export function declareImageHistory(tx: CommandTransaction, uploaderId: string | null, containerId: string) {
@@ -104,6 +135,8 @@ function matches(artifact: HistoryArtifact, barrier: HistoryBarrier, purpose: Pu
       (locator.artifactType === 'outbox-event/v1' ||
        (locator.principalKind === 'anonymous' && locator.commandKindId === COMMAND_HISTORY_KINDS['content.report.create']));
   }
+  if (purpose === 'dismiss' && !actors.length)
+    return locator.artifactType === 'outbox-event/v1' && accounts.length === 1 && accounts[0]!.roles === bits.reviewer;
   if (purpose === 'image' && !actors.length) {
     return locator.artifactType === 'outbox-event/v1' && accounts.length === 1 &&
       role(bits.uploader).length === 1 && !(accounts[0]!.roles & ~(bits.uploader | bits.subject));
@@ -121,11 +154,18 @@ function matches(artifact: HistoryArtifact, barrier: HistoryBarrier, purpose: Pu
   if (purpose === 'field') return !!(actor.roles & bits.author);
   const identity = bits.actor | bits.principal | bits.delegate | bits['acting-human'] | bits.operator;
   const allowed = purpose === 'report' ? bits.reporter | bits.subject
+    : purpose === 'triage' ? bits.reviewer | bits.owner | bits['related-party']
+    : purpose === 'dismiss' ? bits.reviewer
+    : purpose === 'withdraw' ? bits.reporter
     : purpose === 'claim' ? bits.author | bits.subject
     : purpose === 'publication' ? bits.author
     : purpose === 'reaction' ? 0 : bits.uploader | bits.subject;
   if (accounts.some((a) => a.roles & ~(identity | allowed))) return false;
   if (purpose === 'reaction') return true;
+  if (purpose === 'withdraw') return role(bits.reporter).length === 1 && !!(actor.roles & bits.reporter);
+  if (purpose === 'triage' || purpose === 'dismiss')
+    return role(bits.reviewer).length === 1 && !!(actor.roles & bits.reviewer) &&
+      role(bits.owner).length <= 2 && role(bits['related-party']).length <= 2;
   if (purpose === 'report')
     return role(bits.reporter).length === 1 && !!(actor.roles & bits.reporter) && role(bits.subject).length <= 1;
   if (purpose === 'publication') return role(bits.author).length === 1;
