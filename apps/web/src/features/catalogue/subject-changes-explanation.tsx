@@ -6,32 +6,17 @@ import { Link } from '@tanstack/react-router';
 import { BookOpen, ExternalLink, MessagesSquare } from 'lucide-react';
 import { useId, type MouseEventHandler } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { languageName } from '../../subject/language';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { isLocale } from '../../paraglide/runtime.js';
 import { candidateContext } from '../pages/visit-host-port';
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
-import type { TermField } from './subject-terms';
+import { termFieldLabels } from './subject-revision-label';
 import { m } from '../../paraglide/messages.js';
 import type { ChangeDetail, CurrentOperationsRead } from './subject-changes';
 
 const actionClassName =
   'ui-control relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export function termFieldLabels(entry: { field: TermField; languages: string[] }, locale: string, compact = false) {
-  const o = { locale: locale as never };
-  const field =
-    entry.field === 'labels'
-      ? m.changes_name({}, o)
-      : entry.field === 'descriptions'
-        ? m.changes_description({}, o)
-        : m.changes_aliases({}, o);
-  const tags = compact ? entry.languages.slice(0, 3) : entry.languages;
-  const names = tags.map((tag) => languageName(tag, locale) ?? m.subject_value_unlabelled({}, o));
-  if (tags.length < entry.languages.length) names.push('+' + (entry.languages.length - tags.length));
-  return { field, languages: names.join(' · ') };
-}
 
 function currentEntry(detail: ChangeDetail, revision: number, locale: string, pageHref?: string) {
   if (

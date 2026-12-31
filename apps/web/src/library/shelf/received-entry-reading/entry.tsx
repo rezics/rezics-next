@@ -9,6 +9,7 @@ import { ShelfWorkContextView } from '../shelf-work-context/view';
 import type { PersonalLibraryEntry } from '../entries-read';
 import type { ShelfRow } from '../shelf-rows';
 import type { RecordEdition } from './edition';
+import { EntryCatalogueChanges } from './catalogue-changes';
 import { ReceivedEntryDates } from './dates';
 import { ReceivedEntryProgress } from './progress';
 
@@ -145,6 +146,7 @@ export function ReceivedEntryRecord({
         </div>
       </section>
       {chapters}
+      <EntryCatalogueChanges row={row} locale={options.locale} isCurrent={isCurrent} />
       {context?.facts.length ? (
         <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
           <h3 id={contextId} className="font-medium">

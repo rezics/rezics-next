@@ -41,6 +41,27 @@ A [saved link](saved.md) takes you back to a page. **Follow** adds a source for 
 An **In progress** status also follows the edition unless you previously unfollowed it.
 Use [Continue](progress.md) to resume actual reading. Adding an edition creates no reading position.
 
+## Check what changed in the catalogue
+
+In **My Library**, open the **Shelf record** for the exact item or edition. Expand **Catalogue changes**.
+Leave **After revision** blank for recent edits, or enter a revision number from that item’s History.
+Choose **Check changes**. Entering 6 shows only revisions newer than 6, newest first.
+
+A [personal watch](../../../examples/agents/watch.md#read-a-digest) for this Subject can give you
+both numbers. Enter `subjectHead.afterRevision` to start from the previous completed check, when available.
+`subjectHead.through` gives the latest revision observed for the current check. Save that number after
+your first check to use next time. The shelf reads the catalogue again, so it can show newer edits.
+A Library status revision and the date you added an item cannot tell you which catalogue edits you’ve seen.
+
+Choose **More revisions** even if a page has no visible edits. **Retry** repeats the interrupted page.
+Missing revisions mean the visible list may be incomplete. Checking the shelf leaves your watch unchanged.
+Review and acknowledge pages in the watch itself. A check with `end: false` still has more pages,
+and accepting a gap leaves that part of the history incomplete.
+
+Open a revision in a new tab to see the [recorded change](../../capabilities/catalogue/changes.md#recorded-changes).
+For a corrected credit, check the proposal, its decision and whether the contributor is currently selected.
+Close the tab to return to the same record and revision. **Back to Shelf** returns you to the original item.
+
 ## Compare editions and choose what to read next
 
 Open **My Library → Books by work**. Use [**Pick a book**](../../capabilities/library/reading-choice.md)
