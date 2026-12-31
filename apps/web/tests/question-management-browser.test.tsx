@@ -111,7 +111,7 @@ async function render(options: {
         page={options.source ?? page}
         address={{ selectedQuestionId: retiredId, cursor: null }}
         onSelect={() => undefined}
-        onNext={() => undefined}
+        onDirectoryPage={() => undefined}
         onCreate={(body) => options.callbacks?.create?.(body)}
         onCaption={(body) => options.callbacks?.caption?.(body)}
         onLifecycle={(action, body) => options.callbacks?.lifecycle?.(action, body)}
