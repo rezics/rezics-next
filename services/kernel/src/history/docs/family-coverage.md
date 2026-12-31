@@ -65,14 +65,27 @@ private caller. Their absence refuses only the affected child dispatch. It canno
 
 The [selected scan](../adapters/shared-history.ts) records one exact local obligation in
 `core.local_history_work` with its cursor progress. A receiver and binary locator distinguish
-the two supported paths. Earlier unsupported copies keep their own pending associations and
-coverage gaps. Either kind of outstanding work blocks the home proof. Only the last local
+the Link, Library resource and account-copy paths. Earlier unsupported copies keep their own
+pending associations and coverage gaps. Outstanding work blocks the home proof. Only the last local
 disposition may wake a job waiting on that specific gap. Other gaps keep their own redrive.
 
-[Shared History](../adapters/shared-history-work.ts) probes one indexed due prefix per receiver,
-alternates when both have work and attempts at most one local copy per poll. Both paths look at
-up to eight scheduling keys and lock one job. A missed lock or failed attempt leaves durable work.
-The selected original still runs independently. Neither path spends a Source or Library child grant.
+[Shared History](../adapters/shared-history-work.ts) alternates Link and Library resource work
+when both are due. A separate service drives account copies. Each service tries one copy per
+poll. A missed lock or failed attempt leaves durable work. The selected original still runs
+independently. These attempts use their own reservations.
+
+### Account copies
+
+The [account-copy worker](../adapters/account-copy-work.ts) locks a selected original, its home
+and the exact role union. Its registered owner checks the receipt or outbox event before the
+worker may minimize the payload. The receiver version participates in the registry digest.
+An earlier role association, a completed business request or a queue lease alone cannot retire a copy.
+
+For [identity recovery](recovery.md), Main reads the sealed receipt and event pair, releases
+the connection and obtains a Search observation. The final transaction verifies the selected
+original again, including its epoch, the original event slot and the completed coordinate-only
+`account_discovery_redrive` receipt. Missing Search evidence keeps the obligation pending.
+The Platform-only process lacks this inventory and cannot certify its absence.
 
 ### Semantic Link
 
