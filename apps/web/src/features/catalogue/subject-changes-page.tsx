@@ -26,7 +26,8 @@ import {
   type ChangesTransport,
   type RevisionRow,
 } from './subject-changes';
-import { ChangeExplanation, termFieldLabels } from './subject-changes-explanation';
+import { ChangeExplanation } from './subject-changes-explanation';
+import { revisionLabel } from './subject-revision-label';
 export { ChangeExplanation };
 
 type FocusResult =
@@ -99,30 +100,6 @@ function Failure({
   );
 }
 type EventFilter = 'all' | 'adoptions' | 'proposals' | 'reviews';
-
-function revisionLabel({ kind, terms }: RevisionRow, locale: string, separator = ' / ') {
-  const o = { locale: locale as never };
-  switch (kind) {
-    case 'terms':
-      if (!terms?.length) return m.changes_terms_kind({}, o);
-      return terms
-        .map((entry) => {
-          const { field, languages } = termFieldLabels(entry, locale, true);
-          return field + ' · ' + languages;
-        })
-        .join(separator);
-    case 'propose':
-      return m.changes_proposal({}, o);
-    case 'accept':
-      return m.changes_acceptance({}, o);
-    case 'reject':
-      return m.changes_rejection({}, o);
-    case 'adopt':
-      return m.changes_adoption({}, o);
-    default:
-      return m.changes_recorded({}, o);
-  }
-}
 
 function isAdoption(row: RevisionRow) {
   return row.kind === 'adopt';

@@ -189,6 +189,21 @@ incarnation. Do not write a visit, save a position or send private dates with th
 Use the [three Library examples](../../stories/library/shelf/entry-chapters.stories.tsx) to
 follow the French chapter, retry the sparse page and compare two editions with identical titles.
 
+### Check catalogue changes from a shelf record
+
+[Catalogue changes](../../../../../docs/products/personal/library.md#check-what-changed-in-the-catalogue)
+uses the current disclosed Subject and the original signed-in shelf visit. Keep the optional lower
+bound on the shelf. The consumer never reads a watch, private checkpoint or historical value.
+The [Catalogue reader](../../features/catalogue/recent-subject-changes.ts) authorizes one three-row
+window on each request. Use its current public Subject to reconstruct each exact revision link.
+Keep the upper bound from the first page. A later head offers a fresh check.
+
+Follow the opaque continuation through empty pages and keep the most recent 15 loaded rows in this
+disclosure. A temporary failure retains the same cursor. A repeated cursor, changed identity, regressing
+head or refused read retires the result. Opening an exact revision preserves the shelf tab.
+In the [shelf example](../../stories/library/shelf/entry-chapters.stories.tsx), choose the 2023 edition,
+enter 6 and retry the interrupted page. Revision 9 is missing. The 1998 edition has no available history.
+
 ### Select entries and review the table
 
 When every eligible entry is checked, keep focus on the page selector and mark the page selected.
