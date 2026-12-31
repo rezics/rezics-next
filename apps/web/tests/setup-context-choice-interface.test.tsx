@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
@@ -204,11 +205,11 @@ test('sparse Next preserves an empty-string cursor distinctly from terminal null
   );
   await browse();
   expect(host.textContent).toContain(m.setup_context_empty());
-  await click(button(m.setup_context_next()));
+  await click(pageButton(host, 'next')!);
   await tick(10);
   expect(requests).toEqual([{ query: '' }, { query: '', cursor: '' }]);
   expect(host.textContent).toContain(directory.label);
-  expect(host.textContent).not.toContain(m.setup_context_next());
+  expect(pageButton(host, 'next')).toBeUndefined();
 });
 
 for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavailable continuation']) {
@@ -229,7 +230,7 @@ for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavail
       chosen.id,
     );
     await browse();
-    if (continuation) await click(button(m.setup_context_next()));
+    if (continuation) await click(pageButton(host, 'next')!);
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(
       reason === 'denied' ? m.setup_context_denied() : m.setup_context_unavailable(),
     );

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -113,7 +114,7 @@ export const Empty: Story = { render: () => view('empty') };
 export const NextPage: Story = {
   render: () => view('linked'),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: m.external_identities_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await canvas.findByText(contributions[5]!.title!);
     await userEvent.click(await canvas.findByRole('button', { name: m.external_identities_claim() }));
     const dialog = within(await screen.findByRole('alertdialog'));

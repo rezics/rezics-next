@@ -1,6 +1,10 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../../shell/history-return-focus';
 
 type PendingFocus = { owner: string; href: string; target: string; entry?: string; dispose: () => void };
 
@@ -35,7 +39,9 @@ export function useDiscoveryNavigation(
       owner,
       (key) =>
         Array.from(page.querySelectorAll<HTMLElement>('a[href],button[data-history-return-key]')).find(
-          (link) => (link.dataset.historyReturnKey ?? link.dataset.contentItemLink) === key,
+          (link) =>
+            (link.dataset.historyReturnKey ?? link.dataset.contentItemLink) === key ||
+            'page/' + link.getAttribute('href') === key,
         ) ??
         heading ??
         undefined,
@@ -108,5 +114,21 @@ export function useDiscoveryNavigation(
     void router.navigate({ href, resetScroll: !target });
   }
 
-  return { root, guard, visit, submit: (href: string, document: Document) => navigate(href, 'results', document) };
+  function turn(href: string, target: string, trigger: HTMLElement) {
+    if (
+      !router ||
+      !current() ||
+      !rememberHistoryReturnTarget(router, 'realm-discovery', 'page/' + href, owner, trigger)
+    )
+      return false;
+    navigate(href, target, trigger.ownerDocument);
+    return true;
+  }
+  return {
+    root,
+    guard,
+    visit,
+    turn,
+    submit: (href: string, document: Document) => navigate(href, 'results', document),
+  };
 }

@@ -55,7 +55,7 @@ the reader is caught up. Opening another page, switching tabs and refreshing eac
 read.
 
 Each tab keeps its own title phrase and position filter during this visit. Typing filters
-the visible page. **Next** and **Previous** keep the filters. To skip pages with no matching
+the visible page. Choosing another page keeps both filters. To skip pages with no matching
 rows, choose [**Find next match**](../../../../docs/research/product-visits/threadfind.md).
 It checks up to three more pages in order. **Stop** interrupts the search. **Retry** reads
 the interrupted or failed page before you continue. Switching tabs keeps the page address

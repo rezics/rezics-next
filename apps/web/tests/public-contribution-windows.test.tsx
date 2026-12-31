@@ -179,11 +179,12 @@ async function open(page: Page, view: ContributionWindowView): Promise<void> {
 }
 
 async function move(page: Page, action: 'next' | 'previous' | 'first', cursor: string | null): Promise<void> {
-  await page
-    .locator(
-      `[data-slot="${action === 'next' ? 'continuation' : action === 'previous' ? 'previous-page' : 'first-page'}"]`,
-    )
-    .click();
+  const controls = page.locator('[data-slot="contribution-window-navigation"]');
+  const link =
+    action === 'first'
+      ? controls.locator('a:not([href*="cursor="])')
+      : controls.locator(action === 'previous' ? 'a[rel="prev"]' : 'a[rel="next"]');
+  await link.click();
   await page.waitForURL((address) => address.searchParams.get('cursor') === cursor, { timeout: 60_000 });
   const pathView = page.url().includes('/reviews')
     ? 'reviews'
@@ -216,7 +217,7 @@ test('served Posts, Reviews and Discussion replace and reread native windows thr
       await move(page, 'next', cursor1);
       if (view === 'discussion') {
         expect(await page.locator('[data-slot="account-threads-items"] li').count()).toBe(0);
-        expect(await page.locator('[data-slot="continuation"]').count()).toBe(1);
+        expect(await page.locator('[data-slot="contribution-window-navigation"] a[rel="next"]').count()).toBe(1);
       } else {
         await page.getByText(`${view === 'posts' ? 'Posts' : 'Reviews'} window 1`).waitFor();
       }
@@ -233,7 +234,9 @@ test('served Posts, Reviews and Discussion replace and reread native windows thr
       if (view === 'discussion') expect(await page.locator('[data-slot="account-threads-items"] li').count()).toBe(0);
       else await page.getByText(`${view === 'posts' ? 'Posts' : 'Reviews'} window 1 reread 2`).waitFor();
 
-      const firstHref = await page.locator('[data-slot="first-page"]').getAttribute('href');
+      const firstHref = await page
+        .locator('[data-slot="contribution-window-navigation"] a:not([href*="cursor="])')
+        .getAttribute('href');
       expect(firstHref).toBe(`${routePath}?${query}${fragment}`);
       await move(page, 'first', null);
       await page
@@ -282,8 +285,8 @@ test('served cursor history keeps only eight predecessors and a failed movement 
       await move(page, 'previous', contributionCursor('posts', index));
       await page.getByText(`Posts window ${index}`).waitFor();
     }
-    expect(await page.locator('[data-slot="previous-page"]').count()).toBe(0);
-    expect(await page.locator('[data-slot="first-page"]').count()).toBe(1);
+    expect(await page.locator('[data-slot="contribution-window-navigation"] a[rel="prev"]').count()).toBe(0);
+    expect(await page.locator('[data-slot="contribution-window-navigation"] a:not([href*="cursor="])').count()).toBe(1);
     expect(listReads.map((read) => read.cursor)).toEqual([
       ...Array.from({ length: 10 }, (_, index) => contributionCursor('posts', index + 1)),
       ...previousCursors,
@@ -308,7 +311,7 @@ function acceptedVisit(host: Window, owner: ContributionWindowOwner): string {
       target,
       targetHref,
       action: 'next',
-      event: { detail: 1 },
+      keyboard: false,
       source: {} as HTMLElement,
       host,
     });
@@ -324,7 +327,7 @@ test('direct cursors invent no predecessor and account, view, locale or publicat
   const cursor = contributionCursor('posts', 2);
   const href = `/en/@mira/posts?cursor=${encodeURIComponent(cursor)}`;
   const directHost = {} as Window;
-  expect(contributionWindowSnapshot({ owner: base, cursor, href, host: directHost }).predecessors).toEqual([]);
+  expect(contributionWindowSnapshot({ owner: base, cursor, href, host: directHost }).trail.prior).toEqual([]);
 
   for (const owner of [
     { ...base, accountId: 'another-account' },
@@ -334,14 +337,14 @@ test('direct cursors invent no predecessor and account, view, locale or publicat
     const host = {} as Window;
     const last = acceptedVisit(host, base);
     const replacement = contributionWindowSnapshot({ owner, cursor, href: last, host });
-    expect(replacement.predecessors).toEqual([]);
+    expect(replacement.trail.prior).toEqual([]);
     expect(replacement.current).toBe(cursor);
   }
 
   const host = {} as Window;
   acceptedVisit(host, base);
   contributionWindowSnapshot({ owner: { ...base, published: false }, cursor, href, host });
-  expect(contributionWindowSnapshot({ owner: base, cursor, href, host }).predecessors).toEqual([]);
+  expect(contributionWindowSnapshot({ owner: base, cursor, href, host }).trail.prior).toEqual([]);
 });
 
 test('cursor coordinates stay within the installed route bound', () => {
@@ -365,17 +368,17 @@ test('failed native replacement keeps its exact cursor and accepted history unti
     target,
     targetHref: target,
     action: 'next',
-    event: { detail: 1 },
+    keyboard: false,
     source: {} as HTMLElement,
     host,
   });
   const failedRead = contributionWindowSnapshot({ owner, cursor, href: target, outcome: 'failed', host });
   expect(failedRead.current).toBeNull();
-  expect(failedRead.predecessors).toEqual([]);
+  expect(failedRead.trail.prior).toEqual([]);
   expect(failedRead.pending).toMatchObject({ target: cursor, href: target, failed: true });
   retryContributionWindow({ owner, cursor, href: target, host });
   const accepted = contributionWindowSnapshot({ owner, cursor, href: target, outcome: 'admitted', host });
   expect(accepted.current).toBe(cursor);
-  expect(accepted.predecessors).toEqual([null]);
+  expect(accepted.trail.prior).toEqual([undefined]);
   expect(accepted.pending).toBeNull();
 });

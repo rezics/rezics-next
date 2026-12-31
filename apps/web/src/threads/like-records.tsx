@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail } from '../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -30,7 +33,12 @@ export function LikeRecords({ accountId, audience }: Props) {
 
 function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
   const locale = getLocale();
-  const { pages, setPages, returnTo, remember } = useRecordVisit();
+  const { pages, setPages, returnTo, remember, initialOffset } = useRecordVisit();
+  const [offset, setOffset] = useState(initialOffset);
+  const trail = {
+    page: offset + 1,
+    prior: [...(pages.length === offset && offset > 0 ? [undefined] : []), ...pages.slice(0, -1)],
+  };
   const cursor = pages.at(-1);
   const query = useQuery({
     queryKey: ['content-likes', locale, accountId, subject, audience, cursor],
@@ -69,7 +77,15 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
     return (
       <div ref={restoreFocus} tabIndex={-1} role="alert" className="flex flex-wrap items-center gap-2">
         {m.library_diary_unavailable()}
-        <Button type="button" variant="outline" onClick={() => (cursor ? setPages([]) : void query.refetch())}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (!cursor) return void query.refetch();
+            setPages([]);
+            setOffset(0);
+          }}
+        >
           {cursor ? m.footprint_first() : m.library_progress_index_refresh()}
         </Button>
       </div>
@@ -134,7 +150,7 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                     href={href}
                     aria-label={title + ' · ' + detail}
                     dir="auto"
-                    onClick={subject ? (event) => remember(event, { id: entry.targetId, index }) : undefined}
+                    onClick={subject ? (event) => remember(event, { id: entry.targetId, index }, offset) : undefined}
                     className="font-semibold leading-6 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
                   >
                     {title}
@@ -161,20 +177,17 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
           {m.like_records_empty()}
         </p>
       )}
-      {(cursor || next) && (
-        <div className="flex flex-wrap justify-between gap-2">
-          {cursor && (
-            <Button type="button" variant="outline" onClick={() => setPages(pages.slice(0, -1))}>
-              {m.favorites_previous()}
-            </Button>
-          )}
-          {next && (
-            <Button type="button" variant="outline" className="ms-auto" onClick={() => setPages([...pages, next])}>
-              {m.favorites_next()}
-            </Button>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        section={m.library_manage_likes()}
+        current={cursor}
+        offered={next}
+        trail={trail}
+        onSelect={(target, move) => {
+          const path = advanceTrail(trail, cursor, target, move, 19);
+          setPages(target ? [...path.prior.filter((item): item is string => !!item), target] : []);
+          setOffset((path.page ?? 1) - 1);
+        }}
+      />
     </div>
   );
 }

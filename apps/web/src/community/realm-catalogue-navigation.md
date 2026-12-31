@@ -150,7 +150,8 @@ follow action or copy action in the discussion pane.
   All types clears the selection. Browser Back restores the exact history entry and opener
   after reauthorization, including the local filter and title order. Suggestions are never replayed.
 - Directory paging preserves `subject` and `threadCursor`. Discussion paging preserves the directory.
-  Each offers First, a known Previous where distinct, and continuation even on an empty window.
+  Each list numbers its own retained positions and offers continuation even on an empty window.
+  A direct cursor without a known page number keeps First and any visited previous address.
   A sparse selection can advance before a name is available. Incomplete coverage offers retry.
   Restart clears both cursors and preserves valid selection coordinates.
 - The separate Realm catalogue retains its own search and return address. A hidden catalogue

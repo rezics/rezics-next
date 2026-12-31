@@ -99,7 +99,7 @@ test('Realm discovery rows retain native destinations and omit image credits', (
   expect(rows[1]).toContain(`href="/en/realms/${encodeURIComponent(initialsRealm.realmId)}"`);
   expect(rows[1]).toContain('data-slot="realm-discovery-initials"');
   expect(rows[1]).not.toContain('data-content-item-slot="preview"');
-  expect(markup).toContain(m.realm_discovery_continue({}, { locale: 'en' }));
+  expect(markup).toContain(m.library_window_number({ page: 2 }, { locale: 'en' }));
 });
 
 test('the Zone directory uses the shared discovery tile with its localized destination and disclosed section', async () => {
@@ -140,12 +140,12 @@ test('the Zone directory uses the shared discovery tile with its localized desti
 test('sparse and final empty pages, and unavailable state keep their distinct messages and controls', () => {
   const sparse = render({ kind: 'ready', realms: [], next: 'next-page' });
   expect(sparse).toContain(m.realm_discovery_page_empty({}, { locale: 'en' }));
-  expect(sparse).toContain(m.realm_discovery_continue({}, { locale: 'en' }));
+  expect(sparse).toContain(m.library_window_number({ page: 2 }, { locale: 'en' }));
   expect(sparse).not.toContain(m.realm_discovery_empty({}, { locale: 'en' }));
 
   const empty = render({ kind: 'ready', realms: [], next: null });
   expect(empty).toContain(m.realm_discovery_empty({}, { locale: 'en' }));
-  expect(empty).not.toContain(m.realm_discovery_continue({}, { locale: 'en' }));
+  expect(empty).not.toContain(m.library_window_number({ page: 2 }, { locale: 'en' }));
 
   const unavailable = render({ kind: 'unavailable' });
   expect(unavailable).toContain(m.realm_discovery_unavailable({}, { locale: 'en' }));
@@ -186,6 +186,6 @@ test('the directory names the applied period and keeps public actions separate t
     expect(closed).toContain(m.realm_discovery_closed({}, options));
     expect(closed).not.toContain(realm.name);
     expect(closed).not.toContain('Garden contributor');
-    expect(closed).not.toContain(m.realm_discovery_continue({}, options));
+    expect(closed).not.toContain(m.library_window_number({ page: 2 }, options));
   }
 });

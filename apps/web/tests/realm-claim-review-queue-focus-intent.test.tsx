@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { RealmClaimReviewView } from '../src/community/realm-claim-review-page';
@@ -120,7 +121,7 @@ test('queue focus follows only a current keyboard activation', async () => {
 
     const pointerNavigation = deferred<RealmClaimReviewRead>();
     await render(pointerNavigation.promise, nextPage);
-    const next = button(m.realm_review_next());
+    const next = pageButton(host as unknown as HTMLElement, 'next')!;
     next.focus();
     await act(async () => {
       next.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));

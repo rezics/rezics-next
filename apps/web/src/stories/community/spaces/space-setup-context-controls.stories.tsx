@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SetupContextPickerField } from '../../../community/setup-context-picker-field';
@@ -198,7 +199,7 @@ export const EmptyHasNoNext: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.setup_context_empty())).toBeVisible();
     await expect(canvas.queryByRole('alert')).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.setup_context_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await layout(canvasElement);
   },
 };
@@ -209,14 +210,15 @@ export const SparseExactNext: Story = {
     const canvas = within(canvasElement);
     const observation = loaded.observation as Observation;
     await expect(canvas.getByText(m.setup_context_empty())).toBeVisible();
-    const next = canvas.getByRole('button', { name: m.setup_context_next() });
+    const next = canvas.getByRole('button', { name: visitedPageName('next') });
     await layout(canvasElement);
     next.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(directory.label)).toBeVisible();
+    await expect(canvas.getByRole('region', { name: m.setup_context_results_label() })).toHaveFocus();
     await expect(observation.searches).toEqual([{ query: '' }, { query: '', cursor: '' }]);
     await expect(observation.resolutions).toEqual([]);
-    await expect(canvas.queryByRole('button', { name: m.setup_context_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await layout(canvasElement);
   },
 };

@@ -25,6 +25,7 @@ import {
   usePageWindow,
   versionLabel,
 } from './gallery-parts';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useGalleryReturn } from './gallery-navigation';
 import { PublicationReview } from './publication';
 import { AtlasReader } from './reader';
@@ -226,30 +227,13 @@ export function Versions({ atlas, writable, pending, before, turn, write, refres
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {before ? (
-            <Button
-              type="button"
-              className={control}
-              variant="outline"
-              disabled={pending || write.busy}
-              onClick={() => turn()}
-            >
-              {m.library_collections_first_page()}
-            </Button>
-          ) : null}
-          {atlas.nextHistory ? (
-            <Button
-              type="button"
-              className={control + ' ms-auto'}
-              variant="outline"
-              disabled={pending || write.busy}
-              onClick={() => turn(atlas.nextHistory!)}
-            >
-              {m.board_directory_next()}
-            </Button>
-          ) : null}
-        </div>
+        <VisitedPageNavigation
+          current={before?.toString()}
+          offered={atlas.nextHistory?.toString()}
+          section={m.studio_workspace_versions()}
+          busy={pending || write.busy}
+          onSelect={(target) => turn(target ? Number(target) : undefined)}
+        />
       </details>
     </section>
   );

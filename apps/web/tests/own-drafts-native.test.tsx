@@ -74,12 +74,12 @@ test('mounted generated reads retain exact retries, sparse continuation and expl
     expect(fixture.host.textContent).toContain('Exact native selected body');
     await fixture.click('Return to drafts');
     expect(fixture.window.document.activeElement?.textContent).toBe('Inspect draft privately');
-    await fixture.click('Continue to older drafts');
+    await fixture.move('next');
     await fixture.click('Retry this page');
     expect(calls[3]?.url).toBe(calls[4]?.url);
     expect(fixture.host.textContent).not.toContain('No server-saved drafts');
     expect(fixture.host.querySelectorAll('li')).toHaveLength(0);
-    await fixture.click('Continue to older drafts');
+    await fixture.move('next');
     expect(fixture.host.textContent).toContain(m.own_drafts_restart_required());
     expect(fixture.host.textContent).not.toContain('Retry this page');
     await fixture.click(m.own_drafts_first_page());

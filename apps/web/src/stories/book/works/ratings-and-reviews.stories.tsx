@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { env } from '../../../../.storybook/cloudflare-workers';
@@ -534,10 +535,10 @@ export const SparseRatingQuestions: Story = {
     const { picker } = await openRatingPanel(context);
     await picker.findByText(m.work_rating_directory_next());
     await expect(picker.queryByText(firstClub)).toBeNull();
-    await userEvent.click(picker.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
     const result = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
     await expect(result).toHaveTextContent(firstClub);
-    await expect(picker.getByRole('button', { name: m.public_account_previous_page() })).toBeVisible();
+    await expect(picker.getByRole('button', { name: visitedPageName('previous') })).toBeVisible();
   },
 };
 

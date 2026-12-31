@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowRight, ChevronLeft, ChevronRight, Map, Pencil, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Map, Pencil, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
@@ -18,6 +18,7 @@ import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, atlasNewHref } from './address';
 import { useAtlasSession } from './reader-session';
 import { useAtlasList } from './api';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useGalleryNavigation } from './gallery-navigation';
 import { useAtlasRelease } from './release';
 import { AtlasReader } from './reader';
@@ -398,36 +399,14 @@ export function GalleryContent({
               )}
             </div>
           ) : null}
-          {query.cursor || page?.list.next ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {query.cursor ? (
-                <Button
-                  type="button"
-                  className={control}
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => change(firstPage(query), true)}
-                >
-                  <ChevronLeft aria-hidden />
-                  {m.library_collections_first_page()}
-                </Button>
-              ) : null}
-              {page?.list.next ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control + ' ms-auto'}
-                  disabled={pending}
-                  onClick={() => {
-                    if (page.list.next) change({ ...page.query, cursor: page.list.next }, true);
-                  }}
-                >
-                  {m.board_directory_next()}
-                  <ChevronRight aria-hidden />
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          <VisitedPageNavigation
+            current={pending && page ? page.query.cursor : query.cursor}
+            offered={page?.list.next}
+            section={m.atlas_gallery_title()}
+            footer
+            busy={pending}
+            onSelect={(cursor) => change(cursor && page ? { ...page.query, cursor } : firstPage(query), true)}
+          />
         </PreviewScope>
       )}
     </>

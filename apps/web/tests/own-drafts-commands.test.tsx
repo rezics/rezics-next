@@ -84,7 +84,7 @@ test('erase review retries the same uncertain intent and readback does not claim
     expect(fixture.window.document.activeElement?.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.click('Return to drafts');
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
-    await fixture.click('Continue to older drafts');
+    await fixture.move('next');
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.click('Read current post');
     expect(fixture.host.textContent).toContain(m.own_drafts_readback_no_proof());

@@ -6,7 +6,12 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../../shell/history-return-focus';
 import { authorHref, type ProfileAuthor } from './book-credits';
 import type { BookCredits } from './book-credits-read';
 import { PublicAccountState } from './state';
@@ -71,8 +76,8 @@ export function BookDirectory({
   locale,
   via,
   credits,
-  later,
-}: Visit & { credits: BookCredits; later: boolean }) {
+  cursor,
+}: Visit & { credits: BookCredits; cursor: string | null }) {
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [withdrawn, setWithdrawn] = useState(false);
@@ -83,11 +88,15 @@ export function BookDirectory({
     const section = root.current;
     if (!section) return;
     restoreHistoryReturnFocus(router, 'book-directory', section, owner, (key) => {
+      if (key.startsWith('next/')) {
+        const next = section.querySelector<HTMLAnchorElement>('a[rel="next"]');
+        return next?.getAttribute('href') === page(key.slice(5)) ? next : (section.querySelector('h1') ?? undefined);
+      }
       const match = Array.from(section.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')).find(
         (link) => link.dataset.historyReturnKey === key,
       );
       if (match) return match;
-      if (credits.state === 'ready' && !key.startsWith('next/')) setWithdrawn(true);
+      if (credits.state === 'ready') setWithdrawn(true);
       return section.querySelector('h1') ?? undefined;
     });
   }, [router, owner, credits]);
@@ -177,22 +186,24 @@ export function BookDirectory({
         <PublicAccountState state={credits.state} retry={retry} />
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {later && (
+        {credits.state === 'ready' && cursor !== '' ? (
+          <VisitedPageNavigation
+            current={cursor ?? undefined}
+            offered={credits.next}
+            locale={locale}
+            section={m.profile_books_link()}
+            href={page}
+            onMove={({ href, trigger }, target) => {
+              if (!target || !rememberHistoryReturnTarget(router, 'book-directory', 'next/' + target, owner, trigger))
+                return false;
+              void router.navigate({ href });
+            }}
+          />
+        ) : cursor !== null ? (
           <a className={linkStyle} href={page()}>
             {m.public_account_start_again()}
           </a>
-        )}
-        {credits.state === 'ready' && credits.next && (
-          <a
-            className={buttonVariants({ variant: 'outline', className: 'ui-control ms-auto' })}
-            href={page(credits.next)}
-            data-history-return-key={'next/' + credits.next}
-            onClick={navigate}
-          >
-            {m.public_account_next()}
-            <ArrowRight aria-hidden />
-          </a>
-        )}
+        ) : null}
         {(credits.state === 'preparing' || (credits.state === 'ready' && credits.partial)) && (
           <Button className="ui-control" variant="outline" onClick={retry}>
             {m.public_account_retry()}

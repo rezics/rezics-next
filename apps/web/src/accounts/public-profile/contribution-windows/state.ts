@@ -1,3 +1,4 @@
+import { startTrail, advanceTrail, type PageTrail } from '../../../search/visited-pages';
 import type {
   ContributionWindowView,
   ContributionCoordinate,
@@ -14,10 +15,7 @@ export type {
 } from '../../../features/pages/account-profile-port';
 export { contributionCoordinateIsBounded } from '../../../features/pages/account-profile-port';
 
-const predecessorLimit = 8;
-
 type Move = {
-  from: ContributionCoordinate;
   target: ContributionCoordinate;
   action: ContributionWindowAction;
   href: string;
@@ -35,14 +33,14 @@ type FocusIntent = {
 
 type Visit = {
   owner: ContributionWindowOwner;
-  predecessors: ContributionCoordinate[];
+  trail: PageTrail;
   current: ContributionCoordinate;
   pending: Move | null;
   focus: FocusIntent | null;
 };
 
 export type ContributionWindowSnapshot = {
-  predecessors: readonly ContributionCoordinate[];
+  trail: PageTrail;
   current: ContributionCoordinate;
   pending: Readonly<Move> | null;
   focusReady: boolean;
@@ -73,7 +71,7 @@ function retireVisit(host: Window, visit: Visit): void {
 }
 
 function createVisit(owner: ContributionWindowOwner, cursor: ContributionCoordinate): Visit {
-  return { owner: { ...owner }, predecessors: [], current: cursor, pending: null, focus: null };
+  return { owner: { ...owner }, trail: startTrail(cursor ?? undefined), current: cursor, pending: null, focus: null };
 }
 
 function setFocus(
@@ -114,7 +112,6 @@ function beginMove(
 ): void {
   releaseFocus(visit);
   visit.pending = {
-    from: visit.current,
     target: input.target,
     action: input.action,
     href: input.href,
@@ -161,22 +158,11 @@ function visitFor(
 }
 
 function commitMove(visit: Visit, move: Move): void {
-  if (move.action === 'next') {
-    if (move.from !== move.target) {
-      visit.predecessors.push(visit.current);
-      if (visit.predecessors.length > predecessorLimit) visit.predecessors.shift();
-    }
-    visit.current = move.target;
-  } else if (move.action === 'previous') {
-    const index = visit.predecessors.lastIndexOf(move.target);
-    if (index >= 0) {
-      visit.predecessors = visit.predecessors.slice(0, index);
-      visit.current = move.target;
-    }
-  } else if (move.action === 'first') {
-    visit.predecessors = [];
-    visit.current = null;
-  }
+  if (move.action === 'retry') return;
+  const target = move.target ?? undefined;
+  if (move.action === 'previous' && !visit.trail.prior.includes(target)) return;
+  visit.trail = advanceTrail(visit.trail, visit.current ?? undefined, target, move.action);
+  visit.current = move.target;
 }
 
 export function contributionWindowSnapshot(input: {
@@ -187,9 +173,11 @@ export function contributionWindowSnapshot(input: {
   host?: Window;
 }): ContributionWindowSnapshot {
   const host = input.host ?? (typeof window === 'undefined' ? undefined : window);
-  if (!host) return { predecessors: [], current: input.cursor, pending: null, focusReady: false };
+  if (!host)
+    return { trail: startTrail(input.cursor ?? undefined), current: input.cursor, pending: null, focusReady: false };
   const visit = visitFor(host, input.owner, input.cursor, input.href);
-  if (!visit) return { predecessors: [], current: input.cursor, pending: null, focusReady: false };
+  if (!visit)
+    return { trail: startTrail(input.cursor ?? undefined), current: input.cursor, pending: null, focusReady: false };
 
   const move = visit.pending;
   if (move && move.target === input.cursor && move.href === input.href) {
@@ -205,7 +193,7 @@ export function contributionWindowSnapshot(input: {
   }
 
   return {
-    predecessors: [...visit.predecessors],
+    trail: visit.trail,
     current: visit.current,
     pending: visit.pending ? { ...visit.pending } : null,
     focusReady:
@@ -223,7 +211,7 @@ export function beginContributionWindowMove(input: {
   target: ContributionCoordinate;
   targetHref: string;
   action: Exclude<ContributionWindowAction, 'retry'>;
-  event: Pick<MouseEvent, 'detail'>;
+  keyboard: boolean;
   source: HTMLElement;
   host?: Window;
 }): void {
@@ -235,7 +223,7 @@ export function beginContributionWindowMove(input: {
     target: input.target,
     action: input.action,
     href: input.targetHref,
-    keyboard: input.event.detail === 0,
+    keyboard: input.keyboard,
     source: input.source,
   });
 }

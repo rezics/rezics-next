@@ -10,6 +10,8 @@ import { Toggle } from '@rezics/ui/shadcn/toggle';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../paraglide/messages.js';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../search/visited-pages';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, browserSessionOwner, sessionCsrfToken, useReaderAddress } from '../reader/lifetime/index';
 import {
@@ -23,13 +25,12 @@ import { threadCommentsHref, threadLocation } from './thread-href';
 type Tab = 'saved' | 'tracked';
 type Discussion = SavedDiscussion | TrackedDiscussion;
 type Cursor = string | null;
-type PageAddress = { cursor: Cursor; predecessors: readonly Cursor[] };
-const firstPage: PageAddress = { cursor: null, predecessors: [] };
-const maxPredecessors = 8;
+type PageAddress = { cursor: Cursor; trail: PageTrail };
+const firstPage: PageAddress = { cursor: null, trail: startTrail(undefined) };
 const searchWindow = 3;
 
-function advance({ cursor, predecessors }: PageAddress, next: string): PageAddress {
-  return { cursor: next, predecessors: [...predecessors, cursor].slice(-maxPredecessors) };
+function advance({ cursor, trail }: PageAddress, next: string): PageAddress {
+  return { cursor: next, trail: advanceTrail(trail, cursor ?? undefined, next, 'next') };
 }
 
 type Page = {
@@ -179,7 +180,7 @@ function SavedDiscussionsDialog({
         setPage({ tab, address: firstPage, signal, result: { state: 'denied' } });
         return;
       }
-      const { cursor, predecessors } = address;
+      const { cursor, trail } = address;
       setPage({ tab, address, signal, result: seek ? { state: 'loading', step } : { state: 'loading' } });
       try {
         const result = await read({
@@ -189,7 +190,7 @@ function SavedDiscussionsDialog({
         });
         if (signal.aborted || !current()) return;
         if (result.state === 'ready' && result.next !== null) {
-          if (result.next === cursor || predecessors.includes(result.next)) {
+          if (result.next === cursor || trail.prior.includes(result.next)) {
             setPage({ tab, address, signal, result: { state: 'unavailable' } });
             return;
           }
@@ -211,7 +212,6 @@ function SavedDiscussionsDialog({
   const result = page?.result;
   const address = page?.address ?? firstPage;
   // null is a known first page. undefined means we reached the retained edge.
-  const previous = address.predecessors.at(-1);
   const next = result?.state === 'ready' && result.next ? advance(address, result.next) : null;
   const tracked = page?.tab === 'tracked';
   const selected = filters[page?.tab ?? 'saved'];
@@ -270,7 +270,7 @@ function SavedDiscussionsDialog({
         )}
         {result.state !== 'loading' ? (
           <div className="flex flex-wrap gap-2">
-            {(address.cursor && previous !== null) || result.state === 'expired' ? (
+            {result.state === 'expired' ? (
               <Button
                 type="button"
                 size="sm"
@@ -279,17 +279,6 @@ function SavedDiscussionsDialog({
                 onClick={() => void load(firstPage)}
               >
                 {m.library_collections_first_page()}
-              </Button>
-            ) : null}
-            {previous !== undefined ? (
-              <Button
-                type="button"
-                size="sm"
-                className="ui-control-sm"
-                variant="ghost"
-                onClick={() => void load({ cursor: previous, predecessors: address.predecessors.slice(0, -1) })}
-              >
-                {m.public_account_previous_page()}
               </Button>
             ) : null}
             {result.state !== 'expired' ? (
@@ -303,17 +292,18 @@ function SavedDiscussionsDialog({
                 {result.state === 'ready' ? m.thread_saved_discussions_refresh() : m.changes_retry()}
               </Button>
             ) : null}
-            {next ? (
-              <Button
-                type="button"
-                size="sm"
-                className="ui-control-sm"
-                variant="outline"
-                onClick={() => void load(next)}
-              >
-                {m.threads_next_page()}
-              </Button>
-            ) : null}
+            <VisitedPageNavigation
+              section={m.thread_saved_discussions_title()}
+              current={address.cursor ?? undefined}
+              offered={next?.cursor}
+              trail={address.trail}
+              onSelect={(target, move) =>
+                void load({
+                  cursor: target ?? null,
+                  trail: advanceTrail(address.trail, address.cursor ?? undefined, target, move),
+                })
+              }
+            />
           </div>
         ) : null}
       </div>

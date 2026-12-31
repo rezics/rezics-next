@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dismissMenuForNavigation } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
 
 type Cursor = string | null;
 type Address = readonly CursorPage[];
@@ -60,17 +61,14 @@ export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
 
   const address = accepted?.address ?? first;
   const next = accepted?.page.next ?? null;
-  const forward = next ? nextCursorPage(address, next) : undefined;
+  const navigation = cursorPageNavigation(address, next, setRequest);
   return {
     page: accepted?.page,
     pending,
     failed,
-    previous: address.length > 1 ? () => setRequest(address.slice(0, -1)) : undefined,
-    previousIsFirst: address.length > 1 && !address.at(-2)?.cursor,
-    // An expired continuation on the first Next still needs a route back to a fresh first page.
-    first:
-      address.at(-1)?.cursor || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
-    next: forward ? () => setRequest(forward) : undefined,
+    navigation,
+    first: navigation.current || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
+    next: navigation.offered,
     retry: () => setRequest([...request]),
   };
 }
@@ -79,13 +77,12 @@ export function ReviewPageControls({
   label,
   pending,
   failed,
-  previous,
-  previousIsFirst,
+  navigation,
   first,
   next,
   retry,
 }: Omit<ReturnType<typeof useReviewPage<unknown>>, 'page'> & { label: string }) {
-  if (!previous && !first && !next && !failed && !pending) return null;
+  if (!first && !next && !failed && !pending) return null;
   const move = (action: (() => void) | undefined) => {
     if (!pending) action?.();
   };
@@ -113,7 +110,7 @@ export function ReviewPageControls({
           </Button>
         </>
       ) : null}
-      {first && !previousIsFirst ? (
+      {failed && first && !navigation.current ? (
         <Button
           className="ui-control-sm"
           variant="outline"
@@ -125,30 +122,7 @@ export function ReviewPageControls({
           {m.library_collections_first_page()}
         </Button>
       ) : null}
-      {previous ? (
-        <Button
-          className="ui-control-sm"
-          variant="outline"
-          size="sm"
-          type="button"
-          aria-disabled={pending}
-          onClick={() => move(previous)}
-        >
-          {m.public_account_previous_page()}
-        </Button>
-      ) : null}
-      {next ? (
-        <Button
-          className="ui-control-sm"
-          variant="outline"
-          size="sm"
-          type="button"
-          aria-disabled={pending}
-          onClick={() => move(next)}
-        >
-          {m.threads_next_page()}
-        </Button>
-      ) : null}
+      <VisitedPageNavigation {...navigation} section={label} busy={pending} />
     </div>
   );
 }

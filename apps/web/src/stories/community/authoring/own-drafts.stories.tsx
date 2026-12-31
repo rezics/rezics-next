@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { fromMarkdown, fromPlainText, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -374,12 +375,11 @@ export const EmptyTerminalReturn: Story = {
     const view = within(canvasElement);
     const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'fox');
-    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_continue() }));
+    await userEvent.click(await view.findByRole('button', { name: visitedPageName('next') }));
     await expect(view.findByText(m.own_drafts_empty_page())).resolves.toBeVisible();
     await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
-    await expect(view.findByRole('button', { name: m.own_drafts_previous() })).resolves.toBeVisible();
-    await expect(view.findByRole('button', { name: m.own_drafts_first_page() })).resolves.toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous() }));
+    await expect(view.findByRole('button', { name: visitedPageName('previous') })).resolves.toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: visitedPageName('previous') }));
     await expect(await view.findByRole('searchbox', search)).toHaveValue('');
   },
 };

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PublicRealmsPage } from '../../../accounts/public-profile/view';
@@ -70,7 +71,7 @@ export const Populated: Story = {
     await expect(titleLink).toHaveAttribute('href', `/${getLocale()}/realms/${realmRecording.realm.realmId}`);
     titleLink.focus();
     await expect(titleLink).toHaveFocus();
-    const next = canvas.getByRole('link', { name: m.public_account_next() });
+    const next = canvas.getByRole('link', { name: visitedPageName('next') });
     await userEvent.tab();
     await expect(next).toHaveFocus();
   },
@@ -82,7 +83,7 @@ export const Empty: Story = {
     const page = within(within(canvasElement).getByRole('main'));
     await expect(page.getByRole('status')).toHaveTextContent(m.public_account_realms_empty());
     await expect(page.queryByRole('listitem')).toBeNull();
-    await expect(page.queryByRole('link', { name: m.public_account_next() })).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
     await expect(page.queryByText(m.public_account_realms_more())).toBeNull();
   },
 };
@@ -94,7 +95,7 @@ export const HiddenRows: Story = {
     await expect(page.getByRole('status')).toHaveTextContent(m.public_account_realms_more());
     await expect(page.queryByRole('listitem')).toBeNull();
     await expect(within(canvasElement).queryByText(m.public_account_realms_empty())).toBeNull();
-    await expect(page.getByRole('link', { name: m.public_account_next() })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       `/${getLocale()}/@mira/realms?cursor=signed-continuation`,
     );
@@ -120,7 +121,7 @@ export const Denied: Story = {
     await expect(page.getByRole('status')).toHaveTextContent(m.public_account_denied());
     await expect(page.queryByRole('list', { name: m.public_account_realms() })).toBeNull();
     await expect(page.queryByRole('link', { name: realmRecording.realm.title })).toBeNull();
-    await expect(page.queryByRole('link', { name: m.public_account_next() })).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
     await expect(page.queryByText(m.public_account_realms_empty())).toBeNull();
   },
 };
@@ -133,7 +134,7 @@ export const Unavailable: Story = {
     await expect(page.queryByRole('list', { name: m.public_account_realms() })).toBeNull();
     await expect(page.queryByRole('listitem')).toBeNull();
     await expect(page.queryByRole('link', { name: realmRecording.realm.title })).toBeNull();
-    await expect(page.queryByRole('link', { name: m.public_account_next() })).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
     await expect(page.queryByText(m.public_account_realms_empty())).toBeNull();
     await expect(page.getByRole('button', { name: m.public_account_retry() })).toBeEnabled();
   },
@@ -159,6 +160,6 @@ export const OwnerWithoutSummary: Story = {
       'href',
       `/${encodeURIComponent(getLocale())}/realms/${encodeURIComponent(realmRecording.realm.realmId)}`,
     );
-    await expect(page.queryByRole('link', { name: m.public_account_next() })).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
   },
 };

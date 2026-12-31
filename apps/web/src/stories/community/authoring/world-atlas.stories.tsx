@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { mapDefinition } from '@rezics/document';
@@ -198,7 +199,7 @@ export const TransferReturn: Story = {
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement);
     const main = within(await screen.findByRole('main'));
-    await userEvent.click(await main.findByRole('button', { name: m.board_directory_next() }));
+    await userEvent.click(await main.findByRole('button', { name: visitedPageName('next') }));
     await expect(main.queryByRole('link', { name: m.atlas_entry_exploration() })).toBeNull();
     const opening = await main.findByRole('link', { name: crossings.title });
     opening.focus();

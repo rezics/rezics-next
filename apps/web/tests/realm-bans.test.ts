@@ -87,7 +87,7 @@ test('current rows carry ban consequences while historical receipts preserve pen
     }),
   );
   expect(html).toContain(m.realm_bans_unban());
-  expect(html).toContain(m.realm_bans_next());
+  expect(html).toContain(m.library_window_number({ page: 2 }));
   expect(html).toContain(m.realm_bans_help());
   expect(html).toContain(m.realm_bans_native_advice());
   expect(html.replaceAll('&#x27;', "'")).not.toContain(m.realm_bans_unban_confirm());

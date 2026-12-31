@@ -75,7 +75,7 @@ test('in-flight erase survives pagination, another inspection, refresh/restart a
     await f.click('Erase draft');
     await f.click('Confirm erase');
     await f.click('Return to drafts');
-    await f.click('Continue to older drafts');
+    await f.move('next');
     await f.click('Inspect draft privately');
     expect(e.signal()?.aborted).toBe(false);
     expect(f.host.textContent).toContain(m.own_drafts_erase_sending());
@@ -123,7 +123,7 @@ test.each(['account', 'session', 'inactive', 'native epoch'] as const)(
       await f.click('Return to drafts');
       if (change === 'native epoch') {
         e.epoch();
-        await f.click('Continue to older drafts');
+        await f.move('next');
       } else
         await f.render({
           ...props,

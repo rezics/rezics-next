@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach } from 'bun:test';
 import { act } from 'react';
@@ -41,6 +42,8 @@ export async function banReadHarness() {
     return { promise, resolve };
   }
   function button(label: string) {
+    if (label === 'next' || label === 'previous' || label === 'first') return pageButton(document, label)!;
+
     return [...document.querySelectorAll<HTMLButtonElement>('button')].find(
       (item) => item.textContent?.trim() === label,
     )!;

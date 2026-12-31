@@ -24,9 +24,9 @@ exact post, and a separate link opens the thread. The supplied thread title and 
 from a discussion. Only the two thread lists name those kinds. On a dedicated page with no disclosed rows
 and an admitted continuation, show the next-page hint in place of private action prompts.
 
-Decision: retain only accepted cursor coordinates in tab-local memory, keyed by canonical account, contribution
-view, creation order, locale and publication state; keep eight predecessors plus the current coordinate, reuse the localized First
-page label, and translate Previous in all eight supported locales.
+The tab keeps the current coordinate and eight accepted predecessors for the canonical account, contribution
+view, creation order, locale and publication state. Number only the known path. A direct cursor keeps First
+and continuation links until the reader starts a new numbered visit from page one.
 
 ## Public contribution window navigation
 

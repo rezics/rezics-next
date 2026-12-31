@@ -20,6 +20,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-departure';
 import type { SavedWriting } from '../local-writing-draft';
 import { threadLocation } from '../thread-href';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
 import { DraftFinder, matchingDrafts } from './finder';
@@ -27,6 +28,7 @@ import { draftDestination, DraftSaveTime, draftTitle } from './choices';
 import {
   admittedOwnDraftAction,
   documentForInspection,
+  firstDraftPage,
   indexOwnDraftPage,
   isOwnDraftCursor,
   isStudioDraft,
@@ -403,8 +405,8 @@ function BoundOwnDraftsPage({
   const inventoryHeading = useRef<HTMLHeadingElement>(null);
   const recoveryFocus = useRef<string | null>(null);
   const returnFocus = useRef<{ key: string; id: string } | null>(null);
-  const [coordinates, setCoordinates] = useState<readonly OwnDraftCoordinate[]>([null]);
-  const coordinatesRef = useRef<readonly OwnDraftCoordinate[]>([null]);
+  const [coordinates, setCoordinates] = useState(firstDraftPage);
+  const coordinatesRef = useRef(firstDraftPage);
   const [pageState, setPageState] = useState<PageState | null>(null);
   const [operation, setOperation] = useState<PageOperation | null>(null);
   const operationRef = useRef<PageOperation | null>(null);
@@ -508,7 +510,7 @@ function BoundOwnDraftsPage({
     onBlur: movementBlur,
     onClick: (event: MouseEvent<HTMLButtonElement>) => move(keyboardClick(event)),
   });
-  const retainedCoordinate = () => coordinatesRef.current[coordinatesRef.current.length - 1] ?? null;
+  const retainedCoordinate = () => coordinatesRef.current.cursor;
   const unavailableCurrentPage = () =>
     setPageState({ state: 'unavailable', target: retainedCoordinate(), movement: 'refresh', query: page?.query ?? '' });
 
@@ -852,16 +854,6 @@ function BoundOwnDraftsPage({
 
   const retrySelection = () => {
     if (selection?.state === 'unavailable') open(selection.entry);
-  };
-
-  const continuePage = (keyboard = false) => {
-    if (!page || (page.state !== 'ready' && page.state !== 'preparing') || !isOwnDraftCursor(page.page.next)) return;
-    beginPageRead(page.page.next, 'next', keyboard);
-  };
-
-  const previousPage = (keyboard = false) => {
-    if (!page || (page.state !== 'ready' && page.state !== 'preparing') || coordinates.length < 2) return;
-    beginPageRead(coordinates[coordinates.length - 2]!, 'previous', keyboard);
   };
 
   const restart = (keyboard = false) => beginPageRead(null, 'first', keyboard);
@@ -1566,7 +1558,7 @@ function BoundOwnDraftsPage({
             <Button type="button" className={control} {...movementHandlers(retryPage)}>
               {page.state === 'changed' ? m.own_drafts_return({}, { locale }) : m.own_drafts_retry({}, { locale })}
             </Button>
-            {page.state === 'unavailable' || coordinates.length > 1 ? (
+            {page.state === 'unavailable' || coordinates.cursor !== null ? (
               <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
                 {restartLabel}
               </Button>
@@ -1629,28 +1621,22 @@ function BoundOwnDraftsPage({
             </ol>
           ) : null}
           {operation ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}
-          <div className="flex flex-wrap items-center gap-2">
-            {coordinates.length > 1 ? (
-              <Button type="button" variant="outline" className={control} {...movementHandlers(previousPage)}>
-                {m.own_drafts_previous({}, { locale })}
-              </Button>
-            ) : null}
-            {page.coordinate !== null ? (
-              <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
-                {restartLabel}
-              </Button>
-            ) : null}
-            {isOwnDraftCursor(page.page.next) ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={`${control} ms-auto`}
-                {...movementHandlers(continuePage)}
-              >
-                {m.own_drafts_continue({}, { locale })}
-              </Button>
-            ) : null}
-          </div>
+          {page.coordinate && page.query ? (
+            <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
+              {restartLabel}
+            </Button>
+          ) : null}
+          <VisitedPageNavigation
+            locale={locale}
+            section={m.own_drafts_title({}, { locale })}
+            current={page.coordinate ?? undefined}
+            offered={isOwnDraftCursor(page.page.next) ? page.page.next : null}
+            trail={coordinates.trail}
+            busy={!!operation}
+            onSelect={(target, movement, _trigger, keyboard) => {
+              beginPageRead(target ?? null, movement, keyboard);
+            }}
+          />
         </>
       ) : null}
     </div>

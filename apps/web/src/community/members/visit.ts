@@ -256,7 +256,11 @@ export class RealmMembersVisit {
     return read.kind === 'ready' && sameCoordinate(this.navigation.current, address);
   }
 
-  canPrevious = () => this.navigation.predecessors.length > 0 && this.value.read.kind === 'ready';
+  get trail() {
+    return this.navigation.trail;
+  }
+
+  canPrevious = () => this.trail.prior.length > 0 && this.value.read.kind === 'ready';
 
   canFirst = () =>
     this.navigation.current !== null && this.navigation.current.cursor !== null && this.value.read.kind === 'ready';
@@ -267,9 +271,9 @@ export class RealmMembersVisit {
     return next === null ? null : { realmId: this.realmId, cursor: next };
   };
 
-  previousAddress = (): MemberAddress | null => {
+  previousAddress = (target = this.trail.prior.at(-1)): MemberAddress | null => {
     if (!this.admitted() || !this.canPrevious() || this.value.selection) return null;
-    return this.navigation.predecessors.at(-1) ?? null;
+    return this.trail.prior.includes(target) ? { realmId: this.realmId, cursor: target ?? null } : null;
   };
 
   firstAddress = (): MemberAddress | null => {
@@ -299,8 +303,8 @@ export class RealmMembersVisit {
     return move ? this.readPage(move) : false;
   };
 
-  previous = async (): Promise<boolean> => {
-    const target = this.previousAddress();
+  previous = async (cursor?: string): Promise<boolean> => {
+    const target = this.previousAddress(cursor);
     if (!target) return false;
     const move = this.beginMove('previous', target);
     return move ? this.readPage(move) : false;

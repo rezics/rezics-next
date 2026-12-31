@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -252,7 +253,13 @@ test('keyboard Context retry reuses the exact cursor and restart keeps the verif
   directoryRead = Promise.withResolvers<void>();
   await step(() => host.querySelector<HTMLInputElement>('input[type="search"]')!.focus());
   await act(async () => directoryRead.promise);
-  for (const action of [m.setup_context_next(), m.realm_setup_retry(), m.setup_context_restart()]) {
+  await step(() => {
+    const next = pageButton(host, 'next')!;
+    next.focus();
+    next.click();
+  });
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(m.setup_context_results_label());
+  for (const action of [m.realm_setup_retry(), m.setup_context_restart()]) {
     await click(action);
     expect(document.activeElement?.getAttribute('aria-label')).toBe(m.setup_context_results_label());
   }

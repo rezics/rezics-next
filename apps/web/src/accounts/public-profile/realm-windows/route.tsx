@@ -83,9 +83,8 @@ export function PublicRealmsRoute({
       retry={retry}
       regionRef={region}
       navigation={{
-        previous: visit.coordinates.length > 1 ? visit.coordinates[visit.coordinates.length - 2] : undefined,
-        hasPrevious: visit.coordinates.length > 1,
-        later: cursor !== undefined && result?.state === 'ready' && published,
+        cursor,
+        trail: visit.trail,
         move: (movement, target, action) =>
           move(movement, target, realmsWindowHref(account!.handle, locale, searchStr, hash, target), action),
       }}

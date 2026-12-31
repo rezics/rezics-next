@@ -1,7 +1,7 @@
 # Public Collections windows
 
-Decision: retain eight admitted preceding cursor coordinates plus current in the named route's local visit;
-Previous and First reread one replacing native BASIC window rather than retaining predecessor rows.
+The named route retains the current cursor and eight admitted predecessors. Each numbered link makes
+one fresh BASIC read. Choosing an earlier page discards later positions only after admission.
 Each cursor is bounded by the route's 4096-character admission; the existing plan limit is at most 24 rows.
 No storage, extra query fields, private read, per-row hydration or detail-return protocol is introduced.
 

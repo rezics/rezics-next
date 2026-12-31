@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
@@ -301,7 +302,7 @@ export const SearchTrending: Story = {
     const realm = within(region).getByRole('link', { name: new RegExp(realmRecording.realm.title) });
     await expect(realm).toBeVisible();
     await expect(realm).toHaveAttribute('href', `/${getLocale()}/realms/${realmRecording.realm.realmId}`);
-    await expect(within(region).getByRole('button', { name: m.realm_discovery_continue() })).toBeVisible();
+    await expect(within(region).getByRole('button', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 export const SearchTrendingSparsePage: Story = {
@@ -309,7 +310,7 @@ export const SearchTrendingSparsePage: Story = {
   play: async (context) => {
     await SearchTrending.play!(context);
     const region = await realmState(context, 'ready');
-    await userEvent.click(within(region).getByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(within(region).getByRole('button', { name: visitedPageName('next') }));
     await waitFor(() => expect(readyRealms).toHaveBeenCalledTimes(2));
     await expect(readyRealms).toHaveBeenLastCalledWith({
       locale: getLocale(),
@@ -321,7 +322,7 @@ export const SearchTrendingSparsePage: Story = {
     await expect(within(region).queryByRole('link')).toBeNull();
     await expect(within(region).getByRole('status')).toHaveTextContent(m.realm_discovery_page_empty());
     await expect(within(region).getByRole('status')).toBeVisible();
-    await expect(within(region).getByRole('button', { name: m.realm_discovery_continue() })).toBeVisible();
+    await expect(within(region).getByRole('button', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 export const SearchTrendingPagination: Story = {
@@ -330,7 +331,7 @@ export const SearchTrendingPagination: Story = {
   play: async (context) => {
     await SearchTrendingSparsePage.play!(context);
     const region = await realmState(context, 'ready');
-    await userEvent.click(within(region).getByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(within(region).getByRole('button', { name: visitedPageName('next') }));
     await waitFor(() => expect(readyRealms).toHaveBeenCalledTimes(3));
     await expect(readyRealms).toHaveBeenLastCalledWith({
       locale: getLocale(),
