@@ -2,12 +2,14 @@ import type { Pool } from 'pg';
 import { readAccount } from './access-port.ts';
 import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
+import { jsonParameter } from '../database/json.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf } from '../route/route.ts';
 import { feedPageLimit, feedRoute, type FeedActivityTarget } from './feed-activity-target.ts';
 import { decodeCursor, encodeCursor } from './feed-source-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
+import recordActivity from './feed-activity-record.sql';
 
 export type FeedActivityObject =
   | Readonly<{ owner: 'content'; kind: 'thread' | 'post'; route: number; id: string; threadId: string }>
@@ -147,15 +149,19 @@ export function createFeedActivityStore(deps: { pool: Pool; clock: KernelClock; 
         async (tx, attempt) => {
           if (Date.parse(activity.occurredAt) <= Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS)
             return noEffect(null);
-          const inserted = await tx.query(
-            `INSERT INTO content.feed_activity(route,target_type,target_id,activity_id,occurred_at,activity)
-          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING activity_id`,
-            [route, activity.target.type, activity.target.id, activity.id, activity.occurredAt, activity],
-          );
-          return inserted.rowCount
+          // A replay must never reopen completed work or rewind an in-flight recipient page.
+          const inserted = await recordActivity.run(tx, {
+            route,
+            target_type: activity.target.type,
+            target_id: activity.target.id,
+            activity_id: activity.id,
+            occurred_at: activity.occurredAt,
+            activity: jsonParameter(activity),
+          });
+          return inserted
             ? {
                 value: null,
-                events: [{ type: 'com.rezics.content.feed.indexed.v1', subject: activity.target.id, data: {} }],
+                events: [{ type: 'com.rezics.content.feed.indexed.v1', data: {} }],
               }
             : noEffect(null);
         },
@@ -197,7 +203,7 @@ export function createFeedActivityStore(deps: { pool: Pool; clock: KernelClock; 
           );
           return {
             value: null,
-            events: [{ type: 'com.rezics.content.feed.delivered.v1', subject: input.accountId, data: {} }],
+            events: [{ type: 'com.rezics.content.feed.delivered.v1', data: {} }],
           };
         },
       );

@@ -12,6 +12,7 @@ import {
   maintainModerationDirectoryPage,
   readModerationDirectoryReferences,
 } from '../../src/content/moderation-directory-projection.ts';
+import { startModerationDirectoryInstallation } from '../../src/content/moderation-directory-work.ts';
 import { readNativeModerationDirectory } from '../../src/content/moderation-directory.ts';
 import type {
   ModerationDirectoryAuthority,
@@ -271,7 +272,12 @@ test('bootstrap replays the same cut without duplicating live policy registratio
     expect(await readNativeModerationDirectory(await actor(), { limit: 1 }, deps())).toMatchObject({
       state: 'preparing',
     });
-    await finishInstallation();
+    if (attempt === 0) await finishInstallation();
+    else {
+      // A shutdown must finish the accepted startup page on this single-connection fixture.
+      const service = startModerationDirectoryInstallation(w.db.pool);
+      await service.stop();
+    }
     const after = await readModerationDirectoryReferences(w.db.pool, input);
     expect(after.references).toEqual(before.references);
     expect(after.coverage?.complete).toBe(true);

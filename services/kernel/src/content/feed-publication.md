@@ -59,22 +59,34 @@ The native identity reader accepts 100 originals; an alias witness exceeding tha
 is unavailable rather than truncated. A recipient cursor whose current terminal/epoch
 changed restarts its bounded inverse walk; idempotent inbox writes absorb repeated candidates.
 
-Each fanout step reads at most 128 inverse candidates, releases the source home, and
-delivers to one viewer home per transaction. Work is O(targets × recipients) overall,
-O(128 log R) per step. Inventory commit and durable fanout enqueue both precede effect
-success. Idempotent source-derived IDs make retries safe. When Follow coverage is temporarily unavailable
-during cold startup or an inverse change, only the fanout and backfill page steps add that failure to the
-normal command retry policy. Both repeat the same page under the existing eight-attempt limit and
-exponential backoff. Exhaustion remains a visible failure. A missing target, a moved home or an invalid
+Each new [inventory insert](feed-activity-record.sql) commits its delivery ticket in the same transaction.
+An effect replay leaves existing rows untouched, including inventory created without a native ticket.
+The indexed and delivered notifications carry empty data and no target or recipient subject.
+[Fanout](feed-work.ts) reads at most 16 due tickets at a time and advances past unavailable homes
+by due time and ticket. Every turn gives each active delivery one page, up to the existing workflow
+queue concurrency. A page reads at most 128 inverse candidates, releases the source home, and
+delivers to one viewer home per transaction. Work is O(targets × recipients) for a complete walk,
+O(128 log R) per recipient page.
+
+The inventory home grants a 90-second lease. Only the matching unexpired ticket may settle the page.
+The sealed Library cursor includes a recipient identity and stays in the worker's memory. After a crash,
+another worker can reclaim the expired ticket and restart the unfinished walk from the beginning.
+Source-derived IDs keep repeated inbox writes idempotent. A stale completion cannot reopen finished
+work or recreate expired inventory. When Follow coverage is temporarily unavailable during cold startup
+or an inverse change, only the fanout and backfill pages add that failure to the normal command retry
+policy. Both repeat the same page under the existing eight-attempt limit and exponential backoff.
+Fanout records the attempt count and marks exhausted or permanent failures as `failed` until inventory
+retention. No recipient, cursor or exception is copied into the ticket. A missing target, a moved home or an invalid
 cursor cannot be reclassified as pending coverage. [Cold delivery, independent fanout completion and
 withdrawal](../../test/content/realm-follow-journey.test.ts) exercise the native worker.
-Library registers follow-change backfill beside its existing work. Before reading recent inventory it delivers the
-existing native follow-count replacement and confirms candidate coverage, closing the
-race between new-follow backfill and concurrent activity fanout. Content then
-[delivers one page](feed-delivery.ts) and returns only the next cursor and examined count
-when another page is due. Library retains the workflow identity and schedules the continuation.
+
+Library retains the exact follow-change receipt and renews its lease for each
+[backfill page](../library/follow-activity-work.ts). Before reading recent inventory it delivers the
+native follow-count replacement and confirms candidate coverage, closing the race between new-follow
+backfill and concurrent activity fanout. Content [delivers one page](feed-delivery.ts) and returns
+the next cursor and examined count to the worker in memory. Recovery repeats at most one event's walk.
 Backfill delivers at most 2000 references from the same 30-day inventory. It examines at most
-2048 references in sixteen resumable pages of 128. After fifteen full pages the last page can
+2048 references in sixteen pages of 128. After fifteen full pages the last page can
 deliver at most 80 of its 128 candidates.
 The inventory key remains the followed native original reason, including after a redirect;
 the inverse destination is resolved independently and never substitutes that inventory key.
@@ -136,7 +148,9 @@ Each viewer retains only the newest 2000 references and only the last 30 days, w
 is stricter. Delivery serializes per viewer and trims the overflow immediately; reads
 always apply the age cutoff. The default hourly retention schedule uses the existing
 shared schedule provisioner and bounded indexed deletion of 128 inventory and 128 inbox
-rows per step, with durable partition/segment continuations. Target inventory is also
+rows per transaction. One step makes at most sixteen such transactions. The hourly workflow
+records only whether another page is needed. Each page
+elects the oldest due home again, including after recovery. Target inventory is also
 age bounded. No request performs cleanup or archive backfill. Destinations lead to the
 owner's full history.
 

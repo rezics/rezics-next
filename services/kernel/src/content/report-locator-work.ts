@@ -1,7 +1,6 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { PARTITIONS } from '../route/route.ts';
-import { WORK_APPLICATION } from '../work/client.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
+import { coordinateContentEffect } from './effect-source.ts';
 import {
   createReportLocatorInstallationEffect,
   installReportLocatorPage,
@@ -9,47 +8,39 @@ import {
   reportLocatorSources,
 } from './report-locator-installation.ts';
 
-export const REPORT_LOCATOR_INSTALL_WORKFLOW = 'content.report-locator.install';
-
-/** The default supervisor resumes a single finite migration journal. Runtime
- * history requests never scan historical reports or drive maintenance themselves. */
-export function registerReportLocatorWork(context: WorkContext): void {
-  const retry = { retriesAllowed: true, maxAttempts: 11, intervalSeconds: 1, backoffRate: 2 };
-  const window = DBOS.registerStep((first: number) => reportLocatorSources(context.pool, first), {
-    name: 'content.report-locator.install-window',
-    ...retry,
-  });
-  const page = DBOS.registerStep((partition: number) => installReportLocatorPage(context.pool, partition), {
-    name: 'content.report-locator.install-page',
-    ...retry,
-  });
-  DBOS.registerWorkflow(
-    async () => {
-      // DBOS addresses prior results by step number. An in-flight page result
-      // cannot replay as a list of homes, so keep its full original sequence.
-      const useCut = await DBOS.patch('content.report-locator.certified-empty');
-      for (let first = 0; first < PARTITIONS; first += REPORT_LOCATOR_WINDOW) {
-        const sources = useCut
-          ? await window(first)
-          : Array.from({ length: Math.min(REPORT_LOCATOR_WINDOW, PARTITIONS - first) }, (_, i) => first + i);
-        for (const partition of sources) {
-          while (!(await page(partition)).complete) {
-            /* Each step checkpoints one acknowledged journal page. */
+/** Visit each source once before returning to a failed or unfinished home.
+ * Only the sealed cut and its journal own progress. Restarting the walk can
+ * repeat an acknowledged home but cannot infer coverage from an empty page. */
+export function registerReportLocatorWork(context: Pick<WorkContext, 'pool' | 'addEffects' | 'addService'>): void {
+  const { pool } = context;
+  context.addEffects([coordinateContentEffect(pool, createReportLocatorInstallationEffect(pool))]);
+  context.addService(() => {
+    let first = 0;
+    let sources: number[] = [];
+    let deferred: number[] = [];
+    return startPageService(
+      pool,
+      { consumer: 'content_report_locator_installation', activeMs: 0, idleMs: 30_000, retryMs: 1_000 },
+      async () => {
+        if (!sources.length) {
+          if (first < PARTITIONS) {
+            sources = await reportLocatorSources(pool, first);
+            first += REPORT_LOCATOR_WINDOW;
+            return true;
           }
+          if (!deferred.length) return false;
+          sources = deferred;
+          deferred = [];
         }
-      }
-    },
-    { name: REPORT_LOCATOR_INSTALL_WORKFLOW },
-  );
-  context.addEffects([createReportLocatorInstallationEffect(context.pool)]);
-  context.addService(async () => {
-    await context.client.enqueue({
-      applicationName: WORK_APPLICATION,
-      workflowName: REPORT_LOCATOR_INSTALL_WORKFLOW,
-      workflowID: `${REPORT_LOCATOR_INSTALL_WORKFLOW}:v1`,
-      workflowIDReusePolicy: 'return-existing',
-      queueName: 'maintenance',
-    });
-    return { async stop() {} };
+        const partition = sources.pop()!;
+        let complete = false;
+        try {
+          complete = (await installReportLocatorPage(pool, partition)).complete;
+        } finally {
+          if (!complete) deferred.push(partition);
+        }
+        return true;
+      },
+    );
   });
 }

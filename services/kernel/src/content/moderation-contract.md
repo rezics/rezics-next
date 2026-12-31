@@ -25,8 +25,11 @@ remain independent. Unknown and concealed exact reads share 404 through their ex
 
 [`moderation-directory-projection.ts`](moderation-directory-projection.ts) owns the candidate-reference inventory. Installation sets up
 live Board registration under the source writer lock and captures the finite maximum `(route,board_id)` key. The existing
-worker resumes a committed exclusive baseline cursor in pages of 64 native rows; complete is set only after exhausting
-the cut. New registration, parent changes, rename, replacement and deletion update references and increment generation
+worker resumes a committed exclusive baseline cursor in pages of 64 native rows. Complete is set only after exhausting
+the cut. The [native startup service and scheduled worker](moderation-directory-work.ts) share this cursor.
+Startup and each UTC minute allow up to 16 pages apiece. Shutdown finishes the current startup page. The
+scheduled step records whether more pages remain and retries a failed page from the committed cursor.
+New registration, parent changes, rename, replacement and deletion update references and increment generation
 in the same native Content transaction. The existing registered Board-created event performs an idempotent exact current
 source projection. Duplicate delivery does not advance generation; process memory owns no baseline progress. A missing
 installation returns unavailable; an incomplete installation returns preparing, with neither items nor continuation.

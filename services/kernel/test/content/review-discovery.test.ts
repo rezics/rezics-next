@@ -2,11 +2,11 @@ import { afterAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createThread, revisePost } from '../../src/content/commands.ts';
 import { runCommand, type CommandOutcome } from '../../src/command/command.ts';
+import type { Effect } from '../../src/events/effects.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { softDeletePost } from '../../src/content/erase-post.ts';
 import { restorePost } from '../../src/content/restore-post.ts';
 import {
-  createReviewDiscoveryDispatchEffect,
   createReviewDiscoveryEffect,
   processReviewDiscoveryPage,
   readReviewDiscoveryProgress,
@@ -14,8 +14,10 @@ import {
 import {
   readReviewDiscoveryChanges,
   refreshReviewDiscoveryChanges,
+  type ReviewDiscoveryChangePage,
 } from '../../src/content/review-discovery-changes.ts';
-import { REVIEW_DISCOVERY_OPENED, type ReviewDiscoveryWork } from '../../src/content/review-discovery-events.ts';
+import { REVIEW_DISCOVERY_OPENED, REVIEW_DISCOVERY_PROGRESS } from '../../src/content/review-discovery-events.ts';
+import { registerReviewDiscoveryWork } from '../../src/content/review-discovery-work.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { erasePost, takedown } from '../../src/content/moderation.ts';
 import { createReviewDiscoverySource, prepareReviewDiscoveryAdmission } from '../../src/content/review-discovery.ts';
@@ -484,42 +486,56 @@ test('durable cross-partition gate pages retain disappearance, fixed catch-up cu
   const event = await original(gate, 'com.rezics.subject.revised.v1');
   await effect.run(event);
   const ref = { route: gate.partition * 16, id: event.id };
-  const task = (
-    await fixture.reader.query(
-      'SELECT position::text,epoch FROM core.outbox WHERE partition_no=$1 AND type=$2 AND subject=$3',
-      [gate.partition, REVIEW_DISCOVERY_OPENED, ref.id],
-    )
-  ).rows[0]!;
-  const opened = await original(
-    { partition: gate.partition, position: BigInt(task.position), epoch: task.epoch },
-    REVIEW_DISCOVERY_OPENED,
-  );
-  const queued: ReviewDiscoveryWork[] = [];
-  const dispatch = createReviewDiscoveryDispatchEffect(fixture.pool, async (key) => {
-    queued.push(key);
-  });
-  await dispatch.run(opened);
-  await dispatch.run(opened);
-  expect(queued).toEqual([ref, ref]);
+  async function task(type: string) {
+    const { rows } = await fixture.reader.query(
+      `SELECT position::text,epoch FROM core.outbox o
+       WHERE partition_no=$1 AND type=$2 AND subject=$3 ORDER BY o.position DESC LIMIT 1`,
+      [gate.partition, type, ref.id],
+    );
+    const { position, epoch } = rows[0]!;
+    return original({ partition: gate.partition, position: BigInt(position), epoch }, type);
+  }
+  const registered: Effect[] = [];
+  registerReviewDiscoveryWork({ pool: fixture.pool, addEffects: (items) => registered.push(...items) });
+  const dispatch = registered.find(({ name }) => name === 'content_review_discovery_dispatch')!;
+  expect(dispatch.coordinateInput?.types).toEqual([REVIEW_DISCOVERY_OPENED, REVIEW_DISCOVERY_PROGRESS]);
+  const opened = await task(REVIEW_DISCOVERY_OPENED);
+  await expect(dispatch.run({ ...opened, id: crypto.randomUUID() })).rejects.toThrow('original envelope unavailable');
+  const partition = partitionOf(0x7310);
+  const neighbor = partitionOf(0x7320);
+  const from = (await readReviewDiscoveryChanges(fixture.pool, partition)).through;
+  const neighborFrom = (await readReviewDiscoveryChanges(fixture.pool, neighbor)).through;
   const observer = observeSql(fixture.pool);
-  const first = await processReviewDiscoveryPage(fixture.pool, ref);
-  const advance = observer.records.find(({ statement }) =>
-    statement.includes('UPDATE content.review_discovery_work SET scope_no'),
-  )!.statement;
-  expect(first).toMatchObject({ complete: false, examined: 100, delivered: 100 });
-  expect((await readReviewDiscoveryProgress(fixture.pool, ref)).continuation).not.toBeNull();
-  const partition = partitionOf(routeOf(ids[0]!)!);
-  const cut = await readReviewDiscoveryChanges(fixture.pool, partition, 0n, 7);
-  expect(cut.through).toBe(100n);
-  expect(cut.next).not.toBeNull();
-  observer.armFault({ match: { statement: advance }, boundary: 'before', error: new Error('lost source cursor') });
-  await expect(processReviewDiscoveryPage(fixture.pool, ref)).rejects.toThrow('lost source cursor');
-  expect(await processReviewDiscoveryPage(fixture.pool, ref)).toMatchObject({
-    complete: true,
-    examined: 3,
-    delivered: 0,
-  });
-  await observer.close();
+  let cut: ReviewDiscoveryChangePage;
+  try {
+    await dispatch.run(opened);
+    const advance = observer.records.find(({ statement }) =>
+      statement.includes('UPDATE content.review_discovery_work SET scope_no'),
+    )!.statement;
+    const continuation = await task(REVIEW_DISCOVERY_PROGRESS);
+    expect(continuation.data).toEqual({ ...ref, complete: false, version: '2' });
+    await dispatch.run(opened);
+    expect(await readReviewDiscoveryProgress(fixture.pool, ref)).toMatchObject({
+      version: '2',
+      continuation: { scope: 0, route: 0x7310 },
+    });
+    cut = await readReviewDiscoveryChanges(fixture.pool, partition, from, 7);
+    expect(cut.through - from).toBe(100n);
+    expect(cut.next).not.toBeNull();
+    observer.armFault({ match: { statement: advance }, boundary: 'before', error: new Error('lost source cursor') });
+    await expect(dispatch.run(continuation)).rejects.toThrow('lost source cursor');
+    expect((await readReviewDiscoveryProgress(fixture.pool, ref)).version).toBe('2');
+    await dispatch.run(continuation);
+    const terminal = await task(REVIEW_DISCOVERY_PROGRESS);
+    expect(terminal.data).toEqual({ ...ref, complete: true, version: '3' });
+    await dispatch.run(continuation);
+    await dispatch.run(terminal);
+    expect(await readReviewDiscoveryProgress(fixture.pool, ref)).toMatchObject({ complete: true, version: '3' });
+    const other = await readReviewDiscoveryChanges(fixture.pool, neighbor, neighborFrom);
+    expect(other.changes.map((change) => change.id).sort()).toEqual(ids.slice(-2).sort());
+  } finally {
+    await observer.close();
+  }
   let page = cut;
   const caught: string[] = [];
   for (;;) {

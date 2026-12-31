@@ -226,8 +226,11 @@ native refresh before Search applies each receiving partition's ordered progress
 
 The actual shared callsites are `createContentWork` → `registerReviewDiscoveryWork` and the default
 `registerContent` → `createContentWork`. They register `content_review_discovery_source` for the closed
-`REVIEW_DISCOVERY_SOURCE_TYPES` original-event list, `content_review_discovery_dispatch` for
-`com.rezics.content.review-discovery.opened.v1`, and the `content.review-discovery.invalidate` DBOS workflow.
+`REVIEW_DISCOVERY_SOURCE_TYPES` original-event list and `content_review_discovery_dispatch` for the native
+`com.rezics.content.review-discovery.opened.v1` and `com.rezics.content.review-discovery.progress.v1` events.
+Both consumers use only the original log coordinates and type for durable delivery. A fresh Subject creation
+can close at admission when the exact original is present and neither a work row nor a retained Review
+dependency exists. A future Review supplies its own thread original.
 
 The existing post-revision HTTP handler spreads `RevisionInputSchema` into `revisePost`; that handler and native
 `revisePost` callers are the shared title-revision callsites. A review opening still accepts an optional `title`
@@ -252,9 +255,12 @@ position, event index, ID and type, plus identity scopes and a versioned continu
 permission snapshot or author presentation. For one dependency gate, the serializable admission command checks
 the exact retained directory key. An empty range records the completed source and its terminal progress in that
 command. A review inserted concurrently also supplies its own thread-created original. A gate with retained
-identities opens the usual work. Every page reads at most 101 dependency identities, delivers at most 100,
-then CASes its source continuation. Receiving commands are grouped by native review partition. Source, receiving
-and continuation transactions release their checkouts between operations, including with a one-connection Pool.
+identities opens the usual work. The opening owns version 1. Each subsequent progress event names the exact
+version committed with the cursor. Dispatch advances at most one matching version, ignores a superseded event
+and stops at a verified terminal event. A future version or mismatched completion flag leaves the delivery open.
+Every page reads at most 101 dependency identities, delivers at most 100, then CASes its source continuation.
+Receiving commands are grouped by native review partition. Source, receiving and continuation transactions
+release their checkouts between operations, including with a one-connection Pool.
 A crash after any receiver commits repeats those identities before the source cursor moves. Unique original/review
 keys make that replay idempotent. Different original positions are all retained; reordered native events therefore
 request current hydration instead of restoring an older payload. Source-fence work additionally persists the subject
@@ -291,11 +297,11 @@ raw SQL fixture changes and gate changes without a committed original event cann
 
 ### Cost original admission and dispatch
 
-- Touches: one exact retained outbox event, one source work key, one native command; dispatch adds one exact task read
-  and one durable enqueue with a stable workflow ID.
-- Bound: constant rows per original; at most eight identity scopes, no review scan or hydration.
-- Growth check: focused lifecycle tests replay the original and enqueue, retaining one source task and stable workflow
-  identity. No elapsed-time, native/main or broad growth result is inferred from this bound.
+- Admission touches one exact retained outbox event, one source work key and one native command. Dispatch
+  verifies one retained event and reads one versioned work row before advancing a page.
+- Each original has at most eight identity scopes and requires no review scan or hydration at admission.
+- The [lifecycle fixture](../../test/content/review-discovery.test.ts) replays the opening and continuation,
+  interrupts the source update after cross-partition delivery and verifies the terminal event.
 
 ### Cost cross-partition invalidation page
 

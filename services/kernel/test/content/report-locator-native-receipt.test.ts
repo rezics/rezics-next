@@ -1,16 +1,19 @@
 import { expect, test } from 'bun:test';
 import {
-  createReportLocatorInstallationEffect,
   installReportLocatorPage,
   REPORT_LOCATOR_INSTALLED,
   REPORT_LOCATOR_WINDOW,
   reportLocatorSources,
 } from '../../src/content/report-locator-installation.ts';
+import { registerReportLocatorWork } from '../../src/content/report-locator-work.ts';
+import type { Effect } from '../../src/events/effects.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { partitionOf, PARTITIONS, routeOf } from '../../src/route/route.ts';
+import type { WorkContext } from '../../src/work/registry.ts';
 import { createReporterHistoryFixture } from './support/reporter-history-fixture.ts';
+import { observeSql } from './support/sql-observer.ts';
 
-// This isolated fixture has signed reporters and no background installation worker.
+// This isolated fixture starts the native installer only after creating a positive cut.
 test('only matching zero certificates skip installation and positive history awaits its receiving receipt', async () => {
   const fixture = await createReporterHistoryFixture();
   const pool = fixture.system.database.pool;
@@ -92,16 +95,42 @@ test('only matching zero certificates skip installation and positive history awa
       id,
     ]);
     expect(await selected()).toEqual([partition]);
-    await expect(installReportLocatorPage(pool, partition)).rejects.toThrow(
-      'Report locator installation journal incomplete',
-    );
-    expect((await history()).state).toBe('preparing');
-    await pool.query(
-      `INSERT INTO content.report_locator_pending(partition_no,report_id,route)
-      SELECT route>>4,report_id,route FROM content.report WHERE route=$1 AND report_id=$2`,
-      [routeOf(id), id],
-    );
-    expect(await installReportLocatorPage(pool, partition)).toEqual({ complete: true, examined: 1 });
+    const observer = observeSql(pool);
+    const effects: Effect[] = [];
+    try {
+      await expect(installReportLocatorPage(pool, partition)).rejects.toThrow(
+        'Report locator installation journal incomplete',
+      );
+      expect((await history()).state).toBe('preparing');
+      await pool.query(
+        `INSERT INTO content.report_locator_pending(partition_no,report_id,route)
+        SELECT route>>4,report_id,route FROM content.report WHERE route=$1 AND report_id=$2`,
+        [routeOf(id), id],
+      );
+      // Interrupt one real source read, then stop while its retry is in flight.
+      const read = observer.records.find(({ statement }) =>
+        statement.includes('SELECT report_id FROM content.report_locator_pending'),
+      )!;
+      observer.armFault({ match: read, boundary: 'before', error: new Error('Interrupted journal read') });
+      const retry = observer.hold({ statement: read.statement, occurrence: 2 }, 'after');
+      let start!: Parameters<WorkContext['addService']>[0];
+      registerReportLocatorWork({
+        pool,
+        addEffects: (items) => effects.push(...items),
+        addService: (service) => {
+          start = service;
+        },
+      });
+      const service = await start();
+      try {
+        expect((await retry.entered).parameters[0]).toBe(partition);
+      } finally {
+        retry.release();
+        await service.stop();
+      }
+    } finally {
+      await observer.close();
+    }
     expect(await installReportLocatorPage(pool, partition)).toEqual({ complete: true, examined: 0 });
     expect((await history()).state).toBe('preparing');
     const {
@@ -119,7 +148,8 @@ test('only matching zero certificates skip installation and positive history awa
     );
     const proof = envelope?.events.at(0);
     if (proof?.type !== REPORT_LOCATOR_INSTALLED) throw new Error('Missing committed locator proof');
-    const receiving = createReportLocatorInstallationEffect(pool);
+    const receiving = effects.find(({ name }) => name === 'content_report_locator_installation')!;
+    expect(receiving.coordinateInput?.types).toEqual([REPORT_LOCATOR_INSTALLED]);
     await receiving.run(proof);
     await receiving.run(proof);
     // A positive source is still delivered through its original page on recovery.
