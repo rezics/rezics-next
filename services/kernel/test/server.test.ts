@@ -6,6 +6,9 @@ import { fromPlainText } from '@rezics/document';
 import { releaseDigest } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { developmentEnv } from '../scripts/database.ts';
+import { migrateExisting } from '../scripts/migrations.ts';
+import { openIsolatedDatabase } from './support/isolated-database.ts';
+import { closeDatabaseResources } from './support/drop-test-database.ts';
 import { newId, partitionOf, routeOf } from '../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../src/semantic/definitions.ts';
 import { verifiedBaseRelease } from '../src/semantic/definition-release-read.ts';
@@ -122,6 +125,48 @@ test('an occupied API port fails before opening the server database pool', async
     await occupied.stop(true);
   }
 });
+
+test.skipIf(process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')(
+  'a fresh split Main installs exactly four fixed grants before enforcing the private route boundary',
+  async () => {
+    const source = new URL(env.DATABASE_URL);
+    source.pathname = '/template0';
+    const db = await openIsolatedDatabase(source);
+    const pool = new Pool({ connectionString: db.url, max: 1 });
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      migrateExisting(db.url);
+      const config = readConfig({
+        ...env,
+        DATABASE_URL: db.url,
+        KERNEL_PORT: '0',
+        MAIN_AUTHORITY_URL: 'http://127.0.0.1:1',
+        MAIN_AUTHORITY_SECRET: key(),
+      });
+      for (let boot = 0; boot < 2; boot++) {
+        server = await startServer(config);
+        const health = await fetch(new URL('/health', server.url));
+        expect(await health.json()).toEqual({ status: 'ok' });
+        const closed = await fetch(new URL('/v1/subjects/' + newId(0x0042), server.url));
+        expect(await closed.json()).toMatchObject({ code: 'platform_closed' });
+        const installed = await pool.query(
+          `SELECT r.principal_id FROM core.receipt r
+             JOIN access.standing_parent_installation g USING(transaction_id)
+            WHERE r.command_kind='access.standing-parent.setup' AND r.history_kind_id=6249
+              AND r.history_roles=0 AND g.route=0 ORDER BY r.principal_id LIMIT 5`,
+        );
+        expect(installed.rows.map((row) => row.principal_id)).toEqual(
+          [1, 2, 3, 4].map((n) => '00000000-0000-8000-8000-00000000000' + n),
+        );
+        await server.stop();
+        server = undefined;
+      }
+    } finally {
+      await closeDatabaseResources(() => server?.stop(), () => pool.end(), () => db.close());
+    }
+  },
+  180_000,
+);
 
 test('a started server answers health and the subject routes over HTTP, then stops', async () => {
   const server = await startServer(readConfig({ ...env, KERNEL_PORT: '0' }));
