@@ -1,0 +1,390 @@
+import { expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  createWatchHost,
+  inspectWatch,
+  pauseWatch,
+  removeWatch,
+  type AgentOptions,
+  type PersonalAgentSession,
+  type WatchSource,
+} from '@rezics/client/agent';
+import { openPersonalSessionStore, openWatchStore } from './reader-store.ts';
+
+const uuid = () => crypto.randomUUID();
+const origin = 'https://kernel.test';
+const accountId = uuid();
+const token = (sub: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
+const options = { origin, accountId, token: token(accountId) };
+type Digest = Awaited<ReturnType<ReturnType<typeof createWatchHost>['digest']>>;
+
+function staleCursor() {
+  return Response.json(
+    {
+      type: 'https://rezics.com/problems/stale_cursor',
+      title: 'Stale Cursor',
+      code: 'stale_cursor',
+      status: 409,
+      effect_status: 'not_applicable',
+      retryable: false,
+      request_id: uuid(),
+    },
+    { status: 409, headers: { 'content-type': 'application/problem+json' } },
+  );
+}
+
+function firstPage(result: Digest) {
+  const page = result.entries[0];
+  if (!page || page.state === 'unavailable') throw new Error('Expected a visible watch.');
+  return page;
+}
+
+function stores(directory: string) {
+  const files = new Map<string, ReturnType<typeof openWatchStore>>();
+  function file(name: string) {
+    if (!files.has(name)) files.set(name, openWatchStore(join(directory, name)));
+    return files.get(name)!;
+  }
+  function reopen() {
+    for (const store of files.values()) store.close();
+    files.clear();
+  }
+  function host(connection: AgentOptions, ...names: string[]) {
+    return createWatchHost(
+      connection,
+      names.map((name) => ({ name, store: file(name) })),
+    );
+  }
+  async function add(connection: AgentOptions, name: string, source: WatchSource) {
+    return host(connection, name).add(name, inspectWatch(file(name)), source);
+  }
+  return { file, host, add, reopen, directory };
+}
+
+async function review(run: (fixture: ReturnType<typeof stores>) => Promise<void>) {
+  const scratch = join(import.meta.dir, '../../.temp');
+  mkdirSync(scratch, { recursive: true });
+  const directory = mkdtempSync(join(scratch, 'watch-'));
+  const fixture = stores(directory);
+  try {
+    await run(fixture);
+  } finally {
+    fixture.reopen();
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test('a fresh host acknowledges exact rows in just one watch, rejects stale decisions and keeps a gap visible', () =>
+  review(async (f) => {
+    const subjectId = uuid();
+    const incarnationId = uuid();
+    const draft = { kind: 'manuscript' as const, catalogueId: uuid(), documentId: uuid() };
+    const original = uuid();
+    let headRevisionId = original;
+    let revision = 1;
+    let gap = false;
+    const sent: Request[] = [];
+    const connection = {
+      ...options,
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        sent.push(request);
+        if (request.url.includes(draft.documentId))
+          return Response.json({ items: [], nextCursor: null, headRevisionId });
+        const changes = gap
+          ? []
+          : Array.from({ length: revision - 1 }, (_, index) => ({
+              revision: revision - index,
+              beforeState: 'planned',
+              afterState: 'reading',
+            }));
+        return Response.json({ currentRevision: revision, incarnationId, changes, next: null, coverage: 'partial' });
+      }) as typeof fetch,
+    };
+    const host = () => f.host(connection, 'book', 'chapter');
+    await f.add(connection, 'book', { scope: { kind: 'library', subjectId } });
+    await f.add(connection, 'chapter', { scope: draft });
+    expect(() => openPersonalSessionStore(join(f.directory, 'book'))).toThrow();
+    expect(host().agent.tools.map((item) => item.name)).toEqual(['watch_digest']);
+    await expect(host().agent.call('changes_check', {})).rejects.toThrow();
+    await expect(host().agent.call('watch_digest', { path: 'hidden', confirmed: true })).rejects.toThrow();
+    revision = 4;
+    headRevisionId = uuid();
+    const visit = await host().digest({ limit: 1 });
+    expect(firstPage(visit).items).toHaveLength(3);
+    expect(sent).toHaveLength(3);
+    f.reopen();
+    const receipt = firstPage(visit).receipt;
+    await host().acknowledge('book', receipt, [2]);
+    const saved = inspectWatch(f.file('book'));
+    await expect(host().acknowledge('book', receipt, [1])).rejects.toThrow('changed');
+    const last = await host().digest({ cursor: visit.next! });
+    expect(last).toMatchObject({
+      entries: [
+        {
+          name: 'chapter',
+          next: 'review',
+          items: [{ evidence: { priorRevisionId: original, revisionId: headRevisionId } }],
+        },
+      ],
+      next: null,
+    });
+    await expect(host().acknowledge('chapter', firstPage(last).receipt, 'acknowledge')).rejects.toThrow();
+    headRevisionId = uuid();
+    await expect(host().acknowledge('chapter', firstPage(last).receipt, 'review')).rejects.toThrow('changed');
+    const page = await host().openPage('chapter');
+    await host().acknowledge('chapter', page.view.receipt, 'review');
+    f.reopen();
+    expect(inspectWatch(f.file('book'))).toEqual(saved);
+    const remaining = (await host().openPage('book')).view;
+    expect(remaining).toMatchObject({
+      acknowledged: [2],
+      items: [
+        { position: 1, evidence: { revision: 4 } },
+        { position: 3, evidence: { revision: 2 } },
+      ],
+    });
+    await expect(host().acknowledge('book', remaining.receipt, [2])).rejects.toThrow();
+    revision++;
+    expect(await host().digest()).toMatchObject({
+      entries: [{ state: 'unavailable', next: 'restart' }, { state: 'unchanged' }],
+    });
+    host().restart('book', saved);
+    const replay = await host().openPage('book');
+    expect(replay.view.items).toHaveLength(4);
+    await host().acknowledge('book', replay.view.receipt, 'acknowledge');
+    gap = true;
+    revision++;
+    const missing = await host().openPage('book');
+    expect(missing.view).toMatchObject({ next: 'gap', reason: 'unrecorded_revision' });
+    expect(missing.acceptDisplayed).toBeUndefined();
+    await expect(host().acknowledge('book', missing.view.receipt, 'acknowledge')).rejects.toThrow();
+    expect(await host().acknowledge('book', missing.view.receipt, 'gap')).toMatchObject({ gapAt: expect.any(Number) });
+    expect(sent.every((request) => request.method === 'GET')).toBe(true);
+  }));
+
+test('a paired digest withholds earlier evidence on pause, isolates denied reads and fences old hosts on reapproval', () =>
+  review(async (f) => {
+    const documentId = uuid();
+    const before = uuid();
+    const after = uuid();
+    const left = { documentId, revisionId: before, references: [], title: 'private title' };
+    const right = { documentId, revisionId: after, references: [{ id: 'ref-1', role: 'cites', target: {} }] };
+    const source = { scope: { kind: 'knowledge', notebookId: uuid(), documentId } } as const;
+    let revision = before;
+    let denied = false;
+    let onSecond: (() => void) | undefined;
+    const session: PersonalAgentSession = {
+      origin,
+      accountId,
+      sessionId: uuid(),
+      clientId: 'test',
+      scopes: ['agent_notes:read', 'agent_studio:read'],
+      expiresAt: Date.now() + 100_000,
+      isActive: () => true,
+      allows: (id) =>
+        ['knowledge_document.history', 'knowledge_document.compare', 'manuscript.list_revisions'].includes(id),
+      fetch: (async (input, init) => {
+        const url = new URL(new Request(input, init).url);
+        if (!url.pathname.includes(documentId)) {
+          onSecond?.();
+          return Response.json({ items: [], nextCursor: null, headRevisionId: before });
+        }
+        if (denied) return Response.json({ secret: 'denied body' }, { status: 403 });
+        if (url.searchParams.get('leftRevisionId')) return Response.json({ documentId, left, right });
+        return Response.json({ documentId, headRevisionId: revision, revisions: [], next: null });
+      }) as typeof fetch,
+    };
+    const connection = { personalSession: session };
+    const host = () => f.host(connection, 'citations', 'draft');
+    const initial = await f.add(connection, 'citations', source);
+    await f.add(connection, 'draft', { scope: { kind: 'manuscript', catalogueId: uuid(), documentId: uuid() } });
+    revision = after;
+    const old = host();
+    const view = await old.digest({ limit: 1 });
+    expect(view.entries[0]).toMatchObject({ items: [{ evidence: { added: ['ref-1'] } }] });
+    expect(JSON.stringify(view)).not.toContain('private title');
+    denied = true;
+    const blocked = await old.digest();
+    const withheld = blocked.entries[0];
+    if (withheld?.state !== 'unavailable') throw new Error('Expected a withheld source.');
+    expect(JSON.stringify(blocked)).not.toContain(documentId);
+    await expect(host().acknowledge('citations', firstPage(view).receipt, 'review')).rejects.toThrow();
+    expect(inspectWatch(f.file('citations'))).toEqual(initial);
+    denied = false;
+    const recovered = await host().digest(withheld.retry);
+    expect(recovered.entries).toHaveLength(1);
+    expect(firstPage(recovered).name).toBe('citations');
+    onSecond = () => pauseWatch(f.file('citations'), initial);
+    const paused = await old.digest();
+    expect(JSON.stringify(paused)).not.toContain('ref-1');
+    expect(paused.entries[1]).toMatchObject({ state: 'unchanged' });
+    onSecond = undefined;
+    const renewed = await host().resume('citations', inspectWatch(f.file('citations')));
+    expect((await old.digest()).entries[0]).toMatchObject({ state: 'unavailable' });
+    await expect(host().digest({ cursor: view.next! })).rejects.toThrow('changed');
+    expect(f.host({ personalSession: { ...session, sessionId: uuid() } }, 'citations').agent.tools).toHaveLength(0);
+    expect(
+      f.host({ personalSession: { ...session, allows: (id) => id === 'knowledge_document.history' } }, 'citations')
+        .agent.tools,
+    ).toHaveLength(0);
+    const current = await host().openPage('citations');
+    expect(current.view.items).toHaveLength(1);
+    removeWatch(f.file('citations'), renewed);
+    f.reopen();
+    expect(f.file('citations').load().value).toBeNull();
+    await expect(host().acknowledge('citations', current.view.receipt, 'review')).rejects.toThrow();
+  }));
+
+test('sparse Following pages survive restart and a busy inbox can advance only through the exact displayed post', () =>
+  review(async (f) => {
+    const source = {
+      rule: {
+        version: 1,
+        name: 'Tides',
+        kind: 'following',
+        language: 'en',
+        itemKind: 'post',
+        filters: { anyOf: ['tide'] },
+      },
+    } satisfies WatchSource;
+    const occurredAt = '2026-12-01T00:00:00Z';
+    const post = (title: string) => {
+      const id = uuid();
+      const threadId = uuid();
+      return {
+        id,
+        occurredAt,
+        source: 'following',
+        key: { kind: 'post', id },
+        summary: { id, threadId, revision: { postId: id, revisionId: uuid() } },
+        destination: { kind: 'post', id, postId: id, threadId, title },
+      };
+    };
+    const old = post('old');
+    const filtered = post('unrelated');
+    const first = post('first tide');
+    const later = post('later tide');
+    const cursor = 'c'.repeat(24_000);
+    let pages = [old];
+    let more = false;
+    let expired = false;
+    let reads = 0;
+    const connection = {
+      ...options,
+      fetch: (async (input, init) => {
+        const query = new URL(new Request(input, init).url).searchParams;
+        if (query.get('stream') !== 'following' || query.get('kind') !== 'post') throw Error();
+        const continued = query.get('cursor') === cursor;
+        reads++;
+        if (continued && expired) return staleCursor();
+        return Response.json({
+          feedItems: continued ? [first, old] : pages,
+          next: !continued && more ? cursor : null,
+          asOf: occurredAt,
+          sources: { discovery: 'not_requested', following: 'ready', continue: 'not_requested' },
+        });
+      }) as typeof fetch,
+    };
+    const host = () => f.host(connection, 'posts');
+    await f.add(connection, 'posts', source);
+    pages = [filtered];
+    more = true;
+    const sparse = await host().digest();
+    expect(sparse.entries[0]).toMatchObject({ items: [], end: false, filtered: 1 });
+    expect(JSON.stringify(sparse)).not.toContain(cursor);
+    await host().acknowledge('posts', firstPage(sparse).receipt, 'acknowledge');
+    f.reopen();
+    const position = inspectWatch(f.file('posts'));
+    const beforeExpiry = reads;
+    expired = true;
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    expect(inspectWatch(f.file('posts'))).toEqual(position);
+    host().restart('posts', position);
+    expect(reads).toBe(beforeExpiry + 1);
+    expired = false;
+    const replay = firstPage(await host().digest());
+    expect(replay).toMatchObject({ end: false, state: 'activity' });
+    await host().acknowledge('posts', replay.receipt, 'acknowledge');
+    f.reopen();
+    const displayed = await host().openPage('posts');
+    expect(displayed.view).toMatchObject({
+      end: true,
+      items: [
+        {
+          evidence: {
+            id: first.id,
+            post: first.summary.revision,
+            destination: { threadId: first.destination.threadId },
+          },
+        },
+      ],
+    });
+    pages = [later, filtered];
+    more = false;
+    await displayed.acceptDisplayed!();
+    expect(JSON.stringify(f.file('posts').load())).not.toContain('first tide');
+    f.reopen();
+    const next = await host().openPage('posts');
+    expect(next.view.items).toMatchObject([{ evidence: { id: later.id } }]);
+    pages = [later];
+    const missing = await host().openPage('posts');
+    expect(missing.view).toMatchObject({ next: 'rebaseline', reason: 'missing_activity' });
+    await expect(host().acknowledge('posts', missing.view.receipt, 'gap')).rejects.toThrow();
+    await host().edit('posts', inspectWatch(f.file('posts')), source);
+    expect((await host().openPage('posts')).view).toMatchObject({ items: [], gapAt: expect.any(Number) });
+  }));
+
+test('a lost native cursor restarts at the last completed revision without skipping intervening edits', () =>
+  review(async (f) => {
+    const source = { scope: { kind: 'subject', subjectId: uuid() } } as const;
+    let head = 40;
+    let reads = 0;
+    const connection = {
+      ...options,
+      fetch: (async (input, init) => {
+        const query = new URL(new Request(input, init).url).searchParams;
+        reads++;
+        const row = (revision: number) => ({ revision, kind: 'record' });
+        if (query.has('cursor')) {
+          if (head === 42) return staleCursor();
+          return Response.json({ revisions: [row(42), row(41)], next: null });
+        }
+        // Each read can return a fresh cursor for identical evidence.
+        return Response.json({ revisions: [row(head)], next: 'opaque-' + reads });
+      }) as typeof fetch,
+    };
+    const host = () => f.host(connection, 'edits');
+    await f.add(connection, 'edits', source);
+    head = 42;
+    const start = firstPage(await host().digest());
+    expect(start.end).toBe(false);
+    await expect(
+      host().acknowledge('edits', { ...start.receipt, checkedAt: Date.now() - 600_001 }, 'acknowledge'),
+    ).rejects.toThrow();
+    expect(() => f.host({ ...connection, token: token(uuid()) }, 'edits')).toThrow('matching');
+    await expect(
+      f.host({ ...connection, token: async () => token(uuid()) }, 'edits').openPage('edits'),
+    ).rejects.toThrow();
+    expect(reads).toBe(2);
+    await host().acknowledge('edits', start.receipt, 'acknowledge');
+    f.reopen();
+    const interrupted = inspectWatch(f.file('edits'));
+    expect(interrupted).toMatchObject({ continuing: true });
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    expect(inspectWatch(f.file('edits'))).toEqual(interrupted);
+    head = 43;
+    host().restart('edits', interrupted);
+    const replay = firstPage(await host().digest());
+    expect(replay.items).toMatchObject([{ evidence: { revision: 43 } }]);
+    await host().acknowledge('edits', replay.receipt, 'acknowledge');
+    f.reopen();
+    const last = firstPage(await host().digest());
+    expect(last).toMatchObject({
+      end: true,
+      items: [{ evidence: { revision: 42 } }, { evidence: { revision: 41 } }],
+    });
+    await host().acknowledge('edits', last.receipt, 'acknowledge');
+    expect(firstPage(await host().digest())).toMatchObject({ state: 'unchanged' });
+  }));
