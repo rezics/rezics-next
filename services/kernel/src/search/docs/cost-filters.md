@@ -236,9 +236,11 @@ nominations and their current links separately. Each turn spends at most two ran
 suppressed Editions among the first 41, the first turn checks 42 and retains 19 locators.
 The next turn reloads those 19 and seeks from position 43. A full run of suppressed Editions
 can advance 42 positions per turn without keeping their payloads. Work stays linear in traversed
-candidates for a fixed page size, plus indexed probes. The [checkpoint](../subject-title-page.ts)
+candidates for a fixed page size, plus indexed probes. The [checkpoint](../subject-page-progress.ts)
 costs one indexed request lookup, one comparison and update on FINAL and up to three bounded home
 reads per turn. Each checks at most one epoch and position per contributing home, capped at 4,096.
+A moving home may use one [complete event suffix](../../events/log.ts) per comparison, with
+64 envelopes shared across all homes. Only independent Subject page publication progress qualifies.
 Store at most 256 KiB on the same expiring observation. No public cursor advances until the useful
 page fills or the sealed order proves exhaustion.
 

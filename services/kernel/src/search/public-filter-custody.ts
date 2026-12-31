@@ -4874,7 +4874,7 @@ async function drainExpiredDiscoveryWindows(
       q.consumer.readDefinition !== row.definition ||
       q.consumer.physicalTarget !== row.target ||
       !q.consumer.physicalTarget.startsWith(prefix) ||
-      !/^discovery-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length)) ||
+      !/^(subjects|discovery)-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length)) ||
       encode(q.consumer) !== row.registered ||
       JSON.stringify(tree(q.consumer, 'value')) !== row.source ||
       encode({ observation: row.observation }) !== row.covered
@@ -5412,7 +5412,11 @@ async function stepObservationCleanup(
         ? /^(.*)discovery-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
         : undefined;
     if (discoveryWindow && copy.expiry) {
-      if (bookPrefix === undefined || !q?.consumer.readDefinition)
+      const windowPrefix =
+        q?.snapshot.kind === 'pit' && copy.partition === 0
+          ? /^(.*)(subjects|discovery)-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
+          : undefined;
+      if (windowPrefix === undefined || !q?.consumer.readDefinition)
         return { state: 'pending', reason: 'binding-mismatch', cost: meter };
       const removed = await sql(
         pool,
@@ -5429,7 +5433,7 @@ async function stepObservationCleanup(
           target: q.consumer.physicalTarget,
           source: JSON.stringify(tree(q.consumer, 'value')),
           definition: q.consumer.readDefinition,
-          prefix: bookPrefix,
+          prefix: windowPrefix,
         }),
         { points: 24, keys: 48, writes: 2 },
       );

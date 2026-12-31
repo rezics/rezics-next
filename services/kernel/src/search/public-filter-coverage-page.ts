@@ -106,7 +106,7 @@ export type PublicFilterCoveragePage = Readonly<{
   /** One keyed nomination per window on its original observation. Does not consume the ranked stream. */
   titleWorkCandidates?: TitleWorkCandidates;
   /** Reload unpublished ranked originals exactly once under the new page use. */
-  resumeTitleCandidates?: TitleWorkCandidates;
+  resumePageCandidates?: TitleWorkCandidates;
   query(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
@@ -131,7 +131,7 @@ export type PublicFilterCoveragePage = Readonly<{
     bookDisposition?: BookPageDisposition,
     prepareBookPresentation?: BookPagePresentationClose,
     bookGroup?: StockBookPageFinal,
-    titlePage?: import('./subject-title-page.ts').TitlePageSettlement,
+    pendingPage?: import('./subject-page-progress.ts').SubjectPageSettlement,
   ): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;

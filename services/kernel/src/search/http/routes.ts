@@ -1352,6 +1352,7 @@ export function searchRoutes<App>(
           400: problemSchema('invalid_request'),
           401: unauthorized(),
           403: problemSchema('forbidden', 'platform_closed'),
+          404: problemSchema('not_found'),
           409: problemSchema('search_restart_required'),
           422: problemSchema('unsupported_query', { textDiagnostic: t.Optional(TextDiagnosticSchema()) }),
           503: unavailable(),

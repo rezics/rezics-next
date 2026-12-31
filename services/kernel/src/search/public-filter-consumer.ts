@@ -1,7 +1,7 @@
 import { appendSql } from '../database/pg-parameters.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import literalResume from './subject-literal-resume.sql';
-import { settleTitlePage, type TitlePageSettlement } from './subject-title-page.ts';
+import { settleSubjectPage, type SubjectPageSettlement } from './subject-page-progress.ts';
 import catalogueResume from './subject-catalogue-resume.sql';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
@@ -1765,7 +1765,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     finalPrefix?: { execution: string; consumed: number };
     ownerFinals: (() => Promise<void>)[];
     titleWorkCandidates?: TitleWorkCandidates;
-    resumeTitleCandidates?: TitleWorkCandidates;
+    resumePageCandidates?: TitleWorkCandidates;
     failed: boolean;
     finished: boolean;
     disposed: boolean;
@@ -1977,7 +1977,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // A competing page can finish between enrollment and plan. Compare the exact
       // work under lock, then let plan see committed active pages in a new snapshot.
       const parent = prefix?.finishedParent;
-      const catalogue = parent?.kind === 'catalogue';
+      const catalogue = parent?.kind === 'catalogue' || parent?.kind === 'suggestion';
       const resume = catalogue ? catalogueResume : literalResume;
       const locked =
         prefix && parent
@@ -3269,7 +3269,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         'POST',
         '/_search',
         {
-          query: compilePublicSuggestion(plan),
+          query: exactSubjects
+            ? { bool: { must: compilePublicSuggestion(plan), filter: { ids: { values: exactSubjects } } } }
+            : compilePublicSuggestion(plan),
           pit: { id: q.snapshot.pit },
           size,
           sort,
@@ -3304,7 +3306,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         sort: [...(hit.sort as (string | number | null)[])],
       }));
       m.cost.engineIteratorSteps += iteratorSteps(body);
-      return { queried: q, raw, exhausted: raw.length < size, total: undefined };
+      return { queried: current, raw, exhausted: raw.length < size, total: undefined };
     }
     if (plan.sort === 'rating') throw new ConsumerFailure('dependency_unavailable');
     const originalFilter =
@@ -4844,7 +4846,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
     if (
       'typeFacet' in plan &&
-      (snapshot !== 'prepared' || publication || config.discoveryTarget || 'representation' in plan || 'purpose' in plan)
+      (snapshot !== 'prepared' ||
+        publication ||
+        config.discoveryTarget ||
+        'representation' in plan ||
+        'purpose' in plan)
     )
       return m.unavailable('registration_missing');
     // All grammar, private-owner and optional DSL validation precedes the first native call.
@@ -5805,7 +5811,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       let previous: RetainedWindow | undefined;
       let previousEncoded: string | null = null;
-      const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
+      const pageSize = plan.pageSize ?? plan.size;
+      const suggestionPage = 'purpose' in plan && plan.pageSize !== undefined;
       const preparedMixed = mixed && q.snapshot.kind === 'prepared';
       const literal = work.scoredLiteral === true;
       const scoreOperand = literal ? subjectScoreOperand(plan) : undefined;
@@ -5814,11 +5821,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         ('bookTypeList' in plan && plan.bookTypeList === true);
       const parent = prefix?.finishedParent;
       const requiredParent =
-        restoring && prefix ? (literal ? 'literal' : catalogue ? 'catalogue' : undefined) : undefined;
+        restoring && prefix
+          ? literal
+            ? 'literal'
+            : catalogue
+              ? 'catalogue'
+              : suggestionPage
+                ? 'suggestion'
+                : undefined
+          : undefined;
       if (
         parent?.kind !== requiredParent ||
         (parent !== undefined && !requiredParent) ||
-        (catalogue && page && !prefix && work.execution !== null) ||
+        ((catalogue || suggestionPage) && page && !prefix && work.execution !== null) ||
+        (suggestionPage && (!page || q.snapshot.kind !== 'pit')) ||
         (literal &&
           (!page ||
             q.snapshot.kind !== 'prepared' ||
@@ -6464,10 +6480,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // an ordinal or counts the probes as results. Every nomination still needs current disclosure.
       if (
         page &&
-        !('purpose' in plan) &&
-        plan.text &&
-        plan.sort === 'relevance' &&
-        (!plan.after || q.snapshot.kind === 'prepared')
+        (suggestionPage ||
+          (!('purpose' in plan) &&
+            plan.text &&
+            plan.sort === 'relevance' &&
+            (!plan.after || q.snapshot.kind === 'prepared')))
       ) {
         const readTitles = async (ids: readonly string[], maximum: number) => {
           if (ids.length < 1 || ids.length > maximum || new Set(ids).size !== ids.length)
@@ -6479,7 +6496,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const outside = ids.filter((id) => !examined.has(id));
           if (!outside.length) return [];
           const requested = new Set(outside);
-          if (work.scoredLiteral) {
+          if (work.scoredLiteral || suggestionPage) {
             // These keyed probes have their own bounded work. They never move the ordinal frontier.
             m.cost.candidates += outside.length;
             m.check();
@@ -6584,9 +6601,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             });
           return accepted;
         };
-        page.titleWorkCandidates = (ids) => readTitles(ids, positions.length);
-        if (work.scoredLiteral && prefix?.finishedParent?.kind === 'literal' && plan.pageSize)
-          page.resumeTitleCandidates = (ids) => readTitles(ids, plan.pageSize! - 1);
+        if (!suggestionPage) page.titleWorkCandidates = (ids) => readTitles(ids, positions.length);
+        if (
+          (work.scoredLiteral && prefix?.finishedParent?.kind === 'literal') ||
+          (suggestionPage && prefix?.finishedParent?.kind === 'suggestion')
+        )
+          page.resumePageCandidates = (ids) => readTitles(ids, pageSize - 1);
       }
       const retainedWindow = {
         positions,
@@ -7885,7 +7905,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return run(async () => {
         if (page.finalPrefix || page.deferredBookWindow) throw new ConsumerFailure('observation_lost');
         delete page.titleWorkCandidates;
-        delete page.resumeTitleCandidates;
+        delete page.resumePageCandidates;
         const result = await queryPlan(q, context, refill, mixed, page, deferBookFirstWindow, shelf);
         if (result.status !== 'queried') page.failed = true;
         return result;
@@ -7936,10 +7956,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       mayCloseObservationOnFailure: () =>
         !page.continuationNotClaimed && !page.observationClosedOnFailure && page.bookCloseLease === undefined,
       captureWitness: () => page.captureWitness,
-      resumeTitleCandidates: (ids: readonly string[]) =>
+      resumePageCandidates: (ids: readonly string[]) =>
         run(async () => {
-          const read = page.resumeTitleCandidates;
-          delete page.resumeTitleCandidates;
+          const read = page.resumePageCandidates;
+          delete page.resumePageCandidates;
           if (!read) throw new ConsumerFailure('observation_lost');
           return read([...ids]);
         }),
@@ -8029,7 +8049,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         bookDisposition?: BookPageDisposition,
         prepareBookPresentation?: BookPagePresentationClose,
         bookGroup?: import('./stock-book-rank-window.ts').StockBookPageFinal,
-        titlePage?: TitlePageSettlement,
+        pendingPage?: SubjectPageSettlement,
       ) =>
         run(async () => {
           const execution = page.deferredBookWindow?.completion.execution ?? page.tail;
@@ -8490,12 +8510,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             await checkPhysical();
             await commitPopulationRole(page, async () => {
               await sealAndObserve(rank);
-              if (titlePage) {
-                if (!page.roleClient || page.queried?.snapshot.kind !== 'prepared')
+              if (pendingPage) {
+                if (
+                  !page.roleClient ||
+                  !page.queried ||
+                  page.queried.snapshot.kind !== (pendingPage.suggestion ? 'pit' : 'prepared')
+                )
                   throw new ConsumerFailure('observation_lost');
-                await settleTitlePage(
+                await settleSubjectPage(
                   page.roleClient,
-                  titlePage,
+                  pendingPage,
+                  locatorHome(page.queried.snapshot.observation),
                   page.queried.snapshot.observation,
                   page.id!,
                   execution,
@@ -8519,7 +8544,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (closeLease) page.bookCloseLease = closeLease;
             if (closeLeaseCost) page.m.add(closeLeaseCost);
           }
-          if (page.stockRank) owned.delete(page.queried.snapshot.observation);
+          // An unpublished suggestion now belongs to the exact durable window expiry owner.
+          // A request handle or a retiring runtime must not close a different reader's next use.
+          if (page.stockRank || (pendingPage?.suggestion && pendingPage.progress))
+            owned.delete(page.queried.snapshot.observation);
           else if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),

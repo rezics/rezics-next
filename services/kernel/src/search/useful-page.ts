@@ -117,7 +117,7 @@ export async function collectRetainedUsefulPage<T>(options: {
   freshIdPage?: boolean;
   continuation?: SearchConsumedWindow;
   spent?: SearchWindowWork;
-  /** Independently reloaded originals from one unpublished, finished title prefix. */
+  /** Independently reloaded originals from one unpublished, finished prefix. */
   carried?: readonly T[];
   frontier?: SearchFrontier;
   read: (
@@ -144,12 +144,13 @@ export async function collectRetainedUsefulPage<T>(options: {
   if (
     values.length >= limit ||
     emitted.size !== values.length ||
-    (values.length && (!options.prepared || !options.continuation || options.spent))
+    (values.length && (!options.continuation || options.spent))
   )
-    throw new RangeError('Invalid retained title prefix');
+    throw new RangeError('Invalid retained page prefix');
   // The private prefix pays for reloading its survivors within this turn's raw bound.
-  const candidateLimit = options.prepared ? 2 * limit + 2 - values.length : Math.min(600, 6 * limit + 3);
-  const roundLimit = options.prepared ? 2 : 3;
+  const candidateLimit = (options.prepared ? 2 * limit + 2 : Math.min(600, 6 * limit + 3)) - values.length;
+  // A PIT reload uses one of the three engine dispatches. A sealed title lookup is a keyed SQL read.
+  const roundLimit = options.prepared || values.length ? 2 : 3;
   let candidates = options.spent?.candidates ?? 0;
   let rounds = options.spent?.rounds ?? 0;
   if (
