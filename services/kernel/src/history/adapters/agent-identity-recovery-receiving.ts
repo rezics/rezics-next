@@ -108,8 +108,8 @@ export async function verifyAgentIdentityRecoveryArtifactReadiness(
   ).rows[0];
   if (!effects) return { state: 'pending', gap: 'agent-identity-recovery-effects-pending' };
   const consumers = (
-    await tx.query<{ consumer: string; workflow_id: string; state: string }>(
-      `SELECT consumer,workflow_id,state FROM core.history_event_consumer
+    await tx.query<{ consumer: string; workflow_id: string; state: string; coordinate_only: boolean }>(
+      `SELECT consumer,workflow_id,state,coordinate_only FROM core.history_event_consumer
        WHERE partition_no=$1 AND position=$2 AND event_seq=0
        ORDER BY consumer LIMIT 33 FOR SHARE`,
       [event.partition, event.locator.position.toString()],
@@ -120,7 +120,8 @@ export async function verifyAgentIdentityRecoveryArtifactReadiness(
     consumers.length !== 1 ||
     consumers[0]?.consumer !== 'account_discovery_redrive' ||
     consumers[0]?.workflow_id !== expectedWorkflow ||
-    consumers[0]?.state !== 'completed'
+    consumers[0]?.state !== 'completed' ||
+    consumers[0].coordinate_only !== true
   )
     return { state: 'pending', gap: 'agent-identity-recovery-effect-consumer-unavailable' };
 

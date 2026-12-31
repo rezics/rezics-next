@@ -100,6 +100,7 @@ export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
     name: 'access.agent-identity.recover',
     artifactType: 'command-receipt/v1',
     version: 1,
+    selectedReceiver: 'account-copy/v1',
     async readiness(tx, artifact, barrier, receiving) {
       const recovery = await verifyAgentIdentityRecoveryArtifactReadiness(tx, artifact, barrier, pool, {
         ...(receiving?.deadline === undefined ? {} : { deadline: receiving.deadline }),
