@@ -18314,7 +18314,6 @@
   "rw_discussion_first_reply": "已加载的第一条回复",
   "rw_discussion_last_reply": "已加载的最后一条回复",
   "rw_discussion_no_replies": "本页没有可见的回复。",
-  "rw_discussion_pages": "讨论分页",
   "rw_discussion_pages_after_list": "列表下方的讨论分页",
   "rw_discussion_unavailable": "无法加载讨论，请重试。",
   "rw_drafts_browser_scope": "如需恢复标题和正文，请在同一位置打开同类型的投稿，并选择相同的条目。副本不包含投票、评分和文件。",

@@ -13,26 +13,21 @@ export function DiscussionPages({
   href,
   count,
   nextLabel,
-  top = false,
-  ranked = false,
 }: {
   trail: Trail;
   href: (cursor?: string) => string;
   count: number;
   nextLabel: string;
-  top?: boolean;
-  ranked?: boolean;
 }) {
   const router = useRouter();
   const { number, before, previous, next } = trail;
-  if ((!next && number === 1) || (top && count < 4)) return null;
+  if (!next && number === 1) return null;
   function link(position: string | null, name: string, move: Trail['onNext'], forward = false) {
     const target = href(position ?? undefined);
     return (
       <PaginationItem>
         <PageLink
           direction={forward ? 'next' : position === previous ? 'previous' : undefined}
-          compact={top && !!number}
           href={target}
           aria-label={name}
           onClick={(event) => {
@@ -56,20 +51,9 @@ export function DiscussionPages({
     );
   }
   return (
-    <PageNavigation
-      aria-label={top ? m.rw_discussion_pages() : m.rw_discussion_pages_after_list()}
-      className={
-        top ? (ranked ? 'mx-0 ms-auto w-auto py-0' : 'mx-0 ms-auto gap-x-3 py-0 sm:w-auto') : 'gap-x-3 border-t py-3'
-      }
-    >
-      {count > 0 && !(top && ranked) && (
-        <span
-          className={
-            top ? 'me-auto text-sm text-muted-foreground sm:hidden' : 'text-sm text-muted-foreground max-sm:me-auto'
-          }
-        >
-          {m.library_subject_page_rows({ count: String(count) })}
-        </span>
+    <PageNavigation aria-label={m.rw_discussion_pages_after_list()} className="gap-x-3 border-t py-3">
+      {count > 0 && (
+        <span className="text-sm text-muted-foreground">{m.library_subject_page_rows({ count: String(count) })}</span>
       )}
       <PaginationContent className="flex-wrap justify-center">
         {number !== 1 && !before.includes(null) && link(null, m.library_window_first(), trail.onFirst)}

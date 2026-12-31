@@ -504,6 +504,7 @@ export function CommunityFeed({
                   review ? (
                     <li key={key} data-row-key={key} className="min-w-0">
                       <SubjectReviewRow
+                        menu={menu}
                         followReader={
                           reading.available && !updatingReading && signedIn
                             ? {
@@ -529,7 +530,6 @@ export function CommunityFeed({
                       headingLevel={rowHeadingLevel}
                       title={thread.title || m.threads_untitled({}, options)}
                       href={threadHref}
-                      railPlacement="below"
                       context={(heading) => (
                         <>
                           <FeedCardHeader menu={menu}>

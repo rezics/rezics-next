@@ -476,6 +476,25 @@ export const EditionSelection: Story = {
   },
 };
 
+export const EditionCrossPage: Story = {
+  ...EditionCoverage,
+  name: 'Compare a hardback on page one with a serial on page two',
+  play: async ({ canvasElement, canvas }) => {
+    await atView({ canvasElement }, 'editions');
+    await chooseEdition(canvasElement, bookEditions[2]!.id);
+    const next = await canvas.findByRole('link', { name: m.search_window_next() });
+    await expect(linkHref(next)).not.toContain(bookEditions[2]!.id);
+    await userEvent.click(next);
+    await chooseEdition(canvasElement, atlasEditions[0].id);
+    await expect(canvas.getByRole('link', { name: m.search_window_previous() })).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: m.literary_edition_selection({ count: 2, maximum: 3 }) }),
+    ).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.literary_edition_view_compare() })).toBeEnabled();
+    canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0, behavior: 'instant' });
+  },
+};
+
 export const EditionComparison: Story = {
   ...EditionCoverage,
   name: 'Compare the Web serial and the bunko edition',

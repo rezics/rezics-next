@@ -1,7 +1,8 @@
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
+import { PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, type MouseEvent } from 'react';
 import { useDiscoveryNavigation } from '../../community/realm-community/discovery-navigation';
 import { realmAuthorHref } from '../../search/realm-author';
@@ -204,7 +205,7 @@ function DiscussionList({
               const status = statusFor(row.id);
               const reply = replyFor(row.id);
               return (
-                <ContentItem
+                <FeedCard
                   key={row.id}
                   primaryLinkDataSlot={row.id}
                   headingLevel={3}
@@ -226,8 +227,6 @@ function DiscussionList({
                       )}
                     </>
                   }
-                  railPlacement="beside"
-                  trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
                 />
               );
             })}
@@ -243,47 +242,43 @@ function DiscussionList({
         )}
       </div>
       {paged && (
-        <nav
-          className="flex flex-wrap items-center gap-2 border-t pt-4"
-          aria-label={m.rw_activity_title()}
-          aria-disabled={replacing || undefined}
-        >
-          {paging?.previous && (
-            <a
-              className={outline}
-              href={localizeHref(participationHref(realmId, filters, paging.previous))}
-              data-history-return-key="previous"
-              data-discovery-focus="activity"
-              onClick={(event) => move(event, 'previous')}
-            >
-              <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />
-              {m.rwrealmperiod_previous()}
-            </a>
-          )}
-          {page.next && (
-            <a
-              className={outline + ' ms-auto'}
-              href={localizeHref(participationHref(realmId, filters, page.next))}
-              data-history-return-key="next"
-              data-discovery-focus="activity"
-              onClick={(event) => move(event, 'next')}
-            >
-              {m.threads_next_page()}
-              <ChevronRightIcon aria-hidden className="rtl:rotate-180" />
-            </a>
-          )}
+        <PageNavigation className="border-t" aria-label={m.rw_activity_title()} aria-disabled={replacing || undefined}>
           {cursor && (
-            <a
-              className={back}
+            <PageLink
               href={localizeHref(participationHref(realmId, filters, null))}
               data-history-return-key="first"
               data-discovery-focus="activity"
               onClick={(event) => move(event, 'first')}
             >
               {m.realms_first_page()}
-            </a>
+            </PageLink>
           )}
-        </nav>
+          {paging?.previous && (
+            <PageLink
+              direction="previous"
+              href={localizeHref(participationHref(realmId, filters, paging.previous))}
+              data-history-return-key="previous"
+              data-discovery-focus="activity"
+              onClick={(event) => move(event, 'previous')}
+            >
+              {m.rwrealmperiod_previous()}
+            </PageLink>
+          )}
+          <PagePosition aria-current={cursor ? undefined : 'page'}>
+            {cursor ? m.subject_connections_current_page() : m.library_window_number({ page: 1 })}
+          </PagePosition>
+          {page.next && (
+            <PageLink
+              direction="next"
+              href={localizeHref(participationHref(realmId, filters, page.next))}
+              data-history-return-key="next"
+              data-discovery-focus="activity"
+              onClick={(event) => move(event, 'next')}
+            >
+              {m.threads_next_page()}
+            </PageLink>
+          )}
+        </PageNavigation>
       )}
     </section>
   );
