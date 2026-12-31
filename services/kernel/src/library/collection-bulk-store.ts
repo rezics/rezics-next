@@ -519,7 +519,8 @@ export async function applyCollectionBulkTarget(
     const stop = (
       await tx.query<{ state: 'denied' | 'cancelled'; reason: BulkReason | null }>(
         `SELECT state,reason FROM library.bulk_target WHERE route=$1 AND operation_id=$2
-          AND state IN ('denied','cancelled') ORDER BY ordinal LIMIT 1`,
+          AND state IN ('denied','cancelled')
+          AND reason IN ('authority_lost','cancel_requested','execution_expired') ORDER BY ordinal LIMIT 1`,
         [input.route, input.operationId],
       )
     ).rows[0];

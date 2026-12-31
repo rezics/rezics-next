@@ -212,6 +212,48 @@ test('preview captures only exact curated occurrences and confirmed replay prese
   expect(replayedDeletion.rows[0]?.purgeAfter).toBe(originalDeadline);
 }, 120000);
 
+test('local occurrence refusal at Subject restoration closes pending rows without member deletion', async () => {
+  const collection = await f.make('private', owner);
+  const subjectId = await f.createSubject('game');
+  const memberIds: string[] = [];
+  for (let n = 0; n < 2; n++) {
+    const added = await f.commands.addMember(
+      owner.actor,
+      collection.id,
+      { target: { family: 'subject', id: subjectId }, note: String(n) },
+      entryKey(),
+    );
+    memberIds.push(added.value.id);
+  }
+  const preview = await f.send(owner.bearer, 'POST', '/v1/libraryOperations', {
+    action: 'remove_from_collection',
+    collectionId: collection.id,
+    selection: { kind: 'occurrences', memberIds },
+  });
+  expect(preview.status).toBe(201);
+  const { id: operationId, route } = (await preview.json()).operation;
+  const url = '/v1/libraryOperations/' + operationId;
+  expect((await f.send(owner.bearer, 'POST', url + ':confirm', {})).status).toBe(200);
+  let checks = 0;
+  const runtime = dependencies();
+  await runCollectionBulkPage(
+    { ...runtime, readConsent: async () => (++checks === 1 ? runtime.readConsent() : null) },
+    { route, operationId },
+  );
+  expect(checks).toBe(2);
+  const rows = await withConnection(f.pool, (tx) =>
+    pageCollectionBulkManifest(tx, { route, operationId, accountId: owner.actor.accountId }),
+  );
+  expect(rows.map((row) => [row.state, row.reason, row.evidence])).toEqual([
+    ['denied', 'authority_lost', null],
+    ['denied', 'authority_lost', null],
+  ]);
+  expect(await runCollectionBulkPage(runtime, { route, operationId })).toBe(false);
+  const page = await f.send(owner.bearer, 'GET', '/v1/collections/' + collection.id + '/members');
+  expect(page.status).toBe(200);
+  expect((await page.json()).members.map((row: { id: string }) => row.id)).toEqual(memberIds);
+}, 120000);
+
 for (const remote of [false, true]) {
   test(
     (remote ? 'remote' : 'same-home') + ' bulk effects retain the reviewed audience across confirmation and replay',
