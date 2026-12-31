@@ -167,21 +167,24 @@ of present target readership.
 [`report-locator-installation.ts`](report-locator-installation.ts) supplies `installReportLocatorPage(pool, partition)` and
 `createReportLocatorInstallationEffect(pool)`. Installation locks native command positions before report
 insertion, seals per-source epoch/position/count cuts and a finite identity-only journal, and seeds the
-corresponding zero-source certificates from those counted cuts. On a new installation the supervisor checks
-at most 128 homes per durable step. A home needs no installation page only when its active epoch covers the
+corresponding zero-source certificates from those counted cuts. On startup the native service checks
+at most 128 homes per turn. A home needs no installation page only when its active epoch covers the
 notified zero cut, the exact control receipt agrees, and its journal is empty. Missing, stale, positive and
-unavailable sources still enter the ordinary per-home path. Recovery of an older workflow preserves its
-recorded page sequence. The worker delivers at most 100 current sources before acknowledging deletions
-and their applied count atomically in the source partition.
-No reporter identity is copied into the journal. Crash replay repeats idempotent delivery; live creation
+unavailable sources still enter the ordinary per-home path. Each delivery turn handles one home and at most
+100 sources before acknowledging deletions and their applied count atomically in the source partition.
+Failed and unfinished homes wait for the next pass so other partitions can progress. A restart repeats
+the bounded window checks and resumes from the sealed journals. Once all homes finish, polling performs no
+further database reads.
+
+No reporter identity is copied into the journal. Crash replay repeats idempotent delivery. Live creation
 after the cut uses its committed original event. Concurrent resolution changes no submitted identity or
 time. Erasure is rechecked at the source and through the existing recipient-home fence/late-item protocol.
 Only an applied count equal to the sealed expected count can certify a cut, never an empty runtime page.
-The receiving effect verifies that committed cut, releases its source checkout and acknowledges it once in
-control partition zero. A single keyed control record supplies request readiness. The default Content
-supervisor registers and starts the durable finite installation workflow; history reads do no installation
-work and do not scan old reports. `preparing` describes incomplete baseline coverage, while ordinary live
-locator delivery remains asynchronous.
+The receiving effect uses the original event coordinates to verify that committed cut, releases its source
+checkout and acknowledges it once in control partition zero. A single keyed control record supplies request
+readiness. The default Content supervisor [starts the finite installation](report-locator-work.ts).
+History reads do no installation work and do not scan old reports. `preparing` describes incomplete baseline
+coverage, while ordinary live locator delivery remains asynchronous.
 
 ## Example responses
 

@@ -10,6 +10,7 @@ import {
   REVIEW_DISCOVERY_OPENED,
   REVIEW_DISCOVERY_PROGRESS,
   type ReviewDiscoveryOrigin,
+  type ReviewDiscoveryProgress,
   type ReviewDiscoveryWork,
 } from './review-discovery-events.ts';
 
@@ -436,7 +437,11 @@ export async function processReviewDiscoveryPage(
   pool: Pool,
   ref: ReviewDiscoveryWork,
 ): Promise<ReviewDiscoveryPageResult> {
-  const row = await readWork(pool, ref);
+  return advanceReviewDiscoveryPage(pool, await readWork(pool, ref));
+}
+
+async function advanceReviewDiscoveryPage(pool: Pool, row: WorkRow): Promise<ReviewDiscoveryPageResult> {
+  const ref = { route: row.route, id: row.id };
   if (row.complete) return { complete: true, version: row.version, examined: 0, delivered: 0 };
   const scope = row.scopes[row.scope_no];
   if (!scope) throw new Error('Review discovery scope unavailable');
@@ -501,24 +506,27 @@ export async function processReviewDiscoveryPage(
   return { complete, version: outcome.value, examined: selected.length, delivered };
 }
 
-/** Original native task event is the only default enqueue seam. A replay returns the
- * same workflow ID, including after a lost enqueue acknowledgement. */
-export function createReviewDiscoveryDispatchEffect(
-  pool: Pool,
-  enqueue: (ref: ReviewDiscoveryWork) => Promise<void>,
-): Effect {
+/** A page and the original for its successor commit together. Replay the same
+ * cursor after a partial delivery, never a later cursor after a lost acknowledgement. */
+export function createReviewDiscoveryDispatchEffect(pool: Pool): Effect {
   return {
     name: 'content_review_discovery_dispatch',
-    types: [REVIEW_DISCOVERY_OPENED],
+    types: [REVIEW_DISCOVERY_OPENED, REVIEW_DISCOVERY_PROGRESS],
     async run(event) {
-      if (event.type !== REVIEW_DISCOVERY_OPENED) throw new TypeError('Invalid review discovery work event');
+      if (event.type !== REVIEW_DISCOVERY_OPENED && event.type !== REVIEW_DISCOVERY_PROGRESS)
+        throw new TypeError('Invalid review discovery work event');
       const origin = await original(pool, event);
       const ref = event.data as ReviewDiscoveryWork;
       assertReviewDiscoveryWork(ref);
       if (origin.partition !== partitionOf(ref.route) || event.subject !== ref.id)
         throw new TypeError('Invalid review discovery work event source');
-      await readWork(pool, ref);
-      await enqueue(ref);
+      const progress = event.type === REVIEW_DISCOVERY_PROGRESS ? (event.data as ReviewDiscoveryProgress) : undefined;
+      const expected = progress?.version ?? '1';
+      const row = await readWork(pool, ref);
+      if (BigInt(row.version) > BigInt(expected)) return;
+      if (row.version !== expected || row.complete !== (progress?.complete ?? false))
+        throw new Error('Review discovery cursor does not match the original');
+      if (!row.complete) await advanceReviewDiscoveryPage(pool, row);
     },
   };
 }

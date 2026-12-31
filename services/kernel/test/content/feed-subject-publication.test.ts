@@ -58,7 +58,7 @@ test('Following delivers first-published discussions through current Subject and
       expect((await bootstrapFollowCountOwner(counts, account_id)).complete).toBe(true);
     for (const id of [character.id, concept]) await follow('subject', id);
 
-    // Prepare the fresh fixture with the production coverage/health operations before any fanout is enqueued.
+    // Prepare the fresh fixture with the production coverage and health operations before fanout starts.
     const homes = await pool.query<{ partition_no: number }>(
       'SELECT partition_no FROM library.follow_count_partition ORDER BY partition_no',
     );
@@ -104,7 +104,14 @@ test('Following delivers first-published discussions through current Subject and
       const { thread } = await world.command<{ thread: { id: string; firstPost: { id: string; revisionId: string } } }>(
         'POST',
         '/v1/threads',
-        { title, visibility, subjectIds, placeId: world.mainTarget.realmId, licence: 'MIT', body: fromPlainText(title) },
+        {
+          title,
+          visibility,
+          subjectIds,
+          placeId: world.mainTarget.realmId,
+          licence: 'MIT',
+          body: fromPlainText(title),
+        },
       );
       return thread;
     };

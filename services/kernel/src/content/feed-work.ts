@@ -1,30 +1,36 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { lookupEventType } from '../events/catalogue.ts';
 import type { CloudEvent } from '../events/log.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
+import { WORK_QUEUES } from '../work/queues.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
+import { partitionOf } from '../route/route.ts';
 import { createFollowActivitySource } from '../library/follow-activity.ts';
 import { librarySemanticObservations } from '../library/semantic-observation.ts';
+import { coordinateContentEffect } from './effect-source.ts';
 import { feedEventSource, FOLLOW_ACTIVITY_PAGE_RETRIES } from './feed-delivery.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
 import {
   createFeedActivityStore,
   FEED_RETENTION_MS,
+  validateActivity,
   type ActivityRef,
   type FeedActivityObject,
 } from './feed-activity.ts';
 import { feedRoute, type FeedActivityTarget } from './feed-activity-target.ts';
 import readThread from './read-thread.sql';
+import dueFanout from './feed-fanout-due.sql';
+import claimFanout from './feed-fanout-claim.sql';
+import settleFanout from './feed-fanout-settle.sql';
 import nextFeedRetentionHome from './feed-retention-due.sql';
 import { readRealmCategoryCandidates } from './realm-category-match.ts';
+import { registerContentPage } from './scheduled-page.ts';
 
-export const FEED_FANOUT_WORKFLOW = 'content.feedFanout';
-const cleanupWorkflow = 'content.feedRetention';
 const threadCreated = 'com.rezics.content.thread.created.v1';
 const postPublished = 'com.rezics.content.post.published.v1';
 const activityTypes = [
@@ -152,6 +158,120 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
   }));
 }
 
+const leaseSeconds = 90;
+type FanoutJob = {
+  route: number;
+  target_type: string;
+  target_id: string;
+  activity_id: string;
+  ticket: string;
+  cursor: string | null;
+  resumeAt: number;
+};
+
+/** A continuation's sealed recipient cursor contains an account locator. Keep it only
+ * in this worker. After a crash the next owner replays the unfinished activity from
+ * the first page, using the existing idempotent viewer-home commands. */
+export function createFeedFanoutPage(
+  pool: Pool,
+  deliver: (activity: ActivityRef, cursor: string | null) => Promise<string | null>,
+) {
+  const start = { after_due: '-infinity', after_ticket: '00000000-0000-0000-0000-000000000000' };
+  let scan = start;
+  let active: FanoutJob[] = [];
+
+  async function advance(job: FanoutJob): Promise<FanoutJob | null> {
+    const { route, target_type, target_id, activity_id } = job;
+    const key = { route, target_type, target_id, activity_id, lease: Bun.randomUUIDv7() };
+    const home = { maintenance: true, partition: partitionOf(route) } as const;
+    const claim = (
+      await runCommand(pool, { ...home, deadline: deadlineFor(10_000) }, async (tx) =>
+        noEffect(
+          await claimFanout.run(tx, {
+            ...key,
+            ticket: job.ticket,
+            resume: job.cursor !== null,
+            lease_seconds: leaseSeconds,
+          }),
+        ),
+      )
+    ).value;
+    if (!claim) return null;
+
+    let state: 'pending' | 'done' | 'failed';
+    let cursor = job.cursor;
+    let attempts = 0;
+    let delay = 0;
+    try {
+      const activity = claim.activity as ActivityRef;
+      validateActivity(activity);
+      if (activity.id !== activity_id || activity.target.type !== target_type || activity.target.id !== target_id)
+        throw new TypeError('Invalid feed delivery source');
+      cursor = await deliver(activity, cursor);
+      if (cursor !== null && (!cursor || cursor === job.cursor)) throw new Error('Feed delivery did not advance');
+      state = cursor === null ? 'done' : 'pending';
+    } catch (error) {
+      const retry = FOLLOW_ACTIVITY_PAGE_RETRIES;
+      attempts = claim.fanout_attempts + 1;
+      if (attempts < retry.maxAttempts && retry.shouldRetry(error)) {
+        state = 'pending';
+        delay = retry.intervalSeconds * retry.backoffRate ** (attempts - 1);
+      } else {
+        state = 'failed';
+        cursor = null;
+      }
+    }
+    // On an uncertain commit the database still owns the next due ticket. Neither
+    // a late worker nor an effect replay can rewind a successor or recreate expired work.
+    const ticket = Bun.randomUUIDv7();
+    const settled = (
+      await runCommand(pool, { ...home, deadline: deadlineFor(10_000) }, async (tx) =>
+        noEffect(
+          await settleFanout.run(tx, {
+            ...key,
+            state,
+            attempts,
+            next_ticket: ticket,
+            delay_seconds: delay + (cursor === null ? 0 : leaseSeconds),
+          }),
+        ),
+      )
+    ).value;
+    if (!settled) return null;
+    if (state === 'failed') throw new Error('Feed delivery failed');
+    return cursor === null ? null : { ...job, ticket, cursor, resumeAt: performance.now() + delay * 1000 };
+  }
+
+  return async (): Promise<boolean> => {
+    // One page per ready activity per turn. Fill free slots from the oldest due
+    // inventory without scanning through every unavailable home in one query.
+    const capacity = WORK_QUEUES.workflows.workerConcurrency;
+    if (active.length < capacity) {
+      const due = await withBoundedReadConnection(pool, deadlineFor(5000), (client) => dueFanout.run(client, scan));
+      scan = start;
+      for (const row of due) {
+        const { route, target_type, target_id, activity_id, fanout_ticket: ticket } = row;
+        if (!ticket || !row.due_at) throw new Error('Missing feed delivery ticket');
+        if (active.some((job) => job.ticket === ticket)) continue;
+        if (row.writable) {
+          active.push({ route, target_type, target_id, activity_id, ticket, cursor: null, resumeAt: 0 });
+          if (active.length === capacity) break;
+        } else {
+          scan = { after_due: row.due_at, after_ticket: ticket };
+        }
+      }
+    }
+    const now = performance.now();
+    const ready = active.filter((job) => job.resumeAt <= now);
+    active = active.filter((job) => job.resumeAt > now);
+    const outcomes = await Promise.allSettled(ready.map(advance));
+    for (const outcome of outcomes) if (outcome.status === 'fulfilled' && outcome.value) active.push(outcome.value);
+    const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failure) throw failure.reason;
+    return ready.length > 0 || scan !== start;
+  };
+}
+
 type FeedRetentionPosition = { after: number; current?: number };
 
 /** Retained continuations finish their original home. New sweeps elect the oldest due row across both owners. */
@@ -202,94 +322,55 @@ export async function registerFeedWork(context: WorkContext): Promise<void> {
     workClient: context.client,
     semanticObservations: librarySemanticObservations(),
   });
-  const enqueue = async (activity: ActivityRef, cursor?: string) => {
-    const suffix = cursor ? createHash('sha256').update(cursor).digest('hex') : 'start';
-    await context.client.enqueue(
-      {
-        workflowName: FEED_FANOUT_WORKFLOW,
-        workflowID: `feed:${activity.id}:${suffix}`,
-        workflowIDReusePolicy: 'return-existing',
-        queueName: 'workflows',
-      },
-      activity,
-      cursor,
+  const deliver = async (activity: ActivityRef, cursor: string | null) => {
+    const deadline = deadlineFor(60_000);
+    const recipients = await followSource.pageRecipients(
+      activity.target,
+      { limit: 128, ...(cursor ? { cursor } : {}) },
+      deadline,
     );
+    // All foreign source reads have returned before the first viewer-home delivery transaction.
+    for (const { accountId } of recipients.recipients)
+      await activityStore.applyFollowingActivity({ accountId, reasonTarget: activity.target, activity }, deadline);
+    return recipients.next;
   };
-  const page = DBOS.registerStep(
-    async (activity: ActivityRef, cursor?: string) => {
-      const deadline = deadlineFor(60_000);
-      const recipients = await followSource.pageRecipients(
-        activity.target,
-        { limit: 128, ...(cursor ? { cursor } : {}) },
-        deadline,
-      );
-      // All foreign source reads have returned before the first viewer-home delivery transaction.
-      for (const { accountId } of recipients.recipients)
-        await activityStore.applyFollowingActivity({ accountId, reasonTarget: activity.target, activity }, deadline);
-      return recipients.next;
-    },
-    { name: 'content.feedFanoutPage', ...FOLLOW_ACTIVITY_PAGE_RETRIES },
-  );
-  const continueFanout = DBOS.registerStep(enqueue, { name: 'content.feedFanoutContinue', ...COMMAND_STEP_RETRIES });
-  DBOS.registerWorkflow(
-    async (activity: ActivityRef, cursor?: string) => {
-      const next = await page(activity, cursor);
-      if (next) await continueFanout(activity, next);
-    },
-    { name: FEED_FANOUT_WORKFLOW },
+  context.addService(() =>
+    startPageService(
+      context.pool,
+      { consumer: 'content_feed_fanout', activeMs: 0, idleMs: 500, retryMs: 1000 },
+      createFeedFanoutPage(context.pool, deliver),
+    ),
   );
   context.addEffects([
-    {
+    coordinateContentEffect(context.pool, {
       name: 'content_feed_activity',
       types: activityTypes,
       async run(event) {
-        for (const activity of await eventActivities(context, event)) {
+        for (const activity of await eventActivities(context, event))
           await activityStore.recordTargetActivity(activity, deadlineFor(30_000));
-          // Effect completion promises both inventory and durable recipient continuation.
-          await enqueue(activity);
-        }
       },
-    },
+    }),
   ]);
 
-  const clean = DBOS.registerStep((after: number, current?: number) => expireFeedPage(context.pool, after, current), {
-    name: 'content.feedRetentionPage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const nextCleanup = DBOS.registerStep(
-    async (position: { after: number; current?: number }, root: string, segment: number) => {
-      await context.client.enqueue(
-        {
-          workflowName: cleanupWorkflow,
-          workflowID: `${root}:${segment}`,
-          workflowIDReusePolicy: 'return-existing',
-          queueName: 'workflows',
-        },
-        position,
-        root,
-        segment,
-      );
-    },
-    { name: 'content.feedRetentionContinue', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(
-    async (
-      position: { after: number; current?: number } = { after: -1 },
-      root: string = DBOS.workflowID!,
-      segment: number = 0,
-    ) => {
-      const next = await clean(position.after, position.current);
-      if (next) await nextCleanup(next, root, segment + 1);
-    },
-    { name: cleanupWorkflow },
-  );
-  // The existing client schedule provisioner owns execution and restart recovery.
-  DBOS.registerWorkflow(
+  const clean = registerContentPage(
     async () => {
-      await nextCleanup({ after: -1 }, DBOS.workflowID!, 0);
+      for (let page = 0; page < 16; page++) {
+        if (!(await expireFeedPage(context.pool, -1))) return false;
+      }
+      return true;
+    },
+    { name: 'content.feedRetentionPage', ...COMMAND_STEP_RETRIES },
+  );
+  // Every committed page removes its own due keys. A recovered step elects again.
+  DBOS.registerWorkflow(
+    async (_scheduledAt: Date) => {
+      while (await clean()) {
+        // The next page can belong to another partition.
+      }
     },
     { name: 'content.feedRetentionSweep' },
   );
+
   await context.client.applySchedules([
     {
       scheduleName: 'content.feedRetention',

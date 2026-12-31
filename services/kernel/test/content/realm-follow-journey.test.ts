@@ -11,7 +11,7 @@ import { startOutcomeWorkerProcess } from '../search/support/outcome-rpc.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 
-/** Read only this fixture's event, candidate, inverse and workflow metadata; no extra work on the passing path. */
+/** Read only this fixture's events, candidate, inverse and delivery state on failure. */
 async function readDeliveryDiagnostic(pool: Pool, viewerId: string, realmId: string, threadId: string) {
   const result = await withFeedReadConnection(pool, deadlineFor(5_000), (client) =>
     client.query(
@@ -21,12 +21,14 @@ async function readDeliveryDiagnostic(pool: Pool, viewerId: string, realmId: str
          WHERE type='com.rezics.content.thread.created.v1' AND data->>'threadId'=$1
          ORDER BY partition_no, epoch, position, event_seq LIMIT 1
        ), follow_event AS (
-         SELECT concat_ws('.', partition_no, epoch, position, event_seq) AS event_key
+         SELECT partition_no, position, event_seq, concat_ws('.', partition_no, epoch, position, event_seq) AS event_key
          FROM core.outbox
          WHERE type='com.rezics.library.follow.updated.v1' AND subject=$2::text AND data->>'targetId'=$3::text
          ORDER BY partition_no, epoch, position, event_seq LIMIT 1
        ), roots AS (
          SELECT t.event_key AS thread_event, f.event_key AS follow_event,
+           (SELECT state FROM core.history_event_consumer c WHERE c.partition_no=f.partition_no
+             AND c.position=f.position AND c.event_seq=f.event_seq AND c.consumer='library_follow_activity') AS backfill,
            t.event_key || ':realm:' || $3::text AS activity_id
          FROM (SELECT 1) anchor LEFT JOIN thread_event t ON true LEFT JOIN follow_event f ON true
        )
@@ -35,9 +37,9 @@ async function readDeliveryDiagnostic(pool: Pool, viewerId: string, realmId: str
            WHERE route=$4 AND target_type='realm' AND target_id=$3::text::uuid AND activity_id=r.activity_id) AS inventory,
          (SELECT eligible FROM library.follow_count_pair WHERE route=$4 AND target_type='realm'
            AND target_id=$3::text::uuid AND original_id=$3::text::uuid AND account_id=$2::text::uuid) AS inverse_eligible,
-         (SELECT status FROM dbos.workflow_status WHERE workflow_uuid='feed:' || r.activity_id || ':start') AS fanout,
-         (SELECT status FROM dbos.workflow_status WHERE workflow_uuid='follow-feed:' || r.follow_event || ':start')
-           AS backfill,
+         (SELECT fanout_state FROM content.feed_activity
+           WHERE route=$4 AND target_type='realm' AND target_id=$3::text::uuid AND activity_id=r.activity_id) AS fanout,
+         r.backfill,
          (SELECT true FROM content.feed_inbox WHERE route=$5 AND account_id=$2::text::uuid
            AND activity_id=r.activity_id) AS inbox,
          (SELECT ready FROM library.follow_count_health WHERE node=0) AS count_root_ready
@@ -179,20 +181,37 @@ test('native Realm follow delivers a later Realm thread through the default work
         deadlineFor(5_000),
         async (client) =>
           (
-            await client.query<{ status: string }>('SELECT status FROM dbos.workflow_status WHERE workflow_uuid=$1', [
-              `feed:${activityId}:start`,
-            ])
+            await client.query<{ status: string }>(
+              `SELECT fanout_state AS status FROM content.feed_activity
+               WHERE route=$1 AND target_type='realm' AND target_id=$2 AND activity_id=$3`,
+              [routeOf(realmId), realmId, activityId],
+            )
           ).rows[0]?.status,
       );
     let status = await readFanout();
     let wait = 100;
-    while (status !== 'SUCCESS' && status !== 'ERROR' && performance.now() - fanoutStart < 150_000) {
+    while (status !== 'done' && status !== 'failed' && performance.now() - fanoutStart < 150_000) {
       await Bun.sleep(wait);
       wait = Math.min(wait * 2, 2000);
       status = await readFanout();
     }
-    expect(status, worker.recentOutput.slice(-1600)).toBe('SUCCESS');
+    expect(status, worker.recentOutput.slice(-1600)).toBe('done');
     expect((await readDelivery(deadlineFor(5_000))).rows).toEqual(delivery);
+    // The activity and its recipients belong to their native stores. Neither
+    // technical notification needs a locator in the immutable event subject.
+    const markers = await pool.query(
+      `(SELECT type, subject FROM core.outbox
+         WHERE partition_no=$1 AND type='com.rezics.content.feed.indexed.v1' ORDER BY position DESC LIMIT 1)
+       UNION ALL
+       (SELECT type, subject FROM core.outbox
+         WHERE partition_no=$2 AND type='com.rezics.content.feed.delivered.v1' ORDER BY position DESC LIMIT 1)
+       ORDER BY type`,
+      [partitionOf(routeOf(realmId)!), partitionOf(routeOf(viewer.accountId)!)],
+    );
+    expect(markers.rows).toEqual([
+      { type: 'com.rezics.content.feed.delivered.v1', subject: null },
+      { type: 'com.rezics.content.feed.indexed.v1', subject: null },
+    ]);
     console.info('following-fanout', JSON.stringify({ afterInboxMs: performance.now() - fanoutStart, status }));
     const delivered = await page();
     expect(delivered.sources.following).toBe('ready');
