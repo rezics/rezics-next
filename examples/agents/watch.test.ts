@@ -356,6 +356,40 @@ test('a completion review keeps its exact range across new arrivals, partial dec
     expect(reads.at(-1)).toBe('seen');
   }));
 
+test('a reissued completion replay keeps partial decisions until the owner restarts from the completed position', () =>
+  review(async (f) => {
+    const completions = ['1', '2'].map((position) => ({
+      kind: 'entry',
+      subjectId: uuid(),
+      subjectType: 'schema:Book',
+      position,
+    }));
+    const reads: (string | null)[] = [];
+    let rotated = false;
+    const connection = {
+      ...options,
+      fetch: (async (input, init) => {
+        const from = new URL(new Request(input, init).url).searchParams.get('checkpoint');
+        reads.push(from);
+        const base = { unavailable: 0, end: true };
+        if (!from) return Response.json({ ...base, completions: [], checkpoint: 'head', replay: 'initial' });
+        const tokens = rotated ? { checkpoint: 'newSeen', replay: 'newPair' } : { checkpoint: 'seen', replay: 'pair' };
+        return Response.json({ ...base, completions, ...tokens });
+      }) as typeof fetch,
+    };
+    const host = () => f.host(connection, 'finished');
+    await f.add(connection, 'finished', { scope: { kind: 'completions' } });
+    const { view } = await host().openPage('finished');
+    const partial = await host().acknowledge('finished', view.receipt, [1]);
+    rotated = true;
+    f.reopen();
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    expect(inspectWatch(f.file('finished'))).toEqual(partial);
+    host().restart('finished', partial);
+    expect(firstPage(await host().digest()).items.map((item) => item.evidence)).toEqual(completions);
+    expect(reads.slice(-2)).toEqual(['pair', 'head']);
+  }));
+
 test('withheld completions need a gap decision and lost progress preserves the completed boundary', () =>
   review(async (f) => {
     const source = { scope: { kind: 'completions' } } as const;

@@ -46,8 +46,7 @@ async function arrival(context: AgentContext, position?: QueuePosition) {
   const { completions, replay, ...page } = observed;
   const row = completions[0] ?? null;
   const source = await fingerprint({ replay, row, ...page });
-  if (position && 'replay' in position && (position.replay !== replay || position.source !== source))
-    lostCompletionVisit();
+  if (position && 'replay' in position && position.source !== source) lostCompletionVisit();
   return { ...page, row, replay, source, state: arrivalState(position, observed) };
 }
 
