@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CommandTransaction } from '../command/command.ts';
 import type { DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import type { CollectionVisibility } from './collection-model.ts';
 import type { EntryState } from './entry-model.ts';
 import type {
   BulkAdmission,
@@ -32,7 +33,11 @@ type StoredSelection =
   | (Extract<BulkAdmission['selection'], { kind: 'query' }> & { capture: BulkSelectionSource });
 export type CollectionBulkIntent = (
   | { action: 'set_status'; state: EntryState }
-  | { action: 'add_to_collection' | 'remove_from_collection'; collectionId: string }
+  | {
+      action: 'add_to_collection' | 'remove_from_collection';
+      collectionId: string;
+      destinationVisibility: CollectionVisibility;
+    }
   | { action: 'remove_from_library' }
 ) & { selection: StoredSelection };
 export type CollectionBulkKey = { route: number; accountId: string; operationId: string };
@@ -63,6 +68,16 @@ export class CollectionBulkSelectionTooLarge extends Error {
   constructor() {
     super('Select at most 1,000 targets. Narrow the selection and preview again.');
   }
+}
+
+export function isBulkVisibility(value: unknown): value is CollectionVisibility {
+  return value === 'private' || value === 'unlisted' || value === 'public';
+}
+
+// The parent revision advances with each sibling effect. Only its locked audience must match the preview.
+export function destinationConflict(expected: unknown, actual: unknown): 'evidence_missing' | 'revision_mismatch' | null {
+  if (!isBulkVisibility(expected) || !isBulkVisibility(actual)) return 'evidence_missing';
+  return expected === actual ? null : 'revision_mismatch';
 }
 
 function key(input: CollectionBulkKey): void {
@@ -171,6 +186,11 @@ export async function previewCollectionBulk(
 ): Promise<CollectionBulkOperation> {
   key(input);
   if (input.targets.length > COLLECTION_BULK_TARGET_LIMIT) throw new CollectionBulkSelectionTooLarge();
+  if (
+    (input.request.action === 'add_to_collection' || input.request.action === 'remove_from_collection') &&
+    !isBulkVisibility(input.request.destinationVisibility)
+  )
+    throw new TypeError('Bulk Collection changes require the observed destination visibility');
   if (input.request.action === 'add_to_collection') {
     const collectionId = input.request.collectionId;
     if (

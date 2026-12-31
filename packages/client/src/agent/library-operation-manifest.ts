@@ -55,6 +55,7 @@ export const outcomeSelection = t.Object(
 );
 const exclusions = t.Array(id, { minItems: 1, maxItems: maxTargets, uniqueItems: true });
 export const revise = t.Union([
+  t.Object({ keepTargets: t.Literal(true) }, closed),
   t.Object({ excludeMemberIds: exclusions }, closed),
   t.Object({ excludeSubjectIds: exclusions }, closed),
   t.Object(
@@ -64,7 +65,7 @@ export const revise = t.Union([
 ]);
 
 // Native identity fixes the manifest, including exact IDs when the selection has no source digest.
-// A Collection audience and revision are separate current observations, not fields of the operation.
+// The destination audience is sealed by the operation. The observed parent revision is review context.
 export const review = t.Object(
   {
     operationId: id,
@@ -97,7 +98,12 @@ export function validOperation(op: Operation, operationId: string): boolean {
     return false;
   if (op.action === 'set_status' ? !Value.Check(stateId, op.state) : op.state !== null) return false;
   const collection = op.action === 'add_to_collection' || op.action === 'remove_from_collection';
-  if (collection ? !Value.Check(id, op.collectionId) : op.collectionId !== null) return false;
+  if (
+    collection
+      ? !Value.Check(id, op.collectionId) || !Value.Check(visibility, op.destinationVisibility)
+      : op.collectionId !== null || op.destinationVisibility !== undefined
+  )
+    return false;
   if (op.action === 'remove_from_collection' && op.counts.capturedOccurrences !== op.counts.targets) return false;
   if (op.selectionKind === 'query') {
     const source = op.selectionSource;
@@ -126,7 +132,8 @@ export function validOperation(op: Operation, operationId: string): boolean {
 export async function getOperation(context: AgentContext, operationId: string) {
   requireOperation(context, 'library_operation.get');
   const { operation } = result(await context.kernel().libraryOperations({ operationId }).get());
-  if (!validOperation(operation, operationId)) reviewAgain('Invalid operation identity, counts or selection.');
+  if (!validOperation(operation, operationId))
+    reviewAgain('Invalid operation identity, destination visibility, counts or selection.');
   return operation;
 }
 
@@ -137,7 +144,33 @@ export async function destinationOf(context: AgentContext, collectionId: string)
   return { collectionId, revision: list.revision, visibility: list.visibility };
 }
 
-export function reviewOf(op: Operation, destination: Static<typeof review>['destination']) {
+type Destination = Static<typeof review>['destination'];
+
+export function sameDestination(operation: Operation, destination: Destination) {
+  return (
+    operation.collectionId === (destination?.collectionId ?? null) &&
+    operation.destinationVisibility === destination?.visibility
+  );
+}
+
+export function reviewResult(operation: Operation, destination: Destination) {
+  if (!sameDestination(operation, destination))
+    return {
+      operation,
+      review: null,
+      destinationChanged: true,
+      observedDestination: destination,
+      recovery: {
+        code: 'destination_changed',
+        next: 'review_state',
+        message:
+          'Review the destination again. Use library_operation_repreview with keepTargets:true to keep the exact selection.',
+      },
+    };
+  return { operation, review: reviewOf(operation, destination) };
+}
+
+export function reviewOf(op: Operation, destination: Destination) {
   return {
     operationId: op.id,
     action: op.action,
@@ -222,12 +255,18 @@ export async function replacement(
       reviewAgain('Wait for terminal outcomes before requesting a retry preview.');
   } else {
     if (operation.phase !== 'preview' || operation.cancelRequested)
-      reviewAgain('Exclusions require an unconfirmed preview.');
-    if (member !== 'excludeMemberIds' in selection)
+      reviewAgain('Replacing a selection requires an unconfirmed preview.');
+    if ('keepTargets' in selection) {
+      if (!operation.collectionId) invalid('Only a Collection preview has a destination audience.');
+    } else if (member !== 'excludeMemberIds' in selection)
       invalid('Exclude member IDs for occurrence removals and exact Subject IDs for the other actions.');
   }
   const exclude = new Set(
-    retry ? [] : 'excludeMemberIds' in selection ? selection.excludeMemberIds : selection.excludeSubjectIds,
+    retry || 'keepTargets' in selection
+      ? []
+      : 'excludeMemberIds' in selection
+        ? selection.excludeMemberIds
+        : selection.excludeSubjectIds,
   );
   const seen = new Set<string>();
   const keep: string[] = [];
@@ -265,6 +304,7 @@ export async function replacement(
     current.cancelRequested !== operation.cancelRequested ||
     !Value.Equal(reviewOf(current, null), reviewOf(operation, null)) ||
     current.collectionId !== operation.collectionId ||
+    current.destinationVisibility !== operation.destinationVisibility ||
     !Value.Equal(current.counts, operation.counts)
   )
     reviewAgain('The original operation changed during review.');

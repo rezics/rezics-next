@@ -37,7 +37,12 @@ test('a moved remote window and a fenced preview let local cleanup advance witho
         ...input,
         transactionId,
         request: collectionId
-          ? { action: 'add_to_collection', collectionId, selection: { kind: 'explicit' } }
+          ? {
+              action: 'add_to_collection',
+              collectionId,
+              destinationVisibility: 'private',
+              selection: { kind: 'explicit' },
+            }
           : { action: 'set_status', state: 'completed', selection: { kind: 'explicit' } },
         targets: Array.from({ length: count }, () => ({
           kind: 'subject' as const,

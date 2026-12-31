@@ -63,6 +63,7 @@ import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, requireRoute } from './collection-command-work.ts';
 import {
   confirmCollectionBulk,
+  isBulkVisibility,
   previewCollectionBulk,
   readCollectionBulk,
   type CollectionBulkKey,
@@ -267,6 +268,7 @@ export async function collectionBulkView(tx: CommandTransaction, key: Collection
       selectionKind: operation.request.selection.kind,
       state: operation.request.action === 'set_status' ? operation.request.state : null,
       collectionId: 'collectionId' in operation.request ? operation.request.collectionId : null,
+      ...('collectionId' in operation.request && { destinationVisibility: operation.request.destinationVisibility }),
       selectionSource: source,
       phase:
         counts.reconciling > 0
@@ -428,7 +430,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
             if (executable.action === 'remove_from_collection') {
               const input = executable;
               try {
-                const targets = captured
+                const destination = captured
                   ? await captureCollectionBulkOccurrencesForSubjects(
                       deps,
                       owner,
@@ -445,7 +447,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
                       attempt,
                       context.deadline,
                     );
-                return { ...base, kind: 'remove_from_collection' as const, input, targets };
+                return { ...base, kind: 'remove_from_collection' as const, input, ...destination };
               } catch (error) {
                 return {
                   ...base,
@@ -476,8 +478,8 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
               if (executable.selection.kind !== 'explicit') throw new ProblemError('dependency_unavailable');
               const input = explicitCollectionBulkAdd(executable);
               try {
-                const resolved = await prepareCollectionBulkAddAdmission(deps, owner, input, attempt.time, context);
-                return { ...base, kind: 'add_to_collection' as const, input, resolved };
+                const destination = await prepareCollectionBulkAddAdmission(deps, owner, input, attempt.time, context);
+                return { ...base, kind: 'add_to_collection' as const, input, ...destination };
               } catch (error) {
                 return {
                   ...base,
@@ -569,11 +571,16 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
                     : 'explicit',
               };
           const request: CollectionBulkIntent =
-            prepared.input.action === 'set_status'
-              ? { action: prepared.input.action, state: prepared.input.state, selection }
-              : prepared.input.action === 'add_to_collection' || prepared.input.action === 'remove_from_collection'
-                ? { action: prepared.input.action, collectionId: prepared.input.collectionId, selection }
-                : { action: prepared.input.action, selection };
+            prepared.kind === 'set_status'
+              ? { action: prepared.kind, state: prepared.input.state, selection }
+              : prepared.kind === 'add_to_collection' || prepared.kind === 'remove_from_collection'
+                ? {
+                    action: prepared.kind,
+                    collectionId: prepared.input.collectionId,
+                    destinationVisibility: prepared.destinationVisibility,
+                    selection,
+                  }
+                : { action: prepared.kind, selection };
           const operation = { route, id: operationId, kind: BULK_PREVIEW_COMMAND, sourceId: operationId };
           const record: DurableInitiatorRecord = {
             operation,
@@ -694,6 +701,14 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
             Date.parse(operation.expiresAt) <= Date.parse(authoritativeTimeValue(command.time))
           )
             throw new TypeError('Bulk preview expired; preview again');
+          // Confirm only the captured audience. No command or retry may rebind an operation to a new one.
+          const request = operation.request;
+          if (
+            operation.phase === 'preview' &&
+            (request.action === 'add_to_collection' || request.action === 'remove_from_collection') &&
+            !isBulkVisibility(request.destinationVisibility)
+          )
+            throw new ProblemError('conflict');
           const changed = await confirmCollectionBulk(tx, { ...key, now: authoritativeTimeValue(command.time) });
           const value = await collectionBulkView(tx, key);
           return changed

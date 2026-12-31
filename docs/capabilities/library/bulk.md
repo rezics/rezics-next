@@ -14,13 +14,25 @@ those identities. They never rerun the filter.
 | Action | What the review binds |
 | --- | --- |
 | Change status | Existing personal entries only. Offer the current release’s Type-specific roles across all pages. Disambiguate similar labels and retain the exact state ID. |
-| Add missing Subjects | Freeze the canonical Subjects in first-selection order before choosing a writable curated destination. Keep the chosen destination ID and revision across later refreshes. |
+| Add missing Subjects | Freeze the canonical Subjects in first-selection order before choosing a writable curated destination. Keep the chosen destination ID and its approved visibility across later refreshes. |
 | Remove occurrences | Explicit selection keeps the loaded member IDs in first-selection order. A filtered review keeps every matching occurrence independently, including repeated Subjects in native order. |
 | Remove personal entries | A whole-filtered removal needs separate acknowledgement and confirmation of the native target count. An ignored or unsupported filter blocks review until corrected. Keep Collection placements, Copies, progress and purchases intact. |
 
 The private controls require signed-in authority. Visitors retain access to permitted
 [exports](portability.md#collection-exports). A different destination, action, status or predicate
 needs a new review. Preserve the exact preview and confirmation keys when retrying.
+
+### Destination visibility
+
+A Collection add or removal records `destinationVisibility` from the destination at preview.
+A public query source and a private destination can coexist. Review each independently.
+The operation keeps the observed destination audience across confirmation, status reads and replay.
+The worker compares it with the locked list before each membership change. A different visibility
+records `conflict` with reason `revision_mismatch` for that target and leaves membership unchanged.
+An unrelated title edit or an earlier effect in this operation can advance the parent revision safely.
+
+Changes committed before an audience change stay committed. Publishing the Collection later can
+expose its existing placements. Changing the audience back cannot reopen a terminal outcome.
 
 ### Capture a whole filter
 
@@ -82,14 +94,17 @@ preview, confirmation, status, outcomes and cancellation routes through MCP and 
 [owner walkthrough](../../../apps/web/public/agents/skills/rezics-collections/SKILL.md#review-and-execute-a-bulk-change)
 for confirmation and recovery. A normal review reads the operation and one outcome page per call.
 
-For exclusions or an explicit retry of terminal failures, the
+For exact reselection, exclusions or an explicit retry of terminal failures, the
 [replacement preview](../../../packages/client/src/agent/library-operation-manifest.ts) reads the
 original operation, up to 50 unfiltered 20-row outcome pages and the operation again. It requires all
 ordinals, distinct target identities and unchanged phase and counts. An interrupted read discards the
 partial walk. A complete read allows one destination lookup where applicable and one new native preview
 with the retained exact IDs, subject to the same admission bounds. Each preview needs its own approval.
-The agent checks the destination audience and revision again at dispatch. Per-target native authority
-continues to govern execution after dispatch.
+The agent checks the approved visibility against both the operation and the live destination before
+dispatch. A missing guard or an older parent revision blocks dispatch. When an operation's audience
+differs from the current list, recovery returns `review:null` and `destinationChanged:true`.
+Use `library_operation_repreview` with `selection:{"keepTargets":true}` to review the original
+Subject or occurrence IDs under the new audience without rerunning the source filter.
 
 [Entry audiences](visibility.md#defaults-and-later-edits) survive status changes and restoration.
 Bulk results identify entries without disclosing each audience. The personal agent flags nonempty

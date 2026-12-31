@@ -12,6 +12,7 @@ import { routeOf } from '../route/route.ts';
 import type { BulkAdmission, OccurrenceTarget } from './bulk-contract.ts';
 import { bulkAdmissionSchema } from './bulk-schemas.ts';
 import { BULK_ADMISSION_BODY_BYTES, BULK_MAX_SELECTION_IDS } from './bulk-limits.ts';
+import type { CollectionVisibility } from './collection-model.ts';
 import type { CollectionBulkTarget } from './collection-bulk-store.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { readCollection } from './collection-store.ts';
@@ -23,6 +24,7 @@ import { CollectionBulkSelectionTooLarge } from './collection-bulk-store.ts';
 export type ExplicitCollectionOccurrenceRemoval = Extract<BulkAdmission, { action: 'remove_from_collection' }> & {
   selection: { kind: 'occurrences'; memberIds: readonly string[] };
 };
+type RemovalCapture = { targets: CollectionBulkTarget[]; destinationVisibility: CollectionVisibility };
 type CapturedOccurrenceTarget = Omit<Extract<OccurrenceTarget, { expected: unknown }>, 'operationId' | 'ordinal'>;
 
 function validator() {
@@ -51,7 +53,7 @@ export async function captureCollectionBulkOccurrences(
   input: ExplicitCollectionOccurrenceRemoval,
   attempt: CommandAttempt,
   deadline: number,
-): Promise<CollectionBulkTarget[]> {
+): Promise<RemovalCapture> {
   const route = routeOf(input.collectionId);
   if (route === null || input.selection.memberIds.some((memberId) => routeOf(memberId) !== route))
     throw new LibraryNotFoundError();
@@ -70,7 +72,7 @@ export async function captureCollectionBulkOccurrences(
     throw error;
   }
 
-  const targets = await withConnection(deps.pool, async (tx) => {
+  const { targets, destinationVisibility } = await withConnection(deps.pool, async (tx) => {
     await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     try {
       const collection = await readCollection(tx, route, input.collectionId);
@@ -124,7 +126,7 @@ export async function captureCollectionBulkOccurrences(
         return target;
       });
       await tx.query('COMMIT');
-      return captured;
+      return { targets: captured, destinationVisibility: collection.visibility };
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
@@ -136,7 +138,7 @@ export async function captureCollectionBulkOccurrences(
     const readable = await readableMemberTargets(deps, actor, page, deadline);
     if (readable.length !== page.length || !readable.every(Boolean)) throw new LibraryNotFoundError();
   }
-  return targets;
+  return { targets, destinationVisibility };
 }
 
 /** Query every current occurrence for the already captured canonical Subjects. Occurrence identity and
@@ -150,7 +152,7 @@ export async function captureCollectionBulkOccurrencesForSubjects(
   attempt: CommandAttempt,
   deadline: number,
   expectedCollectionRevision?: number,
-): Promise<CollectionBulkTarget[]> {
+): Promise<RemovalCapture> {
   const route = routeOf(collectionId);
   const subjects = [...new Set(subjectIds.map((id) => id.toLowerCase()))];
   if (route === null || subjects.length > BULK_MAX_SELECTION_IDS || subjects.some((id) => routeOf(id) === null))
@@ -164,7 +166,7 @@ export async function captureCollectionBulkOccurrencesForSubjects(
     throw error;
   }
 
-  const targets = await withConnection(deps.pool, async (tx) => {
+  const { targets, destinationVisibility } = await withConnection(deps.pool, async (tx) => {
     await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     try {
       const collection = await readCollection(tx, route!, collectionId);
@@ -186,7 +188,7 @@ export async function captureCollectionBulkOccurrencesForSubjects(
       }
       if (subjects.length === 0) {
         await tx.query('COMMIT');
-        return [];
+        return { targets: [], destinationVisibility: collection.visibility };
       }
       const rows = await tx.query<{
         memberId: string;
@@ -215,7 +217,7 @@ export async function captureCollectionBulkOccurrencesForSubjects(
         },
       }));
       await tx.query('COMMIT');
-      return captured;
+      return { targets: captured, destinationVisibility: collection.visibility };
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
@@ -228,5 +230,5 @@ export async function captureCollectionBulkOccurrencesForSubjects(
     if ((await readableSubjects(deps, actor, page, attempt.time)).length !== page.length)
       throw new LibraryNotFoundError();
   }
-  return targets;
+  return { targets, destinationVisibility };
 }

@@ -143,6 +143,7 @@ async function bulkCommand(
     request: {
       action: 'add_to_collection' as const,
       collectionId,
+      destinationVisibility: 'private' as const,
       selection: { kind: 'explicit' as const, targets: [{ subjectId }] },
     },
     targets: [target],

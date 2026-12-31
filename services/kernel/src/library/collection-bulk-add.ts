@@ -25,7 +25,13 @@ import {
 import type { AccessClient, AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { addCollectionMemberIfAbsentNative, type CollectionBulkAddEffect } from './collections.ts';
-import { applyCollectionBulkTarget, pageCollectionBulkManifest, readCollectionBulk } from './collection-bulk-store.ts';
+import type { CollectionVisibility } from './collection-model.ts';
+import {
+  applyCollectionBulkTarget,
+  destinationConflict,
+  pageCollectionBulkManifest,
+  readCollectionBulk,
+} from './collection-bulk-store.ts';
 import { resolveSubject, type ResolvedSubject } from './subject-anchor.ts';
 import type {
   AttemptResult,
@@ -44,6 +50,7 @@ type Prepared = {
   actor: AccountActor;
   subject: ResolvedSubject | null;
   expectation: ExpectationResult;
+  destinationVisibility: CollectionVisibility | undefined;
   access: ReturnType<typeof resourceAuthorization>;
   accessProof: unknown;
 };
@@ -112,7 +119,7 @@ async function checkEntryExpectation(
 async function verifyPersistedTarget(
   dependencies: BulkDependencies,
   command: TargetCommand & { target: SubjectTarget },
-): Promise<ExpectationResult> {
+): Promise<{ expectation: ExpectationResult; destinationVisibility: CollectionVisibility }> {
   return withConnection(dependencies.pool, async (client) => {
     const key = {
       route: command.source.route,
@@ -142,12 +149,15 @@ async function verifyPersistedTarget(
       !sameJson(row.receipt, command.receipt)
     )
       throw new EvidenceMissingError();
-    return checkEntryExpectation(
-      client,
-      command.receipt.principalId,
-      command.target.subjectId,
-      command.target.expected,
-    );
+    return {
+      destinationVisibility: operation.request.destinationVisibility,
+      expectation: await checkEntryExpectation(
+        client,
+        command.receipt.principalId,
+        command.target.subjectId,
+        command.target.expected,
+      ),
+    };
   });
 }
 
@@ -332,15 +342,20 @@ export async function executeCollectionAddTarget(
         if (!(error instanceof GrantDeniedError)) throw error;
         subject = null;
       }
-      const expectation =
+      // Remote targets carry both observations from the verified source. A local effect reads its locked header.
+      const remote =
         collectionRoute === sourceRoute
-          ? ({ matches: true } as const)
-          : await withConnection(dependencies.pool, (client) =>
-              checkEntryExpectation(client as CommandTransaction, accountId, target.subjectId, target.expected),
-            );
-      if (collectionRoute !== sourceRoute)
-        await verifyPersistedTarget(dependencies, command as TargetCommand & { target: SubjectTarget });
-      prepared.set(attempt.time, { attempt, actor, subject, expectation, access: currentAccess, accessProof });
+          ? undefined
+          : await verifyPersistedTarget(dependencies, command as TargetCommand & { target: SubjectTarget });
+      prepared.set(attempt.time, {
+        attempt,
+        actor,
+        subject,
+        expectation: remote?.expectation ?? { matches: true },
+        destinationVisibility: remote?.destinationVisibility,
+        access: currentAccess,
+        accessProof,
+      });
       return Object.freeze({});
     },
     async authorize(tx: CommandTransaction, attempt: CommandAttempt, proof: unknown) {
@@ -375,7 +390,9 @@ export async function executeCollectionAddTarget(
           : state.subject.subjectId !== target.subjectId
             ? { matches: false, reason: 'incarnation_mismatch' }
             : state.expectation;
-        const targetEffect = async (): Promise<CollectionBulkAddEffect> => {
+        const targetEffect = async (
+          destinationVisibility: CollectionVisibility | undefined,
+        ): Promise<CollectionBulkAddEffect> => {
           if (!subjectResult.matches) {
             await guardCollectionBulkTargetHistory(tx, null, accountId);
             await declareCollectionBulkTargetHistory(tx, null, false);
@@ -409,6 +426,11 @@ export async function executeCollectionAddTarget(
           if (!current.curatorAccountId || current.curatorAccountId !== first.curatorAccountId)
             throw new GrantDeniedError();
 
+          const reason = destinationConflict(destinationVisibility, current.visibility);
+          if (reason) {
+            await declareCollectionBulkTargetHistory(tx, current.curatorAccountId, false);
+            return { state: 'conflict', reason, resultingMemberId: null, events: [] };
+          }
           let emitsEvent = false;
           if (current.membershipKind === 'curated' && current.builtinKind === null) {
             const represented = await tx.query(
@@ -429,7 +451,7 @@ export async function executeCollectionAddTarget(
         };
 
         if (collectionRoute !== sourceRoute) {
-          const effect = await targetEffect();
+          const effect = await targetEffect(state.destinationVisibility);
           const value = evidence(command, context.transactionId, effect);
           return effect.events.length > 0 ? { value, events: effect.events } : noEffect(value);
         }
@@ -476,7 +498,7 @@ export async function executeCollectionAddTarget(
             )
               throw new EvidenceMissingError();
             invoked = true;
-            const effect = await targetEffect();
+            const effect = await targetEffect(operation.request.destinationVisibility);
             events = effect.events;
             return {
               state: effect.state,

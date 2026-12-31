@@ -252,6 +252,7 @@ const operation = {
   id: operationId,
   action: removal.action,
   collectionId,
+  destinationVisibility: 'private',
   selectionKind: 'query',
   state: null,
   selectionSource: {
@@ -426,6 +427,7 @@ test('only failed personal targets are previewed again and an applied restore co
     selectionSource: null,
     action: 'remove_from_library',
     collectionId: null,
+    destinationVisibility: undefined,
     counts: {
       ...counts,
       targets: 2,
@@ -501,6 +503,7 @@ test('a bulk status change retains the existing audience and needs publish even 
     ...operation,
     action: 'set_status',
     collectionId: null,
+    destinationVisibility: undefined,
     state: 'reading',
     counts: {
       ...counts,
@@ -542,7 +545,7 @@ test('draft access can confirm a private add by exact Subject after canonical de
     current(),
     json(201, { operation: add }),
     json(200, { operation: add }),
-    current(),
+    json(200, { collection: { ...collection, revision: 8 } }),
     json(200, { operation: { ...add, phase: 'applying' } }),
   ]);
   const change = {
@@ -584,4 +587,85 @@ test('a status choice on a later Type page keeps the release and refuses a conti
   });
   await expect(call('library_operation_states', continuation)).rejects.toThrow('active definitions changed');
   expect(sent).toHaveLength(5);
+});
+
+test('a resumed preview never rebinds its audience and an exact repreview retains every repeated placement', async () => {
+  const shared = { ...collection, revision: 9, visibility: 'unlisted' };
+  const revised = {
+    ...operation,
+    id: Bun.randomUUIDv7(),
+    destinationVisibility: 'unlisted',
+    selectionKind: 'occurrences',
+    selectionSource: null,
+    counts: { ...counts, scannedCandidates: 0, selectedSubjects: 0 },
+  };
+  const { call, sent } = host(
+    [
+      op(),
+      json(200, { collection: shared }),
+      op(),
+      json(200, { outcomes: outcomes.slice(0, 20), next }),
+      json(200, { outcomes: outcomes.slice(20), next: null }),
+      op(),
+      json(200, { collection: shared }),
+      json(201, { operation: revised }),
+      json(200, { operation: revised }),
+    ],
+    { allowDiscard: true },
+  );
+  expect(await call('library_operation_get', { operationId, forReview: true })).toMatchObject({
+    operation: { id: operationId, destinationVisibility: 'private' },
+    observedDestination: { collectionId, visibility: 'unlisted', revision: 9 },
+    review: null,
+    destinationChanged: true,
+  });
+  const replacement = (await call('library_operation_repreview', {
+    operationId,
+    selection: { keepTargets: true },
+    key: crypto.randomUUID(),
+  })) as { review: object };
+  expect(replacement.review).toMatchObject({
+    operationId: revised.id,
+    targets: 21,
+    destination: { collectionId, visibility: 'unlisted', revision: 9 },
+  });
+  expect(await sent[7]!.json()).toEqual({
+    action: 'remove_from_collection',
+    collectionId,
+    selection: { kind: 'occurrences', memberIds },
+  });
+  await expect(
+    call('library_operation_confirm', { ...reviewed(), review: replacement.review, removalConfirmed: true }),
+  ).rejects.toThrow('publish');
+  expect(sent.filter(({ method }) => method === 'POST')).toHaveLength(1);
+});
+
+test('a private approval cannot confirm a missing, substituted or newly public native audience', async () => {
+  const changed = { ...operation, destinationVisibility: 'public' };
+  const { call, sent } = host(
+    [
+      current(),
+      json(201, { operation: changed }),
+      json(200, { operation: { ...operation, destinationVisibility: undefined } }),
+      json(200, { operation: { ...operation, destinationVisibility: 'unknown' } }),
+      json(200, { operation: changed }),
+      op(),
+      current(),
+      json(200, { operation: { ...changed, phase: 'applying' } }),
+    ],
+    { access: 'publish', allowDiscard: true },
+  );
+  expect(await call('library_operation_preview', { key: crypto.randomUUID(), change: removal })).toMatchObject({
+    operation: { id: operationId, destinationVisibility: 'public' },
+    observedDestination: { collectionId, visibility: 'private' },
+    review: null,
+    destinationChanged: true,
+  });
+  const input = { ...reviewed(), review, removalConfirmed: true };
+  await expect(call('library_operation_confirm', input)).rejects.toThrow('Invalid operation');
+  await expect(call('library_operation_confirm', input)).rejects.toThrow('Invalid operation');
+  await expect(call('library_operation_confirm', input)).rejects.toThrow('approved review');
+  expect(sent.filter((r) => r.url.endsWith(':confirm'))).toHaveLength(0);
+  await expect(call('library_operation_confirm', input)).rejects.toThrow('receipt');
+  expect(sent.filter((r) => r.url.endsWith(':confirm'))).toHaveLength(1);
 });

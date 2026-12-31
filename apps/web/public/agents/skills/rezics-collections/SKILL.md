@@ -194,7 +194,8 @@ with the owner. Never silently act on a prefix.
 
 1. Keep the returned operation ID and `review`. Recover them with `library_operation_get`,
    `operationId` and `forReview:true`. Check source ID, revision, digest, filter, counts,
-   destination, audience, status and expiry. Only a completed selection can establish zero.
+   destination, audience, status and expiry. Compare the captured `destinationVisibility` separately
+   from the source's exposure. Only a completed selection can establish zero.
 2. Read `library_operation_outcomes` across pages of up to 20, preserving each decimal
    `ordinal`, typed target and member ID. Review the entire set before approval.
 3. To leave out targets, use `library_operation_repreview` with the old `operationId`,
@@ -202,14 +203,19 @@ with the owner. Never silently act on a prefix.
    `excludeSubjectIds` for other actions. It reads every original page and previews only
    retained IDs. The old operation remains separate. Review the new ID and outcomes, and
    cancel abandoned operations with approval. A changed action or filter needs a new preview.
+   A destination change can return `review:null` and `destinationChanged:true`. To keep every
+   original target on a new Collection preview, use `selection:{"keepTargets":true}` and review
+   the new audience. The tool preserves repeated placements without rerunning the filter.
 4. Get explicit approval of the action, count, audience and removals. Call
    `library_operation_confirm` with the unchanged `review`, a new `key` and `confirmed:true`.
    A review with `mayAffectPublicEntries:true` needs publish access. Personal statuses retain
    their existing visibility and the manifest omits per-entry audiences. This applies to
    nonempty status changes and personal removals. For either removal also send
-   `removalConfirmed:true`. A changed destination needs renewed
-   review. The tool checks visibility and revision before dispatch. Later edits can change
-   who sees the Collection while the service applies individual targets.
+   `removalConfirmed:true`. The tool checks the approved visibility against the operation
+   and the current destination before dispatch. The service checks the audience under lock
+   at each effect. A visibility change skips affected targets with `conflict/revision_mismatch`.
+   Unrelated parent revision increases are safe. Already applied changes remain on the list
+   and can become visible if the owner later shares it.
 5. Poll `library_operation_get`. A reply with `dispatched:false` reports existing progress.
    To stop remaining work send `operationId`, a new key and confirmation to
    `library_operation_cancel`. Applied changes remain. Wait for pending and reconciling

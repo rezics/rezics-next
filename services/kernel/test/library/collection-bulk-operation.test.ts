@@ -214,6 +214,8 @@ test('filtered preview exhausts native Members pages before status confirmation'
   });
   expect(addResponse.status, await addResponse.clone().text()).toBe(201);
   const add = (await addResponse.json()).operation;
+  expect(add.destinationVisibility).toBe('private');
+  expect(add.selectionSource.exposure).toBe('public');
   expect(add.selectionSource.selectedSubjects).toBe(1);
   expect(add.counts.targets).toBe(1);
   await f.send(owner.bearer, 'POST', `/v1/libraryOperations/${add.id}:confirm`, {});
@@ -249,6 +251,7 @@ test('filtered preview exhausts native Members pages before status confirmation'
   });
   expect(removalResponse.status, await removalResponse.clone().text()).toBe(201);
   const removal = (await removalResponse.json()).operation;
+  expect(removal.destinationVisibility).toBe('public');
   expect(removal.counts).toMatchObject({ scannedCandidates: 101, selectedSubjects: 1, targets: 101 });
   const occurrences = await f.pool.query<{ count: number; distinctMembers: number }>(
     `SELECT count(*)::integer AS count,count(DISTINCT member_id)::integer AS "distinctMembers"
