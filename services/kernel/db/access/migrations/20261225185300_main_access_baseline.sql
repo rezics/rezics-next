@@ -65,6 +65,7 @@ CREATE TABLE access.main_authority_delivery (
     partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
     attempt_id uuid NOT NULL,
     queued_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    installation uuid NOT NULL,
     binding text NOT NULL CHECK (binding ~ '^[A-Za-z0-9_-]{43}$'),
     PRIMARY KEY (partition_no, attempt_id)
 );
@@ -74,6 +75,7 @@ CREATE INDEX main_authority_delivery_age ON access.main_authority_delivery (queu
 -- Short-lived admission evidence only. Settlement never uses this row.
 CREATE TABLE access.main_recovery (
     partition_no integer NOT NULL,
+    installation uuid NOT NULL,
     binding text NOT NULL,
     worker_run uuid NOT NULL,
     database_name name NOT NULL,

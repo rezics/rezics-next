@@ -82,6 +82,7 @@ export function mainReconciliation(pool: Pool, authority: MainAuthority) {
           partition_no: row.partition,
           attempt_id: row.attemptId,
           binding: row.binding,
+          installation: row.installation,
         }),
       );
       return true;
@@ -91,7 +92,10 @@ export function mainReconciliation(pool: Pool, authority: MainAuthority) {
 
 /** Only an active worker can advertise new writes. Recovery itself never
  * needs this proof, including after an isolated restore or during a drain. */
-export function activeMainRecovery(pool: Pool, authority: MainConnection & { probe(deadline: number): Promise<void> }) {
+export function activeMainRecovery(
+  pool: Pool,
+  authority: MainConnection & { probe(deadline: number): Promise<string> },
+) {
   const worker_run = crypto.randomUUID();
   const recovery = mainReconciliation(pool, authority);
   const last = { settle: -Infinity, acknowledge: -Infinity };
@@ -122,13 +126,13 @@ export function activeMainRecovery(pool: Pool, authority: MainConnection & { pro
     async refresh(deadline: number) {
       // A scheduler timer alone is not evidence. Both independent polls must
       // have completed and this worker must reach the private listener.
-      await authority.probe(deadline);
+      const installation = await authority.probe(deadline);
       if (performance.now() - Math.min(last.settle, last.acknowledge) > 5000) {
         await withdraw(deadline);
         return false;
       }
       const row = await withBoundedCommandConnection(pool, deadline, (client) =>
-        publish.run(client, { worker_run, binding: authority.recoveryBinding }),
+        publish.run(client, { worker_run, installation, binding: authority.recoveryBinding }),
       );
       if (row?.observed_at == null) throw new Error('Missing Main recovery observation');
       lag = {

@@ -1404,6 +1404,9 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     const previous = connectMainAuthority({ ...config, revision: 'b'.repeat(40) }, handle);
     await advertise(activeMainRecovery(main, previous));
     expectStatus(await save(), 503);
+    const foreign = crypto.randomUUID();
+    await advertise(activeMainRecovery(main, { ...retry, probe: async () => foreign }));
+    expectStatus(await save(), 503);
     await advertise();
     await main.query("UPDATE access.main_recovery SET worker_role = 'other-owner'");
     expectStatus(await save(), 503);
@@ -1422,8 +1425,29 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     expect(interrupted.body.effect_status).toBe('unknown');
     const canceled = captured.before!;
     expect(await prepared()).toEqual([{ gid: preparedName(canceled.ticket) }]);
+    // No decision exists. A different enrolled issuer seeing this attempt
+    // must leave it alone, even if the network and credentials are healthy.
+    const misplaced = mainReconciliation(main, {
+      ...retry,
+      resolve: (ticket, end) => retry.resolve({ ...ticket, installation: foreign }, end),
+    });
+    await expect(misplaced.settle(deadline(), true)).rejects.toMatchObject({ reason: 'overloaded' });
+    const otherTicket = mainTicket(
+      canceled.ticket.attemptId,
+      canceled.identity,
+      canceled.operation,
+      canceled.effects,
+      foreign,
+    );
+    await expect(retry.decide({ ...canceled, ticket: otherTicket }, deadline())).rejects.toMatchObject({
+      reason: 'overloaded',
+    });
     expect(await decisions(platform, canceled)).toEqual([]);
-    expect(await settle()).toBe(true);
+    expect(await prepared()).toEqual([{ gid: preparedName(canceled.ticket) }]);
+    // A different release can resolve the same installation without any
+    // current write observation.
+    await worker.withdraw(deadline());
+    expect(await mainReconciliation(main, previous).settle(deadline(), true)).toBe(true);
     expect(await settle()).toBe(false);
     expect(await decisions(platform, canceled)).toEqual([{ outcome: 'cancel', pending_actor: null }]);
     expect(await retry.decide(canceled, deadline())).toBe('cancel');
@@ -1438,10 +1462,10 @@ test('scalar saves settle the exact prepared effects once across interruption, l
       valid: '(,)',
     });
     const delegated = { ...canceled.identity, requestedBy: `urn:rezics:request:${other}:${assignment.request_id}` };
-    expect(await retry.current(delegated, false, deadline())).toBe('allow');
-    expect(await retry.current(delegated, true, deadline())).toBe('deny');
+    expect((await retry.current(delegated, false, deadline())).vote).toBe('allow');
+    expect((await retry.current(delegated, true, deadline())).vote).toBe('deny');
     await revokeAssignment.run(platform, { ...assignment, at: new Date().toISOString() });
-    expect(await retry.current(delegated, false, deadline())).toBe('deny');
+    expect((await retry.current(delegated, false, deadline())).vote).toBe('deny');
     expect(await acknowledge()).toBe(false);
     expect(await receipts(canceled, firstKey)).toEqual([]);
     await expectScalarEffects(saved.id, null, []);
@@ -1471,6 +1495,10 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     expect(await prepared()).toEqual([]);
     await expectScalarEffects(saved.id, '7', [committed]);
     expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: owner }]);
+    await expect(retry.delivered({ ...committed.ticket, installation: foreign }, deadline())).rejects.toMatchObject({
+      reason: 'overloaded',
+    });
+    expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: owner }]);
     // Platform acknowledges the effect but the worker loses that response.
     // The next empty end-of-sweep poll cannot hide the retained delivery.
     const interruptedDelivery = activeMainRecovery(main, {
@@ -1494,7 +1522,13 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: null }]);
     // A different, internally consistent binding cannot borrow a prior attempt's decision.
     const effects = Buffer.alloc(32, 42).toString('base64url');
-    const ticket = mainTicket(committed.ticket.attemptId, committed.identity, committed.operation, effects);
+    const ticket = mainTicket(
+      committed.ticket.attemptId,
+      committed.identity,
+      committed.operation,
+      effects,
+      committed.ticket.installation,
+    );
     await expect(retry.decide({ ...committed, ticket, effects }, deadline())).rejects.toMatchObject({
       reason: 'overloaded',
     });

@@ -14,6 +14,7 @@ import { ConfigError } from '../database/config-error.ts';
 import {
   fields,
   isMainIdentity,
+  isMainInstallation,
   isMainProposal,
   isMainTicket,
   type MainAuthority,
@@ -35,6 +36,7 @@ const concurrency = 8;
 const timeout = 2000;
 
 export type MainService = MainAuthority & {
+  probe(deadline: number): Promise<string>;
   lifecycle: MainLifecycleReader;
   erasure: MainErasureSender;
   authClosure: MainAuthClosureReader;
@@ -70,9 +72,7 @@ export function mainAuthorityHandler(secret: string | undefined, service: MainSe
       const reply = (result: unknown) => Response.json({ nonce, result }, { headers });
       switch (method) {
         case 'probe':
-          // The authenticated listener installs this service only after Platform
-          // durability, schema and permanent receiver enrollment have succeeded.
-          return input === null ? reply(true) : empty(400);
+          return input === null ? reply(await service.probe(deadline)) : empty(400);
         case 'current':
           if (
             !fields(input, ['identity', 'progress']) ||
@@ -153,9 +153,9 @@ function invalid(): never {
 export function connectMainAuthority(
   config: MainConfig,
   send: (request: Request) => Promise<Response> = (request) => fetch(request),
-): MainService & MainConnection & { probe(deadline: number): Promise<void> } {
+): MainService & MainConnection {
   const url = new URL(path, config.origin);
-  async function call(method: keyof MainService | 'probe', input: unknown, deadline: number): Promise<unknown> {
+  async function call(method: keyof MainService, input: unknown, deadline: number): Promise<unknown> {
     const nonce = crypto.randomUUID();
     const end = Math.min(deadline, Date.now() + timeout);
     try {
@@ -202,12 +202,15 @@ export function connectMainAuthority(
       .update(JSON.stringify(['main-recovery:1', url.origin, config.revision]))
       .digest('base64url'),
     async probe(deadline) {
-      if ((await call('probe', null, deadline)) !== true) invalid();
+      const installation = await call('probe', null, deadline);
+      return isMainInstallation(installation) ? installation : invalid();
     },
     async current(identity, progress, deadline) {
       const result = await call('current', { identity, progress }, deadline);
-      if (result === 'allow' || result === 'deny' || result === 'closed') return result;
-      return invalid();
+      if (!fields(result, ['installation', 'vote']) || !isMainInstallation(result.installation)) return invalid();
+      const { installation, vote } = result;
+      if (vote !== 'allow' && vote !== 'deny' && vote !== 'closed') return invalid();
+      return { installation, vote };
     },
     decide: async (proposal, deadline) => decision(await call('decide', proposal, deadline)),
     resolve: async (ticket, deadline) => decision(await call('resolve', ticket, deadline)),

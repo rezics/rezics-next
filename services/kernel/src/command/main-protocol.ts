@@ -14,7 +14,7 @@ export type MainIdentity = Readonly<{
   expiresAt: number;
 }>;
 
-export type MainTicket = Readonly<{ partition: number; attemptId: string; binding: string }>;
+export type MainTicket = Readonly<{ partition: number; attemptId: string; binding: string; installation: string }>;
 export type MainVote = 'allow' | 'deny' | 'closed';
 export type MainDecision = 'commit' | 'deny' | 'closed' | 'cancel';
 export type MainProposal = Readonly<{
@@ -25,7 +25,11 @@ export type MainProposal = Readonly<{
 }>;
 
 export type MainAuthority = Readonly<{
-  current(identity: MainIdentity, progress: boolean, deadline: number): Promise<MainVote>;
+  current(
+    identity: MainIdentity,
+    progress: boolean,
+    deadline: number,
+  ): Promise<{ vote: MainVote; installation: string }>;
   decide(proposal: MainProposal, deadline: number): Promise<MainDecision>;
   resolve(ticket: MainTicket, deadline: number): Promise<MainDecision>;
   delivered(ticket: MainTicket, deadline: number): Promise<void>;
@@ -109,9 +113,14 @@ export function isMainIdentity(value: unknown): value is MainIdentity {
   );
 }
 
+export function isMainInstallation(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+}
+
 export function isMainTicket(value: unknown): value is MainTicket {
   return (
-    fields(value, ['partition', 'attemptId', 'binding']) &&
+    fields(value, ['partition', 'attemptId', 'binding', 'installation']) &&
+    isMainInstallation(value.installation) &&
     typeof value.partition === 'number' &&
     Number.isInteger(value.partition) &&
     value.partition >= 0 &&
@@ -123,13 +132,20 @@ export function isMainTicket(value: unknown): value is MainTicket {
   );
 }
 
-export function mainTicket(attemptId: string, identity: MainIdentity, operation: string, effects: string): MainTicket {
+export function mainTicket(
+  attemptId: string,
+  identity: MainIdentity,
+  operation: string,
+  effects: string,
+  installation: string,
+): MainTicket {
   const { accountId, clientId, requestedBy, authnEpoch, floor, expiresAt } = identity;
   const partition = partitionOf(routeOf(accountId)!);
   const binding = createHash('sha256')
     .update(
       JSON.stringify([
-        'main-authority:1',
+        'main-authority:2',
+        installation,
         partition,
         attemptId,
         accountId,
@@ -143,7 +159,7 @@ export function mainTicket(attemptId: string, identity: MainIdentity, operation:
       ]),
     )
     .digest('base64url');
-  return { partition, attemptId, binding };
+  return { partition, attemptId, binding, installation };
 }
 
 export function isMainProposal(value: unknown): value is MainProposal {
@@ -159,7 +175,7 @@ export function isMainProposal(value: unknown): value is MainProposal {
     !token.test(effects)
   )
     return false;
-  const expected = mainTicket(ticket.attemptId, identity, operation, effects);
+  const expected = mainTicket(ticket.attemptId, identity, operation, effects, ticket.installation);
   return ticket.partition === expected.partition && ticket.binding === expected.binding;
 }
 
@@ -171,7 +187,10 @@ export function requireMainVote(vote: MainVote) {
 // Installation follows the original command pool through Access deadline wrappers.
 export type MainConnection = MainAuthority & { readonly recoveryBinding: string };
 const authorities = new WeakMap<Pool, MainConnection>();
-const identities = new WeakMap<AccountActor, { authority: MainAuthority; identity: MainIdentity }>();
+const identities = new WeakMap<
+  AccountActor,
+  Readonly<{ authority: MainAuthority; identity: MainIdentity; installation: string }>
+>();
 
 export function bindMainAuthority(pool: Pool, authority: MainConnection) {
   if (authorities.has(pool)) throw new Error('Main authority already installed');
@@ -185,10 +204,10 @@ export function mainAuthority(pool: Pool): MainConnection | undefined {
   }
 }
 
-export function mainIdentity(authority: MainAuthority, actor: AccountActor): MainIdentity {
+export function mainIdentity(authority: MainAuthority, actor: AccountActor) {
   const verified = identities.get(actor);
   if (verified?.authority !== authority) throw new AuthenticationError(401, 'Bearer error="invalid_token"');
-  return verified.identity;
+  return verified;
 }
 
 export async function verifyMainActor(
@@ -200,6 +219,7 @@ export async function verifyMainActor(
 ) {
   const { accountId, clientId, requestedBy, authnEpoch } = actor;
   const identity = Object.freeze({ accountId, clientId, requestedBy, authnEpoch, floor: String(floor), expiresAt });
-  requireMainVote(await authority.current(identity, false, deadline));
-  identities.set(actor, { authority, identity });
+  const { vote, installation } = await authority.current(identity, false, deadline);
+  requireMainVote(vote);
+  identities.set(actor, Object.freeze({ authority, identity, installation }));
 }

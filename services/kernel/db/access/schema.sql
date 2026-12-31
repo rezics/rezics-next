@@ -4992,6 +4992,7 @@ CREATE TABLE access.main_authority_delivery (
     partition_no integer NOT NULL,
     attempt_id uuid NOT NULL,
     queued_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    installation uuid NOT NULL,
     binding text NOT NULL,
     CONSTRAINT main_authority_delivery_binding_check CHECK ((binding ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT main_authority_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
@@ -5116,6 +5117,7 @@ CREATE TABLE access.main_lifecycle_scan (
 
 CREATE TABLE access.main_recovery (
     partition_no integer NOT NULL,
+    installation uuid NOT NULL,
     binding text NOT NULL,
     worker_run uuid NOT NULL,
     database_name name NOT NULL,

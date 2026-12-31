@@ -1,9 +1,9 @@
 -- unbound: one local admission record and one ticket in its specified home. The installation
 -- bounds pg_prepared_xacts at 256. Only the decision can release a stale lock.
-INSERT INTO access.main_authority_delivery(partition_no, attempt_id, binding)
-SELECT :partition_no::integer, :attempt_id::uuid, :binding::text
+INSERT INTO access.main_authority_delivery(partition_no, attempt_id, binding, installation)
+SELECT :partition_no::integer, :attempt_id::uuid, :binding::text, installation
 FROM access.main_recovery
-WHERE partition_no = 0 AND binding = :recovery_binding::text
+WHERE partition_no = 0 AND installation = :installation::uuid AND binding = :recovery_binding::text
   AND database_name = current_database() AND worker_role = current_user
   AND server_start = pg_postmaster_start_time()
   AND observed_at BETWEEN statement_timestamp() - interval '10 seconds' AND statement_timestamp()

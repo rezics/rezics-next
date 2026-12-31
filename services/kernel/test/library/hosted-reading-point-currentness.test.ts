@@ -152,9 +152,10 @@ async function suspendAtDisclosure(subjectId: string) {
   const unexpected = (): never => {
     throw new Error('Unexpected write while reading a checkpoint');
   };
+  const installation = crypto.randomUUID();
   const authority: MainConnection = {
     recoveryBinding: 'a'.repeat(43),
-    current: async () => (suspended ? 'deny' : 'allow'),
+    current: async () => ({ installation, vote: suspended ? 'deny' : 'allow' }),
     decide: unexpected,
     resolve: unexpected,
     delivered: unexpected,
