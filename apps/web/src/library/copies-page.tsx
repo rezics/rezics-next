@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { CopyPlatform, copyPlatformPeers } from './copy-platform';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -1727,9 +1728,16 @@ function LoadedCopiesPage({
   const firstPageEmpty = !page.requestedCursor && !page.next && !page.copies.length && !changed;
   const scopeEmpty =
     !!page.subjectId && !page.inventoryState && firstPageEmpty && !copies.length && !predicateFilters.length;
-  const recoverable = Boolean(page.requestedCursor) || (!copies.length && !firstPageEmpty);
-  const firstAvailable = windows?.current !== undefined ? windows.current !== null : recoverable;
-  const previousAvailable = windows?.previous !== undefined;
+  const currentPageCursor =
+    windows?.current !== undefined
+      ? (windows.current ?? undefined)
+      : page.cursorRestarted
+        ? undefined
+        : (page.requestedCursor ?? undefined);
+  const pageLocation = (cursor: string | undefined) => ({
+    to: '/library/copies' as const,
+    search: { ...firstPageSearch, ...(cursor === undefined ? {} : { cursor }) },
+  });
   const commonUnavailable =
     copies.length > 1 && copies.every((copy) => (copy.readingContext?.state ?? 'unavailable') === 'unavailable');
   const platforms = copyPlatformPeers(copies);
@@ -2048,67 +2056,20 @@ function LoadedCopiesPage({
           {m.library_window_retry()}
         </Button>
       ) : null}
-      {!windows?.pending && !page.inventoryState && (page.next || firstAvailable || previousAvailable) ? (
+      {!windows?.pending && !page.inventoryState && (page.next || currentPageCursor) ? (
         <Exposure operation="copy.list">
-          <nav aria-label={m.library_copy_heading()} className="flex flex-wrap items-center gap-3">
-            {previousAvailable ? (
-              <Link
-                to="/library/copies"
-                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                activeOptions={{ exact: true }}
-                search={{
-                  ...firstPageSearch,
-                  ...(windows?.previous === null || windows?.previous === undefined
-                    ? {}
-                    : { cursor: windows.previous }),
-                }}
-                onClick={(event) => {
-                  if (!currentPage('copy.list')) {
-                    event.preventDefault();
-                    return;
-                  }
-                  if (windows && !windows.move('previous', windows.previous!, event.detail === 0))
-                    event.preventDefault();
-                }}
-              >
-                {m.library_label_previous_page()}
-              </Link>
-            ) : null}
-            {firstAvailable ? (
-              <Link
-                to="/library/copies"
-                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                activeOptions={{ exact: true }}
-                search={firstPageSearch}
-                onClick={(event) => {
-                  if (!currentPage('copy.list')) {
-                    event.preventDefault();
-                    return;
-                  }
-                  if (windows && !windows.move('first', null, event.detail === 0)) event.preventDefault();
-                }}
-              >
-                {m.library_collections_first_page()}
-              </Link>
-            ) : null}
-            {page.next ? (
-              <Link
-                to="/library/copies"
-                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                activeOptions={{ exact: true }}
-                onClick={(event) => {
-                  if (!currentPage('copy.list')) {
-                    event.preventDefault();
-                    return;
-                  }
-                  if (windows && !windows.move('more', page.next, event.detail === 0)) event.preventDefault();
-                }}
-                search={{ ...firstPageSearch, cursor: page.next }}
-              >
-                {m.library_copy_more()}
-              </Link>
-            ) : null}
-          </nav>
+          <VisitedPageNavigation
+            section={m.library_copy_heading()}
+            current={currentPageCursor}
+            offered={page.next}
+            trail={windows?.trail}
+            href={(cursor) => router.buildLocation(pageLocation(cursor)).publicHref}
+            onMove={({ keyboard }, cursor, move) => {
+              if (!currentPage('copy.list')) return;
+              if (windows && !windows.move(move === 'next' ? 'more' : move, cursor ?? null, keyboard)) return;
+              void router.navigate(pageLocation(cursor));
+            }}
+          />
         </Exposure>
       ) : null}
       {removed ? (
