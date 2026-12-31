@@ -113,6 +113,65 @@ BEGIN
 END;
 $$;
 
+-- A Global installation is technical only when both originals, the durable
+-- marker and every standing grant were written by this exact transaction.
+CREATE FUNCTION core.history_fixed_setup(home integer, source_epoch integer, source_position bigint, source_actor uuid, source_transaction uuid, receipt_key text) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  global_id CONSTANT uuid := '00000000-0000-8000-8000-000000000000';
+  setup_client text := 'content-setup';
+  setup_actions text[];
+BEGIN
+  IF home<>0 OR to_regclass('access.standing_parent_installation') IS NULL THEN RETURN false; END IF;
+  CASE source_actor
+    WHEN '00000000-0000-8000-8000-000000000001'::uuid THEN
+      setup_client:='semantic-setup';
+      setup_actions:=ARRAY['statement:propose','subject:create'];
+    WHEN '00000000-0000-8000-8000-000000000002'::uuid THEN setup_actions:=ARRAY['reaction:set'];
+    WHEN '00000000-0000-8000-8000-000000000003'::uuid THEN setup_actions:=ARRAY['report:create'];
+    WHEN '00000000-0000-8000-8000-000000000004'::uuid THEN setup_actions:=ARRAY['thread:create'];
+    ELSE RETURN false;
+  END CASE;
+  RETURN EXISTS (
+    SELECT FROM editorial.write_basis b
+    JOIN core.receipt r USING(partition_no,transaction_id,epoch,position,principal_kind,principal_id)
+    JOIN core.outbox o USING(partition_no,epoch,position)
+    JOIN access.standing_parent_installation s ON s.route=0 AND s.resource_id=global_id
+      AND s.actions=setup_actions AND s.transaction_id=b.transaction_id
+    WHERE b.partition_no=0 AND b.position=source_position AND b.epoch=source_epoch
+      AND b.transaction_id=source_transaction AND b.principal_kind='account' AND b.principal_id=source_actor
+      AND b.client_id=setup_client AND b.requested_by IS NULL
+      AND NOT EXISTS (SELECT FROM access.account a WHERE a.route=0 AND a.account_id=source_actor)
+      AND r.command_kind='access.standing-parent.setup' AND r.history_kind_id=6249 AND r.history_roles=0
+      AND r.idempotency_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'
+      AND (receipt_key IS NULL OR r.idempotency_key=receipt_key)
+      AND r.payload_state='present' AND r.response=jsonb_build_object('resource',
+        jsonb_build_object('route',0,'id',global_id),'actions',setup_actions)
+      AND o.event_seq=0 AND o.event_count=1 AND o.type='com.rezics.access.standing-parent.installed.v1'
+      AND o.history_roles=0 AND o.subject=global_id::text AND o.payload_state='present' AND o.data=r.response
+      AND b.xmin=pg_current_xact_id()::xid AND b.xmin=r.xmin AND b.xmin=o.xmin AND b.xmin=s.xmin
+      AND NOT EXISTS (
+        -- At most two point seeks. The unbounded upper interval, if present,
+        -- is last in the grant's nonoverlapping validity order.
+        SELECT FROM unnest(setup_actions) AS required(action)
+        WHERE NOT EXISTS (
+          SELECT FROM (
+            SELECT g.transaction_id,g.valid,g.xmin AS written
+            FROM access.resource_grant g
+            WHERE g.route=0 AND g.resource_id=global_id AND g.subject_kind='active_accounts'
+              AND g.subject_id='00000000-0000-0000-0000-000000000000'::uuid
+              AND g.subject_role='' AND g.action=required.action
+            ORDER BY g.valid DESC LIMIT 1
+          ) newest
+          WHERE newest.transaction_id=source_transaction AND newest.written=b.xmin
+            AND upper_inf(newest.valid) AND lower_inc(newest.valid) AND NOT lower_inf(newest.valid)
+        )
+      )
+  );
+END;
+$$;
+
 -- Both halves verify the same anonymous, non-account report transaction.
 CREATE FUNCTION core.history_anonymous_report(home integer, source_epoch integer, source_position bigint) RETURNS boolean
     LANGUAGE sql
@@ -146,7 +205,11 @@ BEGIN
     IF NEW.history_roles=0 THEN
       SELECT principal_kind,principal_id,client_id,requested_by,transaction_id INTO attribution
         FROM editorial.write_basis WHERE partition_no=NEW.partition_no AND position=NEW.position;
-      IF NOT FOUND THEN
+      IF writer='com.rezics.access.standing-parent.installed.v1' THEN
+        IF FOUND AND NEW.event_seq=0 AND NEW.event_count=1 AND core.history_fixed_setup(
+          NEW.partition_no,NEW.epoch,NEW.position,attribution.principal_id,attribution.transaction_id,NULL
+        ) THEN variant_name:='technical'; END IF;
+      ELSIF NOT FOUND THEN
         -- The subject here is the originating event UUID. Bind it to the
         -- native cursor mutation, even on a gate completed during admission.
         IF writer IN ('com.rezics.content.review-discovery.opened.v1',
@@ -228,7 +291,12 @@ BEGIN
     kind:='command-receipt/v1';
     writer:=NEW.command_kind;
     numeric_kind:=NEW.history_kind_id;
-    IF NEW.history_roles=0 AND NEW.principal_kind='anonymous' AND writer='content.report.create'
+    IF NEW.history_roles=0 AND NEW.principal_kind='account' AND writer='access.standing-parent.setup'
+       AND numeric_kind=6249 AND core.history_fixed_setup(
+         NEW.partition_no,NEW.epoch,NEW.position,NEW.principal_id,NEW.transaction_id,NEW.idempotency_key
+       ) THEN
+      variant_name:='technical';
+    ELSIF NEW.history_roles=0 AND NEW.principal_kind='anonymous' AND writer='content.report.create'
        AND numeric_kind=2108 AND core.history_anonymous_report(NEW.partition_no,NEW.epoch,NEW.position) THEN
       variant_name:='anonymous-report';
     ELSIF NEW.history_roles BETWEEN 1 AND 64 AND NEW.history_kind_id BETWEEN 1 AND 4294967295

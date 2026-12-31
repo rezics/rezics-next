@@ -35,7 +35,7 @@ WHERE e.route = :route::integer AND e.account_id = :account_id::uuid AND e.versi
         AND u.subject = b.subject AND u.data = jsonb_build_object('accountId', e.account_id)
       FOR SHARE OF u
     )
-    ELSE b.event_count = 1 AND :companion_id IS NULL END
+    ELSE b.event_count = 1 AND :companion_id::nullable(uuid) IS NULL END
 LIMIT 1
 FOR UPDATE OF e
 FOR SHARE OF a, o, b;

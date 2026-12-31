@@ -19,7 +19,7 @@ WHERE o.partition_no=0 AND o.position=:position::bigint AND o.event_seq=0 AND o.
   )
   AND (
     (o.payload_state='present' AND o.subject=g.resource_id::text AND o.data=jsonb_build_object(
-      'accountId',:account_id,'role','platform.governance',
+      'accountId',:account_id::uuid,'role','platform.governance',
       'resource',jsonb_build_object('route',g.route,'id',g.resource_id)))
     OR (o.payload_state='minimized' AND o.subject IS NULL AND o.data='{}'::jsonb)
   )

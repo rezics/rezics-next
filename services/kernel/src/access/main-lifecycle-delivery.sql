@@ -7,5 +7,5 @@ LEFT JOIN access.auth_erasure_obligation o ON o.partition_no = home.partition_no
   AND o.route = :terminal_route::nullable(integer) AND o.account_id = :terminal_account::nullable(uuid)
 WHERE home.partition_no = :partition_no::integer AND home.write_state = 'active'
   AND c.source_epoch = :source_epoch::integer AND c.revision = :revision::bigint
-  AND (:terminal_account IS NULL OR o.receipt_id IS NOT NULL)
+  AND (:terminal_account::nullable(uuid) IS NULL OR o.receipt_id IS NOT NULL)
 FOR UPDATE OF home;

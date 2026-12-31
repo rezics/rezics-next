@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import { barrierKey, erasureTransaction } from './main-erasure-store.ts';
 import {
   parseMainErasureEvidence,
@@ -40,7 +40,7 @@ export async function receiveMainErasureEvidence(
   const parsed = parseMainErasureEvidence(evidence);
   if (!parsed) throw new TypeError('Invalid Main erasure evidence');
   const input = barrierKey(parsed);
-  const outcomes = jsonParameter(parsed.outcomes);
+  const outcomes = jsonObjectParameter(parsed.outcomes);
   return erasureTransaction(pool, deadline, async (client) => {
     if (!(await enabled.run(client, { partition_no: 0 }))?.singleton)
       throw new Error('Main erasure receiver unavailable');

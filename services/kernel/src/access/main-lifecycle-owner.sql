@@ -6,8 +6,8 @@ SELECT (c.source_epoch, c.revision) >= (d.source_epoch, d.revision)
    AND (
      (o.payload_state = 'minimized' AND o.subject IS NULL AND o.data = '{}'::jsonb)
      OR (o.payload_state = 'present' AND o.subject = o.data->>'accountId'
-         AND (o.subject = :account_id::text OR (
-           o.type = 'com.rezics.access.account-tombstoned.v1' AND o.data->>'priorOperatorAccountId' = :account_id
+         AND (o.subject = :account_id::uuid::text OR (
+           o.type = 'com.rezics.access.account-tombstoned.v1' AND o.data->>'priorOperatorAccountId' = :account_id::uuid::text
          )))
    ) AS ready
 FROM access.main_lifecycle_delivery d

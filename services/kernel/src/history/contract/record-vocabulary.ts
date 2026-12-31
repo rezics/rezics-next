@@ -185,6 +185,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'access.account.suspend': 6246,
   'access.account.reinstate': 6247,
   'access.standing-parent.governance': 6248,
+  'access.standing-parent.setup': 6249,
   'opening.create': 8000,
   'opening.revise': 8001,
   'opening.retire': 8002,

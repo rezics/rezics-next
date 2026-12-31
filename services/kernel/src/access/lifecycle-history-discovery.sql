@@ -13,15 +13,15 @@ WHERE b.partition_no = :partition_no::integer AND b.position = :position::bigint
   )
   AND (
     (e.payload_state = 'minimized' AND e.subject IS NULL AND e.data = '{}'::jsonb)
-    OR (e.payload_state = 'present' AND e.subject = :account_id::text
-      AND e.data->>'accountId' = :account_id AND (
+    OR (e.payload_state = 'present' AND e.subject = :account_id::uuid::text
+      AND e.data->>'accountId' = :account_id::uuid::text AND (
         (e.type = 'com.rezics.access.account-updated.v1' AND e.partition_no = :account_route::integer / 16
-          AND e.data = jsonb_build_object('accountId', :account_id))
+          AND e.data = jsonb_build_object('accountId', :account_id::uuid::text))
         OR (e.type = 'com.rezics.access.account-discovery-changed.v1'
           AND jsonb_typeof(e.data->'revision') = 'string' AND e.data->>'revision' ~ '^[1-9][0-9]{0,18}$'
           AND jsonb_typeof(e.data->'route') = 'number'
           AND CASE WHEN e.data->>'route' ~ '^[0-9]{1,5}$' THEN (e.data->>'route')::integer / 16 END = e.partition_no
-          AND (e.data->>'source' = 'claim' OR (e.data->>'source' = 'account' AND e.data->'route' = to_jsonb(:account_route)))
+          AND (e.data->>'source' = 'claim' OR (e.data->>'source' = 'account' AND e.data->'route' = to_jsonb(:account_route::integer)))
           AND e.data - ARRAY['route','accountId','source','revision']::text[] = '{}'::jsonb)
       ))
   )

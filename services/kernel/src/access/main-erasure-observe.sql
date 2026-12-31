@@ -8,18 +8,18 @@ WITH owners AS MATERIALIZED (
 ), cut AS MATERIALIZED (
   SELECT workflow_until, frontier, d.revision
   FROM access.erasure e JOIN access.main_erasure_dispatch d USING (route,account_id)
-  WHERE e.route = :route AND e.account_id = :account_id AND workflow_until IS NOT NULL
+  WHERE e.route = :route::integer AND e.account_id = :account_id::uuid AND workflow_until IS NOT NULL
     AND frontier IS NOT NULL AND jsonb_array_length(frontier) <= 4096
   FOR SHARE OF d
 ), late AS MATERIALIZED (
   SELECT EXISTS (SELECT 1 FROM access.erasure_late_item
-                 WHERE route = :route AND account_id = :account_id AND resolved_at IS NULL) AS pending
+                 WHERE route = :route::integer AND account_id = :account_id::uuid AND resolved_at IS NULL) AS pending
 )
 SELECT cut.revision::text AS revision, late.pending AS "lateItems",
        (SELECT jsonb_object_agg(participant, jsonb_build_object(
          'outcome',outcome,'retained',retained,'resolutions',resolutions)) FROM owners) AS outcomes
 FROM cut CROSS JOIN late
-WHERE (SELECT count(*) FROM owners) = cardinality(:participants)
+WHERE (SELECT count(*) FROM owners) = cardinality(:participants::text[])
   -- Invalidate an earlier delivery immediately, even while the locator for
   -- the new copy is still open. A positive observation requires the full cut.
   AND (late.pending OR (

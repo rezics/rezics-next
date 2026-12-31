@@ -8,7 +8,11 @@ import {
   type CommandAuthorization,
 } from '../command/command.ts';
 import { accessCheck, type Access, type AccessCheck } from './check.ts';
-import { commandHistoryIdentityAccounts, declareCommandHistory } from '../history/application/index.ts';
+import {
+  bindCommandHistoryEvidence,
+  commandHistoryIdentityAccounts,
+  declareCommandHistory,
+} from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { isPlatformResource } from './governance-reach.ts';
 import { partitionOf } from '../route/route.ts';
@@ -26,6 +30,40 @@ type Installation = {
   context: GrantCommandContext;
   actions: readonly string[];
 };
+
+/** These trusted product installers have no Account subject. All other
+ * standing grants retain their own attribution and receipt contract. */
+function fixedSetup(input: Installation, actions: readonly string[]) {
+  const { actor } = input.context;
+  if (
+    actor.kind !== 'account' ||
+    actor.requestedBy !== null ||
+    actor.scopes.length !== 0 ||
+    actor.authnEpoch !== 1 ||
+    !isPlatformResource(input.parent.resource)
+  )
+    return false;
+  if (actor.accountId === '00000000-0000-8000-8000-000000000001')
+    return (
+      actor.clientId === 'semantic-setup' &&
+      input.authority.action === 'semantic.setup' &&
+      actions.length === 2 &&
+      actions[0] === 'statement:propose' &&
+      actions[1] === 'subject:create'
+    );
+  if (actor.clientId !== 'content-setup' || input.authority.action !== 'content.setup' || actions.length !== 1)
+    return false;
+  switch (actor.accountId) {
+    case '00000000-0000-8000-8000-000000000002':
+      return actions[0] === 'reaction:set';
+    case '00000000-0000-8000-8000-000000000003':
+      return actions[0] === 'report:create';
+    case '00000000-0000-8000-8000-000000000004':
+      return actions[0] === 'thread:create';
+    default:
+      return false;
+  }
+}
 
 export function installStandingParentGrant(input: Installation) {
   return installParent(input, 'access.standing-parent.install');
@@ -47,11 +85,15 @@ export function installGovernanceStandingParentGrant(input: Omit<Installation, '
  */
 async function installParent(
   input: Installation,
-  kind: 'access.standing-parent.install' | 'access.standing-parent.governance',
+  requestedKind: 'access.standing-parent.install' | 'access.standing-parent.governance',
 ) {
   const { access, authority, context } = input;
   const parent = Object.freeze({ ...input.parent.resource });
   const actions = [...new Set(input.actions)].sort();
+  const kind =
+    requestedKind === 'access.standing-parent.install' && fixedSetup(input, actions)
+      ? 'access.standing-parent.setup'
+      : requestedKind;
   const { actor, pool, deadline } = context;
   if (
     actor.kind !== 'account' ||
@@ -100,7 +142,14 @@ async function installParent(
       },
     },
     async (tx, command) => {
-      if (kind === 'access.standing-parent.governance') {
+      if (kind === 'access.standing-parent.setup') {
+        if (commandHistoryIdentityAccounts(tx).length) throw new GrantDeniedError();
+        bindCommandHistoryEvidence(tx, []);
+        await declareCommandHistory(tx, kind, {
+          response: { artifactType: 'command-receipt/v1', accounts: [] },
+          events: [{ artifactType: 'outbox-event/v1', accounts: [] }],
+        });
+      } else if (kind === 'access.standing-parent.governance') {
         const accounts = commandHistoryIdentityAccounts(tx);
         if (
           !isPlatformResource(parent) ||

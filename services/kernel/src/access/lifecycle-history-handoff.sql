@@ -8,7 +8,7 @@ WITH root AS MATERIALIZED (
   JOIN access.auth_erasure_obligation o USING (route, account_id, version, at)
   WHERE e.route = :route::integer AND e.account_id = :account_id::uuid
     AND e.version = :version::integer AND e.at = :at::timestamptz
-    AND o.partition_no = :route / 16 AND o.receipt_id IS NOT NULL
+    AND o.partition_no = :route::integer / 16 AND o.receipt_id IS NOT NULL
     AND a.state = 'deleted' AND a.authn_fenced AND a.minimum_authn_epoch >= o.minimum_authn_epoch
   FOR SHARE OF e, a, o
 ), observed AS MATERIALIZED (

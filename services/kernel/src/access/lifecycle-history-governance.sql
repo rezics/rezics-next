@@ -20,5 +20,5 @@ SELECT c.continuation_id AS "continuationId", c.operation_key AS "operationKey",
        ) AS "platformDone"
 FROM access.committed_continuation c
 JOIN core.outbox o ON o.partition_no=:route::integer / 16 AND o.position=:position::bigint AND o.event_seq=0
-WHERE c.route=:route AND c.account_id=:account_id::uuid AND c.barrier_receipt_id=:receipt_id::uuid
+WHERE c.route=:route::integer AND c.account_id=:account_id::uuid AND c.barrier_receipt_id=:receipt_id::uuid
 LIMIT 1 FOR SHARE OF c,o;

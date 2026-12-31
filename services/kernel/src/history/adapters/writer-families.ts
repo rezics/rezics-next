@@ -137,6 +137,10 @@ async function installWriterTypes(tx: CommandTransaction, history: HistoryRegist
       const id =
         artifactType === 'outbox-event/v1' ? 0 : COMMAND_HISTORY_KINDS[producer as keyof typeof COMMAND_HISTORY_KINDS];
       if (id === undefined) continue;
+      if (artifactType === 'command-receipt/v1' && producer === 'access.standing-parent.setup') {
+        add(producer, id, 'technical');
+        continue;
+      }
       const owner = producer === LIBRARY_BULK_TARGET_COMMAND_KIND ? LIBRARY_BULK_TARGET_HISTORY_OWNER : producer;
       if (history.owner(artifactType, owner)) {
         add(producer, id, 'associated');
