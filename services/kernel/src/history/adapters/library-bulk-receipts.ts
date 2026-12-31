@@ -8,6 +8,7 @@ import {
   type CommandTransaction,
 } from '../../command/command.ts';
 import { nativeReceiptKeyCandidates } from '../../command/receipt-key.ts';
+import { nativeSourceQuery } from '../../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type {
   HistoryArtifact,
@@ -27,14 +28,19 @@ import {
 import { lockHistoryBarrier, recordHistoryReceivingProof, verifyCurrentHistoryReceiving } from './receiving.ts';
 import { minimizeHistoryReceipt } from './receipt.ts';
 import { nativePool } from './handles.ts';
+import { bulkTargetLocator, bulkTargetWriter } from './library-bulk-receipt-owner.ts';
+import receiptProof from './library-bulk-receipt-proof.sql';
 
 type SourceRow = Readonly<{
   phase: string;
+  confirmed: boolean;
   sourceDigest: string;
   request: Record<string, unknown>;
   target: Record<string, unknown>;
   receipt: LibraryBulkReceiptLocator;
   state: string;
+  reason: string | null;
+  resultingMemberId: string | null;
   evidence: unknown;
 }>;
 type CoreReceipt = Readonly<{
@@ -51,6 +57,8 @@ type LibraryBulkReceiptEvidence = Readonly<{
   receipt: LibraryBulkReceiptLocator;
   transactionId: string | null;
   outcome: 'applied' | 'no_effect' | 'conflict' | 'denied' | 'failed' | 'cancelled';
+  reason: string | null;
+  resultingMemberId: string | null;
 }>;
 type DispositionBinding = Readonly<{
   source: LibraryBulkReceiptBinding;
@@ -92,6 +100,8 @@ function receiptEvidence(value: unknown): LibraryBulkReceiptEvidence | null {
     typeof sourceDigest !== 'string' ||
     (transactionId !== null && typeof transactionId !== 'string') ||
     !isTerminalOutcome(outcome) ||
+    (value.reason !== null && typeof value.reason !== 'string') ||
+    (value.resultingMemberId !== null && typeof value.resultingMemberId !== 'string') ||
     typeof receipt.partition !== 'number' ||
     typeof receipt.principalId !== 'string' ||
     receipt.principalKind !== 'account' ||
@@ -114,6 +124,8 @@ function receiptEvidence(value: unknown): LibraryBulkReceiptEvidence | null {
     },
     transactionId,
     outcome,
+    reason: value.reason,
+    resultingMemberId: value.resultingMemberId,
   };
 }
 
@@ -156,6 +168,7 @@ function remoteTarget(row: SourceRow, route: number): boolean {
   const requestedCollectionId = row.request.collectionId;
   const targetRoute = typeof collectionId === 'string' ? routeOf(collectionId) : null;
   return (
+    !(isRecord(row.evidence) && Object.hasOwn(row.evidence, 'localTarget')) &&
     ((action === 'add_to_collection' && targetKind === 'subject') ||
       (action === 'remove_from_collection' && targetKind === 'occurrence')) &&
     targetRoute !== null &&
@@ -172,12 +185,17 @@ async function sourceRow(
 ): Promise<SourceRow | null> {
   const row = (
     await tx.query<SourceRow>(
-      `SELECT operation.source_digest AS "sourceDigest", operation.phase, operation.request, target.target, target.receipt,
-        target.state, target.evidence
+      `SELECT operation.source_digest AS "sourceDigest", operation.phase, operation.confirmed_at IS NOT NULL AS confirmed,
+        jsonb_build_object('action',operation.request->'action','collectionId',operation.request->'collectionId') AS request,
+        jsonb_build_object('kind',target.target_kind,'collectionId',target.target->'collectionId') AS target,
+        target.receipt, target.state, target.reason, target.evidence,
+        target.resulting_member_id AS "resultingMemberId"
        FROM library.bulk_operation operation
        JOIN library.bulk_target target ON target.route=operation.route
          AND target.operation_id=operation.operation_id AND target.account_id=operation.account_id
          AND target.source_digest=operation.source_digest AND target.ordinal < operation.target_count
+         AND target.target->>'operationId'=operation.operation_id::text AND target.target->>'ordinal'=target.ordinal::text
+         AND target.target->>'kind'=target.target_kind
          AND target.receipt->>'digest'=encode(sha256(convert_to(target.source_digest||':'||target.target::text,'UTF8')),'hex')
        WHERE operation.route=$1 AND operation.operation_id=$2 AND operation.account_id=$3 AND target.ordinal=$4
        FOR ${lock.toUpperCase()} OF operation,target`,
@@ -233,19 +251,8 @@ async function readReceipt(
   if (rows.length !== 1) return null;
   const receipt = rows[0]!;
   if (!Buffer.from(receipt.digest).equals(Buffer.from(binding.receipt.digest, 'hex'))) return null;
-  const token = /^rk1\.(0|[1-9][0-9]*)\.([A-Za-z0-9_-]{43})$/.exec(receipt.idempotencyKey);
-  const version = Number(token?.[1]);
-  if (!token || !Number.isInteger(version) || version > 0xffff) return null;
-  const locator = {
-    artifactType: 'command-receipt/v1' as const,
-    partitionNo: binding.receipt.partition,
-    principalKind: 'account' as const,
-    principalId: binding.accountId,
-    commandKindId: LIBRARY_BULK_TARGET_COMMAND_KIND_ID,
-    keyVersion: version,
-    keyToken: Buffer.from(token[2]!, 'base64url').toString('hex'),
-  };
-  return { locator, receipt };
+  const locator = bulkTargetLocator(binding.receipt.partition, binding.accountId, receipt.idempotencyKey);
+  return locator ? { locator, receipt } : null;
 }
 
 function evidenceMatches(
@@ -268,6 +275,17 @@ function evidenceMatches(
   );
 }
 
+/** The curator or delegating principal can erase first. Recheck a prior
+ * receiving proof on this exact role union, epoch and physical locator. */
+export async function priorBulkReceiving(tx: CommandTransaction, artifact: HistoryArtifact) {
+  for (const { accountId, accountRoute } of artifact.accounts) {
+    const committed = await sourceBarrier(tx, accountId, accountRoute);
+    if (committed && (await verifyCurrentHistoryReceiving(tx, { accountId, accountRoute, ...committed }, artifact)))
+      return true;
+  }
+  return false;
+}
+
 async function readiness(
   tx: CommandTransaction,
   artifact: HistoryArtifact,
@@ -283,7 +301,8 @@ async function readiness(
 
   const sourceAccount = artifact.locator.principalId;
   const sourceRoute = routeOf(sourceAccount);
-  if (sourceRoute === null || artifact.locator.principalKind !== 'account')
+  const writer = bulkTargetWriter(artifact, barrier);
+  if (sourceRoute === null || artifact.locator.principalKind !== 'account' || writer?.actor.accountId !== sourceAccount)
     return pending('library-bulk-receipt-source-unavailable');
 
   // The actual artifact locator, rather than caller JSON, is authoritative here. Locate the
@@ -293,26 +312,25 @@ async function readiness(
       `SELECT idempotency_key AS "idempotencyKey",request_digest AS digest,transaction_id AS "transactionId",
         payload_state AS "payloadState",response
        FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
-        AND command_kind=$3 AND idempotency_key=$4 FOR UPDATE`,
-      [artifact.partition, sourceAccount, LIBRARY_BULK_TARGET_COMMAND_KIND, receiptToken(artifact.locator)],
+        AND command_kind=$3 AND idempotency_key=$4 AND history_kind_id=$5 AND history_roles=$6 FOR UPDATE`,
+      [
+        artifact.partition,
+        sourceAccount,
+        LIBRARY_BULK_TARGET_COMMAND_KIND,
+        receiptToken(artifact.locator),
+        LIBRARY_BULK_TARGET_COMMAND_KIND_ID,
+        artifact.accounts.length,
+      ],
     )
   ).rows[0];
-  if (!exact) return pending('library-bulk-receipt-source-unavailable');
+  if (!exact || exact.idempotencyKey !== receiptToken(artifact.locator))
+    return pending('library-bulk-receipt-source-unavailable');
   const coreReceipt: CoreReceipt = exact;
 
-  if (coreReceipt.payloadState === 'minimized') {
-    const sourceErasure = await sourceBarrier(tx, sourceAccount, sourceRoute);
-    if (!sourceErasure) return pending('library-bulk-receipt-minimized-source-proof-unavailable');
-    const sourceBarrierValue = {
-      accountId: sourceAccount,
-      accountRoute: sourceRoute,
-      version: sourceErasure.version,
-      at: sourceErasure.at,
-    };
-    return (await verifyCurrentHistoryReceiving(tx, sourceBarrierValue, artifact))
+  if (coreReceipt.payloadState === 'minimized')
+    return (await priorBulkReceiving(tx, artifact))
       ? { ready: true }
       : pending('library-bulk-receipt-minimized-source-proof-unavailable');
-  }
 
   const evidence = receiptEvidence(coreReceipt.response);
   if (!evidence || evidence.transactionId === null || coreReceipt.transactionId === null)
@@ -325,7 +343,11 @@ async function readiness(
     ordinal: evidence.ordinal,
     receipt: evidence.receipt,
   };
-  if (!validBinding(binding) || !evidenceMatches(coreReceipt.response, coreReceipt, binding))
+  if (
+    binding.receipt.partition !== artifact.partition ||
+    !validBinding(binding) ||
+    !evidenceMatches(coreReceipt.response, coreReceipt, binding)
+  )
     return pending('library-bulk-receipt-response-unavailable');
   if (
     !nativeReceiptKeyCandidates(tx, LIBRARY_BULK_TARGET_COMMAND_KIND, sourceAccount, binding.receipt.key).includes(
@@ -333,8 +355,47 @@ async function readiness(
     )
   )
     return pending('library-bulk-receipt-locator-mismatch');
-  const source = await sourceRow(tx, binding, 'share');
-  if (!source) return pending('library-bulk-receipt-source-manifest-unavailable');
+  let localAction: string | null = null;
+  if ('localTarget' in coreReceipt.response) {
+    const local = coreReceipt.response.localTarget;
+    if (
+      !isRecord(local) ||
+      local.route !== sourceRoute ||
+      partitionOf(sourceRoute) !== artifact.partition ||
+      (local.action !== 'set_status' &&
+        local.action !== 'remove_from_library' &&
+        local.action !== 'add_to_collection' &&
+        local.action !== 'remove_from_collection') ||
+      ((local.action === 'set_status' || local.action === 'remove_from_library') && writer.owner !== writer.actor)
+    )
+      return pending('library-bulk-receipt-local-binding-unavailable');
+    localAction = local.action;
+  }
+  const source = localAction === null ? await sourceRow(tx, binding, 'share') : null;
+  if (!source) {
+    // A local receipt commits its acknowledgement. A remote one never does,
+    // even on a neighbouring route sharing the same physical partition.
+    const verified = await nativeSourceQuery(tx, receiptProof, {
+      partition_no: artifact.partition,
+      route: sourceRoute,
+      account_id: sourceAccount,
+      operation_id: binding.operationId,
+      ordinal: Number(binding.ordinal),
+      command_kind: LIBRARY_BULK_TARGET_COMMAND_KIND,
+      kind_id: LIBRARY_BULK_TARGET_COMMAND_KIND_ID,
+      storage_key: coreReceipt.idempotencyKey,
+      locator: Buffer.from(encodeLocator(artifact.locator)),
+      owner_count: artifact.accounts.length,
+      barrier_route: barrier.accountRoute,
+      barrier_id: barrier.accountId,
+      barrier_version: barrier.version,
+      barrier_at: barrier.at,
+      local_action: localAction,
+    });
+    return verified ? { ready: true } : pending('library-bulk-receipt-source-manifest-unavailable');
+  }
+  if (!source.confirmed || source.phase === 'preview')
+    return pending('library-bulk-receipt-source-manifest-unavailable');
   if (source.evidence !== null) {
     const sourceEvidence = receiptEvidence(source.evidence);
     if (
@@ -343,7 +404,12 @@ async function readiness(
       !isDeepStrictEqual(source.evidence, coreReceipt.response)
     )
       return pending('library-bulk-receipt-source-acknowledgement-changed');
-    if (source.state !== sourceEvidence.outcome) return pending('library-bulk-receipt-source-acknowledgement-changed');
+    if (
+      source.state !== sourceEvidence.outcome ||
+      source.reason !== sourceEvidence.reason ||
+      source.resultingMemberId !== sourceEvidence.resultingMemberId
+    )
+      return pending('library-bulk-receipt-source-acknowledgement-changed');
     return { ready: true };
   }
 
@@ -352,15 +418,15 @@ async function readiness(
     barrier.accountId === sourceAccount &&
     barrier.accountRoute === sourceRoute &&
     sourceErasure?.version === barrier.version &&
-    sourceErasure.at === barrier.at &&
-    (await sourceRow(tx, binding, 'share')) !== null
+    sourceErasure.at === barrier.at
   )
     return { ready: true };
   return pending('library-bulk-receipt-source-acknowledgement-pending');
 }
 
-// A preview cannot dispatch a target command. Require the exact never-admitted
-// source and its terminal account, plus the absence of every retained key version.
+// A source cancelled before confirmation cannot dispatch a target command either.
+// Require the locked never-admitted source, its terminal account and the
+// absence of every retained key version, including any raw key.
 // A failed lookup or a conflicting receipt cannot enter the absence branch.
 async function lockDispositionDomain(tx: CommandTransaction, binding: LibraryBulkReceiptBinding) {
   const result = await tx.query<{ generation: string }>(
@@ -374,7 +440,14 @@ async function lockDispositionDomain(tx: CommandTransaction, binding: LibraryBul
 }
 
 function unusedPreview(row: SourceRow): boolean {
-  return row.phase === 'preview' && row.state === 'pending' && row.evidence === null;
+  return (
+    row.confirmed === false &&
+    (row.phase === 'preview' || row.phase === 'completed') &&
+    row.evidence === null &&
+    row.resultingMemberId === null &&
+    ((row.state === 'pending' && row.reason === null) ||
+      (row.phase === 'completed' && row.state === 'cancelled' && row.reason === 'cancel_requested'))
+  );
 }
 
 export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry): LibraryBulkReceiptDispositionPort {
@@ -408,7 +481,7 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
                 : null,
             );
           }
-          if (row.phase === 'preview') return noEffect(null);
+          if (!row.confirmed || row.phase === 'preview') return noEffect(null);
           const evidence = resolved.receipt.response;
           if (resolved.receipt.payloadState === 'present' && !evidenceMatches(evidence, resolved.receipt, source))
             return noEffect(null);
@@ -470,7 +543,7 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
       // The account fence and unchanged preview prohibit a later target dispatch.
       // Do not reenter a foreign receipt store while holding the source command.
       if (held.transactionId === null) return unusedPreview(source);
-      if (source.phase === 'preview') return false;
+      if (!source.confirmed || source.phase === 'preview') return false;
       if (source.evidence !== null) {
         const raw = source.evidence;
         if (!isRecord(raw)) return false;
@@ -478,6 +551,8 @@ export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry
         if (
           !evidence ||
           source.state !== evidence.outcome ||
+          source.reason !== evidence.reason ||
+          source.resultingMemberId !== evidence.resultingMemberId ||
           evidence.transactionId !== held.transactionId ||
           evidence.operationId !== binding.operationId ||
           evidence.ordinal !== binding.ordinal ||

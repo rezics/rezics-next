@@ -1,12 +1,19 @@
 import { expect, test } from 'bun:test';
 import type { CommandTransaction } from '../../src/command/command.ts';
 import { bindReceiptKeys, encodeReceiptKey } from '../../src/command/receipt-key.ts';
+import { sealHistoryAccount } from '../../src/history/adapters/gates.ts';
+import { bulkTargetLocator } from '../../src/history/adapters/library-bulk-receipt-owner.ts';
 import { libraryBulkReceiptReadiness } from '../../src/history/adapters/library-bulk-receipts.ts';
 import type { HistoryArtifact, HistoryBarrier } from '../../src/history/contract/index.ts';
-import { LIBRARY_BULK_TARGET_COMMAND_KIND_ID } from '../../src/history/contract/index.ts';
+import {
+  ACCOUNT_ROLE_BITS as bits,
+  encodeLocator,
+  LIBRARY_BULK_TARGET_COMMAND_KIND_ID,
+} from '../../src/history/contract/index.ts';
 import type { TargetEvidence } from '../../src/library/bulk-contract.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openGrowthDatabase } from '../support/growth.ts';
 
 const sourceRoute = 0x1200;
 const targetRoute = 0x2410;
@@ -52,7 +59,10 @@ const artifact: HistoryArtifact = {
     keyVersion: 2,
     keyToken: Buffer.from(targetReceiptToken.split('.')[2]!, 'base64url').toString('hex'),
   },
-  accounts: [{ accountRoute: sourceRoute, accountId, roles: 32 }],
+  accounts: [
+    { accountRoute: sourceRoute, accountId, roles: bits.actor | bits.principal | bits['acting-human'] },
+    { accountRoute: targetRoute, accountId: newId(targetRoute), roles: bits.owner },
+  ],
 };
 const barrier: HistoryBarrier = {
   accountRoute: sourceRoute,
@@ -70,11 +80,15 @@ function transaction(input: {
   response?: unknown;
 }) {
   const source = {
+    phase: 'applying',
+    confirmed: true,
     sourceDigest,
     request: { action: 'add_to_collection', collectionId },
     target: { kind: 'subject', collectionId },
     receipt,
     state: input.sourceState,
+    reason: input.sourceEvidence?.reason ?? null,
+    resultingMemberId: input.sourceEvidence?.resultingMemberId ?? null,
     evidence: input.sourceEvidence,
   };
   const exactReceipt = {
@@ -127,6 +141,14 @@ test('History accepts the exact committed source acknowledgement and tombstone-b
   );
   expect(changedBarrier).toMatchObject({ ready: false });
 
+  const curator = artifact.accounts[1]!;
+  const wrongBarrier = await libraryBulkReceiptReadiness(
+    transaction({ sourceEvidence: null, sourceState: 'reconciling' }),
+    artifact,
+    { ...barrier, accountId: curator.accountId, accountRoute: curator.accountRoute },
+  );
+  expect(wrongBarrier).toMatchObject({ ready: false });
+
   const changedAcknowledgement = await libraryBulkReceiptReadiness(
     transaction({
       sourceEvidence: { ...evidence, resultingMemberId: newId(targetRoute) },
@@ -148,4 +170,83 @@ test('History accepts the exact committed source acknowledgement and tombstone-b
     barrier,
   );
   expect(missingTransaction).toMatchObject({ ready: false });
+});
+
+test('a neighbouring route sharing a partition needs the exact archived acknowledgement and no contradictory live target', async () => {
+  const db = await openGrowthDatabase();
+  const tx = await db.admin.connect();
+  try {
+    await tx.query('BEGIN');
+    bindReceiptKeys(tx, keyRing);
+    const destination = sourceRoute + 1;
+    const partition = partitionOf(destination);
+    expect(partition).toBe(partitionOf(sourceRoute));
+    const locator = bulkTargetLocator(partition, accountId, targetReceiptToken)!;
+    const accounts = [
+      artifact.accounts[0]!,
+      { accountId: newId(destination), accountRoute: destination, roles: bits.owner },
+    ];
+    const remote = {
+      ...evidence,
+      receipt: { ...receipt, partition },
+      transactionId: newId(destination),
+      resultingMemberId: newId(destination),
+    };
+    await tx.query(
+      `INSERT INTO core.receipt(partition_no,principal_kind,principal_id,command_kind,idempotency_key,
+        request_digest,transaction_id,epoch,position,history_kind_id,history_roles,response)
+       VALUES($1,'account',$2,$3,$4,$5,$6,1,1,4000,2,$7)`,
+      [
+        partition,
+        accountId,
+        receipt.commandKind,
+        targetReceiptToken,
+        Buffer.from(receipt.digest, 'hex'),
+        remote.transactionId,
+        remote,
+      ],
+    );
+    for (const ref of accounts) {
+      await tx.query(
+        `INSERT INTO core.history_locator(partition_no,account_route,account_id,artifact_type,locator,roles,minimizer_version)
+         VALUES($1,$2,$3,'command-receipt/v1',$4,$5,1)`,
+        [partition, ref.accountRoute, ref.accountId, Buffer.from(encodeLocator(locator)), ref.roles],
+      );
+    }
+    await tx.query(
+      `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','deleted',$2)`,
+      [sourceRoute, accountId],
+    );
+    const erased = await tx.query<{ version: number; at: string }>(
+      'INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now()) RETURNING version,at::text',
+      [sourceRoute, accountId],
+    );
+    await sealHistoryAccount(tx, partition, sourceRoute, accountId);
+    const ready = () =>
+      libraryBulkReceiptReadiness(tx, { partition, locator, accounts }, { ...barrier, ...erased.rows[0]! });
+    const acknowledge = (value: TargetEvidence) =>
+      tx.query(
+        `INSERT INTO library.bulk_receipt_ack(route,transaction_id,evidence_digest)
+       VALUES($1,$2,sha256(convert_to($3::jsonb::text,'UTF8')))`,
+        [sourceRoute, remote.transactionId, value],
+      );
+    expect(await ready()).toMatchObject({ ready: false });
+    await tx.query('SAVEPOINT mismatched');
+    await acknowledge({ ...remote, resultingMemberId: newId(destination) });
+    expect(await ready()).toMatchObject({ ready: false });
+    await tx.query('ROLLBACK TO SAVEPOINT mismatched');
+    await acknowledge(remote);
+    expect(await ready()).toEqual({ ready: true });
+    await tx.query(
+      `INSERT INTO library.bulk_target(route,operation_id,ordinal,account_id,subject_id,target_kind,
+        target,source_digest,receipt,created_transaction_id,state,chunk_index)
+       VALUES($1,$2,0,$3,$4,'subject','{}',$5,$6,$7,'pending',0)`,
+      [sourceRoute, operationId, accountId, newId(sourceRoute), sourceDigest, remote.receipt, newId(sourceRoute)],
+    );
+    expect(await ready()).toMatchObject({ ready: false });
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+    await db.close();
+  }
 });
