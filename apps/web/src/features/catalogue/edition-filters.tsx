@@ -1,14 +1,18 @@
-import { useId, useMemo, useState, useRef, type Ref } from 'react';
+import { useId, useMemo, useState, useRef } from 'react';
+import { ListFilter, Search, X } from 'lucide-react';
 import type { WorkReleaseCardField } from '@rezics/client';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { FilterChip, FilterGroup, FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { languageName } from '../../subject/language';
 import { timePresentation, readingDateText } from '../../subject/time-presentation';
 import { spoilerLevel } from '../pages/reading-values';
+import type { ReleaseArrival } from './native-release-visit';
 import { admitWorkReleaseCards } from './work-release-cards';
 
 // A missing field is a separate choice. A withheld or unreadable field never supplies a filter.
@@ -74,27 +78,46 @@ function attributes(fields: Record<string, WorkReleaseCardField>, locale: string
 }
 
 function EditionFilter({
+  property,
   label,
   options,
   value,
   change,
-  trigger,
 }: {
-  trigger?: Ref<HTMLButtonElement> | undefined;
+  property: Property;
   label: string;
   options: Attribute[];
   value: string;
   change: (value: string) => void;
 }) {
   const id = useId();
+  if (options.length <= 9) {
+    // Keep the same number of columns when checking a choice adds an icon.
+    const width =
+      property === 'schema:datePublished' ? 'min-w-14 basis-14' : options.length === 4 ? 'basis-[40%]' : 'basis-[28%]';
+    return (
+      <FilterGroup label={label} layout={property === 'schema:publisher' ? 'list' : 'auto'}>
+        {options.map((option) => (
+          <FilterOption
+            key={option.value}
+            className={width}
+            selected={value === option.value}
+            unrestricted={!option.value}
+            onClick={() => change(value === option.value ? '' : option.value)}
+          >
+            <bdi lang={option.lang}>{option.label}</bdi>
+          </FilterOption>
+        ))}
+      </FilterGroup>
+    );
+  }
   return (
-    <Field className="min-w-0 gap-1">
-      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+    <Field className="min-w-0 gap-2 py-4 first:pt-1 last:pb-1">
+      <FieldLabel htmlFor={id} className="text-sm font-semibold">
         {label}
       </FieldLabel>
       <Select value={value} items={options} onValueChange={(next) => change(next ?? '')}>
         <SelectTrigger
-          ref={trigger}
           id={id}
           aria-label={label}
           className="w-full min-w-0 data-[size=default]:h-auto min-h-9 pointer-coarse:min-h-11 whitespace-normal"
@@ -120,15 +143,16 @@ function EditionFilter({
 type Source = {
   work: string;
   software?: boolean;
+  paginated?: boolean;
+  arrival?: ReleaseArrival | undefined;
   rows: readonly unknown[];
   cards: unknown;
   items: readonly Edition[];
   book?: { initial: EditionSelection | undefined; focused: Edition | undefined };
 };
 
-/** Mounted within one authorized stream window. Filtering never advances a cursor or requests another page. */
+/** Keep criteria with the authorized visit. Only the current native page supplies rows and labels. */
 export function useEditionFilters(source: Source | undefined, locale: string, level: number) {
-  const languageTrigger = useRef<HTMLButtonElement>(null);
   const o = { locale: locale as never };
   const cards = useMemo(() => {
     const byMembership = new Map<string, Attributes>();
@@ -178,6 +202,14 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     );
   }
   const [initial] = useState(() => {
+    const arrival = source?.arrival;
+    if (arrival?.selection) {
+      const { filters, title } = arrival.selection;
+      const exact = items.find((item) => key(item) === arrival.holder + ':' + arrival.statement);
+      // Reread and recheck the very same statement before accepting a selection from a previous visit.
+      if (exact && matchesSelection(exact, filters, normalize(title))) return arrival.selection;
+      return;
+    }
     const book = source?.book;
     if (!book?.initial) return;
     const { focused, initial } = book;
@@ -189,21 +221,22 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const [title, setTitle] = useState(initial?.title ?? '');
   const query = normalize(title);
   const filtered = !!query || properties.some((property) => !!filters[property]);
-  const selection = source?.book && filtered ? { title, filters } : undefined;
+  const selection = filtered ? { title, filters } : undefined;
   const matches = (item: Edition) => !filtered || matchesSelection(item, filters, query);
-  if (items.length < 2 && !initial) return { controls: null, matches: () => true, notes, release, selectionKey: '' };
+  if (!source || (!filtered && !initial && (!items.length || (items.length === 1 && !source.paginated))))
+    return { controls: null, matches, notes, release, selectionKey: '' };
 
   const shown = items.filter(matches).length;
   const showUnspecified = { ...filters, 'schema:inLanguage': missingLanguage };
   const canRecover =
-    source?.software &&
+    source.software &&
     !shown &&
-    filters['schema:inLanguage'] &&
+    !!filters['schema:inLanguage'] &&
     items.some((item) => matchesSelection(item, showUnspecified, query));
   const allLanguages = { ...filters, 'schema:inLanguage': '' };
   const canCheckPackages =
-    source?.software &&
-    filters['schema:inLanguage'] &&
+    source.software &&
+    !!filters['schema:inLanguage'] &&
     items.some(
       (item) =>
         !matches(item) &&
@@ -213,115 +246,69 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const labels: Record<Property, string> = {
     'schema:inLanguage': m.catalogue_file_language({}, o),
     'schema:datePublished': m.correction_year({}, o),
-    'schema:publisher': m.release_search_publisher({}, o),
+    'schema:publisher': source.book ? m.literary_edition_catalogue_publisher({}, o) : m.release_search_publisher({}, o),
     'wdt:P437': m.literary_edition_compare_format({}, o),
     'schema:gamePlatform': m.game_reader_compare_platform_label({}, o),
   };
-  const selectors = ordered.flatMap((property) => {
+  const selectors: Selector[] = ordered.flatMap((property) => {
     const distinct = new Map<string, Attribute>();
     for (const item of items) for (const option of values(item, property) ?? []) distinct.set(option.value, option);
-    const carried = initial?.filters[property];
-    if (carried && filters[property] === carried && !distinct.has(carried)) {
-      // Language and year have their own labels. Avoid replaying another window’s target summaries.
+    const carried = filters[property];
+    const peers = identityPeers(
+      [...distinct.values()],
+      (item) => item.value,
+      (item) => [item.label],
+    );
+    if (carried && !distinct.has(carried)) {
+      // A target summary can disappear on replacement. Only a scalar choice still names itself.
       const name =
         property === 'schema:inLanguage'
-          ? languageName(carried, locale)
+          ? carried === missingLanguage
+            ? m.book_reader_language_unknown({}, o)
+            : languageName(carried, locale)
           : property === 'schema:datePublished'
             ? carried
             : undefined;
       distinct.set(carried, { value: carried, label: name || m.literary_edition_absent({}, o) });
     }
-    if (!distinct.size || (!carried && distinct.size === 1 && items.every((item) => values(item, property)?.length)))
+    if (
+      !distinct.size ||
+      (!source.paginated && !carried && distinct.size === 1 && items.every((item) => values(item, property)?.length))
+    )
       return [];
     const options = [...distinct.values()].sort((left, right) =>
       property === 'schema:datePublished'
         ? Number(right.value) - Number(left.value)
         : left.label.localeCompare(right.label, locale),
     );
+    const choices = options.map((option) =>
+      peers.has(option.value)
+        ? { ...option, label: option.label + ' · ' + shortenIdentifier(option.value, peers.get(option.value)) }
+        : option,
+    );
     return [
       {
         property,
-        active: options.find((option) => option.value === filters[property])?.label,
-        control: (
-          <EditionFilter
-            key={property}
-            trigger={property === 'schema:inLanguage' ? languageTrigger : undefined}
-            label={labels[property]}
-            options={[{ value: '', label: m.library_state_all({}, o) }, ...options]}
-            value={filters[property] ?? ''}
-            change={(value) => setFilters((previous) => ({ ...previous, [property]: value }))}
-          />
-        ),
+        label: labels[property],
+        active: choices.find((option) => option.value === carried),
+        options: [{ value: '', label: m.library_state_all({}, o) }, ...choices],
       },
     ];
   });
-  const primary = selectors.filter(
-    ({ property }) => property === 'schema:gamePlatform' || property === 'schema:inLanguage',
-  );
-  const extra = selectors.filter((row) => !primary.includes(row));
-  const compact = !!source?.software && !!primary.length && (items.length > 4 || extra.length > 1);
-  const selectorGrid = 'grid min-w-0 grid-cols-2 gap-3 empty:hidden sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]';
-  const searchLabel = source?.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o);
-  const find = (!source?.software || items.length > 4) && (
-    <Input
-      aria-label={searchLabel}
-      maxLength={source?.book ? 256 : undefined}
-      placeholder={searchLabel}
-      type="search"
-      value={title}
-      onChange={(event) => setTitle(event.currentTarget.value)}
-    />
-  );
-  const languageChoice = (label: string, selection: Filters) => (
-    <Button
-      type="button"
-      variant="link"
-      className="ui-control h-auto max-w-full text-start px-0 whitespace-normal underline"
-      onClick={() => {
-        setFilters(selection);
-        languageTrigger.current?.focus();
-      }}
-    >
-      {label}
-    </Button>
-  );
   const controls = (
-    <fieldset className="min-w-0 space-y-3" data-slot="edition-page-filters">
-      <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
-      {!compact && find}
-      <div className={selectorGrid}>{(compact ? primary : selectors).map(({ control }) => control)}</div>
-      {compact && (
-        <NativeDisclosure
-          label={[
-            ...(find ? [query ? title : m.library_column_title({}, o)] : []),
-            ...extra.map(({ property, active }) => active ?? labels[property]),
-          ].join(' · ')}
-        >
-          <div className="space-y-3">
-            {find}
-            <div className={selectorGrid}>{extra.map(({ control }) => control)}</div>
-          </div>
-        </NativeDisclosure>
-      )}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <p role="status">{m.favorites_filter_count({ shown, total: items.length }, o)}</p>
-        <Button
-          className="ui-control-sm"
-          size="sm"
-          variant="ghost"
-          type="button"
-          disabled={!filtered}
-          onClick={() => {
-            setTitle('');
-            setFilters({});
-          }}
-        >
-          {m.favorites_filter_clear({}, o)}
-        </Button>
-      </div>
-      {canCheckPackages && languageChoice(m.game_reader_all_languages({}, o), allLanguages)}
-      {canRecover && languageChoice(m.game_reader_missing_language({}, o), showUnspecified)}
-    </fieldset>
+    <EditionControls
+      searchLabel={source.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o)}
+      title={title}
+      setTitle={setTitle}
+      locale={locale}
+      shown={shown}
+      total={items.length}
+      selectors={selectors}
+      filters={filters}
+      setFilters={setFilters}
+      checkPackages={canCheckPackages ? allLanguages : undefined}
+      recover={canRecover ? showUnspecified : undefined}
+    />
   );
   return {
     controls,
@@ -330,6 +317,170 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     release,
     selection,
     restored: !!initial,
-    selectionKey: JSON.stringify([query, filters]),
+    selectionKey: JSON.stringify([query, ...properties.map((property) => filters[property] || '')]),
   };
+}
+
+type Selector = { property: Property; label: string; active: Attribute | undefined; options: Attribute[] };
+
+/** Draft choices belong to the current page, independent of committed criteria and row inspection. */
+function EditionControls({
+  searchLabel,
+  title,
+  setTitle,
+  locale,
+  shown,
+  total,
+  selectors,
+  filters,
+  setFilters,
+  checkPackages,
+  recover,
+}: {
+  searchLabel: string;
+  title: string;
+  setTitle(title: string): void;
+  locale: string;
+  shown: number;
+  total: number;
+  selectors: Selector[];
+  filters: Filters;
+  setFilters(filters: Filters): void;
+  checkPackages: Filters | undefined;
+  recover: Filters | undefined;
+}) {
+  const o = { locale: locale as never };
+  const trigger = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [draft, edit] = useState<Filters>();
+  const clear = m.favorites_filter_clear({}, o);
+  const heading = m.search_filters({}, o);
+  const selected = selectors.flatMap(({ property, label, active }) => (active ? [{ property, label, active }] : []));
+  const apply = (selection: Filters) => {
+    setFilters(selection);
+    queueMicrotask(() => (trigger.current ?? search.current)?.focus());
+  };
+  const languageChoice = (label: string, selection: Filters) => (
+    <Button
+      type="button"
+      variant="link"
+      className="ui-control h-auto max-w-full text-start px-0 whitespace-normal underline"
+      onClick={() => apply(selection)}
+    >
+      {label}
+    </Button>
+  );
+  return (
+    <fieldset className="min-w-0 space-y-2" data-slot="edition-page-filters">
+      <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 grow basis-80 items-center gap-2">
+          <InputGroup className="min-w-0 max-w-md max-md:h-11 pointer-coarse:h-11">
+            <InputGroupInput
+              ref={search}
+              dir="auto"
+              autoComplete="off"
+              aria-label={searchLabel}
+              maxLength={256}
+              placeholder={searchLabel}
+              type="search"
+              value={title}
+              className="max-md:h-11 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+              onChange={(event) => setTitle(event.currentTarget.value)}
+            />
+            <InputGroupAddon>
+              <Search aria-hidden />
+            </InputGroupAddon>
+            {title && (
+              <InputGroupButton
+                size="icon-sm"
+                className="ui-touch-target shrink-0"
+                aria-label={m.header_search_clear({}, o)}
+                onClick={() => {
+                  setTitle('');
+                  search.current?.focus();
+                }}
+              >
+                <X aria-hidden />
+              </InputGroupButton>
+            )}
+          </InputGroup>
+          {selectors.length > 0 && (
+            <Button
+              ref={trigger}
+              type="button"
+              variant="secondary"
+              className="ui-control shrink-0"
+              aria-haspopup="dialog"
+              aria-expanded={!!draft}
+              aria-label={heading}
+              onClick={() => edit(filters)}
+            >
+              <ListFilter aria-hidden />
+              {heading}
+            </Button>
+          )}
+        </div>
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.favorites_filter_count({ shown, total }, o)}
+        </p>
+      </div>
+      {selected.length > 0 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {selected.map(({ property, label, active }) => (
+            <FilterChip
+              key={property}
+              aria-label={m.board_watch_remove_choice({ field: label, name: active.label }, o)}
+              onClick={() => apply({ ...filters, [property]: '' })}
+            >
+              {label} · <bdi lang={active.lang}>{active.label}</bdi>
+            </FilterChip>
+          ))}
+          <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => apply({})}>
+            {clear}
+          </Button>
+        </div>
+      )}
+      {selectors.length > 0 && (
+        <ResponsiveDialog
+          open={!!draft}
+          onOpenChange={(open) => edit(open ? filters : undefined)}
+          title={heading}
+          description={m.favorites_filter_page({}, o)}
+          closeLabel={m.search_close_filters({}, o)}
+          finalFocus={() => trigger.current ?? search.current ?? false}
+        >
+          <FilterPanel placement="stack">
+            {selectors.map(({ property, label, options }) => (
+              <EditionFilter
+                key={property}
+                property={property}
+                label={label}
+                options={options}
+                value={draft?.[property] ?? ''}
+                change={(value) => edit({ ...draft, [property]: value })}
+              />
+            ))}
+          </FilterPanel>
+          <div className="sticky -bottom-4 mt-4 grid grid-cols-2 gap-3 border-t bg-popover py-4">
+            <Button variant="outline" type="button" className="ui-control" onClick={() => edit({})}>
+              {clear}
+            </Button>
+            <Button
+              type="button"
+              className="ui-control"
+              onClick={() => {
+                if (draft) setFilters(draft);
+                edit(undefined);
+              }}
+            >
+              {m.search_apply({}, o)}
+            </Button>
+          </div>
+        </ResponsiveDialog>
+      )}
+      {checkPackages && languageChoice(m.game_reader_all_languages({}, o), checkPackages)}
+      {recover && languageChoice(m.game_reader_missing_language({}, o), recover)}
+    </fieldset>
+  );
 }

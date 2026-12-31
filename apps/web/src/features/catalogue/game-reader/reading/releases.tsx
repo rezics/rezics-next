@@ -1,17 +1,26 @@
-import { useId, useState, type MouseEvent, type MouseEventHandler, type ReactNode } from 'react';
+import {
+  useId,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type MouseEvent,
+  type MouseEventHandler,
+  type ReactNode,
+} from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
-import { gameOrigin, gameVisit, gameReturnAt, useGameReturnFocus } from './navigation';
+import { gameOrigin, gameVisit, gameReturnAt } from './navigation';
 import { pickText } from '@rezics/composition';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerBlur } from '../../../pages/values';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
-import { useEditionFilters } from '../../edition-filters';
+import { useEditionFilters, type EditionSelection as FilterSelection } from '../../edition-filters';
+import { useReleaseRowFocus, type useNativeReleaseVisit } from '../../native-release-visit';
 import { WorkReleaseComparison } from './comparison';
 import { action } from './controls';
 import { EditionInspection, type EditionSelection } from './edition';
@@ -21,6 +30,7 @@ import type { useEditionWindow } from './window';
 type EditionWindow = ReturnType<typeof useEditionWindow>;
 type EditionProps = {
   page: GameReaderReady;
+  visit: ReturnType<typeof useNativeReleaseVisit>;
   destinations?: GameDestinations | undefined;
   visitHref?: string | undefined;
   cursor?: string | undefined;
@@ -28,11 +38,11 @@ type EditionProps = {
   realm?: string | undefined;
   spoiler: number;
   current: () => boolean;
-  link: WorkReadingLink;
+  link: ComponentType<ComponentProps<'a'>>;
   navigate: MouseEventHandler<HTMLAnchorElement>;
 };
 
-function ReleaseWindow(props: EditionProps) {
+function useReleaseFilters(props: EditionProps, paginated: boolean) {
   const { page, locale, spoiler } = props;
   const items = page.editions.map((row) => ({
     row,
@@ -50,6 +60,8 @@ function ReleaseWindow(props: EditionProps) {
     {
       work: page.public.subject.id,
       software: true,
+      paginated,
+      arrival: props.visit.arrival?.cursor === props.cursor ? props.visit.arrival : undefined,
       rows: page.editions,
       cards: page.caughtUp && page.workReleaseCards,
       items,
@@ -57,18 +69,15 @@ function ReleaseWindow(props: EditionProps) {
     locale,
     spoiler,
   );
-  const visible = items.filter(filters.matches);
-  return (
-    <>
-      {filters.controls}
-      <ReleaseRows key={filters.selectionKey} {...props} rows={visible.map(({ row }) => row)} />
-    </>
-  );
+  return { ...filters, visible: items.filter(filters.matches).map(({ row }) => row) };
 }
 
 /** The exact assertion owns inspection. Replacement and spoiler hiding both discard the selected row. */
 function ReleaseRows({
   rows,
+  visit,
+  selection,
+  target,
   page,
   locale,
   realm,
@@ -79,7 +88,11 @@ function ReleaseRows({
   cursor,
   destinations,
   visitHref,
-}: EditionProps & { rows: GameReaderReady['editions'] }) {
+}: EditionProps & {
+  rows: GameReaderReady['editions'];
+  selection: FilterSelection | undefined;
+  target: ReturnType<typeof useReleaseRowFocus>;
+}) {
   const o = { locale: locale as never };
   const { subject } = page.public;
   const origin = gameOrigin(
@@ -88,12 +101,12 @@ function ReleaseRows({
     realm,
     visitHref,
   );
-  const returning = gameReturnAt(visitHref);
+  const returning = visit.arrival ? { group: 'release', ...visit.arrival } : gameReturnAt(visitHref);
   const slot =
     returning?.group === 'release' && returning.cursor === cursor
       ? rows.find((row) => row.subject === returning.holder && row.statement === returning.statement)
       : undefined;
-  const ref = useGameReturnFocus(!!slot?.assertion && spoilerLevel(slot.assertion) <= spoiler);
+  const ref = slot?.assertion && spoilerLevel(slot.assertion) <= spoiler ? target : undefined;
   const inspectionId = useId();
   const [selected, setSelected] = useState<EditionSelection>();
   return (
@@ -106,7 +119,6 @@ function ReleaseRows({
           ...(cursor ? { cursor } : {}),
         };
         const destinationHref = (href: string) => gameVisit(href, origin, locale, realm, address);
-        const Link: WorkReadingLink = (props) => <ReaderLink {...props} href={destinationHref(props.href)} />;
         const summary = row.summary;
         const title = summary?.label;
         const statement = row.assertion;
@@ -120,6 +132,13 @@ function ReleaseRows({
           summary && title?.value && statement && summary.id === row.subject && page.editionTypes.includes(summary.type)
             ? subjectHref({ id: summary.id, label: title.value }, locale)
             : undefined;
+        const follow: MouseEventHandler<HTMLAnchorElement> = (event) => {
+          navigate(event);
+          if (destination && statement && spoilerLevel(statement) <= spoiler) visit.open(event, address, selection);
+        };
+        const Link: WorkReadingLink = (props) => (
+          <ReaderLink {...props} href={destinationHref(props.href)} onClick={follow} />
+        );
         const inspection = selected?.page === page && selected.row === row ? selected : undefined;
         const body = (
           <>
@@ -130,7 +149,7 @@ function ReleaseRows({
                   href={destinationHref(destination.href)}
                   ref={row === slot ? ref : undefined}
                   lang={title.language}
-                  onClick={navigate}
+                  onClick={follow}
                 >
                   <span className="min-w-0">{title.value}</span>
                 </GameDestination>
@@ -160,7 +179,7 @@ function ReleaseRows({
               {destination && destinations?.requirements && (
                 <GameDestination
                   href={destinationHref(subjectUrlForView(destination, 'requirements'))}
-                  onClick={navigate}
+                  onClick={follow}
                 >
                   {m.subject_requirements({}, o)}
                 </GameDestination>
@@ -243,6 +262,11 @@ export function GameReleases({
 }) {
   const { page, locale } = props;
   const { busy, failure } = window;
+  const target = useReleaseRowFocus();
+  const filters = useReleaseFilters(
+    { ...props, cursor: window.requested.cursor },
+    !!page.next || !!window.requested.cursor,
+  );
   const o = { locale: locale as never };
   return (
     <section className="min-w-0">
@@ -279,7 +303,17 @@ export function GameReleases({
                 </div>
               ) : null}
               {page.caughtUp && !page.editions.length ? <p>{m.game_reader_editions_empty({}, o)}</p> : null}
-              {page.editions.length > 0 && <ReleaseWindow {...props} cursor={window.requested.cursor} />}
+              {filters.controls}
+              {filters.visible.length > 0 && (
+                <ReleaseRows
+                  key={filters.selectionKey}
+                  {...props}
+                  cursor={window.requested.cursor}
+                  target={target}
+                  selection={filters.selection}
+                  rows={filters.visible}
+                />
+              )}
               {!page.caughtUp ? (
                 <p role="status">{m.work_parts_pending({}, o)}</p>
               ) : !page.next && page.editions.length > 0 ? (

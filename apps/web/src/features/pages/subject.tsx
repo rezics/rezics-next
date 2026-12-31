@@ -53,6 +53,7 @@ import { catalogueFileSourceId, fileEvidenceAt } from '../catalogue/catalogue-fi
 import { isScreenType, musicReleaseEntry, recordingType } from '../catalogue/contract/media-types';
 import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
+import { useNativeReleaseReturn } from '../catalogue/native-release-visit';
 import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/return';
 import { releaseFileScope } from '../catalogue/software-releases/file-scope';
 import { projectSoftwareFacts, softwareReleaseType } from '../catalogue/software-releases/model';
@@ -684,6 +685,7 @@ export function SubjectPage({
   const volumeReturn = visitReturn && isSeriesReturn(visitReturn);
   const returnToSeries = useSeriesReturn();
   const returnToFilePair = useSoftwareFileReturn();
+  const returnToNativeRelease = useNativeReleaseReturn();
   const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
@@ -2450,6 +2452,7 @@ export function SubjectPage({
   const gameOverview =
     readingDomain === 'game' && read && semanticProfiles?.gameReader ? (
       <GameOverview
+        readerPreferencesPending={readerPreferencesPending}
         release={releasedDefinitions}
         compact
         source={page}
@@ -3000,7 +3003,7 @@ export function SubjectPage({
                     ? returnToSeries
                     : visitReturn.endsWith('#software-releases')
                       ? returnToFilePair
-                      : undefined
+                      : returnToNativeRelease
                 }
               >
                 {volumeReturn

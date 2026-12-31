@@ -15,7 +15,6 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
-import { chooseSelectOptionByName } from '../../support/select-option';
 import { PageStory } from '../../page';
 
 function packageSlot(number: number) {
@@ -131,12 +130,15 @@ export const WindowsReleases: Story = {
   async play({ canvasElement }) {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('link', { name: m.subject_releases() }, { timeout: 15000 }));
-    const platform = await page.findByRole(
-      'combobox',
-      { name: m.game_reader_compare_platform_label() },
-      { timeout: 15000 },
+    const filters = await page.findByRole('group', { name: m.favorites_filter_page() }, { timeout: 15000 });
+    await userEvent.click(within(filters).getByRole('button', { name: m.search_filters() }));
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.search_filters() }),
     );
-    await chooseSelectOptionByName(platform, 'Windows');
+    const platform = await dialog.findByRole('group', { name: m.game_reader_compare_platform_label() });
+    await userEvent.click(within(platform).getByRole('button', { name: 'Windows' }));
+    await userEvent.click(dialog.getByRole('button', { name: m.search_apply() }));
+    await waitFor(() => expect(within(filters).getByRole('button', { name: m.search_filters() })).toHaveFocus());
     const matches = page.getAllByRole('link', { name: /Windows/ });
     await expect(matches).toHaveLength(2);
     await expect(matches[0]).toHaveAttribute('href', expect.stringContaining(letterReleases[0]!.id));

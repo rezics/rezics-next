@@ -186,9 +186,27 @@ unavailable, not an empty set of qualifiers; a missing summary never supplies a 
 labels do not select another assertion. Inspection uses the exact admitted row object, and page replacement removes
 it even when an equal response or the same row object returns. Spoiler hiding also hides its inspection.
 
-The Editions disclosure filters the current window by title and distinguishing release attributes.
-Changing a filter closes inspection and comparison. A hidden membership contributes no filter values.
-An empty page retains its continuation without prompting a retry for comparison data.
+The **Releases** disclosure and the full Releases view share one native finder per list. Title search
+updates immediately. **Filters** opens a draft with platform and language first. Short groups offer
+a quiet **All** choice and show a check on each restriction. A longer group uses a selector.
+**Apply** commits the draft. Dismissal leaves the previous criteria in place. Remove one named choice
+from the summary, use **Clear filters** to keep title text, or clear the text independently.
+
+The finder applies the same criteria to each deliberate page turn, Previous and a retry in the same
+reading. Its count covers the current page. A zero match and an empty page both keep their supplied
+continuation. Neither triggers a scan of later windows or a retry for comparison data. A hidden membership
+contributes no filter values. An absent related target keeps its selected ID with a page-local absence
+message until a new card supplies its label. Changing the committed criteria or replacing the page closes
+inspection and comparison.
+
+Use the native inverse window for this workflow. The holder, membership statement, rank, qualifiers,
+references and disclosure of missing fields belong to that window. A Search hit alone cannot supply them.
+Back or **Return to the source page** can restore a same-tab inspection. The reader must still own the
+same Work, Context, Realm, locale, reading and stream. Wait for reader preferences before requesting
+the exact previous cursor. Recheck the holder and statement against the newly admitted rows. If the
+statement has gone away, become gated or ceased to match, discard the saved criteria. Open the containing
+disclosures and focus the currently visible title only while focus remains available. Copied links keep
+their ordinary return address and carry no filter values.
 Keep each admitted release title with its platform, language and date at the
 supplied precision. Comparison exposes the release fields and names each field's evidence control.
 Long labels and evidence wrap within the available column. The association opener toggles the adjacent
@@ -252,7 +270,14 @@ catalogue size. Each accepted address retains its bounded work address, an optio
 cursor and at most one checkpoint cursor of the same size. Previous and More never retain
 response bodies or harvested row identities. There is one accepted native edition page and one in-flight request.
 Continuation is explicit and replaces the window; an empty native page with a following token still offers More. Counts are not inferred from
-disclosed rows. Browser retention is private to the mounted visit; the server response is private/no-store.
+disclosed rows. The server response is private/no-store.
+
+The finder reads five fields per admitted row, sorts their distinct choices and uses the current
+namesake group to shorten ambiguous IDs. Work is bounded by the current page and the field limits above.
+A title has at most 256 input characters. The router can hold one same-document return with its history
+keys, scalar scope, membership IDs, cursor and chosen criteria. It retains no former labels, rows, authority
+or disclosure consent. A return after in-place paging can add one read of the exact saved window under the
+existing admission. A new reader or document starts fresh.
 
 Examples use the actual bundled vocabulary and typed native response shapes, independently of native acceptance.
 The wrapping, theme-token layout and existing controls apply at phone390/desktop1280, both themes and all locales.
@@ -273,8 +298,11 @@ already supplies access. Failures and sparse pages still own recovery.
 
 Use Releases to compare software distributions. Keep platform and language first and the full supported
 date in each row, including its accessible link name. Format, year and publisher remain independent filters
-when they distinguish rows. When several additional filters or title search are available alongside platform or language, group them in a disclosure and retain their current selections in its summary. Filtering uses admitted fields on the
-current page only. A missing language does not inherit the work's languages. The two Windows releases of
+when they distinguish rows. In a paged visit, a choice available on only one page can still help find a
+release elsewhere. In `pages-library-games--release-pages`, choose Windows and Traditional Chinese and
+type “reissue”. Move from zero matches to the reissue, inspect it and return. Continue through the sparse
+page to reach the final two releases. Only admitted fields on each page determine the count.
+A missing language does not inherit the work's languages. The two Windows releases of
 The Ferryman’s Letters have the same title in the same year. Only the August release lists Traditional Chinese.
 The Linux release leaves language unspecified. Keep platforms and languages together, visually separate
 from the date, format and publisher. Only a native missing language field supplies the unspecified option.
@@ -283,7 +311,8 @@ the language filter to that option. Keep the platform and other selections. Do n
 an unreadable release card or a hidden language as evidence of missing data. The two Windows releases can
 be compared directly in `pages-library-visual-novel-detail--windows-releases`. Choose Traditional Chinese
 to narrow the list to August. **Show all languages** keeps Windows selected and restores focus to
-Language. Open June in the same tab. Its source link leads back to Releases.
+**Filters**. Open June in the same tab. Its source link leads back to both Windows releases and
+focuses the June title.
 
 The following stories share the `pages-library-visual-novel-detail` prefix and mount the real Subject route.
 

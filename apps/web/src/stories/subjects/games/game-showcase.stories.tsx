@@ -40,6 +40,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import type { View } from '@rezics/composition';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
+import { languageName } from '../../../subject/language';
 import { PageStory } from '../../page';
 import { harbourShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from '../../support/subject-review-profile-story';
@@ -828,6 +829,60 @@ export const PlayChannels: Story = {
 export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
+};
+export const ReleasePages: Story = {
+  name: 'Find a Windows reissue on the next page',
+  args: { view: 'editions', state: 'release-pages' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Windows and Traditional Chinese on the first page. The Switch card lists that language, but the first Windows release does not. Keep both choices on Next page to find the digital reissue.',
+      },
+    },
+  },
+};
+export const ReleasePageInteraction: Story = {
+  args: { view: 'editions', state: 'release-pages' },
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const wait = { timeout: 15_000 };
+    const controls = within(await page.findByRole('group', { name: m.favorites_filter_page() }, wait));
+    const filters = controls.getByRole('button', { name: m.search_filters() });
+    await userEvent.click(filters);
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.search_filters() }),
+    );
+    const language = languageName('zh-Hant', getLocale())!;
+    await userEvent.click(dialog.getByRole('button', { name: 'Windows' }));
+    await userEvent.click(dialog.getByRole('button', { name: language }));
+    await userEvent.click(dialog.getByRole('button', { name: m.search_apply() }));
+    await waitFor(() => expect(filters).toHaveFocus());
+    await userEvent.type(controls.getByRole('searchbox'), 'reissue');
+    await expect(controls.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 0, total: 2 }));
+    const next = page.getByRole('link', { name: m.subject_connections_next() });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const name = gameSummary(gameReleases[3]!.id, getLocale()).label.value;
+    const reissue = { name: (title: string) => title.startsWith(name) };
+    const link = await page.findByRole('link', reissue, wait);
+    await expect(page.getByRole('heading', { level: 1, name: m.subject_releases() })).toHaveFocus();
+    await userEvent.click(link);
+    await page.findByRole('heading', { level: 1, name }, wait);
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(page.getByRole('link', reissue)).toHaveFocus(), wait);
+    const restored = within(page.getByRole('group', { name: m.favorites_filter_page() }));
+    await expect(restored.getByRole('searchbox')).toHaveValue('reissue');
+    await expect(restored.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 2 }));
+    await expect(restored.getByText(language)).toBeVisible();
+    await expect(restored.getByText('Windows')).toBeVisible();
+    await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
+    await page.findByText(m.public_read_sparse(), {}, wait);
+    await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
+    await page.findByText(m.favorites_filter_count({ shown: 0, total: 2 }), {}, wait);
+    await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
+  },
 };
 const playTrailer = { name: (name: string) => name.startsWith(m.video_player_play()) };
 

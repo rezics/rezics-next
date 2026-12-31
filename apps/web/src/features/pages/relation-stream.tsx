@@ -2,7 +2,16 @@ import { pageRepresentation, usePanelAnchor, type Item, type OverviewValue, type
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ComponentProps } from 'react';
+import {
+  Fragment,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ComponentProps,
+} from 'react';
 import { isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -11,13 +20,14 @@ import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';
-import { isRecord } from './shared';
+import { isRecord, type LinkProps } from './shared';
 import { CoverList, isExactEdition } from './cover-list';
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
 import { storyArcType } from '../catalogue/contract/media-types';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
-import { editionProperty } from '../catalogue/work-release-cards';
+import { editionProperty, gameReleaseType } from '../catalogue/work-release-cards';
+import { useNativeReleaseVisit, useReleaseRowFocus } from '../catalogue/native-release-visit';
 import { creditVisit } from '../catalogue/credit-inspection/model';
 import { appendSeasonEpisodePositions } from '../catalogue/screen-episode-reader/season-contents';
 import { holderItems } from './overview-holder-items';
@@ -233,14 +243,46 @@ function EditionList({
   body,
   work,
   software,
+  paginated,
+  pageKey,
+  pageCursor,
+  visit,
+  currentReading,
   items,
   ...props
-}: ComponentProps<typeof CoverList> & { body: Record<string, unknown>; work: string; software: boolean }) {
+}: ComponentProps<typeof CoverList> & {
+  body: Record<string, unknown>;
+  work: string;
+  software: boolean;
+  paginated: boolean;
+  pageKey: number;
+  pageCursor: string | null;
+  visit: ReturnType<typeof useNativeReleaseVisit>;
+  currentReading(): boolean;
+}) {
+  const target = useReleaseRowFocus();
+  const cursor = pageCursor ?? undefined;
+  const saved = visit.arrival;
+  const arrival =
+    saved &&
+    saved.cursor === cursor &&
+    items.some(
+      (item) =>
+        item.id === saved.holder &&
+        item.statement === saved.statement &&
+        item.summary?.type === gameReleaseType &&
+        !item.gated &&
+        isExactEdition(item, work),
+    )
+      ? saved
+      : undefined;
   const current = isRecord(body.freshness) && body.freshness.caught_up === true;
   const filters = useEditionFilters(
     {
       work,
       software,
+      paginated,
+      arrival,
       rows: Array.isArray(body.links) ? body.links : [],
       cards: current && body.workReleaseCards,
       items,
@@ -257,11 +299,30 @@ function EditionList({
       notes: [...(release?.publication ?? filters.notes(item)), ...item.notes],
     };
   });
+  function releaseVisit(item: Item) {
+    const statement = item.statement;
+    if (!statement || item.gated || item.summary?.type !== gameReleaseType || !isExactEdition(item, work)) return;
+    const returning = arrival?.holder === item.id && arrival.statement === statement;
+    return {
+      link: (link: LinkProps) => (
+        <a
+          {...link}
+          ref={returning ? target : undefined}
+          onClick={(event) => {
+            if (!currentReading()) event.preventDefault();
+            else visit.open(event, { holder: item.id, statement, cursor }, filters.selection);
+          }}
+        />
+      ),
+    };
+  }
   return (
-    <>
+    <Fragment key={pageKey}>
       {filters.controls}
-      {visible.length > 0 && <CoverList {...props} compactRows={exact} items={visible} />}
-    </>
+      {visible.length > 0 && (
+        <CoverList {...props} {...(software ? { itemVisit: releaseVisit } : {})} compactRows={exact} items={visible} />
+      )}
+    </Fragment>
   );
 }
 
@@ -349,6 +410,34 @@ function StreamState({
   const inheritedHeadingLevel = useStreamHeadingLevel(node);
   const evidenceHref = useContext(RelationEvidenceLink);
   const relationHistory = useContext(RelationHistorySlot);
+  const game = gameReaderEntry(value.subjectType ?? '');
+  const software = view === 'editions' && game;
+  const releaseVisit = useNativeReleaseVisit(
+    software &&
+      value.readingView === 'editions' &&
+      section.ok &&
+      section.read.kind === 'links' &&
+      section.read.property === editionProperty
+      ? JSON.stringify([
+          'releases',
+          node,
+          value.subject,
+          value.subjectType,
+          value.locale,
+          value.realm,
+          pageRepresentation(value.context),
+          value.cacheReader,
+          value.reader,
+          section.read.id,
+          section.read.context,
+          section.read.type,
+          section.read.filter,
+          section.read.limit,
+        ])
+      : undefined,
+  );
+  const requestedCursor = currentCursor(section, routeHref);
+  const restoreCursor = releaseVisit.arrival?.cursor !== requestedCursor ? releaseVisit.arrival?.cursor : undefined;
   type State = {
     page: Section | undefined;
     progress: RelationProgress;
@@ -361,26 +450,26 @@ function StreamState({
     completion?: { terminal: boolean; trigger: HTMLAnchorElement | null } | undefined;
   };
   const [state, setState] = useState<State>(() => {
-    const pageCursor = currentCursor(section, routeHref);
+    const pageCursor = restoreCursor ?? requestedCursor;
     const returnState = workCast ? workCastVisitReturn(new URL(routeHref, 'https://rezics.invalid').hash) : undefined;
     const addressCursors =
       returnState?.history !== undefined && pageCursor !== null
         ? [...returnState.history, pageCursor].slice(-relationAddressLimit)
         : [pageCursor];
     return {
-      page: section,
-      progress: startRelationProgress(section.ok ? relationCursor(section.body) : undefined),
+      page: restoreCursor ? undefined : section,
+      progress: startRelationProgress(restoreCursor ?? (section.ok ? relationCursor(section.body) : undefined)),
       pageCursor,
       addressCursors,
       addressIndex: addressCursors.length - 1,
       ...(returnState ? { returnState } : {}),
-      pending: false,
+      pending: !!restoreCursor,
     };
   });
   const [, refreshOwner] = useState(0);
   const { page, progress, pageCursor, addressCursors, addressIndex, returnState, pending, error, completion } = state;
   const end = useRef<HTMLParagraphElement>(null);
-  const characterTitle = useRef<HTMLHeadingElement>(null);
+  const streamTitle = useRef<HTMLHeadingElement>(null);
   const active = useRef(false);
   const incarnation = useRelationIncarnation();
   const ownerRef = useRef<StreamOwner | null>(null);
@@ -467,6 +556,15 @@ function StreamState({
   const visiblePending = currentSession && pending;
   const visibleError = currentSession ? (error ?? (malformedPage ? {} : undefined)) : undefined;
   const visibleCompletion = currentSession ? completion : undefined;
+  const editionPage =
+    view === 'editions' &&
+    value.readingView === 'editions' &&
+    visiblePage?.ok &&
+    visiblePage.read.kind === 'links' &&
+    visiblePage.read.property === editionProperty &&
+    !malformedPage
+      ? visiblePage
+      : undefined;
   const characterPage =
     view === 'characters' &&
     visiblePage?.ok &&
@@ -556,20 +654,28 @@ function StreamState({
     if (!trigger || !owner.current(readingGeneration)) return;
     const doc = trigger.ownerDocument;
     if (doc.activeElement !== trigger && doc.activeElement !== doc.body) return;
-    if (characterPage) {
-      characterTitle.current?.focus({ preventScroll: true });
-      characterTitle.current?.scrollIntoView?.({ block: 'start' });
+    if (characterPage || editionPage) {
+      streamTitle.current?.focus({ preventScroll: true });
+      streamTitle.current?.scrollIntoView?.({ block: 'start' });
     } else if (visibleCompletion?.terminal) end.current?.focus({ preventScroll: true });
-  }, [owner, readingGeneration, visibleCompletion, characterPage]);
+  }, [owner, readingGeneration, visibleCompletion, characterPage, editionPage]);
 
-  const cursor = !stopped && !malformedPage && visiblePage?.ok ? relationCursor(visiblePage.body) : undefined;
+  const retryReturn =
+    !visiblePage &&
+    visibleError &&
+    (visibleError.status === undefined || visibleError.status === 429) &&
+    pageCursor === restoreCursor;
+  const cursor =
+    !stopped && !malformedPage && visiblePage?.ok
+      ? relationCursor(visiblePage.body)
+      : retryReturn
+        ? restoreCursor
+        : undefined;
   const items = decodedItems ?? [];
   const currentView = isView(view) ? view : 'relations';
   const base = value.subject
     ? subjectViewHref({ id: value.subject, label: value.subjectLabel ?? '' }, value.locale, currentView)
     : undefined;
-  const game = gameReaderEntry(value.subjectType ?? '');
-  const software = view === 'editions' && game;
   const arcs =
     game &&
     view === 'contents' &&
@@ -583,7 +689,7 @@ function StreamState({
   // The Overview shortcut can enter on the add-on heading. Preserve the stream window
   // before attaching the exact arc row in place of that fragment.
   let returnTo = subjectVisitReturn(arcs ? relationHref?.split('#', 1)[0] : relationHref, value.locale);
-  if (returnTo && pageCursor !== null && pageCursor !== currentCursor(section, routeHref)) {
+  if (returnTo && pageCursor !== null && pageCursor !== requestedCursor) {
     // In-place pagination changes the stream window without changing the browser address.
     const source = new URL(returnTo, 'https://rezics.invalid');
     source.searchParams.set('node', node);
@@ -641,7 +747,14 @@ function StreamState({
             : undefined;
         }
       : undefined;
-  async function more(event: MouseEvent<HTMLAnchorElement>) {
+  // Back returns to the original browser entry, including after an in-place page turn.
+  // Re-read just that address under this stream's current admission and request lifetime.
+  useLayoutEffect(() => {
+    if (restoreCursor && !page && pending && !error && owner.current(readingGeneration))
+      void readPage(restoreCursor, null);
+  }, [page, pending, error, restoreCursor, owner, readingGeneration]);
+
+  function more(event: MouseEvent<HTMLAnchorElement>) {
     if (
       event.button !== 0 ||
       event.metaKey ||
@@ -658,9 +771,13 @@ function StreamState({
     // reading. Check the live mount and generation when the click arrives.
     if (!currentSession || !owner.current(generation)) return;
     event.preventDefault();
-    if (active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
+    void readPage(cursor, event.currentTarget);
+  }
+
+  async function readPage(cursor: string, trigger: HTMLAnchorElement | null) {
+    const generation = readingGeneration;
+    if (!value.subject || active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
     active.current = true;
-    const trigger = event.currentTarget;
     setState((previous) =>
       owner.matches(generation) ? { ...previous, pending: true, error: undefined, completion: undefined } : previous,
     );
@@ -719,7 +836,7 @@ function StreamState({
           closePrivateReading(owner.readingObjects);
           owner.readingObjects = nextObjects;
         }
-        const focusTrigger = trigger.ownerDocument.activeElement === trigger ? trigger : null;
+        const focusTrigger = trigger?.ownerDocument.activeElement === trigger ? trigger : null;
         setState((previous) => {
           if (!owner.matches(generation)) return previous;
           if (rateLimited) {
@@ -731,7 +848,10 @@ function StreamState({
           }
           const nextCursor = next.ok ? relationCursor(next.body) : undefined;
           const knownPage = previous.addressCursors[previous.addressIndex + 1] === cursor;
-          const address = next.ok ? nextAddress(previous.addressCursors, previous.addressIndex, cursor) : undefined;
+          const address =
+            next.ok && previous.pageCursor !== cursor
+              ? nextAddress(previous.addressCursors, previous.addressIndex, cursor)
+              : undefined;
           const nextProgress =
             next.ok && !knownPage ? advanceRelationProgress(previous.progress, nextCursor) : previous.progress;
           return {
@@ -817,8 +937,8 @@ function StreamState({
   const sectionTitle = software ? m.subject_releases({}, options) : arcs ? m.arc_reader_title({}, options) : title;
   const heading = (
     <StreamHeading
-      ref={characterTitle}
-      tabIndex={characterPage ? -1 : undefined}
+      ref={streamTitle}
+      tabIndex={characterPage || editionPage ? -1 : undefined}
       level={headingLevel}
       node={node}
       id={`${anchor}-title`}
@@ -828,7 +948,7 @@ function StreamState({
           ? undefined
           : view === 'credits' || arcs
             ? 'text-base font-semibold'
-            : cn('text-2xl font-semibold tracking-tight', characterPage && 'scroll-mt-32')
+            : cn('text-2xl font-semibold tracking-tight', (characterPage || editionPage) && 'scroll-mt-32')
       }
     >
       {sectionTitle}
@@ -890,19 +1010,17 @@ function StreamState({
           returnTo={returnTo}
           {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
-      ) : items.length &&
-        view === 'editions' &&
-        value.readingView === 'editions' &&
-        value.subject &&
-        visiblePage?.ok &&
-        visiblePage.read.kind === 'links' &&
-        visiblePage.read.property === editionProperty ? (
+      ) : editionPage && value.subject ? (
         <EditionList
           openExactEditions
-          key={sectionIncarnation(visiblePage)}
+          pageKey={sectionIncarnation(editionPage)}
+          pageCursor={pageCursor}
+          visit={releaseVisit}
+          currentReading={() => owner.current(readingGeneration)}
+          paginated={!!pageCursor || !!cursor}
           work={value.subject}
           software={software}
-          body={visiblePage.body}
+          body={editionPage.body}
           items={items}
           value={value}
           label={sectionTitle}
@@ -926,7 +1044,7 @@ function StreamState({
           returnTo={returnTo}
           {...(itemVisit ? { itemVisit } : {})}
         />
-      ) : !visibleError ? (
+      ) : !visibleError && visiblePage ? (
         section.ok ? (
           <p role="status">{cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}</p>
         ) : (
@@ -938,6 +1056,9 @@ function StreamState({
           />
         )
       ) : null}
+      {editionPage && !items.length && !visibleError && (
+        <p role="status">{cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}</p>
+      )}
       <p
         id={`${node}-status`}
         role="status"
@@ -947,9 +1068,9 @@ function StreamState({
       >
         {visiblePending
           ? m.subject_relation_loading({}, options)
-          : characterPage && visibleCompletion
+          : (characterPage || editionPage) && visibleCompletion
             ? visibleCompletion.terminal && !stopped
-              ? m.subject_relation_end({ label: title }, options)
+              ? m.subject_relation_end({ label: sectionTitle }, options)
               : null
             : visibleCompletion
               ? stopped
@@ -959,7 +1080,7 @@ function StreamState({
                   : m.relation_window_completed_more({ label: title, count: items.length }, options)
               : null}
       </p>
-      {visibleCompletion?.terminal && (!characterPage || stopped) && (
+      {visibleCompletion?.terminal && ((!characterPage && !editionPage) || stopped) && (
         <p
           ref={end}
           tabIndex={-1}
@@ -999,7 +1120,7 @@ function StreamState({
             >
               {visibleError
                 ? m.subject_section_retry({}, options)
-                : view === 'credits' || !!characterPage
+                : view === 'credits' || !!characterPage || !!editionPage
                   ? m.subject_connections_next({}, options)
                   : m.subject_section_more({ label: title }, options)}
             </a>

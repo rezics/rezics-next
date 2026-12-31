@@ -26,6 +26,7 @@ import { RetiredReading, SafeNavigation } from './reading/recovery';
 import { gameReaderReturnMessage, resolveGameReaderReturn } from './reading/return';
 import { GameLeadMediaContext, gameColumns } from './reading/lead';
 import { GameWorkFacts } from './reading/facts';
+import { useNativeReleaseVisit } from '../native-release-visit';
 import { GameReleases } from './reading/releases';
 import { GameContent } from './reading/contents';
 import type { GameClassificationReturn } from '../game-current-visit-descriptor';
@@ -38,6 +39,7 @@ type Props = GameReaderAddress & {
   realm?: string | undefined;
   source: object | string;
   reader: string | null;
+  readerPreferencesPending?: boolean;
   spoiler?: number | undefined;
   returnSelection?: GameClassificationReturn | undefined;
   transport: GameReaderTransport;
@@ -89,6 +91,24 @@ export function GameWork({ compact = false, ...props }: Props) {
     spoiler: props.spoiler,
     descriptor: JSON.stringify([props.id, props.context, props.type, props.locale, props.realm, props.returnSelection]),
   });
+  // The first reader projection can replace the anonymous source. Only the prepared window
+  // should request a saved address. Its own admission still decides which rows are visible.
+  const releaseVisit = useNativeReleaseVisit(
+    props.readerPreferencesPending
+      ? undefined
+      : JSON.stringify([
+          'game',
+          props.id,
+          props.context,
+          props.type,
+          props.locale,
+          props.realm,
+          props.reader,
+          props.spoiler ?? 0,
+          props.initial?.ok ? props.initial.digest : undefined,
+        ]),
+    reading.key,
+  );
   const returnKey = props.returnSelection ? JSON.stringify(props.returnSelection) : '';
   const returnFocus = useRef({ key: '', active: false });
   if (returnFocus.current.key !== returnKey) {
@@ -159,8 +179,9 @@ export function GameWork({ compact = false, ...props }: Props) {
       >
         {reading.available ? (
           <GameWindow
-            key={reading.key}
+            key={reading.key + (releaseVisit.arrival ? '-return' : '')}
             {...props}
+            releaseVisit={releaseVisit}
             compact={compact}
             detailHeading={detailHeading}
             current={reading.isCurrent}
@@ -191,6 +212,7 @@ export function GameWork({ compact = false, ...props }: Props) {
 }
 
 function GameWindow({
+  releaseVisit,
   id,
   context,
   type,
@@ -217,6 +239,7 @@ function GameWindow({
   returnFocusActive,
   completeReturnFocus,
 }: Props & {
+  releaseVisit: ReturnType<typeof useNativeReleaseVisit>;
   detailHeading: ReactNode;
   current: () => boolean;
   focusHeading: () => void;
@@ -228,7 +251,11 @@ function GameWindow({
   const focus = useReaderFocus(current, focusHeading);
   const returning = gameReturnAt(visitHref);
   const window = useEditionWindow({
-    returnCursor: returning?.group === 'release' ? returning.cursor : undefined,
+    returnCursor: releaseVisit.arrival
+      ? releaseVisit.arrival.cursor
+      : returning?.group === 'release'
+        ? returning.cursor
+        : undefined,
     address: { id, context, type },
     initial,
     transport,
@@ -236,7 +263,9 @@ function GameWindow({
     replaced: focus.clearDestination,
   });
   const { page, failure, busy } = window;
+  const arriving = useRef(true);
   const request = (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => {
+    arriving.current = false;
     void focus.request(event, operation);
   };
   const label = page ? pickText(page.public.subject.labels, locale) : undefined;
@@ -251,6 +280,7 @@ function GameWindow({
         : {
             onClick: (event: MouseEvent<HTMLAnchorElement>) => {
               if (!current()) event.preventDefault();
+              else props.onClick?.(event);
             },
           })}
     />
@@ -325,6 +355,7 @@ function GameWindow({
   const inspection = page?.admitted && (
     <GameReleases
       page={page}
+      visit={arriving.current ? releaseVisit : { ...releaseVisit, arrival: undefined }}
       locale={locale}
       realm={realm}
       spoiler={spoiler}

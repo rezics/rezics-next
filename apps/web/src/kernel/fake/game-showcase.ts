@@ -71,6 +71,7 @@ export type GameShowcaseState =
   | 'invalid-channels'
   | 'sparse'
   | 'release-failure'
+  | 'release-pages'
   | 'package-failure'
   | 'prerequisite-withdrawn'
   | 'release-withheld'
@@ -402,8 +403,13 @@ export function gameRelationPage(
   limit: number,
   cursor?: string,
 ) {
-  const page = windowOf(relationRows(id, property, inverse, locale), limit, property, cursor);
   const releasePage = inverse && property === 'schema:exampleOfWork';
+  const paged = releasePage && scenario === 'release-pages';
+  const sparse = `game:${property}:sparse:4`;
+  const size = paged ? (cursor === sparse ? 0 : Math.min(2, limit)) : limit;
+  const page = windowOf(relationRows(id, property, inverse, locale), size, property, cursor);
+  // An empty intermediate page still has a next token and supplies no release facts.
+  if (paged && cursor !== sparse && page.next === `game:${property}:4`) page.next = sparse;
   return {
     [inverse ? 'links' : 'relations']: page.rows.map((row) =>
       inverse ? { ...row, statement: row.statement.id } : row,
