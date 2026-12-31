@@ -10,10 +10,15 @@ import { localAgentHost, privateRecord } from './access.ts';
 import { privateParent } from './reader-store.ts';
 import { personalConnection } from './personal.ts';
 import { openContinuity } from './continuity.ts';
+import { reviewClient, reviewEndpoint } from './review-channel.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-export async function optionsFromEnvironment(env: Environment = process.env): Promise<RezicsAgentOptions> {
+export async function optionsFromEnvironment(
+  env: Environment = process.env,
+  purpose?: 'call' | 'session' | 'review',
+  signal?: () => AbortSignal,
+): Promise<RezicsAgentOptions> {
   const {
     REZICS_WEB_ORIGIN: webOrigin,
     REZICS_ACCESS_TOKEN: token,
@@ -26,6 +31,7 @@ export async function optionsFromEnvironment(env: Environment = process.env): Pr
     REZICS_AGENT_RULE_SELECTION_FILE: rulePath,
     REZICS_AGENT_CHECKPOINT: checkpoint,
     REZICS_AGENT_POLICY_FILE: policyPath,
+    REZICS_AGENT_REVIEW_SOCKET: socket,
     REZICS_AGENT_ACTIVITY: activityPath,
     REZICS_AGENT_PUBLISHING_AS: selection,
     REZICS_AGENT_PUBLISHER_KEY_FILE: accountKeyPath,
@@ -42,11 +48,25 @@ export async function optionsFromEnvironment(env: Environment = process.env): Pr
   const selected = [openingPath, rulePath, communityPath, selection].filter((value) => value !== undefined);
   if (selected.length > 1 || (selected.length && (policyPath !== undefined || checkpoint !== undefined)))
     throw new AgentError('Review each host selection in its own session.');
-  const personalSession = await personalConnection(env);
+  const receiver = purpose === 'review';
+  const supervised = socket !== undefined || receiver;
+  if (
+    supervised &&
+    (!purpose ||
+      !socket ||
+      !env.REZICS_AGENT_SESSION ||
+      !topics?.length ||
+      selected.length ||
+      checkpoint !== undefined ||
+      (purpose === 'session' && !signal))
+  )
+    throw new AgentError('Use live review with a personal session, explicit topics and a private review socket alone.');
+  const endpoint = supervised ? reviewEndpoint(socket!, env.REZICS_AGENT_SESSION!, receiver) : undefined;
+  const personalSession = await personalConnection(env, receiver ? 'review' : 'request');
   const origin = personalSession?.origin ?? env.REZICS_ORIGIN;
   const accountId = personalSession?.accountId ?? env.REZICS_ACCOUNT_ID;
   let credential: RezicsAgentOptions['token'] = token === undefined ? undefined : manualAgentToken(accountId, token);
-  let approval = localAgentHost(policyPath, activityPath);
+  let approval = localAgentHost(policyPath, receiver ? undefined : activityPath);
   const [author, grantId, ...rest] = selection?.split('.') ?? [];
   if (selection !== undefined && (!author || !grantId || rest.length || !accountId || author === accountId))
     throw new AgentError('Choose an author and grant separate from the agent account.');
@@ -134,7 +154,7 @@ export async function optionsFromEnvironment(env: Environment = process.env): Pr
       return (await provider)();
     };
   }
-  return withManualTokenGuard<RezicsAgentOptions>({
+  const options = withManualTokenGuard<RezicsAgentOptions>({
     access,
     ...(approval && { host: approval }),
     ...(personalSession && { personalSession }),
@@ -151,4 +171,6 @@ export async function optionsFromEnvironment(env: Environment = process.env): Pr
     ...(accountId && !personalSession ? { accountId } : {}),
     ...(credential ? { token: credential } : {}),
   });
+  if (!endpoint || !purpose || purpose === 'review') return options;
+  return reviewClient(options, endpoint, purpose, signal);
 }

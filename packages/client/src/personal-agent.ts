@@ -37,7 +37,7 @@ const reconnect = () =>
     'Connection unavailable or renewal interrupted. Disconnect or revoke it in Account Security before connecting again.',
   );
 
-function read(store: PersonalSessionStore) {
+function read(store: Pick<PersonalSessionStore, 'load'>) {
   try {
     return store.load();
   } catch {
@@ -54,7 +54,7 @@ function save(store: PersonalSessionStore, version: number, value: Connection | 
   throw changed();
 }
 
-function current(store: PersonalSessionStore, expectedAccount?: string) {
+function current(store: Pick<PersonalSessionStore, 'load'>, expectedAccount?: string) {
   const { version, value } = read(store);
   if (value === null) throw new PersonalSessionError('No connection saved. Run connect in the owner terminal.');
   const record = value as Partial<Connection>;
@@ -210,6 +210,47 @@ async function rotate(store: PersonalSessionStore, client: Client, prior: Connec
   } catch {
     throw reconnect();
   }
+}
+
+/**
+ * Observe one local pairing from a separate owner terminal. The requesting host
+ * alone rotates credentials. Only that host and Kernel can establish online access.
+ */
+export function observePersonalAgent(store: Pick<PersonalSessionStore, 'load'>, expectedAccount?: string) {
+  const { record } = current(store, expectedAccount);
+  const initial = status(record);
+  if (record.state !== 'active' || initial.expiresAt <= Date.now()) throw reconnect();
+  try {
+    const client = createPersonalAgentClient(record.issuer, record.origin);
+    if (client.origin !== record.issuer || client.catalog !== record.origin) throw unavailable();
+  } catch {
+    throw unavailable();
+  }
+  function expiry() {
+    try {
+      const { record: saved } = current(store, initial.accountId);
+      if (
+        saved.state === 'active' &&
+        boundTo(saved, record) &&
+        saved.name === initial.name &&
+        saved.grant.scopes.join(' ') === initial.scopes.join(' ') &&
+        saved.grant.key.x === record.grant.key.x &&
+        saved.grant.key.y === record.grant.key.y
+      )
+        return saved.grant.refreshUntil;
+    } catch {
+      // A replaced or unreadable record cannot approve a pending call.
+    }
+    return 0;
+  }
+  return Object.freeze({
+    ...initial,
+    get expiresAt() {
+      return expiry();
+    },
+    isActive: () => expiry() > Date.now(),
+    allows: (operationId: string) => personalAgentAllows(initial.scopes, operationId),
+  });
 }
 
 /** Opening always asks Auth for the current account and narrowed grant. No access token is persisted. */

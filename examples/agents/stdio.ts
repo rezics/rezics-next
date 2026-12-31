@@ -146,8 +146,8 @@ export function session(agent: Agent, host: Host) {
   };
 }
 
-async function* frames(stream: AsyncIterable<Uint8Array>, multiple: boolean) {
-  const buffer = Buffer.alloc(maxBytes);
+async function* frames(stream: AsyncIterable<Uint8Array>, multiple: boolean, limit = maxBytes) {
+  const buffer = Buffer.alloc(limit);
   let length = 0;
   for await (const raw of stream) {
     const bytes = Buffer.from(raw);
@@ -155,7 +155,8 @@ async function* frames(stream: AsyncIterable<Uint8Array>, multiple: boolean) {
     while (start < bytes.length) {
       const newline = multiple ? bytes.indexOf(10, start) : -1;
       const part = bytes.subarray(start, newline < 0 ? bytes.length : newline);
-      if (length + part.length > maxBytes) throw new AgentError('Input exceeds 16 MiB.');
+      if (length + part.length > limit)
+        throw new AgentError(limit === maxBytes ? 'Input exceeds 16 MiB.' : 'The live MCP frame exceeds 256 KiB.');
       length += part.copy(buffer, length);
       if (newline < 0) break;
       if (length) yield buffer.subarray(0, length);
@@ -166,7 +167,70 @@ async function* frames(stream: AsyncIterable<Uint8Array>, multiple: boolean) {
   if (length || !multiple) yield buffer.subarray(0, length);
 }
 
-export async function run(agent: Agent, host: Host) {
+// A terminal decision can outlive a disconnected MCP client. Continue reading its
+// protocol stream while a tool waits, but never run concurrent calls or queue unbounded input.
+export class McpReviewStream {
+  private readonly closed = new AbortController();
+  private active: AbortSignal | undefined;
+  signal = () => this.active ?? this.closed.signal;
+  stop = () => this.closed.abort();
+
+  async pump(
+    input: AsyncIterable<Uint8Array>,
+    handle: (line: Buffer) => Promise<unknown>,
+    send: (reply: unknown, signal: AbortSignal) => Promise<void>,
+  ) {
+    const pending = new Map<unknown, AbortController>();
+    let count = 0;
+    let bytes = 0;
+    let work = Promise.resolve();
+    try {
+      for await (const frame of frames(input, true, 256 * 1024)) {
+        if (this.closed.signal.aborted) break;
+        let message;
+        try {
+          message = row(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame)));
+        } catch {
+          // The ordinary MCP handler reports malformed JSON without echoing inputs.
+        }
+        if (message?.jsonrpc === '2.0' && message.id === undefined && message.method === 'notifications/cancelled') {
+          pending.get(row(message.params)?.requestId)?.abort();
+          continue;
+        }
+        const id = message?.id;
+        const call = message?.method === 'tools/call' && (typeof id === 'string' || Number.isSafeInteger(id));
+        if (count >= 8 || bytes + frame.length > 1024 * 1024 || (call && pending.has(id)))
+          throw new AgentError('Finish pending MCP calls before starting more reviews.');
+        const line = Buffer.from(frame);
+        const controller = new AbortController();
+        if (call) pending.set(id, controller);
+        count++;
+        bytes += line.length;
+        work = work.then(async () => {
+          const signal = AbortSignal.any([this.closed.signal, controller.signal]);
+          this.active = signal;
+          try {
+            if (signal.aborted) return;
+            const reply = await handle(line);
+            if (!signal.aborted && reply !== undefined) await send(reply, signal);
+          } catch {
+            if (!signal.aborted) this.stop();
+          } finally {
+            if (call) pending.delete(id);
+            this.active = undefined;
+            count--;
+            bytes -= line.length;
+          }
+        });
+      }
+    } finally {
+      this.stop();
+      await work;
+    }
+  }
+}
+
+export async function run(agent: Agent, host: Host, review?: McpReviewStream) {
   const command = process.argv[2] ?? 'tools';
   if (command === 'tools') {
     console.log(JSON.stringify(agent.tools, null, 2));
@@ -174,6 +238,21 @@ export async function run(agent: Agent, host: Host) {
   }
   const multiple = command === 'mcp';
   const handle = session(agent, host);
+  if (multiple && review) {
+    const close = () => {
+      review.stop();
+      process.stdin.destroy();
+    };
+    process.stdout.once('close', close).once('error', close);
+    try {
+      await review.pump(process.stdin, handle, async (reply, signal) => {
+        if (!process.stdout.write(JSON.stringify(reply) + '\n')) await once(process.stdout, 'drain', { signal });
+      });
+    } finally {
+      process.stdout.off('close', close).off('error', close);
+    }
+    return;
+  }
   for await (const frame of frames(process.stdin, multiple)) {
     let response;
     if (multiple) response = await handle(frame);
