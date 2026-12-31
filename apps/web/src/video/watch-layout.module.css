@@ -41,56 +41,131 @@
   }
 }
 
-@container watch (width >= 72rem) {
-  .layout
-    [data-slot='video-overview']
-    [data-slot='video-player-slot']:not(:has([data-theater], [data-browser-fullscreen], :fullscreen)) {
-    /* Share up to 24rem of panel space between the two gutters and leave 1.5rem on each side. */
-    &:has([data-reading]) {
-      margin-inline: max(-12rem, calc(50% - 50cqi + 1.5rem));
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      transition: margin-inline 230ms cubic-bezier(0.22, 0.8, 0.26, 1);
-    }
+.columns,
+.main,
+.more,
+.rail {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.main {
+  display: contents;
+}
+.more {
+  gap: 2rem;
+  order: 1;
+}
+/* Reserve the action row before the bookmark and sharing controls arrive with the stream. */
+.columns [data-slot='video-caption'] {
+  container: caption / inline-size;
+}
+@container caption (width < 49rem) {
+  [data-slot='video-caption'] > div:has([data-slot='subject-identity']) {
+    flex-basis: 100%;
   }
 }
-
+.main > [id='video-comments'] {
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--border);
+}
+.rail {
+  gap: 0;
+}
+.tools:not(:empty) + [data-slot='video-related']:not(:empty) {
+  margin-block-start: 1.5rem;
+}
+@container watch (width < 47rem) {
+  .rail:not(:has([data-slot='video-related']:not(:empty))) {
+    display: none;
+  }
+}
+.tools,
+.local:empty,
+.more:empty {
+  display: none;
+}
 .layout [data-slot='video-activation'] {
   scroll-margin-block-start: calc(var(--video-top) + 12px);
 }
-
-/* Move the same reader between rows. Neither the video nor a scrolled panel needs to remount. */
-.layout [data-slot='video-activation']:has(> .reader) {
+.layout [data-slot='video-activation']:has(> .local:not(:empty)) {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'picture' 'reader' 'caption' 'description';
+  & > :is([data-slot='video-caption'], [data-slot='video-description']) {
+    order: 1;
+  }
+}
+.local {
+  min-width: 0;
+}
+@container watch (width >= 47rem) {
+  .layout > div:has(.columns) {
+    max-width: 94rem;
+  }
+  .columns {
+    --rail-width: clamp(18rem, 32cqi, 25rem);
+    --rail-gap: clamp(1.25rem, 2cqi, 1.75rem);
+    --aside: calc(var(--rail-width) + var(--rail-gap));
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) var(--rail-width);
+    gap: var(--rail-gap);
+  }
+  .main {
+    display: flex;
+  }
+  .tools {
+    display: block;
+    min-width: 0;
+  }
+  .columns:not(:has(.local, [data-slot='video-related']:not(:empty))) {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 68rem);
+    margin-inline: auto;
+    & .rail {
+      display: none;
+    }
+  }
+  .columns:has([data-theater]):has(.local, [data-slot='video-related']:not(:empty)) {
+    --theater-height: min(
+      calc((100cqi - 1.5rem) * 0.5625),
+      calc(100dvh - var(--video-top) - max(var(--bottom-nav-height, 0px), clamp(3rem, 9dvh, 7rem)))
+    );
 
-  &
-    > :is(
-      [data-slot='video-choice'],
-      [data-slot='watch-slot'],
-      [data-slot='gallery-video'],
-      [data-slot='video-player-slot']
-    ) {
-    grid-area: picture;
+    & [data-slot='video-player-slot']:has([data-theater]) {
+      margin-inline-start: calc((100% + var(--aside) - 100cqi) / 2 + 1.5rem);
+      margin-inline-end: calc((100% - var(--aside) - 100cqi) / 2);
+    }
+    & .rail {
+      padding-block-start: calc(var(--theater-height) + 1rem);
+    }
   }
-  & > [data-slot='video-caption'] {
-    grid-area: caption;
-  }
-  & > [data-slot='video-description'] {
-    grid-area: description;
-  }
-  & > [role='status'] {
-    grid-column: 1 / -1;
+
+  /* Episode pages without a recommendation column share the picture row while reading. */
+  .layout > div:not(:has(.columns)):has(.local .reader) {
+    max-width: 94rem;
+
+    & [data-slot='video-activation']:has(> .local .reader):not(:has([data-theater])) {
+      grid-template-columns: minmax(0, 1fr) clamp(20rem, 27cqi, 25rem);
+      & > :is([data-slot='video-caption'], [data-slot='video-description']) {
+        grid-column: 1;
+      }
+      & > [role='status'] {
+        grid-column: 1 / -1;
+      }
+    }
   }
 }
 .reader {
-  grid-area: reader;
   min-width: 0;
   contain: size;
   display: flex;
   flex-direction: column;
-  height: clamp(15rem, calc(100dvh - 56.25cqi - var(--video-top) - var(--bottom-nav-height, 0px) - 2rem), 56dvh);
+  height: clamp(
+    15rem,
+    calc(100dvh - 56.25cqi - var(--video-top) - var(--bottom-nav-height, 0px) - 2rem),
+    clamp(19rem, 86cqi, 24rem)
+  );
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--background);
@@ -108,25 +183,9 @@
     flex-basis: auto;
   }
 }
-@container watch (width >= 60rem) {
-  .layout > div:has([data-slot='video-activation'] > .reader) {
-    max-width: 94rem;
-  }
-  .layout [data-slot='video-activation']:has(> .reader) {
-    grid-template-columns: minmax(0, 1fr) clamp(20rem, 27cqi, 25.5rem);
-    grid-template-areas: 'picture reader' 'caption .' 'description .';
-    & > .reader {
-      height: auto;
-      align-self: stretch;
-    }
-    &:has([data-theater]) {
-      grid-template-areas: 'picture picture' 'caption reader' 'description reader' '. reader';
-      grid-template-rows: auto min-content min-content 1fr;
-      & > .reader {
-        height: clamp(22rem, 48dvh, 30rem);
-        align-self: start;
-      }
-    }
+@container watch (width >= 47rem) {
+  .reader:not([data-inline]) {
+    height: clamp(21rem, calc(var(--rail-width, 23rem) * 0.78 + 7rem), 62dvh);
   }
 }
 .inner,
@@ -176,13 +235,19 @@
   height: 20px;
 }
 .tabs {
-  gap: 16px;
+  gap: 12px;
+  flex: 1;
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: none;
   height: 100%;
 }
 .tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  flex: 1;
   height: 100%;
   border-bottom: 2px solid transparent;
   color: var(--muted-foreground);
@@ -209,4 +274,34 @@
 .status button {
   color: var(--destination);
   font-weight: 600;
+}
+.actions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.actions button:hover {
+  background: color-mix(in oklab, var(--foreground) 12%, var(--background));
+}
+.tabs:has(button:nth-child(3)) svg {
+  display: none;
+}
+@container watch (width < 47rem) {
+  .local .head {
+    height: 46px;
+  }
 }

@@ -7,9 +7,16 @@ import { relationDefinitions } from '../../subject/relations';
 import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { videoSource } from '../../video/passage';
+import { VideoComments, VideoCommentButton } from '../../video/comments';
 import { WatchLayout } from '../../video/watch-layout';
 import { subjectPresentation } from './subject-presentation';
-import { VideoDiscussion, VideoOverview, videoTools, videoType } from '../catalogue/subject-gallery/reading';
+import {
+  VideoDiscussion,
+  VideoOverview,
+  VideoRecommendations,
+  videoTools,
+  videoType,
+} from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { isAssetShelf } from '../../library/asset-shelf';
 import { AssetDiscovery, AssetLead, AssetOverview, assetDetail, projectAsset } from './asset-overview';
@@ -90,6 +97,7 @@ import { AlbumProfileEntry } from '../catalogue/album-profile-entry';
 import { SubjectTermsEntry } from '../catalogue/subject-terms-entry';
 import { PublicationEditorEntry } from '../catalogue/publication-editor-entry';
 import {
+  PAGE_GLOBAL_CONTEXT,
   planReads,
   platformRegistry,
   walkStructuralContent,
@@ -1734,12 +1742,28 @@ export function SubjectPage({
   const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
     (node) => node.type === 'ReviewList',
   )?.props.id;
-  const detailCommunity = detailTop && !readingOverview && !chapter;
-  const communityLinks = compactWatch
-    ? [{ view: 'discussion' }]
-    : (inlineViews || profileLead) && detailCommunity
-      ? readingCommunityDestinations(typeof reviewNode === 'string')
-      : [];
+  const bookTop = detailTop && bookOverview;
+  const video =
+    overview &&
+    !framed &&
+    read &&
+    !page.account &&
+    !read.account &&
+    videoSource(read.subject.type) &&
+    read.subject.context === factsContext
+      ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
+      : undefined;
+  const watch = detailTop && !bookTop && (video?.subject.type === videoType || compactWatch) && video;
+  const videoWork = watch && watch.subject.type === videoType ? watch : undefined;
+  const detailCommunity = detailTop && !readingOverview && !chapter && !videoWork;
+  const videoReviews = !compactWatch && typeof reviewNode === 'string';
+  const communityLinks = videoWork
+    ? readingCommunityDestinations(videoReviews)
+    : compactWatch
+      ? [{ view: 'discussion' }]
+      : (inlineViews || profileLead) && detailCommunity
+        ? readingCommunityDestinations(typeof reviewNode === 'string')
+        : [];
   // The profile's Details disclosure owns the full record. Keep the directory available on other views.
   const profileDetails =
     profileLead &&
@@ -1856,6 +1880,7 @@ export function SubjectPage({
       />
     ) : null;
   const watchDiscussion =
+    !videoWork &&
     compactWatch &&
     (inlineThreads ??
       (viewNavigation && (
@@ -1892,7 +1917,6 @@ export function SubjectPage({
       )}
     </>
   );
-  const bookTop = detailTop && bookOverview;
   const detailScope = detailTop
     ? JSON.stringify([
         page.subject,
@@ -2273,17 +2297,6 @@ export function SubjectPage({
     detailTop && geographyZone && read && isAssetShelf(read.subject.type)
       ? assetDetail(assetReading, viewHref('gallery'), () => select('overview'))
       : undefined;
-  const video =
-    overview &&
-    !framed &&
-    read &&
-    !page.account &&
-    !read.account &&
-    videoSource(read.subject.type) &&
-    read.subject.context === factsContext
-      ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
-      : undefined;
-  const watch = detailTop && !bookTop && (video?.subject.type === videoType || compactWatch) && video;
   const MoreActions = watch && requestVideoRating ? VideoMoreActions : SubjectMoreActions;
   const PageLayout = watch ? WatchLayout : 'div';
   const detailLead =
@@ -2327,31 +2340,34 @@ export function SubjectPage({
           reviewCount,
           showRatings: () => select('overview'),
           menu: actions && (
-            <MoreActions
-              key={requestVideoRating ? detailScope : undefined}
-              {...(requestVideoRating ? { requestVideoRating } : {})}
-              placement="detail-lead"
-              bookActions={bookActions}
-              showFollow={!peopleFamily}
-              favoriteMode={chapter ? 'none' : undefined}
-              extraEntries={
-                video
-                  ? videoTools(video)
-                  : claimable
-                    ? [
-                        {
-                          type: 'link',
-                          label: m.agentclaim_claim({}, { locale: locale as never }),
-                          href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
-                        },
-                      ]
-                    : []
-              }
-              id={read.subject.id}
-              canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
-              verification={verification}
-              getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
-            />
+            <>
+              {videoWork && <VideoCommentButton locale={locale} />}
+              <MoreActions
+                key={requestVideoRating ? detailScope : undefined}
+                {...(requestVideoRating ? { requestVideoRating } : {})}
+                placement="detail-lead"
+                bookActions={bookActions}
+                showFollow={!peopleFamily}
+                favoriteMode={chapter ? 'none' : undefined}
+                extraEntries={
+                  video
+                    ? videoTools(video)
+                    : claimable
+                      ? [
+                          {
+                            type: 'link',
+                            label: m.agentclaim_claim({}, { locale: locale as never }),
+                            href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
+                          },
+                        ]
+                      : []
+                }
+                id={read.subject.id}
+                canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
+                verification={verification}
+                getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
+              />
+            </>
           ),
           summary: peopleFamily ? (
             <PeopleProfileContext locale={locale} detailsHref={profileDetails}>
@@ -2404,6 +2420,23 @@ export function SubjectPage({
               )}
               {benchmarkEntry}
               {!chapter && factLinks}
+              {videoWork && viewNavigation && (
+                <ReadingCommunity
+                  {...viewNavigation}
+                  linksOnly
+                  community={page.community}
+                  queryKey={communityQueryKey}
+                  hasReviewSection={videoReviews}
+                  labels={{
+                    ...viewNavigation.labels,
+                    names: {
+                      ...viewNavigation.labels.names,
+                      discussion: m.video_watch_topics({}, { locale: locale as never }),
+                      reviews: m.video_watch_reviews({}, { locale: locale as never }),
+                    },
+                  }}
+                />
+              )}
             </>
           ),
         }
@@ -3090,7 +3123,7 @@ export function SubjectPage({
           />
         ) : null}
         {video && !watch && <VideoOverview {...video} />}
-        {video && !compactWatch && video.subject.type === videoType && <VideoDiscussion {...video} />}
+        {video && !watch && video.subject.type === videoType && <VideoDiscussion {...video} />}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>
             <AlbumTrackOverview
@@ -3364,7 +3397,6 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
-        {compactWatch && video?.subject.type === videoType && <VideoDiscussion {...video} />}
         {presentation.layout === 'program' && (
           <>
             {comparison}
@@ -3504,6 +3536,18 @@ export function SubjectPage({
                     })}
                   >
                     <PageLayout
+                      {...(watch
+                        ? {
+                            more: renderDetailPanels(),
+                            recommendations: videoWork && read && (
+                              <>
+                                {!readerPreferencesPending && (
+                                  <VideoRecommendations {...videoWork} related={read.related} link={ContextLink} />
+                                )}
+                              </>
+                            ),
+                          }
+                        : {})}
                       data-subject-layout={overview && !page.account ? presentation.layout : undefined}
                       data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
                       data-software-layout={software ? '' : undefined}
@@ -3585,8 +3629,19 @@ export function SubjectPage({
                       ) : (
                         overviewHeader
                       )}
+                      {videoWork && (
+                        <VideoComments
+                          subjectId={videoWork.subject.id}
+                          placeId={videoWork.realm ?? PAGE_GLOBAL_CONTEXT}
+                          title={subjectPageTitle(page, locale)}
+                          locale={locale}
+                          incarnation={detailScope}
+                          readerId={page.requestedReader ?? null}
+                          returnTo={currentHref}
+                        />
+                      )}
                       {page.account && accountReading}
-                      {!gameOverview && renderDetailPanels()}
+                      {!watch && !gameOverview && renderDetailPanels()}
                     </PageLayout>
                   </PageData>
                 </PageHost>

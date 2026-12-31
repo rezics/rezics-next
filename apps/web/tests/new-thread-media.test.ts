@@ -32,7 +32,7 @@ const website = await websiteIssuer(scopes);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-type CreateDraft = Parameters<KernelClient['threads']['post']>[0];
+type CreateDraft = Extract<Parameters<KernelClient['threads']['post']>[0], { title: string }>;
 type Thread = ReadingPageResponse['thread'];
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;

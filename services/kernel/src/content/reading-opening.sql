@@ -12,7 +12,7 @@ LEFT JOIN (
   JOIN content.post p ON p.route = t.route AND p.thread_id = t.thread_id AND p.post_id = t.first_post_id
   WHERE :author_id::nullable(uuid) IS NOT NULL
     AND t.route = :route::integer AND t.thread_id = :thread_id::uuid
-    AND t.kind = 'discussion' AND t.visibility = 'published' AND t.availability = 'available'
+    AND t.kind = 'discussion' AND NOT t.video_comment AND t.visibility = 'published' AND t.availability = 'available'
     AND t.author_account_id = :author_id::nullable(uuid) AND p.author_account_id = :author_id::nullable(uuid)
     AND p.visibility = 'published' AND p.availability = 'available'
     AND NOT EXISTS (

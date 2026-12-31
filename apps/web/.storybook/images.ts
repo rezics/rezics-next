@@ -1,5 +1,5 @@
 import { artwork } from '../../../fixtures/storybook/artwork.ts';
-import { imageOrigin, variantUrl } from '../../../fixtures/storybook/images.ts';
+import { harbourFrames, imageOrigin, variantUrl } from '../../../fixtures/storybook/images.ts';
 import { photos } from '../../../fixtures/storybook/photos.ts';
 
 // Only published fixture paths may leave the preview. Uploads, originals, unknown IDs and private reads
@@ -7,6 +7,14 @@ import { photos } from '../../../fixtures/storybook/photos.ts';
 export const storyImages: Record<string, string> = {
   '/media/video/play/storybook/t6-1.jpg': imageOrigin + '/art/observatory.jpg',
 };
+
+const watch = '/media/video/play/harbour-lights';
+for (const [index, id] of harbourFrames.entries()) {
+  storyImages[watch + '/t3-' + (index + 1) + '.jpg'] = variantUrl(id, 320);
+}
+storyImages[watch + '/t2-1.jpg'] = variantUrl(harbourFrames[0]!, 960);
+storyImages[watch + '-journal/t2-1.jpg'] = variantUrl(harbourFrames[3]!, 960);
+storyImages[watch + '-gameplay/t2-1.jpg'] = variantUrl(harbourFrames[7]!, 960);
 
 function webp(id: string, width: number, url: string) {
   storyImages[`/media/${id}/webp-${width}`] = url;

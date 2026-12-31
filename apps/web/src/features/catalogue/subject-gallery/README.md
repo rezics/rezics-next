@@ -31,7 +31,8 @@ poster. A provider choice or local file never borrows another source’s image.
 An independent Video work puts the admitted cover and Play target first. Its title, credits and
 current source follow the picture. The [description](../../../video/description.tsx) fits three lines
 from the short text, selected readable synopsis and available cut facts. Open it for the formatted
-passage, chapters, **Show transcript** and details. Omit unavailable sections. See
+passage and details. **Chapters** and **Transcript** share a reader above recommendations on
+desktop or below the picture on narrow screens. Omit unavailable sections. See
 [Watch a cut](../../../../../../docs/capabilities/creation/video.md#watch-a-cut).
 Movie and Episode overviews keep their own lead. External destinations show their provider and explicit
 action. Without poster access a hosted stream uses the same Play target on a neutral surface.
@@ -59,6 +60,30 @@ A selected local file uses a temporary browser object URL. Changing source or le
 stops the player and releases that URL. File bytes and device paths stay on the device. A
 work-wide or placement-wide block retires every option. A failed read offers retry. A successful
 empty read keeps the work and its return path available.
+
+## Choose another work
+
+On a Video work, [recommendations](recommendations.tsx) open an independent work in the current
+reading Context. A shared gallery can supply other playable videos and a link to the gallery owner.
+The placement supplies its own purpose and credit. The reader also samples a disclosed series,
+creator and topic from the current work, and up to two directly related works. A match uses a
+Subject ID. A shared name alone supplies no evidence. A Global visit keeps a separate, complete
+[list of citing Posts](../../../video/post-appearances.tsx) with their exact revisions and blocks.
+
+The first gallery can contain just the current work and a video without delivery. **More recommendations**
+can continue after either a filtered window or a partial delivery read. **First page** restarts the sample.
+A failed source offers retry while other sources stay usable. Changing the reader, work, Context, language
+or spoiler ceiling discards the previous reading.
+
+Each [catalogue step](recommendation-read.ts) reads at most one inverse gallery placement, eight
+siblings and six inverse video links for each of the three shared facts, using the existing
+[relation windows](../../../../../../services/kernel/src/semantic/current-relations-cost.md).
+An inner continuation rechecks the same holder. Each page suppresses repeats of the current work,
+its own choices and the last 32 displayed IDs. Retain at most the remaining candidates of this step
+and the four source positions. A [delivery step](../../../video/recommendation-delivery.ts) checks up
+to eight hosted summaries together for a signed-in reader and at most two individual resolutions
+for external or still undecided choices. A guest uses individual resolution only. The work page
+checks delivery again on arrival. Browsing starts neither playback nor a provider request.
 
 ## Play and share
 

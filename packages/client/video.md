@@ -38,6 +38,31 @@ client when the account changes. Keep private evidence and playback locations ou
 It uses relative paths, the mounted owner's CSRF token and same-origin cookies. A token change
 discards the reply and stops any subsequent transfer request.
 
+## Read and publish video comments
+
+Use the [Kernel client](README.md) for [video comments](../../services/kernel/src/content/thread-reading-contract.md#video-comments).
+Select the video work ID and its publication place. Follow `data.next` as `cursor` with the same viewer and sort.
+The page returns the opening Posts in `data.threads` and publication advice in `data.entry.actions.createThread`.
+
+```ts
+const page = await kernel.subjects({ id: workId }).threads.get({
+  query: { place: placeId, kind: 'discussion', comments: '1', sort: 'newest', limit: '20' },
+});
+```
+
+On explicit submission, send the composed document, agreed licence and any required Realm classification.
+Keep the original key when retrying the same publication.
+
+```ts
+const created = await kernel.threads.post({
+  subjectId: workId, placeId, comment: true, title: null, visibility: 'published', body, licence,
+}, { headers: { 'idempotency-key': JSON.stringify(key) } });
+```
+
+Use `thread.firstPost.id` for Post reactions. Expand replies with
+`kernel.threads({ id: thread.id })['reading-page'].get()` and publish replies through that Thread's
+`posts.post` call with the selected `parentId`.
+
 ## Offer a Game Gallery package
 
 Keep the video work as `subjectId`. A separate occurrence identifies the exact `schema:VideoGame`

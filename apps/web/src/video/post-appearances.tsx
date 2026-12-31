@@ -3,28 +3,35 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight } from 'lucide-react';
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import type { PageLink } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import { browserSessionOwner } from '../reader/lifetime/index';
 import { videoPostHref } from '../threads/thread-href';
 import { VideoReaderContext, type VideoReader } from './sources';
 
-type Props = { subjectId: string; locale: string };
+type Props = { subjectId: string; locale: string; link?: PageLink | undefined };
 type Page = Awaited<ReturnType<VideoReader['appearances']>>;
 type Request = { cursor?: string };
 
 /** Mount only for a disclosed Global work. A changed reader must never see the last reader's links. */
-export function VideoPostAppearances({ subjectId, locale }: Props) {
+export function VideoPostAppearances({ subjectId, locale, link }: Props) {
   const owner = useSyncExternalStore(
     browserSessionOwner.subscribe,
     browserSessionOwner.getSnapshot,
     browserSessionOwner.getServerSnapshot,
   );
   return (
-    <Appearances key={JSON.stringify([owner.revision, subjectId, locale])} subjectId={subjectId} locale={locale} />
+    <Appearances
+      key={JSON.stringify([owner.revision, subjectId, locale])}
+      subjectId={subjectId}
+      locale={locale}
+      link={link}
+    />
   );
 }
 
-function Appearances({ subjectId, locale }: Props) {
+function Appearances({ subjectId, locale, link }: Props) {
+  const Link = link ?? 'a';
   const o = { locale: locale as never };
   const client = useContext(VideoReaderContext);
   const heading = useId();
@@ -66,7 +73,7 @@ function Appearances({ subjectId, locale }: Props) {
   const sources = rows.flatMap(({ reference }) => (reference.sourceId ? [reference.sourceId] : []));
   const cuts = rows.flatMap(({ reference }) => (reference.timelineId ? [reference.timelineId] : []));
   return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-2">
+    <section data-slot="video-appearances" aria-labelledby={heading} className="min-w-0 space-y-2">
       <h2
         id={heading}
         ref={title}
@@ -95,10 +102,9 @@ function Appearances({ subjectId, locale }: Props) {
           <ol className="divide-y divide-border">
             {rows.map(({ post, reference, href, title, createdAt, documentKind }, index) => (
               <li key={JSON.stringify([post.postId, post.revisionId, post.nodeId, index])}>
-                <a
+                <Link
                   href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...(!link && { target: '_blank' as const, rel: 'noopener noreferrer' })}
                   className="ui-touch-target flex min-w-0 items-center gap-3 rounded-md py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <span className="text-muted-foreground tabular-nums">{index + 1}.</span>
@@ -145,9 +151,13 @@ function Appearances({ subjectId, locale }: Props) {
                       )}
                     </span>
                   </div>
-                  <ArrowUpRight aria-hidden className="size-4 shrink-0" />
-                  <span className="sr-only">{m.catalogue_context_new_tab({}, o)}</span>
-                </a>
+                  {!link && (
+                    <>
+                      <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+                      <span className="sr-only">{m.catalogue_context_new_tab({}, o)}</span>
+                    </>
+                  )}
+                </Link>
               </li>
             ))}
           </ol>

@@ -73,6 +73,7 @@ function row(kind: 'board' | 'thread' | 'post', overrides: Partial<Row> = {}): R
     revision_restriction_decision_id: null,
     publication_place_id: kind === 'thread' ? realm : null,
     question: kind === 'thread' ? false : null,
+    video_comment: kind === 'thread' ? false : null,
     published_at: kind === 'thread' ? at : null,
     review_tag_ids: null,
     platform_review_tag_ids: null,

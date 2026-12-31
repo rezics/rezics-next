@@ -155,6 +155,7 @@ export function createBoardEffect(pool: Pool): Effect {
         });
       });
       if (!thread?.board_id || !thread.created_at) throw new Error('Source thread reference is missing');
+      if (thread.video_comment) return;
       const opening = thread.first_post_id === data.itemId;
       if (type === 'com.rezics.content.thread.classified.v1') {
         if (

@@ -10,7 +10,6 @@ function cardImage(visible: CoverSummary, alt: string): PublicCardImage {
     next.width > current.width || (next.width === current.width && next.format === 'webp') ? next : current,
   );
   return {
-    // Share metadata always resolves at the public site, even when a preview loads a hosted example.
     url: variantPath(visible.media, variant.format, variant.width),
     width: variant.width,
     height: Math.max(1, Math.round((visible.height * variant.width) / visible.width)),

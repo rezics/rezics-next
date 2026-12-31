@@ -14,6 +14,7 @@ JOIN content.post p ON (p.route, p.thread_id, p.post_id) = (t.route, t.thread_id
 JOIN content.revision r ON (r.route, r.thread_id, r.post_id, r.revision_id) =
                             (p.route, p.thread_id, p.post_id, p.head_revision_id)
 WHERE t.route = :route::integer AND t.thread_id = :thread_id::uuid
+  AND NOT t.video_comment
   AND t.kind = 'discussion' AND t.visibility = 'published' AND t.availability = 'available'
   AND p.visibility = 'published' AND p.availability = 'available' AND NOT p.author_erased
   AND r.availability = 'available' AND p.deleted_at IS NULL

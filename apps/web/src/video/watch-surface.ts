@@ -20,6 +20,14 @@ export type WatchTab = 'chapters' | 'transcript' | 'sequence';
 export type WatchPanel = {
   id: string;
   tab: WatchTab | undefined;
+  time?:
+    | {
+        timelineId: string;
+        duration: number;
+        current: () => number;
+        seek: (seconds: number, origin?: 'comment') => void;
+      }
+    | undefined;
   show: (tab: WatchTab, trigger: HTMLButtonElement) => void;
   close: (restore?: boolean) => void;
 };

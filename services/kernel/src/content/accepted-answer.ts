@@ -67,6 +67,7 @@ async function readSelection(
 // The Thread and its publication policy can have different homes. Observe the policy
 // before retaining a source, then recheck its home and revision at final disclosure.
 async function prepareEligibility(dependencies: ContentReadDependencies, thread: ThreadView, deadline: number) {
+  if (thread.comment) return null;
   const initial = await snapshot(dependencies, thread.boardId, { deadline }, (client) =>
     answerPolicyAt(client, thread),
   );

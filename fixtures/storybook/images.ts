@@ -9,6 +9,11 @@ export function variantUrl(id: string, width: number) {
   return `${imageOrigin}/media/${id}/webp-${width}`;
 }
 
+/** Six seconds per original gallery illustration in the silent trailer. */
+export const harbourFrames = [2000, 2005, 2002, 2007, 2004, 2001, 2009, 2006, 2003, 2008, 2010].map(
+  (id) => '0193d000-0000-7000-8000-00000000' + id,
+);
+
 // File-picker inputs are exact public examples. User file names never enter the request URL.
 type SampleFile =
   | 'attachment.png'

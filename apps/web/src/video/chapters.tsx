@@ -1,5 +1,6 @@
-import { videoPreviewName, type VideoChapter, type VideoPreview } from '@rezics/definitions/video';
+import type { VideoChapter, VideoPreview } from '@rezics/definitions/video';
 import { useEffect, useState } from 'react';
+import { videoPreviewImage } from './engine';
 import { videoTime } from './links';
 import { MediaSequence } from '../media/sequence';
 import { m } from '../paraglide/messages.js';
@@ -14,23 +15,16 @@ type Props = {
   sheet: VideoPreview | undefined;
   video: HTMLVideoElement | undefined;
   seek: (seconds: number) => void;
-  strip?: boolean;
+  start?: number;
   page?: boolean;
   visible?: boolean;
 };
 
-function chapterImage(sheet: VideoPreview | undefined, ms: number) {
-  if (!sheet || !/^\/media\/video\/play\/[A-Za-z0-9_-]{1,4096}\/$/u.test(sheet.baseUrl)) return;
-  if (![sheet.trackId, sheet.intervalMs, sheet.count].every((n) => Number.isSafeInteger(n) && n > 0)) return;
-  return sheet.baseUrl + videoPreviewName(sheet, ms);
-}
-
-/** The chapter index belongs to one selected cut. Its horizontal and vertical views share one clock. */
-export function Chapters({ locale, chapters, sheet, video, seek, strip, page, visible = true }: Props) {
+/** Only the current cut can supply a clock and preview sheet. */
+export function Chapters({ locale, chapters, sheet, video, seek, start = 0, page, visible = true }: Props) {
   const [active, setActive] = useState<number>();
   useEffect(() => {
-    const update = () =>
-      setActive(video ? chapterAt(chapters, Math.round(video.currentTime * 1000))?.startMs : undefined);
+    const update = () => setActive(chapterAt(chapters, Math.round((video?.currentTime ?? start) * 1000))?.startMs);
     update();
     if (!video) return;
     video.addEventListener('timeupdate', update);
@@ -39,18 +33,17 @@ export function Chapters({ locale, chapters, sheet, video, seek, strip, page, vi
       video.removeEventListener('timeupdate', update);
       video.removeEventListener('seeking', update);
     };
-  }, [chapters, video]);
+  }, [chapters, start, video]);
   return (
     <MediaSequence
       items={chapters}
       locale={locale}
       label={m.video_player_chapters({}, { locale: locale as never })}
-      slot={strip ? 'chapter-strip' : 'chapter-list'}
-      strip={!!strip}
-      overlay={!page && !strip}
+      slot="chapter-list"
+      overlay={!page}
       visible={visible}
       strategy={({ startMs, title }) => {
-        const src = chapterImage(sheet, startMs);
+        const src = videoPreviewImage(sheet, startMs);
         return {
           key: startMs,
           title,
