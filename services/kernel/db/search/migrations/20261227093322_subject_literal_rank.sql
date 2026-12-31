@@ -6,7 +6,8 @@ ALTER TABLE search.public_filter_observation
   ADD COLUMN literal_page text COLLATE "C",
   ADD CONSTRAINT public_filter_observation_literal_page_check CHECK (
     (literal_request IS NULL AND literal_page IS NULL) OR
-    (literal_prefix IS NOT NULL AND partition_no=0 AND prepared_generation=1 AND
+    (literal_prefix IS NOT NULL AND partition_no=0 AND prepared_build IS NOT NULL AND
+     prepared_generation IS NOT NULL AND prepared_generation=1 AND
      literal_request IS NOT NULL AND literal_request ~ '^[0-9a-f]{64}$' AND
      literal_page IS NOT NULL AND octet_length(literal_page)<=262144)
   );
