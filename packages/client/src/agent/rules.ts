@@ -39,6 +39,8 @@ const previewReads = [
   'account.read_preferences',
 ];
 
+export { requiredReads as ruleReads };
+
 function requiredReads(rule: PersonalRule) {
   switch (rule.kind) {
     case 'read_next':

@@ -11,6 +11,7 @@ import {
 import { knowledgeChanges, manuscriptChanges, memoChanges } from './changes-documents.ts';
 
 export type { ChangeScope };
+export { reads as changeReads };
 
 const reads = {
   collection: ['collection.structure_history_list'],
