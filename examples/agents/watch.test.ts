@@ -238,6 +238,117 @@ test('a paired digest withholds earlier evidence on pause, isolates denied reads
     await expect(host().acknowledge('citations', current.view.receipt, 'review')).rejects.toThrow();
   }));
 
+test('a completion review keeps its exact range across new arrivals, partial decisions and offline pause', () =>
+  review(async (f) => {
+    const source = { scope: { kind: 'completions' } } as const;
+    const subject = { subjectId: uuid(), subjectType: 'schema:Book' };
+    const entry = { ...subject, kind: 'entry', position: '1' };
+    const session = { ...subject, kind: 'session', position: '2' };
+    const next = { ...entry, subjectId: uuid(), position: '3' };
+    let arrived = false;
+    let retired = false;
+    const reads: (string | null)[] = [];
+    const paired = (scopes: string[]): AgentOptions => ({
+      personalSession: {
+        origin,
+        accountId,
+        sessionId: 'reader',
+        clientId: 'test',
+        expiresAt: Date.now() + 60_000,
+        scopes,
+        isActive: () => true,
+        allows: (id) => personalAgentAllows(scopes, id),
+        fetch: (async (input, init) => {
+          const from = new URL(new Request(input, init).url).searchParams.get('checkpoint');
+          reads.push(from);
+          const base = { completions: [], unavailable: 0, end: true };
+          if (!from) return Response.json({ ...base, checkpoint: arrived ? 'latest' : 'head', replay: 'initial' });
+          if (from === 'seen' || from === 'reviewNext')
+            return Response.json({ ...base, completions: [next], checkpoint: 'latest', replay: 'reviewNext' });
+          if (from === 'head' && arrived)
+            return Response.json({ ...base, completions: [entry, session, next], checkpoint: 'latest', replay: 'all' });
+          if (from !== 'head' && from !== 'reviewPair') throw new Error('Unexpected range.');
+          return Response.json({
+            ...base,
+            completions: retired ? [entry] : [entry, session],
+            checkpoint: 'seen',
+            replay: 'reviewPair',
+          });
+        }) as typeof fetch,
+      },
+    });
+    const scopes = ['agent_library:read', 'agent_progress:read'];
+    const connection = paired(scopes);
+    const host = () => f.host(connection, 'finished');
+    const inspect = () => inspectWatch(f.file('finished'));
+    const added = await f.add(connection, 'finished', source);
+    for (const scope of scopes) expect(f.host(paired([scope]), 'finished').agent.tools).toHaveLength(0);
+    const original = firstPage(await host().digest());
+    const assistant = await host().agent.call('watch_digest', {});
+    expect(assistant).toMatchObject({ entries: [{ items: [{ evidence: entry }, { evidence: session }] }] });
+    expect(JSON.stringify(assistant)).not.toMatch(/receipt|checkpoint|replay|reviewPair/);
+    expect(reads).toEqual([null, 'head', 'head']);
+    expect(inspect()).toEqual(added);
+    arrived = true;
+    f.reopen();
+    await host().acknowledge('finished', original.receipt, [1]);
+    expect(reads.at(-1)).toBe('reviewPair');
+    expect(JSON.stringify(f.file('finished').load())).not.toContain(subject.subjectId);
+    const paused = pauseWatch(f.file('finished'), inspect());
+    expect(host().agent.tools).toHaveLength(0);
+    expect(inspect()).toMatchObject({ state: 'paused', acknowledged: [1] });
+    expect(JSON.stringify(inspect())).not.toMatch(/replay|reviewPair/);
+    f.reopen();
+    await host().resume('finished', paused);
+    const { view, acceptDisplayed } = await host().openPage('finished');
+    expect(acceptDisplayed).toBeUndefined();
+    expect(view.items).toEqual([{ position: 2, evidence: session }]);
+    const partial = inspect();
+    retired = true;
+    await expect(host().acknowledge('finished', view.receipt, 'acknowledge')).rejects.toThrow();
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    expect(inspect()).toEqual(partial);
+    retired = false;
+    await host().acknowledge('finished', view.receipt, 'acknowledge');
+    expect(firstPage(await host().digest()).items).toEqual([{ position: 1, evidence: next }]);
+    expect(reads.at(-1)).toBe('seen');
+  }));
+
+test('withheld completions need a gap decision and lost progress preserves the completed boundary', () =>
+  review(async (f) => {
+    const source = { scope: { kind: 'completions' } } as const;
+    let lost = false;
+    const reads: (string | null)[] = [];
+    const connection = {
+      ...options,
+      fetch: (async (input, init) => {
+        const from = new URL(new Request(input, init).url).searchParams.get('checkpoint');
+        reads.push(from);
+        if (!from)
+          return Response.json({ completions: [], unavailable: 0, end: true, checkpoint: 'head', replay: 'initial' });
+        if (from === 'pending' || lost) return staleCursor();
+        return Response.json({ completions: [], unavailable: 20, end: false, checkpoint: 'pending', replay: 'same' });
+      }) as typeof fetch,
+    };
+    const host = () => f.host(connection, 'finished');
+    const inspect = () => inspectWatch(f.file('finished'));
+    const added = await f.add(connection, 'finished', source);
+    const { view } = await host().openPage('finished');
+    expect(view).toMatchObject({ next: 'gap', unavailable: 20, items: [], end: false });
+    await expect(host().acknowledge('finished', view.receipt, 'acknowledge')).rejects.toThrow();
+    expect(inspect()).toEqual(added);
+    await host().acknowledge('finished', view.receipt, 'gap');
+    f.reopen();
+    const pending = inspect();
+    expect(pending).toMatchObject({ continuing: true, completedAt: view.completedAt, gapAt: expect.any(Number) });
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    const restarted = host().restart('finished', pending);
+    lost = true;
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'rebaseline' }]);
+    expect(inspect()).toEqual(restarted);
+    expect(reads.slice(-3)).toEqual(['same', 'pending', 'head']);
+  }));
+
 test('a published head watch needs no chapter grant and cannot accept a withdrawn or superseded review', () =>
   review(async (f) => {
     const routed = () => {

@@ -18,18 +18,18 @@ const source = t.Union([
   t.Object({ scope: changesInput.properties.scope }, closed),
   t.Object({ rule: ruleSchema }, closed),
 ]);
-const bookmark = t.Union([
-  t.Null(),
-  t.Required(changesInput).properties.checkpoint,
-  t.Required(request).properties.checkpoint,
-]);
+const changePoint = t.Required(changesInput).properties.checkpoint;
+const bookmark = t.Union([t.Null(), changePoint, t.Required(request).properties.checkpoint]);
 export type Bookmark = Static<typeof bookmark>;
 export const positions = t.Array(t.Integer({ minimum: 1, maximum: 20 }), {
   minItems: 1,
   maxItems: 20,
   uniqueItems: true,
 });
-export const receipt = t.Object({ watchId: id, version: positive, checkedAt: positive, digest }, closed);
+export const receipt = t.Object(
+  { watchId: id, version: positive, checkedAt: positive, digest, replay: t.Optional(changePoint) },
+  closed,
+);
 const record = t.Object(
   {
     watchId: id,
@@ -44,7 +44,7 @@ const record = t.Object(
     pending: bookmark,
     completedAt: nullableTime,
     gapAt: nullableTime,
-    accepted: t.Union([t.Null(), t.Object({ page: digest, positions }, closed)]),
+    accepted: t.Union([t.Null(), t.Object({ page: digest, positions, replay: t.Optional(changePoint) }, closed)]),
   },
   closed,
 );
@@ -77,6 +77,8 @@ function checkRecord(value: unknown): asserts value is Watch {
   if (!Value.Check(record, value)) unavailable();
   checkSource(value.source);
   if ((!value.complete && !value.pending) || Boolean(value.complete) !== Boolean(value.completedAt)) unavailable();
+  const completions = 'scope' in value.source && value.source.scope.kind === 'completions';
+  if ((completions && !value.complete) || (value.accepted && completions !== !!value.accepted.replay)) unavailable();
   for (const point of [value.complete, value.pending]) {
     if (!point) continue;
     if ('scope' in value.source) {

@@ -9,7 +9,7 @@ type Reader = Parameters<typeof checkChanges>[0];
 export async function readPage(reader: Reader, source: WatchSource, bookmark: Bookmark) {
   if ('scope' in source) {
     if (bookmark && typeof bookmark !== 'string') unavailable();
-    const { scope, checkpoint, items, ...details } = await checkChanges(reader, {
+    const { scope, checkpoint, replay, items, ...details } = await checkChanges(reader, {
       scope: source.scope,
       ...(bookmark && { checkpoint: bookmark }),
     });
@@ -19,6 +19,7 @@ export async function readPage(reader: Reader, source: WatchSource, bookmark: Bo
         item.kind === 'subject' ? { kind: item.kind, operation: item.operation, revision: item.revision } : item,
       ),
       checkpoint,
+      replay,
     };
   }
   if (typeof bookmark === 'string') unavailable();
@@ -92,13 +93,15 @@ function boundary({ checkpoint, details }: Page) {
 
 export async function present(watch: Watch, version: number, page: Page, checkedAt: number) {
   const { details, items } = page;
+  const replay = 'replay' in page ? page.replay : undefined;
   if (items.length > 20 || new TextEncoder().encode(JSON.stringify({ details, items })).length > 256 * 1024)
     throw new AgentError('This page exceeds the private digest limit. Review the source directly.');
   const key = await fingerprint({
     from: watch.pending ?? watch.complete,
     details,
     items,
-    through: boundary(page),
+    through: replay ? page.checkpoint : boundary(page),
+    ...(replay && { replay }),
   });
   const accepted = watch.accepted?.positions ?? [];
   if (
@@ -118,7 +121,7 @@ export async function present(watch: Watch, version: number, page: Page, checked
       next: action(page),
       completedAt: watch.completedAt,
       gapAt: watch.gapAt,
-      receipt: { watchId: watch.watchId, version, checkedAt, digest },
+      receipt: { watchId: watch.watchId, version, checkedAt, digest, ...(replay && { replay }) },
       acknowledged: [...accepted],
       items: items.flatMap((item, i) => (accepted.includes(i + 1) ? [] : [{ position: i + 1, evidence: item }])),
     },

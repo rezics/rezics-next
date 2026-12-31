@@ -64,6 +64,7 @@ to finish the baseline. Changes before the baseline are outside this watch.
 | --- | --- | --- |
 | `scope.kind: library` and `subjectId` | `agent_library:read` | Entry incarnation, revision and recorded state transitions |
 | `progress` and `sessionId` | `agent_progress:read` | Session intent revisions, including unit counts |
+| `completions` | Both `agent_library:read` and `agent_progress:read` | Newly completed statuses and finished sessions across this account |
 | `publication` and `catalogueId` | `agent_progress:read` | Current published head of a hosted Book and optionally one selected chapter |
 | `manuscript` and `catalogueId`, `documentId` | `agent_studio:read` | Previous and current Studio revision IDs |
 | `knowledge` and `notebookId`, `documentId` | `agent_notes:read` | Two saved heads and outgoing reference IDs added, removed or changed |
@@ -120,6 +121,42 @@ for posts. Use `filters: {}` for all previews or `"saved"` to apply your saved F
 Changed saved filters require a fresh decision. Late delivery, withdrawals and changing visibility
 can leave gaps in Following. Head comparisons can miss intermediate edits or reversals.
 
+## Follow new completions
+
+> Which works have I finished since our last review? Keep Library statuses and sessions separate.
+
+Approve this watch only for an assistant that can see completions **across the whole account**.
+Use a paired connection with both reads above. For a single Subject choose the narrower
+`library` watch. The following commands start at the current boundary and select only this
+watch for the example digest. Your saved set file stays unchanged.
+
+```sh
+echo '{"scope":{"kind":"completions"}}' > "$PRIVATE/finished.json"
+bun examples/agents/watch.ts add finished "$PRIVATE/finished.json"
+# On a later visit
+echo '{}' | env -u REZICS_WATCH_SET_FILE REZICS_WATCHES=finished bun examples/agents/watch.ts watch_digest
+bun examples/agents/watch.ts review finished
+```
+
+Each item gives a `subjectId`, `subjectType`, decimal completion `position` and `kind` of
+`entry` or `session` inside `evidence`. A status and a session can point to the same Subject.
+Review by the numbered **page** position outside `evidence`. Acknowledgement rechecks that exact
+range even if new completions arrive. A partial acknowledgement keeps its range when you reopen the host.
+Check each page through `end: true`. Later arrivals belong to the next visit.
+
+If `unavailable` is positive, verify the source independently. Only `gap` accepts the page,
+even if all 20 records were withheld. A deleted entry, retired session or reversal can disappear
+before review. An empty result cannot prove nothing changed. This watch records no history
+of removed items and never adds a next volume.
+
+Pause or inspect this watch offline. Resume online with the same account to keep its position.
+
+```sh
+bun examples/agents/watch.ts pause finished
+bun examples/agents/watch.ts inspect finished
+bun examples/agents/watch.ts resume finished
+```
+
 ## Read a digest
 
 Choose an ordered set of 1–32 distinct watch names. Edit the private set file (up to 4 KiB)
@@ -162,7 +199,7 @@ only if the approved watch and local version still match. The receipt expires in
 After a lost reply, inspect the version, `acknowledged`, `continuing` and `completedAt` before retrying.
 Acknowledging one watch leaves every other position alone.
 
-For `coverage: "arrivals"`, acknowledge even an empty page to continue past filtered links.
+For Related Books with `coverage: "arrivals"`, acknowledge even an empty page to continue past filtered links.
 The host rechecks that same page, including membership and any required credits. Each
 acknowledged translator page renews the current Edition's position until the reader finishes
 checking it. The host never offers `displayed` for these pages. Only the final page replaces
@@ -174,8 +211,9 @@ Later edits to credits, language or dates alone do not create a new link.
 | --- | --- |
 | New arrivals keep replacing the page during review | When offered, type `displayed` to accept only the entire page just shown. The host checks access from that exact position. Later arrivals remain for a later visit. |
 | `next: review` | Check the changed heads or link. Type `review` to accept those exact versions. |
-| `next: gap` | Check the source independently. Type `gap` only to accept incomplete history or a changed entry identity. The watch retains the latest `gapAt`. |
+| `next: gap` | Check the source independently. Type `gap` only to accept missing evidence or a changed entry identity. The watch retains the latest `gapAt`. |
 | Stale cursor or changed partly acknowledged page | Use `restart NAME` to discard incomplete decisions locally. The next review replays from the last completed position. Expect repeats. |
+| Completion range lost or changed | Read a fresh page before accepting it. For `next: restart`, use `restart NAME`. For `next: rebaseline`, review the unknown interval before `rebaseline NAME`. |
 | Related Books evidence incomplete (`next: retry`) | Check the current relationship and any required credits. Retry the same page. An incomplete read leaves both positions intact. |
 | Related Books continuation lost (`next: restart`) | After 15 minutes an intermediate position can expire. Use `restart NAME` to replay the visit. |
 | Completed Related Books position lost (`next: rebaseline`) | Check the unknown interval independently before choosing `rebaseline NAME`. A fresh approval records the gap in `gapAt`. |
@@ -216,8 +254,10 @@ if (view.next === 'review' && await approveRevisions(view)) {
 }
 ```
 
-Keep approval callbacks and receipts in the trusted host. An earlier digest receipt can be used
-on another invocation after reviewing that exact page. An optional [host policy](approval.md)
+Keep approval callbacks and receipts in the trusted host. Only the SDK owner's `digest()` and
+`openPage()` return receipts. A completion receipt includes a private replay position. Use it
+on another invocation after reviewing that exact page. Share only `host.agent` with the assistant.
+An optional [host policy](approval.md)
 checks `watch_digest` for assistant calls. Owner reads use `changes_check` or `rule_preview`.
 Policies cannot expand the underlying connection.
 
@@ -230,6 +270,10 @@ reads for four Editions, 12 for four authored Books or seven for one Edition and
 page. Follow the visit through every page even when a credit check spans several pages.
 A list monitor with live titles can need
 20 member lookups plus two curator reads. Normal acknowledgement rereads one page.
+An account-wide completion watch uses one Kernel request for a baseline, page or replay.
+With 21 new records the first read covers 20 and the next continues at record 21, independent
+of earlier Library size. Each acknowledged page adds one bounded reread. New writes cannot
+extend the current visit. A partial decision retains just one replay position and page digest.
 A single versioned compare-and-swap stores the approval,
 last completed and interrupted positions and partial decisions in at most 128 KiB.
 The store keeps no returned titles or bodies. There is no growing local event log.
