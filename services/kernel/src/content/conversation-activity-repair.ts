@@ -1,9 +1,9 @@
 import type { Pool } from 'pg';
 import { deadlineClient, within } from './access-port.ts';
 import { beginTransaction, discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
-import { readPartition } from '../partition/partition.ts';
+import operationalFence from '../command/operational-fence.sql';
 import type { AccessClient } from '../request/access.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import repairThreads from './conversation-activity-repair-threads.sql';
@@ -100,6 +100,32 @@ type RepairPostRow = Readonly<{
 
 export const CONVERSATION_ACTIVITY_HOME_WINDOW = 128;
 
+class ActivityPlacementUnavailable extends Error {}
+
+/** A scheduled pass leaves blocked pages at their last committed cursor for the next sweep.
+ * Explicit callers still receive placement errors. Other failures retain normal step retries. */
+export async function repairScheduledConversationActivityWindow(
+  pool: Pool,
+  homes: readonly number[],
+  concurrency: number,
+  now: () => number,
+): Promise<void> {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > CONVERSATION_ACTIVITY_HOME_WINDOW)
+    throw new RangeError('Invalid conversation activity repair concurrency');
+  const due = await pendingConversationActivityHomes(pool, homes, now() + 30_000);
+  for (let index = 0; index < due.length; index += concurrency) {
+    await Promise.all(
+      due.slice(index, index + concurrency).map(async (partition) => {
+        try {
+          await repairConversationActivityPage(pool, partition, now() + 30_000);
+        } catch (error) {
+          if (!(error instanceof ActivityPlacementUnavailable)) throw error;
+        }
+      }),
+    );
+  }
+}
+
 /** Scheduler hint only. The page rechecks and locks the live owner before advancing any frontier. */
 export async function pendingConversationActivityHomes(
   pool: Pool,
@@ -128,7 +154,8 @@ async function readPendingHomes(
        FROM unnest($1::integer[]) WITH ORDINALITY AS h(home,n)
        LEFT JOIN core.partition p ON p.partition_no=h.home
        LEFT JOIN content.conversation_activity_repair_frontier f ON f.partition_no=h.home
-      WHERE p.partition_no IS NULL OR p.write_state='moved' OR f.complete=false
+      WHERE CASE WHEN p.write_state IS DISTINCT FROM 'active' THEN $2::boolean
+            ELSE f.complete=false
          OR (f.partition_no IS NULL AND ($2::boolean OR
              (SELECT true FROM content.thread t
                WHERE t.route BETWEEN h.home*16 AND h.home*16+15
@@ -139,7 +166,7 @@ async function readPendingHomes(
          OR (SELECT true FROM content.conversation_activity_episode e
                      WHERE e.opening AND e.coverage_state IN ('uncovered','repairing')
                        AND e.route BETWEEN h.home*16 AND h.home*16+15
-                     ORDER BY e.route,e.thread_id LIMIT 1) IS TRUE
+                     ORDER BY e.route,e.thread_id LIMIT 1) IS TRUE END
       ORDER BY h.n`,
     [homes, intent === 'explicit'],
   );
@@ -175,10 +202,10 @@ export async function repairConversationActivityPage(
       if (!(await readPendingHomes(client, [partitionNo], 'explicit')).length) return idle;
       await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ');
       try {
-        const partition = await readPartition(client, partitionNo);
-        if (!partition || partition.writeState === 'moved')
-          throw new Error('Conversation activity repair partition is unavailable');
-        const frontier = await ensureFrontier(client, partitionNo, partition.epoch, partition.position);
+        const partition = await nativeSourceQuery(client, operationalFence, { partition_no: partitionNo });
+        if (!partition) throw new ActivityPlacementUnavailable('Conversation activity repair partition is unavailable');
+        const position = BigInt(partition.position);
+        const frontier = await ensureFrontier(client, partitionNo, partition.epoch, position);
         const sourceComplete = frontier.complete;
         const boardPage = await repairBoardPage(client, partitionNo);
         if (boardPage) {
@@ -203,7 +230,7 @@ export async function repairConversationActivityPage(
           await client.query('COMMIT');
           return idle;
         }
-        const repaired = await repairThreadPage(client, partitionNo, partition.epoch, partition.position, thread);
+        const repaired = await repairThreadPage(client, partitionNo, partition.epoch, position, thread);
         await client.query('COMMIT');
         return {
           partition: partitionNo,
@@ -219,6 +246,7 @@ export async function repairConversationActivityPage(
           await connection.query('ROLLBACK');
         } catch (rollbackError) {
           discardConnection(connection, rollbackError as Error);
+          throw new AggregateError([error, rollbackError], 'Conversation activity rollback failed');
         }
         throw error;
       }
@@ -352,7 +380,8 @@ async function repairBoardPage(
         ORDER BY partition_no FOR SHARE`,
       [homes],
     );
-    if (owners.rowCount !== homes.length) throw new Error('Conversation activity target partition is unavailable');
+    if (owners.rowCount !== homes.length)
+      throw new ActivityPlacementUnavailable('Conversation activity target partition is unavailable');
     await client.query(
       `UPDATE content.conversation_activity_episode AS opening
           SET coverage_state='uncovered', coverage_generation=opening.coverage_generation+1,

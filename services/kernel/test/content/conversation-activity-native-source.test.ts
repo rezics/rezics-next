@@ -9,7 +9,10 @@ import {
   readConversationActivitySources,
   toConversationActivityReplyCount,
 } from '../../src/content/conversation-activity.ts';
-import { pendingConversationActivityHomes } from '../../src/content/conversation-activity-repair.ts';
+import {
+  pendingConversationActivityHomes,
+  repairScheduledConversationActivityWindow,
+} from '../../src/content/conversation-activity-repair.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { READING_PAGE_REPLY_LIMIT } from '../../src/content/reading-page.ts';
@@ -515,6 +518,37 @@ test.serial(
         }),
       );
       await runtime.consume(invalidated.envelopes);
+      await runtime.stop();
+      runtime = undefined;
+
+      // One moved discussion also blocks its board page. A separate discussion in the
+      // next batch still gets its census and recount on successive scheduled passes.
+      const writable = openingTarget().home;
+      const independent = await world.thread(await world.place(), plus(world.start, 6), writable);
+      const homes = [partition, boardHome, writable];
+      const scheduled = () => pendingConversationActivityHomes(world.pool, homes, Date.now() + 30_000);
+      await world.pool.query(
+        "UPDATE core.partition SET write_state='moved', moved_to='other-home' WHERE partition_no=$1",
+        [partition],
+      );
+      try {
+        expect(await scheduled()).toEqual([boardHome, writable]);
+        await expect(repairConversationActivityPage(world.pool, partition, Date.now() + 30_000)).rejects.toThrow(
+          'Conversation activity repair partition is unavailable',
+        );
+        await expect(repairConversationActivityPage(world.pool, boardHome, Date.now() + 30_000)).rejects.toThrow(
+          'Conversation activity target partition is unavailable',
+        );
+        await repairScheduledConversationActivityWindow(world.pool, homes, 1, Date.now);
+        await repairScheduledConversationActivityWindow(world.pool, homes, 1, Date.now);
+        await expectLiveActivity(world.pool, independent.thread.id, 0);
+        expect(await scheduled()).toEqual([boardHome]);
+      } finally {
+        await world.pool.query("UPDATE core.partition SET write_state='active', moved_to=NULL WHERE partition_no=$1", [
+          partition,
+        ]);
+      }
+      expect(await scheduled()).toEqual([partition, boardHome]);
       expect(await repairConversationActivityPage(world.pool, boardHome, Date.now() + 30_000)).toMatchObject({
         kind: 'board',
         scannedThreads: 3, // The base target and both command-created openings.

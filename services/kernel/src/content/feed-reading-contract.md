@@ -260,11 +260,12 @@ returning an empty page or exact zero.
 - Touches: one configured partition and at most one raw source page, board-invalidation page, or thread post page.
   A page uses at most 101 source keys to decide whether 100 are left; thread repair resolves one thread's current
   post/head/thread/board data and the indexed earliest publication envelope. It writes at most 100 episode rows
-  and one opening summary/frontier. It reads no revision body and joins no foreign home.
-- Bound: every page has four common body statements: partition read, repair-frontier insert/lock, and pending-board
+  and one opening summary/frontier. A board page locks at most 100 distinct target partitions before
+  invalidating their openings. No page reads a revision body.
+- Bound: every page has four common body statements: active partition lock, repair-frontier insert/lock, and pending-board
   lookup. The source branch adds one 101-thread query, an opening insert and initialization update (at most 100
   rows each), and one cursor update: at most eight body statements. The board branch adds one 101-thread query,
-  the same two opening seed statements, one at-most-100 opening reset and one board cursor update: at most nine.
+  one target partition lock query, one at-most-100 opening reset and one board cursor update: at most eight.
   The thread branch adds one repair-cursor read, one or two dirty-opening reads, one cursor update, one 101-post
   query, a batch upsert of at most 100 episodes, one Thread and board context query and one opening update.
   At most twelve body statements run. The context query adds one descending public-post seek for the initial
@@ -276,14 +277,19 @@ returning an empty page or exact zero.
   Each minute the scheduler checks all configured partitions in windows of 128. For an uninitialized
   home one ordered `thread_pkey` probe checks the full route range for any Thread, including drafts. A home
   with no Thread, board invalidation or pending opening can skip this page and keeps no frontier. A later
-  import is eligible on the next sweep. Missing or moved partitions, incomplete frontiers and explicit repair
-  requests retain their normal page checks. A full sweep can still dispatch one step per configured partition
-  in batches of eight. Runner, retry and checkpoint work are additional. Missing timestamp proof leaves the
-  opening unrecoverable. `sourceComplete` records enumeration only. Each opening still needs current proof.
+  import is eligible on the next sweep. Discovery skips missing, fenced and moved homes. A page locks its
+  active home before writing. If that home or a board target is unavailable, the scheduled page rolls
+  back without advancing its frontier. The sweep continues with independent homes in batches of eight and
+  revisits deferred work on the next sweep. Explicit pages report placement errors. Other failures, including
+  a failed rollback, reach the worker retry policy. Runner, retry and checkpoint work are additional.
+  Missing timestamp proof leaves the opening unrecoverable. `sourceComplete` records enumeration only.
+  Each opening still needs current proof.
 - Growth check: [native repair cases](../../test/content/conversation-activity-native-source.test.ts) interleave a
   recount with delayed removal, restore and replay. A three-page case tracks pending age from replay,
   changes the prefix and remainder, appends a reply and removes an undated reply. A surviving undated
-  reply still withholds coverage. Check plans at three scales for Post history, unrelated threads,
+  reply still withholds coverage. A moved discussion blocks its board page while a later batch completes
+  another discussion. Restoring the home resumes the board at the same page.
+  Check plans at three scales for Post history, unrelated threads,
   Board frontiers and runner work across all pools.
 
 ## Home and Subject conversation activity

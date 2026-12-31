@@ -32,8 +32,7 @@ import { tryContentApplication } from './adapters/bind.ts';
 import { pendingBoardRankHomes, refreshBoardRankBatch } from './board-rank.ts';
 import {
   CONVERSATION_ACTIVITY_HOME_WINDOW,
-  pendingConversationActivityHomes,
-  repairConversationActivityPage,
+  repairScheduledConversationActivityWindow,
 } from './conversation-activity-repair.ts';
 import { createErasureJob } from './erasure-job.ts';
 import { createReactionCountEffect } from './reaction-projection.ts';
@@ -399,15 +398,8 @@ async function registerWork(
     { name: BOARD_RANK_WORKFLOW },
   );
   const conversationActivityRepairPage = registerContentPage(
-    async (homes: readonly number[]) => {
-      const due = await pendingConversationActivityHomes(context.pool, homes, now() + 30_000);
-      for (let index = 0; index < due.length; index += PARTITION_CONCURRENCY)
-        await Promise.all(
-          due
-            .slice(index, index + PARTITION_CONCURRENCY)
-            .map((partition) => repairConversationActivityPage(context.pool, partition, now() + 30_000)),
-        );
-    },
+    (homes: readonly number[]) =>
+      repairScheduledConversationActivityWindow(context.pool, homes, PARTITION_CONCURRENCY, now),
     { name: 'content.conversation-activity.repair.page', ...retry },
   );
   DBOS.registerWorkflow(
