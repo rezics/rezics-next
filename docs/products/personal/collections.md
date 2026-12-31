@@ -197,23 +197,29 @@ on the second list page.
 
 ### Consider the whole filtered result
 
-Choose **Consider all matches** or **Consider the whole list** for an agent you have approved
-to read that source. **Copy list request** includes the list ID, revision, visibility, exact
-filter when present, and the selected entry IDs and numbers. Review these details before sharing.
+To ask for a count, open **Edit** and leave all entries unchecked. Choose **Count with agent**
+for the saved list, even when it’s empty. From filtered results, choose **Suggest order → Consider
+all matches**. The agent can report progress and counts without seeing titles.
+
+To ask for an order, select entries and choose **Suggest order**. Choose **Consider all matches**
+or **Consider the whole list** for an agent you have approved to read that source. For a filtered
+unlisted list, use the selected titles here for a suggestion. A request covering all matches on
+that list supports counts only.
+
+**Copy list request** includes the list ID, revision, visibility, exact filter when present,
+and the IDs and numbers of any selected entries. Review these details before sharing.
 The request alone grants no access.
 
 Use the [personal list review host](../../../examples/agents/list-review.md#approve-a-visit).
 Keep this panel open. Copy the request to the private file in your trusted host and choose
 `approve` in the owner terminal. The host checks the same account, list and filter definition.
 Your assistant can follow the results one page at a time, even after a page with no matches.
-Only counts and the chosen entries' numbers, ranks and available titles reach the assistant.
+The assistant sees the scope, progress, counts and a short-lived receipt. For an order it
+also sees the chosen entries’ numbers, ranks and available titles.
 
-For a count alone, leave the selection empty. To bring an order back, choose entries and
-copy a fresh request. An unlisted list supports filtered counts only. Use the selected titles
-in Web for a suggestion about those matches.
-
-Ask for an order for at least two chosen entries. Run `return` in the owner terminal to
-review the proposal. Paste the final JSON reply into this same panel. Check the subset and
+After a count, close the panel. To request an order, start again with at least two entries.
+For a host proposal, run `return` in the owner terminal and review the suggested order.
+Paste the final JSON reply into this same panel. Check the subset and
 edit its order as above. An entry omitted from the reply keeps its place. Web verifies the
 selection and current list. Only the host can report how much it read.
 

@@ -2630,13 +2630,16 @@ function CollectionPageLifetime({
               aria-labelledby={editing ? 'collection-member-canvas-heading' : undefined}
               data-collection-member-canvas
             >
-              <h2
-                id="collection-member-canvas-heading"
-                tabIndex={editing ? -1 : undefined}
-                className={editing ? 'mb-1 scroll-mt-24 text-lg font-semibold' : 'sr-only'}
-              >
-                {m.library_collection_members()}
-              </h2>
+              <div className={editing ? 'mb-1 flex flex-wrap items-center justify-between gap-2' : 'contents'}>
+                <h2
+                  id="collection-member-canvas-heading"
+                  tabIndex={editing ? -1 : undefined}
+                  className={editing ? 'scroll-mt-24 text-lg font-semibold' : 'sr-only'}
+                >
+                  {m.library_collection_members()}
+                </h2>
+                {!draftPage.filteredMembers && !selectedIds.size && assistant}
+              </div>
               {editing && members.length > 0 ? (
                 <p className="mb-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
                   {isCurrent('collection_member.move') && members.length > (draftPage.firstPage ? 1 : 2)

@@ -23,6 +23,7 @@ import {
   orderLimit,
   sameList,
   sameOrderWindow,
+  supportsHostOrder,
   type ListOrder,
   type OrderEntry,
   type ReadOrderPage,
@@ -55,13 +56,14 @@ export function ListAssistant(props: Props) {
   useLayoutEffect(() => {
     if (basis && !open) setBasis(undefined);
   }, [basis, open]);
-  const name = m.ai_handoff_list_title();
+  const countOnly = !props.source.filter && !props.selected.size;
+  const name = countOnly ? m.ai_handoff_list_count_action() : m.ai_handoff_list_title();
   return (
     <>
       <Button
         type="button"
-        variant="outline"
-        className="ui-control"
+        variant={countOnly ? 'ghost' : 'outline'}
+        className="ui-control h-auto max-w-full whitespace-normal"
         ref={opener}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -147,6 +149,12 @@ function OrderSession({ source, members, selected, read, current, apply }: Props
       const page = await verify(visit, sequence);
       if (sequence !== generation.current) return;
       if (!page || !current()) return setStale(true);
+      if (!filtered && !selected.size) {
+        setWindow({ page, visit, entries: [] });
+        setRequest([]);
+        setHost(true);
+        return;
+      }
       const rows = orderEntries(source, filtered ? page.members : members);
       const entries = filtered ? rows : rows.filter(({ member }) => selected.has(member.id));
       setChecked(new Set());
@@ -259,15 +267,15 @@ function OrderSession({ source, members, selected, read, current, apply }: Props
       </ol>
     </NativeDisclosure>
   );
-  const controls = (
+  const scopeLabel = filtered ? m.ai_handoff_list_all_filtered() : m.ai_handoff_list_all();
+  const controls = (filtered || request.length > 0) && (
     <div className="flex flex-wrap gap-2 border-t pt-2">
-      {request.length > 0 && (
+      {request.length > 0 && !supportsHostOrder(source) && (
+        <p className="text-muted-foreground">{m.ai_handoff_list_unlisted()}</p>
+      )}
+      {request.length > 0 && supportsHostOrder(source) && (
         <Button type="button" className="ui-control" variant="outline" onClick={() => setHost(!host)}>
-          {host
-            ? m.ai_handoff_list_selected_only()
-            : filtered
-              ? m.ai_handoff_list_all_filtered()
-              : m.ai_handoff_list_all()}
+          {host ? m.ai_handoff_list_selected_only() : scopeLabel}
         </Button>
       )}
       <Button
@@ -287,7 +295,7 @@ function OrderSession({ source, members, selected, read, current, apply }: Props
     <div className="grid min-w-0 gap-2 wrap-anywhere">
       <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold outline-none">
         {!request.length
-          ? m.ai_handoff_list_all_filtered()
+          ? scopeLabel
           : source.memberCount !== null
             ? m.ai_handoff_list_count({ count: request.length, total: source.memberCount })
             : m.library_collection_selection_count({ count: request.length })}
