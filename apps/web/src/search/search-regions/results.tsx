@@ -363,9 +363,14 @@ export function SearchResultsRegion({
                   locale={locale}
                   {...(coverage && {
                     refreshHref: hrefFor({ ...coverage.state, cursor: undefined }),
-                    onRefresh: retryWithoutWaiting,
+                    onRefresh:
+                      retryWithoutWaiting &&
+                      (() => {
+                        // The region survives refresh, including responses that settle before a loading frame.
+                        retryFocus?.regionRef.current?.focus({ preventScroll: true });
+                        retryWithoutWaiting();
+                      }),
                   })}
-                  onFocus={retryFocus?.captureRetryFocus}
                 />
               )}
             </>

@@ -66,7 +66,6 @@ export function SearchCoverage({
   refreshHref,
   onRefresh,
   refreshRef,
-  onFocus,
   actions,
   analysis,
   savedSearch,
@@ -78,7 +77,6 @@ export function SearchCoverage({
   refreshHref?: string;
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
-  onFocus?: ((button: HTMLButtonElement) => void) | undefined;
   actions?: (dismiss: (then: () => void) => void) => ReactNode;
   analysis?: ReactNode;
 }) {
@@ -106,11 +104,7 @@ export function SearchCoverage({
                 variant="ghost"
                 className={refreshClass}
                 ref={refreshRef}
-                onClick={(event) => {
-                  onFocus?.(event.currentTarget);
-                  dismiss();
-                  onRefresh();
-                }}
+                onClick={() => dismiss(onRefresh)}
               >
                 <RefreshCw aria-hidden className="size-4" />
                 {m.search_context_refresh({}, options)}
@@ -153,14 +147,13 @@ function SearchOptions({
   locale: string;
   observed: boolean;
   status?: ReactNode;
-  children(dismiss: (then?: () => void) => void, open: boolean): ReactNode;
+  children(dismiss: (then: () => void) => void, open: boolean): ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  // On refresh the retry owner restores focus to results. Other actions return to this trigger first.
-  const nextAction = useRef<(() => void) | null | undefined>(null);
-  function dismiss(then?: () => void) {
+  const nextAction = useRef<(() => void) | null>(null);
+  function dismiss(then: () => void) {
     nextAction.current = then;
     setOpen(false);
   }
@@ -168,7 +161,7 @@ function SearchOptions({
     if (shown || !nextAction.current) return;
     const run = nextAction.current;
     nextAction.current = null;
-    // Wait for the outgoing dialog to release focus before opening the search editor.
+    // Let the outgoing dialog release focus before opening the editor or refreshing the results.
     requestAnimationFrame(() => {
       const opener = trigger.current;
       if (!opener?.isConnected || opener.getAttribute('aria-expanded') !== 'false') return;
@@ -225,7 +218,7 @@ function SearchOptions({
           description={null}
           closeLabel={m.post_sections_close({}, options)}
           className="sm:max-w-lg"
-          finalFocus={() => nextAction.current !== undefined && (trigger.current ?? false)}
+          finalFocus={() => trigger.current ?? false}
           open={open}
           onOpenChange={setOpen}
           onOpenChangeComplete={onSettled}
