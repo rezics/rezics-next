@@ -18,6 +18,7 @@ test('the production Library descriptors form an immutable pure catalogue', () =
   expect(Object.isFrozen(operation)).toBe(true);
   expect(Object.isFrozen(operation?.contracts)).toBe(true);
   expect(catalogue.all().map(({ operationId }) => operationId)).toEqual([
+    'library_completion.list',
     'library_continue.list',
     'progress_session.record',
   ]);

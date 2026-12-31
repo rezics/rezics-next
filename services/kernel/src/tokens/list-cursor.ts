@@ -15,7 +15,7 @@ export type ListCursorPosition = {
   after: readonly (string | number)[];
 };
 export type ListCursorResult = CursorResult;
-export type ListCursorProfile = 'default' | 'search' | 'arrivals';
+export type ListCursorProfile = 'default' | 'search' | 'arrivals' | 'completions';
 
 export const LIST_CURSOR_BOUNDS = Object.freeze({
   default: Object.freeze({
@@ -35,9 +35,13 @@ export const LIST_CURSOR_BOUNDS = Object.freeze({
   }),
 });
 
-// Only the completed receiver position survives idle intervals and compares equal on owner review.
-// Pending pages keep the ordinary timed Search profile.
+// Durable owner positions are bound to their exact receivers. Search keeps its timed profile.
 function timedCursor(profile: ListCursorProfile, binding: ListCursorBinding) {
+  if (profile === 'completions') {
+    if (binding.route !== 'library_completion.list' || !binding.viewer)
+      throw new TypeError('Completion positions require a viewer and the completion list');
+    return false;
+  }
   if (profile === 'arrivals') {
     if (binding.route !== 'subject.links.arrivals' || !binding.viewer)
       throw new TypeError('Arrival positions require a viewer and the receiver selection');
