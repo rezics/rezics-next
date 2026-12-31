@@ -160,7 +160,10 @@ lifted; deleted, transferred, independently suspended or otherwise fenced accoun
 floors never decrease, so credentials can obtain fresh tokens while earlier tokens and sessions stay refused. Each
 page first checks that the operator is still active and that this is its latest suspension; another suspension stops
 that reversal.
-Page and subject receipts make crash recovery and replay idempotent.
+Page and subject receipts make crash recovery and replay idempotent. Reinstatement records the
+[exact release](reinstatement-release.sql) of its suspension receipt. Each applied
+[subject lift](operator-unfence-release.sql) similarly records only the original reservation's fence.
+[Native cleanup](cleanup-contract.md#confirm-the-access-participant) consumes these links with their fences.
 
 In Main, a suspension or reinstatement that grants operator work schedules its original continuation in
 `access.operator_fence_job` at the same commit. The [worker](operator-fence-work.ts) takes one due lease

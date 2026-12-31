@@ -17,7 +17,8 @@ CREATE TABLE access.main_auth_closure_retry (
 
 CREATE INDEX main_auth_closure_due ON access.main_auth_closure_retry (next_attempt, route, account_id);
 
--- Main erasure delivery. Only the nine Main owners can open this queue.
+-- Main erasure delivery. The nine owners can open a negative delivery
+-- before the final Access ACK. Its arrival also wakes a pending positive.
 -- Both the coordinator and acknowledgement already lock the same barrier.
 -- A new retention resolution replaces the token even during a delivery.
 CREATE TABLE access.main_erasure_dispatch (
@@ -26,6 +27,7 @@ CREATE TABLE access.main_erasure_dispatch (
     revision bigint DEFAULT 1 NOT NULL CHECK (revision > 0),
     token uuid DEFAULT gen_random_uuid() NOT NULL,
     next_attempt timestamp with time zone DEFAULT clock_timestamp(),
+    accepted_revision bigint CHECK (accepted_revision BETWEEN 1 AND revision),
     PRIMARY KEY (route, account_id),
     FOREIGN KEY (route, account_id) REFERENCES access.erasure (route, account_id)
 );
@@ -39,8 +41,10 @@ CREATE FUNCTION access.queue_main_erasure() RETURNS trigger
 DECLARE owners constant text[] := ARRAY['library','commerce','content','community','semantic','search',
                                         'imports','shared-history','delivery'];
 BEGIN
-  IF EXISTS (SELECT 1 FROM access.erasure
-             WHERE route=NEW.route AND account_id=NEW.account_id AND version=1 AND workflow_until IS NOT NULL)
+  IF EXISTS (SELECT 1 FROM access.erasure e
+             JOIN access.auth_erasure_obligation o USING (route,account_id,version,at)
+             JOIN access.main_lifecycle_delivery d ON (d.partition_no,d.obligation_ordinal)=(o.partition_no,o.ordinal)
+             WHERE e.route=NEW.route AND e.account_id=NEW.account_id AND e.version=1 AND e.workflow_until IS NOT NULL)
      AND (SELECT count(*) FROM access.erasure_acknowledgement
           WHERE route=NEW.route AND account_id=NEW.account_id AND participant=ANY(owners))=cardinality(owners) THEN
     INSERT INTO access.main_erasure_dispatch AS d(route,account_id) VALUES (NEW.route,NEW.account_id)
@@ -50,8 +54,12 @@ BEGIN
   RETURN NULL;
 END $$;
 
+CREATE TRIGGER main_erasure_native_changed AFTER UPDATE OF native_complete_at ON access.erasure_native_progress
+    FOR EACH ROW WHEN (OLD.native_complete_at IS DISTINCT FROM NEW.native_complete_at)
+    EXECUTE FUNCTION access.queue_main_erasure();
+
 CREATE TRIGGER main_erasure_owner_changed AFTER INSERT OR UPDATE OF resolutions ON access.erasure_acknowledgement
-    FOR EACH ROW WHEN (NEW.participant NOT IN ('access','auth')) EXECUTE FUNCTION access.queue_main_erasure();
+    FOR EACH ROW WHEN (NEW.participant <> 'auth') EXECUTE FUNCTION access.queue_main_erasure();
 
 CREATE TRIGGER main_erasure_frontier_delivered AFTER UPDATE OF workflow_until ON access.erasure
     FOR EACH ROW WHEN (NEW.workflow_until IS NOT NULL) EXECUTE FUNCTION access.queue_main_erasure();

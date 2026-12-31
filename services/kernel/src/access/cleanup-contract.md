@@ -127,9 +127,23 @@ immutable creation timestamp. Successful independent phases cannot bypass a pend
 
 ## Confirm the Access participant
 
-If a suspension, unfence or operator page still needs continuation evidence, keep its individual page
-blocked. An Auth deletion witness cannot discharge those consumers. Realm membership requires its
-terminal source proof. A live foreign operator relationship uses its own transition protocol.
+[Fence release](native-fence-release.sql) and the delete trigger use the same locked decision.
+The current receiving closure must match the original tombstone. Each older suspension needs its
+own [recorded reinstatement](reinstatement-release.sql), both original command and event coordinates,
+and delivery through the reversal with no open reader. A lifted operator fence needs the exact
+[subject release](operator-unfence-release.sql). Unknown purposes and unmatched lifts stay blocked.
+A live foreign operator relationship uses its own transition protocol. Realm membership requires its
+terminal source proof.
+
+For published fanout, require the completed suspension effect and both operator deliveries. Platform
+checks coordinate-only event receipts. Main [records the final page](operator-fence-job-advance.sql)
+in the same statement as retirement of the matching lease. A parked or lost job supplies no proof.
+Retire children before a root even on a shared page. If a child arrived behind the cursor during a
+blocked turn, [revisit its home](native-continuation-revisit.sql) under a new page number on the same
+progress ID. The guarded root deletion leaves the opaque consumed command coordinate so shared
+history can still verify the original after a crash. The release pair disappears with its fence.
+Each decision uses two exact command lookups, one slot per command, per-slot consumer keys and
+at most the existing 100-key page for checking child membership. No historical account scan is needed.
 
 When every group has finished and no blocked page remains, [native completion](erasure-native.ts)
 records `native_complete_at` with `pending='shared-history-producer'` and calls

@@ -1,3 +1,5 @@
+import type { AuthErasureObligation } from '@rezics/auth-contract';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { registerErasureTurns } from './erasure-turns.ts';
 import { memoizedValue } from '../memoized.ts';
 import { minimizeLiveCopyInventory } from './live-copy-erasure.ts';
@@ -39,6 +41,8 @@ import { LifecycleDeniedError } from './lifecycle-20261025094010-command.ts';
 import { discoverErasurePage, ERASURE_DISCOVERY_ROLES, type ErasureDiscoveryPage } from './erasure-progress.ts';
 import { platformExcludedGroup, platformNativeInventory } from './erasure-platform.ts';
 import { acknowledgeErasure } from './erasure.ts';
+import revisit from './native-continuation-revisit.sql';
+import nativeProgress from './native-erasure-proof.sql';
 import realmOwnershipCustody from './realm-ownership-erasure-custody.sql';
 
 /** Delivered native groups only. The rest of the inventory is explicitly pending.
@@ -120,6 +124,24 @@ export async function openNativeErasureInTransaction(tx: PoolClient, accountId: 
     [route, accountId, newId(route)],
   );
   return row.rows[0]!.progress_id;
+}
+
+/** Live Main delivery and restore must observe the same native end and local
+ * ACK inside the caller's barrier snapshot. Source ordinals are store-local. */
+export async function nativeErasureAcknowledged(
+  tx: Pick<PoolClient, 'query'>,
+  barrier: Omit<AuthErasureObligation, 'ordinal'>,
+): Promise<boolean> {
+  const proof = await nativeSourceQuery(tx, nativeProgress, {
+    route: barrier.route,
+    account_id: barrier.accountId,
+    version: barrier.version,
+    at: barrier.at,
+    receipt_id: barrier.receiptId,
+    floor: BigInt(barrier.minimumAuthnEpoch),
+    phase: NATIVE_ERASURE_GROUPS().length,
+  });
+  return proof?.complete === true;
 }
 
 export async function verifyNativeErasureCompletion(tx: Pick<PoolClient, 'query'>, accountId: string): Promise<void> {
@@ -357,7 +379,8 @@ async function advancePage(
     try {
       const exists = await withConnection(pool, (tx) =>
         tx.query(
-          'SELECT 1 FROM access.committed_continuation WHERE route=$1 AND continuation_id=$2',
+          `SELECT 1 FROM access.committed_continuation WHERE route=$1 AND continuation_id=$2
+             AND allowlist @> '[{"step":"erase-auth-owner"}]'::jsonb`,
           page.keys[index]!,
         ),
       );
@@ -431,13 +454,26 @@ async function advancePage(
     const committedPhase = current.phase;
     const committedRetryPhase = current.retry_phase;
     async function pending(reason: string): Promise<NativeErasureResult> {
-      // The forward phase is scheduling, not destructive completion. The whole
-      // unpurged page and its exact reason remain authoritative in this queue.
+      // A late continuation child can sort behind this saved cursor. Only
+      // after the original consumers are done, reopen that same home under
+      // a fresh page number. A stale worker cannot consume this replacement.
+      let nextPage = expected.page;
+      if (store === 'erasure_continuation_role' && reason === 'continuation-child-consumer') {
+        const reopened = await nativeSourceQuery(tx, revisit, {
+          route: current.route,
+          account_id: current.account_id,
+          partition_no: page.partition,
+          page: expected.page,
+        });
+        allow(Array.isArray(reopened) ? reopened.length === 1 : reopened);
+        nextPage++;
+      }
+      // Forward scheduling never completes the blocked phase.
       await tx.query(
         `INSERT INTO access.erasure_native_blocked(progress_id,phase,page,reason,consumer_index) VALUES($1,$2,$3,$4,$5)
          ON CONFLICT(progress_id,phase) DO UPDATE SET page=excluded.page,reason=excluded.reason,
            consumer_index=excluded.consumer_index`,
-        [progressId, expected.phase, expected.page, reason, consumerIndex],
+        [progressId, expected.phase, nextPage, reason, consumerIndex],
       );
       await tx.query(
         `UPDATE access.erasure_native_progress SET phase=$2,page=0,pending='native-inventory',retry_phase=$3
@@ -491,7 +527,9 @@ async function advancePage(
         (copyBlocked.has(JSON.stringify(key)) ? 'native-terminal-consumer' : null) ??
         foreignBlocked.get(JSON.stringify(key)) ??
         effectBlocked.get(JSON.stringify(key)) ??
-        (store === 'erasure_continuation_role' ? await continuationRoleBlocker(tx, key) : null) ??
+        (store === 'erasure_continuation_role'
+          ? await continuationRoleBlocker(tx, key, current.account_id, page)
+          : null) ??
         (await terminalStoreBlocker(
           tx,
           store,
@@ -506,8 +544,14 @@ async function advancePage(
         (await nativeStoreBlocker(tx, store, key, current.account_id, role));
       if (blocker) return pending(blocker);
     }
+    // Preserve the raw discovery cursor. A root can share this page with its
+    // final children, which must disappear before the root's delete trigger.
+    const mutationOrder =
+      store === 'erasure_continuation_role'
+        ? [...page.keys.filter((key) => key[1] !== 'root'), ...page.keys.filter((key) => key[1] === 'root')]
+        : page.keys;
     // No dynamic caller-provided SQL: identifiers/types come only from the adopted manifest.
-    for (const key of page.keys) {
+    for (const key of mutationOrder) {
       allow(key.length === columns.length && partitionOf(Number(key[0])) === page.partition);
       const params: unknown[] = [...key, current.account_id];
       const where = columns.map(({ name, type }, i) => `${name}=$${i + 1}::${type}`).join(' AND ');
