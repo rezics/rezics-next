@@ -7,6 +7,7 @@ import {
   usesPersonalLibrary,
   previewFacts,
   type ChoiceEvidence,
+  type ReadingSelection,
 } from '../reading-choice.ts';
 import { BookShelfError } from '../reading-shelf.ts';
 import { ReadNextError } from '../read-next.ts';
@@ -14,6 +15,30 @@ import { ReadingReportError } from '../reading-report.ts';
 import { ReadingSignalsError } from '../reading-signals.ts';
 import { readReadingTastePage } from '../reading-taste.ts';
 import { AgentError, closed, tool, type AgentContext } from './runtime.ts';
+
+// A page can contain editions that need a forward work-link check. Private facts also
+// check a possible edition reference on the work's separate progress session.
+const identityReads = ['subject.get', 'subject.relations', 'reading_signals.summary'];
+const libraryReads = ['library_record.list', 'copy.list', 'progress_session.discovery', 'progress_session.list'];
+const publicSources = {
+  catalogue: ['subject.search'],
+  collection: ['collection_member.list'],
+  editions: ['subject.links'],
+  series: ['subject.links'],
+};
+const sourceReads = {
+  ...publicSources,
+  shelf: libraryReads,
+  owned: libraryReads,
+  planned: libraryReads,
+  next: ['collection.list', 'collection_member.list', ...libraryReads],
+  stalled: ['library_continue.list'],
+  continuations: ['subject.links', ...libraryReads],
+} satisfies Record<ReadingSelection['source']['kind'], string[]>;
+
+function canRead(context: AgentContext, source: string[], includeLibrary = false) {
+  return [...identityReads, ...source, ...(includeLibrary ? libraryReads : [])].every((id) => context.allows(id));
+}
 
 function evidence(row: ChoiceEvidence) {
   const { book, signals, ...match } = row;
@@ -32,6 +57,8 @@ function evidence(row: ChoiceEvidence) {
 
 // A reader's model can plan, rank and explain locally. No callable model tool can authorize platform spending.
 export function readingTools(context: AgentContext, accountBound: boolean) {
+  // Each branch starts with its source read. Advertise only branches with all their supporting reads.
+  const branches = Object.values(accountBound ? sourceReads : publicSources).filter((reads) => canRead(context, reads));
   return [
     tool(
       'reading_plan',
@@ -45,8 +72,11 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
       'Check one selected source window against a plan. Use next as cursor even on empty results. Preserve the other fields. Follow retryAfterSeconds. Language outside plan is the label locale. Keep uncertain results separate from matches. Shortlist up to five. With equal evidence, show the best fit per verified book.workId before alternatives. Keep unlinked books distinct. Never treat silence as evidence of safety. Use only preview for a spoiler-free introduction. Each examinedSubjects row replaces its earlier result.',
       ReadingSelectionSchema,
       async (selection) => {
-        if (!accountBound && usesPersonalLibrary(selection))
-          throw new AgentError('Choose a public source or connect the reader’s account in the trusted host.', {
+        if (
+          (!accountBound && usesPersonalLibrary(selection)) ||
+          !canRead(context, sourceReads[selection.source.kind], selection.includeLibrary)
+        )
+          throw new AgentError('Check the host grant for this source and any requested personal facts.', {
             code: 'access_required',
             next: 'check_access',
           });
@@ -90,7 +120,11 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
           throw error;
         }
       },
-      accountBound ? 'private' : 'read',
+      {
+        access: accountBound ? 'private' : 'read',
+        operations: branches.length ? [...new Set([...identityReads, ...branches.flat()])] : [],
+        anyOf: [...new Set(branches.map((reads) => reads[0]!))],
+      },
     ),
     tool(
       'reading_taste',
@@ -131,7 +165,7 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
           throw error;
         }
       },
-      'private',
+      { access: 'private', operations: ['library_reading_insights.report'] },
     ),
   ];
 }

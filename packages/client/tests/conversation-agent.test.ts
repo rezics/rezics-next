@@ -1,5 +1,34 @@
 import { expect, test } from 'bun:test';
+import { rezicsAgent } from '../src/agent/index.ts';
 import { conversationAgent } from '../src/conversation-agent.ts';
+
+test('publication and private draft workflows resolve to separate operations under the current host grant', async () => {
+  const origin = 'https://kernel.test';
+  const agent = rezicsAgent({
+    origin,
+    topics: ['api', 'conversations'],
+    accountId: crypto.randomUUID(),
+    token: 'test-only',
+    fetch: (async () =>
+      Response.json({
+        paths: {
+          '/v1/conversations/{id}': { get: { operationId: 'conversation.read' } },
+          '/v1/accounts/{accountId}/conversations/{id}': {
+            get: { operationId: 'conversation.draft' },
+            put: { operationId: 'conversation.replace' },
+          },
+        },
+      })) as typeof fetch,
+  });
+  const page = (await agent.call('rezics_operations', { linked: true })) as {
+    items: { operationId: string; tools: string[] }[];
+  };
+  const links = Object.fromEntries(page.items.map(({ operationId, tools }) => [operationId, [...tools].sort()]));
+  expect(links).toEqual({
+    'conversation.draft': ['conversation_draft', 'conversation_draft_context', 'conversation_draft_find'],
+    'conversation.read': ['conversation_context', 'conversation_find', 'conversation_fork', 'conversation_get'],
+  });
+});
 
 test('a conversation-only host can verify a developer after the preview and keeps the attribution scope', async () => {
   const subjectId = crypto.randomUUID();

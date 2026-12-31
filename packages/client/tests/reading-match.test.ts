@@ -207,6 +207,12 @@ test('a guest agent cannot turn a catalogue request into an account read or rout
     }) as typeof fetch,
   });
   const selection = { plan, language: 'zh-Hans', source: { kind: 'catalogue' } };
+  const { operations } = (await agent.call('rezics_capabilities', { tool: 'reading_choices' })) as {
+    operations: string[];
+  };
+  expect(operations).toContain('subject.search');
+  expect(operations).not.toContain('library_record.list');
+  expect(operations).not.toContain('progress_session.discovery');
   for (const privateRequest of [
     { ...selection, includeLibrary: true },
     { ...selection, source: { kind: 'continuations' } },
@@ -333,6 +339,9 @@ test('the agent bookshelf keeps status-only imports, completed sessions and a pu
     }) as typeof fetch,
   });
   const selection = { source: { kind: 'shelf' }, language: 'zh-Hans', plan };
+  expect(await agent.call('rezics_capabilities', { tool: 'reading_choices' })).toMatchObject({
+    operations: expect.arrayContaining(['library_record.list', 'progress_session.discovery', 'copy.list']),
+  });
   const result = await agent.call('reading_choices', selection);
   expect(result).toMatchObject({
     matches: [

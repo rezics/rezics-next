@@ -230,12 +230,14 @@ export function conversationTools({ kernel, account }: AgentContext) {
             .subjects({ id: subjectId })
             .conversations.get({ query: { role, ...(cursor ? { cursor } : {}) } }),
         ),
+      { access: 'read', operations: ['conversation.subject'] },
     ),
     tool(
       'conversation_get',
       'Read or export a publication. Pin revisionId when citing or continuing a turn.',
       t.Object({ id, revisionId: t.Optional(id) }, closed),
       ({ id, revisionId }) => published(id, revisionId),
+      { access: 'read', operations: ['conversation.read'] },
     ),
     tool(
       'conversation_find',
@@ -245,6 +247,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
         const { conversation } = await published(id, revisionId);
         return { id, revisionId, ...findMatches(conversation, text, afterMessageId) };
       },
+      { access: 'read', operations: ['conversation.read'] },
     ),
     tool(
       'conversation_context',
@@ -252,6 +255,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
       contextInput,
       async ({ id, revisionId, ...budget }) =>
         conversationContext((await published(id, revisionId)).conversation, budget),
+      { access: 'read', operations: ['conversation.read'] },
     ),
     tool(
       'conversation_fork',
@@ -266,13 +270,14 @@ export function conversationTools({ kernel, account }: AgentContext) {
       async ({ id, revisionId, messageId }) => ({
         conversation: forkConversation(await published(id, revisionId), messageId),
       }),
+      { access: 'read', operations: ['conversation.read'] },
     ),
     tool(
       'conversation_list',
       'List private drafts owned by the configured account.',
       t.Object({ cursor }, closed),
       async ({ cursor }) => result(await author().get({ query: cursor ? { cursor } : {} })),
-      'private',
+      { access: 'private', operations: ['conversation.list'] },
     ),
     tool(
       'conversation_draft_find',
@@ -283,21 +288,21 @@ export function conversationTools({ kernel, account }: AgentContext) {
         revisionId,
         ...findMatches(await privateRevision(id, revisionId), text, afterMessageId),
       }),
-      'private',
+      { access: 'private', operations: ['conversation.draft'] },
     ),
     tool(
       'conversation_draft_context',
       'Select bounded context for a private continuation without returning the full draft to the agent.',
       contextInput,
       async ({ id, revisionId, ...budget }) => conversationContext(await privateRevision(id, revisionId), budget),
-      'private',
+      { access: 'private', operations: ['conversation.draft'] },
     ),
     tool(
       'conversation_draft',
       'Read or export a private draft and its version identifiers.',
       t.Object({ id }, closed),
       async ({ id }) => result(await author()({ id }).get()),
-      'private',
+      { access: 'private', operations: ['conversation.draft'] },
     ),
     tool(
       'conversation_create',
@@ -305,7 +310,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
       t.Object({ key: id, conversation }, closed),
       async ({ key, conversation }) =>
         result(await author().post({ conversation: parseConversation(conversation) }, command(key))),
-      'draft',
+      { access: 'draft', operations: ['conversation.create'] },
     ),
     tool(
       'conversation_update',
@@ -318,7 +323,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
             command(key),
           ),
         ),
-      'draft',
+      { access: 'draft', operations: ['conversation.replace'] },
       'replace',
     ),
     tool(
@@ -326,7 +331,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
       'Append new turns and optional new speakers to an exact private draft. Link parentId to the chosen branch. No publication changes.',
       t.Object({ id, key: id, ...conversationAppendSchema.properties }, closed),
       async ({ id, key, ...payload }) => result(await author()({ id }).append.post(payload, command(key))),
-      'draft',
+      { access: 'draft', operations: ['conversation.append'] },
     ),
     tool(
       'conversation_preview',
@@ -339,7 +344,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
             selection,
           }),
         ),
-      'private',
+      { access: 'private', operations: ['conversation.preview'] },
     ),
     tool(
       'conversation_publish',
@@ -355,7 +360,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
         closed,
       ),
       async ({ id, key, ...payload }) => result(await author()({ id }).publish.post(payload, command(key))),
-      'publish',
+      { access: 'publish', operations: ['conversation.publish'] },
     ),
     tool(
       'conversation_withdraw',
@@ -363,7 +368,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
       t.Object({ id, key: id, expectedPublicationId: id, withdrawConfirmed: t.Literal(true) }, closed),
       async ({ id, key, expectedPublicationId }) =>
         result(await author()({ id }).withdraw.post({ expectedPublicationId }, command(key))),
-      'publish',
+      { access: 'publish', operations: ['conversation.withdraw'] },
     ),
     tool(
       'conversation_discard',
@@ -371,7 +376,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
       t.Object({ id, key: id, expectedRevisionId: id, discardConfirmed: t.Literal(true) }, closed),
       async ({ id, key, expectedRevisionId }) =>
         result(await author()({ id }).discard.post({ expectedRevisionId }, command(key))),
-      'discard',
+      { access: 'discard', operations: ['conversation.discard'] },
     ),
   ];
 }

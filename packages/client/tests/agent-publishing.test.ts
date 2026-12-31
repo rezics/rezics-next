@@ -58,6 +58,12 @@ test('a publisher is host-bound, retries the same document across processes and 
     'disabled',
   );
   await expect(rezicsAgent({ ...options, publishingAs }).call('discussion_publish', input)).rejects.toThrow('disabled');
+  const capabilities = await run().call('rezics_capabilities', { tool: 'discussion_publish' });
+  expect(capabilities).toMatchObject({
+    access: 'publish',
+    operations: ['publishing_grant.get', 'thread.create', 'post.create'],
+  });
+  expect(JSON.stringify(capabilities)).not.toContain(publishingAs.grantId);
   expect(JSON.stringify(await run().call('publishing_scope', {}))).not.toContain(publishingAs.grantId);
   await expect(run().call('discussion_publish', { ...input, permissionConfirmed: false })).rejects.toThrow();
   await expect(run().call('discussion_publish', { ...input, authorId: executor })).rejects.toThrow();

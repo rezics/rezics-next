@@ -10,8 +10,26 @@ You interpret the request, compare candidates and explain the choice. The tools 
 There is no hosted inference call, REZICS model credential, inference fee or spending permission in this topic.
 A personal model or service may have its own terms.
 
-1. Call `reading_plan({})` to see defaults. Ask which source to use. A public catalogue search only needs the
-   Kernel origin. Use an account-bound host only with permission to see the selected Library records.
+## Choose access for this visit
+
+For public catalogue choices, a guest host needs only the Kernel origin. For a paired host,
+review the account, duration and scopes in Account before starting. One `reading_choices`
+call can fetch a source page, check individual editions and read votes in separate requests.
+The single-use option covers one service request. Choose a session for a multi-request
+comparison. If access ends partway through, report the incomplete comparison and ask the
+reader before reconnecting. Keep the original source and conditions.
+
+| Paired task | Requested scopes |
+| --- | --- |
+| Catalogue, editions or a series | `agent_subjects:read` |
+| A selected Collection | Add `agent_collections:read` to `agent_subjects:read` |
+| Shelf, planned books, owned books, stalled sessions, continuations or `includeLibrary: true` | Add `agent_library:read` and `agent_progress:read` to the source's scopes, including `agent_subjects:read` |
+| Read next | `agent_subjects:read`, `agent_collections:read`, `agent_library:read` and `agent_progress:read` |
+| Yearly taste counts alone | `agent_progress:read` |
+
+## Compare a source
+
+1. Call `reading_plan({})` to see defaults. Ask which source to use. Get permission before reading private records.
    Review which host and model may receive the answers. Keep private selections, tokens and cursors out of public messages.
 2. Interpret the reader’s words yourself. For example, a reader asks for a light Chinese book up to
    200,000 characters, with no tragic ending, ideally an unread copy they bought. Ask whether to search
