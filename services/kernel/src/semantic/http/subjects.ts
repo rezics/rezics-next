@@ -20,7 +20,7 @@ import {
   validReviewedPersonExpectation,
   isReviewedPersonSource,
 } from '../reviewed-person-identity.ts';
-import { correctTerms, termRevision, StaleTermsRevisionError } from '../terms.ts';
+import { correctTerms, termRevision, StaleTermsRevisionError, TermChangeLimitError } from '../terms.ts';
 import { claimPublicInverseSet, closePublicInverseVisit } from '../public-inverse.ts';
 import {
   changeStatementDisclosure,
@@ -1175,6 +1175,8 @@ function subjectRoutes(
           return { subject: result.subject, revision: result.revision };
         } catch (error) {
           if (error instanceof StaleTermsRevisionError) throw new ProblemError('precondition_failed');
+          if (error instanceof TermChangeLimitError)
+            throw new ProblemError('invalid_request', { errors: error.violations, detail: error.message });
           return candidateError(error);
         }
       },
