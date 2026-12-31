@@ -50,6 +50,12 @@ Trace one private entry from its active slot through clear, Undo and collection.
 
 ## Book shelf pages
 
+- An owner can resume a [Planned review](../../../../examples/agents/continuity.md) after a page cursor
+  expires. `afterSubjectId` seeks strictly beyond the last observed Subject on the live tracked index,
+  even after removal. The same predicates, admission, two observations and disclosure checks apply.
+  One step returns up to six owner records, preserving the ID when the label is unavailable.
+  A private host stores the frontier and appends the reviewed outcomes in one local transaction.
+  Resume examines no earlier records. Changes behind this position belong to a later review.
 - Touches: owner `library_record.list` keeps the existing authenticated, rechecked index window
   of at most 21 keys per observation. A smaller limit of 1–20 bounds the presented records and
   binds continuation to the requested size. An exact tracked selection requires both list and read,

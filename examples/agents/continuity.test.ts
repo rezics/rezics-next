@@ -1,0 +1,344 @@
+import { expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { fromPlainText, serializeDocument } from '@rezics/document';
+import {
+  createContinuityHost,
+  purgeContinuity,
+  revokeContinuity,
+  rezicsAgent,
+  type AgentOptions,
+} from '@rezics/client/agent';
+import { mcpSession } from './cli.ts';
+import { openContinuityStore } from './reader-store.ts';
+
+const token = (sub: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
+
+function example(path: string, count: number) {
+  const accountId = crypto.randomUUID();
+  const assistantId = crypto.randomUUID();
+  const taskId = crypto.randomUUID();
+  const body = fromPlainText('Private writing stays on the host.');
+  const memo = {
+    memoId: crypto.randomUUID(),
+    versionId: crypto.randomUUID(),
+    revisionId: crypto.randomUUID(),
+    subjectIds: [] as string[],
+    body,
+    sha256: createHash('sha256').update(serializeDocument(body)).digest('hex'),
+  };
+  const rows = Array.from({ length: count }, (_, index) => {
+    const subjectId = '00000000-0000-7000-8000-' + (index + 1).toString().padStart(12, '0');
+    return {
+      subjectId,
+      revision: 1,
+      incarnationId: crypto.randomUUID(),
+      state: 'planned',
+      audience: 'private',
+      subject: { id: subjectId, label: 'Title ' + (index + 1) } as { id: string; label: string } | null,
+    };
+  });
+  const reads: URLSearchParams[] = [];
+  const writes: { key: string | null; payload: string }[] = [];
+  const action: { onRead?: () => void; onSend?: () => void; denied?: boolean } = {};
+  const connection = {
+    origin: 'https://kernel.test',
+    access: 'draft' as const,
+    token: token(accountId),
+    accountId,
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const { pathname, searchParams } = new URL(request.url);
+      if (request.headers.get('authorization') !== 'Bearer ' + token(accountId)) throw Error();
+      if (pathname === '/v1/libraryRecords' && request.method === 'GET') {
+        reads.push(searchParams);
+        action.onRead?.();
+        if (action.denied) return Response.json({ private: 'forbidden' }, { status: 403 });
+        const size = Number(searchParams.get('limit'));
+        const after = searchParams.get('afterSubjectId') ?? '';
+        const rest = rows.filter((row) => row.subjectId > after);
+        return Response.json({ records: rest.slice(0, size), next: rest.length > size ? 'short_lived' : null });
+      }
+      if (pathname !== '/v1/accounts/' + accountId + '/knowledge/memos/' + memo.memoId) throw Error();
+      if (request.method === 'GET') return Response.json(memo);
+      if (request.method !== 'PUT') throw Error();
+      writes.push({ key: request.headers.get('idempotency-key'), payload: await request.text() });
+      action.onSend?.();
+      memo.versionId = crypto.randomUUID();
+      memo.subjectIds.push(JSON.parse(writes.at(-1)!.payload).link.add);
+      return Response.json({ memoId: memo.memoId, revisionId: memo.revisionId, versionId: memo.versionId });
+    }) as typeof fetch,
+  };
+  let store = openContinuityStore(path);
+  const selection = (assignment = assistantId) => ({ store, taskId, assistantId: assignment });
+  const owner = (overrides: AgentOptions = {}) => createContinuityHost({ ...connection, ...selection(), ...overrides });
+  const agent = (assignment = assistantId) =>
+    rezicsAgent({ ...connection, topics: ['continuity'], continuity: selection(assignment) });
+  return {
+    connection, selection, owner, agent, rows, reads, memo, writes, action,
+    reopen() {
+      store.close();
+      store = openContinuityStore(path);
+    },
+    close: () => store.close(),
+  };
+}
+
+async function review(count: number, run: (task: ReturnType<typeof example>) => Promise<void>) {
+  const scratch = join(import.meta.dir, '../../.temp');
+  mkdirSync(scratch, { recursive: true });
+  const folder = mkdtempSync(join(scratch, 'continuity-'));
+  const task = example(join(folder, 'checkpoint'), count);
+  try {
+    await run(task);
+  } finally {
+    task.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('MCP suggestions survive restart and the owner reaches the last Subject after the first key disappears', () =>
+  review(7, async (f) => {
+    f.rows[0]!.subject = null;
+    const initial = await f.owner().start({ kind: 'shelf' });
+    const session = mcpSession({ ...f.connection, topics: ['continuity'], continuity: f.selection() });
+    let id = 0;
+    const rpc = async (method: string, params: object) =>
+      session(Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params })));
+    await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'review', version: '1' } });
+    await session(Buffer.from(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })));
+    const response = await rpc('tools/call', { name: 'continuity_step', arguments: { version: initial.version } });
+    const staged = JSON.parse(JSON.stringify(response)).result.structuredContent;
+    expect(staged.preview.items[0]).toMatchObject({ position: 1, available: false });
+    expect(staged.preview.end).toBe(false);
+    const proposal = { version: staged.version, previewId: staged.preview.previewId, selected: [6] };
+    await expect(f.agent().call('continuity_propose', { ...proposal, selected: [1] })).rejects.toThrow();
+    await expect(f.agent().call('continuity_propose', { ...proposal, path: '/private' })).rejects.toThrow();
+    await expect(f.agent().call('continuity_review', proposal)).rejects.toThrow();
+    await f.agent().call('continuity_propose', proposal);
+    await expect(f.agent().call('continuity_propose', proposal)).rejects.toThrow();
+    f.reopen();
+    const host = f.owner();
+    const view = await host.status();
+    expect(view.preview?.proposed).toEqual([6]);
+    expect(view.processed).toBe(0);
+    const page = await host.review(view.version, () => ({ selected: [2] }));
+    expect(page).toMatchObject({ processed: 6, unavailable: 1, pages: 1, selected: 1, state: 'running' });
+    const previous = f.rows[5]!.subjectId;
+    f.rows.splice(5, 1);
+    const last = await host.step(page.version);
+    expect(f.reads.at(-1)!.get('afterSubjectId')).toBe(previous);
+    expect(last.preview?.items).toMatchObject([{ subjectId: f.rows.at(-1)!.subjectId }]);
+    expect(await host.review(last.version, () => ({ selected: [1] }))).toMatchObject({
+      processed: 7, selected: 2, state: 'completed',
+    });
+    const first = await host.outcomes(1);
+    expect(first.next).toBe(2);
+    expect(first.outcomes[1]).toMatchObject({ outcome: 'selected' });
+    expect(first.outcomes[5]).toMatchObject({ subjectId: previous, outcome: 'passed' });
+    expect((await host.outcomes(first.next!)).next).toBeNull();
+    expect(JSON.stringify(f.selection().store.load())).not.toContain('Title');
+  }));
+
+test('takeover fences an in-flight read and assignment, access and incarnation are checked again on return', () =>
+  review(2, async (f) => {
+    const host = f.owner();
+    const initial = await host.start({ kind: 'shelf' });
+    const agent = f.agent();
+    f.action.onRead = () => {
+      delete f.action.onRead;
+      host.control(initial.version, 'takeover');
+    };
+    await expect(agent.call('continuity_step', { version: initial.version })).rejects.toThrow();
+    await expect(agent.call('continuity_status', {})).rejects.toThrow();
+    const paused = await host.status();
+    expect(paused).toMatchObject({ state: 'paused', preview: null });
+    const assigned = host.control(paused.version, 'assign');
+    if (!('assigned' in assigned)) throw Error();
+    const resumed = host.control(assigned.version, 'resume');
+    const next = f.agent(assigned.assigned);
+    await next.call('continuity_step', { version: resumed.version });
+    const presented = await host.status();
+    f.rows[0]!.incarnationId = crypto.randomUUID();
+    await expect(host.review(presented.version, () => ({ selected: [1] }))).rejects.toThrow();
+    expect(await host.status()).toMatchObject({ stale: true, processed: 0 });
+    const before = f.reads.length;
+    await expect(f.owner({ token: token(crypto.randomUUID()) }).status()).rejects.toThrow();
+    await expect(f.owner({ origin: 'https://other.test' }).status()).rejects.toThrow();
+    expect(f.reads).toHaveLength(before);
+    f.action.denied = true;
+    await expect(next.call('continuity_status', {})).rejects.toThrow();
+    const store = f.selection().store;
+    revokeContinuity(store, presented.version);
+    await expect(next.call('continuity_status', {})).rejects.toThrow();
+    expect(purgeContinuity(store).done).toBe(true);
+    expect(JSON.stringify(store.load())).not.toContain(f.rows[0]!.subjectId);
+  }));
+
+test('a lost memo reply persists only the original key and operands, then cancellation preserves the receipt', () =>
+  review(7, async (f) => {
+    const first = f.owner();
+    const { memoId, versionId } = f.memo;
+    const staged = await first.step((await first.start({ kind: 'shelf', memoId })).version);
+    f.action.onSend = () => { throw Error('private transport detail'); };
+    const result = await first.review(staged.version, () => ({ selected: [2], link: 2 }));
+    expect(result).toMatchObject({ processed: 0, pending: { position: 2, effect: 'unknown' } });
+    expect(JSON.parse(f.writes[0]!.payload)).toEqual({
+      expectedVersionId: versionId, link: { add: f.rows[1]!.subjectId },
+    });
+    f.reopen();
+    const store = f.selection().store;
+    const record = store.load();
+    expect(JSON.stringify(record)).not.toContain('Private writing');
+    const reply = JSON.stringify(await f.agent().call('continuity_status', {}));
+    expect(reply).not.toContain(JSON.parse(f.writes[0]!.key!));
+    expect(reply).not.toContain(memoId);
+    const state = record.value as { pending: { retryAt: number } };
+    state.pending.retryAt = 0;
+    expect(store.save(record.version, state)).toBe(true);
+    delete f.action.onSend;
+    const resumed = f.owner();
+    const saved = await resumed.review(store.load().version, () => 'retry');
+    expect(f.writes).toHaveLength(2);
+    expect(f.writes[1]).toEqual(f.writes[0]!);
+    const assistant = f.agent();
+    const cancelled = resumed.control(saved.version, 'cancel');
+    const retired = resumed.control(cancelled.version, 'takeover');
+    await expect(assistant.call('continuity_outcomes', { page: 1 })).rejects.toThrow();
+    await expect(resumed.step(retired.version)).rejects.toThrow();
+    expect((await resumed.outcomes(1)).outcomes[1]).toMatchObject({
+      outcome: 'selected', link: { effect: 'applied', versionId: f.memo.versionId },
+    });
+  }));
+
+test('a cancellation during transport prevents a late receipt from reopening the task', () =>
+  review(1, async (f) => {
+    const host = f.owner();
+    const staged = await host.step((await host.start({ kind: 'shelf', memoId: f.memo.memoId })).version);
+    f.action.onSend = () => {
+      host.control(f.selection().store.load().version, 'cancel');
+    };
+    await expect(host.review(staged.version, () => ({ selected: [1], link: 1 }))).rejects.toThrow();
+    expect(f.memo.subjectIds).toEqual([f.rows[0]!.subjectId]);
+    expect(await host.status()).toMatchObject({ state: 'cancelled', pending: { effect: 'unknown' } });
+    const store = f.selection().store;
+    expect(revokeContinuity(store, store.load().version)).toMatchObject({ outstanding: true });
+  }));
+
+test('expiry withholds past results immediately and removes them in bounded batches', () =>
+  review(6 * 17, async (f) => {
+    const host = f.owner();
+    let state = await host.start({ kind: 'shelf' });
+    for (let page = 0; page < 17; page++) {
+      const staged = await host.step(state.version);
+      state = await host.review(staged.version, () => ({ selected: [] }));
+    }
+    const store = f.selection().store;
+    const record = store.load();
+    store.save(record.version, { ...(record.value as object), expiresAt: 1 });
+    await expect(host.outcomes(17)).rejects.toThrow();
+    expect(purgeContinuity(store).done).toBe(false);
+    expect(() => store.page(1)).toThrow();
+    expect(purgeContinuity(store).done).toBe(true);
+    expect(() => store.page(17)).toThrow();
+  }));
+
+test('a Collection window resumes at the exact change even when two actions name the same occurrence', () =>
+  review(0, async (f) => {
+    const collectionId = crypto.randomUUID();
+    const occurrenceId = crypto.randomUUID();
+    let latest = 0;
+    let pruned = false;
+    const seen: URLSearchParams[] = [];
+    const transport = (async (input, init) => {
+      const { searchParams: query, pathname } = new URL(new Request(input, init).url);
+      if (pathname !== '/v1/collections/' + collectionId + '/structure-history') throw Error();
+      seen.push(query);
+      const limit = Number(query.get('limit'));
+      const through = Number(query.get('throughChangeNo') ?? latest);
+      const before = Number(query.get('beforeChangeNo') ?? through + 1);
+      const visible = Array.from({ length: before - 1 }, (_, i) => before - 1 - i).filter((n) => !pruned || n === latest);
+      return Response.json({
+        collectionId,
+        changes: visible.slice(0, limit).map((n) => ({
+          changeNo: String(n), operation: n === 1 ? 'added' : 'moved', occurrenceId,
+          memberRevision: String(n), recordedAt: '2026-04-11T12:00:00Z',
+        })),
+        coverage: { retainedChanges: pruned ? 1 : latest, latestRecordedChangeNo: latest ? String(latest) : null },
+        basis: { throughChangeNo: String(through), hadUnknownPrehistory: false },
+        next: visible.length > limit ? 'next' : null,
+      });
+    }) as typeof fetch;
+    const host = f.owner({ fetch: transport });
+    const start = await host.start({ kind: 'collection', collectionId });
+    latest = 21;
+    const first = await host.step(start.version);
+    expect(first.preview?.items).toHaveLength(20);
+    const accepted = await host.review(first.version, () => ({ selected: [20] }));
+    f.reopen();
+    latest = 22;
+    const resumed = f.owner({ fetch: transport });
+    const last = await resumed.step(accepted.version);
+    expect(last.preview?.items).toMatchObject([{ changeNo: '1', occurrenceId, operation: 'added' }]);
+    expect(seen.at(-1)!.get('throughChangeNo')).toBe('21');
+    expect(seen.at(-1)!.get('beforeChangeNo')).toBe('2');
+    const complete = await resumed.review(last.version, () => ({ selected: [] }));
+    expect(complete).toMatchObject({ state: 'completed', processed: 21, selected: 1 });
+    pruned = true;
+    latest = 23;
+    const gap = await resumed.step(resumed.control(complete.version, 'resume').version);
+    expect(gap.preview?.gap).toBe(true);
+    await expect(resumed.review(gap.version, () => ({ selected: [] }))).rejects.toThrow();
+    expect(await resumed.review(gap.version, () => 'acknowledge_gap')).toMatchObject({
+      processed: 21, gaps: 1, coverage: 'partial',
+    });
+  }));
+
+test('paired staging needs host approval and an owner memo write is scoped to the reviewed operand', () =>
+  review(7, async (f) => {
+    const allowed = new Set(['library_record.list', 'knowledge_memo.read']);
+    const personalSession = {
+      origin: f.connection.origin,
+      accountId: f.connection.accountId,
+      clientId: 'review',
+      sessionId: crypto.randomUUID(),
+      scopes: ['agent_library:read', 'agent_memos:read', 'agent_memos:revise'],
+      expiresAt: Date.now() + 60_000,
+      isActive: () => true,
+      allows: (name: string) => allowed.has(name),
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        request.headers.set('authorization', 'Bearer ' + f.connection.token);
+        return f.connection.fetch(request);
+      }) as typeof fetch,
+    };
+    const owner = createContinuityHost({ ...f.selection(), personalSession, access: 'draft' });
+    const started = await owner.start({ kind: 'shelf', memoId: f.memo.memoId });
+    const settings = {
+      personalSession,
+      topics: ['continuity'] as const,
+      access: 'draft' as const,
+      continuity: f.selection(),
+    };
+    await expect(rezicsAgent(settings).call('continuity_step', { version: started.version })).rejects.toThrow();
+    const approved = rezicsAgent({
+      ...settings,
+      host: { authorize: (call) => call.tool === 'continuity_step' },
+    });
+    await approved.call('continuity_step', { version: started.version });
+    const { version } = await owner.status();
+    await expect(owner.review(version, () => ({ selected: [1], link: 1 }))).rejects.toThrow();
+    expect(f.writes).toHaveLength(0);
+    allowed.add('knowledge_memo.revise');
+    const saved = await owner.review(version, () => ({ selected: [1], link: 1 }));
+    expect(f.writes).toHaveLength(1);
+    expect(f.memo.subjectIds).toEqual([f.rows[0]!.subjectId]);
+    allowed.delete('knowledge_memo.read');
+    const next = await owner.step(saved.version);
+    await expect(owner.review(next.version, () => ({ selected: [1] }))).rejects.toThrow();
+    expect(await owner.review(next.version, () => ({ selected: [1] }), 'local')).toMatchObject({
+      state: 'completed', selected: 2,
+    });
+    expect(f.writes).toHaveLength(1);
+  }));

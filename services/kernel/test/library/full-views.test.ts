@@ -704,6 +704,12 @@ test('an exact plan clear cannot erase another state, and a replay preserves a r
     await request('GET', '/v1/libraryRecords?limit=1&state=planned&cursor=' + encodeURIComponent(page.next)),
   );
   expect(next.records[0].subjectId).not.toBe(page.records[0].subjectId);
+  const bookmark = '/v1/libraryRecords?limit=1&state=planned&afterSubjectId=' + page.records[0].subjectId;
+  expect((await json(await request('GET', bookmark))).records).toEqual(next.records);
+  expect((await json(await request('GET', bookmark, undefined, 'other'))).records).toEqual([]);
+  for (const extra of ['&cursor=' + encodeURIComponent(page.next), '&subjectId=' + original])
+    expect((await request('GET', bookmark + extra)).status).toBe(400);
+  expect((await request('GET', '/v1/libraryRecords?scope=everything&afterSubjectId=' + original)).status).toBe(400);
   const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
   const apply = () => request('DELETE', clear(planned), undefined, 'owner', headers);
   const cleared = await apply();

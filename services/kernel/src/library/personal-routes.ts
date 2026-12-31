@@ -1292,6 +1292,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           {
             ...recordSelection,
             subjectId: t.Optional(id),
+            afterSubjectId: t.Optional(id),
             audience: t.Optional(recordAudience),
             limit: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
           },

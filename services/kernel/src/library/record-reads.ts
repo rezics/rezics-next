@@ -17,6 +17,7 @@ import everything from './record-everything.sql';
 
 type Selection = {
   subjectId?: string;
+  afterSubjectId?: string;
   audience?: 'public' | 'private';
   state?: string;
   profileId?: string;
@@ -84,6 +85,17 @@ export async function readLibraryRecords(
     if (actor.kind !== 'account' || !actor.scopes.includes('library_entry:read')) throw new GrantDeniedError();
   }
   const scope = selection.scope ?? 'tracked';
+  // A private review can outlive a page cursor. This is an exclusive lower bound on
+  // the live owner index, including when the previously seen entry has gone away.
+  if (
+    selection.afterSubjectId !== undefined &&
+    (profile ||
+      scope !== 'tracked' ||
+      selection.subjectId !== undefined ||
+      selection.cursor !== undefined ||
+      routeOf(selection.afterSubjectId) === null)
+  )
+    throw new ProblemError('invalid_request');
   if ((selection.profileId && !selection.state) || (scope === 'everything' && selection.state))
     throw new ProblemError('invalid_request');
   if (!profile && scope === 'everything') {
@@ -121,7 +133,7 @@ export async function readLibraryRecords(
       routeOf(cursor.after[0]) === null)
   )
     throw new ProblemError('invalid_cursor');
-  const after = cursor?.ok ? String(cursor.after[0]) : start;
+  const after = cursor?.ok ? String(cursor.after[0]) : (selection.afterSubjectId ?? start);
   const read = () =>
     withCollectionReadSnapshot(deps.pool, deadline, async (client) => {
       if (profile) {
