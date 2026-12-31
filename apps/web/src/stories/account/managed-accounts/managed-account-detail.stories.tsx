@@ -160,7 +160,8 @@ export const IndependentPaging: Story = {
     await canvas.findByText('Atlas editor 21');
     await expect(canvas.getByRole('heading', { level: 4, name: 'Atlas editor 21' })).toBeVisible();
     await expect(canvas.queryByRole('heading', { level: 4, name: 'Atlas editor 1' })).toBeNull();
-    await expect(canvas.getByText(m.managed_current())).toBeVisible();
+    const retainedResponsibility = canvas.getByText(m.managed_current());
+    await expect(retainedResponsibility).toBeVisible();
     await userEvent.click(
       canvas.getByRole('button', {
         name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.managed_operated_title()].join(' · '),
@@ -168,7 +169,15 @@ export const IndependentPaging: Story = {
     );
     await canvas.findByRole('alert');
     await expect(canvas.getByText('Atlas editor 21')).toBeVisible();
-    await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();
+    await expect(retainedResponsibility).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.managed_holders_title()].join(' · '),
+      }),
+    );
+    await expect(await canvas.findByRole('heading', { level: 4, name: 'Atlas editor 1' })).toBeVisible();
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(retainedResponsibility).toBeVisible();
   },
 };
 
