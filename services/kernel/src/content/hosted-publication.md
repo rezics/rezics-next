@@ -58,7 +58,9 @@ current [source eligibility](hosted-publication-point-eligibility.ts) at commit.
 revision can remain selected while the author saves a later private head. Both must pass
 the applicable restrictions. Capture the authority vector before the eligibility checks
 and lock only the dependency homes on the writer connection. A stale pointer or failed
-proof leaves the previous publication untouched.
+proof leaves the previous publication untouched. If a pointer advances after receipt preflight,
+the command checks current authority and the receipt again in the transaction before rejecting
+a new write. A matching retry returns its original publication without emitting another event.
 
 Change only the affected sibling, preorder and chapter paths and the reviewed ancestors.
 Normal append or correction costs `O(H log N)` logical index changes for depth H and size N.

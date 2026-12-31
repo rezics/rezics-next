@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { fromPlainText as createPlainText, serializeDocument } from '@rezics/document';
+import * as point from '../../src/content/hosted-publication-point.ts';
 import { commitHostedVersionRevision } from '../../src/content/hosted-version-revision.ts';
 import {
   commitHostedVersionWrite,
@@ -338,12 +339,43 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
     draftRevisionId,
     firstPublicationId,
   );
-  const replacement = await f.native.call('POST', `${bookPath}:replacePublishedChapter`, {
+  const replacementInput = {
     expectedRevisionId: nextDraftRevisionId,
     expectedPublicationId: firstPublicationId,
     occurrenceId: chapterA.occurrenceId,
     target: revisedTargetA,
+  };
+  const replacementKey = crypto.randomUUID();
+  const replace = () =>
+    f.native.call('POST', `${bookPath}:replacePublishedChapter`, replacementInput, { key: replacementKey });
+  // The losing retry has already missed preflight when the winning copy arrives.
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const prepare = point.prepareHostedPublicationPoint;
+  const barrier = spyOn(point, 'prepareHostedPublicationPoint').mockImplementationOnce(async (...args) => {
+    entered.resolve();
+    await resume.promise;
+    return prepare(...args);
   });
+  const delayed = replace();
+  let replacement: Awaited<ReturnType<typeof replace>>;
+  try {
+    await entered.promise;
+    replacement = await replace();
+  } finally {
+    resume.resolve();
+    barrier.mockRestore();
+  }
+  const retried = await delayed;
+  expect(retried.status).toBe(200);
+  expect(retried.value).toEqual(replacement.value);
+  const changed = await f.native.call(
+    'POST',
+    `${bookPath}:replacePublishedChapter`,
+    { ...replacementInput, target: targetA },
+    { key: replacementKey },
+  );
+  expect(changed.status).toBe(422);
   expect(replacement.status).toBe(200);
   const nextPublicationId = replacement.value.revisionId as string;
 
