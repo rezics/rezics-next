@@ -115,6 +115,65 @@ function ports(overrides: Partial<FeedApplicationPorts> = {}): FeedApplicationPo
   };
 }
 
+test('Following carries only a delivered inbox event past its page boundary', async () => {
+  const actor = {
+    kind: 'account' as const,
+    accountId: '00000000-0000-7000-8000-000000000001',
+    clientId: 'reader',
+    authnEpoch: 1,
+    requestedBy: null,
+    scopes: ['follow:list'],
+  };
+  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(9)]]) };
+  const binding = feedBinding(actor, 'following', 20, ['en']);
+  const reason = (id: string, event: number, index: number): FeedLaneCandidate => ({
+    followingEvent: `0.1.${event}.0`,
+    item: { ...item('following', id), id: `reason-${index}` },
+  });
+  for (const firstVisible of [true, false]) {
+    const leading = Array.from({ length: 19 }, (_, i) => reason('other-' + i, 30 - i, i));
+    const candidates = [
+      ...leading,
+      firstVisible ? reason('mixed', 2, 19) : { item: null, followingEvent: '0.1.2.0' },
+      reason('mixed', 2, 20),
+      reason('mixed', 2, 21),
+      ...Array.from({ length: 18 }, (_, i) => reason('sibling-' + i, 50 + i, 22 + i)),
+      reason('mixed', 1, 40),
+    ];
+    const reads = createFeedApplication(
+      ports({
+        cursor: {
+          fingerprint,
+          encode: (_, __, ___, position, now) => encodeFeedCursor(tokens, binding, position, now),
+          decode: (_, __, ___, cursor, now) => decodeFeedCursor(tokens, binding, cursor, now),
+        },
+        following: {
+          async page({ cursor, limit }) {
+            const start = Number(cursor ?? 0);
+            const end = start + limit;
+            return { candidates: candidates.slice(start, end), next: end < candidates.length ? String(end) : false };
+          },
+        },
+      }),
+    );
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let turn = 0; turn < 3; turn++) {
+      const page: FeedPage = await reads.list(
+        actor,
+        { stream: 'following', limit: 20, ...(cursor ? { cursor } : {}) },
+        1,
+        ['en'],
+      );
+      seen.push(...page.feedItems.filter(({ key }) => key.id === 'mixed').map(({ id }) => id));
+      cursor = page.next;
+      if (!cursor) break;
+    }
+    expect(cursor).toBeNull();
+    expect(seen).toEqual([firstVisible ? 'reason-19' : 'reason-20', 'reason-40']);
+  }
+});
+
 test('Following reopens exact owner custody after the selected public curator lookup', async () => {
   const uuid = (end: string) => `00000000-0000-7000-8000-00000000000${end}`;
   const owner = uuid('1');

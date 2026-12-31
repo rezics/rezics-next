@@ -18,6 +18,7 @@ import { feedSnapshot } from './feed-snapshot.ts';
 import {
   createFeedActivityStore,
   FEED_RETENTION_MS,
+  feedEventKey,
   validateActivity,
   type ActivityRef,
   type FeedActivityObject,
@@ -151,7 +152,7 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
     occurredAt = event.time;
   }
   return targets.map((target) => ({
-    id: `${source.partition}.${source.epoch}.${source.position}.${source.eventIndex}:${target.type}:${target.id}`,
+    id: `${feedEventKey(source)}:${target.type}:${target.id}`,
     source,
     target,
     object,
