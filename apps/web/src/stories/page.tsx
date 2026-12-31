@@ -179,7 +179,7 @@ export function PageStory({
   labelsFixture,
   homeFeedFixture,
   prepareFixture,
-  prepareSessionOnEntry = false,
+  prepareSessionOnEntry = fixedVisitor === undefined,
   previewNewTabs = false,
   nativeFavorites = false,
   onReady,
@@ -205,7 +205,9 @@ export function PageStory({
   const visitor = useStoryVisitor(fixedVisitor);
   const accountId = visitor === 'Signed In' ? memberAccount : undefined;
   // Preserve deliberate public reads under a fixed account. Toolbar visits use the selected session.
-  const credentialMode = recordedMode ?? (!fixedVisitor && visitor === 'Signed In' ? 'session' : anonymousReadMode);
+  const credentialMode = visitor === 'Signed Out'
+    ? anonymousReadMode
+    : recordedMode ?? (fixedVisitor ? anonymousReadMode : 'session');
   // Keep the story entry bound to the toolbar. A language choice inside the
   // page has its own destination and must not reset the visit to the entry.
   const toolbar = useLocale();
