@@ -1,9 +1,10 @@
 # Hosted inference charges
 
 [Wallet](../../products/economy/wallet.md) shows what the account approved and what the book charged.
-A reader or personal agent can inspect the same private record. The hosted task owner obtains consent,
-constructs the request, contacts the provider and verifies usage. Only [Economy](README.md) moves funds.
-Use a disposable test book and synthetic provider evidence for development.
+Open **Hosted AI usage** or use `wallet.inference_history` from a client authorized for Wallet reads.
+A [personal pairing](../../../examples/agents/personal.md) grants neither Wallet history nor spending.
+The hosted task owner obtains consent, constructs the request, contacts the provider and verifies usage.
+Only [Economy](README.md) moves funds. Use a disposable test book and synthetic provider evidence for development.
 
 ## Enable the owner
 

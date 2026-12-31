@@ -68,8 +68,8 @@ Use your own assistant or an available [browser model](../../capabilities/knowle
 Platform Agent requires individual early access. It can prepare a book plan, compare
 matches, introduce a book, tune a feed or arrange selected List entries. Check the
 prompt and maximum price before approving each paid request. A personal connection
-cannot spend Wallet funds. If an answer is interrupted, check the original quote
-in Wallet before starting another request.
+cannot spend funds or read your Wallet. If an answer is interrupted, check the original
+quote in [Wallet](../economy/wallet.md) under **Hosted AI usage** before starting another request.
 
 ## Compare two answers
 
