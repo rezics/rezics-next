@@ -20,13 +20,11 @@ export type HomeFeedFilterSummary = {
 export function HomeFeedFilterSummary({
   selections,
   locale,
-  onClear,
   fallback,
   editing = false,
 }: {
   selections: readonly HomeFeedFilterSummary[];
   locale: string;
-  onClear?: (() => void) | undefined;
   fallback: RefObject<HTMLButtonElement | null>;
   editing?: boolean;
 }) {
@@ -110,19 +108,6 @@ export function HomeFeedFilterSummary({
           </li>
         ))}
       </ul>
-      {onClear ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className="ui-control"
-          onClick={() => {
-            fallback.current?.focus();
-            onClear();
-          }}
-        >
-          {m.refinement_clear({}, options)}
-        </Button>
-      ) : null}
     </div>
   );
 }

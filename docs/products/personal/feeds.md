@@ -27,6 +27,9 @@ the title, or tap the bookmark on a phone. Check the handle and compare the two
 openings before confirming. For matching titles, use the short references to tell them
 apart. **Cancel** keeps your current place. Use the page numbers to see more authors.
 
+To check for new posts, pull down at the top of **Catch up**, a writer’s list or the
+**Reading queue**. With a keyboard, Tab to **Refresh feed** in that list and press Enter.
+
 Open the linked saved title to read that post again. Picked the wrong one? Choose
 **Undo** beside that writer, check the earlier post and confirm. You can step back up
 to four changes while you stay in Author updates. If a change is unconfirmed, choose
@@ -98,7 +101,8 @@ another gap, you decide whether to continue. **Stop** keeps your place.
 
 Compare the handle, date, opening lines and short references when titles
 repeat. Open the title, then use Back to return to those results. Opening a post
-leaves your marks and saved places alone. **Refresh** restarts the search.
+leaves your marks and saved places alone. Refreshing starts again on the first page
+with the same search, filter and **Up next** list.
 **Back to queue** restores the list and page where you started searching.
 
 To catch up on several posts, open **Unread** and choose **Select page**. Check the titles and handles.
@@ -142,11 +146,19 @@ has no introduction on Home.
 shows updates from your follows. For older activity, visit the source directly. Following
 keeps up to 30 days or 2,000 activity references per reader, whichever limit comes first.
 
-Choose **All tabs** to see the full names of your Home tabs and open a feed. A number
-distinguishes feeds with the same name. **Edit Home tabs** lets you add, hide and reorder
-feeds. The first tab opens on a new visit.
+On a wide screen, open **Best** to change the order. The sliders beside it open **Filters**.
+On a phone, open the sliders beside the tabs for **Filters**, **Sort** and **Add feed**.
+Select an order to return to reading. Filters take effect as you choose them. **View results**
+closes the panel. A number on the sliders shows how many filters are in use.
+
+Choose **Add feed** and select a saved feed to add it to Home and open it. **All tabs** in
+that panel shows the full names. A number distinguishes feeds with the same name.
+**Edit Home tabs** lets you hide or reorder feeds. The first tab opens on a new visit.
 
 ## Keep your place
+
+Scroll down for more. At the top, pull down and release to refresh or select the current Home
+tab again. On a keyboard, press Enter on the selected tab.
 
 When **Show new items** appears, the article stays where it is. Keep reading, dismiss the
 notice or choose it to open the new items. After opening them or refreshing the feed, choose
@@ -161,7 +173,8 @@ current feed.
 
 ## Tune what you see
 
-Open **Tune feed** or choose **Why this item?** from a card's menu. For example, put a series
+Open **Settings → Feeds → Recommendation preferences** and select a feed to preview it.
+For a specific recommendation, choose **Why this item?** from the card menu. Put a series
 name in **Less of** and add “interview” to **Exceptions** to keep its interviews at normal
 priority. **Less until midnight** gives you a temporary break. **Never show** hides matches.
 Under **Filters, limits and scoring**, set a maximum share to limit how often a topic appears.
@@ -174,8 +187,8 @@ Choose **Try for this session** for a reversible change or **Save** to keep the 
 your account. **Save as new feed** creates a separate tab. Each feed can learn independently,
 share learning with other participating feeds or keep learning off.
 
-For an interest you want to keep separate, open **For You**, choose **Tune feed** and
-**Save as new feed**. Name it “Animation” and put “anime” in **Only here**. Other Home
+For an interest you want to keep separate, select **For You** in **Recommendation preferences**
+and choose **Save as new feed**. Name it “Animation” and put “anime” in **Only here**. Other Home
 recommendations will skip matches. Following and Search keep their own selections.
 
 If a soundtrack matches words reserved for both Animation and Music, every Home

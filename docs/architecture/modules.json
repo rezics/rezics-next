@@ -4830,6 +4830,7 @@
         "apps/web/src/features/feed/home-feed.tsx",
         "apps/web/src/feeds/book-discovery.tsx",
         "apps/web/src/feeds/pinned-book-plans.ts",
+        "apps/web/src/feeds/recommendation-preferences.tsx",
         "apps/web/src/feeds/search-editor.tsx",
         "apps/web/src/feeds/topic-action.tsx",
         "apps/web/src/feeds/topic-selection.ts",

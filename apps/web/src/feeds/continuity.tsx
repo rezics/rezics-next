@@ -1,9 +1,10 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowUp, RefreshCw, Undo2, X } from 'lucide-react';
+import { ArrowUp, Undo2, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { firstPosition, type Position } from './feed-trail';
 import { positionKey } from './position-key';
+import { PullToRefresh } from '../features/feed/pull-to-refresh';
 import { priorPlaces, readFeedVisit, readingEntry, writeFeedVisit, type FeedPlace } from './reading-place';
 
 type Group = { position: FeedPlace; ids: readonly string[] };
@@ -21,6 +22,7 @@ type Options = {
   ready: boolean;
   busy: boolean;
   paused?: boolean;
+  repeatableTab?: boolean;
   denied?: boolean;
   returning?: boolean;
   readHead: (signal: AbortSignal, unseen: boolean) => Promise<readonly string[] | 'denied' | 'unchanged' | undefined>;
@@ -46,6 +48,7 @@ export function useFeedContinuity({
   ready,
   busy,
   paused,
+  repeatableTab = false,
   denied,
   returning,
   readHead,
@@ -298,19 +301,10 @@ export function useFeedContinuity({
     visit.pending = target;
   }
   const available = !!scope && ready && !denied;
-  const refresh = available && (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      title={m.feeds_reading_refresh()}
-      aria-label={m.feeds_reading_refresh()}
-      aria-disabled={busy}
-      onClick={() => go(true)}
-    >
-      <RefreshCw aria-hidden className={busy && visit.moving ? 'motion-safe:animate-spin' : undefined} />
-    </Button>
-  );
+  const canRefresh = available && !paused && !busy;
+  const latest = () => {
+    if (canRefresh) go(true);
+  };
   function dismiss(newer: boolean) {
     if (busy) return;
     if (newer) {
@@ -338,6 +332,7 @@ export function useFeedContinuity({
   // Give the notice its own line at the start. Deeper in the list, add no space above the reader.
   const notice = available && !paused && (
     <>
+      <PullToRefresh key={scope} root={root} busy={busy} repeatableTab={repeatableTab} onRefresh={latest} />
       {(count > 0 || visit.missing) && (
         <div className="flex min-w-0 justify-center py-2" role="status">
           <div className="flex h-fit max-w-full items-center rounded-full bg-muted">
@@ -381,5 +376,5 @@ export function useFeedContinuity({
       )}
     </>
   );
-  return { notice, refresh, latest: () => go(true) };
+  return { notice, canRefresh, latest };
 }

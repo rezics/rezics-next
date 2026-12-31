@@ -14,6 +14,7 @@ export function settingsSectionForHash(hash: string) {
 export const settingsReturnSections: readonly string[] = [
   '#account',
   '#display',
+  '#feeds',
   '#notifications',
   '#privacy',
   '#profile',

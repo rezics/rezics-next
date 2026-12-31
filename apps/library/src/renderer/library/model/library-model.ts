@@ -146,10 +146,15 @@ export function gameTerms(game: Instance) {
     .toLowerCase();
 }
 
-export function hasFilter(filter: LibraryFilter) {
-  return Object.values(filter).some((value) =>
-    Array.isArray(value) ? value.length > 0 : typeof value === 'string' ? value.trim() : value !== undefined,
+export function gameFilterCount({ query: _query, ...criteria }: LibraryFilter) {
+  return Object.values(criteria).reduce<number>(
+    (count, value) => count + (Array.isArray(value) ? value.length : Number(value !== undefined)),
+    0,
   );
+}
+
+export function hasFilter(filter: LibraryFilter) {
+  return !!filter.query?.trim() || gameFilterCount(filter) > 0;
 }
 
 export type ReadingIndex = ReadonlyMap<string, VisualNovelJournalSummary>;

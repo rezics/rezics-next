@@ -1,4 +1,5 @@
-import { ChevronDown, ListFilter } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -68,7 +69,8 @@ export function DiscussionFilters({ value, answersEnabled, href, locale, origin 
   const clear = href(mounted ? discussionFilters({ query: value.query }) : {});
   const listing = new URL(clear, 'https://rezics.invalid');
   const sort = listing.searchParams.get('sort');
-  const active = (!mounted && value.query) || value.questionsOnly || value.replyStatus;
+  const count = [value.questionsOnly, value.replyStatus].filter(Boolean).length;
+  const active = (!mounted && value.query) || count > 0;
   const form = (close?: () => void) => (
     <form
       key={JSON.stringify([clear, value.query, value.questionsOnly, value.replyStatus, answersEnabled])}
@@ -141,26 +143,30 @@ export function DiscussionFilters({ value, answersEnabled, href, locale, origin 
           title={mounted ? m.search_filters({}, options) : m.board_discussion_find({}, options)}
           closeOnNavigation
           trigger={
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control h-auto max-w-full flex-wrap gap-x-2 px-0 whitespace-normal"
-            >
-              {mounted ? (
-                <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
-                  <ListFilter aria-hidden className="size-4 shrink-0" />
-                  {m.search_filters({}, options)}
-                  {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
-                  {value.replyStatus && <QuestionStatus status={value.replyStatus} answersEnabled={answersEnabled} />}
-                </span>
-              ) : (
-                m.board_discussion_find({}, options)
-              )}
-              <ChevronDown aria-hidden className="size-4" />
-            </Button>
+            mounted ? (
+              <FilterButton
+                label={m.search_filters({}, options)}
+                count={count ? count.toLocaleString(locale) : undefined}
+              />
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control h-auto max-w-full flex-wrap gap-x-2 px-0 whitespace-normal"
+              >
+                {m.board_discussion_find({}, options)}
+                <ChevronDown aria-hidden className="size-4" />
+              </Button>
+            )
           }
           content={form}
         />
+      )}
+      {mounted && count > 0 && (
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+          {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
+          {value.replyStatus && <QuestionStatus status={value.replyStatus} answersEnabled={answersEnabled} />}
+        </span>
       )}
     </>
   );

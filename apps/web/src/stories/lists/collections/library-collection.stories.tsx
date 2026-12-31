@@ -1,5 +1,6 @@
 import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
+import { chooseSortOption } from '../../support/sort-option';
 import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -367,12 +368,7 @@ export const PageOrderAndReturn: Story = {
     const params = new URL(continuation, 'https://rezics.invalid').searchParams;
     await expect(params.get('cursor')).toBe('next-page');
     await expect(params.get('returnTo')).toBe(`/${getLocale()}/library/collections?cursor=reading-club&layout=rows`);
-    const choose = async (label: string) => {
-      await userEvent.click(await order());
-      const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
-      await userEvent.click(await within(context.canvasElement.ownerDocument.body).findByRole(role, { name: label }));
-    };
-    await choose(m.library_column_title());
+    await chooseSortOption(await order(), m.library_column_title());
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     await expect(rows()[0]).toHaveTextContent(m.library_collection_position_on_page({ position: 4 }));
     await expect(next()).toHaveAttribute('href', continuation);
@@ -404,7 +400,7 @@ export const PageOrderAndReturn: Story = {
     await expect(
       context.canvasElement.querySelector('[data-slot="collection-toolbar"] button:not(:disabled)'),
     ).toHaveFocus();
-    await choose(m.rw_collections_original());
+    await chooseSortOption(await order(), m.rw_collections_original());
     await expect(rows().map((row) => row.id)).toEqual(original);
     await expect(next()).toHaveAttribute('href', continuation);
   },

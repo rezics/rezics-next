@@ -177,7 +177,7 @@ function ReportsView({
             <ListToolbar
               label={m.moderation_filter_label()}
               className="items-end gap-3"
-              filters={
+              fields={
                 <>
                   <Field className="min-w-0 flex-1 basis-48 space-y-1 text-sm">
                     <FieldLabel htmlFor={`${controlsId}-status`}>{m.moderation_filter_status()}</FieldLabel>

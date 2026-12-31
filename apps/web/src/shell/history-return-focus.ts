@@ -5,7 +5,7 @@ import { browserSessionOwner } from '../session/browser-state';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
 type ReturnScope =
-  | 'home-explore'
+  | 'home-navigation'
   | 'browse-by-type'
   | 'encyclopedia'
   | 'catalogue-directory'
@@ -41,6 +41,7 @@ type ReturnScope =
   | 'library-copies'
   | 'library-shelf'
   | 'library-rail'
+  | 'settings-feeds'
   | 'settings-collections'
   | 'settings-records'
   | 'account-activity'
@@ -70,7 +71,7 @@ const origins = new WeakMap<AnyRouter, Origin>();
 // opener for this router and browser session. Saved chapters also recheck the private viewer and cursor
 // on each arrival. Other private lists consume their opener on Back.
 const publicDirectories = new Set<ReturnScope>([
-  'home-explore',
+  'home-navigation',
   'browse-by-type',
   'catalogue-directory',
   'global-discussions',
@@ -149,7 +150,10 @@ export function rememberHistoryReturnTarget(
   const history = router.history.location;
   // Home paging writes an entry at the current URL without restarting the route. Its live history key
   // can be newer than the last route loader. The Home caller verifies the exact descriptor before capture.
-  const key = scope === 'home-feed' || scope === 'home-tabs' ? history.state.__TSR_key : current.state.__TSR_key;
+  const key =
+    scope === 'home-feed' || scope === 'home-tabs' || scope === 'home-navigation'
+      ? history.state.__TSR_key
+      : current.state.__TSR_key;
   if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
   const pending = shortcuts.get(scope) ?? origins;
   pending.set(router, {

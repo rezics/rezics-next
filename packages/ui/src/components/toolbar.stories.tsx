@@ -61,7 +61,7 @@ function ReadingList({ mode }: { mode: unknown }) {
             <span className="text-sm text-muted-foreground">{shown.length}</span>
           </>
         }
-        filters={
+        fields={
           <ToolbarButton
             ref={filter}
             label="Starred"
@@ -271,45 +271,38 @@ export const SortAndGroup: Story = {
   ...OrganizeBooks,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const sheet = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
-    const role = sheet ? 'radio' : 'menuitemradio';
     const openSort = async () => {
       await userEvent.click(canvas.getByRole('button', { name: /^Sort by/ }));
-      return settled(await screen.findByRole(sheet ? 'dialog' : 'menu', { name: /^Sort by/ }));
+      return settled(await screen.findByRole('menu', { name: /^Sort by/ }));
     };
     const change = async (name: string) => {
-      const option = await screen.findByRole(role, { name });
+      const option = await screen.findByRole('menuitemradio', { name });
       await userEvent.click(option);
       await waitFor(() => expect(option).not.toBeInTheDocument());
     };
     const panel = await openSort();
-    if (sheet) {
-      const current = within(panel).getByRole('radio', { name: 'Date added' });
-      current.focus();
-      await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-      await expect(within(panel).getByRole('radio', { name: 'Author' })).toHaveFocus();
-      await expect(current).toBeChecked();
-      await userEvent.keyboard('{ArrowUp}{Enter}');
-      await waitFor(() => expect(panel).not.toBeInTheDocument());
-      const sorted = canvas.getByRole('button', { name: 'Sort by Title A to Z' });
-      await expect(sorted).toHaveFocus();
-      const checked = await openSort();
-      await userEvent.click(within(checked).getByText('Title'));
-      await waitFor(() => expect(checked).not.toBeInTheDocument());
-      await expect(sorted).toHaveFocus();
-    } else {
-      await change('Title');
-    }
+    const current = within(panel).getByRole('menuitemradio', { name: 'Date added' });
+    current.focus();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await expect(within(panel).getByRole('menuitemradio', { name: 'Author' })).toHaveFocus();
+    await expect(current).toBeChecked();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
+    const sorted = canvas.getByRole('button', { name: 'Sort by Title A to Z' });
+    await expect(sorted).toHaveFocus();
+    await openSort();
+    await change('Title');
+    await expect(sorted).toHaveFocus();
     await openSort();
     await change('Z to A');
     await openSort();
-    await userEvent.click(screen.getByRole(sheet ? 'button' : 'menuitem', { name: 'Group by' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Group by' }));
     await change('Type');
     await expect(await canvas.findByRole('heading', { name: 'Novels' })).toBeVisible();
     await expect(canvas.getAllByRole('checkbox')[0]).toHaveAccessibleName('Select The Garden Party');
     const menu = await openSort();
-    await expect(within(menu).getByRole(role, { name: 'Title' })).toBeChecked();
-    await expect(within(menu).getByRole(role, { name: 'Z to A' })).toBeChecked();
+    await expect(within(menu).getByRole('menuitemradio', { name: 'Title' })).toBeChecked();
+    await expect(within(menu).getByRole('menuitemradio', { name: 'Z to A' })).toBeChecked();
   },
 };
 

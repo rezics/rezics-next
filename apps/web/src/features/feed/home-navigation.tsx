@@ -1,88 +1,12 @@
-import {
-  ArrowDownRight,
-  BookOpen,
-  ChevronRight,
-  LayoutGrid,
-  LibraryBig,
-  MessagesSquare,
-  Rss,
-  Users,
-} from 'lucide-react';
-import { useRouter } from '@tanstack/react-router';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { ArrowDownRight } from 'lucide-react';
+import type { RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
 import { feedPostByline } from './card-attribution';
 import { feedCardLabel } from './card-presentation';
 import { homeFeedDestination, homeFeedTitle, homeSubjectTitleLanguage } from './home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
-
-/** Keep discovery and personal source management in the same responsive navigation slot. */
-export function HomeExplore({
-  locale,
-  compact = false,
-  following = false,
-}: {
-  locale: string;
-  compact?: boolean;
-  following?: boolean;
-}) {
-  const options = { locale: locale as Locale };
-  const router = useRouter({ warn: false });
-  const nav = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (router && nav.current?.getClientRects().length) restoreHistoryReturnFocus(router, 'home-explore', nav.current);
-  }, [router, following]);
-  const links = following
-    ? [
-        { href: `/${locale}/library/following`, label: m.home_manage_follows({}, options), Icon: Users },
-        { href: `/${locale}/feeds`, label: m.feeds_title({}, options), Icon: Rss },
-      ]
-    : [
-        { href: `/${locale}/discover`, label: m.discover_by_type({}, options), Icon: LayoutGrid },
-        { href: `/${locale}/books`, label: m.rw_home_books({}, options), Icon: BookOpen },
-        { href: publicCollectionDirectoryHref(locale), label: m.library_collections({}, options), Icon: LibraryBig },
-        { href: `/${locale}/discussions`, label: m.board_directory_discussion({}, options), Icon: MessagesSquare },
-      ];
-  const heading = following ? m.feeds_sources({}, options) : m.rw_home_explore({}, options);
-  return (
-    <nav
-      aria-label={heading}
-      ref={nav}
-      data-home-explore={compact ? 'compact' : 'wide'}
-      className={compact ? 'pt-1 @min-[40rem]/community-feed:hidden' : 'hidden @min-[40rem]/community-feed:block'}
-    >
-      {!compact && <h2 className="flex min-h-11 items-center px-3 text-base font-semibold">{heading}</h2>}
-      <ul className={compact ? 'flex min-w-0 flex-wrap items-center justify-between gap-x-1' : 'grid min-w-0 gap-1'}>
-        {links.map(({ href, label, Icon }) => (
-          <li key={href} className="min-w-0">
-            <a
-              href={href}
-              data-history-return-key={href}
-              onClick={(event) => {
-                if (!router || !rememberHistoryReturnFocus(router, 'home-explore', event)) return;
-                event.preventDefault();
-                void router.navigate({ href });
-              }}
-              className={cn(
-                'flex min-h-11 min-w-0 items-center rounded-md text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
-                compact ? 'gap-1 px-1 @max-[26rem]/community-feed:[&_svg]:hidden' : 'gap-3 px-3 py-1',
-              )}
-            >
-              <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              {label}
-              {!compact && <ChevronRight aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground" />}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
 
 /** Jump to the actual row. Never persist an item ID or a private title in the URL or browser history. */
 export function HomePageOutline({
@@ -104,13 +28,8 @@ export function HomePageOutline({
     .slice(0, 5);
   if (entries.length < 2) return null;
   return (
-    <nav
-      aria-label={heading}
-      inert={inactive}
-      data-home-outline
-      className="hidden border-t border-border/60 pt-4 @min-[40rem]/community-feed:block"
-    >
-      <h2 className="px-3 pb-2 text-sm font-semibold">{heading}</h2>
+    <nav aria-label={heading} inert={inactive} data-home-outline className="hidden @min-[40rem]/community-feed:block">
+      <h2 className="flex min-h-11 items-center px-3 text-sm font-semibold">{heading}</h2>
       <ul className="grid min-w-0 gap-1">
         {entries.map((item) => {
           const title = homeFeedTitle(item, locale);

@@ -1,5 +1,6 @@
 import { ResourceDetailsDialog } from '../resource-details';
-import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
+import { ListToolbar } from '@rezics/ui/toolbar';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { fromPlainText } from '@rezics/document';
 import type { TemplateCard, TemplateDetail, TemplateQuery, TemplateSource } from '@rezics/document/template-library';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -9,7 +10,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { SortMenu, SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Search, Shapes, X } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -156,14 +157,12 @@ function Filters({ address, change, picker }: Controls & { picker: boolean }) {
           </SortSelector>
         }
         filters={
-          <ToolbarButton
+          <FilterButton
             ref={filters}
-            label={m.tpl_gallery_filters() + (applied ? ' · ' + applied : '')}
-            variant={applied ? 'secondary' : 'ghost'}
+            label={m.tpl_gallery_filters()}
+            count={applied ? applied.toLocaleString(getLocale()) : undefined}
             aria-haspopup="dialog"
-            icon={<SlidersHorizontal />}
             aria-expanded={opened}
-            compact
             onClick={() => open(!opened)}
           />
         }

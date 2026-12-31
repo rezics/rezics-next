@@ -32,25 +32,22 @@ export function HomeFeedRealmControl({
     closed: m.home_feed_closed,
   };
   return (
-    <section
-      className="space-y-3"
-      aria-label={m.home_realm_label({}, options)}
-      aria-busy={busy}
-    >
+    <section className="space-y-2" aria-label={m.home_realm_label({}, options)} aria-busy={busy}>
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void selection.lookup(address, origin);
         }}
       >
-        <div className="min-w-0 grow basis-48 space-y-2">
+        <div className="min-w-0 grow basis-36 space-y-2">
           <Label htmlFor={id}>{m.home_realm_label({}, options)}</Label>
           <Input
             id={id}
             value={address}
             maxLength={2048}
             autoComplete="off"
+            placeholder={m.home_realm_hint({}, options)}
             aria-describedby={`${id}-hint`}
             onChange={(event) => setAddress(event.target.value)}
           />
@@ -59,7 +56,7 @@ export function HomeFeedRealmControl({
           {m.home_realm_lookup({}, options)}
         </Button>
       </form>
-      <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+      <p id={`${id}-hint`} className="sr-only">
         {m.home_realm_hint({}, options)}
       </p>
       {snapshot.selected ? (

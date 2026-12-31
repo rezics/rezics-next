@@ -313,7 +313,9 @@ Search population available to the reader. With catalogue access alone, Home can
 any visible Subject with a selected About Post. **Following** reads only the follow inbox. Type and Realm
 selections narrow the native request. Open a source directly for older activity.
 
-Use **Edit Home tabs** to add, hide or reorder feeds. The first tab opens on a fresh visit.
+Use **Add feed** to open a saved feed on Home. Choose **Edit Home tabs** there to hide
+or reorder feeds. The first tab opens on a fresh visit. On phones the same panel contains
+[filter and order choices](../../design/lists.md#reading-controls) when available.
 Returning from a work restores the reading you left. Hidden built-ins remain available in
 the editor. **Save as new feed** keeps a separate set of rules on the same base stream.
 A named feed has its own tab, independent of any sidebar pin.
@@ -357,7 +359,8 @@ Zone later withdraws the list. Saving a list and following the entire Zone are i
 
 ### Give a direction
 
-In **Tune feed**, describe your interests or edit a rule directly. From an item, open
+Open **Settings → Feeds → Recommendation preferences** and choose a feed. The editor opens
+with that feed's own preview. Describe your interests or edit a rule directly. From an item, open
 **Why this item?** to see the source and matching signals. Choose a phrase to adjust.
 For example, a reader might want more architecture and music, at most 20% animation,
 and an exception for behind-the-scenes interviews.

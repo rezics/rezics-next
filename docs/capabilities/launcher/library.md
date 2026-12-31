@@ -8,8 +8,9 @@ Connected players can also [choose online Library sources](library-sources.md) a
 
 ## Installation and ownership
 
-In All or Games, choose **Game filters → Installed** to see local installations on this device. A standalone game, a
-game with an unknown source, a managed release and a prepared Minecraft instance all qualify. An
+Open the filter button beside the workspace search. In **All**, choose **Library filters → Games → Installed**.
+In a games-only workspace, choose **Game filters → Installed**. A standalone game, a game with an unknown
+source, a managed release and a prepared Minecraft instance all qualify. An
 unprepared Minecraft instance needs installation. Archived instances stay out until restored. A local
 record can still need a moved executable or a license before it will launch.
 
@@ -69,8 +70,8 @@ Editing a collection, its filters or its cover changes it across workspaces. **A
 in a collection can select games from the entire library. Adding a game to a collection leaves its
 workspace choices intact. A saved search updates as games are added, reconfigured or archived.
 
-**All games** shows a portrait grid or a list. Use the sort button above the games to choose **Title**,
-**Last played** or **Game type**, then choose a direction. Unplayed games follow games with play dates in
+**All games** shows a portrait grid or a list. Open the current order above the games to choose **Title**,
+**Last played** or **Game type**, then choose a direction in the same menu. Unplayed games follow games with play dates in
 either direction. With several game types, **Group by → Game type** adds headings and orders games within
 each type. **No grouping** removes the headings and applies the order across the whole shelf. Changing
 the shelf leaves the sidebar groups alone. An extension layout supplies its own order and grouping.
@@ -82,9 +83,11 @@ Restoring from the device-wide archive opens the game in the current workspace i
 or in the full library otherwise. Collection membership survives restoration. If a game stops matching
 the current search or collection while open, going back clears that selection to reveal the game.
 **Collections** shows square covers. Create a collection there, from a game's menu or by saving a
-search. In Games, the list options above search control grouping and game types. In mixed workspaces,
-find these under **Game filters** along with installation status and source, history, reading status,
-Minecraft loader, favorites, Subject links and release source.
+search. The **Games** section of the filter panel controls sidebar grouping, game types, installation status
+and source, history, reading status, Minecraft loader, favorites, Subject links and release source.
+The badge counts selected filters. Changing sidebar grouping leaves the count alone. **Clear game filters**
+keeps your search and the [item filters](workspaces.md#find-an-item). **Save dynamic collection** saves the
+game rules and search. In a collection, only the game controls appear.
 Select several values within a group to include any of them. Search matches normalized names, types,
 versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
 membership and cover art. Choose [Add to Steam](steam-shortcuts.md) for a non-Steam shortcut to

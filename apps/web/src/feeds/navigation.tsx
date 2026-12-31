@@ -1,9 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
-import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
-import { ArrowDown, ArrowUp, ChevronDown, ListPlus, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Plus, X } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { FeedStream } from '../features/pages/home-feed-read';
 import { m } from '../paraglide/messages.js';
@@ -24,7 +22,7 @@ export type NewMix = { focus: string | undefined; reviewed: boolean };
 export type SelectHomeFeed = (stream: FeedStream, tabId?: string, created?: NewMix) => void;
 
 const tabStyle =
-  'relative ui-control min-w-0 snap-start text-base text-muted-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-2 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-primary';
+  'relative h-11 min-w-0 shrink-0 snap-start rounded-none px-0 text-base text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-inset data-active:font-semibold data-active:text-foreground data-active:after:absolute data-active:after:inset-x-0 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:bg-foreground';
 
 function plainTitle(tab: Tab) {
   return tab.suffix ? tab.title.slice(0, -tab.suffix.length) : tab.title;
@@ -42,7 +40,7 @@ function revealTab(rail: HTMLElement, tab: HTMLElement) {
     rail.scrollBy?.({ left: item.left - track.left - (track.width - item.width) / 2 });
 }
 
-export function FeedNavigation({
+export function useFeedTabs({
   locale,
   active,
   onSelect,
@@ -51,51 +49,19 @@ export function FeedNavigation({
 }: {
   locale: string;
   active: string;
-  onSelect?: SelectHomeFeed;
+  onSelect?: SelectHomeFeed | undefined;
   busy?: boolean;
   pendingStream?: FeedStream | undefined;
 }) {
   const options = { locale: locale as Locale };
-  const { settings, pending, failed, retry, save } = useContext(SidebarContext);
+  const { settings, pending, failed, save } = useContext(SidebarContext);
   const router = useRouter({ warn: false });
   const names = homeTabNames(settings, locale);
   const ids = settings.feedTabs ?? defaultHomeTabs;
   // A deep link or Back may reopen a hidden mix. Keep its identity visible just for that visit.
-  const shown = onSelect && !ids.includes(active) ? [...ids, active] : ids;
+  const shown = !ids.includes(active) ? [...ids, active] : ids;
   const byId = new Map(names.map((tab) => [tab.id, tab]));
   const tabs = shown.map((id) => byId.get(id)).filter((tab) => !!tab);
-  const chooser = tabs.some((tab) => !defaultHomeTabs.includes(tab.id));
-  const tabClass = cn(
-    tabStyle,
-    chooser
-      ? 'grow basis-full gap-0 px-1 @min-[10rem]:basis-1/2 @min-[18rem]:basis-1/3 @min-[28rem]:basis-1/4 @min-[40rem]:basis-1/5 @min-[56rem]:basis-1/6'
-      : 'max-w-48 px-2 sm:px-3',
-  );
-  const bar = useRef<HTMLDivElement>(null);
-  const order = tabs.map((tab) => tab.id).join(',');
-  useLayoutEffect(() => {
-    const rail = bar.current;
-    const selected = rail?.querySelector<HTMLElement>('[data-active]');
-    if (!rail || !selected) return;
-    revealTab(rail, selected);
-    if (typeof ResizeObserver === 'undefined') return;
-    const resize = new ResizeObserver(() => revealTab(rail, rail.querySelector<HTMLElement>(':focus') ?? selected));
-    resize.observe(rail);
-    return () => resize.disconnect();
-  }, [active, order]);
-
-  useLayoutEffect(() => {
-    const nav = bar.current?.parentElement;
-    if (!router || !nav || pending) return;
-    restoreHistoryReturnFocus(
-      router,
-      'home-tabs',
-      nav,
-      tabOwner(),
-      (key) => nav.querySelector<HTMLElement>(key === 'all' ? '[data-all-tabs]' : '[data-active]') ?? undefined,
-    );
-  }, [router, pending, active, order]);
-
   function choice(tab: Tab) {
     if (!tab.suffix) return tab.title;
     const title = plainTitle(tab) + tab.suffix.replaceAll(' ', '\u00a0');
@@ -119,18 +85,69 @@ export function FeedNavigation({
   }
 
   const blocked = (tab: Tab) => !!(tab.stream && onSelect && busy && (!pendingStream || pendingStream === tab.stream));
+  return {
+    locale,
+    active,
+    onSelect,
+    router,
+    pending,
+    names,
+    tabs,
+    ids,
+    byId,
+    choice,
+    open,
+    blocked,
+    editable: !!save,
+    canChoose: !!save || failed || tabs.some((tab) => !defaultHomeTabs.includes(tab.id)),
+  };
+}
+
+export type FeedTabs = ReturnType<typeof useFeedTabs>;
+
+export function FeedNavigation({
+  model,
+  ready,
+  refreshable,
+}: {
+  model: FeedTabs;
+  ready: boolean;
+  refreshable?: boolean | undefined;
+}) {
+  const { locale, active, onSelect, router, pending, tabs, blocked } = model;
+  const custom = tabs.some((tab) => !defaultHomeTabs.includes(tab.id));
+  const tabClass = cn(tabStyle, custom ? 'max-w-[min(13rem,70%)] gap-0' : 'max-w-[min(12rem,60%)]');
+  const bar = useRef<HTMLDivElement>(null);
+  const order = tabs.map((tab) => tab.id).join(',');
+  useLayoutEffect(() => {
+    const rail = bar.current;
+    const selected = rail?.querySelector<HTMLElement>('[data-active]');
+    if (!rail || !selected) return;
+    revealTab(rail, selected);
+    if (typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(() => revealTab(rail, rail.querySelector<HTMLElement>(':focus') ?? selected));
+    resize.observe(rail);
+    return () => resize.disconnect();
+  }, [active, order]);
+
+  useLayoutEffect(() => {
+    const nav = bar.current?.closest<HTMLElement>('[data-feed-bar]');
+    if (!router || !nav || pending || !ready) return;
+    restoreHistoryReturnFocus(
+      router,
+      'home-tabs',
+      nav,
+      tabOwner(),
+      (key) => nav.querySelector<HTMLElement>(key === 'all' ? '[data-feed-picker]' : '[data-active]') ?? undefined,
+    );
+  }, [router, pending, ready, active, order]);
+
   return (
-    <nav
-      aria-label={m.nav_home({}, options)}
-      className={cn('flex min-w-0 max-w-full flex-1 items-center gap-1', chooser ? 'basis-[22rem]' : 'basis-64')}
-    >
+    <nav aria-label={m.nav_home({}, { locale: locale as Locale })} className="min-w-0">
       <div
         ref={bar}
         onFocus={(event) => revealTab(event.currentTarget, event.target)}
-        className={cn(
-          'flex min-w-0 items-center overflow-x-auto overscroll-x-contain [scrollbar-width:thin]',
-          chooser ? '@container flex-1 snap-x snap-mandatory' : 'gap-1',
-        )}
+        className="flex min-w-0 snap-x snap-proximity items-center gap-5 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
       >
         {tabs.map((tab) => {
           const { id, suffix } = tab;
@@ -151,6 +168,7 @@ export function FeedNavigation({
               data-active={selected || undefined}
               title={tab.title}
               aria-pressed={selected}
+              aria-description={selected && refreshable ? m.feeds_reading_refresh() : undefined}
               aria-disabled={disabled}
               onClick={() => {
                 if (disabled) return;
@@ -180,52 +198,130 @@ export function FeedNavigation({
           );
         })}
       </div>
-      {chooser && (
-        <Menu
-          closeOnNavigation
-          title={m.feeds_tabs_all({}, options)}
-          trigger={
-            <Button variant="ghost" className="ui-control gap-1 px-1" data-all-tabs>
-              {m.feeds_tabs_all({}, options)} <ChevronDown aria-hidden />
-            </Button>
-          }
-          entries={tabs.map((tab) => ({
-            type: 'item',
-            label: choice(tab),
-            current: tab.id === active,
-            disabled: blocked(tab),
-            onSelect: () => {
-              if (tab.id === active || blocked(tab)) return;
-              if (router) rememberHistoryReturnTarget(router, 'home-tabs', 'all', tabOwner());
-              open(tab);
-            },
-          }))}
-        />
-      )}
-      {failed ? (
-        <Button variant="ghost" size="sm" onClick={retry}>
-          {m.library_follow_retry()}
-        </Button>
-      ) : save ? (
-        <TabEditor
-          tabs={names}
-          ids={ids}
-          afterSave={(next) => {
-            if ((onSelect || ids.includes(active)) && !next.includes(active)) open(byId.get(next[0]!)!);
-          }}
-        />
-      ) : null}
     </nav>
   );
 }
 
-function TabEditor({ tabs, ids, afterSave }: { tabs: Tab[]; ids: string[]; afterSave: (ids: string[]) => void }) {
-  const { settings, save, busy } = useContext(SidebarContext);
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(ids);
-  const [original, setOriginal] = useState('');
+/** Switch by full name or save and open one feed without entering the reorder editor. */
+export function FeedPicker({ model, visible, close }: { model: FeedTabs; visible: boolean; close: () => void }) {
+  const { settings, save, busy, failed, retry } = useContext(SidebarContext);
+  const { names, tabs, active, ids, byId, router, choice, open, blocked } = model;
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState(false);
-  const conflict = open && original !== JSON.stringify(settings);
+  const section = useRef<HTMLDivElement>(null);
+  const manage = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
+  useLayoutEffect(() => {
+    if (editing) section.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+    else if (restore.current) manage.current?.focus();
+    restore.current = false;
+  }, [editing]);
+
+  function choose(tab: Tab) {
+    close();
+    if (tab.id === active) return;
+    if (router) rememberHistoryReturnTarget(router, 'home-tabs', 'all', tabOwner());
+    open(tab);
+  }
+
+  // Preserve a draft across sheet tabs without building the whole picker on every filter change.
+  if (!visible && !editing) return null;
+  const available = save ? names.filter(({ id }) => !ids.includes(id)) : [];
+  function row(tab: Tab, add: boolean) {
+    const name = choice(tab);
+    return (
+      <Button
+        key={tab.id}
+        variant="ghost"
+        className="ui-control h-auto min-h-11 w-full justify-between gap-2 rounded-md px-3 py-2 text-start whitespace-normal"
+        disabled={busy || blocked(tab)}
+        aria-current={!add && tab.id === active ? 'page' : undefined}
+        aria-label={add ? m.feeds_tabs_add() + ' · ' + name : name}
+        onClick={async () => {
+          if (add) {
+            setError(false);
+            if (!(await save?.({ ...settings, feedTabs: [...ids, tab.id] }, 'inline'))) return setError(true);
+            if (!section.current || section.current.closest('[hidden], [inert]')) return;
+          }
+          choose(tab);
+        }}
+      >
+        <bdi className="min-w-0 wrap-anywhere">{name}</bdi>
+        {add ? <Plus aria-hidden className="text-muted-foreground" /> : tab.id === active && <Check aria-hidden />}
+      </Button>
+    );
+  }
+
+  return (
+    <div ref={section} className="flex min-h-0 grow flex-col gap-2 p-3">
+      {editing ? (
+        <TabEditor
+          tabs={names}
+          ids={ids}
+          cancel={() => {
+            restore.current = true;
+            setEditing(false);
+          }}
+          afterSave={(next) => {
+            if ((model.onSelect || ids.includes(active)) && !next.includes(active)) choose(byId.get(next[0]!)!);
+            else close();
+          }}
+        />
+      ) : (
+        <>
+          <div className="min-h-0 grow overflow-y-auto overscroll-contain">
+            {available.map((tab) => row(tab, true))}
+            {available.length > 0 && (
+              <h3 className="mt-1 border-t px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+                {m.feeds_tabs_all()}
+              </h3>
+            )}
+            {tabs.filter((tab) => ids.includes(tab.id)).map((tab) => row(tab, false))}
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {m.sidebar_save_error()}
+            </p>
+          )}
+          {failed ? (
+            <Button variant="outline" onClick={retry}>
+              {m.library_follow_retry()}
+            </Button>
+          ) : (
+            save && (
+              <Button
+                ref={manage}
+                variant="outline"
+                className="ui-control shrink-0"
+                disabled={busy}
+                onClick={() => setEditing(true)}
+              >
+                {m.feeds_tabs_manage()}
+              </Button>
+            )
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TabEditor({
+  tabs,
+  ids,
+  cancel,
+  afterSave,
+}: {
+  tabs: Tab[];
+  ids: string[];
+  cancel: () => void;
+  afterSave: (ids: string[]) => void;
+}) {
+  const { settings, save, busy } = useContext(SidebarContext);
+  const [draft, setDraft] = useState(ids);
+  const [original] = useState(() => JSON.stringify(settings));
+  const [error, setError] = useState(false);
+  const conflict = original !== JSON.stringify(settings);
   const available = tabs.filter(({ id }) => !draft.includes(id));
   const list = useRef<HTMLOListElement>(null);
   const focus = useRef<{ index: number; direction?: 'up' | 'down' } | null>(null);
@@ -239,153 +335,126 @@ function TabEditor({ tabs, ids, afterSave }: { tabs: Tab[]; ids: string[]; after
   }, [draft]);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (busy) return;
-        if (next) {
-          setDraft(ids);
-          setOriginal(JSON.stringify(settings));
-          setError(false);
-        }
-        setOpen(next);
-      }}
-    >
-      <DialogTrigger
-        render={
+    <>
+      <header className="grid gap-1">
+        <h3 className="font-semibold">{m.feeds_tabs_manage()}</h3>
+        <p className="text-sm text-muted-foreground">{m.feeds_tabs_hint()}</p>
+      </header>
+      <fieldset className="min-h-0 min-w-0 grow overflow-y-auto overscroll-contain px-1" disabled={busy || conflict}>
+        <ol ref={list} className="divide-y border-y">
+          {draft.map((id, index) => {
+            const tab = tabs.find((candidate) => candidate.id === id);
+            if (!tab) return null;
+            const label = (action: string) => action + ' · ' + tab.title;
+            function reorder(to: number, direction?: 'up' | 'down') {
+              focus.current = { index: to, ...(direction && { direction }) };
+              setDraft(move(draft, index, to));
+            }
+            return (
+              <li key={id} className="flex items-center gap-1 py-2">
+                <div className="grid min-w-0 flex-1 justify-items-start">
+                  <bdi className="font-medium wrap-anywhere">{tab.title}</bdi>
+                  {index === 0 ? (
+                    <span className="text-xs text-muted-foreground">{m.feeds_tabs_first()}</span>
+                  ) : (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto min-h-7 px-0 text-start text-xs whitespace-normal"
+                      aria-label={label(m.feeds_tabs_default())}
+                      onClick={() => reorder(0)}
+                    >
+                      {m.feeds_tabs_default()}
+                    </Button>
+                  )}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  title={m.editor_preferences_move_up()}
+                  aria-label={label(m.editor_preferences_move_up())}
+                  data-move="up"
+                  disabled={index === 0}
+                  onClick={() => reorder(index - 1, 'up')}
+                >
+                  <ArrowUp aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  title={m.editor_preferences_move_down()}
+                  aria-label={label(m.editor_preferences_move_down())}
+                  data-move="down"
+                  disabled={index === draft.length - 1}
+                  onClick={() => reorder(index + 1, 'down')}
+                >
+                  <ArrowDown aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  title={m.feeds_tabs_hide()}
+                  aria-label={label(m.feeds_tabs_hide())}
+                  disabled={draft.length === 1}
+                  onClick={() => {
+                    focus.current = { index: Math.min(index, draft.length - 2) };
+                    setDraft(draft.filter((key) => key !== id));
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            );
+          })}
+        </ol>
+        {available.length > 0 && <h3 className="pt-4 pb-1 font-medium">{m.feeds_tabs_add()}</h3>}
+        {available.map((tab) => (
           <Button
+            key={tab.id}
             variant="ghost"
-            size="icon"
-            className="ui-control text-muted-foreground"
-            aria-label={m.feeds_tabs_manage()}
-            title={m.feeds_tabs_manage()}
-          />
-        }
-      >
-        <ListPlus aria-hidden />
-      </DialogTrigger>
-      <DialogContent className="max-h-[94dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-2 p-4 sm:max-w-lg sm:p-6">
-        <header className="grid gap-2">
-          <DialogTitle className="pe-9">{m.feeds_tabs_manage()}</DialogTitle>
-          <DialogDescription>{m.feeds_tabs_hint()}</DialogDescription>
-        </header>
-        <fieldset className="min-w-0 overflow-y-auto overscroll-contain px-1" disabled={busy || conflict}>
-          <ol ref={list} className="divide-y border-y">
-            {draft.map((id, index) => {
-              const tab = tabs.find((candidate) => candidate.id === id);
-              if (!tab) return null;
-              const label = (action: string) => action + ' · ' + tab.title;
-              function reorder(to: number, direction?: 'up' | 'down') {
-                focus.current = { index: to, ...(direction && { direction }) };
-                setDraft(move(draft, index, to));
-              }
-              return (
-                <li key={id} className="flex items-center gap-1 py-2">
-                  <div className="grid min-w-0 flex-1 justify-items-start">
-                    <bdi className="font-medium wrap-anywhere">{tab.title}</bdi>
-                    {index === 0 ? (
-                      <span className="text-xs text-muted-foreground">{m.sort_default()}</span>
-                    ) : (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto min-h-7 px-0 text-start text-xs whitespace-normal"
-                        aria-label={label(m.feeds_tabs_default())}
-                        onClick={() => reorder(0)}
-                      >
-                        {m.feeds_tabs_default()}
-                      </Button>
-                    )}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    title={m.editor_preferences_move_up()}
-                    aria-label={label(m.editor_preferences_move_up())}
-                    data-move="up"
-                    disabled={index === 0}
-                    onClick={() => reorder(index - 1, 'up')}
-                  >
-                    <ArrowUp aria-hidden />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    title={m.editor_preferences_move_down()}
-                    aria-label={label(m.editor_preferences_move_down())}
-                    data-move="down"
-                    disabled={index === draft.length - 1}
-                    onClick={() => reorder(index + 1, 'down')}
-                  >
-                    <ArrowDown aria-hidden />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    title={m.feeds_tabs_hide()}
-                    aria-label={label(m.feeds_tabs_hide())}
-                    disabled={draft.length === 1}
-                    onClick={() => {
-                      focus.current = { index: Math.min(index, draft.length - 2) };
-                      setDraft(draft.filter((key) => key !== id));
-                    }}
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </li>
-              );
-            })}
-          </ol>
-          {available.length > 0 && <h3 className="pt-4 pb-1 font-medium">{m.feeds_tabs_add()}</h3>}
-          {available.map((tab) => (
-            <Button
-              key={tab.id}
-              variant="ghost"
-              className="ui-control h-auto w-full justify-start py-2 text-start whitespace-normal"
-              onClick={() => {
-                focus.current = { index: draft.length };
-                setDraft([...draft, tab.id]);
-              }}
-            >
-              <Plus aria-hidden />
-              <bdi className="min-w-0 wrap-anywhere">{tab.title}</bdi>
-            </Button>
-          ))}
-        </fieldset>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {(error || conflict) && (
-            <p className="w-full text-destructive" role="alert">
-              {conflict ? m.sidebar_conflict() : m.sidebar_save_error()}
-            </p>
-          )}
-          <Button
-            variant="ghost"
-            className="me-auto h-auto min-h-9 max-w-full px-1 whitespace-normal"
-            disabled={busy || conflict}
-            onClick={() => setDraft(defaultHomeTabs)}
+            className="ui-control h-auto w-full justify-start py-2 text-start whitespace-normal"
+            onClick={() => {
+              focus.current = { index: draft.length };
+              setDraft([...draft, tab.id]);
+            }}
           >
-            {m.editor_preferences_reset()}
+            <Plus aria-hidden />
+            <bdi className="min-w-0 wrap-anywhere">{tab.title}</bdi>
           </Button>
-          <div className="flex gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
-              {m.action_cancel()}
-            </Button>
-            <Button
-              disabled={busy || conflict || !save || draft.join(',') === ids.join(',')}
-              onClick={async () => {
-                const next = { ...settings };
-                if (draft.join(',') === defaultHomeTabs.join(',')) delete next.feedTabs;
-                else next.feedTabs = draft;
-                if (!(await save?.(next, 'inline'))) return setError(true);
-                setOpen(false);
-                afterSave(draft);
-              }}
-            >
-              {m.library_subject_save()}
-            </Button>
-          </div>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {(error || conflict) && (
+          <p className="w-full text-destructive" role="alert">
+            {conflict ? m.sidebar_conflict() : m.sidebar_save_error()}
+          </p>
+        )}
+        <Button
+          variant="ghost"
+          className="me-auto h-auto min-h-9 max-w-full px-1 whitespace-normal"
+          disabled={busy || conflict}
+          onClick={() => setDraft(defaultHomeTabs)}
+        >
+          {m.editor_preferences_reset()}
+        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={busy} onClick={cancel}>
+            {m.action_cancel()}
+          </Button>
+          <Button
+            disabled={busy || conflict || !save || draft.join(',') === ids.join(',')}
+            onClick={async () => {
+              const next = { ...settings };
+              if (draft.join(',') === defaultHomeTabs.join(',')) delete next.feedTabs;
+              else next.feedTabs = draft;
+              if (!(await save?.(next, 'inline'))) return setError(true);
+              if (list.current && !list.current.closest('[hidden], [inert]')) afterSave(draft);
+            }}
+          >
+            {m.library_subject_save()}
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </>
   );
 }

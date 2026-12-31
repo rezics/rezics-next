@@ -4,7 +4,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowLeft, ChevronLeft, ChevronRight, Info, ListOrdered, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Info, ListOrdered, X } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { AccountSync, useAccountSync } from '../account-sync';
 import { m } from '../paraglide/messages.js';
@@ -19,6 +19,7 @@ import { issueMarkHints } from './issue-mark-hints';
 import { issueMarkAdapter, MarksUnavailable } from './issue-marks';
 import { issueStarAdapter } from './issue-stars';
 import { QueueRows } from './queue-rows';
+import { PullToRefresh } from '../features/feed/pull-to-refresh';
 import { issueQueue, issueRef, reopenIssue, type IssueRef, type QueueFilter, type QueueRow } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './feed-trail';
 import { operations, Retry, useUpdateRead } from './update-read';
@@ -117,14 +118,14 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   // Reopen the same page, including the native admission checks. A reader
   // reviewing a selection must keep the exact observed marks until submit or cancel.
   const [revision, setRevision] = useState(0);
-  const reviewing = useRef(false);
+  const [reviewing, setReviewing] = useState(false);
   const deferred = useRef(false);
   const onApplied = useCallback(() => {
-    if (reviewing.current) deferred.current = true;
+    if (reviewing) deferred.current = true;
     else setRevision((value) => value + 1);
-  }, []);
+  }, [reviewing]);
   const onReview = useCallback((active: boolean) => {
-    reviewing.current = active;
+    setReviewing(active);
     if (!active && deferred.current) {
       deferred.current = false;
       setRevision((value) => value + 1);
@@ -444,31 +445,22 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       {(filter === 'changed' || saved) && (
         <p className="mt-2 text-sm text-muted-foreground">{saved ? hints.saved : hints.changed}</p>
       )}
-      <div className="my-1 flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-          {filter !== 'changed' && !saved && (
-            <Popover>
-              <PopoverTrigger className="ui-control inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                {m.library_sort_oldest()} <Info aria-hidden className="size-4" />
-              </PopoverTrigger>
-              <PopoverContent aria-label={m.library_sort_oldest()} className="max-w-[calc(100vw-2rem)] text-sm">
-                {hints.order}
-              </PopoverContent>
-            </Popover>
-          )}
-          {sync}
-        </div>
-        <Button
-          className="ui-touch-target ms-auto"
-          variant="ghost"
-          size="icon"
-          aria-label={m.library_progress_index_refresh()}
-          disabled={busy}
-          onClick={restart}
-        >
-          <RefreshCw aria-hidden />
-        </Button>
+      <div className="my-1 flex min-w-0 flex-wrap items-center gap-x-3">
+        {filter !== 'changed' && !saved && (
+          <Popover>
+            <PopoverTrigger className="ui-control inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              {m.library_sort_oldest()} <Info aria-hidden className="size-4" />
+            </PopoverTrigger>
+            <PopoverContent aria-label={m.library_sort_oldest()} className="max-w-[calc(100vw-2rem)] text-sm">
+              {hints.order}
+            </PopoverContent>
+          </Popover>
+        )}
+        {sync}
       </div>
+      {reader && result && !expired && !scan && !reviewing && (
+        <PullToRefresh root={root} busy={busy} onRefresh={restart} />
+      )}
       {data?.outside && !running && (
         <section className="mb-4">
           <h2 className="mb-1 text-sm font-semibold">{m.feeds_lettersdesk_outside()}</h2>

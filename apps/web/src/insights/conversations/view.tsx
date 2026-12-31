@@ -1,10 +1,12 @@
 import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { Menu } from '@rezics/ui/menu';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link, useRouter } from '@tanstack/react-router';
-import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
-import { useLayoutEffect, type MouseEvent } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { productName } from '../../shell/product-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -14,7 +16,8 @@ import { InsightsRail } from '../navigation';
 import { useInsightReadFocus } from '../read-focus';
 import type { ConversationKind, Observation, Result } from './contract';
 import { conversationFrontier, type PageChoice } from './frontier';
-import { ConversationRows } from './rows';
+import { ConversationRows, type ConversationFilters } from './rows';
+import { PullToRefresh } from '../../features/feed/pull-to-refresh';
 
 type Props = {
   owner: string;
@@ -33,32 +36,51 @@ const control = 'ui-control min-w-0 px-3 text-start';
 const outline = buttonVariants({ variant: 'outline', className: control });
 const quiet = buttonVariants({ variant: 'ghost', className: control });
 
-function KindLinks({ page, current }: { page: Observation; current: () => boolean }) {
+function KindLinks({
+  page,
+  current,
+  filters,
+  refresh,
+}: {
+  page: Observation;
+  current: () => boolean;
+  filters?: ConversationFilters | undefined;
+  refresh?: (() => void) | undefined;
+}) {
   const { kind, order } = page.selection;
+  const view = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   return (
     <ListToolbar
       label={m.rwcreatorreply_kind()}
-      className="border-b"
+      className="flex-nowrap border-b"
+      scopeClassName="min-w-0 flex-1"
       scope={
-        <nav aria-label={m.rwcreatorreply_kind()} className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        <nav
+          aria-label={m.rwcreatorreply_kind()}
+          className="flex min-w-0 items-center gap-4 overflow-x-auto [scrollbar-width:none]"
+        >
           {(['discussion', 'review'] as const).map((value) => {
             const label = value === 'discussion' ? m.rwcreatorreply_discussions() : m.rwcreatorreply_reviews();
             return kind === value ? (
-              <span
+              <button
                 key={value}
+                type="button"
                 aria-current="page"
-                className="ui-control inline-flex items-center border-b-2 border-foreground px-2 text-sm font-semibold"
+                aria-disabled={!refresh}
+                aria-description={refresh ? m.feeds_reading_refresh() : undefined}
+                className="inline-flex h-11 shrink-0 items-center border-b-2 border-foreground text-sm font-semibold focus-visible:ring-2 focus-visible:ring-inset"
+                onClick={refresh}
               >
                 {label}
-              </span>
+              </button>
             ) : (
               <Link
                 key={value}
                 to={path}
                 search={{ kind: value, order }}
                 preload={false}
-                className={quiet + ' text-muted-foreground'}
+                className="inline-flex h-11 shrink-0 items-center text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset"
               >
                 {label}
               </Link>
@@ -68,17 +90,54 @@ function KindLinks({ page, current }: { page: Observation; current: () => boolea
       }
       sort={
         <SortMenu
-          label={m.collection_discovery_order_label()}
+          label={m.creator_review_creation_observation()}
           value={order}
           closeOnNavigation
           onValueChange={(next) => {
             if (current()) void router.navigate({ to: path, search: { kind, order: next } });
           }}
           options={[
-            { value: 'newest', label: m.rwcreatorreply_created_new() },
-            { value: 'oldest', label: m.rwcreatorreply_created_old() },
+            { value: 'newest', label: m.collection_discovery_order_recent() },
+            { value: 'oldest', label: m.board_sort_oldest() },
           ]}
         />
+      }
+      filters={
+        filters && (
+          <Menu
+            title={m.search_filters()}
+            popoverAlign="end"
+            trigger={
+              <FilterButton
+                label={m.search_filters()}
+                count={filters.count ? filters.count.toLocaleString(getLocale()) : undefined}
+              />
+            }
+            content={(close) => (
+              <div className="min-w-0 wrap-anywhere">
+                {filters.fields}
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+                  {filters.count > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ui-control me-auto"
+                      onClick={() => {
+                        view.current?.focus();
+                        filters.clear();
+                      }}
+                    >
+                      {m.refinement_clear()}
+                    </Button>
+                  )}
+                  <Button ref={view} type="button" className="ui-control" onClick={close}>
+                    {m.feeds_view_results()}
+                  </Button>
+                </div>
+              </div>
+            )}
+          />
+        )
       }
     />
   );
@@ -188,6 +247,13 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
     page && pagingScope && entry && entry === router.history.location.state.__TSR_key
       ? conversationFrontier(router.history, pagingScope, page.selection.cursor, page.next)
       : undefined;
+  const root = useRef<HTMLElement>(null);
+  const refresh =
+    !busy && onRead
+      ? () => {
+          if (current()) onRead();
+        }
+      : undefined;
   const { titleRef, remember } = useInsightReadFocus(busy, result);
   useLayoutEffect(() => {
     const article = titleRef.current?.closest('article');
@@ -213,8 +279,9 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
     }).format(new Date(page.observedAt));
   return (
     <article
+      ref={root}
       aria-busy={busy}
-      className="mx-auto grid w-full min-w-0 max-w-3xl gap-5 py-3 text-foreground wrap-anywhere"
+      className="mx-auto grid w-full min-w-0 max-w-3xl gap-2 text-foreground wrap-anywhere"
     >
       {page && <InsightsRail activity="/insights/studio" conversations={conversationHref(page)} />}
       <header className="grid min-w-0 gap-2">
@@ -235,7 +302,7 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
         <PageHeading ref={titleRef} tabIndex={-1}>
           {m.rwcreatorreply_title()}
         </PageHeading>
-        {page && <KindLinks page={page} current={current} />}
+        {page && onRead && <PullToRefresh root={root} busy={busy} repeatableTab onRefresh={() => refresh?.()} />}
       </header>
       {!result && (
         <div role="status" className="space-y-3">
@@ -249,27 +316,15 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
           owner={owner}
           page={page}
           current={current}
+          toolbar={(filters) => <KindLinks page={page} current={current} filters={filters} refresh={refresh} />}
           retained={frontier?.choice}
           pages={(choice) => <PageLinks page={page} current={current} frontier={frontier} choice={choice} />}
         />
       )}
       {page && (
-        <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          <span role="status">
-            <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            className={control}
-            disabled={busy}
-            focusableWhenDisabled
-            onClick={read}
-          >
-            <RefreshCw aria-hidden className="size-4" />
-            {m.managed_refresh()}
-          </Button>
-        </div>
+        <p role="status" className="text-sm text-muted-foreground">
+          <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
+        </p>
       )}
       {result && result.kind !== 'ready' && (
         <div className="grid justify-items-start gap-3" role="alert">

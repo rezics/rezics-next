@@ -69,10 +69,9 @@ unavailable result uses alert. No frame moves focus. Home owns explicit continua
   Cursor failure keeps Start again; other retryable failures keep the original callback. An owner's
   `failureActions` slot can supply its existing gate. Private error codes and source payloads are never copy.
 
-Filtered empty recovery opens the existing controls. Selected filters appear inside the open panel or
-below the closed toolbar. Both placements share the same removal, clear-all and focus behavior.
-Home Search and sign-in destinations remain localized. No new Follow destination is invented: Following
-can navigate through its existing Discover control. Source availability remains native authority.
+Filtered empty recovery opens the existing controls. Show the applied count on the trigger and the
+selected filters in the panel. An unresolved selection can still explain a failure and offer recovery
+beside the results. Search and sign-in destinations remain localized. Source availability remains native authority.
 
 `feedAvailability` makes one O(S) pass over the fixed supplied statuses; rendering remains O(N). No state
 mount, transition, refresh explanation or recovery link introduces a read, source probe or automatic refill.
@@ -369,15 +368,14 @@ Home and Following keep one selection owner for type, one exact-address Space an
 state and removal callbacks. It never inspects React labels, copies query state, fetches on open/close, or applies
 an intermediate draft. Closing simply returns to the results. Search retains its independent interface.
 
-Decision: use one mounted selector tree in a compact anchored desktop dialog and a bottom sheet below 640px;
-selection is immediate and clear-all retains the stream, removes the cursor and issues at most one feed read.
-The sheet has a heading and a localized close action. Its footer holds any selected filters. Visible controls use
-official Mira sizes: default (`h-7`, 28px) for normal actions, inputs and selects, `sm` (`h-6`, 24px) or `xs`
-(`h-5`, 20px) for compact actions, and matching icon sizes (`icon` size-7, `icon-sm` size-6, `icon-xs` size-5).
-Phone and coarse pointers do not enlarge those controls. Long
-labels wrap. Opening focuses the first selector; Tab/Shift+Tab stay inside the surface, Escape/outside dismissal
-returns focus to the opener, and phone modality makes sibling content inert and locks body scrolling. Individual
-chip removal moves focus to the next surviving chip or its surface control. No second Apply step exists.
+Use the [feed toolbar](home.md#feed-browsing) and keep one mounted selector tree across desktop
+and phone layouts. A field opens its bounded directory on demand. Selection acts immediately.
+Clear-all retains the stream, removes the cursor and issues at most one feed read. **View results**
+only dismisses the panel. Keep a reachable close control, wrap long labels and use the
+[shared sizes](../../../../../packages/ui/README.md#control-sizes). When several phone actions are
+available, the active tab receives focus first. Tab and Shift+Tab stay within the surface.
+Escape and outside dismissal restore focus to the opener. Phone modality makes sibling content inert
+and locks body scrolling. Removing a chip focuses the next surviving chip or its surface control.
 
 The narrow Home adapter synchronously retires every selection before bulk clear and suppresses only intermediate
 store callbacks, then replaces the feed once through the existing window. In-flight metadata cannot restore a

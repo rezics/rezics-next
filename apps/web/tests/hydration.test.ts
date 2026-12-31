@@ -136,7 +136,7 @@ test(
       expect(rejected).toBeGreaterThan(0);
 
       await results.locator('button[data-search-order]').click();
-      const menu = page.getByRole('dialog', { name: m.search_sort_label({}, zh) });
+      const menu = page.getByRole('menu', { name: m.search_sort_label({}, zh) });
       const rating = menu.locator('a[href*="sort=rating"]');
       expect(await rating.innerText()).toBe(m.search_sort_rating({}, zh));
       expect((await rating.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -160,7 +160,7 @@ test(
       await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
       await results.locator('button[data-search-order]').click();
-      const localized = page.getByRole('dialog', { name: m.search_sort_label({}, ja) });
+      const localized = page.getByRole('menu', { name: m.search_sort_label({}, ja) });
       expect(await localized.locator('a[aria-current="page"]').innerText()).toBe(m.search_sort_rating({}, ja));
       await page.keyboard.press('Escape');
       await results.locator('button[data-search-order]:focus').waitFor();

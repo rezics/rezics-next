@@ -20,6 +20,7 @@ import type { ResourceShelf } from '../../resources';
 import type { WorkspaceState } from '../../workspaces';
 import { GameTile } from './installed-games';
 import { WorkspaceShelf } from './workspace-shelf';
+import { clearItemFilters } from '../sidebar/shelf-filters';
 import { ResourceTile } from './resource-tile';
 import { ToolTile } from './tool-tile';
 import { CollectionArt } from './library-covers';
@@ -186,9 +187,10 @@ export function LibraryPage({
       )}
     </div>
   );
+  const searchOnly = !gameFilters && device === 'all' && (!!current || !saved.filters.length);
   function clearFilters() {
-    saved.reset();
-    library.browse(current?.id);
+    if (!current) clearItemFilters(library, saved);
+    if (gameFilters || searchOnly) library.change(searchOnly ? {} : { query: filter.query });
   }
   const introduction = (
     <>
@@ -204,7 +206,7 @@ export function LibraryPage({
         <div className="active-filter">
           <span>{labels.join(' · ')}</span>
           <Button className="ui-control-sm" size="sm" variant="ghost" onClick={clearFilters}>
-            Clear filters
+            {searchOnly ? 'Clear search' : 'Clear filters'}
           </Button>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { SyncSelection } from '../account-sync/selection';
+import { RecommendationPreferences } from '../feeds/recommendation-preferences';
 import { useHostedDisplayAccess } from '../ai/hosted-access';
 import { WatchesSection } from './watches';
 import type { WatchManagementIO } from './watch-native';
@@ -628,6 +629,24 @@ function SettingsSections({
           </ContentSection>
         )}
       </div>
+    ),
+    feeds: (
+      <section id="feeds" aria-labelledby="settings-feeds-heading" className="scroll-mt-20">
+        <ContentSection>
+          <ContentSectionHeader>
+            <ContentSectionTitle>
+              <h2 id="settings-feeds-heading" tabIndex={-1}>
+                {m.settings_feed_recommendations()}
+              </h2>
+            </ContentSectionTitle>
+          </ContentSectionHeader>
+          <ContentSectionBody>
+            {selected === 'feeds' && owner.readCurrent() && (
+              <RecommendationPreferences owner={page.accountId} isCurrent={owner.readCurrent} />
+            )}
+          </ContentSectionBody>
+        </ContentSection>
+      </section>
     ),
     shelf: (
       <section id="shelf" aria-labelledby="settings-shelf-heading" className="scroll-mt-20">

@@ -17,7 +17,8 @@ import { ActivityMonth } from './period';
 import { useImportRefresh } from './run-timeline';
 import { LauncherImport } from './launcher-import';
 import { AppliedFilters, roleLabel } from './filters';
-import { ListFilter, LockKeyhole, Plus } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
+import { LockKeyhole, Plus } from 'lucide-react';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -669,8 +670,10 @@ export function FootprintPage({
   useEffect(() => {
     if (failure) error.current?.focus();
   }, [failure, editor]);
-  const filtered =
-    address.progressSessionId || address.fromDay || address.beforeDay || subjectRoles.some((role) => address[role]);
+  const count = [address.fromDay, address.beforeDay, ...subjectRoles.map((role) => address[role])].filter(
+    Boolean,
+  ).length;
+  const filtered = address.progressSessionId || count > 0;
   const dates = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   function closeEditor() {
     setEditor(null);
@@ -856,6 +859,16 @@ export function FootprintPage({
             {m.rw_personal_private()}
           </p>
         </div>
+        <FilterButton
+          ref={filterButton}
+          label={m.footprint_filters()}
+          count={count ? count.toLocaleString(getLocale()) : undefined}
+          className="ms-auto"
+          disabled={browsingDisabled}
+          aria-haspopup="dialog"
+          aria-expanded={filterOpen}
+          onClick={() => setFilterOpen(true)}
+        />
         {csrfToken && (
           <Button
             ref={add}
@@ -932,19 +945,6 @@ export function FootprintPage({
             </Button>
           </div>
         )}
-        <Button
-          ref={filterButton}
-          type="button"
-          variant="outline"
-          className="ui-control"
-          disabled={browsingDisabled}
-          aria-haspopup="dialog"
-          aria-expanded={filterOpen}
-          onClick={() => setFilterOpen(true)}
-        >
-          <ListFilter aria-hidden />
-          {m.footprint_filters()}
-        </Button>
         <ResponsiveDialog
           open={filterOpen}
           onOpenChange={setFilterOpen}
@@ -1214,11 +1214,7 @@ export function FootprintPage({
       </section>
       {address.targetId && (
         <section className="space-y-3" aria-labelledby="footprint-providers">
-          <h2
-            tabIndex={-1}
-            id="footprint-providers"
-            className="scroll-mt-24 text-xl font-semibold"
-          >
+          <h2 tabIndex={-1} id="footprint-providers" className="scroll-mt-24 text-xl font-semibold">
             {m.footprint_provider_totals()}
           </h2>
           {!data.providers ? (

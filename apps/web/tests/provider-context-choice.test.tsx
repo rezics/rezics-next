@@ -165,7 +165,9 @@ function retained(node: Element, name: string): (value?: unknown) => unknown {
   return (node as unknown as Record<string, Record<string, (value?: unknown) => unknown>>)[key]![name]!;
 }
 function button(host: ParentNode, text: string) {
-  const value = [...host.querySelectorAll('button')].find((node) => node.textContent?.trim() === text);
+  const value = [...host.querySelectorAll('button')].find(
+    (node) => node.getAttribute('aria-label') === text || node.textContent?.trim() === text,
+  );
   if (!value) throw new Error(`Missing provider button: ${text}`);
   return value as unknown as HTMLButtonElement;
 }

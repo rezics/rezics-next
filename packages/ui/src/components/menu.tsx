@@ -42,7 +42,11 @@ export interface MenuProps {
   entries?: MenuEntry[] | undefined;
   /** Allow custom commands to finish the interaction with the same focus and sheet handling as native entries. */
   content?: ReactNode | ((close: () => void) => ReactNode);
-  /** Pair custom sheet content with real dropdown items so arrow navigation and link semantics survive. */
+  /** Align a custom panel to its trigger within the owning column. */
+  popoverAlign?: 'start' | 'end';
+  /** Keep a short, immediate choice beside its trigger on touch screens too. */
+  anchored?: boolean;
+  /** Native dropdown items for callers that need routed links or custom choice marks. */
   dropdownItems?: ReactNode;
   trigger: ReactElement;
   title: string;
@@ -69,8 +73,9 @@ export interface MenuProps {
 let dropdown: typeof import('./menu-dropdown-panel.tsx') | undefined;
 let sheet: typeof import('./menu-sheet-panel.tsx') | undefined;
 
-function preferredForm() {
-  return window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches
+function preferredForm(anchored: boolean) {
+  return !anchored &&
+    (window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches)
     ? 'sheet'
     : 'dropdown';
 }
@@ -78,13 +83,6 @@ function preferredForm() {
 async function loadPresentation(form: 'sheet' | 'dropdown') {
   if (form === 'sheet') sheet ??= await import('./menu-sheet-panel.tsx');
   else dropdown ??= await import('./menu-dropdown-panel.tsx');
-}
-
-// A keyboard or pointer reaching a trigger can start its own panel before the activation event.
-function preparePresentation() {
-  void loadPresentation(preferredForm()).catch(() => {
-    // An actual opening handles a failed import.
-  });
 }
 
 const TriggerContext = createContext<ReactElement | null>(null);
@@ -134,6 +132,8 @@ function navigationLink(event: NavigationClick) {
 export function Menu({
   entries = [],
   content,
+  popoverAlign = 'start',
+  anchored = false,
   dropdownItems,
   trigger,
   title,
@@ -198,10 +198,16 @@ export function Menu({
   formRef.current = form;
   const page = stack.at(-1);
   const customContent = content !== undefined;
+  // Prepare the same panel that activation would open, including on coarse pointers.
+  const preparePresentation = () => {
+    void loadPresentation(preferredForm(anchored)).catch(() => {
+      // An actual opening handles a failed import.
+    });
+  };
   const openMenu = () => {
     cancelReturnFocus();
     openRef.current = true;
-    const next = preferredForm();
+    const next = preferredForm(anchored);
     openingRef.current = true;
     formRef.current = next;
     // Keep the selected row mounted while the sheet closes. Losing it moves focus to the
@@ -216,7 +222,13 @@ export function Menu({
     }
   };
   useImperativeHandle(navigationOpener, () => (source: HTMLButtonElement) => {
-    if (!closeOnNavigation || openRef.current || preferredForm() !== 'sheet' || !source.isConnected || source.disabled)
+    if (
+      !closeOnNavigation ||
+      openRef.current ||
+      preferredForm(anchored) !== 'sheet' ||
+      !source.isConnected ||
+      source.disabled
+    )
       return;
     secondaryTrigger.current = source;
     openMenu();
@@ -413,6 +425,7 @@ export function Menu({
       <PopoverTrigger
         ref={rememberTrigger}
         render={trigger}
+        aria-expanded={open}
         onFocus={preparePresentation}
         onPointerDownCapture={preparePresentation}
       />
@@ -420,7 +433,7 @@ export function Menu({
         <dropdown.PopoverContent
           ref={physicalNavigationHost}
           side="bottom"
-          align="start"
+          align={popoverAlign}
           sideOffset={4}
           role="dialog"
           aria-label={title}

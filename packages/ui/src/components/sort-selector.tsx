@@ -1,7 +1,6 @@
-import { ArrowDownUpIcon, ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon } from 'lucide-react';
-import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
-import { Button } from '../shadcn/button.tsx';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../shadcn/dropdown-menu.tsx';
+import { ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { DropdownMenuItem } from '../shadcn/dropdown-menu.tsx';
 import { Menu, type MenuEntry } from './menu.tsx';
 import { MenuChoiceMark } from './menu-entry-label.tsx';
 import { ToolbarButton } from './toolbar.tsx';
@@ -26,7 +25,6 @@ type SortMenuProps<T extends string, G extends string> = Choice<T> & {
       }
     | undefined;
   group?: Choice<G> | undefined;
-  backLabel?: string;
   compact?: boolean;
   disabled?: boolean;
   closeOnNavigation?: boolean;
@@ -49,11 +47,11 @@ function radio<T extends string>({ label, value, options, onValueChange }: Choic
 
 /** The owner supplies only the dimensions the current result can actually change. */
 export function SortMenu<T extends string, G extends string = string>(props: SortMenuProps<T, G>) {
-  const { label, direction, group, disabled, backLabel, closeOnNavigation = false } = props;
+  const { label, direction, group, disabled, closeOnNavigation = false } = props;
   const current = props.options.find((option) => option.value === props.value);
   if (!current) return null;
   const order = direction?.value;
-  const Icon = !order ? ArrowDownUpIcon : order === 'asc' ? ArrowUpNarrowWideIcon : ArrowDownWideNarrowIcon;
+  const DirectionIcon = order === 'asc' ? ArrowUpNarrowWideIcon : ArrowDownWideNarrowIcon;
   const name = [label, current.label, direction && (order === 'asc' ? direction.ascending : direction.descending)]
     .filter(Boolean)
     .join(' ');
@@ -61,8 +59,8 @@ export function SortMenu<T extends string, G extends string = string>(props: Sor
     <ToolbarButton
       data-slot="sort-selector"
       aria-label={name}
-      title={name}
-      icon={<Icon />}
+      title={props.compact ? name : undefined}
+      icon={direction && <DirectionIcon />}
       label={props.triggerLabel ?? current.label}
       disclosure
       compact={props.compact ?? false}
@@ -93,6 +91,7 @@ export function SortMenu<T extends string, G extends string = string>(props: Sor
   if (!entries.length) return null;
   return (
     <Menu
+      anchored
       title={label}
       trigger={trigger}
       entries={entries}
@@ -100,21 +99,18 @@ export function SortMenu<T extends string, G extends string = string>(props: Sor
       onOpenChange={(open) => {
         if (open) props.onOpen?.();
       }}
-      {...(backLabel ? { backLabel } : {})}
     />
   );
 }
 
-const CloseSortSheet = createContext<(() => void) | null>(null);
-
-/** Flat lists of route links can also open as a touch sheet without adding a history entry. */
+/** Route choices and commands share one anchored menu, including on a touch screen. */
 export function SortSelector({
   label,
   current,
   children,
-  icon = <ArrowDownUpIcon />,
+  icon,
   trigger,
-  closeOnNavigation,
+  closeOnNavigation = false,
   navigationAddress,
 }: {
   label: string;
@@ -125,25 +121,25 @@ export function SortSelector({
   closeOnNavigation?: boolean;
   navigationAddress?: string | undefined;
 }) {
-  const button = trigger ?? <ToolbarButton label={current} icon={icon} disclosure aria-label={`${label} ${current}`} />;
-  if (closeOnNavigation)
-    return (
-      <Menu
-        title={label}
-        trigger={button}
-        closeOnNavigation
-        navigationAddress={navigationAddress}
-        dropdownItems={children}
-        content={(close) => <CloseSortSheet.Provider value={close}>{children}</CloseSortSheet.Provider>}
-      />
-    );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger data-slot="sort-selector" render={button} />
-      <DropdownMenuContent aria-label={label} className="w-max min-w-36 max-w-[min(24rem,var(--available-width))]">
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Menu
+      anchored
+      title={label}
+      trigger={
+        trigger ?? (
+          <ToolbarButton
+            data-slot="sort-selector"
+            label={current}
+            icon={icon}
+            disclosure
+            aria-label={`${label} ${current}`}
+          />
+        )
+      }
+      closeOnNavigation={closeOnNavigation}
+      navigationAddress={navigationAddress}
+      dropdownItems={children}
+    />
   );
 }
 
@@ -157,26 +153,6 @@ export function SortOption({
   selected: boolean;
   children: ReactNode;
 } & ({ link: ReactElement; onSelect?: never } | { link?: never; onSelect: () => void })) {
-  const close = useContext(CloseSortSheet);
-  if (close)
-    return (
-      <Button
-        variant="ghost"
-        className="ui-menu-row min-h-11"
-        aria-current={selected ? 'page' : undefined}
-        {...(link
-          ? { nativeButton: false, render: link }
-          : {
-              onClick: () => {
-                close();
-                onSelect();
-              },
-            })}
-      >
-        <MenuChoiceMark selected={selected} />
-        <span className="min-w-0 whitespace-normal wrap-anywhere">{children}</span>
-      </Button>
-    );
   return (
     <DropdownMenuItem
       {...(link

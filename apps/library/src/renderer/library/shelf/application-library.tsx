@@ -1,4 +1,4 @@
-import { libraryQueryLimit, type LibraryResourceKind } from '@rezics/library-contract';
+import type { LibraryResourceKind } from '@rezics/library-contract';
 import { LibraryRailItem } from '@rezics/ui/library-rail';
 import { type CreativeTool, type Instance, type WorkspaceKey } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,13 +12,15 @@ import {
   DialogTitle,
 } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { LibraryBig, PanelsTopLeft, Pin, Plus, Search } from 'lucide-react';
+import { LibraryBig, PanelsTopLeft, Pin, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ToolIcon, type useCreativeTools } from '../../../plugins/creative-tools';
 import { Failure } from '../../actions';
 import { GameArt } from './library-covers';
 import { collator, gameTerms, kinds } from '../model/library-model';
 import type { LibraryState } from '../model/library-state';
+import { LibrarySearch } from '../sidebar/library-filters';
+import type { ItemFilters } from '../sidebar/shelf-filters';
 import type { WorkspaceState } from '../../workspaces';
 
 type Tools = ReturnType<typeof useCreativeTools>;
@@ -141,7 +143,7 @@ export function ApplicationRail({
   reset: () => void;
   existing?: (() => void) | undefined;
   resources?: ReactNode;
-  filters: ReactNode;
+  filters: ItemFilters | undefined;
   title: string;
   results: ReactNode;
 } & Pick<ShortcutsProps, 'openGame' | 'openTool'>) {
@@ -153,24 +155,7 @@ export function ApplicationRail({
           <LibraryBig /> <bdi className="truncate">{title}</bdi>
         </Button>
       </div>
-      <div className="rail-search">
-        <label className="installed-search">
-          <Search aria-hidden />
-          <Input
-            id="library-search"
-            type="search"
-            aria-label="Search workspace"
-            placeholder="Search workspace"
-            value={library.filter.query ?? ''}
-            maxLength={libraryQueryLimit}
-            onChange={(event) => library.change({ query: event.currentTarget.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') close();
-            }}
-          />
-        </label>
-      </div>
-      {filters}
+      <LibrarySearch filter={library.filter} change={library.change} items={filters} onSubmit={close} />
       <nav className="rail-games" aria-label="Library shortcuts">
         {apps.term ? (
           results

@@ -109,15 +109,24 @@ Use `MetaLine` (or `metaText` for string props) for metadata separators; each se
 
 ## Order and view
 
-Use [ListToolbar](../src/components/toolbar.tsx) above the results it changes. Show the current
-field on its trigger. Use a short `triggerLabel` for a long field, keeping its full name and current
-direction in the accessible label. Keep only hidden criteria in a measured `FilterSummary` below the row. A view change preserves
-the order, current window and selection.
+Use [ListToolbar](../src/components/toolbar.tsx) above the results it changes. Put the scope and any visible
+search or choice fields first. Follow with sort, the filter trigger, view and actions in reading and focus order.
+Use `fields` for inline inputs and `filters` for a panel. A view change preserves the order, current window and selection.
+
+Open a panel with [FilterButton](../src/components/filter-panel.tsx) from `@rezics/ui/filter-panel` or use
+`FilterTrigger` for a collapsible rail. The sliders icon stands alone with a 44 px phone target.
+Keep a stable localized label and pass a formatted `count` only for applied criteria. A draft leaves the
+count unchanged. Keep only hidden criteria in a measured `FilterSummary` below the row.
+
+Anchor immediate sort choices to the trigger on desktop and phone. Show the current choice and one
+chevron. Skip a generic sort icon, visible scope and repeated heading. Use a short `triggerLabel` for
+a long field, keeping its full name and current direction in the accessible label. Where the phone
+already combines feed controls in a panel, put the same choices directly in its Sort tab.
 
 | Operation                                | Control                                                                                                                                                                                                                                                             | Caller                                                                                                                                                                                           |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Apply one order immediately              | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch.                        | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/library/src/renderer/library/shelf/installed-games.tsx)                                   |
-| Follow order links or mix scopes         | `SortSelector` and `SortOption` from the same entry. Keep anchors and modified clicks. Pass `closeOnNavigation` for flat link menus and `navigationAddress` when the displayed router address differs from `document.URL`. Keep explicit headings for local groups. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/feed/home-feed.tsx)                                                              |
+| Apply one order immediately              | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu.                                                                   | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/library/src/renderer/library/shelf/installed-games.tsx)                                   |
+| Follow order links or presets            | `SortSelector` and `SortOption` from the same entry. Use anchors for routes and preserve modified clicks. Pass `closeOnNavigation` for link menus and `navigationAddress` when the displayed router address differs from `document.URL`.                            | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Search](../../../apps/web/src/search/sort.tsx)                                                                             |
 | Switch between two views                 | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation.                                                                 | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
 | Choose a view with multiple presets      | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings.                                                                      | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx)                                                                                                                       |
 | Choose the population for a rating order | Open a form from the dedicated rating source entry only. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/design/components.md#expanding-in-place).       | [Search](../../../apps/web/src/search/search-regions/results.tsx)                                                                                                                                |
@@ -125,8 +134,11 @@ the order, current window and selection.
 
 Commit a field with its default direction in one change. A direction alone is useful for title lookup.
 Omit direction for a complete preset such as Popular and omit the trigger for a fixed sequence.
-Give route changes `closeOnNavigation` so the sheet does not consume a step in browser history.
-Order the whole matching set before taking a page. Label an explicitly page-local choice at its source.
+Order the whole matching set before taking a page when the source supports it.
+[PageSort and the feed presets](../../../apps/web/src/features/feed/page-sort.tsx) keep orders flat.
+Use Best for a ranked source and Newest for a chronological one. Expose Newest, Oldest and Title only
+where meaningful, once each. Keep request boundaries off the toolbar. Explain limits on coverage
+where they affect a choice.
 Offer Group by only where the owner can construct the whole groups.
 [Try field, direction and grouping](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--sort-and-group).
 
@@ -144,7 +156,7 @@ Library and Collection routes. Their owner document covers membership, route sta
   that fit, headers stay above the rows. Supply `--shelf-header-top` for a sticky page header. Narrow shelves
   move labelled dates beneath the work. `ShelfColumnPicker` changes the caller's column visibility and order. [Table columns](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-table-columns--reorder-and-show)
 - `ShelfTabs`, `ShelfTypeChips` and `ShelfToolbar` take caller-owned options and report changes.
-  Filter, Sort and View open independently at both widths. `shelfViewOptions` offers large, medium and small
+  Sort, Filters and View open independently at both widths. `shelfViewOptions` offers large, medium and small
   covers, followed by List and Table. Choosing a cover size commits grid and size together. List and Table
   retain the last cover size. Table can expose an independent column picker under Show. Reset view clears
   layout, size and field overrides while keeping the order, filters and position.

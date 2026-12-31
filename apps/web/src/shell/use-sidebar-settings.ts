@@ -17,14 +17,17 @@ type PendingFollows = {
 export function useSidebarSettings(
   origin: ReturnType<typeof useReaderCurrentOrigin>,
   enabled: boolean,
-  defaultFollows: QueryKey,
+  defaultFollows?: QueryKey,
 ) {
   const { subject, client, session } = origin;
   const key = ['sidebar-preferences', subject, origin.lifetime(0)] as const;
   const [writing, setWriting] = useState<string>();
   const inFlight = useRef<string | undefined>(undefined);
   const lifetime = origin.lifetime(0);
-  const feedSession = useMemo(() => (enabled && subject ? {} : undefined), [enabled, subject, lifetime]);
+  // Visiting another workspace can hide the sidebar without ending this reader's trial.
+  const admitted = origin.current(0, false);
+  const feedSession = useMemo(() => (admitted ? {} : undefined), [admitted, subject, lifetime]);
+  const includeFollows = !!defaultFollows;
   const initial = useRef<{ pending?: PendingFollows }>({});
   const collections = origin.lifetime(2);
   useLayoutEffect(
@@ -32,7 +35,7 @@ export function useSidebarSettings(
       initial.current.pending?.transport.abort();
       initial.current = {};
     },
-    [client, feedSession, collections],
+    [client, feedSession, collections, includeFollows],
   );
   const busy = writing === lifetime;
   const prefs = useQuery(
@@ -48,7 +51,7 @@ export function useSidebarSettings(
           await import('./sidebar-settings');
         signal.throwIfAborted();
         if (!subject || !origin.current(0)) throw new Error('Sidebar viewer changed');
-        const target = client.getQueryCache().find({ queryKey: defaultFollows, exact: true });
+        const target = defaultFollows && client.getQueryCache().find({ queryKey: defaultFollows, exact: true });
         const before = target?.state;
         const settings = client.getQueryState(key);
         const cold =
@@ -80,12 +83,12 @@ export function useSidebarSettings(
     client,
   );
   // A hydrated render can precede the layout effect that mounts the reader. Dispatch still requires it.
-  const current = enabled && origin.current(0, false);
+  const current = enabled && admitted;
   const snapshot = current && prefs.isSuccess && prefs.data.subject === subject ? prefs.data : undefined;
   const settings = sidebarSettings(snapshot?.settings ?? null);
   const csrfToken = session.csrfToken;
   const save =
-    snapshot?.editable && csrfToken && subject
+    includeFollows && snapshot?.editable && csrfToken && subject
       ? async (next: SidebarSettings, feedback?: 'inline') => {
           if (inFlight.current === lifetime || !origin.current(0) || origin.credential(0) !== csrfToken) return false;
           // The shell fills in missing sections for display. Editing a feed must not save those defaults.
@@ -147,7 +150,7 @@ export function useSidebarSettings(
       return follows.finally(() => signal.removeEventListener('abort', abort));
     },
     settings,
-    feedSession,
+    feedSession: current ? feedSession : undefined,
     enabled: current,
     busy,
     ...(save ? { save } : {}),

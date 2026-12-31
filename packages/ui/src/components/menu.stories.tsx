@@ -115,6 +115,7 @@ export const CustomList: Story = {
     const trigger = await screen.findByRole('button', { name: 'Open account' });
     await userEvent.click(trigger);
     const panel = await settled(await screen.findByRole('dialog', { name: 'Account' }));
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const link = within(panel).getByRole('link', { name: 'Library' });
     await expect(link).toHaveAttribute('href', '#library');
     if (!sheetPresentation()) await expect(getComputedStyle(panel).paddingInlineStart).toBe('4px');
@@ -127,6 +128,7 @@ export const CustomList: Story = {
     await expect(within(panel).getByRole('button', { name: 'Synchronize preferences' })).toBeDisabled();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   },
 };
 

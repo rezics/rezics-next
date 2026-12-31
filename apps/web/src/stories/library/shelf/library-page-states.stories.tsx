@@ -12,6 +12,7 @@ import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-b
 import { subjectHref } from '../../../subject/subject-href';
 import { bookShelfState } from '../../support/book-shelf';
 import { chooseSelectValue } from '../../support/select-option';
+import { chooseSortOption } from '../../support/sort-option';
 import { prepareFirstLibrary } from './first-library';
 import {
   markedParagraph,
@@ -136,9 +137,10 @@ export const FirstSave: Story = {
     await expect(main().queryByRole('heading', { name: m.library_empty_title() })).toBeNull();
     await expect(main().queryByRole('heading', { name: m.library_progress_index_list_heading() })).toBeNull();
     await expect(main().getByRole('button', { name: m.library_view() })).toBeVisible();
-    await userEvent.click(main().getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) }));
-    const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
-    await userEvent.click(await within(document.body).findByRole(role, { name: m.library_sort_created() }));
+    await chooseSortOption(
+      main().getByRole('button', { name: (name) => name.startsWith(m.library_sort_by()) }),
+      m.library_sort_created(),
+    );
     const committed = await main().findByRole('button', {
       name: [m.library_sort_by(), m.library_sort_created(), m.library_sort_newest()].join(' '),
     });
@@ -633,8 +635,7 @@ export const PersonalScoreOrder: Story = {
       name: [m.library_sort_by(), m.library_score_order(), m.library_score_lowest()].join(' '),
     });
     await userEvent.click(order);
-    const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
-    const selected = await within(document.body).findByRole(role, { name: m.library_score_order() });
+    const selected = await within(document.body).findByRole('menuitemradio', { name: m.library_score_order() });
     await expect(selected).toHaveAttribute('aria-checked', 'true');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(order).toHaveFocus());

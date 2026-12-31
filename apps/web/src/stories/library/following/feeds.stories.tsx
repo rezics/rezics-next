@@ -449,7 +449,9 @@ export const Pagination: StoryObj<typeof meta> = {
     await waitFor(() => expect(retry).toHaveFocus());
     await expect(second).toBeInTheDocument();
     change('continuous');
-    await main.findByText(m.home_feed_batch_sort());
+    await waitFor(() =>
+      expect(main.queryByRole('button', { name: (name) => name.includes(m.search_window_next()) })).toBeNull(),
+    );
     await expect(retry).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const third = await main.findByRole('link', { name: editions[11]!.label });

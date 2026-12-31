@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import {
+  FilterButton,
   FilterChip,
   FilterGroup,
   FilterLayout,
@@ -96,7 +97,18 @@ function ResultsExample() {
         label="Book results"
         className="min-h-12"
         scope={<h2 className="font-semibold">Books</h2>}
-        filters={!control.expanded && <FilterTrigger label="Filters" control={control} onClick={edit} />}
+        filters={
+          !control.expanded && (
+            <FilterTrigger
+              label="Filters"
+              count={selected.length ? String(selected.length) : undefined}
+              control={control}
+              aria-haspopup={control.desktop ? undefined : 'dialog'}
+              aria-expanded={!!draft}
+              onClick={edit}
+            />
+          )
+        }
       />
       {!control.expanded && (
         <FilterSummary
@@ -149,6 +161,7 @@ const meta = {
   title: 'Forms/Filter Panel',
   component: FilterPanel,
   subcomponents: {
+    FilterButton,
     FilterGroup,
     FilterLink,
     FilterOption,
@@ -164,7 +177,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Place each group once. Use FilterLink for changes with a destination and FilterOption for a local draft. Mark Any as unrestricted. FilterSummary measures only choices without a visible editor. FilterChip removes one value at a time.',
+          'Open a filter panel with FilterButton or use FilterTrigger for a collapsible rail. Keep the accessible label stable and pass the localized count only when filters apply. Use FilterLink for destinations and FilterOption for a local draft. Mark Any as unrestricted. FilterSummary measures only choices without a visible editor. FilterChip removes one value at a time.',
       },
     },
   },

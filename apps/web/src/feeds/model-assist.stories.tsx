@@ -61,7 +61,12 @@ function Feed({ items, feedback }: { items: Candidate[]; feedback: boolean }) {
   });
   return (
     <main className="mx-auto max-w-xl space-y-4">
-      {tuning.button}
+      {!feedback && (
+        <Button type="button" onClick={tuning.open} disabled={!tuning.open}>
+          {m.settings_feed_recommendations()}
+        </Button>
+      )}
+      {tuning.dialog}
       <ol className="divide-y">
         {tuning.groups[0]?.items.map((item) => (
           <li key={item.id} className="py-3">
@@ -174,7 +179,7 @@ async function replaceDuringApproval(canvasElement: HTMLElement, item?: Candidat
   const body = within(canvasElement.ownerDocument.body);
   if (item) {
     await userEvent.click(within(main).getByRole('button', { name: item.title }));
-    await userEvent.click(await body.findByText(m.feeds_tune_feedback()));
+    await userEvent.click(await body.findByText(m.feeds_tune_why()));
   } else await userEvent.click(within(main).getByRole('button'));
   const field = await body.findByRole('textbox', { name: m.feeds_tune_intent() });
   const dialog = within(field.closest<HTMLElement>('[role=dialog]')!);

@@ -10,11 +10,15 @@ They store no new events, audience measurements, draft activity, progress or vis
 
 ## Replies to my writing
 
-Open **Replies to my writing** on the Studio overview, in its menu or from publication insights.
+Open **Replies to my writing** in the Studio menu or from publication insights.
 Choose Discussions or Reviews. Newest and oldest order the whole author index by creation time.
-Changing order or kind starts over. **Sort this page by activity** puts the latest known public
-activity first within each page. Explain this beside the toggle even while it is off. The opening
-post counts as activity without adding a reply. Pages still follow creation order.
+Changing order or kind starts over. Pull down at the top or choose the current tab again to
+check the latest counts. Keep the observation time with the results.
+
+Open **Filters** beside the order to choose publication dates, reply status or **Recent activity first**.
+Keep the counts with the reply choices. Clearing these filters preserves the title search.
+Explain the scope beside the activity checkbox. The latest known public activity comes first on
+each page. The opening post counts as activity without adding a reply. Pages still follow creation order.
 Keep the existing order for ties and put unknown times last.
 
 The header finds titles on this page. Date published narrows the openings to today so far in UTC, the

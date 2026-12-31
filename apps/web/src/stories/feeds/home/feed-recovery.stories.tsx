@@ -196,14 +196,17 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
   const filters = within(frame()).getByRole('button', { name: m.search_filters() });
   filters.focus();
   await userEvent.keyboard('{Enter}');
-  const panel = within(canvas.getByRole('dialog', { name: m.home_filter_title() }));
+  const panel = within(canvas.getByRole('dialog'));
   const kind = homeKindChoice(homeKindStoryPage().values[0]!, getLocale());
-  await expect(panel.getByRole('button', { name: kind.text })).toHaveFocus();
+  await expect(
+    panel.queryByRole('tab', { name: m.home_filter_title() }) ?? panel.getByRole('button', { name: kind.text }),
+  ).toHaveFocus();
   const selected = within(panel.getByRole('list', { name: m.refinement_selected() }));
   await userEvent.click(selected.getByRole('button', { name: m.refinement_remove({ value: kind.text }) }));
   await expect(selected.getByRole('button')).toHaveFocus();
   await userEvent.keyboard('{Escape}');
-  await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(recoverySpace(args.long));
+  await expect(canvas.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
+  await expect(canvasElement.querySelector('[data-slot=filter-button]')).toHaveAttribute('aria-description', '1');
   await expect(canvas.getByRole('heading', { name: m.home_empty_filtered_title() })).toBeVisible();
   await select('sparse');
   await expect(live()).toHaveTextContent(m.home_feed_sparse());

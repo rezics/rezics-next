@@ -367,25 +367,26 @@ export function SideNav({
 const operations = ['follow.list', 'follow.get', 'collection.get'] as const;
 function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const locale = getLocale();
-  const { pathname, searchStr } = useLocation();
+  const { pathname, searchStr, hash } = useLocation();
   const origin = useReaderCurrentOrigin(`shell-communities:${locale}`, operations);
   const product = useShellProduct();
-  const showSources = !useShellWorkspaceNavigation() && !product;
-  const enabled =
-    showSources &&
-    origin.session.state === 'signed-in' &&
-    origin.hydrated &&
-    !!origin.subject &&
-    origin.allowed[0] === true;
+  const preferences = hash === 'feeds' && navigationPathMatches({ locale, pathname }, '/settings', 'exact');
+  const showSources = !useShellWorkspaceNavigation() && !product && !preferences;
+  const readSettings = showSources || preferences;
+  const admitted =
+    origin.session.state === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true;
+  const enabled = showSources && admitted;
   const base = [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0), origin.lifetime(2)];
-  const { takeInitialFollows, ...controller } = useSidebarSettings(origin, enabled, [
-    ...base,
-    sidebarSubscriptions(defaultSidebar, false),
-  ]);
+  const { takeInitialFollows, ...controller } = useSidebarSettings(
+    origin,
+    readSettings && admitted,
+    showSources ? [...base, sidebarSubscriptions(defaultSidebar, false)] : undefined,
+  );
   const following = useOperationAdmission('follow.list');
   // A fresh Home visit must not choose the built-in default while account preferences are still gated.
-  const preparing = showSources && origin.session.state === 'signed-in' && following === 'unknown';
-  const { settings, enabled: visible } = controller;
+  const preparing = readSettings && origin.session.state === 'signed-in' && following === 'unknown';
+  const { settings } = controller;
+  const visible = showSources && controller.enabled;
   const types = sidebarSubscriptions(settings, origin.allowed[2] === true);
   const read = useQuery(
     {
@@ -541,7 +542,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
       value={{
         ...controller,
         pending: preparing || controller.pending,
-        customize: controller.save && (
+        customize: visible && controller.save && (
           <SidebarCustomizer
             key={origin.lifetime(0)}
             items={items}

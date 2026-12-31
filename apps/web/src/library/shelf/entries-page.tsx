@@ -501,7 +501,7 @@ export function PersonalLibraryPage({
   const filters = (
     <div
       data-shelf-filters
-      className="flex min-w-0 flex-wrap items-center gap-1 @max-3xl/toolbar:me-auto"
+      className="flex min-w-0 flex-wrap items-center gap-1 @max-3xl/toolbar:me-auto @max-[22rem]/toolbar:basis-full"
       role="group"
       aria-label={m.library_shelf_filters()}
     >
@@ -612,7 +612,7 @@ export function PersonalLibraryPage({
           scopeClassName="max-lg:w-full max-lg:mb-0.5"
           className="max-[23rem]:gap-x-0.5"
           scope={scope}
-          filters={firstUse ? null : filters}
+          fields={firstUse ? null : filters}
           sort={sortControls}
           view={displayControls}
           actions={selection}

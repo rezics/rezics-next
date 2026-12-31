@@ -7,7 +7,7 @@ export { PopoverContent } from '../shadcn/popover.tsx';
 
 export const entryPanelClassName =
   'w-max min-w-[min(8rem,var(--available-width))] max-w-[min(24rem,var(--available-width))]';
-const entryRowClassName = 'min-h-9 min-w-0 gap-2.5 text-start font-medium whitespace-normal';
+const entryRowClassName = 'ui-touch-target min-h-9 min-w-0 gap-2.5 text-start font-medium whitespace-normal';
 
 export function DropdownEntries({
   entries,

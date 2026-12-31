@@ -1,7 +1,9 @@
 import { ResourceDetailsDialog } from '../resource-details';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListChecks, ListFilter, Pin, Search, X } from 'lucide-react';
+import { ListChecks, Pin, Search, X } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { Menu } from '@rezics/ui/menu';
+import { SortMenu } from '@rezics/ui/sort-selector';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ToolbarButton } from '@rezics/ui/toolbar';
@@ -14,6 +16,8 @@ import type { MemoCriteria } from './memo-return';
 import { MemoTagChoices, type TagReader } from './memo-tag-choices';
 import { knowledgeControl } from './workspace';
 import { day, midnight } from './memo-days';
+
+const quickChoice = 'px-1 @max-[22rem]/criteria:[&>span:not([aria-hidden])]:sr-only';
 
 export function MemoFinder({
   filters,
@@ -81,9 +85,8 @@ export function MemoFinder({
         : filters.until
           ? m.notes_workspace_through() + ' ' + day(filters.until, -1)
           : '';
-  const criteria = [filters.q, filters.tag, filters.alsoTag, dates, filters.pinned, filters.tasks, oldest].filter(
-    Boolean,
-  ).length;
+  const count = [filters.tag, filters.alsoTag, dates].filter(Boolean).length;
+  const criteria = count + [filters.q, filters.pinned, filters.tasks, oldest].filter(Boolean).length;
   const tasks = {
     open: m.notes_tasks_open(),
     done: m.notes_tasks_done(),
@@ -179,7 +182,8 @@ export function MemoFinder({
           <ToolbarButton
             variant={filters.pinned ? 'secondary' : 'ghost'}
             aria-pressed={!!filters.pinned}
-            className="px-1"
+            className={quickChoice}
+            title={m.notes_workspace_pinned()}
             onClick={() => {
               const { pinned, ...rest } = filters;
               apply(pinned ? rest : { ...rest, pinned: true });
@@ -191,7 +195,8 @@ export function MemoFinder({
             title={m.notes_tasks_title()}
             trigger={
               <ToolbarButton
-                className="px-1"
+                className={quickChoice}
+                title={m.notes_tasks_title()}
                 variant={filters.tasks ? 'secondary' : 'ghost'}
                 icon={<ListChecks className="size-4" />}
                 label={m.notes_tasks_title()}
@@ -218,29 +223,30 @@ export function MemoFinder({
               },
             ]}
           />
-          <ToolbarButton
+          <SortMenu
+            className="ms-auto px-1"
+            label={m.library_sort_by()}
+            value={oldest ? 'oldest' : 'newest'}
+            options={[
+              { value: 'newest', label: m.library_sort_newest() },
+              { value: 'oldest', label: m.library_sort_oldest() },
+            ]}
+            onValueChange={(value) => {
+              if (!current()) return;
+              const { order, ...rest } = filters;
+              apply(value === 'oldest' ? { ...rest, order: 'oldest' } : rest);
+            }}
+          />
+          <FilterButton
             ref={toggle}
-            variant={filters.tag || dates ? 'secondary' : 'ghost'}
             aria-haspopup="dialog"
             aria-expanded={expanded}
-            className="px-1"
             onClick={() => {
               setTagInput(filters.tag ?? '');
               setExpanded(true);
             }}
-            icon={<ListFilter className="size-4" />}
+            count={count ? count.toLocaleString(getLocale()) : undefined}
             label={m.search_filters()}
-          />
-          <ToolbarButton
-            className="ms-auto px-1 @max-[23rem]/criteria:min-w-10 @max-[23rem]/criteria:[&>span:last-child]:sr-only"
-            title={oldest ? m.library_sort_oldest() : m.library_sort_newest()}
-            variant="ghost"
-            onClick={() => {
-              const { order, ...rest } = filters;
-              apply(order === 'oldest' ? rest : { ...rest, order: 'oldest' });
-            }}
-            icon={oldest ? <ArrowUpNarrowWide className="size-4" /> : <ArrowDownWideNarrow className="size-4" />}
-            label={oldest ? m.library_sort_oldest() : m.library_sort_newest()}
           />
         </div>
       )}

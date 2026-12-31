@@ -502,7 +502,6 @@ export function ConversationBranches({
           findPage ? (
             <PageSort<PageOrder>
               scope={m.search_sort_label()}
-              compact
               orders={complete ? ['best', 'new', 'oldest'] : ['new', 'oldest']}
               order={currentOrder}
               onOpen={() => {

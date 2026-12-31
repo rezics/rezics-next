@@ -153,11 +153,12 @@ type Story = StoryObj<typeof meta>;
 function filterTrigger(canvasElement: HTMLElement) {
   const header = canvasElement.querySelector('main > header');
   if (!(header instanceof HTMLElement)) throw new Error('Home must expose a filter toolbar');
-  return within(header).getByRole('button', { name: m.search_filters() });
+  return within(header).getByRole('button', {
+    name: (name) => name === m.search_filters() || name === m.feeds_options(),
+  });
 }
 
 async function chooseQuestion(dialog: ReturnType<typeof within>, label: string | RegExp) {
-  await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
   const select = dialog.getByRole('combobox', { name: m.home_question_label() });
   await waitFor(() => expect(select).toBeEnabled());
   await chooseSelectOptionByName(select, label);
@@ -172,14 +173,15 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const trigger = filterTrigger(canvasElement);
   trigger.focus();
   await userEvent.keyboard('{Enter}');
-  const panel = await canvas.findByRole('dialog', { name: m.home_filter_title() });
+  const panel = await canvas.findByRole('dialog', {
+    name: (name) => name === m.home_filter_title() || name === m.feeds_options(),
+  });
   const dialog = within(panel);
   const phone = window.matchMedia('(max-width: 639px)').matches;
   await expect(panel).toHaveAttribute('data-home-filter-surface', phone ? 'sheet' : 'panel');
   await expect(panel.getAttribute('aria-modal')).toBe(phone ? 'true' : null);
   await expect(reads.textContent).toBe(before);
 
-  await userEvent.click(dialog.getByRole('button', { name: m.home_kinds_load() }));
   const kind = homeKindChoice(homeKindStoryPage().values[0]!, getLocale());
   const type = dialog.getByRole('combobox', { name: m.home_kind_label() });
   await waitFor(() => expect(type).toBeEnabled());
@@ -208,7 +210,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(trigger).toHaveFocus());
   await expect(trigger.closest('[inert]')).toBeNull();
-  await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(question.label);
+  await expect(trigger).toHaveAttribute('aria-description', '2');
+  await expect(canvas.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
 
   // The sparse result has its own opener. Closing must return there without changing the page.
   const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
@@ -217,7 +220,8 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   recovery.focus();
   await userEvent.keyboard('{Enter}');
   await expect(panel).toBeVisible();
-  await userEvent.click(dialog.getByRole('button', { name: m.search_close_filters() }));
+  await expect(dialog.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(question.label);
+  await userEvent.click(dialog.getByRole('button', { name: m.feeds_view_results() }));
   await waitFor(() => expect(recovery).toHaveFocus());
   await expect(reads.textContent).toBe(retainedReads);
 
@@ -233,7 +237,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await waitFor(() => expect(Number(reads.textContent)).toBe(previousReads + 1));
   await expect(request.textContent).toBe('{"stream":"following"}');
   await expect(dialog.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
-  await expect(dialog.getByRole('button', { name: m.search_close_filters() })).toHaveFocus();
+  await expect(dialog.getByRole('button', { name: m.feeds_options_close() })).toHaveFocus();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(trigger).toHaveFocus());
 }
@@ -246,10 +250,17 @@ export const Journey: Story = {
     await canvas.findByRole('link', { name: 'Letters from B-612' });
     await userEvent.click(canvas.getByRole('button', { name: m.home_feed_following() }));
     await canvas.findByRole('link', { name: 'Books I come back to' });
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    const panel = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
-    await userEvent.click(panel.getByRole('button', { name: m.home_kinds_load() }));
-    await waitFor(() => expect(panel.getByRole('combobox', { name: m.home_kind_label() })).toBeEnabled());
+    await userEvent.click(
+      canvas.getByRole('button', { name: (name) => name === m.search_filters() || name === m.feeds_options() }),
+    );
+    const panel = within(
+      await canvas.findByRole('dialog', {
+        name: (name) => name === m.home_filter_title() || name === m.feeds_options(),
+      }),
+    );
+    await userEvent.click(panel.getByRole('combobox', { name: m.home_kind_label() }));
+    await expect(await panel.findByRole('listbox')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -325,8 +336,8 @@ export const QuestionFeedRefusal: Story = {
     await userEvent.click(summary.getByText(m.home_question_feed_unavailable()));
     await userEvent.click(canvas.getByRole('button', { name: 'Release prepared selection' }));
     await userEvent.click(summary.getByRole('button', { name: m.home_question_refresh() }));
-    await waitFor(() => expect(summary.queryByText(m.home_question_feed_unavailable())).toBeNull());
-    await expect(summary.getByText(first.label)).toBeVisible();
+    await waitFor(() => expect(canvas.queryByRole('list', { name: m.refinement_selected() })).toBeNull());
+    await expect(trigger).toHaveAttribute('aria-description', '1');
     await expect(canvas.getByLabelText('Prepared current request')).toHaveTextContent(first.id);
     await expect(trigger).toHaveFocus();
   },

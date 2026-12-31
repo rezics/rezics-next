@@ -1,24 +1,26 @@
 import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronDownIcon, XIcon } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 
 /** Keep ordinary links and forms reachable in the server document before Menu can handle events. */
 export function DocumentMenu({
   title,
   label = title,
+  trigger,
   children,
   interactive = false,
 }: {
   title: string;
   label?: ReactNode;
+  trigger?: ReactElement<{ popoverTarget?: string }>;
   children: ReactNode | ((close: () => void) => ReactNode);
   interactive?: boolean;
 }) {
   const id = useId();
   const style = 'ui-control-sm max-w-full gap-1 px-1.5';
-  const trigger = (
+  const content = (
     <>
       {label}
       <ChevronDownIcon aria-hidden />
@@ -31,22 +33,28 @@ export function DocumentMenu({
         closeOnNavigation
         content={children}
         trigger={
-          <Button type="button" variant="ghost" size="sm" className={style}>
-            {trigger}
-          </Button>
+          trigger ?? (
+            <Button type="button" variant="ghost" size="sm" className={style}>
+              {content}
+            </Button>
+          )
         }
       />
     );
   }
   return (
     <>
-      <button
-        type="button"
-        popoverTarget={id}
-        className={buttonVariants({ variant: 'ghost', size: 'sm', className: style })}
-      >
-        {trigger}
-      </button>
+      {trigger ? (
+        cloneElement(trigger, { popoverTarget: id })
+      ) : (
+        <button
+          type="button"
+          popoverTarget={id}
+          className={buttonVariants({ variant: 'ghost', size: 'sm', className: style })}
+        >
+          {content}
+        </button>
+      )}
       <div
         id={id}
         popover="auto"

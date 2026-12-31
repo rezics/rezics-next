@@ -43,27 +43,25 @@ export function CollectionReadingToolbar({
       <ListToolbar
         label={m.library_collection_members()}
         className="gap-y-1 sm:gap-x-2"
-        filters={
-          <>
-            {searchAdmitted &&
-              searchId &&
-              (localSearch ? (
-                <a
-                  className={buttonVariants({
-                    variant: 'outline',
-                    className: 'ui-control max-w-full h-auto whitespace-normal',
-                  })}
-                  href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
-                >
-                  {m.search_collection_all()}
-                </a>
-              ) : (
-                <UnavailableProductLink>{m.search_collection_all()}</UnavailableProductLink>
-              ))}
-            {children}
-          </>
+        fields={
+          searchAdmitted &&
+          searchId &&
+          (localSearch ? (
+            <a
+              className={buttonVariants({
+                variant: 'outline',
+                className: 'ui-control max-w-full h-auto whitespace-normal',
+              })}
+              href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
+            >
+              {m.search_collection_all()}
+            </a>
+          ) : (
+            <UnavailableProductLink>{m.search_collection_all()}</UnavailableProductLink>
+          ))
         }
         sort={order ? <PageOrderSelect value={order.value} onChange={order.change} /> : null}
+        filters={children}
         view={
           <div className={cn('min-w-0 max-w-full', !order && 'ms-auto')}>
             <ViewPair

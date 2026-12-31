@@ -166,13 +166,12 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       holdNextFeedRead = true;
     },
     async open() {
-      const opener = host.querySelector<HTMLButtonElement>('button[aria-controls]')!;
+      const opener = host.querySelector<HTMLButtonElement>('[data-slot=filter-button]')!;
       opener.focus();
       await act(async () => opener.click());
       return opener;
     },
     async chooseAll() {
-      await click(m.home_kinds_load({}, options));
       await select(m.home_kind_label({}, options), homeKindChoice(kind, locale).text);
       await act(async () => user.type(panel().querySelector('form input')!, homeStorySpace.address));
       // Submit the admitted address; React owns the input, lookup and subsequent explicit selection.
@@ -182,7 +181,6 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
           .dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true })),
       );
       await click(m.home_realm_select({}, options));
-      await click(m.home_questions_load({}, options));
       await select(m.home_question_label({}, options), question.label);
     },
     async restore(input: FeedInput) {
@@ -301,7 +299,7 @@ for (const [locale, phone] of [
         expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
       }
       const summary = view.panel().querySelector('[data-home-filter-summary]')!;
-      expect(view.host.querySelector('[inert] [data-home-filter-summary]')).not.toBeNull();
+      expect(view.host.querySelectorAll('[data-home-filter-summary]')).toHaveLength(1);
       expect(summary.closest('[inert]')).toBeNull();
       expect(Boolean(opener.closest('[inert]') || opener.parentElement?.inert)).toBe(phone);
       expect(summary.textContent).toContain(homeStorySpace.title);
@@ -330,7 +328,8 @@ for (const [locale, phone] of [
       expect(view.panel().hidden).toBe(true);
       expect(view.browser.document.activeElement).toBe(opener);
       expect(view.host.querySelector('[inert]')).toBeNull();
-      expect(view.host.querySelector('[data-home-filter-summary]')?.textContent).toContain(question.label);
+      expect(view.host.querySelector('[data-home-filter-summary]')).toBeNull();
+      expect(opener.getAttribute('aria-description')).toBe('2');
       expect(view.host.querySelector('a[href]')?.getAttribute('href')).toContain(`/${locale}/`);
     } finally {
       await view.close();
@@ -344,8 +343,6 @@ test('Home filter dropdowns keep pointer and Escape handling inside their dialog
     try {
       const opener = await view.open();
       const panel = view.panel();
-      await view.click(m.home_kinds_load());
-      await view.click(m.home_questions_load());
       const controls = [
         { label: m.home_kind_label(), field: 'kind', value: kind.id },
         { label: m.home_question_label(), field: 'ratingQuestionId', value: question.id },
@@ -388,7 +385,7 @@ test('clear-all retires pending metadata and replaces once; history, cursor and 
     await view.open();
     await view.chooseAll();
     const admitted = { ...view.calls.at(-1)! };
-    await view.click(m.search_close_filters(), view.panel());
+    await view.click(m.feeds_view_results(), view.panel());
     const more = view.button(m.home_feed_more());
     more.focus();
     await act(async () => more.click());

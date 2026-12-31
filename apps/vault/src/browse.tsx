@@ -352,7 +352,7 @@ export function Browse({
           <ListToolbar
             label={title}
             className="gap-y-2"
-            filters={
+            fields={
               <>
                 <div className="min-w-0 flex-[1_1_18rem] lg:basis-64">
                   {list.input(

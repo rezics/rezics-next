@@ -13,6 +13,41 @@ input and control boundaries, selection and focus indicators and table borders.
 Review mounted phone and desktop layouts. Align text, spacing and hit targets to shared control sizes.
 Match the reference viewport when comparing control order and geometry.
 
+## Reading controls
+
+Give a reading feed one row directly below the shell. Start with the stream switcher, end with
+controls for the current results and put the first item against the divider. Let long tab strips
+scroll sideways and reveal the active tab. Keep the controls in reach without wrapping the row.
+A directory link, persistent preference or duplicate page heading costs the reader a line on every visit.
+
+| Reader decision | Placement and behavior |
+| --- | --- |
+| Switch streams | Keep the current name, weight and underline visible. Offer full names and a way to distinguish duplicates. Put adding a saved feed beside the tabs on a wide screen. |
+| Change one order | Show the actual choice and one chevron. Open a nearby menu, mark the active choice and close on selection. Use **Best** for ranked recommendations and **Newest** for a chronological stream. |
+| Narrow results | Use one labelled sliders icon. Count applied conditions only. Open a panel for multiple fields, sections, recovery or an explicit Apply step. Keep the selections, individual removal and clear action together. |
+| Combine phone actions | In a feed with several controls, give the tab strip one adjacent trigger and one sheet. Open on **Filters**, then offer **Sort** and **Add feed** when available. Render sort choices directly in the tab. Keep the tab strip still while long contents scroll. |
+| Change future recommendations | Use **Settings → Feeds → Recommendation preferences** for editing, preview and saving. Keep explanations and recovery available where an item appears or is hidden. |
+
+Opening the panel or changing its tab must preserve the result and any unfinished inputs. Fetch a
+directory when the reader opens that specific field. When a filter acts immediately, **View results**
+only closes the panel. Restore focus to the opener on dismissal, including when a sparse result opened it.
+A single sort never needs a separate phone sheet.
+
+Keep request boundaries, placeholder defaults and internal ordering labels off the reading surface.
+Use language that describes the available result. A complete ranking needs an order applied before
+paging. When later sources can add earlier items, preserve the reading position and describe the
+limitation where it changes a decision. Keep access failures, incomplete coverage and recovery visible.
+
+At the top of a touch feed, pull down and release to refresh. Show the threshold and progress
+during the gesture. Leave horizontal drags, nested scrollers, cancellation and ordinary scrolling
+alone. Provide the same action on reselecting the active stream or via a keyboard command. Keep
+the reader's place on refresh. A retry belongs with the failure. Keep explicit sync or recalculation
+actions when they perform a different operation.
+
+Review a populated phone and desktop side by side with the [shared controls](../../packages/ui/docs/lists.md#order-and-view).
+Check the first visible item, long names, one and many active criteria, empty results, a keyboard return
+and switching tabs during a pending read. Keep touch targets at least 44 px on phones.
+
 ## Search and order
 
 On a page with one main searchable list, the [header search](../../apps/web/src/search/header.md#page-presets)
@@ -28,8 +63,9 @@ An in-page find over loaded items must say what it covers. Never apply a hidden 
 a complete result or restore it when a complete search clears.
 
 Give each editable criterion one home. Use the [shared groups](../../packages/ui/src/components/filter-panel.tsx)
-for a collapsible right rail with longer lists and short choices above results. On a narrow surface use one
-**Filters** control and compose those groups in one sheet. Keep selected values in their groups. Summarize only hidden criteria with removable names, Clear and a route to the full set.
+for a collapsible right rail with longer lists and short choices above results. On a narrow surface,
+compose those groups in one panel following [reading controls](#reading-controls). In a search workspace,
+summarize only hidden criteria with removable names, Clear and a route to the full set.
 Editing a draft never changes results until Apply. The owner decides whether dismissal discards the draft
 or retains an unfinished search. Clearing filters, clearing text and clearing a selection are separate actions.
 
@@ -114,7 +150,7 @@ In TanStack Query, render an accepted result through a same-key refetch. Reserve
 surface for an empty read. Choose freshness by resource and limit retention to the reader's disclosure
 scope. Pass the query signal to the transport. For compatible page keys use
 `placeholderData: keepPreviousData` and gate actions on `isPlaceholderData` and current admission.
-A click on an already selected tab with no change of selection does no work.
+Reselecting a tab does no work unless it explicitly offers the [feed refresh action](#reading-controls).
 
 Exercise the pending state with an intentionally delayed response. Check that already visible content and focus
 survive, the bar is visible without a covering loading surface, and the latest request owns the final result.

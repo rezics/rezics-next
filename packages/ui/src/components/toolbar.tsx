@@ -13,16 +13,19 @@ export function ListToolbar({
   label,
   scope,
   scopeClassName,
-  filters,
+  fields,
   sort,
+  filters,
   view,
   actions,
   className,
 }: BarProps & {
   scope?: ReactNode;
   scopeClassName?: string;
-  filters?: ReactNode;
+  /** Always visible inputs or choices precede the compact controls. */
+  fields?: ReactNode;
   sort?: ReactNode;
+  filters?: ReactNode;
   view?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -38,8 +41,9 @@ export function ListToolbar({
           {scope}
         </div>
       )}
-      {filters}
+      {fields}
       {sort}
+      {filters}
       {view}
       {actions}
     </div>

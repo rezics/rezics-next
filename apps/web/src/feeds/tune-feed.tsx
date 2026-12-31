@@ -3,16 +3,18 @@ import { isSidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/ui/shadcn/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { HostedReviewGroup, usePaymentPending } from '../ai/hosted-review';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, removeFeedPreferences } from './model';
 import { AdvancedRules, readFields, ruleFields } from './advanced-rules';
+import { homeTabNames } from './home-tab-names';
 import { HomeReservations } from './home-reservations';
 import { ItemFeedback, type Feedback } from './item-feedback';
 import { ModelAssist } from './model-assist';
@@ -122,6 +124,7 @@ function TuneDraft({
   const { settings, save, busy: writing } = useContext(SidebarContext);
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
+  const target = homeTabNames(settings, getLocale()).find((tab) => tab.id === id);
   const [original] = useState(() => JSON.stringify(settings));
   const [originalEdit] = useState(() => ({
     ...fields(rule),
@@ -327,15 +330,22 @@ function TuneDraft({
   }
   return (
     <>
-      <DialogTitle>
-        {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
-        {existing && !duplicate ? ' · ' + existing.title : ''}
-        {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
-      </DialogTitle>
-      <DialogDescription>
-        {recovery ? m.feeds_changed() : m.feeds_tune_scope()}{' '}
-        {!recovery && home?.stream === 'home' && m.feeds_tune_home_scope()}
-      </DialogDescription>
+      <DialogHeader>
+        <DialogTitle className="leading-snug wrap-anywhere">
+          {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
+          {target && !duplicate && (
+            <>
+              {' · '}
+              <bdi>{target.title}</bdi>
+            </>
+          )}
+          {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
+        </DialogTitle>
+        <DialogDescription>
+          {recovery ? m.feeds_changed() : m.feeds_tune_scope()}{' '}
+          {!recovery && home?.stream === 'home' && m.feeds_tune_home_scope()}
+        </DialogDescription>
+      </DialogHeader>
       {mode === 'remove' && existing ? (
         <>
           <p className="text-sm wrap-anywhere">{m.feeds_delete_confirm({ name: existing.title })}</p>
