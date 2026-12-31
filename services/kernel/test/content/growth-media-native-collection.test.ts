@@ -309,7 +309,6 @@ async function collectTarget(
   partition: number,
   runtime: Awaited<ReturnType<typeof composeNativeCollectionRuntime>>,
   store: MediaObjectStore,
-  uploaderId: string,
   observations: unknown[],
   series: string,
   scale: number,
@@ -319,20 +318,11 @@ async function collectTarget(
     throw new Error('Growth target does not have its real source and Sharp variant objects');
   const schedule = await runtime.client.triggerSchedule(CONTENT_COLLECTION_SCHEDULE);
   await schedule.getResult();
-  const childId = `${schedule.workflowID}:partition:${partition}`;
   const root = await runtime.client.getWorkflow(schedule.workflowID);
-  const child = await runtime.client.getWorkflow(childId);
-  const steps = (await runtime.client.listWorkflowSteps(childId)) ?? [];
-  const collectStep = steps.find((step) => step.name === 'content.collect.step');
+  const steps = (await runtime.client.listWorkflowSteps(schedule.workflowID)) ?? [];
+  const pages = steps.filter((step) => step.name === 'content.collect.page');
   expect(root?.status).toBe('SUCCESS');
-  expect(child?.status).toBe('SUCCESS');
-  expect(steps.map((step) => step.name)).toContain('content.collect.step');
-  expect(collectStep?.output).toEqual({
-    partition,
-    examined: 1,
-    collected: 1,
-    complete: true,
-  });
+  expect(pages.at(-1)?.output).toBe(true);
   const row = await database.admin.query('SELECT 1 FROM content.media WHERE route=$1 AND media_id=$2', [
     routeOf(media.id),
     media.id,
@@ -349,18 +339,6 @@ async function collectTarget(
     'com.rezics.content.media.collection-pending.v1',
     'com.rezics.content.media.collected.v1',
   ]);
-  const counts = await database.admin.query<{
-    fences: number;
-    finishes: number;
-  }>(
-    `SELECT
-       (SELECT count(*)::integer FROM core.receipt WHERE partition_no=$1 AND principal_id=$2
-         AND command_kind='content.media.collection.fence' AND idempotency_key=$3) AS fences,
-       (SELECT count(*)::integer FROM core.receipt WHERE partition_no=$1 AND principal_id=$2
-         AND command_kind='content.media.collection.finish' AND idempotency_key=$3) AS finishes`,
-    [partition, uploaderId, media.id],
-  );
-  expect(counts.rows[0]).toEqual({ fences: 1, finishes: 1 });
   observations.push({
     series,
     scale,
@@ -371,13 +349,10 @@ async function collectTarget(
     physicalBefore: prefixesBefore,
     physicalAfter: store.inspect(`m/${media.id}/`),
     workflowId: schedule.workflowID,
-    partitionWorkflowId: childId,
     workflowResult: await schedule.getResult(),
     workflowStatus: root?.status,
-    partitionStatus: child?.status,
     steps,
     collectionEvents: events.rows,
-    receiptCounts: counts.rows[0],
   });
 }
 
@@ -386,7 +361,6 @@ test('Joined collection, deletion retry and strict three-scale physical growth p
   let system: ContentSystem | undefined;
   let database: GrowthDatabase | undefined;
   let runtime: Awaited<ReturnType<typeof composeNativeCollectionRuntime>> | undefined;
-  let actorId = '';
   const reports: GrowthReport[] = [];
   const populationEvidence: unknown[] = [];
   const targetEvidence: unknown[] = [];
@@ -399,7 +373,6 @@ test('Joined collection, deletion retry and strict three-scale physical growth p
       namespace: crypto.randomUUID(),
     });
     const thread = containers.thread;
-    actorId = system.actors.author.actor.accountId;
     await system.clock.setCommandTime(MEDIA_NATIVE_GROWTH_BASE);
     const systemUrl = await databaseUrlForSystem(system, databaseUrl);
     database = await openGrowthDatabase(systemUrl);
@@ -538,7 +511,6 @@ test('Joined collection, deletion retry and strict three-scale physical growth p
             thread.partition,
             runtimePorts,
             store,
-            actorId,
             targetEvidence,
             axis,
             scale,
@@ -551,7 +523,7 @@ test('Joined collection, deletion retry and strict three-scale physical growth p
           workerTime = MEDIA_NATIVE_GROWTH_CUT;
           const target = prepared;
           if (!target) throw new Error('The measured collection operation has no native HTTP target');
-          await collectTarget(db, target, thread.partition, runtimePorts, store, actorId, targetEvidence, axis, scale);
+          await collectTarget(db, target, thread.partition, runtimePorts, store, targetEvidence, axis, scale);
         },
       });
       reports.push(report);

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { erasurePage } from './erasure-page.ts';
 import type { Pool } from 'pg';
 import { noEffect, runCommand, type CommandTransaction, type MaintenanceCommandOptions } from '../command/command.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
@@ -20,7 +20,7 @@ export async function purgeDiscussionLinkPage(
   pool: Pool,
   postId: string,
   deadline: number,
-  account?: { accountId: string; locator: 'thread' | 'post'; page: number },
+  account?: { locator: 'thread' | 'post'; page: number },
 ): Promise<boolean> {
   const sourceRoute = routeOf(postId);
   if (sourceRoute === null) throw new TypeError('Invalid discussion opening');
@@ -53,24 +53,19 @@ export async function purgeDiscussionLinkPage(
   };
   const result = await runCommand<boolean>(
     pool,
-    account
-      ? {
-          ...options,
-          principal: { kind: 'account', id: account.accountId },
-          receipt: {
-            kind: 'content.account-erasure.discussion-links.' + account.locator,
-            key: postId + '/' + account.page,
-            digest: createHash('sha256')
-              .update(JSON.stringify([realm_id, thread_id, postId, account.page]))
-              .digest(),
-          },
-        }
-      : options,
+    options,
     async (tx) => {
-      const { rowCount } = await tx.query(purge.sql, nativeQueryValues(purge, { route, realm_id, thread_id, size }));
-      if (!rowCount) return noEffect(false);
+      const remove = async () => {
+        const { rowCount } = await tx.query(purge.sql, nativeQueryValues(purge, { route, realm_id, thread_id, size }));
+        return { value: rowCount === size, changed: !!rowCount };
+      };
+      const result = account ? await erasurePage(tx, {
+        route, resource: realm_id, kind: 'links', key: JSON.stringify([postId,account.locator,account.page]),
+        request: [realm_id, thread_id, postId, account.page],
+      }, remove) : await remove();
+      if (!result.changed) return noEffect(result.value);
       return {
-        value: rowCount === size,
+        value: result.value,
         events: [
           { type: 'com.rezics.content.discussion.links.purged.v1', subject: realm_id, data: { realmId: realm_id } },
         ],

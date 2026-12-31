@@ -332,7 +332,25 @@ test("account erasure erases the account's avatar, standalone and unclaimed medi
       otherMedia,
     ])
   ).rows;
-  expect(await eraseAll(personas.alice)).toBe(4);
+  // Recover a lost locator from the native uploader index. A provider that
+  // reports success without deleting the exact prefix must leave it pending.
+  await db.admin.query('DELETE FROM content.account_upload WHERE route=$1 AND account_id=$2 AND id=$3',
+    [routeOf(owner.accountId), owner.accountId, avatar]);
+  await deletePersona(options(), personas.alice);
+  const blocked = await eraseAccountUploadsPage({
+    pool: db.pool,
+    storage: { ...storage, async deletePrefix() {} },
+  }, owner.accountId, null);
+  expect(blocked.found).toBe(4);
+  expect(blocked.pending).toBeGreaterThan(0);
+  expect(objects.has(`m/${avatar}/original`)).toBe(true);
+  expect((await db.admin.query(
+    'SELECT uploader_id,storage_purged FROM content.media WHERE route=$1 AND media_id=$2',
+    [routeOf(avatar), avatar],
+  )).rows[0]).toEqual({ uploader_id: owner.accountId, storage_purged: false });
+  const completed = await eraseAccountUploadsPage({ pool: db.pool, storage }, owner.accountId, null);
+  expect(completed.pending).toBe(0);
+  expect(completed.found).toBe(blocked.pending);
   for (const id of [avatar, standalone, reserved]) {
     expect(
       (await db.admin.query('SELECT erased FROM content.media WHERE route=$1 AND media_id=$2', [routeOf(id), id]))
@@ -350,18 +368,23 @@ test("account erasure erases the account's avatar, standalone and unclaimed medi
       ])
     ).rows,
   ).toEqual(before);
+  expect((await db.admin.query(
+    `SELECT media_id FROM content.media WHERE media_id=ANY($1::uuid[]) AND
+      (uploader_id IS NOT NULL OR reservation_request_id IS NOT NULL OR container_id=$2)`,
+    [[avatar, retained, standalone, reserved], owner.accountId],
+  )).rows).toHaveLength(0);
   const revisions = (
     await db.admin.query(
-      'SELECT media_id,security_revision FROM content.media WHERE uploader_id=$1 ORDER BY media_id',
-      [owner.accountId],
+      'SELECT media_id,security_revision FROM content.media WHERE media_id=ANY($1::uuid[]) ORDER BY media_id',
+      [[avatar, retained, standalone, reserved]],
     )
   ).rows;
   await eraseAccountUploadsPage({ pool: db.pool, storage }, owner.accountId, null);
   expect(
     (
       await db.admin.query(
-        'SELECT media_id,security_revision FROM content.media WHERE uploader_id=$1 ORDER BY media_id',
-        [owner.accountId],
+        'SELECT media_id,security_revision FROM content.media WHERE media_id=ANY($1::uuid[]) ORDER BY media_id',
+        [[avatar, retained, standalone, reserved]],
       )
     ).rows,
   ).toEqual(revisions);
@@ -383,9 +406,7 @@ test("account erasure keeps the account's authored fields an anonymous reader is
   expect((await call(null, 'GET', `/v1/subjects/${unreadable.subject}`)).status).toBe(404);
   expect((await call(null, 'GET', `/v1/documents/${unreadable.id}`)).status).toBe(404);
   await eraseAll(personas.bob);
-  expect((await ok(null, 'GET', `/v1/documents/${kept.id}`, undefined, 200)).document.author).toBe(
-    personas.bob.accountId,
-  );
+  expect((await ok(null, 'GET', `/v1/documents/${kept.id}`, undefined, 200)).document.author).toBeNull();
   expect(
     (
       await db.admin.query(
@@ -393,7 +414,7 @@ test("account erasure keeps the account's authored fields an anonymous reader is
         [routeOf(hidden.id), hidden.id],
       )
     ).rows[0],
-  ).toEqual({ availability: 'erased', body: null, author_account_id: personas.bob.accountId });
+  ).toEqual({ availability: 'erased', body: null, author_account_id: null });
   expect(
     (
       await db.admin.query(
@@ -401,12 +422,12 @@ test("account erasure keeps the account's authored fields an anonymous reader is
         [routeOf(unreadable.id), unreadable.id],
       )
     ).rows[0],
-  ).toEqual({ availability: 'erased', body: null, author_account_id: personas.bob.accountId });
+  ).toEqual({ availability: 'erased', body: null, author_account_id: null });
 });
 
 test("an account upload and field erasure page stays within its bound as other uploaders' media and other authors' fields grow", async () => {
   const owner = await website(growthOwner);
-  await field(owner, 'Growth field');
+  const growthField = await field(owner, 'Growth field');
   const post = await thread(owner);
   const retained = await media(owner, post.id);
   await ok(owner, 'POST', `/v1/threads/${post.id}/posts`, {
@@ -477,6 +498,13 @@ test("an account upload and field erasure page stays within its bound as other u
       );
     },
     async operation() {
+      // Re-drive only these verified disposition keys. Retained locators are
+      // retired after use and must not accumulate across samples.
+      await db.admin.query(
+        `INSERT INTO content.account_upload(route,account_id,phase,id)
+         VALUES ($1,$2,'media',$3),($1,$2,'fields',$4) ON CONFLICT DO NOTHING`,
+        [routeOf(owner.accountId), owner.accountId, retained, growthField.id],
+      );
       const mediaPage = await eraseAccountUploadsPage({ pool: db.pool, storage }, owner.accountId, null);
       expect(mediaPage.found).toBe(1);
       const fieldPage = await eraseAccountUploadsPage({ pool: db.pool, storage }, owner.accountId, {

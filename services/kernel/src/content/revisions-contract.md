@@ -208,7 +208,9 @@ An authored withdrawal cannot supply it. [Media lifecycle](media-contract.md#med
 
 An authored field document stores the editor's canonical document body, SPDX licence and BCP 47 language in
 `content.authored_field`, beside the subject's route. Its row binds the body to the semantic subject, candidate and
-revision, and records the acting account as `author_account_id`. `appendAuthoredField` requires a current execute command:
+revision, and records the acting account as `author_account_id`. Account erasure clears that attribution on
+both retained and erased fields. `AuthoredFieldView.authorAccountId` and the public document's `author` then
+return `null`. `appendAuthoredField` requires a current execute command:
 without an anchor, its authorization resource must be the subject; with an anchor, the anchor must carry the subject's
 route and be declared by the command's live parent creation, without comparing the authorization resource to the subject.
 The row stores the declared anchor, or null for an anchorless append. It returns the document `{ id, digest }` for semantic

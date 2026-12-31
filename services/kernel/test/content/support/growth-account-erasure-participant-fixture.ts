@@ -1,3 +1,5 @@
+import { createAccountErasureEffect } from '../../../src/content/account-erasure.ts';
+import { readHistoryOwnerCoverage, sharedHistoryWorkModule } from '../../../src/history/application/index.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -101,24 +103,10 @@ async function objectStore() {
   });
   const address = server.address();
   assert(address && typeof address !== 'string');
-  const storage: MediaStorage = {
-    async get(name) {
-      return objects.get(name) ?? null;
-    },
-    async put(name, bytes) {
-      objects.set(name, Buffer.from(bytes));
-    },
-    async deletePrefix(prefix) {
-      if ([...failing].some((id) => prefix === `m/${id}/`))
-        throw new Error('growth fixture storage deletion unavailable');
-      for (const name of objects.keys()) if (name.startsWith(prefix)) objects.delete(name);
-    },
-  };
   return {
     endpoint: `http://127.0.0.1:${address.port}`,
     objects,
     failing,
-    storage,
     close: () => new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
   };
 }
@@ -277,7 +265,7 @@ export async function participantFixture() {
             item.decisionId = decision.decision_id;
             item.dueAt = new Date(decision.decided_at.getTime() + 183 * DAY).toISOString();
             await grant(person, person.accountId, ['media:create']);
-            await system.clock.setCommandTime(new Date(Date.now() - 2 * DAY).toISOString());
+            await system.clock.setCommandTime(new Date().toISOString());
             const bytes = Buffer.from('isolated reserved upload bytes');
             const { media } = await call<{ media: { id: string } }>(
               { ...person, bearer: person.websiteBearer! },
@@ -295,19 +283,6 @@ export async function participantFixture() {
             item.mediaId = media.id;
             store.objects.set(`m/${media.id}/original`, bytes);
             store.failing.add(media.id);
-            await assert.rejects(
-              createCollectionJob(pool, store.storage).collectPartition(partitionOf(home(media.id)), 10),
-              /growth fixture storage deletion unavailable/,
-            );
-            assert.equal(
-              (
-                await pool.query('SELECT collection_pending FROM content.media WHERE route=$1 AND media_id=$2', [
-                  home(media.id),
-                  media.id,
-                ])
-              ).rows[0].collection_pending,
-              true,
-            );
           }
     runner = await startRunner(pool.options.connectionString!, store.endpoint, system.routeKey);
     // Index all ordinary source events while their authors are live. Auth keeps
@@ -381,6 +356,7 @@ async function worker() {
     fetch,
   });
   const countedStorage: MediaStorage = {
+    prefixEmpty: (prefix) => storage.prefixEmpty(prefix),
     get: (name) => storage.get(name),
     put: (...args) => storage.put(...args),
     async deletePrefix(prefix) {
@@ -401,10 +377,7 @@ async function worker() {
   client.enqueue = <T extends (...args: any[]) => Promise<any>>(
     options: Parameters<WorkClient['enqueue']>[0],
     ...args: Parameters<T>
-  ) =>
-    options.workflowName === 'content.erasePostRevisions' && options.queueName === 'governance'
-      ? measured.enqueue<T>(options, ...args)
-      : enqueue<T>(select(options), ...args);
+  ) => enqueue<T>(select(options), ...args);
   client.enqueueInTransaction = <T extends (...args: any[]) => Promise<any>>(
     tx: Parameters<WorkClient['enqueueInTransaction']>[0],
     options: Parameters<WorkClient['enqueueInTransaction']>[1],
@@ -412,6 +385,7 @@ async function worker() {
   ) => enqueueInTransaction<T>(tx, select(options), ...args);
   const runtime = await composeWork(
     [
+      sharedHistoryWorkModule,
       {
         name: 'content',
         async register(context) {
@@ -440,8 +414,8 @@ async function worker() {
   await runtime.launch();
   const progress = async (item: Selected) =>
     (
-      await db.pool.query<{ phase: string; step: string; cursor: unknown }>(
-        'SELECT phase,step::text,cursor FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
+      await db.pool.query<{ phase: string; step: string; cursor: unknown; job_id: string }>(
+        'SELECT phase,step::text,cursor,job_id FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
         [home(item.person.accountId), item.person.accountId],
       )
     ).rows[0];
@@ -485,12 +459,17 @@ async function worker() {
       if (job.scheduled) await observer.retrieveWorkflow(job.workflow_id).getResult();
       else assert(['completed', 'transferred', 'suppressed'].includes(job.state), 'Missing open effect workflow');
     }
-    // A post-erased effect enqueues physical revision cleanup separately.
-    const purges = await db.pool.query<{ id: string }>(
-      `SELECT id::text FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type='com.rezics.content.post.erased.v1'`,
+    const missing = await db.pool.query(
+      `SELECT o.id FROM core.outbox o
+       WHERE o.partition_no=$1 AND o.position>$2 AND o.type='com.rezics.content.post.erased.v1'
+         AND o.data->>'accountErasure'='true'
+         AND NOT EXISTS(SELECT FROM core.history_event_consumer c
+           WHERE (c.partition_no,c.position,c.event_seq)=(o.partition_no,o.position,o.event_seq)
+             AND c.consumer='content_post_erased' AND c.state='completed' AND c.coordinate_only)
+       LIMIT 1`,
       [partition, before],
     );
-    for (const event of purges.rows) await observer.retrieveWorkflow(`content.erasePost:${event.id}`).getResult();
+    assert.equal(missing.rowCount, 0, 'Missing completed erased-post coordinate receipt');
   }
   async function relayAll() {
     const parts = await db.pool.query<{ partition_no: number }>(
@@ -498,14 +477,14 @@ async function worker() {
     );
     for (const part of parts.rows) await relay(part.partition_no);
   }
-  const workflowId = (item: Selected, phase: string, step: number) =>
-    `content-account-erasure:${item.person.accountId}:${phase}:${step}`;
+  const workflowId = async (item: Selected, phase: string, step: number) =>
+    `content-account-erasure:${(await progress(item))!.job_id}:${phase}:${step}`;
   async function release(id: string, name: typeof RUN | typeof RETENTION) {
     assert(held.has(id), 'Registered continuation missing');
     await measured.release(id, name, 'governance');
   }
   async function selectedStep(item: Selected, phase: string, step: number, delayed = false) {
-    const id = workflowId(item, phase, step);
+    const id = await workflowId(item, phase, step);
     if (phase === 'close') assert(transferred.has(item.person.accountId), 'Missing native tombstone transfer');
     await release(id, RUN);
     const handle = observer.retrieveWorkflow(id);
@@ -517,11 +496,15 @@ async function worker() {
     const output = native[0]!.output as Continuation;
     if (delayed) {
       assert.equal(output.delayMs, 600_000);
-      const successor = workflowId(item, output.phase, output.step);
+      const successor = await workflowId(item, output.phase, output.step);
       assert.equal(requestedDelays.get(successor), 600);
       assert.equal((await observer.getWorkflow(successor))?.status, 'DELAYED');
     }
-    if (phase === 'authored') await relay(partitionOf(home(item.published?.id ?? item.person.accountId)));
+    if (phase === 'authored') {
+      const homes = new Set([partitionOf(home(item.published?.id ?? item.person.accountId))]);
+      if (item.draft) homes.add(partitionOf(home(item.draft.id)));
+      for (const partition of homes) await relay(partition);
+    }
     return { id, output, steps };
   }
 
@@ -685,29 +668,32 @@ async function worker() {
       { name: 'manuscripts', phase: 'manuscripts', probes: 24 + 25 + 100 },
       { name: 'knowledge', phase: 'knowledge', probes: 24 + 100 * 8 },
       { name: 'video', phase: 'video', probes: 24 + 4 + 3 * 12 + 9 },
-      { name: 'uploads-media', phase: 'uploads', probes: 12 + 50 * 8 },
+      { name: 'uploads-media', phase: 'uploads', probes: (12 + 50 * 8) + (mode === 'contributions' ? 12 + 50 * 8 + 16 * 2 + 100 * 8 : 0) },
     ];
     if (mode === 'empty') sequence.push({ name: 'uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 + 9 });
     else
       sequence.push(
-        { name: 'pending-collection-delay', phase: 'uploads', delayed: true, probes: 12 + 50 * 8 },
-        { name: 'registered-collection-settlement', probes: 16 * 2 + 100 * 8 },
         { name: 'settled-uploads-media', phase: 'uploads', probes: 12 + 50 * 8 },
         { name: 'settled-uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 + 9 },
       );
     sequence.push(
-      { name: 'reactions-reports', phase: 'reactions', probes: 12 + 50 * 8 },
+      { name: 'reactions', phase: 'reactions', probes: 12 + 50 * 8 },
+      { name: 'reports', phase: 'reactions', probes: 12 + 50 * 8 },
       { name: 'poll-ballots', phase: 'poll-ballots', probes: 12 + 50 * 8 },
       { name: 'moderation', phase: 'moderation', probes: 12 + 50 * 8 },
       { name: 'notices', phase: 'notices', probes: 12 + 100 * 8 },
-      { name: 'proof-media', phase: 'proof', probes: 12 + 6 + 50 * 8 + 9 },
-      { name: 'proof-fields-acknowledge', phase: 'proof', probes: 24 + 50 * 8 + 9 },
+      { name: 'board-watches', phase: 'notices', probes: 12 + 50 },
+      { name: 'discussion-positions', phase: 'notices', probes: 12 + 50 * 8 },
+      { name: 'proof-acknowledge', phase: 'proof', probes: 24 + 50 * 8 + 9 },
       { name: 'tombstone-replay', probes: 12 },
     );
     if (mode === 'contributions') sequence.push({ name: 'retention-expiry', probes: 12 + 50 * 8 });
     // Only the named participant phases advance its durable step counter.
     let step = 0;
-    for (const stage of sequence) if (stage.phase) stage.step = step++;
+    for (const stage of sequence) {
+      if (stage.phase) stage.step = step++;
+      if (stage.name === 'uploads-media' && mode === 'contributions') step++;
+    }
     return sequence;
   }
   const reached = new Map<string, number>();
@@ -719,6 +705,34 @@ async function worker() {
       [home(item.person.accountId), item.person.accountId],
     );
     return rows.rows;
+  }
+  async function waitForHistory(item: Selected) {
+    const accountId = item.person.accountId;
+    const accountRoute = home(accountId);
+    const { rows: [barrier] } = await db.pool.query<{ at: string; version: number }>(
+      'SELECT at::text AS at,version FROM access.erasure WHERE route=$1 AND account_id=$2', [accountRoute, accountId],
+    );
+    assert(barrier);
+    const deadline = Date.now() + 30_000;
+    for (;;) {
+      const history = await readHistoryOwnerCoverage({ pool: db.pool },
+        { accountId, accountRoute, at: barrier.at, version: Number(barrier.version) }, 'content', { deadline });
+      if (history.state === 'complete') return;
+      assert(Date.now() < deadline, 'Missing native Content history coverage');
+      await Bun.sleep(25);
+    }
+  }
+  // Collection is now one registered global pass. Fence and settle each
+  // selected partition together. Future cohorts stay fresh and unselected.
+  async function stageCollection(item: Selected, stage: Stage) {
+    if (stage.name !== 'uploads-media' || item.mode !== 'contributions') return;
+    const id = item.mediaId!;
+    const collection = createCollectionJob(db.pool, storage, { clock: () => new Date(Date.now() + 2 * DAY) });
+    await assert.rejects(collection.collectPartition(partitionOf(home(id)), 10));
+    const { rows: [source] } = await db.pool.query(
+      'SELECT collection_pending FROM content.media WHERE route=$1 AND media_id=$2', [home(id), id],
+    );
+    assert.equal(source?.collection_pending, true);
   }
   async function execute(item: Selected, stage: Stage) {
     const beforeDeletes = prefixDeletes;
@@ -759,21 +773,35 @@ async function worker() {
         assert.equal(result.output.phase, 'manuscripts');
         assert.equal(current?.cursor, null);
       }
-      if (stage.name === 'reactions-reports') assert.equal(result.output.phase, 'poll-ballots');
+      if (stage.name === 'reports') assert.equal(result.output.phase, 'poll-ballots');
       if (stage.name === 'poll-ballots') assert.equal(result.output.phase, 'moderation');
       if (stage.name === 'manuscripts') {
         assert.equal(result.output.phase, 'knowledge');
         assert.equal(current?.cursor, null);
       }
-      if (stage.name === 'pending-collection-delay') {
+      if (stage.name === 'uploads-media' && item.mode === 'contributions') {
+        const delayed = await selectedStep(item, 'uploads', stage.step! + 1, true);
+        assert.equal(delayed.output.phase, 'uploads');
         const status = await readErasureStatus(db.pool, item.person.accountId);
         assert.equal(status?.participants.content?.outcome, 'pending');
         assert.equal(status?.participants.delivery?.outcome, 'pending');
         assert.deepEqual(await acknowledgement(item), []);
-        const objects = await fetch(`${endpoint}/fixture/objects?id=${item.mediaId}`).then((response) =>
-          response.json(),
-        );
-        assert.deepEqual(objects, [`m/${item.mediaId}/original`]);
+        const objects = async () =>
+          fetch(`${endpoint}/fixture/objects?id=${item.mediaId}`).then((response) => response.json());
+        assert.deepEqual(await objects(), [`m/${item.mediaId}/original`]);
+        await fetch(`${endpoint}/fixture/release?id=${item.mediaId}`, { method: 'POST' });
+        const schedule = await client.triggerSchedule(CONTENT_COLLECTION_SCHEDULE);
+        await schedule.getResult();
+        const steps = (await observer.listWorkflowSteps(schedule.workflowID)) ?? [];
+        const batches = steps.filter((entry) => entry.name === 'content.collect.page');
+        assert(batches.length > 0 && batches.at(-1)!.output === true, 'Registered collection pass did not drain');
+        await relay(partitionOf(home(item.mediaId!)));
+        assert.deepEqual(await objects(), []);
+        assert.equal((await db.pool.query(
+          'SELECT FROM content.media WHERE route=$1 AND media_id=$2', [home(item.mediaId!),item.mediaId],
+        )).rowCount, 0);
+        assert.deepEqual(await acknowledgement(item), []);
+        nativeSteps += delayed.steps.length + steps.length;
       }
       if (stage.name === 'authored' && item.mode === 'contributions') {
         assert.deepEqual(
@@ -809,7 +837,7 @@ async function worker() {
           true,
         );
       }
-      if (stage.name === 'proof-fields-acknowledge') {
+      if (stage.name === 'proof-acknowledge') {
         const status = await readErasureStatus(db.pool, item.person.accountId);
         const outcome = item.mode === 'empty' ? 'none' : 'erased';
         assert.equal(status?.participants.content?.outcome, outcome);
@@ -834,41 +862,6 @@ async function worker() {
         } else assert.deepEqual(retained, []);
         completed.add(item.person.accountId);
       }
-    } else if (stage.name === 'registered-collection-settlement') {
-      await fetch(`${endpoint}/fixture/release?id=${item.mediaId}`, { method: 'POST' });
-      const id = `growth-collection:${item.person.accountId}`;
-      const handle = await measured.enqueue(
-        { workflowName: 'content.collect.partition', queueName: 'maintenance', workflowID: id },
-        partitionOf(home(item.mediaId!)),
-      );
-      await observer.retrieveWorkflow(handle.workflowID).getResult();
-      const steps = (await observer.listWorkflowSteps(id))!;
-      const batches = steps.filter((entry) => entry.name === 'content.collect.step');
-      assert.equal(batches.length, 1);
-      assert.deepEqual(batches[0]!.output, {
-        partition: partitionOf(home(item.mediaId!)),
-        examined: 1,
-        collected: 1,
-        complete: true,
-      });
-      await relay(partitionOf(home(item.mediaId!)));
-      assert.deepEqual(
-        await fetch(`${endpoint}/fixture/objects?id=${item.mediaId}`).then((response) => response.json()),
-        [],
-      );
-      assert.equal(
-        (
-          await db.pool.query('SELECT 1 FROM content.media WHERE route=$1 AND media_id=$2', [
-            home(item.mediaId!),
-            item.mediaId,
-          ])
-        ).rowCount,
-        0,
-      );
-      assert.equal((await readErasureStatus(db.pool, item.person.accountId))?.participants.content?.outcome, 'pending');
-      selectedId = id;
-      nativeSteps = steps.length;
-      output = batches[0]!.output;
     } else if (stage.name === 'tombstone-replay') {
       const before = await acknowledgement(item);
       const state = await progress(item);
@@ -880,9 +873,10 @@ async function worker() {
           type: string;
           position: string;
           data: unknown;
-          recorded_at: Date;
+          recorded_at: string;
         }>(
-          `SELECT partition_no,epoch,id::text,type,position::text,data,recorded_at FROM core.outbox
+          `SELECT partition_no,epoch,id::text,type,position::text,data,
+          to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at FROM core.outbox
         WHERE partition_no=$1 AND type='com.rezics.access.account-tombstoned.v1' AND data->>'accountId'=$2`,
           [partitionOf(home(item.person.accountId)), item.person.accountId],
         )
@@ -894,38 +888,27 @@ async function worker() {
         type: row.type,
         source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
         sequence: row.position.padStart(19, '0'),
-        time: row.recorded_at.toISOString(),
+        time: row.recorded_at,
+        subject: item.person.accountId,
         data: row.data,
         datacontenttype: 'application/json',
       };
-      const id = `growth-replay:${item.person.accountId}`;
-      const handle = await measured.enqueue(
-        {
-          workflowName: 'effect',
-          queueName: 'effects',
-          workflowID: id,
-          queuePartitionKey: `content_account_erasure:${partitionOf(home(item.person.accountId))}`,
-        },
-        'content_account_erasure',
-        event,
-      );
-      await observer.retrieveWorkflow(handle.workflowID).getResult();
-      const steps = (await observer.listWorkflowSteps(id))!;
-      assert.equal(steps.filter((entry) => entry.name === 'effect.run').length, 1);
-      assert.equal((await client.getWorkflow(workflowId(item, 'close', 0)))?.status, 'SUCCESS');
+      const id = await workflowId(item, 'close', 0);
+      await createAccountErasureEffect({ client, pool: db.pool }).run(event);
+      assert.equal((await client.getWorkflow(id))?.status, 'SUCCESS');
       assert.deepEqual(await acknowledgement(item), before);
       assert.deepEqual(await progress(item), state);
       const jobs = await db.pool.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM dbos.workflow_status WHERE workflow_uuid=$1`,
-        [workflowId(item, 'close', 0)],
+        [await workflowId(item, 'close', 0)],
       );
       assert.equal(jobs.rows[0]!.n, 1);
       selectedId = id;
-      nativeSteps = steps.length;
+      nativeSteps = 0;
       output = { acknowledgements: before };
     } else if (stage.name === 'retention-expiry') {
       now = new Date(Date.parse(item.dueAt!) + 1);
-      const id = `content-account-erasure:${item.person.accountId}:retention:${item.dueAt}`;
+      const id = `content-account-erasure:${(await progress(item))!.job_id}:retention:${item.dueAt}`;
       assert((requestedDelays.get(id) ?? 0) > 0);
       await release(id, RETENTION);
       await observer.retrieveWorkflow(id).getResult();
@@ -955,7 +938,8 @@ async function worker() {
       nativeSteps = steps.length;
       output = status?.participants.content;
     }
-    assert(nativeSteps > 0, `Registered work missing for ${stage.name}`);
+    if (stage.name === 'tombstone-replay') assert.equal(nativeSteps, 0, 'Completed tombstone must not enqueue new work');
+    else assert(nativeSteps > 0, `Registered work missing for ${stage.name}`);
     const index = (reached.get(item.person.accountId) ?? 0) + 1;
     reached.set(item.person.accountId, index);
     console.info(
@@ -1014,8 +998,14 @@ async function worker() {
             // A prior sample may have advanced the fixture clock through expiry.
             // Catch up this independent lifecycle using its own current time.
             now = new Date();
-            while ((reached.get(prepared.person.accountId) ?? 0) < stageIndex)
-              await execute(prepared, sequence[reached.get(prepared.person.accountId) ?? 0]!);
+            while ((reached.get(prepared.person.accountId) ?? 0) < stageIndex) {
+              const prior = sequence[reached.get(prepared.person.accountId) ?? 0]!;
+              await stageCollection(prepared, prior);
+              if (prior.phase === 'proof') await waitForHistory(prepared);
+              await execute(prepared, prior);
+            }
+            await stageCollection(prepared, stage);
+            if (stage.phase === 'proof') await waitForHistory(prepared);
             assert.equal(reached.get(prepared.person.accountId) ?? 0, stageIndex);
             now = stage.name === 'retention-expiry' ? new Date(Date.parse(prepared.dueAt!) + 1) : new Date();
           };

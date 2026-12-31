@@ -148,13 +148,12 @@ async function assertPhysicalImage(store: MediaObjectStore, image: HttpMedia) {
 async function workflowCollectionResult(
   client: Awaited<ReturnType<typeof createWorkClient>>,
   workflowId: string,
-  partition: number,
 ) {
   const result = await client.getWorkflow(workflowId);
-  const childId = `${workflowId}:partition:${partition}`;
-  const child = await client.getWorkflow(childId);
-  const steps = await client.listWorkflowSteps(childId);
-  return { result, child, steps: steps ?? [] };
+  const steps = (await client.listWorkflowSteps(workflowId)) ?? [];
+  const pages = steps.filter((entry) => entry.name === 'content.collect.page');
+  expect(pages.at(-1)?.output).toBe(true);
+  return result;
 }
 
 test('Media lifecycle: HTTP-produced objects retain uploader and claim authority through the native twenty-four-hour collection handoff.', async () => {
@@ -458,17 +457,8 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
     await worker.setClock('2030-01-01T23:59:59.999Z');
     const beforeHandle = await client.triggerSchedule(CONTENT_COLLECTION_SCHEDULE);
     await beforeHandle.getResult();
-    const beforeWorkflow = await workflowCollectionResult(client, beforeHandle.workflowID, thread.partition);
-    expect(beforeWorkflow.result?.status).toBe('SUCCESS');
-    expect(beforeWorkflow.child?.status).toBe('SUCCESS');
-    expect(beforeWorkflow.steps.map((step) => step.name)).toContain('content.collect.step');
-    const beforeStep = beforeWorkflow.steps.find((step) => step.name === 'content.collect.step');
-    expect(beforeStep?.output).toMatchObject({
-      partition: thread.partition,
-      examined: 0,
-      collected: 0,
-      complete: true,
-    });
+    const beforeWorkflow = await workflowCollectionResult(client, beforeHandle.workflowID);
+    expect(beforeWorkflow?.status).toBe('SUCCESS');
     expect(await mediaSnapshot(system, abandoned.id)).toEqual(abandonedInitial);
     expect(await mediaSnapshot(system, claimed.id)).toEqual(claimedInitial);
     expect(await mediaSnapshot(system, otherControl.id)).toEqual(otherInitial);
@@ -495,16 +485,8 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
     await worker.setClock(MEDIA_NATIVE_CUT);
     const atCut = await client.triggerSchedule(CONTENT_COLLECTION_SCHEDULE);
     await atCut.getResult();
-    const afterWorkflow = await workflowCollectionResult(client, atCut.workflowID, thread.partition);
-    expect(afterWorkflow.result?.status).toBe('SUCCESS');
-    expect(afterWorkflow.child?.status).toBe('SUCCESS');
-    const collectionSteps = afterWorkflow.steps.filter((step) => step.name === 'content.collect.step');
-    expect(collectionSteps).toHaveLength(1);
-    expect(collectionSteps[0]?.output).toMatchObject({
-      partition: thread.partition,
-      complete: true,
-    });
-    expect((collectionSteps[0]?.output as { collected?: unknown }).collected).toBeGreaterThan(0);
+    const afterWorkflow = await workflowCollectionResult(client, atCut.workflowID);
+    expect(afterWorkflow?.status).toBe('SUCCESS');
     expect(store.failedDeletes).toHaveLength(0);
     expect(store.inspect(`m/${abandoned.id}/`)).toEqual(beforeCollection.get(abandoned.id)!);
     expect(await mediaSnapshot(system, abandoned.id)).toEqual(abandonedInitial);
@@ -521,20 +503,6 @@ test('Media lifecycle: HTTP-produced objects retain uploader and claim authority
         'com.rezics.content.media.collection-pending.v1',
         'com.rezics.content.media.collected.v1',
       ]);
-      const fences = await system.database.pool.query(
-        `SELECT count(*)::integer AS count FROM core.receipt
-            WHERE partition_no=$1 AND principal_id=$2 AND command_kind='content.media.collection.fence'
-              AND idempotency_key=$3`,
-        [thread.partition, system.actors.author.actor.accountId, media.id],
-      );
-      const finishes = await system.database.pool.query(
-        `SELECT count(*)::integer AS count FROM core.receipt
-            WHERE partition_no=$1 AND principal_id=$2 AND command_kind='content.media.collection.finish'
-              AND idempotency_key=$3`,
-        [thread.partition, system.actors.author.actor.accountId, media.id],
-      );
-      expect(fences.rows[0]?.count).toBe(1);
-      expect(finishes.rows[0]?.count).toBe(1);
     }
 
     expect(await mediaSnapshot(system, claimed.id)).toEqual(claimedInitial);

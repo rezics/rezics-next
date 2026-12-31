@@ -101,7 +101,7 @@ export async function disposeHostedOrderedTitles(
   anchor = structuredClone(anchor);
   const page = <T>(kind: string, cursor: unknown, run: (context: HostedLifecycleContext) => Promise<T>) => {
     const key = createHash('sha256')
-      .update(JSON.stringify([anchor.catalogueId, anchor.authorAccountId, kind, cursor]))
+      .update(JSON.stringify([anchor.catalogueId, kind, cursor]))
       .digest('hex');
     return step(`hosted:${anchor.catalogueId}:${kind}:${key}`, () =>
       run({ deadline: deadline(), idempotencyKey: key }),

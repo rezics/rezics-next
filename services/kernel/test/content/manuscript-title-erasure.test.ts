@@ -87,7 +87,7 @@ test('erasing an editor clears inherited private titles and keeps the author’s
     };
     expect(await copies()).toBe(27);
     await expect(eraseManuscriptTitlePage(pool, person.accountId, 1)).rejects.toThrow('current terminal editor step');
-    const obligation = await deletePersona({ version: 1, pool, auth: runtime.auth }, person);
+    await deletePersona({ version: 1, pool, auth: runtime.auth }, person);
 
     // Disclosure closes at confirmation, before the Content worker reaches the Book.
     expect(await read()).toMatchObject({ title: '', body: draft.body });
@@ -103,8 +103,8 @@ test('erasing an editor clears inherited private titles and keeps the author’s
     );
     await pool.query(
       `INSERT INTO content.account_erasure_progress(route,account_id,phase,step,erased_at)
-       VALUES ($1,$2,'manuscripts',1,$3)`,
-      [route, person.accountId, obligation.at],
+       VALUES ($1,$2,'manuscripts',1,(SELECT at FROM access.erasure WHERE route=$1 AND account_id=$2))`,
+      [route, person.accountId],
     );
     for (let step = 1; step <= 3; step++) {
       const page = await eraseManuscriptTitlePage(pool, person.accountId, step);

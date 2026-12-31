@@ -9,6 +9,7 @@ import {
 } from '../../command/command.ts';
 import { deadlineFor } from '../../request/deadline.ts';
 import { partitionOf } from '../../route/route.ts';
+import { erasureEvent } from '../account-erasure-event.ts';
 import { markAccountErasureFound } from '../account-erasure-progress.ts';
 import eraseDrive from '../files/erase.sql';
 import eraseMusic from '../music/erase.sql';
@@ -32,10 +33,6 @@ type Page = { more: boolean; pending: boolean };
 const pending: Page = { more: true, pending: true };
 const more: Page = { more: true, pending: false };
 const done: Page = { more: false, pending: false };
-
-function changed(subject: string): CommandEvent {
-  return { type: 'com.rezics.content.video.changed.v1', subject, data: {} };
-}
 
 export async function videoErasureComplete(db: CommandTransaction, account: string) {
   return (await query<{ ready: boolean }>(db)(proof, { account })).rows[0]?.ready === true;
@@ -83,14 +80,14 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
         (await query<{ more: boolean }>(tx)(eraseDrive, { account, at: authoritativeTimeValue(time) })).rows[0]?.more
       ) {
         await markAccountErasureFound(tx, account, 'delivery');
-        return { value: more, events: [{ type: 'com.rezics.content.drive.changed.v1', subject: account, data: {} }] };
+        return { value: more, events: [erasureEvent()] };
       }
       const deleted = (await query<{ id: string }>(tx)(eraseMusic, owner)).rows[0];
       if (deleted) {
         await markAccountErasureFound(tx, account, 'delivery');
         return {
           value: more,
-          events: [{ type: 'com.rezics.content.music.changed.v1', subject: deleted.id, data: {} }],
+          events: [erasureEvent()],
         };
       }
       const targets = (await query<{ id: string }>(tx)(owned, owner)).rows;
@@ -106,7 +103,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
           if (linked.rowCount !== 1) throw new Error('Video erasure lost its storage obligation');
         }
         await markAccountErasureFound(tx, account, reserved ? 'delivery' : 'content');
-        return { value: more, events: targets.map(({ id }) => changed(id)) };
+        return { value: more, events: [erasureEvent()] };
       }
       if (!covered) return noEffect(pending);
       const parties = (await query<{ id: string }>(tx)(musicRoles, { account })).rows;
@@ -132,12 +129,11 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
           if (!locked.rowCount) throw new Error('Missing package for a video decision');
           const revisions = [...packages.get(id)!];
           const cleared = await query<{ changed: boolean }>(tx)(scrub, { ...target, account, revisions });
-          if (cleared.rows[0]?.changed) events.push(changed(id));
+          if (cleared.rows[0]?.changed) events.push(erasureEvent());
         }
         if (music.size) {
           const cleared = await query<{ id: string }>(tx)(scrubMusic, { ids: [...music], account });
-          for (const { id } of cleared.rows)
-            events.push({ type: 'com.rezics.content.music.changed.v1', subject: id, data: {} });
+          if (cleared.rows.length) events.push(erasureEvent());
         }
         if (work.size) {
           const cleared = await query<{ id: string; subject_id: string }>(tx)(scrubWork, { ids: [...work], account });
@@ -146,7 +142,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
             if (route(row.id) !== route(row.subject_id)) throw new Error('Misdirected work decision');
             subjects.add(row.subject_id);
           }
-          for (const id of subjects) events.push(changed(id));
+          if (subjects.size) events.push(erasureEvent());
         }
         return events.length ? { value: true, events } : noEffect(true);
       });

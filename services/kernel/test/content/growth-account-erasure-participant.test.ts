@@ -9,7 +9,7 @@ test('registered Content participant phases, closure, pending Collection, retent
     const result = await fixture.measure();
     // Both modes measure the full participant including favorites, publication
     // shadow, manuscripts, video custody and ballots. Contributions also exercise Collection and expiry.
-    expect(result.reports).toBe(3 * (17 + 21));
+    expect(result.reports).toBe(3 * (19 + 21));
     expect(result.revision).toMatch(/^[a-f0-9]{40}$/);
     expect(result.completed.length).toBeGreaterThanOrEqual(3 * 3 * 2 * 2);
     for (const item of fixture.selected) {
@@ -18,8 +18,9 @@ test('registered Content participant phases, closure, pending Collection, retent
         new Request(`https://content.test/v1/posts/${item.published!.firstPost.id}`),
       );
       expect(response.status).toBe(200);
-      const value = (await response.json()) as { post: { authorId: string; body: Parameters<typeof documentText>[0] } };
-      expect(value.post.authorId).toBe(item.person.accountId);
+      const value = (await response.json()) as { post: { attribution: { displayName: string }; body: Parameters<typeof documentText>[0] } };
+      expect(value.post).not.toHaveProperty('authorId');
+      expect(value.post.attribution).toEqual({ displayName: 'Deleted account' });
       expect(documentText(value.post.body)).toBe('Selected published body');
       const draft = await fixture.system.database.pool.query(
         'SELECT body,search_text FROM content.revision WHERE route=$1 AND post_id=$2',

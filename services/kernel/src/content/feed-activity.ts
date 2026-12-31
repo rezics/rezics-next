@@ -220,7 +220,7 @@ export async function eraseFeedInboxPage(pool: Pool, accountId: string, deadline
       return deleted.rowCount
         ? {
             value: deleted.rowCount,
-            events: [{ type: 'com.rezics.content.feed.erased.v1', subject: accountId, data: {} }],
+            events: [{ type: 'com.rezics.content.feed.erased.v1', data: {} }],
           }
         : noEffect(0);
     })

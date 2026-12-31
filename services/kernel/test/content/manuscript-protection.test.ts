@@ -597,7 +597,7 @@ test('account disposition requires the committed obligation and resumes an unpla
   await call('other', pending.resolve, 200, { outcome: 'uphold', statement: 'Confirmed' });
   const decisionEvent = await latestEvent('com.rezics.content.manuscript.restricted.v1', opening.documentId);
   const outcomeEvent = await latestEvent('com.rezics.content.moderation.appeal-resolved.v1', pending.id);
-  const obligation = await deletePersona({ version: 1, pool: pool(), auth: runtime.auth }, author);
+  await deletePersona({ version: 1, pool: pool(), auth: runtime.auth }, author);
   // Start at the participant's manuscript boundary using the real Access
   // obligation. Supply the exact progress and fence that the preceding phases own.
   await pool().query(
@@ -607,8 +607,8 @@ test('account disposition requires the committed obligation and resumes an unpla
   );
   await pool().query(
     `INSERT INTO content.account_erasure_progress(route,account_id,phase,step,erased_at)
-     VALUES ($1,$2,'manuscripts',1,$3)`,
-    [route, accountId, obligation.at],
+     VALUES ($1,$2,'manuscripts',1,(SELECT at FROM access.erasure WHERE route=$1 AND account_id=$2))`,
+    [route, accountId],
   );
   let cursor: string | null = null;
   let resumed = false;

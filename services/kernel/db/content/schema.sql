@@ -1342,6 +1342,19 @@ CREATE FUNCTION content.guard_authored_field() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.author_account_id IS NULL THEN
+      RAISE EXCEPTION 'Authored documents require an author at creation' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' AND OLD.author_account_id IS NOT NULL AND NEW.author_account_id IS NULL
+     AND (to_jsonb(NEW)-'author_account_id')=(to_jsonb(OLD)-'author_account_id')
+     AND EXISTS (SELECT FROM access.erasure e JOIN access.account a USING(route,account_id)
+       WHERE e.route=get_byte(uuid_send(OLD.author_account_id),10)*256+get_byte(uuid_send(OLD.author_account_id),11)
+         AND e.account_id=OLD.author_account_id AND a.state='deleted' AND a.authn_fenced AND e.version=1) THEN
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Authored document identity must survive erasure' USING ERRCODE = '23514';
   END IF;
@@ -2373,6 +2386,8 @@ CREATE FUNCTION content.guard_manuscript_media() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  -- media_erasure_guard validates this exact, one-way owner de-identification.
+  IF TG_OP='UPDATE' AND OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL THEN RETURN NEW; END IF;
   IF TG_OP = 'DELETE' THEN
     IF OLD.purpose = 'manuscript-image' AND OLD.claimed_at IS NOT NULL THEN
       RAISE EXCEPTION 'Manuscript claims are permanent' USING ERRCODE = '23514';
@@ -2479,6 +2494,28 @@ CREATE FUNCTION content.guard_media_erasure() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.uploader_id IS NULL OR NEW.reservation_request_id IS NULL THEN
+      RAISE EXCEPTION 'Media requires a reservation owner' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' AND ROW(NEW.uploader_id,NEW.reservation_request_id)
+     IS DISTINCT FROM ROW(OLD.uploader_id,OLD.reservation_request_id) THEN
+    IF OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL AND NEW.reservation_request_id IS NULL
+       AND NEW.container_id=(CASE WHEN OLD.purpose='avatar' THEN OLD.media_id ELSE OLD.container_id END)
+       AND (to_jsonb(NEW)-ARRAY['uploader_id','reservation_request_id','container_id'])
+          =(to_jsonb(OLD)-ARRAY['uploader_id','reservation_request_id','container_id'])
+       AND ((OLD.erased AND NOT OLD.trashed AND to_jsonb(OLD)->>'storage_purged'='true')
+         OR (NOT OLD.erased AND OLD.claimed_at IS NOT NULL AND OLD.purpose<>'avatar'
+           AND (OLD.purpose<>'cover' OR to_jsonb(OLD)->>'wiki_credit_erased'='true')))
+       AND EXISTS (SELECT FROM access.erasure e JOIN access.account a USING(route,account_id)
+         WHERE e.route=get_byte(uuid_send(OLD.uploader_id),10)*256+get_byte(uuid_send(OLD.uploader_id),11)
+           AND e.account_id=OLD.uploader_id AND a.state='deleted' AND a.authn_fenced AND e.version=1) THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Media reservation ownership is immutable' USING ERRCODE='23514';
+  END IF;
   IF OLD.erased THEN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Erased media identity must survive cleanup' USING ERRCODE = '23514';
@@ -2722,6 +2759,8 @@ CREATE FUNCTION content.guard_realm_media_claim() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  -- media_erasure_guard validates this exact, one-way owner de-identification.
+  IF TG_OP='UPDATE' AND OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL THEN RETURN NEW; END IF;
   IF OLD.purpose = 'knowledge-image' AND OLD.claimed_at IS NOT NULL THEN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Knowledge media claims are permanent' USING ERRCODE = '23514';
@@ -3323,8 +3362,8 @@ CREATE TABLE content.media (
     route integer NOT NULL,
     media_id uuid NOT NULL,
     container_id uuid NOT NULL,
-    uploader_id uuid NOT NULL,
-    reservation_request_id text NOT NULL,
+    uploader_id uuid,
+    reservation_request_id text,
     purpose text NOT NULL,
     media_type text,
     byte_count bigint,
@@ -4413,11 +4452,15 @@ $_$;
 --
 
 CREATE TABLE content.account_erasure_progress (
+    job_id uuid DEFAULT gen_random_uuid() NOT NULL,
     route integer NOT NULL,
     account_id uuid NOT NULL,
     step bigint DEFAULT 0 NOT NULL,
     phase text NOT NULL,
     cursor jsonb,
+    manuscript_page jsonb,
+    authored_page uuid[],
+    party_page jsonb,
     erased_at timestamp with time zone NOT NULL,
     content_found boolean DEFAULT false NOT NULL,
     delivery_found boolean DEFAULT false NOT NULL,
@@ -4425,7 +4468,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'manuscripts'::text, 'knowledge'::text, 'video'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['close'::text, 'favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'manuscripts'::text, 'knowledge'::text, 'video'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -4519,7 +4562,7 @@ CREATE TABLE content.authored_field (
     subject uuid NOT NULL,
     candidate uuid NOT NULL,
     revision bigint NOT NULL,
-    author_account_id uuid NOT NULL,
+    author_account_id uuid,
     body bytea,
     body_sha256 bytea NOT NULL,
     licence text NOT NULL,
@@ -5255,6 +5298,25 @@ CREATE TABLE content.erasure_fence (
     closed_at timestamp with time zone,
     CONSTRAINT erasure_fence_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT erasure_fence_closed_at_check CHECK (((closed_at IS NULL) OR isfinite(closed_at)))
+);
+
+
+--
+-- Name: erasure_page_receipt; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.erasure_page_receipt (
+    route integer NOT NULL,
+    resource_id uuid NOT NULL,
+    kind text NOT NULL,
+    page_key bytea NOT NULL,
+    digest bytea NOT NULL,
+    response jsonb NOT NULL,
+    CONSTRAINT erasure_page_receipt_check CHECK ((route = ((get_byte(uuid_send(resource_id), 10) * 256) + get_byte(uuid_send(resource_id), 11)))),
+    CONSTRAINT erasure_page_receipt_digest_check CHECK ((octet_length(digest) = 32)),
+    CONSTRAINT erasure_page_receipt_kind_check CHECK ((kind = ANY (ARRAY['titles'::text, 'links'::text]))),
+    CONSTRAINT erasure_page_receipt_page_key_check CHECK ((octet_length(page_key) = 32)),
+    CONSTRAINT erasure_page_receipt_response_check CHECK ((octet_length((response)::text) <= 65536))
 );
 
 
@@ -9957,6 +10019,14 @@ ALTER TABLE ONLY content.erasure_fence
 
 
 --
+-- Name: erasure_page_receipt erasure_page_receipt_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.erasure_page_receipt
+    ADD CONSTRAINT erasure_page_receipt_pkey PRIMARY KEY (route, resource_id, kind, page_key);
+
+
+--
 -- Name: external_contribution_item external_contribution_item_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -11653,6 +11723,13 @@ ALTER TABLE ONLY content.video_work_policy
 
 
 --
+-- Name: account_erasure_job; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX account_erasure_job ON content.account_erasure_progress USING btree (job_id);
+
+
+--
 -- Name: author_item_draft_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -11678,6 +11755,13 @@ CREATE INDEX author_item_page_idx ON content.author_item USING btree (route, aut
 --
 
 CREATE INDEX author_item_post_page_idx ON content.author_item USING btree (route, author_account_id, created_at DESC, item_id) WHERE (item_kind = 'post'::text);
+
+
+--
+-- Name: authored_field_erasure_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX authored_field_erasure_owner ON content.authored_field USING btree (author_account_id, route, id) WHERE (author_account_id IS NOT NULL);
 
 
 --
@@ -11979,6 +12063,13 @@ CREATE INDEX classification_pending_board_idx ON content.classification_pending 
 --
 
 CREATE INDEX classification_pending_due_idx ON content.classification_pending USING btree (thread_id, board_id);
+
+
+--
+-- Name: community_poll_ballot_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX community_poll_ballot_erasure ON content.community_poll_ballot USING btree (account_id, route, thread_id);
 
 
 --
@@ -12462,6 +12553,13 @@ CREATE INDEX file_object_owner ON content.file_object USING btree (owner_id, id)
 --
 
 CREATE INDEX file_policy_account ON content.file_policy_rule USING btree (account_id, category) WHERE (account_id IS NOT NULL);
+
+
+--
+-- Name: file_resource_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX file_resource_erasure ON content.file_resource USING btree (owner_kind, owner_id);
 
 
 --
@@ -12994,6 +13092,13 @@ CREATE INDEX media_cover_reference_idx ON content.media USING btree (route, medi
 
 
 --
+-- Name: media_erasure_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX media_erasure_owner ON content.media USING btree (uploader_id, route, media_id) WHERE (uploader_id IS NOT NULL);
+
+
+--
 -- Name: media_manuscript_erasure; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -13023,6 +13128,20 @@ CREATE INDEX moderation_appeal_board_pending_idx ON content.moderation_appeal_bo
 
 
 --
+-- Name: moderation_appeal_erasure_appellant; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX moderation_appeal_erasure_appellant ON content.moderation_appeal USING btree (appellant_account_id, route, appeal_id);
+
+
+--
+-- Name: moderation_appeal_erasure_resolver; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX moderation_appeal_erasure_resolver ON content.moderation_appeal USING btree (resolver_account_id, route, appeal_id);
+
+
+--
 -- Name: moderation_appeal_thread_pending_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -13041,6 +13160,13 @@ CREATE INDEX moderation_decision_board_kind_page_idx ON content.moderation_decis
 --
 
 CREATE INDEX moderation_decision_board_page_idx ON content.moderation_decision_board USING btree (route, board_id, decided_at DESC, decision_id DESC) INCLUDE (target_kind, target_id);
+
+
+--
+-- Name: moderation_decision_erasure_decider; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX moderation_decision_erasure_decider ON content.moderation_decision USING btree (decider_account_id, route, decision_id);
 
 
 --
@@ -13111,6 +13237,13 @@ CREATE INDEX music_reviewer ON content.music_submission USING btree (reviewed_by
 --
 
 CREATE UNIQUE INDEX music_version ON content.music_submission USING btree (version_id) WHERE ((deleted_at IS NULL) AND (state = 'published'::text));
+
+
+--
+-- Name: notice_actor_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_actor_erasure ON content.notice USING btree (actor_id, route, notice_id);
 
 
 --
@@ -13226,10 +13359,59 @@ CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice USI
 
 
 --
+-- Name: operation_erasure_actor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX operation_erasure_actor ON content.operation USING btree (actor_account_id, route, operation_id);
+
+
+--
+-- Name: operation_erasure_author; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX operation_erasure_author ON content.operation USING btree (author_account_id, route, operation_id);
+
+
+--
+-- Name: operation_erasure_initiator; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX operation_erasure_initiator ON content.operation USING btree (initiator_account_id, route, operation_id);
+
+
+--
+-- Name: operation_erasure_original_operator; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX operation_erasure_original_operator ON content.operation USING btree (original_operator_account_id, route, operation_id);
+
+
+--
+-- Name: operation_erasure_requested_by; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX operation_erasure_requested_by ON content.operation USING btree (split_part(actor_requested_by, ':'::text, 4), route, operation_id);
+
+
+--
 -- Name: post_deleted_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
 CREATE INDEX post_deleted_page_idx ON content.post USING btree (route, deleted_at, post_id) WHERE ((deleted_at IS NOT NULL) AND (NOT purge_completed));
+
+
+--
+-- Name: post_erasure_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX post_erasure_owner ON content.post USING btree (author_account_id, route, post_id) WHERE (((availability = 'available'::text) AND (NOT author_erased)) OR ((availability = 'erased'::text) AND (purge_started_at IS NULL) AND (NOT purge_completed)));
+
+
+--
+-- Name: post_erasure_purge; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX post_erasure_purge ON content.post USING btree (author_account_id, route, post_id) WHERE ((availability = 'erased'::text) AND (NOT purge_completed));
 
 
 --
@@ -13408,6 +13590,13 @@ CREATE INDEX publication_policy_community_feed_idx ON content.publication_policy
 
 
 --
+-- Name: reaction_contribution_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX reaction_contribution_erasure ON content.reaction_contribution USING btree (actor_account_id, route, target_id);
+
+
+--
 -- Name: reaction_liked_subject; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -13520,6 +13709,27 @@ CREATE INDEX report_assignment_page ON content.report_assignment USING btree (ro
 
 
 --
+-- Name: report_erasure_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_erasure_owner ON content.report USING btree (reporter_account_id, route, report_id);
+
+
+--
+-- Name: report_erasure_resolver; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_erasure_resolver ON content.report USING btree (resolved_by, route, report_id);
+
+
+--
+-- Name: report_erasure_target; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_erasure_target ON content.report USING btree (target_kind, target_id, route, report_id);
+
+
+--
 -- Name: report_reporter_received_page; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -13531,6 +13741,27 @@ CREATE INDEX report_reporter_received_page ON content.report_reporter USING btre
 --
 
 CREATE INDEX report_target_page_idx ON content.report_target USING btree (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
+
+
+--
+-- Name: report_triage_erasure_actor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_triage_erasure_actor ON content.report_triage USING btree (actor_id, route, report_id, revision);
+
+
+--
+-- Name: report_triage_erasure_assignee; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_triage_erasure_assignee ON content.report_triage USING btree (assignee_id, route, report_id, revision);
+
+
+--
+-- Name: report_triage_erasure_offer; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_triage_erasure_offer ON content.report_triage USING btree (offered_to, route, report_id, revision);
 
 
 --
@@ -13643,6 +13874,13 @@ CREATE INDEX subject_discussion_activity_idx ON content.subject_thread USING btr
 --
 
 CREATE INDEX subject_place_activity_idx ON content.subject_thread USING btree (route, subject_id, place_id, kind, last_activity_at DESC, thread_id DESC) WHERE (published_at IS NOT NULL);
+
+
+--
+-- Name: subject_reactor_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX subject_reactor_erasure ON content.subject_reactor USING btree (actor_account_id, route, subject_id);
 
 
 --
@@ -13929,7 +14167,7 @@ CREATE TRIGGER author_item_identity BEFORE UPDATE ON content.author_item FOR EAC
 -- Name: authored_field authored_field_immutable; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER authored_field_immutable BEFORE DELETE OR UPDATE ON content.authored_field FOR EACH ROW EXECUTE FUNCTION content.guard_authored_field();
+CREATE TRIGGER authored_field_immutable BEFORE INSERT OR DELETE OR UPDATE ON content.authored_field FOR EACH ROW EXECUTE FUNCTION content.guard_authored_field();
 
 
 --
@@ -14444,7 +14682,7 @@ CREATE TRIGGER manuscript_revision_publication_authority AFTER INSERT OR UPDATE 
 -- Name: media media_erasure_guard; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER media_erasure_guard BEFORE DELETE OR UPDATE ON content.media FOR EACH ROW EXECUTE FUNCTION content.guard_media_erasure();
+CREATE TRIGGER media_erasure_guard BEFORE INSERT OR DELETE OR UPDATE ON content.media FOR EACH ROW EXECUTE FUNCTION content.guard_media_erasure();
 
 
 --

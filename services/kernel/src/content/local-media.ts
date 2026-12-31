@@ -165,6 +165,11 @@ export class LocalMediaStorage implements MediaStorage {
     });
   }
 
+  prefixEmpty(prefix: string): Promise<boolean> {
+    const mediaId = parsedPrefix(prefix);
+    return this.#exclusive(async () => (await checkMediaDirectory(mediaId, false)) === null);
+  }
+
   deletePrefix(prefix: string): Promise<void> {
     const mediaId = parsedPrefix(prefix);
     return this.#exclusive(async () => {

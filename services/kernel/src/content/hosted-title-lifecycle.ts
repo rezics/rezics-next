@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { erasureEvent } from './account-erasure-event.ts';
+import { erasurePage } from './erasure-page.ts';
 import type { Pool } from 'pg';
 import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -39,7 +40,7 @@ type PageRequest =
  * Authorization precedes even receipt replay; a caller cannot invent eligibility
  * with an account-erasure boolean or a changed hosted head. No title is returned.
  */
-export function executeHostedLifecyclePage<T>(
+export async function executeHostedLifecyclePage<T>(
   pool: Pool,
   anchor: HostedLifecycleAnchor,
   request: PageRequest,
@@ -51,18 +52,14 @@ export function executeHostedLifecyclePage<T>(
   const route = routeOf(selected.anchor.catalogueId)!;
   let threadId: string | null;
   const denied = () => new Error('Hosted title disposition requires terminal native authority');
-  return runCommand<T>(
+  let replayed = false;
+  const key = context.idempotencyKey;
+  const outcome = await runCommand<T>(
     pool,
     {
       maintenance: true,
-      principal: { kind: 'account', id: selected.anchor.authorAccountId },
       partition: partitionOf(route),
       deadline: context.deadline,
-      receipt: {
-        kind: 'content.hosted-catalogue.private-title-disposition',
-        key: context.idempotencyKey,
-        digest: createHash('sha256').update(JSON.stringify(selected)).digest(),
-      },
       authorization: {
         action: 'content.hosted-catalogue.private-title-disposition',
         resource: { route, id: selected.anchor.catalogueId },
@@ -86,17 +83,16 @@ export function executeHostedLifecyclePage<T>(
       },
     },
     async (tx) => {
-      const result = await body(tx, route);
+      const result = await erasurePage(tx, {
+        route, resource: selected.anchor.catalogueId, kind: 'titles', key, request: selected.request,
+      }, () => body(tx, route));
+      replayed = result.replayed;
       return result.changed
         ? {
             value: result.value,
             events: [
               threadId === null
-                ? {
-                    type: 'com.rezics.content.manuscript.erased.v1',
-                    subject: selected.anchor.catalogueId,
-                    data: { catalogueId: selected.anchor.catalogueId, documentId: selected.anchor.catalogueId },
-                  }
+                ? erasureEvent()
                 : {
                     type: 'com.rezics.content.moderation.erasure.v1',
                     data: { threadId, postIds: [], mediaIds: [] },
@@ -106,6 +102,7 @@ export function executeHostedLifecyclePage<T>(
         : noEffect(result.value);
     },
   );
+  return { ...outcome, replayed };
 }
 
 /** Published language snapshots own their copied labels; all temporal draft facts may be redacted. */

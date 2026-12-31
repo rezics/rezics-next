@@ -119,7 +119,6 @@ async function mediaCollectionEvidence(
   database: GrowthDatabase,
   targets: SelectedPage,
   partition: number,
-  uploaderId: string,
 ) {
   const evidence = [];
   for (const target of targets) {
@@ -136,22 +135,10 @@ async function mediaCollectionEvidence(
       'com.rezics.content.media.collected.v1',
     ]);
     expect(BigInt(events.rows[0]!.position)).toBeLessThan(BigInt(events.rows[1]!.position));
-    const receipts = await database.admin.query<{ command_kind: string; count: number }>(
-      `SELECT command_kind,count(*)::integer AS count FROM core.receipt
-        WHERE partition_no=$1 AND principal_id=$2 AND idempotency_key=$3
-          AND command_kind IN ('content.media.collection.fence','content.media.collection.finish')
-        GROUP BY command_kind ORDER BY command_kind`,
-      [partition, uploaderId, target.id],
-    );
-    expect(receipts.rows).toEqual([
-      { command_kind: 'content.media.collection.fence', count: 1 },
-      { command_kind: 'content.media.collection.finish', count: 1 },
-    ]);
     evidence.push({
       id: target.id,
       purpose: target.purpose,
       events: events.rows,
-      receipts: receipts.rows,
     });
   }
   return evidence;
@@ -311,13 +298,6 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
           [home!.partition, first.id],
         );
         expect(pendingEvents.rows.map(({ type }) => type)).toEqual(['com.rezics.content.media.collection-pending.v1']);
-        const unfinished = await database!.admin.query<{ count: number }>(
-          `SELECT count(*)::integer AS count FROM core.receipt
-            WHERE partition_no=$1 AND principal_id=$2 AND command_kind='content.media.collection.finish'
-              AND idempotency_key=$3`,
-          [home!.partition, uploaderId, first.id],
-        );
-        expect(unfinished.rows[0]?.count).toBe(0);
         refused = await withObservedKernelPool(system!, database!, () =>
           nativeContentRequest(
             system!,
@@ -340,16 +320,11 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
       expect(refused.body).toMatchObject({ status: 403, code: 'forbidden' });
 
       await scheduled.getResult();
-      const childId = `${scheduled.workflowID}:partition:${home!.partition}`;
       const root = await runtime!.client.getWorkflow(scheduled.workflowID);
-      const child = await runtime!.client.getWorkflow(childId);
-      const steps = (await runtime!.client.listWorkflowSteps(childId)) ?? [];
-      const collectSteps = steps.filter((step) => step.name === 'content.collect.step');
-      const lastCollect = collectSteps.at(-1);
+      const steps = (await runtime!.client.listWorkflowSteps(scheduled.workflowID)) ?? [];
+      const pages = steps.filter((step) => step.name === 'content.collect.page');
       expect(root?.status).toBe('SUCCESS');
-      expect(child?.status).toBe('SUCCESS');
-      expect(collectSteps.length).toBeGreaterThan(0);
-      expect(lastCollect?.output).toEqual({ partition: home!.partition, examined: 2, collected: 2, complete: true });
+      expect(pages.at(-1)?.output).toBe(true);
       const failedKeys = store.failedDeletes.slice(beforeFailedDeletes);
       expect(failedKeys).toHaveLength(1);
       expect(failedKeys[0]?.startsWith(firstPrefix)).toBe(true);
@@ -357,7 +332,7 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
       expect(store.listPrefixes.filter((prefix) => prefix === `m/${second.id}/`)).toHaveLength(1);
       for (const target of targets) expect(store.inspect(`m/${target.id}/`)).toEqual([]);
 
-      const terminal = await mediaCollectionEvidence(database!, targets, home!.partition, uploaderId);
+      const terminal = await mediaCollectionEvidence(database!, targets, home!.partition);
       expect(await realmRevisionPresentation(database!, home!, claimRevisionId)).toEqual({
         avatarMediaId: claimAsset!.id,
         bannerMediaId: null,
@@ -387,9 +362,7 @@ test('Native Realm abandoned icon and banner collection stays bounded across hom
         listPrefixes: store.listPrefixes.filter((prefix) => prefix === firstPrefix || prefix === `m/${second.id}/`),
         terminal,
         workflowId: scheduled.workflowID,
-        partitionWorkflowId: childId,
         workflowStatus: root?.status,
-        partitionStatus: child?.status,
         steps,
       });
     }

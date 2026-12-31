@@ -383,7 +383,9 @@ test('duplicate jobs replay per-object commands without duplicate collected effe
   expect(
     (await admin.query("SELECT * FROM core.outbox WHERE type='com.rezics.content.media.collected.v1'")).rows,
   ).toHaveLength(1);
-  expect((await effects()).receipts).toBe(2);
+  expect((await effects()).receipts).toBe(0);
+  expect((await admin.query("SELECT FROM core.outbox WHERE type='com.rezics.content.media.collection-pending.v1'")).rows)
+    .toHaveLength(1);
 });
 
 test('claim commits after actual selection and fence revalidation preserves its reference and bytes', async () => {

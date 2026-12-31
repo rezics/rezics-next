@@ -289,6 +289,8 @@ CREATE TABLE content.file_resource (
   reserved_files bigint NOT NULL DEFAULT 0 CHECK(reserved_files>=0),
   PRIMARY KEY(route,category,resource_id)
 );
+CREATE INDEX file_resource_erasure ON content.file_resource (owner_kind, owner_id);
+
 CREATE INDEX file_resource_owner ON content.file_resource(owner_kind,owner_id,category,resource_id,route)
  WHERE visible AND (files>0 OR reserved_files>0 OR reserved_bytes>0);
 CREATE TABLE content.file_binding (
