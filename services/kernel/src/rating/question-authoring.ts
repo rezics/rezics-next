@@ -1,4 +1,5 @@
-import { runCommand, authoritativeTimeValue, principalCommandIdentity } from '../command/command.ts';
+import { ratingHistoryCommand } from './history-command.ts';
+import { authoritativeTimeValue, principalCommandIdentity } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingProjectionOpen } from './erasure-guard.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
@@ -93,7 +94,7 @@ export async function createRealmRatingQuestion(
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },
   });
-  return (ratingCapabilities(deps).command ?? runCommand)(
+  return ratingHistoryCommand(ratingCapabilities(deps).command)(
     deps.pool,
     {
       ...identity,

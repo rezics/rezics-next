@@ -1,9 +1,5 @@
-import {
-  runCommand,
-  authoritativeTimeValue,
-  commandAttemptDeadline,
-  principalCommandIdentity,
-} from '../command/command.ts';
+import { ratingHistoryCommand } from './history-command.ts';
+import { authoritativeTimeValue, commandAttemptDeadline, principalCommandIdentity } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import { createHash } from 'node:crypto';
@@ -128,7 +124,7 @@ async function transition(
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },
   });
   const expectedCurrentState = state === 'retired' ? 'active' : 'retired';
-  return (ratingCapabilities(deps).command ?? runCommand)(
+  return ratingHistoryCommand(ratingCapabilities(deps).command)(
     deps.pool,
     {
       ...identity,

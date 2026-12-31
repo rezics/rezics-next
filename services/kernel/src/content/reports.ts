@@ -1,3 +1,4 @@
+import { declareReportHistory } from './erasure-history.ts';
 import { isRealmRuleBlockId, realmRuleSections } from '@rezics/document/realm-rules';
 import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
@@ -594,6 +595,9 @@ export async function createReport(
   };
   return runCommand(dependencies.pool, options, async (tx, command) => {
     if (!validRevision) throw new ReportUnavailableError();
+    await declareReportHistory(
+      tx, actor.kind === 'account' ? actor.accountId : undefined, target.kind === 'account' ? target.id : undefined,
+    );
     const parameters = {
       route: home.route,
       report_id: home.id,

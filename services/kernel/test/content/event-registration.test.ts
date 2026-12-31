@@ -33,6 +33,7 @@ const media = { mediaId, containerId };
 const manuscript = { catalogueId: containerId, documentId: itemId };
 const manuscriptDecision = { targetKind: 'manuscript' as const, targetId: itemId, securityRevision: '2' };
 const fixtures = {
+  'com.rezics.content.erasure-advanced.v1': { marker: crypto.randomUUID() },
   'com.rezics.content.contribution.submitted.v1': { postId: itemId },
   'com.rezics.content.contribution.indexed.v1': {},
   'com.rezics.content.contribution.claimed.v1': {

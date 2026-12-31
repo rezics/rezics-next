@@ -1,3 +1,4 @@
+import { declareContentHistory } from './erasure-history.ts';
 import { jsonParameter } from '../database/json.ts';
 import {
   checkMediaImportRequest,
@@ -297,6 +298,7 @@ export async function importMediaFromUrl(
       if (row.media_id !== resource.id) throw new GrantDeniedError();
       inserted = { tx, transactionId: command.transactionId };
       await initializeResourceGrants(tx, { resource, type: 'content.media', creator: actor.accountId });
+      await declareContentHistory(tx, kind, actor.accountId, 1, body.containerId);
       return {
         value: { mediaId: resource.id },
         events: [

@@ -62,6 +62,12 @@ export const IDENTITY_REPAIR_POINT = work(1, 1, 1, 256, 1);
 export const IDENTITY_REPAIR_WRITE = work(1, 1, 1, 128, 0);
 export const IDENTITY_REPAIR_CONTROL = work(0, 0, 1, 0, 0);
 
+// Identity repair is a single authenticated voter. Authorization holds its
+// seal before replay and fresh serialization reconfirms it before the fence.
+// The original receipt and each emitted event have separate native locators.
+const historyGuards = times(IDENTITY_REPAIR_POINT, 2);
+const historyCopy = work(1, 2, 1, sql('history-locator-insert', 512), 0);
+
 /**
  * Library own-account envelope on the original actor, request and deadline.
  * BEGIN, lock timeout, statement timeout, authoritative time, account SHARE,
@@ -69,6 +75,8 @@ export const IDENTITY_REPAIR_CONTROL = work(0, 0, 1, 0, 0);
  * held for a failed attempt. Access preparation stays outside the resource connection.
  */
 export const IDENTITY_REPAIR_COMMAND_ENVELOPE = add(
+  historyGuards,
+  times(historyCopy, 2),
   IDENTITY_REPAIR_CONTROL,
   IDENTITY_REPAIR_CONTROL,
   IDENTITY_REPAIR_CONTROL,
@@ -82,6 +90,8 @@ export const IDENTITY_REPAIR_COMMAND_ENVELOPE = add(
 );
 
 export const IDENTITY_REPAIR_NO_EFFECT_ENVELOPE = add(
+  historyGuards,
+  historyCopy,
   IDENTITY_REPAIR_CONTROL,
   IDENTITY_REPAIR_CONTROL,
   IDENTITY_REPAIR_CONTROL,
@@ -211,6 +221,7 @@ export const IDENTITY_REPAIR_SELECT_EMPTY = add(
 
 export const IDENTITY_REPAIR_COMMIT_NONEMPTY = add(
   IDENTITY_REPAIR_COMMAND_ENVELOPE,
+  times(historyCopy, IDENTITY_REPAIR_MAX_EVENTS_PER_PAGE - 1),
   IDENTITY_REPAIR_RECEIPT_READ,
   IDENTITY_REPAIR_FRAME_LOCK,
   IDENTITY_REPAIR_PAGE_VOTES,
@@ -238,6 +249,7 @@ export const IDENTITY_REPAIR_COMMIT_REPLAY = add(IDENTITY_REPAIR_NO_EFFECT_ENVEL
 
 export const IDENTITY_REPAIR_COMMIT_ROLLBACK = add(
   IDENTITY_REPAIR_COMMAND_ENVELOPE,
+  times(historyCopy, IDENTITY_REPAIR_MAX_EVENTS_PER_PAGE - 1),
   IDENTITY_REPAIR_RECEIPT_READ,
   IDENTITY_REPAIR_FRAME_LOCK,
   IDENTITY_REPAIR_PAGE_VOTES,
@@ -251,6 +263,7 @@ export const IDENTITY_REPAIR_COMMIT_ROLLBACK = add(
 
 export const IDENTITY_REPAIR_COMMIT_PENDING_EVENTS = add(
   IDENTITY_REPAIR_COMMAND_ENVELOPE,
+  times(historyCopy, IDENTITY_REPAIR_MAX_CONTINUATION_EVENTS - 1),
   IDENTITY_REPAIR_RECEIPT_READ,
   IDENTITY_REPAIR_FRAME_LOCK,
   IDENTITY_REPAIR_PAGE_VOTES,
@@ -267,6 +280,7 @@ export const IDENTITY_REPAIR_CANCEL = add(
 
 export const IDENTITY_REPAIR_WITHDRAWAL_COMMIT = add(
   IDENTITY_REPAIR_COMMAND_ENVELOPE,
+  times(historyCopy, IDENTITY_REPAIR_MAX_EVENTS_PER_PAGE - 1),
   IDENTITY_REPAIR_RECEIPT_READ,
   IDENTITY_REPAIR_FRAME_LOCK,
   IDENTITY_REPAIR_PAGE_VOTES,

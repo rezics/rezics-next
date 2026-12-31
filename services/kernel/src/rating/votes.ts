@@ -1,3 +1,4 @@
+import { ratingHistoryCommand } from './history-command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import type { Pool } from 'pg';
@@ -338,7 +339,7 @@ export function createVoteCommands(config: Dependencies) {
   const capabilities = ratingCapabilities(config);
   const clock = config.capabilities?.clock ?? config.clock;
   const runner = createLibraryCommandRunner({
-    ...(capabilities.command ? { command: capabilities.command } : {}),
+    command: ratingHistoryCommand(capabilities.command),
     pool,
     ...(clock === undefined ? {} : { clock }),
   });
@@ -346,7 +347,7 @@ export function createVoteCommands(config: Dependencies) {
   // Access does not require a live account grant for this action; HTTP PUT votes
   // already admit on the authenticated account plus personal Library exposure.
   const guardedRunner = createLibraryCommandRunner({
-    ...(capabilities.command ? { command: capabilities.command } : {}),
+    command: ratingHistoryCommand(capabilities.command),
     pool,
     ...(clock === undefined ? {} : { clock }),
   });

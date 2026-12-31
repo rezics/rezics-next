@@ -40,7 +40,7 @@ export type DocumentView =
   | (DocumentMetadata &
       Readonly<{ origin: 'import'; source: ImportedSource; rights: Rights }> &
       (AvailableDocument | ErasedDocument))
-  | (DocumentMetadata & Readonly<{ origin: 'account'; author: string; licence: string }> & AvailableDocument);
+  | (DocumentMetadata & Readonly<{ origin: 'account'; author: string | null; licence: string }> & AvailableDocument);
 
 type DocumentReference =
   | Readonly<{ origin: 'import'; row: ImportedFieldView }>

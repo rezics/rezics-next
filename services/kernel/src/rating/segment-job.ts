@@ -1,3 +1,4 @@
+import { coordinateRatingEffect } from './effect-source.ts';
 import { nativeRatingWorkflows } from './adapters/workflows.ts';
 import {
   runCommand,
@@ -652,7 +653,7 @@ export function createRatingSegmentJobEffect(
   client: WorkContext['client'],
   capabilities?: RatingCapabilities,
 ): Effect {
-  return {
+  return coordinateRatingEffect(pool, {
     name: 'rating_segment_job',
     types: [REALM_CHANGED, 'com.rezics.rating.eligibility.changed.v1', COUNTER_CHANGED],
     async run(event: CloudEvent) {
@@ -695,7 +696,7 @@ export function createRatingSegmentJobEffect(
         job,
       );
     },
-  };
+  });
 }
 
 export function ratingSegmentWorkflowId(job: RatingSegmentJob): string {

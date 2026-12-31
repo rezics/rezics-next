@@ -1,3 +1,4 @@
+import { coordinateRatingEffect } from './effect-source.ts';
 import { canCountAt } from './question-target.ts';
 import { nativeRatingWorkflows } from './adapters/workflows.ts';
 import { runCommand, type CommandEvent, type CommandTransaction } from '../command/command.ts';
@@ -411,7 +412,7 @@ export function ratingSubjectMergeWorkflowId(subjectId: string): string {
 }
 
 export function createRatingSubjectMergeJobEffect(pool: Pool, context: WorkContext['client']): Effect {
-  return {
+  return coordinateRatingEffect(pool, {
     name: 'rating_subject_merge_job',
     types: [SUBJECT_MERGED],
     async run(event: CloudEvent) {
@@ -431,7 +432,7 @@ export function createRatingSubjectMergeJobEffect(pool: Pool, context: WorkConte
         job,
       );
     },
-  };
+  });
 }
 
 export function registerRatingSubjectMergeWork(

@@ -41,6 +41,7 @@ export function CONTENT_EVENTS() {
     CONTENT_EVENTS,
     () =>
       ({
+        'com.rezics.content.erasure-advanced.v1': Type.Object({ marker: UUID }, { additionalProperties: false }),
         'com.rezics.content.conversation-activity.projected.v1': Type.Object(
           {
             postIds: Type.Array(UUID, { maxItems: 100, minItems: 1, uniqueItems: true }),

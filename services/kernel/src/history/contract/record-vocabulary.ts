@@ -118,6 +118,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'content.thread.create': 2105,
   'content.post.create': 2106,
   'content.post.revise': 2107,
+  'content.report.create': 2108,
   'access.external-identity.link': 6102,
   'access.external-identity.unlink': 6103,
   'access.agent-claim.create': 6104,

@@ -1,4 +1,5 @@
-import { runCommand, noEffect, principalCommandIdentity, type CommandAuthorization } from '../command/command.ts';
+import { ratingHistoryCommand } from './history-command.ts';
+import { noEffect, principalCommandIdentity, type CommandAuthorization } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import type { Pool } from 'pg';
@@ -320,7 +321,7 @@ export function createSourceClassificationProducer(config: SourceClassificationC
         await writer.finalize?.(tx, attempt, prepared.writerEvidence);
       },
     };
-    return (ratingCapabilities(config).command ?? runCommand)(
+    return ratingHistoryCommand(ratingCapabilities(config).command)(
       config.pool,
       {
         ...principalCommandIdentity(actor),

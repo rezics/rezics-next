@@ -1,3 +1,4 @@
+import { declareContentHistory } from './erasure-history.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import {
@@ -1226,7 +1227,9 @@ export async function createThread(
             ]
           : [];
       const enrolled = await enrollContribution(tx, actor, external, value, command.transactionId);
-      return { value: created.value, events: [...created.events, ...enrolled, ...classifications, ...deltas] };
+      const events = [...created.events, ...enrolled, ...classifications, ...deltas];
+      await declareContentHistory(tx, CREATE_THREAD, authorId, events.length);
+      return { value: created.value, events };
     });
     try {
       await slow.finish(outcome);
@@ -1419,7 +1422,9 @@ export async function createPost(
         visibility === 'published',
       );
       const enrolled = await enrollContribution(tx, actor, external, value, command.transactionId);
-      return { value: created.value, events: [...created.events, ...enrolled] };
+      const events = [...created.events, ...enrolled];
+      await declareContentHistory(tx, CREATE_POST, authorId, events.length);
+      return { value: created.value, events };
     });
     try {
       await slow.finish(outcome);
@@ -1867,6 +1872,8 @@ async function writePostRevision(
         },
         firstPublication,
       );
+      await declareContentHistory(tx, REVISE_POST, author.accountId,
+        revised.events.length + (classification?.choices.length ? 1 : 0));
       if (!classification?.choices.length) return revised;
       return {
         value: revised.value,

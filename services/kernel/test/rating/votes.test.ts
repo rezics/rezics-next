@@ -6,6 +6,7 @@ import type { Account } from '../../src/access/account-data.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { EVENT_TYPES } from '../../src/events/catalogue.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
+import { ACCOUNT_ROLE_BITS, COMMAND_HISTORY_KINDS, encodeLocator } from '../../src/history/contract/index.ts';
 import { createVoteCommands, STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -113,6 +114,47 @@ test('one account has one current vote per question and target in its own partit
     units: 7,
     revision: 1,
   });
+  if (!first) throw new Error('Missing original vote');
+  const partitionNo = partitionOf(route);
+  const receipt = (
+    await database.admin.query<{ storage: string; position: string; sequence: number }>(
+      `SELECT r.idempotency_key AS storage, e.position::text AS position, e.event_seq AS sequence
+     FROM core.receipt r JOIN core.outbox e USING(partition_no,epoch,position)
+     WHERE r.partition_no=$1 AND r.principal_id=$2 AND r.transaction_id=$3
+       AND r.command_kind='rating.vote.put' AND e.type=$4`,
+      [partitionNo, voter.accountId, first.transactionId, eventType],
+    )
+  ).rows[0]!;
+  const [, version, mac] = receipt.storage.split('.');
+  const responseKey = encodeLocator({
+    artifactType: 'command-receipt/v1',
+    partitionNo,
+    principalKind: 'account',
+    principalId: voter.accountId,
+    commandKindId: COMMAND_HISTORY_KINDS['rating.vote.put'],
+    keyVersion: Number(version),
+    keyToken: Buffer.from(mac!, 'base64url').toString('hex'),
+  });
+  const eventKey = encodeLocator({
+    artifactType: 'outbox-event/v1',
+    partitionNo,
+    position: BigInt(receipt.position),
+    eventSeq: receipt.sequence,
+  });
+  const roles = ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS.voter;
+  expect(
+    (
+      await database.admin.query(
+        `SELECT artifact_type,account_id,roles FROM core.history_locator
+     WHERE partition_no=$1 AND ((artifact_type='command-receipt/v1' AND locator=$2)
+       OR (artifact_type='outbox-event/v1' AND locator=$3)) ORDER BY artifact_type`,
+        [partitionNo, Buffer.from(responseKey), Buffer.from(eventKey)],
+      )
+    ).rows,
+  ).toEqual([
+    { artifact_type: 'command-receipt/v1', account_id: voter.accountId, roles },
+    { artifact_type: 'outbox-event/v1', account_id: voter.accountId, roles },
+  ]);
   expect(partitionOf(routeOf(voter.accountId)!)).toBe(partitionOf(route));
   expect(await commands.readOwnVote(voter, STANDARD_QUESTION_ID, subjectId)).toEqual(first);
   expect(await commands.readOwnVote(other, STANDARD_QUESTION_ID, subjectId)).toBeNull();
