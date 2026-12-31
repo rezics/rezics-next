@@ -114,7 +114,7 @@ test('a sourced chapter tag loses only its own matches, mirrors and suppressions
   const hidden = await context('Suppress this tag');
   const local = await context('Different source');
   await select(hidden, []);
-  await select(local, [other.candidate]);
+  const localHead = await select(local, [other.candidate]);
   await f.caughtUp(edition);
   await f.caughtUp(subject);
   await mirrors(
@@ -142,6 +142,18 @@ test('a sourced chapter tag loses only its own matches, mirrors and suppressions
   const receipt = await batch(global, 200);
   expect(await batch(global, 200)).toEqual(receipt);
   expect((await close()).size).toBe(0);
+  // The Global acceptance remains historical evidence, including for a community
+  // inheriting that verdict. Its retracted candidate cannot replace the local source.
+  const stale = await f.call('POST', '/v1/subjects/' + subject + ':adopt', 'owner', {
+    context: local,
+    property,
+    target,
+    mode: 'replace',
+    expected_head: localHead,
+    selection: [{ candidate: global.candidate, rank: 'normal' }],
+  });
+  f.status(stale, 409);
+  expect(stale.body.code).toBe('conflict');
   // A new citation advances history without scheduling another withdrawal.
   const citedAgain = await batch({ ...global, key: randomUUID() }, 200);
   expect(citedAgain.revision).toBe(receipt.revision + 1);
