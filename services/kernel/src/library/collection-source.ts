@@ -426,9 +426,10 @@ function createCollectionSourceRuntime(
       const result = await canonical.readMappings(dependencies.pool, [originalId]);
       return result.value;
     });
-    if (!mapping) throw new ProblemError('dependency_unavailable');
+    // An in-flight identity change proves neither membership nor absence.
+    if (!mapping || mapping.state === 'pending') throw new ProblemError('dependency_unavailable');
     if (mapping.state === 'unavailable') throw new SubjectIdentityUnavailableError(mapping.reason);
-    if (mapping.state !== 'mapped') return false;
+    if (mapping.state === 'absent') return false;
     if (mapping.original !== originalId) throw new ProblemError('dependency_unavailable');
     if (mapping.terminal !== input.subjectId) return false;
     const { actor, at, deadline } = input;

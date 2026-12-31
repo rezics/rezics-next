@@ -231,7 +231,8 @@ require combined native verification.
   Ordinary [membership checks](collection-source.ts) charge one current Semantic mapping per original and
   one metered [reference and Access decision](../semantic/adapters/library-presentation.ts) per endpoint.
   A self-mapping needs one reference. A redirect requires the exact directed pair and a live terminal.
-  State checks every distinct original in the complete group, including evidence for a newer clear.
+  A pending identity leaves membership unresolved. State checks every distinct original in the
+  complete group, including evidence for a newer clear.
   Selection and closure share the caller's remaining allowance. The
   [two-member fixture](../../test/library/canonical-source-runtime.test.ts) repeats both checks within
   4 MiB and verifies that hiding either endpoint withdraws its member.

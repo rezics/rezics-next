@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import * as store from '../../src/library/canonical-source-store.ts';
 import { createCollectionSource } from '../../src/library/collection-source.ts';
 import { CollectionSourceLedger } from '../../src/library/collection-native-work.ts';
+import { librarySemanticObservations } from '../../src/library/semantic-observation.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -176,6 +177,37 @@ test('two redirected members fit selection and closure on one allowance and requ
   const shared = budget();
   await observe(shared, true);
   await observe(shared, true);
+
+  // The canonical generation still points to the old pair when a new identity job starts.
+  const native = librarySemanticObservations();
+  const changing = createCollectionSource({
+    pool: db.pool,
+    access: f.access,
+    semanticObservations: {
+      ...native,
+      canonical: {
+        ...native.canonical,
+        async readMappings(client, ids) {
+          const current = await native.canonical.readMappings(client, ids);
+          const value = current.value.map((mapping) =>
+            mapping.state === 'mapped' && mapping.original === original
+              ? { state: 'pending' as const, original, job: { jobId: crypto.randomUUID(), epoch: mapping.epoch } }
+              : mapping,
+          );
+          return { ...current, value };
+        },
+      },
+    },
+  });
+  const ctx = await context();
+  try {
+    const { source } = await changing.prepare({ ...ctx, collectionId: collection.id, allowance: ownerAllowance() });
+    await expect(
+      changing.containsSubject({ ...ctx, source, subjectId: terminal, allowance: ownerAllowance() }),
+    ).rejects.toMatchObject({ code: 'dependency_unavailable' });
+  } finally {
+    releaseOperationalTime(ctx.at);
+  }
   await f.hide(original);
   await f.hide(destination);
   await f.build(collection.id, 1);
