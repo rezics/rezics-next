@@ -12,6 +12,7 @@ import { feedTools } from './feeds.ts';
 import { subjectTools } from './subjects.ts';
 import { knowledgeTools } from './knowledge.ts';
 import { libraryTools } from './library.ts';
+import { ratingTools } from './ratings.ts';
 import { viewTools } from './views.ts';
 import { handoffTools } from './handoff.ts';
 import { studioTools } from './studio.ts';
@@ -68,6 +69,7 @@ export const agentTopics = [
   'conversations',
   'knowledge',
   'library',
+  'ratings',
   'feeds',
   'publishing',
   'studio',
@@ -225,6 +227,14 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
     if (enabled('knowledge')) tools.push(...knowledgeTools(context));
     // Existing hosts did not opt in to private reading sessions or archive delivery.
     if (options.topics?.includes('library')) tools.push(...libraryTools(context, options.allowLibraryExport === true));
+    if (options.topics?.includes('ratings'))
+      tools.push(
+        ...ratingTools(
+          context,
+          personal,
+          options.topics.length === 1 && !options.publishingAs ? options.host : undefined,
+        ),
+      );
     // A token alone would still personalize Home. Require the full private grant for any account configuration.
     if (enabled('feeds')) tools.push(...feedTools(context, personal));
     if (options.topics?.includes('studio')) tools.push(...studioTools(context, options.dispatcherLifetime));
