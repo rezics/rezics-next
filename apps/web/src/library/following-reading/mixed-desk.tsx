@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
@@ -109,7 +110,7 @@ function Picker({
 
   const { ids, names, pages, loading } = selection;
   const busy = loading.length > 0;
-  const previous = previousWindow(selection.window);
+  const { page, history } = selection.window;
   const older = olderWindow(selection.window, ids, pages);
   const atLatest = selection.window.positions.every((position) => position === 'latest');
   const available = [...names].flatMap(([id, title]) => (title ? [{ id, title }] : []));
@@ -232,6 +233,24 @@ function Picker({
     }
   }
 
+  // A local page points to a vector, keeping the per-Realm cursors private and in selection order.
+  const navigation = (footer = false) => (
+    <VisitedPageNavigation
+      footer={footer}
+      section={m.gapmix_title()}
+      busy={busy}
+      locale={locale}
+      current={page === 1 ? undefined : String(page)}
+      trail={{ page, prior: history.map((_, i) => String(page - history.length + i)) }}
+      offered={older ? String(older.window.page) : null}
+      onSelect={(target, move) => {
+        loadButton.current?.focus();
+        if (move === 'next' && older) return void read(older.window, older.requested);
+        const visit = move === 'first' ? latestWindow(ids) : previousWindow(selection.window, Number(target));
+        if (visit) void read(visit);
+      }}
+    />
+  );
   return (
     <div className="min-w-0 space-y-3 pt-3 text-sm wrap-anywhere">
       <fieldset className="min-w-0">
@@ -282,37 +301,9 @@ function Picker({
         >
           {pages.size && !busy ? m.managed_refresh() : m.gapmix_load({ count: String(ids.length) })}
         </Button>
-        {!atLatest && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              disabled={busy || !previous}
-              onClick={() => {
-                if (!previous) return;
-                loadButton.current?.focus();
-                void read(previous);
-              }}
-            >
-              {m.gapmixpages_previous()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              disabled={busy}
-              onClick={() => {
-                loadButton.current?.focus();
-                void read(latestWindow(ids));
-              }}
-            >
-              {m.gapmixpages_latest()}
-            </Button>
-          </>
-        )}
+        {navigation()}
         <span role="status" className="text-muted-foreground">
-          {busy ? m.gapmix_loading() : !atLatest && !previous ? m.gapmixpages_history() : null}
+          {busy ? m.gapmix_loading() : !atLatest && !history.length ? m.gapmixpages_history() : null}
         </span>
       </div>
       {pages.size > 0 && (
@@ -338,20 +329,7 @@ function Picker({
           }}
         />
       )}
-      {older && (
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={busy}
-          onClick={() => {
-            loadButton.current?.focus();
-            void read(older.window, older.requested);
-          }}
-        >
-          {m.gapmixpages_older()}
-        </Button>
-      )}
+      {pages.size > 0 && navigation(true)}
     </div>
   );
 }

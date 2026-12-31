@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { ImportAction } from '../../features/import-review/controls';
 import type { ShelfLayout, ShelfSize } from '../shelf/shelf-params';
@@ -26,7 +27,7 @@ export function ImportLibraryPageControls({
   const disabled = !available || busy;
   const { visible, failed } = snapshot;
   return (
-    <nav aria-label={m.library_vndb_browse_navigation()} className="flex flex-wrap gap-3">
+    <div role="group" aria-label={m.library_vndb_browse_navigation()} className="flex flex-wrap gap-3">
       {!visible && !failed ? (
         <ImportAction type="button" variant="outline" disabled={disabled} aria-busy={busy} onClick={actions.onRead}>
           {busy ? m.library_vndb_library_loading() : m.library_vndb_library_refresh()}
@@ -39,16 +40,21 @@ export function ImportLibraryPageControls({
       ) : null}
       {visible ? (
         <>
-          {snapshot.previous !== undefined ? (
-            <ImportAction type="button" variant="outline" disabled={disabled || !!failed} onClick={actions.onPrevious}>
-              {m.library_vndb_browse_previous()}
-            </ImportAction>
-          ) : null}
-          {visible.page.next !== null ? (
-            <ImportAction type="button" disabled={disabled || !!failed} onClick={actions.onNext}>
-              {m.library_vndb_browse_next()}
-            </ImportAction>
-          ) : null}
+          <VisitedPageNavigation
+            section={m.library_vndb_browse_navigation()}
+            current={snapshot.cursor ?? undefined}
+            offered={actions.onNext ? visible.page.next : null}
+            busy={disabled || !!failed}
+            trail={{
+              page: snapshot.cursor ? (snapshot.rank ?? null) : 1,
+              prior: snapshot.previous !== undefined && actions.onPrevious ? [snapshot.previous ?? undefined] : [],
+            }}
+            onSelect={(_, movement) => {
+              if (movement === 'next') return actions.onNext?.();
+              if (movement === 'previous') return actions.onPrevious?.();
+              (actions.onRestart ?? actions.onRead)();
+            }}
+          />
           <ImportAction
             type="button"
             variant="outline"
@@ -59,12 +65,12 @@ export function ImportLibraryPageControls({
           </ImportAction>
         </>
       ) : null}
-      {visible || failed ? (
+      {failed ? (
         <ImportAction type="button" variant="outline" disabled={disabled} onClick={actions.onRestart ?? actions.onRead}>
           {m.library_vndb_browse_restart()}
         </ImportAction>
       ) : null}
-    </nav>
+    </div>
   );
 }
 
