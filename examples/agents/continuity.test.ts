@@ -29,7 +29,7 @@ function example(path: string, count: number) {
     memoId: crypto.randomUUID(),
     versionId: crypto.randomUUID(),
     revisionId: crypto.randomUUID(),
-    subjectIds: [] as string[],
+    subjectIds: [] as (string | null)[],
     body,
     sha256: createHash('sha256').update(serializeDocument(body)).digest('hex'),
   };
@@ -396,7 +396,26 @@ test('paired staging needs host approval and an owner memo write is scoped to th
     await expect(owner.review(version, () => ({ selected: [1], link: 1 }))).rejects.toThrow();
     expect(f.writes).toHaveLength(0);
     allowed.add('knowledge_memo.revise');
-    const saved = await owner.review(version, () => ({ selected: [1], link: 1 }));
+    f.memo.subjectIds.push(null);
+    const previous = f.selection().store.load();
+    await owner.review(version, ({ memo }) => {
+      expect(memo).toMatchObject({ hiddenLinks: true, canAddSubject: false });
+      return 'cancel';
+    });
+    await expect(owner.review(version, () => ({ selected: [1], link: 1 }))).rejects.toThrow('catalogue reads');
+    expect(f.selection().store.load()).toEqual(previous);
+    expect(f.writes).toHaveLength(0);
+    f.memo.subjectIds.pop();
+    const withCatalogue = createContinuityHost({
+      ...f.selection(),
+      personalSession: {
+        ...personalSession,
+        sessionId: crypto.randomUUID(),
+        scopes: [...personalSession.scopes, 'agent_subjects:read'],
+      },
+      access: 'draft',
+    });
+    const saved = await withCatalogue.review(version, () => ({ selected: [1], link: 1 }));
     expect(f.writes).toHaveLength(1);
     expect(f.memo.subjectIds).toEqual([f.rows[0]!.subjectId]);
     allowed.delete('knowledge_memo.read');

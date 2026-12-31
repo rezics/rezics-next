@@ -12,6 +12,7 @@ Use the same trusted checkout, account, origin, `REZICS_AGENT_TASK_ID` and
 credential. Keep credentials and assignment IDs out of model inputs. The desk needs no assistant ID.
 
 ```sh
+unset REZICS_AGENT_POLICY_FILE
 export REZICS_AGENT_TOPICS=continuity
 export REZICS_AGENT_ACCESS=read
 bun --no-env-file examples/agents/task-desk.ts
@@ -77,7 +78,8 @@ them or clear the system clipboard.
    keep or pass the focused item, or **X** to clear all choices. For the two books, move to
    the one you want to pass and press **Space**. Unavailable items stay skipped. Choosing
    nothing passes all available items on this page.
-4. If you selected a private memo at enrollment, **M** keeps the focused book and proposes
+4. A paired owner needs `agent_memos:read`, `agent_memos:revise` and `agent_subjects:read`
+   to add a link. If you selected a private memo at enrollment, **M** keeps the focused book and proposes
    one link. Press **M** again to withdraw that choice, or use it on another book to move
    the link. **L** from the task opens a local review without reading or writing the memo.
 5. Press **Enter** to check the complete decision. Read through the last screen. Type
