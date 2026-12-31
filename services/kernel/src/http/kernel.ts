@@ -77,6 +77,7 @@ import type { EconomyInventoryPort, EconomyWalletPort } from '../economy/contrac
 import { listFavorites } from '../content/index.ts';
 import { canCiteCollectionPost } from '../content/about-post.ts';
 import { collectionRoutes } from '../library/collection-routes.ts';
+import { completionRoutes } from '../library/completion-routes.ts';
 import { continueRoutes } from '../library/continue-routes.ts';
 import { feedRoutes } from '../content/feed-routes.ts';
 import { personalLabelRoutes } from '../library/label-routes.ts';
@@ -618,6 +619,14 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
+  completionRoutes(app, {
+    tokens,
+    pool: dependencies.pool,
+    clock,
+    routeKey: dependencies.routeKey,
+    operations: operationCatalogue,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   continueRoutes(app, {
@@ -1220,6 +1229,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof viewerActionsRoutes> &
   RatingHttpApp &
   ReturnType<typeof collectionRoutes> &
+  ReturnType<typeof completionRoutes> &
   ReturnType<typeof continueRoutes> &
   ReturnType<typeof feedRoutes> &
   ReturnType<typeof pinRoutes> &

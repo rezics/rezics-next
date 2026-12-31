@@ -24,6 +24,23 @@ export const LIBRARY_OPERATION_DECLARATIONS = defineOperationDescriptors([
     },
   },
   {
+    operationId: 'library_completion.list',
+    method: 'GET',
+    path: '/v1/libraryCompletions',
+    privateResponse: true,
+    action: 'library_entry:list',
+    audience: 'account',
+    security: [{ scheme: 'bearerAuth' }],
+    exposure: 'gate:personal_library',
+    requiredActions: ['library_entry:list', LIBRARY_CONTINUE_PROGRESS.clientAction],
+    requiredExposures: ['gate:personal_library', `gate:${LIBRARY_CONTINUE_PROGRESS.group}`],
+    resourceTypes: [],
+    contracts: {
+      query: 'library.completion.query',
+      response: 'library.completion.page',
+    },
+  },
+  {
     operationId: 'library_continue.list',
     method: 'GET',
     path: '/v1/libraryContinue',

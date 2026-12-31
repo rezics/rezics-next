@@ -35,6 +35,7 @@ export const LIBRARY_OPERATION_MARKERS = Object.freeze([
   'library_operation.cancel',
   'library_operation.get',
   'library_operation.outcomes',
+  'library_completion.list',
   'library_continue.list',
   'library_record.followed',
   'reading_match.list',

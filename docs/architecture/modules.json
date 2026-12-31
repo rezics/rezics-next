@@ -1452,6 +1452,7 @@
         "services/kernel/src/library/collection-reads.ts",
         "services/kernel/src/library/collection-designation-routes.ts",
         "services/kernel/src/library/collection-routes.ts",
+        "services/kernel/src/library/completion-routes.ts",
         "services/kernel/src/library/continue-routes.ts",
         "services/kernel/src/library/copy-archive-routes.ts",
         "services/kernel/src/library/diary-routes.ts",
