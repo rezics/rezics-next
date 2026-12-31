@@ -17,7 +17,7 @@ admits at most 256 named transactions (257-key lookahead). Caps are local work l
 exceeding one returns unavailable with visible reconciliation debt, never truncation to “no adverse evidence.”
 
 Native reads/writes name owner-leading indexed keys; creator recording touches only named movements and incremental
-aggregates. Charge account/order/receipt/outbox probes, partition counter contention, provider work and DBOS system
+aggregates. Charge account/order/receipt/outbox probes, partition counter contention, provider work and native queue
 persistence separately. No constant-row/cross-machine claim follows from key predicates or timeouts. Existing locator
 and combined-refresh growth evidence contains unresolved native/DBOS examined-row failures; queue/backlog/partition
 fanout and full erasure bounds remain unproved. Do not raise allowances or subtract workflow work to disguise them.
@@ -25,22 +25,22 @@ Serializable command retries are deadline-bounded; the cost bound is the per-att
 
 ## Payment path growth cost
 
-Each operation has independent 1×/8×/64× series for unrelated orders, provider events, receipts and DBOS workflow
-history. The anchor order, provider snapshot, payload and retry configuration stay fixed.
-Provider-event history uses completed installed Stripe-event workflows against a local fake Session with no Commerce
-order; unrelated workflow history uses completed repair workflows for route-valid missing-order IDs, so both axes grow
-without changing Commerce orders or entitlements.
+Each operation has independent 1×/8×/64× series for unrelated orders, provider events, receipts and native work
+history. Keep the anchor order, provider snapshot, payload and retry configuration fixed.
+Use distinct signed events and named repairs for unrelated orders. Drive their actual owner turns to completion
+before the measured operation. Account for claims, lease transitions and completion. A retained fingerprint cannot
+prove the disposition of an earlier SDK copy.
 
 ### Signed webhook ingest
 
-- Touches: one bounded raw body, signature verification, event classification and one durable DBOS event enqueue.
+- Touches: one bounded raw body, signature verification, event classification and one durable Commerce trigger insert.
 - Bound: The 256-KiB body cap bounds input parsing; native statements and rows stay constant and blocks grow logarithmically with unrelated history.
 - Growth check: [payment-path-growth.test.ts](../../../test/commerce/payment-path-growth.test.ts), `Commerce signed webhook ingest / unrelated …`.
 
 ### Order reconciliation
 
-- Touches: one order/session anchor, the fixed fake Stripe Checkout snapshot and the production reconcile/refresh workflow steps.
-- Bound: Native statements and rows stay constant and blocks grow logarithmically with unrelated history; DBOS persistence is inside the measured workflow.
+- Touches: one order/session anchor, the fixed fake Stripe Checkout snapshot and the production reconciliation and refresh turns.
+- Bound: Native statements and rows stay constant and blocks grow logarithmically with unrelated history; the measurement includes the owner checkpoints.
 - Growth check: [payment-path-growth.test.ts](../../../test/commerce/payment-path-growth.test.ts), `Commerce order reconciliation / unrelated …`.
 
 ### Payment settlement

@@ -15,7 +15,7 @@ evidence. A manual grant or seeded entitlement cannot substitute for that journe
 
 Retain every authored cost population and repetition. Provider send counts do not measure bytes; capture failed
 attempts and physical request/response bytes at the actual SDK transport boundary. SQL row counts, LIMIT and
-workflow-shaped fixture rows do not prove examined work or native completed DBOS history. Keep payment, current
+synthetic queue rows cannot prove examined work or successful owner execution. Keep payment, current
 eligibility, bank payout, payable earnings and external-payment attestation distinct.
 
 ## Review the buyer and creator interfaces
@@ -35,7 +35,7 @@ Offer concealment/revise HTTP and buyer-history navigation remain part of the na
 
 Retain [frozen Commerce outcomes](../../../../../specs/commerce-outcomes.test.ts) and
 [native entry/driver](../../../test/commerce/outcomes.test.ts). Signed loopback provider fixtures substitute only for
-Stripe, while native acceptance uses real Auth/Access personas, kernel, PostgreSQL, DBOS and official SDK.
+Stripe, while native acceptance uses real Auth/Access personas, kernel, PostgreSQL, the Commerce worker and the official Stripe SDK.
 Preserve uncertainty on idempotency errors or mismatched old retries. A future dispute status is
 unavailable and preserves the last verified state.
 

@@ -6,12 +6,10 @@ import {
   createNativeEconomyTestFunding,
   type EconomyTestFundingBinding,
 } from '../../src/composition/economy-test-funding.ts';
-import { ECONOMY_TEST_FUNDING_WORK } from '../../src/composition/economy-test-funding-work.ts';
 import { createFundingLedgerBinder } from '../../src/economy/storage/funding-ledger.ts';
 import { createFundingStore } from '../../src/economy/storage/funding-store.ts';
 import { createConfirmedFundingTestRail } from '../../src/economy/storage/funding-test-rail.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { openIsolatedEconomyDatabase } from './fixtures/isolated-database.ts';
@@ -38,37 +36,26 @@ function success<T>(result: { kind: 'ok'; value: T } | { kind: string }): T {
 async function runWorker(environment: 'development' | 'production', target: EconomyTestFundingBinding) {
   const program = `
     import { startWorker, readWorkerConfig } from './src/worker.ts';
-    import { createWorkClient } from './src/work/client.ts';
-    import { ECONOMY_TEST_FUNDING_WORK as work } from './src/composition/economy-test-funding-work.ts';
     const env = process.env;
-    let installed;
+    let services = 0;
     const worker = await startWorker(
       { ...readWorkerConfig(env), handleSignals: false, effectsRelay: false },
       modules => modules.filter(module => module.name === 'economy-test-funding').map(module => ({
         ...module,
-        async register(context) {
-          await module.register(context);
-          installed = await context.client.getSchedule(work.scheduleName);
-          if (installed) await context.client.pauseSchedule(work.scheduleName);
+        register(context) {
+          return module.register({
+            ...context,
+            addService(start) {
+              services++;
+              context.addService(start);
+            },
+          });
         },
       })),
       env,
     );
-    const client = await createWorkClient(env.DATABASE_URL);
-    try {
-      const target = JSON.parse(env.TEST_BINDING);
-      const scheduled = installed ? { ...target, namespace: 'retired-test-rail' } : target;
-      const job = await client.enqueue({ workflowName: work.workflowName, queueName: 'maintenance' }, new Date(), scheduled);
-      const report = {
-        installed: installed ?? null,
-        stale: await job.getResult(),
-        advanced: installed ? await (await client.triggerSchedule(work.scheduleName)).getResult() : null,
-      };
-      console.log('TEST_FUNDING_WORK_RESULT=' + JSON.stringify(report));
-    } finally {
-      await client.close();
-      await worker.stop();
-    }
+    await worker.stop();
+    console.log('TEST_FUNDING_WORK_RESULT=' + JSON.stringify({ services }));
   `;
   const child = Bun.spawn([process.execPath, '-e', program], {
     cwd: import.meta.dir + '/../..',
@@ -76,7 +63,6 @@ async function runWorker(environment: 'development' | 'production', target: Econ
       DATABASE_URL: db.url,
       REYLO_CONFIG: process.env.REYLO_CONFIG,
       NODE_ENV: environment,
-      TEST_BINDING: JSON.stringify(target),
       KERNEL_ECONOMY_BOOK_ID: target.bookId,
       KERNEL_ECONOMY_NODE: target.node,
       KERNEL_ECONOMY_TEST_FUNDING_ASSET_ID: target.assetId,
@@ -209,50 +195,41 @@ test('a local worker settles queued intake and recovers a lost claim while live 
     held: '30',
     available: '10',
   });
-  const client = await createWorkClient(db.url);
-  try {
-    expect(await runWorker('development', target)).toMatchObject({
-      installed: { schedule: '*/10 * * * * *', queueName: 'maintenance', context: target },
-      stale: { kind: 'disabled' },
-      advanced: { kind: 'advanced', attempted: 3, acknowledged: 3 },
-    });
-    expect(success(await store.read(intentId))).toMatchObject({
-      phase: 'confirmed',
-      confirmedMovementId: evidence.observation.movementId,
-    });
-    expect(success(await store.read(queued.intentId))).toMatchObject({ phase: 'confirmed' });
-    expect(success(await store.read(withdrawal.intentId))).toMatchObject({ phase: 'confirmed' });
-    const { entries } = success(await ledger.readStatement({ ...wallet, limit: 10 }));
-    expect(entries.filter((entry) => entry.kind === 'withdrawal')).toMatchObject([
-      { postedDelta: '-30', heldDelta: '-30' },
-    ]);
-    const claimRows = await pool.query(
-      `SELECT action, acknowledgment IS NOT NULL AS acknowledged FROM economy.funding_dispatch_claim
-       WHERE book_id = $1 AND intent_id = $2 ORDER BY action DESC`,
-      [target.bookId, intentId],
-    );
-    expect(claimRows.rows).toEqual([
-      { action: 'submit', acknowledged: false },
-      { action: 'reconcile', acknowledged: true },
-    ]);
-    const untouched = await pool.query(
-      `SELECT count(*)::int AS count FROM economy.funding_dispatch
-       WHERE book_id = $1 AND intent_id = ANY($2::text[]) AND active_claim_id IS NULL AND closed_at IS NULL`,
-      [target.bookId, unrelated],
-    );
-    expect(untouched.rows).toEqual([{ count: unrelated.length }]);
-    expect(success(await ledger.readBalance(wallet))).toMatchObject({ posted: '517', held: '0', available: '517' });
+  expect(await runWorker('development', target)).toEqual({ services: 1 });
+  expect((await pool.query("SELECT 1 FROM dbos.workflow_status WHERE name LIKE 'economy.%' LIMIT 1")).rowCount).toBe(0);
+  expect(success(await store.read(intentId))).toMatchObject({
+    phase: 'confirmed',
+    confirmedMovementId: evidence.observation.movementId,
+  });
+  expect(success(await store.read(queued.intentId))).toMatchObject({ phase: 'confirmed' });
+  expect(success(await store.read(withdrawal.intentId))).toMatchObject({ phase: 'confirmed' });
+  const { entries } = success(await ledger.readStatement({ ...wallet, limit: 10 }));
+  expect(entries.filter((entry) => entry.kind === 'withdrawal')).toMatchObject([
+    { postedDelta: '-30', heldDelta: '-30' },
+  ]);
+  const claimRows = await pool.query(
+    `SELECT action, acknowledgment IS NOT NULL AS acknowledged FROM economy.funding_dispatch_claim
+     WHERE book_id = $1 AND intent_id = $2 ORDER BY action DESC`,
+    [target.bookId, intentId],
+  );
+  expect(claimRows.rows).toEqual([
+    { action: 'submit', acknowledged: false },
+    { action: 'reconcile', acknowledged: true },
+  ]);
+  const untouched = await pool.query(
+    `SELECT count(*)::int AS count FROM economy.funding_dispatch
+     WHERE book_id = $1 AND intent_id = ANY($2::text[]) AND active_claim_id IS NULL AND closed_at IS NULL`,
+    [target.bookId, unrelated],
+  );
+  expect(untouched.rows).toEqual([{ count: unrelated.length }]);
+  expect(success(await ledger.readBalance(wallet))).toMatchObject({ posted: '517', held: '0', available: '517' });
 
-    const pending = await native.port.begin(deposit('production-disabled', '25'));
-    expect(await runWorker('production', target)).toEqual({
-      installed: null,
-      stale: { kind: 'disabled' },
-      advanced: null,
-    });
-    expect(success(await store.read(pending.intentId))).toMatchObject({ phase: 'submitted' });
-    expect(success(await ledger.readBalance(wallet)).posted).toBe('517');
-  } finally {
-    await client.deleteSchedule(ECONOMY_TEST_FUNDING_WORK.scheduleName);
-    await client.close();
-  }
+  const pending = await native.port.begin(deposit('production-disabled', '25'));
+  await pool.query(
+    "UPDATE economy.owner_page SET next_run = statement_timestamp() WHERE book_id = $1 AND lane = 'test_funding'",
+    [target.bookId],
+  );
+  expect(await runWorker('production', target)).toEqual({ services: 0 });
+  expect(success(await store.read(pending.intentId))).toMatchObject({ phase: 'submitted' });
+  expect(success(await ledger.readBalance(wallet)).posted).toBe('517');
 }, 75_000);

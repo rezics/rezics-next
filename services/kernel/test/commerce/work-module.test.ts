@@ -1,7 +1,8 @@
+import { finishCheckout } from './support/checkout-jobs.ts';
 import { expect, test } from 'bun:test';
-import { STRIPE_EVENT_WORKFLOW } from '../../src/commerce/work-contract.ts';
+import { createCommerceWork } from '../../src/commerce/enqueue.ts';
 import { commerceWorkModule } from '../../src/commerce/work-module.ts';
-import { createWorkClient } from '../../src/work/client.ts';
+import { createPool } from '../../src/database/pool.ts';
 import { startWorker, readWorkerConfig } from '../../src/worker.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { startFakeStripe } from './support/fake-stripe.ts';
@@ -12,7 +13,7 @@ const elapsedSeconds = (started: number) => Math.round(((performance.now() - sta
 const reportFixturePhases = (phases: Record<string, number>) =>
   process.stdout.write(`REZICS_KERNEL_FIXTURE_PHASES=${JSON.stringify(phases)}\n`);
 
-test('the configured commerce module runs a workflow using the worker environment', async () => {
+test('the configured commerce module processes a signed event reference using the worker environment', async () => {
   const stripe = startFakeStripe();
   const env = {
     ...process.env,
@@ -28,28 +29,23 @@ test('the configured commerce module runs a workflow using the worker environmen
   };
 
   let worker: Awaited<ReturnType<typeof startWorker>> | undefined;
-  let client: Awaited<ReturnType<typeof createWorkClient>> | undefined;
+  const pool = createPool(databaseUrl);
   const fixturePhases: Record<string, number> = {};
   try {
     const workerBootStarted = performance.now();
     worker = await startWorker(readWorkerConfig(env), undefined, env);
     fixturePhases.workerBoot = elapsedSeconds(workerBootStarted);
     reportFixturePhases({ workerBoot: fixturePhases.workerBoot });
-    client = await createWorkClient(databaseUrl);
-    const workflowID = `commerce-worker:${crypto.randomUUID()}`;
-    const handle = await client.enqueue(
-      { workflowName: STRIPE_EVENT_WORKFLOW, queueName: 'workflows', workflowID },
-      {
-        eventId: `evt_${crypto.randomUUID()}`,
-        type: 'refund.created',
-        created: 0,
-        livemode: false,
-        sessionId: null,
-        paymentIntentId: 'pi_missing',
-      },
-    );
-
-    expect(await handle.getResult()).toBeUndefined();
+    const eventId = `evt_${crypto.randomUUID().replaceAll('-', '')}`;
+    await createCommerceWork(pool).enqueueStripeEvent({
+      eventId,
+      type: 'refund.created',
+      created: 0,
+      livemode: false,
+      sessionId: null,
+      paymentIntentId: 'pi_missing',
+    });
+    await finishCheckout(pool, `stripe:${eventId}`);
     expect(
       stripe.requests.some((request) => request.method === 'GET' && request.path === '/v1/checkout/sessions'),
     ).toBe(true);
@@ -57,7 +53,7 @@ test('the configured commerce module runs a workflow using the worker environmen
     const workerShutdownStarted = performance.now();
     await worker?.stop();
     if (worker) fixturePhases.workerShutdown = elapsedSeconds(workerShutdownStarted);
-    await client?.close();
+    await pool.end();
     stripe.stop();
     if (Object.keys(fixturePhases).length) reportFixturePhases(fixturePhases);
   }

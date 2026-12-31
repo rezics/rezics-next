@@ -1,9 +1,12 @@
+import { checkoutJob, releaseCheckout } from './support/checkout-jobs.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { StripeUnavailableError } from '../../src/commerce/model.ts';
 import { createCommerceWork } from '../../src/commerce/work.ts';
 import { createCommerceWork as createEnqueue } from '../../src/commerce/enqueue.ts';
 import { orderExpiryWorkflowId } from '../../src/commerce/work-contract.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
+import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { routeOf, partitionOf } from '../../src/route/route.ts';
 import { refreshUserFixture } from './support/refresh-user-fixture.ts';
 import { until, workFixture } from './support/work-fixture.ts';
@@ -41,15 +44,18 @@ test('createCommerceWork returns the commerce module without altering the queue 
   ]);
 });
 
-test('a verified paid event delivered twice runs one event parent and one Session-partitioned refresh and grants once in the buyer partition', async () => {
+test('a verified paid event delivered twice runs one Session refresh and grants once in the buyer partition', async () => {
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
   const event = await fixture.deliver('checkout.session.completed', session.id);
-  await Promise.all([createEnqueue(fixture.client).enqueueStripeEvent(event.ref), fixture.finish(event.id)]);
-  expect(await fixture.client.getWorkflow(event.id)).toMatchObject({
-    status: 'SUCCESS',
-    queueName: 'workflows',
-    queuePartitionKey: undefined,
+  await Promise.all([createEnqueue(fixture.pool).enqueueStripeEvent(event.ref), fixture.finish(event.id)]);
+  expect(await checkoutJob(fixture.pool, event.id)).toMatchObject({
+    kind: 'event',
+    status: 'done',
+    intent: null,
+    orderId: null,
+    payload: null,
+    lane: null,
   });
   expect(await fixture.entitlements(order.id)).toMatchObject([
     { account_id: fixture.buyer, route: routeOf(order.id), revoked_at: null },
@@ -57,26 +63,23 @@ test('a verified paid event delivered twice runs one event parent and one Sessio
   expect(await fixture.events(order.id, 'entitlement.granted')).toHaveLength(1);
   expect(await fixture.state(order.id)).toMatchObject({ settlement: 'paid' });
   const checkoutId = `checkout:${session.id}:${event.ref.eventId}`;
-  const steps = await fixture.client.listWorkflowSteps(event.id);
-  expect(steps?.map((step) => step.name)).toEqual([
-    'commerce.resolveCheckout',
-    'commerce.checkoutSync',
-    'DBOS.getResult',
+  const copies = await fixture.pool.query('SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=ANY($1::text[])', [
+    [event.id, checkoutId],
   ]);
-  expect(await fixture.client.getWorkflow(checkoutId)).toMatchObject({
-    status: 'SUCCESS',
-    queueName: 'effects',
-    queuePartitionKey: expect.stringContaining(session.id),
-  });
-  const checkoutSteps = await fixture.client.listWorkflowSteps(checkoutId);
-  expect(checkoutSteps?.map((step) => step.name)).toEqual(['commerce.refreshCheckout']);
-  const receipts = (
-    await fixture.pool.query(
-      'SELECT idempotency_key AS receipt_key, partition_no FROM core.receipt WHERE command_kind=$1 AND idempotency_key=$2',
-      ['commerce.checkout.apply', `wf:${checkoutId}:apply`],
-    )
-  ).rows;
-  expect(receipts).toEqual([{ receipt_key: `wf:${checkoutId}:apply`, partition_no: partitionOf(routeOf(order.id)!) }]);
+  expect(copies.rows).toEqual([]);
+  const receiptKey = encodeReceiptKey(
+    testReceiptKeys(),
+    'commerce.checkout.apply',
+    { kind: 'account', id: fixture.buyer },
+    `wf:${checkoutId}:apply`,
+  );
+  const home = partitionOf(routeOf(order.id)!);
+  const receipts = await fixture.pool.query(
+    `SELECT partition_no FROM core.receipt WHERE partition_no=$1 AND principal_kind='account'
+       AND principal_id=$2 AND command_kind='commerce.checkout.apply' AND idempotency_key=$3`,
+    [home, fixture.buyer, receiptKey],
+  );
+  expect(receipts.rows).toEqual([{ partition_no: home }]);
   expect(Date.parse((await fixture.state(order.id)).observed_at)).toBeGreaterThan(Date.parse('2026-01-01'));
 });
 
@@ -146,13 +149,13 @@ test('a refund arriving before completed never grants, even when completed is de
       Date.now(),
     ),
   )!;
-  await createEnqueue(fixture.client).enqueueStripeEvent(ref);
+  await createEnqueue(fixture.pool).enqueueStripeEvent(ref);
   await fixture.finish(`stripe:${ref.eventId}`);
   expect(await fixture.entitlements(order.id)).toHaveLength(0);
   expect(await fixture.events(order.id, 'entitlement.granted')).toHaveLength(0);
 });
 
-test('serialized Session workflows converge when payment is followed by the final refunded state', async () => {
+test('serialized Session jobs converge when payment is followed by the final refunded state', async () => {
   const { order, session } = await fixture.checkout();
   fixture.transport.fake.pay(session.id);
   const delay = fixture.transport.delayRead();
@@ -162,12 +165,12 @@ test('serialized Session workflows converge when payment is followed by the fina
     await delay.captured;
     const refund = fixture.transport.fake.refund(session.id, { amount: 1200 });
     later = await fixture.deliver('refund.created', refund);
-    const laterId = `checkout:${session.id}:${later.ref.eventId}`;
-    await until(
-      () => fixture.client.getWorkflow(laterId),
-      (row) => row !== undefined,
+    const trigger = later.id;
+    const pending = await until(
+      () => checkoutJob(fixture.pool, trigger),
+      (job) => job?.status === 'waiting',
     );
-    expect(await fixture.client.getWorkflow(laterId)).toMatchObject({ status: 'ENQUEUED', queueName: 'effects' });
+    expect(pending?.lane).toBe((await checkoutJob(fixture.pool, first.id))?.lane);
     expect(await fixture.entitlements(order.id)).toHaveLength(0);
     delay.release();
     await fixture.finish(later.id);
@@ -203,7 +206,11 @@ test('Stripe unavailability retries the provider attempt; a paid-order mismatch 
   fixture.transport.fake.sessions.get(session.id)!.metadata = { order_id: 'another-order' };
   const mismatch = await fixture.deliver('checkout.session.completed', session.id);
   await expect(fixture.finish(mismatch.id)).rejects.toThrow();
-  expect((await fixture.client.getWorkflow(mismatch.id))?.status).toBe('ERROR');
+  expect(await checkoutJob(fixture.pool, mismatch.id)).toMatchObject({
+    status: 'failed',
+    failure: 'mismatch',
+    attempt: 0,
+  });
   expect(await fixture.entitlements(order.id)).toHaveLength(1);
 });
 
@@ -220,6 +227,7 @@ test('a worker killed after a full provider read recovers with a fresh read and 
     const captured = await hold.captured();
     expect((await native.stop())?.pid).toBe(captured.pid);
     expect(await native.receipts(event.child)).toHaveLength(0);
+    await releaseCheckout(native.pool, event.id);
     await native.start();
     await native.finish(event.id);
     expect(native.reads(event.child)).toHaveLength(2);
@@ -240,7 +248,7 @@ test('a worker killed after a full provider read recovers with a fresh read and 
 });
 
 for (const lost of [false, true])
-  test(`${lost ? 'lost' : 'abandoned'} checkout is reconciled by one delayed workflow and repairs a missed completed webhook`, async () => {
+  test(`${lost ? 'lost' : 'abandoned'} checkout is reconciled by one delayed job and repairs a missed completed webhook`, async () => {
     const order = await fixture.order();
     if (lost) {
       fixture.transport.fake.nextCreateFault = 'lost';
@@ -249,21 +257,16 @@ for (const lost of [false, true])
     }
     const id = await fixture.schedule(order.id);
     await fixture.schedule(order.id);
-    const delayed = await fixture.client.getWorkflow(id);
-    expect(delayed).toMatchObject({
-      status: 'DELAYED',
-      workflowName: 'commerce.reconcileOrder',
-      queueName: 'workflows',
-      queuePartitionKey: undefined,
-    });
-    expect(delayed!.delayUntilEpochMS! - Date.now()).toBeGreaterThan(890_000);
-    expect(delayed!.delayUntilEpochMS! - Date.now()).toBeLessThanOrEqual(900_000);
-    await fixture.client.setWorkflowDelay(id, { delayUntilEpochMS: Date.now() });
+    const delayed = await checkoutJob(fixture.pool, id);
+    expect(delayed).toMatchObject({ status: 'scheduled', kind: 'reconcile' });
+    expect(delayed!.nextRun!.getTime() - Date.now()).toBeGreaterThan(890_000);
+    expect(delayed!.nextRun!.getTime() - Date.now()).toBeLessThanOrEqual(900_000);
+    await releaseCheckout(fixture.pool, id);
     await fixture.finish(id);
     const expiryID = orderExpiryWorkflowId(order.id);
     await until(
-      () => fixture.client.getWorkflow(expiryID),
-      (workflow) => workflow?.status === 'DELAYED',
+      () => checkoutJob(fixture.pool, expiryID),
+      (workflow) => workflow?.status === 'scheduled',
     );
     const saved = (
       await fixture.pool.query(
@@ -282,7 +285,8 @@ for (const lost of [false, true])
     expect(await fixture.entitlements(order.id)).toHaveLength(0);
     fixture.transport.fake.pay(saved);
     await fixture.stop();
-    await fixture.start(4_300_000);
+    await releaseCheckout(fixture.pool, expiryID);
+    await fixture.start();
     await fixture.finish(expiryID);
     expect(await fixture.state(order.id)).toMatchObject({ settlement: 'paid' });
     expect(await fixture.entitlements(order.id)).toHaveLength(1);
@@ -300,17 +304,18 @@ for (const lost of [false, true])
 test('reconciliation sleeps durably through expiry and repairs a missed expired webhook', async () => {
   const { order, session } = await fixture.checkout();
   const id = await fixture.schedule(order.id);
-  await fixture.client.setWorkflowDelay(id, { delayUntilEpochMS: Date.now() });
+  await releaseCheckout(fixture.pool, id);
   await fixture.finish(id);
   const expiryID = orderExpiryWorkflowId(order.id);
   await until(
-    () => fixture.client.getWorkflow(expiryID),
-    (workflow) => workflow?.status === 'DELAYED',
+    () => checkoutJob(fixture.pool, expiryID),
+    (workflow) => workflow?.status === 'scheduled',
   );
   expect(await fixture.state(order.id)).toMatchObject({ settlement: 'pending' });
   fixture.transport.fake.expire(session.id);
   await fixture.stop();
-  await fixture.start(4_300_000);
+  await releaseCheckout(fixture.pool, expiryID);
+  await fixture.start();
   await fixture.finish(expiryID);
   expect(await fixture.state(order.id)).toMatchObject({ settlement: 'failed' });
   expect(await fixture.entitlements(order.id)).toHaveLength(0);
@@ -329,7 +334,7 @@ test('a rejected reconciliation create marks the order failed; terminal orders f
   const order = await fixture.order();
   fixture.transport.fake.nextCreateFault = 'rejected';
   const id = await fixture.schedule(order.id);
-  await fixture.client.setWorkflowDelay(id, { delayUntilEpochMS: Date.now() });
+  await releaseCheckout(fixture.pool, id);
   await fixture.finish(id);
   expect(await fixture.state(order.id)).toMatchObject({ settlement: 'failed' });
   const paid = await fixture.checkout();
@@ -337,11 +342,9 @@ test('a rejected reconciliation create marks the order failed; terminal orders f
   await fixture.finish((await fixture.deliver('checkout.session.completed', paid.session.id)).id);
   const before = fixture.transport.fake.requests.length;
   for (const orderId of [order.id, paid.order.id]) {
-    const terminal = `terminal:${orderId}`;
-    await fixture.client.enqueue(
-      { workflowName: 'commerce.reconcileOrder', queueName: 'workflows', workflowID: terminal },
-      orderId,
-    );
+    const terminal = await fixture.schedule(orderId);
+    if ((await checkoutJob(fixture.pool, terminal))?.status === 'scheduled')
+      await releaseCheckout(fixture.pool, terminal);
     await fixture.finish(terminal);
   }
   expect(fixture.transport.fake.requests).toHaveLength(before);
@@ -359,17 +362,14 @@ test('a session outside commerce and a PaymentIntent without a session write not
   );
   await fixture.finish((await fixture.deliver('checkout.session.completed', session.id)).id);
   const id = 'stripe:evt_unrelated';
-  await fixture.client.enqueue(
-    { workflowName: 'commerce.stripeEvent', queueName: 'workflows', workflowID: id },
-    {
-      eventId: 'evt_unrelated',
-      type: 'refund.created',
-      created: 0,
-      livemode: false,
-      sessionId: null,
-      paymentIntentId: 'pi_missing',
-    },
-  );
+  await createEnqueue(fixture.pool).enqueueStripeEvent({
+    eventId: 'evt_unrelated',
+    type: 'refund.created',
+    created: 0,
+    livemode: false,
+    sessionId: null,
+    paymentIntentId: 'pi_missing',
+  });
   await fixture.finish(id);
   expect(
     (
@@ -378,7 +378,7 @@ test('a session outside commerce and a PaymentIntent without a session write not
       )
     ).rows,
   ).toEqual(before.rows);
-  expect((await fixture.client.listWorkflowSteps(id))?.map((step) => step.name)).toEqual(['commerce.resolveCheckout']);
+  expect(await checkoutJob(fixture.pool, id)).toMatchObject({ status: 'done', lane: null, payload: null });
 });
 
 test('lost HTTP creation recovers through a restarted durable worker with the identical Session request', async () => {
@@ -392,7 +392,7 @@ test('lost HTTP creation recovers through a restarted durable worker with the id
   try {
     await fixture.start(0, { successUrl: 'https://changed.test/success', cancelUrl: 'https://changed.test/cancel' });
     const id = await fixture.schedule(order.id);
-    await fixture.client.setWorkflowDelay(id, { delayUntilEpochMS: Date.now() });
+    await releaseCheckout(fixture.pool, id);
     await fixture.finish(id);
     const calls = fixture.transport.fake.requests.filter((r) => r.params.get('client_reference_id') === order.id);
     expect(calls).toHaveLength(2);
@@ -423,13 +423,10 @@ test('Expired uncertain intent makes no new provider create and remains unknown 
   await fixture.stop();
   try {
     await fixture.start(25 * 60 * 60 * 1000);
-    const id = `expired-creation:${order.id}`;
-    const handle = await fixture.client.enqueue(
-      { workflowName: 'commerce.reconcileOrder', queueName: 'workflows', workflowID: id },
-      order.id,
-    );
-    await expect(handle.getResult()).rejects.toThrow();
-    expect((await fixture.client.getWorkflow(id))?.status).toBe('ERROR');
+    const id = await fixture.schedule(order.id);
+    await releaseCheckout(fixture.pool, id);
+    await expect(fixture.finish(id)).rejects.toThrow();
+    expect((await checkoutJob(fixture.pool, id))?.status).toBe('failed');
     expect(await fixture.state(order.id)).toMatchObject({ settlement: 'unknown' });
     const calls = fixture.transport.fake.requests.filter((r) => r.params.get('client_reference_id') === order.id);
     expect(calls).toHaveLength(1);
@@ -457,12 +454,9 @@ test('a never-started order outside captured creation validity fails without ren
   await fixture.stop();
   try {
     await fixture.start(31 * 60 * 1000);
-    const id = `unstarted-creation:${order.id}`;
-    const handle = await fixture.client.enqueue(
-      { workflowName: 'commerce.reconcileOrder', queueName: 'workflows', workflowID: id },
-      order.id,
-    );
-    await handle.getResult();
+    const id = await fixture.schedule(order.id);
+    await releaseCheckout(fixture.pool, id);
+    await fixture.finish(id);
     expect(await fixture.state(order.id)).toMatchObject({ settlement: 'failed' });
     expect(
       fixture.transport.fake.requests.filter((r) => r.params.get('client_reference_id') === order.id),

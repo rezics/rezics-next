@@ -127,7 +127,7 @@ export async function createTerminalErasureFixture() {
         successUrl: 'https://web.test/orders/{ORDER_ID}',
         cancelUrl: 'https://web.test/orders/{ORDER_ID}',
         webhookSecrets: [stripe.webhookSecret],
-        work: createCommerceWork(work),
+        work: createCommerceWork(pool),
       },
       writeRate: createWriteRateLimiter({
         secret: 'terminal-erasure-native-write-rate-secret',

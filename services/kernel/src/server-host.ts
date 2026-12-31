@@ -488,11 +488,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               ...economyConfig,
               ...(config.economyItemHomeId === undefined ? {} : { itemHomeId: config.economyItemHomeId }),
             }),
-            economySpot: withCommittedSpotWake(
-              createNativeEconomySpot(pool, economyConfig),
-              economyConfig,
-              await client,
-            ),
+            economySpot: withCommittedSpotWake(createNativeEconomySpot(pool, economyConfig), economyConfig, pool),
           }),
       ...(economyMarketBinding === undefined
         ? {}
@@ -627,11 +623,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               successUrl: commerce.successUrl,
               cancelUrl: commerce.cancelUrl,
               webhookSecrets: commerce.webhookSecrets,
-              work: {
-                async enqueueStripeEvent(ref) {
-                  await createCommerceWork(await client).enqueueStripeEvent(ref);
-                },
-              },
+              work: createCommerceWork(pool),
             },
           }),
     };

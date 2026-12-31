@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterAll, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool, type PoolClient } from 'pg';
@@ -6,23 +6,22 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { readReceiptKeyRing } from '../../src/command/receipt-key.ts';
 import { createNativeEconomyDatabase, createNativeEconomyLedger } from '../../src/composition/economy.ts';
-import {
-  ECONOMY_CREDIT_EXPIRY_WORK,
-  ECONOMY_MARKET_OWNER_WORK,
-  ECONOMY_SPOT_OWNER_WORK,
-} from '../../src/composition/economy-owner-work.ts';
+import { createEconomyOwnerPages, economyOwnerWorkModule } from '../../src/composition/economy-owner-work.ts';
+import { economyTestFundingWorkModule } from '../../src/composition/economy-test-funding-work.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createNativeEconomySpot } from '../../src/composition/economy-spot.ts';
-import { ECONOMY_SPOT_MATCH_WAKE, withCommittedSpotWake } from '../../src/composition/economy-spot-wake.ts';
+import { withCommittedSpotWake } from '../../src/composition/economy-spot-wake.ts';
 import type { SpotAccessPort } from '../../src/economy/spot-routes.ts';
 import type { AssetProgram } from '../../src/economy/contract.ts';
-import { createEconomyLedger } from '../../src/economy/ledger.ts';
+import { advanceEconomyOwnerPage, createEconomyLedger } from '../../src/economy/ledger.ts';
 import { marketTradeStatus } from '../../src/economy/market/trade.ts';
 import { createNativeMarket } from '../../src/economy/storage/market-runner.ts';
 import type { MarketStoreDatabase } from '../../src/economy/storage/market-store.ts';
-import { createSpotStore } from '../../src/economy/storage/spot-store.ts';
+import { claimSpotMatches, createSpotStore, signalSpotMatch } from '../../src/economy/storage/spot-store.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
+import type { WorkContext } from '../../src/work/registry.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { openBroadEconomyAdmission } from './fixtures/broad-admission.ts';
 
@@ -36,70 +35,20 @@ function value<T>(result: { kind: 'ok'; value: T } | { kind: string }): T {
   return result.value;
 }
 
-async function runWorker(
-  action: string,
-  variables: Record<string, string> = {},
-  workerDeadline = 22_000,
-): Promise<unknown> {
-  const program = `
-    import { startWorker, readWorkerConfig } from './src/worker.ts';
-    import { createKernel } from '../../src/http/kernel.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
-import { createWorkClient } from './src/work/client.ts';
-    import {
-      ECONOMY_CREDIT_EXPIRY_WORK as expiry,
-      ECONOMY_MARKET_OWNER_WORK as market,
-      ECONOMY_SPOT_OWNER_WORK as spot,
-    } from './src/composition/economy-owner-work.ts';
-    const env = process.env;
-    let installed;
-    const worker = await startWorker(
-      { ...readWorkerConfig(env), handleSignals: false, effectsRelay: false },
-      modules => modules.filter(module => module.name === 'economy').map(module => ({
-        ...module,
-        async register(context) {
-          await module.register(context);
-          const client = context.client;
-          installed = await Promise.all([spot, market, expiry].map(schedule => client.getSchedule(schedule.name)));
-          // Keep manual triggering deterministic while testing the actual installed DBOS schedules.
-          for (const entry of installed) if (entry) await client.pauseSchedule(entry.scheduleName);
-        },
-      })),
-      env,
-    );
-    const client = await createWorkClient(env.DATABASE_URL);
-    try {
-      const run = async (schedule) => (await client.triggerSchedule(schedule.name)).getResult();
-      const report = await (async () => { ${action} })();
-      console.log('OWNER_WORK_RESULT=' + JSON.stringify(report));
-    } finally {
-      await client.close();
-      await worker.stop();
-    }
-  `;
-  const processFixture = Bun.spawn([process.execPath, '-e', program], {
-    cwd: import.meta.dir + '/../..',
-    env: workerTestEnv({
-      DATABASE_URL: databaseUrl,
-      REYLO_CONFIG: process.env.REYLO_CONFIG,
-      ...variables,
-    }),
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const timeout = setTimeout(() => processFixture.kill(), workerDeadline);
-  try {
-    const [code, stdout, stderr] = await Promise.all([
-      processFixture.exited,
-      new Response(processFixture.stdout).text(),
-      new Response(processFixture.stderr).text(),
-    ]);
-    const report = stdout.split('\n').find((line) => line.startsWith('OWNER_WORK_RESULT='));
-    if (code !== 0 || !report) throw new Error(`Worker exited ${code}\n${stdout}\n${stderr}`);
-    return JSON.parse(report.slice('OWNER_WORK_RESULT='.length));
-  } finally {
-    clearTimeout(timeout);
-  }
+function pages(bookId: string, itemHomeId?: string, node = 'worker-test') {
+  return createEconomyOwnerPages(pool, {
+    KERNEL_ECONOMY_BOOK_ID: bookId,
+    KERNEL_ECONOMY_NODE: node,
+    KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: itemHomeId,
+  })!;
+}
+
+async function makeDue(bookId: string, lane: string) {
+  const updated = await pool.query(
+    "UPDATE economy.owner_page SET next_run = statement_timestamp() - interval '1 second' WHERE book_id = $1 AND lane = $2",
+    [bookId, lane],
+  );
+  expect(updated.rowCount).toBe(1);
 }
 
 async function spotFixture(bookId: string, seller: string = randomUUID()) {
@@ -226,7 +175,7 @@ async function awardPromotion(bookId: string, id: string, expiresAt: string, acc
   return ledger;
 }
 
-test('absent Economy bindings remove only their schedules and leave already queued owner work inert', async () => {
+test('absent Economy bindings remove only their own schedules and leave native obligations untouched', async () => {
   const bookId = `economy:${randomUUID()}`;
   const itemHomeId = `item:${randomUUID()}`;
   const f = await spotFixture(bookId);
@@ -240,61 +189,52 @@ test('absent Economy bindings remove only their schedules and leave already queu
   const client = await createWorkClient(databaseUrl);
   const neighbor = `economy-test-neighbor-${randomUUID()}`;
   try {
-    const settings = { bookId, node: 'worker-test', itemHomeId };
+    const schedules = [
+      ['economy.spot.ownerWork.every-10-seconds', 'economy.spot.ownerWork'],
+      ['economy.market.ownerWork.every-10-seconds', 'economy.market.ownerWork'],
+      ['economy.creditExpiry.every-10-seconds', 'economy.creditExpiry'],
+      ['economy.testFunding.every-10-seconds', 'economy.testFunding.dispatch'],
+    ] as const;
     await client.applySchedules(
-      [
-        { ...ECONOMY_SPOT_OWNER_WORK },
-        { ...ECONOMY_MARKET_OWNER_WORK },
-        { ...ECONOMY_CREDIT_EXPIRY_WORK },
-        { name: neighbor, workflow: 'unrelated.inventory' },
-      ].map(({ name, workflow }) => ({
-        scheduleName: name,
-        workflowName: workflow,
+      [...schedules, [neighbor, 'unrelated.inventory'] as const].map(([scheduleName, workflowName]) => ({
+        scheduleName,
+        workflowName,
         queueName: 'maintenance',
-        schedule: '17 0 29 2 *',
-        context: settings,
+        schedule: '*/10 * * * * *',
+        context: { bookId, node: 'worker-test', itemHomeId },
       })),
     );
-    const enqueue = (workflowName: string) =>
-      client.enqueue({ workflowName, queueName: 'maintenance' }, new Date(), settings);
-    const spotJob = await enqueue(ECONOMY_SPOT_OWNER_WORK.workflow);
-    const marketJob = await enqueue(ECONOMY_MARKET_OWNER_WORK.workflow);
-    const expiryJob = await enqueue(ECONOMY_CREDIT_EXPIRY_WORK.workflow);
-    const wakeJob = await client.enqueue(
-      { workflowName: ECONOMY_SPOT_MATCH_WAKE, queueName: 'maintenance' },
-      { bookId, node: settings.node, instrumentId: 'unconfigured', sequence: '1' },
-    );
-    const truth = await runWorker(
-      `
-        const [spotJob, marketJob, expiryJob, wakeJob] = await Promise.all(
-          [env.SPOT_JOB, env.MARKET_JOB, env.EXPIRY_JOB, env.WAKE_JOB].map(id => client.retrieveWorkflow(id).getResult()),
-        );
-        return {
-          spotSchedule: (await client.getSchedule(spot.name)) ?? null,
-          marketSchedule: (await client.getSchedule(market.name)) ?? null,
-          expirySchedule: (await client.getSchedule(expiry.name)) ?? null,
-          neighbor: (await client.getSchedule(env.NEIGHBOR))?.status,
-          spotJob, marketJob, expiryJob, wakeJob,
-        };
-      `,
-      {
-        SPOT_JOB: spotJob.workflowID,
-        MARKET_JOB: marketJob.workflowID,
-        EXPIRY_JOB: expiryJob.workflowID,
-        WAKE_JOB: wakeJob.workflowID,
-        NEIGHBOR: neighbor,
+    const disabled = {
+      pool,
+      client,
+      env: {},
+      addService() {
+        throw new Error('Unexpected Economy service without a configured owner');
       },
-    );
-    expect(truth).toEqual({
-      spotSchedule: null,
-      marketSchedule: null,
-      expirySchedule: null,
-      neighbor: 'ACTIVE',
-      spotJob: { kind: 'disabled' },
-      marketJob: { kind: 'disabled' },
-      expiryJob: { kind: 'disabled' },
-      wakeJob: { kind: 'disabled' },
-    });
+    } as unknown as WorkContext;
+    for (const module of [economyOwnerWorkModule, economyTestFundingWorkModule]) {
+      await module.register({ ...disabled, drainOriginals: true });
+    }
+    for (const [name] of schedules) expect(await client.getSchedule(name)).toBeTruthy();
+    for (const module of [economyOwnerWorkModule, economyTestFundingWorkModule]) await module.register(disabled);
+    for (const [name] of schedules) expect(await client.getSchedule(name)).toBeFalsy();
+    expect((await client.getSchedule(neighbor))?.status).toBe('ACTIVE');
+    const [name] = schedules[0];
+    await client.applySchedules([
+      {
+        scheduleName: name,
+        workflowName: 'unrelated.inventory',
+        queueName: 'maintenance',
+        schedule: '17 0 29 2 *',
+        context: {},
+      },
+    ]);
+    try {
+      await expect(economyOwnerWorkModule.register(disabled)).rejects.toThrow('Unexpected owner');
+      expect((await client.getSchedule(name))?.workflowName).toBe('unrelated.inventory');
+    } finally {
+      await client.deleteSchedule(name);
+    }
   } finally {
     await client.deleteSchedule(neighbor);
     await client.close();
@@ -306,6 +246,81 @@ test('absent Economy bindings remove only their schedules and leave already queu
   expect(value(await creditLedger.readStatement({ ...credit, limit: 2 })).entries.map(({ kind }) => kind)).toEqual([
     'issue',
   ]);
+});
+
+test('a replaced owner lease cannot overwrite a recovered cursor and a failed page retries the same key', async () => {
+  const owner = { book: randomUUID(), lane: 'matches' } as const;
+  let calls = 0;
+  const step = async () => {
+    calls++;
+    return { afterInstrument: 'recovered' };
+  };
+  await advanceEconomyOwnerPage(pool, owner, async () => {
+    expect(await advanceEconomyOwnerPage(pool, owner, step)).toBe(false);
+    expect(calls).toBe(0);
+    await makeDue(owner.book, owner.lane);
+    expect(await advanceEconomyOwnerPage(pool, owner, step)).toBe(true);
+    return { afterInstrument: 'obsolete' };
+  });
+  expect(calls).toBe(1);
+  await expect(
+    advanceEconomyOwnerPage(pool, owner, async ({ afterInstrument }) => {
+      expect(afterInstrument).toBe('recovered');
+      throw new Error('lost checkout');
+    }),
+  ).rejects.toThrow('lost checkout');
+  await makeDue(owner.book, owner.lane);
+  expect(
+    await advanceEconomyOwnerPage(pool, owner, async ({ afterInstrument }) => {
+      expect(afterInstrument).toBe('recovered');
+      return null;
+    }),
+  ).toBe(false);
+});
+
+test('a waiting expiry claim reads the recipient committed by the previous page', async () => {
+  const book = randomUUID();
+  const accountId = randomUUID();
+  const assetId = 'expiry-handoff';
+  const expiresAt = await expiryIn(60_000);
+  await awardPromotion(book, assetId, expiresAt, [accountId]);
+  const worker = new Pool({ connectionString: databaseUrl, max: 1 });
+  const writer = await pool.connect();
+  try {
+    const { pid } = (await worker.query('SELECT pg_backend_pid() AS pid')).rows[0];
+    await writer.query('BEGIN');
+    await writer.query(
+      `INSERT INTO economy.owner_page (book_id, lane, scope, next_run, credit_asset, credit_expires_at)
+       VALUES ($1, 'expiry', '', statement_timestamp(), $2, $3)`,
+      [book, assetId, expiresAt],
+    );
+    await writer.query(
+      'UPDATE economy.asset_program_recipient SET expiry_cursor = true WHERE book_id = $1 AND asset_id = $2 AND account_id = $3',
+      [book, assetId, accountId],
+    );
+    let observed: string | null = null;
+    const turn = advanceEconomyOwnerPage(worker, { book, lane: 'expiry' }, async (cursor) => {
+      observed = cursor.afterAccount;
+      return null;
+    });
+    const deadline = Date.now() + 1000;
+    let blocked = false;
+    do {
+      const row = await writer.query('SELECT pg_backend_pid() = ANY(pg_blocking_pids($1)) AS blocked', [pid]);
+      blocked = row.rows[0].blocked;
+      if (!blocked) await Bun.sleep(5);
+    } while (!blocked && Date.now() < deadline);
+    await writer.query('COMMIT');
+    await turn;
+    expect(blocked).toBe(true);
+    expect(observed).toBe(accountId);
+  } catch (error) {
+    await writer.query('ROLLBACK');
+    throw error;
+  } finally {
+    writer.release();
+    await worker.end();
+  }
 });
 
 test('the configured worker settles real spot and market work and pages past an individual match failure', async () => {
@@ -329,48 +344,15 @@ test('the configured worker settles real spot and market work and pages past an 
   for (let index = 0; index < 31; index++) await f.acceptSell(`entry-${String(index).padStart(2, '0')}`);
   await f.acceptCross('zzz');
   const purchase = await marketFixture(bookId, itemHomeId);
-  const client = await createWorkClient(databaseUrl);
-  try {
-    const truth = await runWorker(
-      `
-        const { createHash } = await import('node:crypto');
-        const first = await client.triggerSchedule(spot.name);
-        const page = await first.getResult();
-        const book = { bookId: env.KERNEL_ECONOMY_BOOK_ID, node: env.KERNEL_ECONOMY_NODE };
-        const key = createHash('sha256').update(JSON.stringify([book, first.workflowID, 'entry-30'])).digest('hex');
-        const continuation = await client.retrieveWorkflow('economy:spot:page:' + key).getResult();
-        const old = await client.enqueue(
-          { workflowName: spot.workflow, queueName: 'maintenance' },
-          new Date(), { bookId: book.bookId, node: 'obsolete-node' },
-        );
-        await run(spot);
-        for (let pass = 0; pass < 4; pass++) await run(market);
-        return {
-          spot: installed[0],
-          market: installed[1],
-          page,
-          continuation,
-          stale: await old.getResult(),
-        };
-      `,
-      {
-        KERNEL_ECONOMY_BOOK_ID: bookId,
-        KERNEL_ECONOMY_NODE: 'worker-test',
-        KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: itemHomeId,
-      },
-    );
-    expect(truth).toMatchObject({
-      spot: { status: 'ACTIVE', schedule: '*/10 * * * * *', queueName: 'maintenance' },
-      market: { status: 'ACTIVE', context: { bookId, node: 'worker-test', itemHomeId } },
-      page: { kind: 'advanced', matched: 31, deferred: 1 },
-      continuation: { kind: 'advanced', matched: 1, deferred: 0 },
-      stale: { kind: 'disabled' },
-    });
-  } finally {
-    await client.deleteSchedule(ECONOMY_SPOT_OWNER_WORK.name);
-    await client.deleteSchedule(ECONOMY_MARKET_OWNER_WORK.name);
-    await client.deleteSchedule(ECONOMY_CREDIT_EXPIRY_WORK.name);
-    await client.close();
+  const first = pages(bookId, itemHomeId);
+  expect(await first.matches()).toBe(true);
+  expect(value(await f.store.readOwnOrder('zzz', 'bid', f.buyer)).status).toBe('matching');
+  const resumed = pages(bookId, itemHomeId);
+  expect(await resumed.matches()).toBe(false);
+  await resumed.fills();
+  for (let pass = 0; pass < 4; pass++) {
+    if (pass) await makeDue(bookId, 'market');
+    await resumed.market!();
   }
 
   expect(value(await f.store.readOwnOrder('aaa', 'bid', f.buyer)).status).toBe('matching');
@@ -429,70 +411,40 @@ test('promotional expiry advances account and programme pages past a blocked pos
   await waitForExpiry(expiresAt);
   expect(value(await ledger.readBalance(first))).toMatchObject({ posted: '7', restricted: '7', available: '0' });
 
-  const client = await createWorkClient(databaseUrl);
+  const locked = await pool.connect();
   try {
-    const truth = await runWorker(
-      `
-        const { Pool } = await import('pg');
-        const pool = new Pool({ connectionString: env.DATABASE_URL });
-        async function traverse() {
-          let job = await client.triggerSchedule(expiry.name);
-          const pages = [];
-          for (let pass = 0; pass < 4; pass++) {
-            const page = await job.getResult();
-            pages.push(page);
-            if (!page.next) return pages;
-            job = client.retrieveWorkflow(page.next);
-          }
-          throw new Error('Unexpected expiry continuation');
-        }
-        const hold = await pool.connect();
-        let blocked;
-        let pending;
-        try {
-          await hold.query('BEGIN');
-          await hold.query(
-            'SELECT 1 FROM economy.position WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 FOR UPDATE',
-            [env.KERNEL_ECONOMY_BOOK_ID, env.BLOCKED_ASSET, env.BLOCKED_ACCOUNT],
-          );
-          blocked = await traverse();
-          const waiting = await hold.query(
-            'SELECT asset_id FROM economy.asset_program_expiry WHERE book_id = $1 AND retired_at IS NULL ORDER BY asset_id',
-            [env.KERNEL_ECONOMY_BOOK_ID],
-          );
-          pending = waiting.rows.map(row => row.asset_id);
-        } finally {
-          await hold.query('ROLLBACK');
-          hold.release();
-          await pool.end();
-        }
-        return { schedule: installed[2], blocked, pending, repaired: await traverse(), replay: await run(expiry) };
-      `,
-      {
-        KERNEL_ECONOMY_BOOK_ID: bookId,
-        KERNEL_ECONOMY_NODE: 'worker-test',
-        BLOCKED_ASSET: first.assetId,
-        BLOCKED_ACCOUNT: first.accountId,
-      },
-      32_000,
+    await locked.query('BEGIN');
+    await locked.query(
+      'SELECT 1 FROM economy.position WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 FOR UPDATE',
+      [bookId, first.assetId, first.accountId],
     );
-    expect(truth).toMatchObject({
-      schedule: { status: 'ACTIVE', context: { bookId, node: 'worker-test' } },
-      blocked: [
-        { kind: 'advanced', expired: 31, deferred: 1, next: expect.any(String) },
-        { kind: 'advanced', expired: 1, deferred: 0, next: expect.any(String) },
-        { kind: 'advanced', expired: 1, deferred: 0, next: expect.any(String) },
-        { kind: 'advanced', expired: 0, deferred: 0, next: null },
-      ],
-      pending: [first.assetId, future.assetId],
-      repaired: [{ kind: 'advanced', expired: 1, deferred: 0, next: null }],
-      replay: { kind: 'idle' },
-    });
+    expect(await pages(bookId).expiry()).toBe(true);
+    const markers = async () =>
+      (
+        await pool.query(
+          'SELECT account_id::text FROM economy.asset_program_recipient WHERE book_id = $1 AND expiry_cursor',
+          [bookId],
+        )
+      ).rows;
+    expect(await markers()).toEqual([{ account_id: accounts[31] }]);
+    // Each call creates a new worker. Only the native programme and recipient marker survive.
+    expect(await pages(bookId).expiry()).toBe(true);
+    expect(await markers()).toEqual([]);
+    expect(await pages(bookId).expiry()).toBe(true);
+    expect(await pages(bookId).expiry()).toBe(false);
+    const pending = await pool.query(
+      'SELECT asset_id FROM economy.asset_program_expiry WHERE book_id = $1 AND retired_at IS NULL ORDER BY asset_id',
+      [bookId],
+    );
+    expect(pending.rows.map((row) => row.asset_id)).toEqual([first.assetId, future.assetId]);
   } finally {
-    await client.deleteSchedule(ECONOMY_SPOT_OWNER_WORK.name);
-    await client.deleteSchedule(ECONOMY_CREDIT_EXPIRY_WORK.name);
-    await client.close();
+    await locked.query('ROLLBACK');
+    locked.release();
   }
+  await makeDue(bookId, 'expiry');
+  expect(await pages(bookId).expiry()).toBe(false);
+  await makeDue(bookId, 'expiry');
+  expect(await pages(bookId).expiry()).toBe(false);
 
   const { rows } = await pool.query<{ assetId: string; count: number }>(
     `SELECT asset_id AS "assetId", count(*)::int AS count FROM economy.journal WHERE book_id = $1 AND kind = 'credit_expiry'
@@ -565,36 +517,41 @@ test('the API producer bounds pending wake submissions and preserves all accepta
   const disconnected = new Promise<never>((_resolve, reject) => {
     release = () => reject(new Error('Work admission unavailable'));
   });
-  const requests: string[] = [];
-  const port = withCommittedSpotWake(native, book, {
-    enqueue(options, ..._args) {
-      requests.push(options.workflowID!);
-      return disconnected;
-    },
-  });
+  let requests = 0;
+  const port = withCommittedSpotWake(native, book, pool);
   async function place(index: number) {
     const instrumentId = `pair-${index}`;
     const orderId = `order-${index}`;
-    const receipt = await port.place({
-      accountId: randomUUID(),
-      instrumentId,
-      orderId,
-      deadline: Date.now() + 2000,
-      side: 'buy',
-      price: 1n,
-      lots: 1n,
-    });
+    const receipt = await withQueryAccounting(
+      {
+        connection() {
+          requests++;
+          return disconnected;
+        },
+        query: (_sql, _args, dispatch) => dispatch(),
+      },
+      () =>
+        port.place({
+          accountId: randomUUID(),
+          instrumentId,
+          orderId,
+          deadline: Date.now() + 2000,
+          side: 'buy',
+          price: 1n,
+          lots: 1n,
+        }),
+    );
     expect(receipt).toEqual({ kind: 'ok', value: { orderId, sequence: 1n } });
   }
   await place(0);
   await place(0);
-  expect(requests).toHaveLength(1);
+  expect(requests).toBe(1);
   for (let index = 1; index <= 32; index++) await place(index);
-  expect(requests).toHaveLength(32);
+  expect(requests).toBe(32);
   release();
+  await Bun.sleep(0);
   await place(0);
-  expect(requests).toHaveLength(33);
-  expect(requests.at(-1)).toBe(requests[0]);
+  expect(requests).toBe(33);
 });
 
 test('a committed native HTTP acceptance wakes the exact order and retains cold and stale recovery behavior', async () => {
@@ -635,25 +592,10 @@ test('a committed native HTTP acceptance wakes the exact order and retains cold 
     [GLOBAL_CONTEXT.id, seller, directGrant],
   );
   const closeEconomy = await openBroadEconomyAdmission(pool);
-  const client = await createWorkClient(databaseUrl);
-  let worker: Promise<unknown> | undefined;
   try {
     const binding = { bookId, node };
     const native = createNativeEconomySpot(pool, binding);
-    const attempts: Promise<{ workflowID: string }>[] = [];
-    let failedWake = false;
-    const hooked = withCommittedSpotWake(native, binding, {
-      async enqueue(options, ...args) {
-        const [wake] = args as readonly unknown[];
-        if (typeof wake === 'object' && wake !== null && 'instrumentId' in wake && wake.instrumentId === 'fallback') {
-          failedWake = true;
-          throw new Error('Injected work admission failure');
-        }
-        const admitted = client.enqueue(options, ...args);
-        attempts.push(admitted);
-        return admitted;
-      },
-    });
+    const hooked = withCommittedSpotWake(native, binding, pool);
     const app = createKernel({
       pool,
       routeKey: new Uint8Array(32),
@@ -687,102 +629,62 @@ test('a committed native HTTP acceptance wakes the exact order and retains cold 
     }
 
     expect((await place('wake', 'denied', false)).status).toBe(403);
-    expect(attempts).toHaveLength(0);
-    const hash = createHash('sha256')
-      .update(JSON.stringify([bookId, node, 'wake', '1']))
-      .digest('hex');
-    const expectedWakeId = `economy:spot:accepted:${hash}`;
-    worker = runWorker(
-      `
-        const { Pool } = await import('pg');
-        const { createNativeEconomyDatabase } = await import('./src/composition/economy.ts');
-        const { createSpotStore } = await import('./src/economy/storage/spot-store.ts');
-        const binding = { bookId: env.KERNEL_ECONOMY_BOOK_ID, node: env.KERNEL_ECONOMY_NODE };
-        const pool = new Pool({ connectionString: env.DATABASE_URL });
-        const store = createSpotStore(createNativeEconomyDatabase(pool), binding.bookId);
-        async function waitUntil(ready) {
-          const deadline = Date.now() + 12000;
-          while (!(await ready())) {
-            if (Date.now() >= deadline) throw new Error('Expected committed spot work');
-            await Bun.sleep(25);
-          }
-        }
-        try {
-          await waitUntil(() => client.getWorkflow(env.WAKE_ID));
-          await client.retrieveWorkflow(env.WAKE_ID).getResult();
-          await waitUntil(async () => (await store.readBook('fallback')).value.matchingSequence !== null);
-          const next = (await store.place('wake', {
-            orderId: 'next', accountId: env.WAKE_SELLER, side: 'sell', price: 10n, lots: 1n,
-          })).value;
-          const staleInputs = [
-            { ...binding, instrumentId: 'wake', sequence: '1' },
-            { ...binding, instrumentId: 'fallback', sequence: '1', node: 'old-node' },
-            { ...binding, instrumentId: 'fallback', sequence: '1', bookId: 'old-book' },
-          ];
-          const staleJobs = await Promise.all(staleInputs.map(input =>
-            client.enqueue({ workflowName: env.WAKE_WORKFLOW, queueName: 'maintenance' }, input),
-          ));
-          const stale = await Promise.all(staleJobs.map(job => job.getResult()));
-          const beforeSweep = [
-            (await store.readBook('wake')).value.matchingSequence.toString(),
-            (await store.readBook('fallback')).value.matchingSequence.toString(),
-          ];
-          const recovered = await run(spot);
-          return { stale, beforeSweep, nextSequence: next.sequence.toString(), recovered };
-        } finally { await pool.end(); }
-      `,
-      {
-        KERNEL_ECONOMY_BOOK_ID: bookId,
-        KERNEL_ECONOMY_NODE: node,
-        WAKE_SELLER: seller,
-        WAKE_ID: expectedWakeId,
-        WAKE_WORKFLOW: ECONOMY_SPOT_MATCH_WAKE,
-      },
-      34_000,
-    );
-    void worker.catch(() => {});
-
-    const startupDeadline = Date.now() + 15_000;
-    for (;;) {
-      const schedule = await client.getSchedule(ECONOMY_SPOT_OWNER_WORK.name);
-      if (schedule?.status === 'PAUSED' && (schedule.context as { bookId?: string })?.bookId === bookId) break;
-      if (Date.now() >= startupDeadline) throw new Error('Spot owner worker did not install its schedule');
-      await Bun.sleep(25);
-    }
-
-    const started = performance.now();
+    const worker = pages(bookId, undefined, node);
+    const pending = async () =>
+      (
+        await pool.query(
+          'SELECT instrument_id FROM economy.spot_instrument WHERE book_id = $1 AND wake_at IS NOT NULL',
+          [bookId],
+        )
+      ).rows;
+    expect(await pending()).toEqual([]);
     const first = await place('wake', 'accepted');
     expect(first).toMatchObject({ status: 200, receipt: { orderId: expect.any(String), sequence: '1' } });
-    expect((await attempts[0])?.workflowID).toBe(expectedWakeId);
-    expect(await client.retrieveWorkflow(expectedWakeId).getResult()).toEqual({ kind: 'advanced' });
-    const wakeMilliseconds = Math.round(performance.now() - started);
+    const deadline = Date.now() + 3000;
+    while (!(await pending()).length && Date.now() < deadline) await Bun.sleep(10);
+    expect(await pending()).toEqual([{ instrument_id: 'wake' }]);
+    expect(await claimSpotMatches(pool, { bookId, node: 'obsolete' })).toEqual([]);
+    expect(await claimSpotMatches(pool, { bookId: 'obsolete', node })).toEqual([]);
+    await Promise.all([worker.wake(), pages(bookId, undefined, node).wake()]);
     expect(value(await fixture.store.readOwnOrder('wake', first.receipt.orderId, seller)).status).toBe('resting');
     expect(await place('wake', 'accepted')).toEqual(first);
-    expect((await attempts[1])?.workflowID).toBe(expectedWakeId);
-    expect(await client.listWorkflows({ workflowIDs: [expectedWakeId] })).toHaveLength(1);
+    const next = value(
+      await fixture.store.place('wake', {
+        orderId: 'next',
+        accountId: seller,
+        side: 'sell',
+        price: 10n,
+        lots: 1n,
+      }),
+    );
+    await signalSpotMatch(pool, binding, 'wake', '1');
+    expect(await pending()).toEqual([]);
+    expect(value(await fixture.store.readBook('wake')).matchingSequence).toBe(next.sequence);
 
-    const colder = await place('fallback', 'without-wake');
+    let failedWake = false;
+    const colder = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _args, dispatch) {
+          if (sql.includes('SET wake_sequence')) {
+            failedWake = true;
+            throw new Error('Injected wake admission failure');
+          }
+          return dispatch();
+        },
+      },
+      () => place('fallback', 'without-wake'),
+    );
     expect(colder).toMatchObject({ status: 200, receipt: { orderId: expect.any(String), sequence: '1' } });
+    const failDeadline = Date.now() + 3000;
+    while (!failedWake && Date.now() < failDeadline) await Bun.sleep(10);
     expect(failedWake).toBe(true);
-    expect(await worker).toMatchObject({
-      stale: [{ kind: 'stale' }, { kind: 'disabled' }, { kind: 'disabled' }],
-      beforeSweep: ['3', '1'],
-      nextSequence: '3',
-      recovered: { kind: 'advanced', matched: 2, deferred: 0 },
-    });
+    expect(await pending()).toEqual([]);
+    await worker.matches();
     expect(value(await fixture.store.readOwnOrder('wake', 'next', seller)).status).toBe('resting');
     expect(value(await fixture.store.readOwnOrder('fallback', colder.receipt.orderId, seller)).status).toBe('resting');
-    expect(wakeMilliseconds).toBeLessThan(10_000);
-    process.stdout.write(`Spot HTTP acceptance to exact DBOS result: ${wakeMilliseconds}ms\n`);
   } finally {
-    await worker?.catch(() => {});
-    try {
-      await client.deleteSchedule(ECONOMY_SPOT_OWNER_WORK.name);
-      await client.deleteSchedule(ECONOMY_CREDIT_EXPIRY_WORK.name);
-      await client.close();
-    } finally {
-      await closeEconomy();
-      await pool.query('DELETE FROM access.resource_grant WHERE route = 0 AND transaction_id = $1', [directGrant]);
-    }
+    await closeEconomy();
+    await pool.query('DELETE FROM access.resource_grant WHERE route = 0 AND transaction_id = $1', [directGrant]);
   }
 }, 45_000);

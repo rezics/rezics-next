@@ -4,7 +4,14 @@ import { bindExecutionContract } from '../../src/command/execution-contract.ts';
 import { EFFECTS_CONSUMER, relayEffects } from '../../src/events/effects.ts';
 import { historyExecutionPort } from '../../src/history/application/index.ts';
 import { authoritativeTimeValue, runCommand } from '../../src/command/command.ts';
-import { backfillCreatorSales, runCreatorSaleWorkPage } from '../../src/commerce/creator-sales-work.ts';
+import {
+  registerCreatorSales,
+  runCreatorSaleSweepPage,
+  runCreatorSaleWorkPage,
+} from '../../src/commerce/creator-sales-work.ts';
+import backfillPage from '../../src/commerce/creator-sales-backfill.sql';
+import claimSweep from '../../src/commerce/creator-sales-claim.sql';
+import rescheduleSweep from '../../src/commerce/creator-sales-reschedule.sql';
 import { advanceCommerceErasure } from '../../src/commerce/erasure-participant.ts';
 import { insertOrder } from '../../src/commerce/store.ts';
 import type { Offer } from '../../src/commerce/model.ts';
@@ -29,6 +36,14 @@ let worker: Awaited<ReturnType<typeof composeWork>>;
 let workerStopped = false;
 let client: Awaited<ReturnType<typeof createWorkClient>>;
 let context: WorkContext;
+const oldSchedule = {
+  scheduleName: 'commerce.creatorSales.every-10-minutes',
+  workflowName: 'commerce.creatorSales.sweep',
+  schedule: '*/10 * * * *',
+  queueName: 'maintenance',
+  automaticBackfill: false,
+  cronTimezone: 'UTC',
+};
 
 type OriginalRole = {
   partition_no: number;
@@ -61,13 +76,8 @@ function eventLocator(event: CloudEvent) {
   };
 }
 
-async function seed(
-  creatorAccountId: string,
-  buyerAccountId: string,
-  options: { orderId?: string; delegated?: boolean } = {},
-) {
-  const route = routeOf(buyerAccountId)!;
-  const offer: Offer = {
+function saleOffer(creatorAccountId: string): Offer {
+  return {
     id: newId(routeOf(creatorAccountId)!),
     creatorAccountId,
     targetSubjectId: newId(0x5500),
@@ -80,6 +90,15 @@ async function seed(
     revision: 1,
     contentEdition: null,
   };
+}
+
+async function seed(
+  creatorAccountId: string,
+  buyerAccountId: string,
+  options: { orderId?: string; delegated?: boolean } = {},
+) {
+  const route = routeOf(buyerAccountId)!;
+  const offer = saleOffer(creatorAccountId);
   const requestedBy = options.delegated
     ? `urn:rezics:request:${creatorAccountId}:${newId(routeOf(creatorAccountId)!)}`
     : null;
@@ -208,12 +227,7 @@ async function replay(event: CloudEvent) {
 }
 
 async function page(partition: number) {
-  return runCreatorSaleWorkPage(context, {
-    accounts: [],
-    partition,
-    root: 'creator-sales-admission-test',
-    segment: 0,
-  });
+  return runCreatorSaleWorkPage(context, partition);
 }
 
 async function checkpointEffectsThroughCurrentHead(partition: number) {
@@ -268,6 +282,10 @@ beforeAll(async () => {
   await auth.stop();
   client = await createWorkClient(db.url, db.pool);
   bindExecutionContract(client, workExecutionPort(), historyExecutionPort);
+  await client.applySchedules([oldSchedule]);
+  expect((await client.getSchedule(oldSchedule.scheduleName))?.workflowName).toBe(oldSchedule.workflowName);
+  // Only the selected home is due, even if the fixture crosses a UTC slot.
+  await db.pool.query("UPDATE commerce.creator_sales_sweep SET next_run='infinity'");
   worker = await composeWork(
     [
       {
@@ -289,6 +307,93 @@ afterAll(async () => {
   await db?.close();
 });
 
+test('registration retires only the owned creator sweep and preserves schedules during a drain', async () => {
+  expect(await client.getSchedule(oldSchedule.scheduleName)).toBeFalsy();
+  const registration = {
+    ...context,
+    addNativeEffects() {},
+    addService() {
+      throw new Error('Unexpected creator sales service');
+    },
+  };
+  try {
+    await client.applySchedules([oldSchedule]);
+    await registerCreatorSales({ ...registration, drainOriginals: true });
+    expect((await client.getSchedule(oldSchedule.scheduleName))?.workflowName).toBe(oldSchedule.workflowName);
+    await client.applySchedules([{ ...oldSchedule, workflowName: 'other.sweep' }]);
+    await expect(registerCreatorSales(registration)).rejects.toThrow('Unexpected owner');
+    expect((await client.getSchedule(oldSchedule.scheduleName))?.workflowName).toBe('other.sweep');
+  } finally {
+    await client.deleteSchedule(oldSchedule.scheduleName);
+  }
+});
+
+test('one native sweep lease wins, expires after a crash and rejects stale completion', async () => {
+  const home = 0;
+  const makeDue = () =>
+    db.pool.query('UPDATE commerce.creator_sales_sweep SET next_run=now() WHERE partition_no=$1', [home]);
+  await makeDue();
+  const claims = (await Promise.all([claimSweep.run(db.pool), claimSweep.run(db.pool)])).filter(Boolean);
+  expect(claims).toHaveLength(1);
+  const first = claims[0];
+  if (!first?.lease) throw new Error('Missing first lease');
+  await makeDue();
+  const replacement = await claimSweep.run(db.pool);
+  expect(replacement?.home).toBe(home);
+  expect(replacement?.lease).not.toBe(first.lease);
+  await rescheduleSweep.run(db.pool, { home, lease: first.lease, more: true, retry_seconds: 0 });
+  expect(await runCreatorSaleSweepPage(context)).toBe(false);
+  await makeDue();
+  await db.pool.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [home]);
+  try {
+    await expect(runCreatorSaleSweepPage(context)).rejects.toThrow();
+    expect(
+      (await db.pool.query('SELECT attempt, lease_id FROM commerce.creator_sales_sweep WHERE partition_no=$1', [home]))
+        .rows,
+    ).toEqual([{ attempt: 1, lease_id: null }]);
+  } finally {
+    await db.pool.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [home]);
+    await db.pool.query("UPDATE commerce.creator_sales_sweep SET next_run='infinity' WHERE partition_no=$1", [home]);
+  }
+});
+
+test('a full page of excluded buyouts advances to the first ordinary order', async () => {
+  const buyerAccountId = people.bob.accountId;
+  const route = routeOf(buyerAccountId)!;
+  const offer = saleOffer(people.alice.accountId);
+  const buyout: Offer = {
+    ...offer,
+    workBuyout: {
+      kind: 'work-buyout-v1',
+      workId: offer.targetSubjectId,
+      programmeId: newId(routeOf(offer.targetSubjectId)!),
+      delivery: 'current-and-future-eligible-releases',
+      phase: 'complete',
+    },
+  };
+  const tx = await db.pool.connect();
+  try {
+    await tx.query('BEGIN');
+    const ids = Array.from({ length: 101 }, (_, i) => orderId(route, (i + 1).toString(16).padStart(8, '0')));
+    for (const [index, id] of ids.entries())
+      await insertOrder(
+        tx,
+        route,
+        { id, buyerAccountId, offer: index < 100 ? buyout : offer },
+        { transactionId: newId(route), time: new Date().toISOString() },
+      );
+    const bounds = { first_route: partitionOf(route) * 16, after_route: route };
+    const first = await backfillPage.run(tx, { ...bounds, after_order: orderId(route, '00000000') });
+    expect(first).toHaveLength(100);
+    expect(first.every((row) => !row.eligible)).toBe(true);
+    const next = await backfillPage.run(tx, { ...bounds, after_order: first[99]!.order_id });
+    expect(next).toEqual([{ route, order_id: ids[100], eligible: true }]);
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+  }
+});
+
 test('exact event recovery survives a covered frontier, replay and terminal buyer erasure', async () => {
   const buyer = people.bob.accountId;
   const route = routeOf(buyer)!;
@@ -297,11 +402,29 @@ test('exact event recovery survives a covered frontier, replay and terminal buye
 
   const anchor = await seed(people.alice.accountId, buyer, { orderId: orderId(route, '20000000') });
   await admit(anchor.event);
-  expect(await backfillCreatorSales(context, home)).toBe(true);
+  await db.pool.query('UPDATE commerce.creator_sales_sweep SET next_run=now() WHERE partition_no=$1', [home]);
+  expect(await runCreatorSaleSweepPage(context)).toBe(true);
   expect(
     (await db.pool.query('SELECT phase FROM commerce.creator_sales_frontier WHERE partition_no=$1', [home])).rows,
   ).toEqual([{ phase: 'covered' }]);
-  expect(await page(home)).toBe(true);
+  // The first page processed the order. Its continuation must return the idle home to UTC cadence.
+  expect(await runCreatorSaleSweepPage(context)).toBe(true);
+  expect(
+    (
+      await db.pool.query(
+        `SELECT attempt, lease_id, date_bin(interval '10 minutes',next_run,timestamptz 'epoch')=next_run AS aligned
+         FROM commerce.creator_sales_sweep WHERE partition_no=$1`,
+        [home],
+      )
+    ).rows,
+  ).toEqual([{ attempt: 0, lease_id: null, aligned: true }]);
+  expect(
+    (
+      await db.pool.query(
+        "SELECT 1 FROM dbos.workflow_status WHERE name IN ('commerce.creatorSales','commerce.creatorSales.sweep') LIMIT 1",
+      )
+    ).rows,
+  ).toEqual([]);
   expect(
     (await db.pool.query('SELECT order_id FROM commerce.creator_sale WHERE order_id=$1', [anchor.order.id])).rows,
   ).toHaveLength(1);

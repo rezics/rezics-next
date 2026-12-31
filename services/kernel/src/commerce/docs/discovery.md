@@ -98,18 +98,29 @@ Source, identity and disclosure are confirmed again before return. Null UNKNOWN 
 No prior directory observation, old approval, receipt or capture authorizes delivery. Content retains final byte authority.
 These are sequential bounded observations after independently releasing each home, not a cross-home snapshot.
 
-The default [projection worker](../subject-offer-work.ts) consumes the native offer created/revised/delisted
-outbox events, even with Stripe unconfigured. Duplicate/out-of-order events reread current creator-home source;
-source revision and live reference-version CAS reject older writes. Semantic epochs are compared for exact current
-proof, never ordered across independent control homes. Delisting and indexed moves retain minimal CAS tombstones;
-an older writer cannot overwrite a completed move, and failed final proof retires only its own written version.
+The default [projection worker](../subject-offer-work.ts) consumes offer creation, revision and delisting events
+even with Stripe unconfigured. The effects transaction verifies the committed outbox event and transfers its
+receipt into `commerce.subject_offer_work`. Each offer has one pending key at its creator home. Duplicate and
+out-of-order events reread current source. Source revision and live reference-version CAS reject older writes.
+Semantic epochs are compared for exact current proof, never ordered across independent control homes. Delisting
+and indexed moves retain minimal CAS tombstones. An older writer cannot overwrite a completed move, and failed
+final proof retires only its own written version.
+
+Only the identity job home publishes a mapping. Its admission and publication wakes share one native job and
+epoch key. Participant progress from other homes needs no directory move. Each page checks the published job and
+reopens its one or two ordered prior terminals through `readPublishedIdentityMoveScopes`. After releasing the job
+home, the worker seeks up to 100 raw offer IDs on one terminal, projects current source and verifies the terminal
+owner epoch before checkpointing its slot and last processed ID. This adds no identity participant ACK.
+
+Neither consumer creates SDK inputs, results or errors. A newer wake survives an in-flight completion. A lost
+30-second lease resumes from the committed cursor, and failed pages retry with backoff from one to 512 seconds.
+See [concurrent delivery and recovery](../../../test/commerce/subject-offer-work.test.ts).
+
 The default bounded recovery service pages at most 100 raw offer keys on one actual source home through
 `offer_discovery_source`. One scalar `home/offerId` frontier and version CAS checkpoint independently of released
-source and destination homes; a changed source/identity or owner epoch cannot advance a successful step. Empty
+source and destination homes. A changed source/identity or owner epoch cannot advance a successful step. Empty
 home exhaustion is local source progress, never custody completion. Late inserts behind the frontier have their
-ordinary native outbox effect, and repeated recovery passes revisit retained mapped rows. Semantic's actual
-published identity events and `identityEpochStore.pageChanges` drive indexed original-reference moves; no second
-mapping engine, all-original sweep or identity participant ACK is introduced.
+ordinary native outbox effect, and repeated recovery passes revisit retained mapped rows.
 
 `preparing` means initial/recovery completeness is unavailable. Individually current confirmed positives can still
 be returned. `ready` means only that a native directory bootstrap pass has completed, never complete current offers,

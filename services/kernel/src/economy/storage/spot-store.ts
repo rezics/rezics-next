@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import { withBoundedCommandConnection } from '../../database/pool.ts';
+import signalWake from './spot-wake.sql';
+import claimWakes from './spot-wake-claim.sql';
 import {
   isEconomyBookId,
   isSpotFillId,
@@ -80,7 +83,25 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const nilAccount = '00000000-0000-0000-0000-000000000000';
 const maximumRevision = (1n << 63n) - 1n;
 const leaseSeconds = 30;
-const readyLimit = 32;
+export const SPOT_READY_LIMIT = 32;
+
+type SpotOwner = Readonly<{ bookId: string; node: string }>;
+
+/** Mark only the accepted sequence after commit. Replays cannot rearm a consumed hint. */
+export async function signalSpotMatch(pool: Pool, owner: SpotOwner, instrument: string, sequence: string) {
+  if (!isSpotInstrumentId(instrument) || !isSpotOrderSequence(sequence)) return;
+  await withBoundedCommandConnection(pool, Date.now() + 2000, (tx) =>
+    signalWake.run(tx, { book: owner.bookId, node: owner.node, instrument, sequence }),
+  );
+}
+
+/** The book still owns unmatched orders even if the claimant exits before calling match. */
+export function claimSpotMatches(pool: Pool, owner: SpotOwner) {
+  return withBoundedCommandConnection(pool, Date.now() + 2000, (tx) =>
+    claimWakes.run(tx, { book: owner.bookId, node: owner.node }),
+  );
+}
+
 // This order owner keeps good-until-cancelled holds. Cancellation releases the unallocated remainder.
 const orderExpiry = '9999-12-31T23:59:59.999Z';
 
@@ -617,7 +638,7 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
         const { rows } = await tx.query<{ instrumentId: string; revision: string }>(
           `SELECT instrument_id AS "instrumentId", revision::text FROM economy.spot_instrument
            WHERE book_id = $1 AND instrument_id > $2 AND matching_sequence IS NOT NULL ORDER BY instrument_id LIMIT $3`,
-          [bookId, after ?? '', readyLimit],
+          [bookId, after ?? '', SPOT_READY_LIMIT],
         );
         return ok(rows.map((row) => ({ ...row, revision: BigInt(row.revision) })));
       });
@@ -712,7 +733,7 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
         const { rows } = await tx.query<{ id: string }>(
           `SELECT fill_id AS id FROM economy.spot_fill WHERE book_id = $1 AND settled_at IS NULL
            AND due_at <= statement_timestamp() ORDER BY due_at, fill_id LIMIT $2`,
-          [bookId, readyLimit],
+          [bookId, SPOT_READY_LIMIT],
         );
         return ok(rows.map((row) => row.id));
       });

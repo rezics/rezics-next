@@ -58,10 +58,9 @@ The synthetic deposit and withdrawal routes are available only with explicit dev
 `KERNEL_ECONOMY_TEST_FUNDING_MODE=test`, `KERNEL_ECONOMY_TEST_FUNDING_ASSET_ID` and
 `KERNEL_ECONOMY_TEST_FUNDING_NAMESPACE`. The server omits the routes and their discovery entries without these
 bindings, including in production.
-The development worker drains only the configured synthetic lane. Prepared intents retain their original attempt and
-movement identities across a lost claim. The lane migration admits matching open intents from the prior development
-intake, using its retained destination identity. The production worker removes the synthetic schedule and leaves already
-queued synthetic work inert.
+The development worker reads up to 16 due intents from the exact configured synthetic lane each turn. It validates
+the native destination before a claim. Prepared intents retain their original attempt and movement identities across
+a lost claim. Production leaves synthetic intake inert.
 
 In development, `GET /v1/economy/test-funding/asset` exposes the configured test asset and its scale under
 `wallet:test_funding`. The Wallet shows funding controls when that binding and the current account's operations are
@@ -69,6 +68,19 @@ available. It reads available funds separately with `wallet:read`. The reviewed 
 across an uncertain response. The client supplies the reviewed asset to the existing intent command, which rejects a
 different current binding. A private progress link reopens the account's own intent. Confirmed intents carry the
 original journal transaction UUID, including after a reversal. Pending intents do not have a posting receipt.
+
+## Native owner work
+
+The [owner worker](../../../services/kernel/src/composition/economy-owner-work.ts) starts only the configured
+book operations. Each operation claims its own `economy.owner_page` key, releases that connection, and runs
+one bounded page using the original ledger, fill, repair or funding commands. Market and test funding use the
+exact configured owner scope. Only the current lease token can advance a cursor. A completed pass becomes
+due in ten seconds. A continuation is immediately due. A failed page retries after one second, and a process
+loss leaves the page reclaimable after two minutes. Replays use the original native receipts.
+
+Normal startup matches the schedule name, workflow, queue and cron before removing a retired Economy schedule.
+Drain mode preserves schedules and starts no Economy pages. These operations create no SDK workflows,
+step results or account-bearing continuation payloads. Existing historical copies retain their previous evidence.
 
 ## Book and wallet
 
@@ -201,8 +213,11 @@ across versions of the same programme. Redeeming returns the consumed units to t
 programmes use the wallet transfer rules. Expiring promotional credit is non-transferable and uses redemption
 where the programme permits it. Native time makes expired units unavailable, and a named expiry posting returns
 the remaining units to the issuer. Provider funding uses independently issued assets.
-The owner worker pages due programmes and wallet accounts. A version leaves the ready queue only after the native
-issuer lock proves that no positive wallet balance remains.
+The owner worker advances one due programme and up to 32 positive wallets per page. Its programme key preserves
+the native expiry timestamp. The last attempted wallet marks its existing enrollment row in the same transaction
+as page completion, with at most one marker per book. This lets a restarted worker continue beyond a locked
+wallet. Positive wallets skipped during the pass remain due on the next sweep. A version leaves the ready queue
+only after the native issuer lock proves that no positive wallet balance remains.
 
 The trusted test reward port binds one Incentive action and its original committed source event to an exact
 programme issue. The programme, denomination and amount come from the configured Economy owner. New awards

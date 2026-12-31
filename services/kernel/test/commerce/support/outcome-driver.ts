@@ -13,19 +13,22 @@ import { readExposure } from '../../../src/access/gates/catalogue.ts';
 import { createGrantCommands } from '../../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { createCommerceCommands } from '../../../src/commerce/commands.ts';
-import { createCommerceWork } from '../../../src/commerce/enqueue.ts';
+import { checkoutWorkKey, createCommerceWork } from '../../../src/commerce/enqueue.ts';
+import { checkoutWorkflowId, stripeEventWorkflowId } from '../../../src/commerce/work-contract.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
 import * as store from '../../../src/commerce/store.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { derivedId, newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { createWorkClient } from '../../../src/work/client.ts';
+import { createWorkClient, hasRetainedWorkCopies } from '../../../src/work/client.ts';
 import { readWorkerConfig, startWorker } from '../../../src/worker.ts';
 import { createAuthDatabase } from '../../support/auth-database.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
 import { capture, costOf, openGrowthDatabase, withoutCatalogStatements } from '../../support/growth.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
+import { testReceiptKeys } from '../../support/receipt-keys.ts';
+import { releaseCheckout } from './checkout-jobs.ts';
 import { startFakeStripe } from './fake-stripe.ts';
 import { createNativeEditionFixture, type NativeEditionFixture } from './native-edition-fixture.ts';
 import { trustedAccessPorts } from '../../support/trusted-access.ts';
@@ -109,11 +112,13 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
   let instant = new Date().toISOString();
   let managedPayments = false;
   const workPool = db.openPool({ max: 2 });
+  const routeKey = Buffer.alloc(32, 7);
+  const tokenKey = Buffer.alloc(32, 8);
   // Seeding is outside statement capture. Its own pool keeps the measured pool at one connection.
   const seedPool = new Pool({ connectionString: databaseUrl, max: 8, connectionTimeoutMillis: 10_000 });
   seedPool.on('error', () => {});
   const client = await createWorkClient(databaseUrl, workPool);
-  const work = createCommerceWork(client);
+  const work = createCommerceWork(workPool);
   const account = (route: number) => ({ id: newId(route), route, partition: partitionOf(route) });
   const accounts = {
     buyer: account(0x3300),
@@ -180,8 +185,9 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
         pool: db.pool,
         requestDeadlineMs: 30_000,
         writeRate: createWriteRateLimiter({ secret: 'commerce-fixture-write-rate-secret-with-at-least-32-bytes' }),
-        routeKey: new Uint8Array(32).fill(7),
-        tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) },
+        routeKey,
+        receiptKeys: testReceiptKeys(),
+        tokens: { current: 1, keys: new Map([[1, tokenKey]]) },
         access: (config) =>
           (access = createAccess({
             ...config,
@@ -352,6 +358,8 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
         DATABASE_URL: databaseUrl,
         KERNEL_WORKER_POOL_SIZE: '10',
         KERNEL_EXECUTOR_ID: 'commerce-outcomes',
+        KERNEL_ROUTE_KEY: routeKey.toString('base64url'),
+        KERNEL_SESSION_KEYS: `1:${tokenKey.toString('base64url')}`,
         AUTH_ISSUER: issuer,
         AUTH_AUDIENCE: audience,
         AUTH_JWKS_URL: `${issuer}/.well-known/jwks.json`,
@@ -391,15 +399,20 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
     ]);
     held = false;
   }
-  async function waitForWork(
-    parked: ReadonlySet<string>,
-    partitions: readonly number[] | null,
-    stillSeeding: () => boolean = () => false,
-  ) {
+  async function waitForWork() {
     let quiet = 0;
     for (;;) {
       if (workerFailure) throw new Error(`Production commerce executor: ${workerFailure}`);
-      // One grouped read. Listing every seeded workflow on each pass dominates the suite budget.
+      // PostgreSQL owns checkout deadlines. Advance only the initial reconcile and
+      // expiry timers. Lease recovery, provider backoff and lane ordering stay intact.
+      const checkout = await db.admin.query<{ timer: string | null }>(
+        `SELECT CASE WHEN kind IN ('reconcile','expiry') AND next_run > statement_timestamp()
+                     AND session_lane IS NULL AND lease_id IS NULL AND attempt = 0 THEN intent END AS timer
+           FROM commerce.checkout_work WHERE next_run IS NOT NULL ORDER BY next_run, ordinal LIMIT 1`,
+      );
+      const timer = checkout.rows[0]?.timer;
+      if (timer) await releaseCheckout(db.admin, timer);
+      // Other modules may use the shared executor for original event delivery.
       const pending = await db.admin.query<{
         status: string;
         count: number;
@@ -411,9 +424,7 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
              WHERE status IN ('ERROR', 'CANCELLED', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED')
            ))[1] AS failed_id
          FROM dbos.workflow_status
-         WHERE status <> 'SUCCESS' AND NOT (workflow_uuid = ANY($1::text[]))
-         GROUP BY status`,
-        [[...parked]],
+         WHERE status <> 'SUCCESS' GROUP BY status`,
       );
       const failed = pending.rows.find((row) => row.failed_id);
       if (failed?.failed_id) {
@@ -422,10 +433,7 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
       }
       const delayed = pending.rows.filter((row) => row.status === 'DELAYED');
       if (pending.rows.length && delayed.length === pending.rows.length) {
-        // Jump to the latest queued deadline so this wave runs together. One millisecond
-        // at a time cannot drain the seeded reconciliations inside the suite budget.
-        // Workflows these start are a later wave with later deadlines. PostgreSQL still
-        // supplies command and provider observation times.
+        // Advance the separate executor clock only for SDK deliveries.
         const delayedUntil = Math.max(...delayed.map((row) => Number(row.delay_until ?? Number.NaN)));
         if (!Number.isFinite(delayedUntil)) throw new Error('Delayed workflow has no durable deadline');
         child!.send({ advanceTo: delayedUntil });
@@ -435,16 +443,23 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
          LEFT JOIN core.consumer_checkpoint AS checkpoint
            ON checkpoint.partition_no = partition.partition_no AND checkpoint.consumer = 'effects'
          WHERE partition.position > COALESCE(checkpoint.position, 0)
-           AND ($1::int[] IS NULL OR partition.partition_no = ANY($1::int[]))
          LIMIT 1`,
-        [partitions],
       );
-      if (!pending.rows.length && !backlog.rowCount && !stillSeeding()) {
+      if (!checkout.rowCount && !pending.rows.length && !backlog.rowCount) {
         // The relay enqueues after it commits. A single empty read can land in that gap.
         if (++quiet >= 3) break;
       } else quiet = 0;
       await Bun.sleep(50);
     }
+    // A stranded Session waiter has no due date. It must not look like a successful drain.
+    const incomplete = await db.admin.query(
+      `(SELECT kind, failure FROM commerce.checkout_work
+          WHERE session_lane IS NOT NULL AND next_run IS NULL ORDER BY session_lane, ordinal LIMIT 1)
+       UNION ALL
+       (SELECT kind, failure FROM commerce.checkout_work
+          WHERE failure IS NOT NULL ORDER BY finished_at, ordinal LIMIT 1)`,
+    );
+    if (incomplete.rowCount) throw new Error(`Checkout did not complete: ${JSON.stringify(incomplete.rows[0])}`);
   }
   async function databaseIsIdle() {
     const active = await db.admin.query<{ count: string }>(
@@ -557,10 +572,28 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
         await db.admin.query(`SELECT balance_transaction_id AS id,order_id AS "orderId",kind,
         amount_minor::integer AS "amountMinor" FROM commerce.order_transaction ORDER BY balance_transaction_id`)
       ).rows;
-      const workflows = (await client.listWorkflows({ limit: 10000 }))
-        .map((row) => ({ id: row.workflowID, name: row.workflowName, status: row.status }))
-        .sort((a, b) => a.id.localeCompare(b.id));
-      return { orders, entitlements, events, transactions, workflows };
+      return { orders, entitlements, events, transactions };
+    },
+    async checkoutEvent(eventId, sessionId) {
+      const trigger = stripeEventWorkflowId(eventId);
+      const tx = await db.admin.connect();
+      try {
+        for (const id of [trigger, checkoutWorkflowId(sessionId, eventId)])
+          if (await hasRetainedWorkCopies(tx, id)) throw new Error('Checkout produced SDK history');
+        const rows = await tx.query<{
+          ordinal: string;
+          kind: string;
+          finishedAt: string | null;
+          failure: string | null;
+        }>(
+          `SELECT ordinal::text, kind, finished_at::text AS "finishedAt", failure
+             FROM commerce.checkout_work WHERE trigger_key = $1`,
+          [checkoutWorkKey(trigger)],
+        );
+        return rows.rows[0];
+      } finally {
+        tx.release();
+      }
     },
     async holdWork() {
       await pauseExecutor();
@@ -569,7 +602,7 @@ export async function createCommerceDriver(): Promise<CommerceDriver> {
       await startExecutor();
       // Surface the production relay's stop reason instead of waiting forever
       // for a checkpoint it explicitly refused to advance. Never skip its events.
-      await waitForWork(new Set(), null);
+      await waitForWork();
       // Drain the executor between ticks before holding the next measured operations.
       await pauseExecutor();
     },

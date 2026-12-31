@@ -1,3 +1,4 @@
+import { finishCheckout } from './checkout-jobs.ts';
 import { expect } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
@@ -8,7 +9,6 @@ import { createStripePort } from '../../../src/commerce/stripe.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import type { Actor } from '../../../src/request/access.ts';
-import { createWorkClient } from '../../../src/work/client.ts';
 import { cookies, password, nativeFixture } from '../../access/native-account-bindings-fixture.ts';
 import { openGrowthDatabase } from '../../support/growth.ts';
 import { createPersonas, type Persona } from '../../support/personas.ts';
@@ -32,7 +32,6 @@ export async function purchaseHistoryFixture() {
     maxNetworkRetries: 0,
     clock: () => new Date(),
   });
-  const workClient = await createWorkClient(db.url);
   const service = auth.host.service;
   const app = testKernel({
     pool: db.pool,
@@ -46,7 +45,7 @@ export async function purchaseHistoryFixture() {
       successUrl: 'https://web.test/orders/{ORDER_ID}',
       cancelUrl: 'https://web.test/orders/{ORDER_ID}',
       webhookSecrets: [fake.webhookSecret],
-      work: createCommerceWork(workClient),
+      work: createCommerceWork(db.pool),
     },
   });
   const personas = await createPersonas(app, { version: 1, pool: db.pool, auth });
@@ -194,16 +193,9 @@ export async function purchaseHistoryFixture() {
     );
     expect([200, 202]).toContain(response.status);
     const id = `stripe:${JSON.parse(signed.bytes).id}`;
-    await until(
-      () => workClient.getWorkflow(id),
-      (row) => row?.status === 'SUCCESS' || row?.status === 'ERROR',
-    );
-    await workClient.retrieveWorkflow(id).getResult();
+    await finishCheckout(db.pool, id);
   }
-  // Exercise entitlement point probes among unrelated real grants, rather than a
-  // tiny entitlement table where repeated sequential scans can win the cost estimate.
-  // Each payment still crosses the official Stripe port and signed native webhook.
-  // Leave half of the eight workflow slots for the checkout children awaited by events.
+  // Populate native entitlement point probes through bounded groups of signed payments.
   for (let offset = 0; offset < 512; offset += 4) {
     const orders = await Promise.all(Array.from({ length: 4 }, () => checkout(background)));
     for (const order of orders) fake.pay(order.checkoutSessionId!);
@@ -238,7 +230,6 @@ export async function purchaseHistoryFixture() {
       worker.kill('SIGKILL');
       await worker.exited;
       fake.stop();
-      await workClient.close();
       await auth.close();
       await db.close();
     },
