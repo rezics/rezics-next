@@ -8,13 +8,14 @@ out=video/play/harbour-lights
 mkdir -p "$out"
 
 # Each still starts an independently decodable six-second fragment and a preview.
+# Quarter-second frames keep the buffered endpoint exact when Chrome truncates to microseconds.
 for id in "${stills[@]}"; do
   cat "$prefix$id/webp-960"
 done | (
   cd "$out"
   ffmpeg -v error -y -f image2pipe -framerate 1/6 -c:v webp -i pipe:0 \
-    -vf fps=6 -c:v libx264 -profile:v high -level:v 3.1 -pix_fmt yuv420p \
-    -crf 25 -bf 0 -g 36 -sc_threshold 0 -threads 1 \
+    -vf fps=4 -c:v libx264 -profile:v high -level:v 3.1 -pix_fmt yuv420p \
+    -crf 25 -bf 0 -g 24 -sc_threshold 0 -threads 1 \
     -f hls -hls_time 6 -hls_playlist_type vod -hls_segment_type fmp4 \
     -hls_fmp4_init_filename t1-0.m4s -hls_flags independent_segments -start_number 1 \
     -hls_segment_filename 't1-%d.m4s' -master_pl_name master.m3u8 t1.m3u8 \
