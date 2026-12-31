@@ -11,6 +11,7 @@ import { historyTools } from './library-history.ts';
 import { insightsTool } from './library-insights.ts';
 import { progressTools } from './library-progress.ts';
 import { readingDayTools } from './library-reading-days.ts';
+import { readingGoalTools } from './reading-goals.ts';
 import { readingShelfTools } from './reading-shelf.ts';
 import { collectionDesignationTools } from './collection-designation.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
@@ -130,6 +131,7 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
     ...historyTools(context),
     insightsTool(context),
     ...readingDayTools(context),
+    ...readingGoalTools(context),
     ...feedbackTools(context),
     ...hostedReadingTools(context),
     ...copyTools(context),
