@@ -1,4 +1,4 @@
-import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
+import { createProofKey, proofClockSkewSeconds, signDPoP } from '@rezics/auth-contract/dpop';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
   DEVICE_AUTHORIZATION_SCOPES,
@@ -10,6 +10,7 @@ import {
   isPersonalAgentLifetime,
   personalAgentLifetimeSeconds,
 } from '@rezics/auth-contract';
+import { decodeJwt } from 'jose';
 import { setTimeout as delay } from 'node:timers/promises';
 
 type ProofKey = Awaited<ReturnType<typeof createProofKey>>;
@@ -119,6 +120,14 @@ function isSecondCount(value: unknown, maximum: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= maximum;
 }
 
+function refreshToken(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9._-]{32,256}$/iu.test(value);
+}
+
+function accessToken(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 8_192 && /^[A-Za-z0-9._~+/\-]+=*$/u.test(value);
+}
+
 function readOffer(reply: Record<string, unknown>, verificationUri: string) {
   const { device_code, user_code, expires_in } = reply;
   const interval = reply.interval === undefined ? 5 : reply.interval;
@@ -139,9 +148,7 @@ function readOffer(reply: Record<string, unknown>, verificationUri: string) {
 function readAccessToken(reply: Record<string, unknown>, expected: readonly string[]) {
   const { access_token, token_type, expires_in, scope } = reply;
   if (
-    typeof access_token !== 'string' ||
-    access_token.length > 8_192 ||
-    !/^[A-Za-z0-9._~+/\-]+=*$/u.test(access_token) ||
+    !accessToken(access_token) ||
     typeof token_type !== 'string' ||
     token_type.toLowerCase() !== 'dpop' ||
     !isSecondCount(expires_in, 300) ||
@@ -244,7 +251,7 @@ function deviceClient(
         AbortSignal.any([signal, pollTimeout]),
         key,
       ).catch(() => undefined);
-      signal.throwIfAborted();
+      if (!poll?.ok) signal.throwIfAborted();
       if (poll && poll.status >= 300 && poll.status < 400) {
         await poll.body?.cancel().catch(() => {});
         throw new Error('REZICS could not complete device authorization.');
@@ -253,12 +260,13 @@ function deviceClient(
         readReply(poll).catch((error: unknown) => {
           if (!pollTimeout.aborted) throw error;
         }));
+      // If a reply survived cancellation, give the named client its chance to revoke.
+      if (poll?.ok && reply) return { reply, key, sentAt };
       signal.throwIfAborted();
       if (!poll || !reply) {
         interval *= 2;
         continue;
       }
-      if (poll.ok) return { reply, key, sentAt };
       if (reply.error === 'authorization_pending') continue;
       if (reply.error === 'slow_down') {
         interval += 5_000;
@@ -275,6 +283,7 @@ function deviceClient(
   async function authorize(showCode: (code: string, uri: string) => void, signal: AbortSignal) {
     const scopes = DEVICE_AUTHORIZATION_SCOPES;
     const { reply, key } = await exchange({ scope: scopes.join(' ') }, showCode, signal);
+    signal.throwIfAborted();
     const token = readAccessToken(reply, scopes);
     return {
       ...deviceAccess(new URL(catalogSetting).origin, token, key),
@@ -292,7 +301,18 @@ function deviceClient(
       throw new Error('Choose a device name and permissions for this application.');
     const scopes = [...requested];
     const { reply, key, sentAt } = await exchange({ scope: scopes.join(' '), device_name: name }, showCode, signal);
-    return readSession(clientId, reply, scopes, key, sentAt);
+    try {
+      signal.throwIfAborted();
+      return readSession(clientId, reply, scopes, key, sentAt);
+    } catch (error) {
+      // A successful first redemption has no saved family for a later disconnect. Use
+      // only this issuer's reply and the fresh proof key, even when validation failed.
+      if (clientId === PERSONAL_AGENT_CLIENT_ID) {
+        if (refreshToken(reply.refresh_token)) await revoke(reply.refresh_token, 'refresh_token', key).catch(() => {});
+        else if (accessToken(reply.access_token)) await revoke(reply.access_token, 'access_token', key).catch(() => {});
+      }
+      throw error;
+    }
   }
 
   async function renewDevice(previous: DeviceGrant) {
@@ -375,9 +395,9 @@ function validGrant(value: unknown, clientId: DeviceClientId): value is DeviceGr
       !Number.isSafeInteger(approvedUntil) ||
       approvedUntil <= 0 ||
       approvedUntil % 1000 !== 0 ||
-      approvedUntil > now + personalAgentLifetimeSeconds(lifetime) * 1000 ||
+      approvedUntil > now + (personalAgentLifetimeSeconds(lifetime) + proofClockSkewSeconds) * 1000 ||
       grant.refreshUntil > approvedUntil ||
-      grant.refreshUntil > now + idleLimit * 1000
+      grant.refreshUntil > now + Math.min(idleLimit, personalAgentLifetimeSeconds(lifetime)) * 1000
     )
       return false;
   } else if ('clientId' in grant || 'lifetime' in grant || 'approvedUntil' in grant) return false;
@@ -389,8 +409,7 @@ function validGrant(value: unknown, clientId: DeviceClientId): value is DeviceGr
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(grant.accountId) &&
     typeof grant.grantId === 'string' &&
     /^[a-z0-9_-]{43}$/iu.test(grant.grantId) &&
-    typeof grant.refresh === 'string' &&
-    /^[a-z0-9._-]{32,256}$/iu.test(grant.refresh) &&
+    refreshToken(grant.refresh) &&
     isDeviceScopeSet(clientId, grant.scopes)
   );
 }
@@ -414,22 +433,39 @@ function readSession(
     !isSecondCount(expires_in, 300)
   )
     throw invalid;
+  const scopes = scope.split(' ');
+  const token = readAccessToken(reply, scopes);
+  if (token === refresh_token) throw invalid;
   const grant: DeviceGrant = {
     key,
     accountId: account_id,
     grantId: grant_id,
     refresh: refresh_token,
     refreshUntil: sentAt + refresh_expires_in * 1000,
-    scopes: scope.split(' '),
+    scopes,
   };
   if (clientId === PERSONAL_AGENT_CLIENT_ID) {
     const { agent_lifetime: lifetime, approval_expires_at: absolute } = reply;
+    // Compare issuer deadlines in the issuer's clock. The fresh response comes
+    // from the pinned token endpoint. Kernel verifies the token on every use.
+    let issuedAt: number | undefined;
+    try {
+      issuedAt = decodeJwt(token).iat;
+    } catch {
+      throw invalid;
+    }
+    const now = Date.now();
     if (
       !isPersonalAgentLifetime(lifetime) ||
+      typeof issuedAt !== 'number' ||
+      !Number.isSafeInteger(issuedAt) ||
+      issuedAt < Math.floor(sentAt / 1000) - proofClockSkewSeconds ||
+      issuedAt > Math.floor(now / 1000) + proofClockSkewSeconds ||
       typeof absolute !== 'number' ||
       !Number.isSafeInteger(absolute) ||
-      absolute * 1000 <= Date.now() ||
-      refresh_expires_in > absolute - Math.floor(sentAt / 1000) ||
+      absolute * 1000 <= now ||
+      absolute - issuedAt > personalAgentLifetimeSeconds(lifetime) ||
+      refresh_expires_in > absolute - issuedAt ||
       expires_in > refresh_expires_in ||
       (previous && (previous.lifetime !== lifetime || previous.approvedUntil !== absolute * 1000))
     )
@@ -437,9 +473,10 @@ function readSession(
     grant.clientId = clientId;
     grant.lifetime = lifetime;
     grant.approvedUntil = absolute * 1000;
-    // Preserve the browser decision. Only extended access has a sliding idle deadline.
+    // Never add clock tolerance to a usable deadline. Only extended access can slide.
     grant.refreshUntil = Math.min(grant.refreshUntil, grant.approvedUntil);
     if (previous && lifetime !== 'extended') grant.refreshUntil = Math.min(grant.refreshUntil, previous.refreshUntil);
+    if (grant.refreshUntil <= now) throw invalid;
   }
   if (
     !validGrant(grant, clientId) ||
@@ -449,7 +486,5 @@ function readSession(
       : grant.scopes.length !== allowed.length)
   )
     throw invalid;
-  const token = readAccessToken(reply, grant.scopes);
-  if (token === refresh_token) throw invalid;
   return { grant, token, expiresAt: Math.min(grant.refreshUntil, sentAt + expires_in * 1000) };
 }

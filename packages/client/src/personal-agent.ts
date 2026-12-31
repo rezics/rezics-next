@@ -153,6 +153,8 @@ export async function connectPersonalAgent(
     });
   try {
     const sessionId = await identify(client, issued, input.accountId);
+    if (input.signal.aborted)
+      throw new PersonalSessionError('Connection cancelled. Check Account Security if you already approved.');
     if (!validPersonalAgentGrant(issued.grant)) throw reconnect();
     const record: Connection = {
       state: 'active',
