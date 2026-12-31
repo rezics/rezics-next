@@ -57,6 +57,31 @@ export function workEditionSelection(filter: DiscoveryFilterDocument | undefined
   return edition && work;
 }
 
+/** Only a direct live type can reserve a cue. Range priority never supplies the displayed count. */
+export function bookCardSelection(filter: DiscoveryFilterDocument | undefined, live: boolean, textField: boolean) {
+  const properties = new Set<string>();
+  const options: { bookChoices?: 'catalogue' | 'workEditions' } = {};
+  function visit(node: DiscoveryFilterDocument, direct = true) {
+    if ('and' in node) node.and.forEach((child) => visit(child, direct));
+    else if ('or' in node) node.or.forEach((child) => visit(child, false));
+    else if ('not' in node) visit(node.not, false);
+    else if (
+      live &&
+      direct &&
+      'type' in node &&
+      node.type.in.length === 1 &&
+      (node.type.in[0] === 'schema:Book' || node.type.in[0] === 'bf:Instance')
+    )
+      options.bookChoices = 'catalogue';
+    else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
+  }
+  if (filter !== undefined) {
+    visit(filter);
+    if (live && !textField && workEditionSelection(filter)) options.bookChoices = 'workEditions';
+  }
+  return { bookCounts: [...properties], ...options };
+}
+
 /** Keep the same priority before and after disclosure. A missing fact leaves space for the next
  * property. The holder's reader checks availability, then emits at most four nonempty properties. */
 export function bookCardFactOrder(

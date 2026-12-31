@@ -16,15 +16,15 @@ import {
 } from '@rezics/composition';
 import {
   BOOK_TAG_LIMIT,
+  EDITION_CARD_PROPERTIES,
   WORK_EDITION_FACTS,
   directBookTagIds,
-  workEditionSelection,
+  bookCardSelection,
   bookCardFactOrder,
   calendarRangeMatches,
   compareDecimals,
   parseDiscoveryFilter,
   readBookCharacterSearch,
-  walkDiscoveryFilter,
   type DiscoveryFilterDocument,
 } from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -501,6 +501,8 @@ function byRealmRating(rows: ReviewItem[]) {
 
 type SearchInput = {
   descriptions?: boolean;
+  textField?: string;
+  realmId?: string;
   bookPreviewDay?: number;
   properties?: string[];
   collectionDirectory?: { presentationKind?: string; curator?: string; subject?: string; order: 'recent' | 'popular' };
@@ -534,9 +536,12 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
     (!text ||
       matchesText(
         text,
-        [...Object.values(entry.labels), entry.description, entry.creator?.label ?? ''].map((value) =>
-          value.toLocaleLowerCase(),
-        ),
+        [
+          ...Object.values(entry.labels),
+          entry.description,
+          ...Object.values(entry.descriptions ?? {}),
+          entry.creator?.label ?? '',
+        ].map((value) => value.toLocaleLowerCase()),
       ));
   const scoped = collectionSearch();
   const catalogue =
@@ -757,6 +762,36 @@ const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
   return { status: 200, subjects, as_of: reviewDate };
 };
 
+/** The sample index emits a literal fragment from the opened Book's own text. */
+function bookMatch(
+  entry: ReviewItem,
+  query: SearchInput['text'],
+  locale: string,
+): CatalogueHit['matchEvidence'] | undefined {
+  if (!entry.descriptions || typeof query !== 'string' || !query.trim()) return;
+  const language = entry.descriptions[locale] ? locale : 'en';
+  const title = entry.labels[language] ?? '';
+  const phrase = query.trim();
+  const field = title.toLowerCase().includes(phrase.toLowerCase()) ? 'title' : 'description';
+  const source = field === 'title' ? title : (entry.descriptions[language] ?? entry.description);
+  const index = source.toLowerCase().indexOf(phrase.toLowerCase());
+  if (index < 0) return;
+  const prefix = source.slice(0, index);
+  const before = field === 'title' ? prefix : Array.from(prefix).slice(-32).join('');
+  const text = before + Array.from(source.slice(index)).slice(0, 42).join('');
+  if (
+    text.slice(before.length, before.length + phrase.length).toLowerCase() !== phrase.toLowerCase() ||
+    new TextEncoder().encode(text).length > 256
+  )
+    return;
+  return {
+    state: 'current',
+    query: '0'.repeat(64),
+    source: { id: entry.id, revision: 1 },
+    reasons: [{ field, language, text, spans: [{ start: before.length, end: before.length + phrase.length }] }],
+  };
+}
+
 const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const discovery = input.representation === 'discovery-v1';
@@ -847,8 +882,8 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     if (scoped.releaseResponse) await scoped.releaseResponse;
     const factsFor = (entry: ReviewItem) => {
       const facts = reviewFacts(entry);
-      if (!scoped.pageTags) return facts;
-      return Object.fromEntries((input.properties ?? []).map((key) => [key, facts[key] ?? []]));
+      if (!input.properties) return facts;
+      return Object.fromEntries(input.properties.map((key) => [key, facts[key] ?? []]));
     };
     return {
       status: 200,
@@ -907,12 +942,14 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     next = !input.cursor && rows.length > selected.length ? bookReviewCursor : null;
   }
   // Match against all recorded fields above. The wire card has a smaller presentation budget.
-  const activeCounts = input.filter
-    ? Array.from(walkDiscoveryFilter(input.filter)).flatMap((node) =>
-        'statement' in node && 'range' in node.statement ? [node.statement.property] : [],
-      )
-    : [];
-  const workEditions = !!input.filter && workEditionSelection(input.filter);
+  const live =
+    !!input.descriptions &&
+    !input.properties &&
+    !input.realmId &&
+    !input.collectionDirectory &&
+    input.bookPreviewDay === undefined;
+  const { bookCounts: activeCounts, bookChoices } = bookCardSelection(input.filter, live, !!input.textField);
+  const workEditions = bookChoices === 'workEditions';
   const preferredTags = directBookTagIds(input.filter).slice(0, BOOK_TAG_LIMIT);
   const card = (entry: ReviewItem) => {
     const facts = reviewFacts(entry);
@@ -924,7 +961,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
           keys,
           ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'],
           activeCounts,
-          entry.type === 'schema:Book' ? 'schema:genre' : 'schema:inLanguage',
+          bookChoices ? (entry.type === 'schema:Book' ? 'schema:genre' : 'schema:inLanguage') : undefined,
         );
     const shown = Object.fromEntries(
       ordered
@@ -932,8 +969,17 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         .slice(0, 4)
         .map((key) => [key, facts[key]!]),
     );
-    if (entry.type !== 'schema:Book' || !input.descriptions || input.properties || input.bookPreviewDay !== undefined)
-      return { facts: shown };
+    if (!input.descriptions || input.properties || input.bookPreviewDay !== undefined) return { facts: shown };
+    if (entry.type === 'bf:Instance') {
+      const editionDetails: NonNullable<CatalogueHit['editionDetails']> = {};
+      for (const property of EDITION_CARD_PROPERTIES) {
+        const item = facts[property]?.[0];
+        if (shown[property] || item?.kind !== 'item') continue;
+        const label = chooseLabel(item.labels, input.languages ?? [locale]);
+        if (label?.value.trim()) editionDetails[property] = { ...item, labels: { [label.language]: label.value } };
+      }
+      return { facts: shown, ...(Object.keys(editionDetails).length && { editionDetails }) };
+    }
     const tags = facts['schema:keywords'] ?? [];
     const seen = new Set<string>();
     const bookTags = [
@@ -960,7 +1006,8 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     type: entry.type,
     summary: reviewSummary(entry, locale),
     labels: entry.labels,
-    descriptions: entry.description ? { en: entry.description } : {},
+    descriptions: { ...(entry.description && { en: entry.description }), ...entry.descriptions },
+    matchEvidence: bookMatch(entry, input.text, locale) ?? { state: 'unavailable' as const },
     ...card(entry),
     ...(catalogue ? figure(entry) : {}),
   });
@@ -999,10 +1046,10 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     applicability: { type: 'all', statement: 'all' },
     hits: selected.map((entry) => ({
       key: { owner: 'semantic', kind: entry.type, route: 0, id: entry.id },
-      matchEvidence: { state: 'unavailable' },
+      matchEvidence: bookMatch(entry, input.text, locale) ?? { state: 'unavailable' },
       summary: { kind: 'subject', value: reviewSummary(entry, locale) },
       labels: entry.labels,
-      descriptions: entry.description ? { en: entry.description } : {},
+      descriptions: { ...(entry.description && { en: entry.description }), ...entry.descriptions },
       ...card(entry),
       ...figure(entry),
       ...presentation(entry),
