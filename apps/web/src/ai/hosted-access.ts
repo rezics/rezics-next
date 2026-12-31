@@ -73,13 +73,16 @@ export function useHostedSession(viewer: string | undefined, probe: boolean) {
   }
   const request = async (command: HostedCommand, signal: AbortSignal): Promise<HostedResult> => {
     if (!stillAdmitted()) return { kind: 'unavailable' };
-    const result = await send(command, signal);
+    const result = await send(command, signal).catch(
+      (): HostedResult => ({ kind: command.kind === 'run' ? 'lost' : 'unavailable' }),
+    );
     if (command.kind === 'access') {
       if (result.kind !== 'available') withdraw(signal);
       return stillAdmitted() ? result : { kind: 'unavailable' };
     }
-    // A provider can outlive the grant. The reader can still see a charge if the final check fails.
-    if ((result.kind === 'receipt' && result.text) || result.kind === 'unavailable') {
+    // Replays, withheld answers and unsettled payments can all outlive the grant.
+    // Keep the original charge evidence even if the reader can no longer submit a request.
+    if (command.kind === 'run' || result.kind === 'unavailable') {
       const check = AbortSignal.any([signal, AbortSignal.timeout(8_000)]);
       const allowed = stillAdmitted() && (await available(check).catch(() => false));
       if (!allowed) withdraw(signal);
