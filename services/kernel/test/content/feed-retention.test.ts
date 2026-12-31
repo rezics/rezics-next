@@ -84,6 +84,9 @@ test('feed retention drains writable homes across a blocked head, replay and rec
     const client = await db.admin.connect();
     try {
       await client.query('BEGIN');
+      // The installed authority and the activity event both reference this
+      // owner. Model an absent placement only inside this rollback fixture.
+      await client.query('SET LOCAL session_replication_role=replica');
       await client.query('DELETE FROM core.partition WHERE partition_no=$1', [first]);
       const head = await client.query(due.sql, nativeQueryValues(due, retention));
       expect(head.rows).toEqual([{ partition_no: first, writable: false }]);
