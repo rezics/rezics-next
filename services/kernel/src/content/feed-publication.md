@@ -100,8 +100,14 @@ native thread/post anchor. Thread/opening post/reply, board/Realm, publication h
 Collection visibility, and owner body/reference
 authorization remain with their original readers. Removed, erased, hidden or revoked
 objects are omitted according to that current authority. No projection supplies an allow.
-One retained reference supplies one checked reason; multiple reasons deduplicate by
-canonical object and no reason count or hidden target is exposed.
+One retained reference supplies one checked reason. The feed deduplicates canonical objects
+within a page. All reasons from one source event have the same occurrence time and share
+the activity ID prefix (partition, epoch, position and event index). When that group crosses
+a page boundary, the opaque cursor remembers the one boundary event only if a reason for
+it was returned. Consume the remaining reasons without displaying that event again, including
+on empty pages. A withheld first reason leaves later reasons eligible. A rewind reuses the
+original boundary and a new event for the same object is independently eligible. No reason
+count or hidden target is exposed.
 
 ### Cost of checking current follows
 
@@ -148,11 +154,17 @@ Each viewer retains only the newest 2000 references and only the last 30 days, w
 is stricter. Delivery serializes per viewer and trims the overflow immediately; reads
 always apply the age cutoff. The default hourly retention schedule uses the existing
 shared schedule provisioner and bounded indexed deletion of 128 inventory and 128 inbox
-rows per transaction. One step makes at most sixteen such transactions. The hourly workflow
-records only whether another page is needed. Each page
-elects the oldest due home again, including after recovery. Target inventory is also
-age bounded. No request performs cleanup or archive backfill. Destinations lead to the
-owner's full history.
+rows per transaction. One step makes at most sixteen such transactions. The first
+step elects the oldest due home from the two expiry indexes. If the oldest home is
+fenced or moved, or the first step uses its budget, the sweep visits deterministic
+windows of sixteen partitions. Each writable home with due keys gets one transaction
+per round. Repeat only windows that filled a deletion page, after all other windows
+in the round. A later hourly sweep revisits skipped homes.
+
+The workflow reconstructs its place from completed steps and their boolean results.
+A retried window probes committed keys again. A transaction without deletions emits
+no expiration event. Target inventory is also age bounded. No request performs cleanup
+or archive backfill. Destinations lead to the owner's full history.
 
 The existing Content account-erasure authored phase drains at most 128 of that account's
 own private inbox rows before advancing. Terminal lifecycle fencing prevents delayed

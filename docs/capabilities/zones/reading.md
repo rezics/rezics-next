@@ -182,9 +182,13 @@ selection and reader authority on download. Disclosed routes can provide
 [Static pages](../../../services/kernel/test/zones/static-page-runtime.test.ts) have no planned
 data reads. Resolve current `zone:read`, the exact head, selected document, safe shell and
 Zone partition observation in one authoritative repeatable-read snapshot. Hide withheld
-documents, blank covered text and omit covered appearance tokens. Release the Zone connection
-before looking up the active immutable profile. Recheck current route and document after
-resolution. Record actual session progress. A complete static page returns 200.
+documents. Blank covered display text and individual translations. Omit covered appearance
+tokens, optional panel preferences and section links. Withholding a component type, node ID,
+source parameter or other structural value makes that page unavailable before read planning.
+Exclude it from navigation and section destinations. Other pages of the Zone remain
+independently readable. Release the Zone connection before looking up the active immutable
+profile. Recheck current route and document after resolution. Record actual session
+progress. A complete static page returns 200.
 
 Budget the exact `(route, zone_id)` head and Access checks, one partition observation,
 up to 16 pages for selection and navigation, and the selected document copy within

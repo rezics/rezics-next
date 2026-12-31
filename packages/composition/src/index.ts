@@ -23,6 +23,7 @@ export {
   MAX_COMPOSITION_NODES,
   SLOT_NAMES,
   defineRegistry,
+  isCompositionText,
   platformRegistry,
 } from './registry.ts';
 export {

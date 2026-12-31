@@ -253,7 +253,13 @@ export function createFeedApplication(
             ...(position.following ? { cursor: position.following } : {}),
             ...(realm ? { realm } : {}),
           });
-          lanes.following = [...page.candidates];
+          // A delivered event can have additional independently checked reasons. Keep
+          // their raw positions so even a duplicate-only page advances the source.
+          lanes.following = page.candidates.map((candidate) =>
+            candidate.followingEvent && candidate.followingEvent === position.followingEvent
+              ? { ...candidate, item: null }
+              : candidate,
+          );
           next.following = page.next;
         } catch (error) {
           if (!(error instanceof FeedRefusedError) || error.code === 'dependency_unavailable') {
@@ -328,6 +334,9 @@ export function createFeedApplication(
         lanes.continue = filtered.continue;
         lanes.following = filtered.following;
         lanes.discovery = filtered.discovery;
+        // Reopening later replaces the lane with only selected rows. The cursor
+        // still refers to this original window, including any rejected tail.
+        const followingWindow = lanes.following;
         const merged = mergeFeedLanes({ lanes, turn: position.turn, limit });
         let feedItems = merged.items;
         Object.assign(
@@ -502,6 +511,26 @@ export function createFeedApplication(
             if (sources[lane] === 'ready') Object.assign(active, after);
           }
           if (Object.keys(active).length) next.ratingQuestionAfter = active;
+        }
+
+        // Equal-time reasons for one event are adjacent in activity ID order.
+        // Only an advanced window can change its boundary. A withheld reason
+        // cannot suppress the next one unless a sibling was actually returned.
+        if (next.following !== position.following) {
+          delete next.followingEvent;
+          const tail = followingWindow.at(-1)?.followingEvent;
+          if (next.following && tail) {
+            const returned = new Set(
+              feedItems.filter((item) => item.source === 'following').map((item) => item.id),
+            );
+            if (
+              tail === position.followingEvent ||
+              followingWindow.some(
+                ({ item, followingEvent }) => followingEvent === tail && item && returned.has(item.id),
+              )
+            )
+              next.followingEvent = tail;
+          }
         }
 
         // Only published private objects affect later Discovery pages. A new
