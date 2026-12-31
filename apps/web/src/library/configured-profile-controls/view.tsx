@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -133,6 +134,8 @@ export function ConfiguredLibraryVisitView({
   returnTo,
   copyListAdmitted,
   progressListAdmitted,
+  copyPages,
+  copyPending = false,
   onCopyPage,
   onProgressPage,
   onRefresh,
@@ -147,7 +150,9 @@ export function ConfiguredLibraryVisitView({
   returnTo: string;
   copyListAdmitted: boolean;
   progressListAdmitted: boolean;
-  onCopyPage: (cursor: string) => void;
+  copyPages?: CursorPage[];
+  copyPending?: boolean;
+  onCopyPage: (pages: CursorPage[]) => void;
   onProgressPage: (position?: SessionPosition) => void;
   onRefresh: () => void;
   progressRefresh?: { pending: boolean; read: () => void };
@@ -269,6 +274,14 @@ export function ConfiguredLibraryVisitView({
           profile={visit.copies.profile}
           items={copies}
           next={visit.copies.next}
+          pages={
+            visit.copies.cursorRestarted
+              ? firstCursorPage()
+              : copyPages && (copyPages.at(-1)?.cursor ?? null) === visit.copies.requestedCursor
+                ? copyPages
+                : firstCursorPage(visit.copies.requestedCursor ?? undefined)
+          }
+          reading={copyPending}
           addKey={visit.copies.addKey}
           originating={origin}
           onPage={onCopyPage}
@@ -349,7 +362,8 @@ function ConfiguredVisit({ subject, locale, session, returnTo, visit: supplied, 
   const copyListAdmitted = useOperation('copy.list');
   const progressListAdmitted = useOperation('progress_session.list');
   const { store: admission } = useLibraryWorkspaceAdmission(operations);
-  const [copyCursor, setCopyCursor] = useState<string | null>(null);
+  const [copyPages, setCopyPages] = useState(() => firstCursorPage());
+  const copyCursor = copyPages.at(-1)?.cursor ?? null;
   const [position, setPosition] = useState<SessionPosition>();
   const lifetime = useRef({ id: crypto.randomUUID(), active: true });
   const latestSession = useRef(session);
@@ -428,7 +442,9 @@ function ConfiguredVisit({ subject, locale, session, returnTo, visit: supplied, 
       copyListAdmitted={copyListAdmitted}
       progressListAdmitted={progressListAdmitted}
       onProgressPage={progressPage}
-      onCopyPage={(cursor) => isCurrent('copy.list') && setCopyCursor(cursor)}
+      copyPages={copyPages}
+      copyPending={loaded.isFetching}
+      onCopyPage={(pages) => isCurrent('copy.list') && !loaded.isFetching && setCopyPages(pages)}
       onRefresh={() => {
         if (supplied || !isCurrent()) return;
         void loaded.refetch();
