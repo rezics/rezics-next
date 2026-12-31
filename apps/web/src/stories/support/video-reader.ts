@@ -3,6 +3,7 @@ import { animeEpisodes, animeSubjectMap } from '../../kernel/fixtures/anime-show
 import { gameSubjectMap } from '../../kernel/fixtures/game-showcase';
 import type { VideoReader } from '../../video/sources';
 import { trailerStream } from './harbour-lights';
+import { recommendationAppearances, recommendationStream, recommendationSummaries } from './video-recommendations';
 import { sampleStream } from './video-stream';
 
 export { trailerStream };
@@ -14,9 +15,13 @@ const streams = new Map(
   ]),
 );
 
+function streamFor(subjectId: string) {
+  return streams.get(subjectId) ?? recommendationStream(subjectId);
+}
+
 export const storyVideoReader: VideoReader = {
   async resolve({ reference: { subjectId } }) {
-    const stream = streams.get(subjectId);
+    const stream = streamFor(subjectId);
     const work = gameSubjectMap.get(subjectId) ?? animeSubjectMap.get(subjectId) ?? walkthroughVideo(subjectId);
     const watch = (work?.statements['rezics:watchUrl'] ?? []).flatMap(({ id, value }) =>
       value.type === 'value' && typeof value.content === 'string' ? [{ statementId: id, url: value.content }] : [],
@@ -29,11 +34,10 @@ export const storyVideoReader: VideoReader = {
     };
   },
   async begin(request) {
-    const stream = streams.get(request.reference.subjectId);
+    const stream = streamFor(request.reference.subjectId);
     if (!stream) throw new Error('Unknown story video');
     return stream.begin(request);
   },
-  async appearances() {
-    return { items: [], nextCursor: null };
-  },
+  appearances: recommendationAppearances,
+  summaries: recommendationSummaries,
 };
