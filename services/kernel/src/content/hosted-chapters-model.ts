@@ -177,6 +177,13 @@ export type HostedNavigationInput = HostedReadSelection &
     limit?: number;
     cursor?: string;
   }>;
+export type HostedChapterWindowInput = Readonly<{
+  revisionId: string;
+  around?: string;
+  fromChapter?: number;
+  throughChapter?: number;
+  search?: string;
+}>;
 export type HostedPageView = HostedRevisionView &
   Readonly<{
     items: readonly HostedOccurrenceView[];

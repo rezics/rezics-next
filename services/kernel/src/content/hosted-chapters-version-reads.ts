@@ -1,12 +1,15 @@
 import type { AccessClient } from '../request/access.ts';
 import { ContentNotFoundError } from './read-errors.ts';
+import { HOSTED_DEPTH_LIMIT, HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type OrderedHostedPlacement,
+  type HostedChapterWindowInput,
 } from './hosted-chapters-model.ts';
 import { HostedVersionReadAnchorError, type HostedVersionReadIndex } from './hosted-version-read-pages-model.ts';
 import {
+  readHostedChapterRanks,
   readHostedVersionChapterPage,
   readHostedVersionChildrenPage,
   readHostedVersionOutlinePage,
@@ -289,6 +292,112 @@ async function pageOutline(
   };
 }
 
+async function chapterPlacements(
+  client: AccessClient,
+  snapshot: HostedVersionSnapshot,
+  access: ReturnType<typeof pageIndexes>,
+  window: readonly { nodeId: string; rank: bigint }[],
+) {
+  const hydrated = await hydrateCandidates(
+    client,
+    snapshot,
+    window,
+    'Hosted version chapter member is missing occurrence state',
+  );
+  const positions = await rankVersionedOutlineSequenceNodes(
+    access.sibling,
+    hydrated.map(({ candidate, siblingRootId }) => ({ rootId: siblingRootId, nodeId: candidate.nodeId })),
+  );
+  return hydrated.map(({ candidate, occurrence }, index) => {
+    const position = positions[index];
+    if (position === null || position === undefined)
+      throw new Error('Hosted version occurrence is missing from its sibling index');
+    return asPlacement(
+      candidate.nodeId,
+      occurrence.parentOccurrenceId,
+      wireRank(position),
+      wireRank(candidate.rank),
+      occurrence.value,
+    );
+  });
+}
+
+/** Resolve product parents in breadth-first batches on the same revision. Empty Parts
+ * never occupy a chapter number. Point edits live on occurrences, not the index nodes. */
+async function chapterPaths(
+  client: AccessClient,
+  snapshot: HostedVersionSnapshot,
+  chapters: readonly OrderedHostedPlacement[],
+) {
+  const parts = new Map<string, { title: string; parent: string | null }>();
+  let frontier = new Set(chapters.flatMap((item) => (item.parentId ? [item.parentId] : [])));
+  for (let depth = 0; frontier.size; depth++) {
+    if (depth >= HOSTED_DEPTH_LIMIT) throw new InvalidHostedStructureError();
+    const batch = await readHostedVersionOccurrences<HostedVersionPointValue>(client, snapshot, [...frontier]);
+    for (const id of frontier) {
+      const row = batch.get(id);
+      if (!row || row.value.kind !== 'part') throw new InvalidHostedStructureError();
+      parts.set(id, { title: row.value.title, parent: row.parentOccurrenceId });
+    }
+    frontier = new Set([...batch.values()].flatMap(({ parentOccurrenceId: id }) => (id && !parts.has(id) ? [id] : [])));
+  }
+  return chapters.map(({ parentId }) => {
+    const path: string[] = [];
+    while (parentId !== null) {
+      const part = parts.get(parentId);
+      if (!part || path.length >= HOSTED_DEPTH_LIMIT) throw new InvalidHostedStructureError();
+      path.push(part.title);
+      parentId = part.parent;
+    }
+    return path.reverse();
+  });
+}
+
+export async function readChapterWindow(
+  client: AccessClient,
+  snapshot: HostedVersionSnapshot,
+  input: HostedChapterWindowInput,
+) {
+  const chapterCount = wireRank(snapshot.chapterCount);
+  const access = pageIndexes(client, snapshot);
+  const chapters = siblingPageIndex(access.chapter, snapshot.chapterRootId);
+  const width = input.search ? HOSTED_PAGE_LIMIT * 4 : HOSTED_PAGE_LIMIT;
+  let anchor: number | undefined;
+  if (input.around !== undefined) {
+    const rank = await rankVersionedOutlineSequenceNode(chapters.access, chapters.rootId, input.around);
+    if (rank === null) throw new ContentNotFoundError();
+    anchor = wireRank(rank) + 1;
+  }
+  const point = anchor ?? input.fromChapter ?? input.throughChapter;
+  if (point !== undefined && point > chapterCount) throw new ContentNotFoundError();
+  if (!chapterCount) return { chapterCount, firstChapter: 0, lastChapter: 0, matches: [] };
+  const firstChapter =
+    anchor !== undefined
+      ? Math.max(1, Math.min(anchor - Math.floor(width / 2), chapterCount - width + 1))
+      : input.throughChapter !== undefined
+        ? Math.max(1, input.throughChapter - width + 1)
+        : (input.fromChapter ?? 1);
+  const lastChapter = input.throughChapter ?? Math.min(chapterCount, firstChapter + width - 1);
+  const candidates = await readHostedChapterRanks(
+    chapters,
+    BigInt(firstChapter - 1),
+    lastChapter - firstChapter + 1,
+    snapshot.chapterCount,
+  );
+  if (anchor !== undefined && candidates[anchor - firstChapter]?.nodeId !== input.around)
+    throw new ContentNotFoundError();
+  const placements = await chapterPlacements(client, snapshot, access, candidates);
+  const paths = await chapterPaths(client, snapshot, placements);
+  const query = input.search?.normalize('NFKC').toLowerCase();
+  const matches = placements.flatMap((placement, i) => {
+    if (placement.kind !== 'chapter') throw new InvalidHostedStructureError();
+    const parts = paths[i]!;
+    if (query && ![...parts, placement.title].join(' / ').normalize('NFKC').toLowerCase().includes(query)) return [];
+    return [{ placement, parts, number: firstChapter + i }];
+  });
+  return { chapterCount, firstChapter, lastChapter, matches };
+}
+
 async function pageChapters(
   client: AccessClient,
   snapshot: HostedVersionSnapshot,
@@ -317,28 +426,7 @@ async function pageChapters(
     ...(afterNodeId === undefined ? {} : { afterNodeId }),
   });
   const window = page.candidates.slice(0, query.limit);
-  const hydrated = await hydrateCandidates(
-    client,
-    snapshot,
-    window,
-    'Hosted version chapter member is missing occurrence state',
-  );
-  const positions = await rankVersionedOutlineSequenceNodes(
-    access.sibling,
-    hydrated.map(({ candidate, siblingRootId }) => ({ rootId: siblingRootId, nodeId: candidate.nodeId })),
-  );
-  const placements = hydrated.map(({ candidate, occurrence }, index) => {
-    const position = positions[index];
-    if (position === null || position === undefined)
-      throw new Error('Hosted version occurrence is missing from its sibling index');
-    return asPlacement(
-      candidate.nodeId,
-      occurrence.parentOccurrenceId,
-      wireRank(position),
-      wireRank(candidate.rank),
-      occurrence.value,
-    );
-  });
+  const placements = await chapterPlacements(client, snapshot, access, window);
   return {
     placements,
     origin,
