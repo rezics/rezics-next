@@ -6,6 +6,11 @@ type Cursor = string | undefined;
 type Page = { scope: string; cursor: Cursor; next: string | null; trail: PageTrail };
 type Destination =
   | 'collection-publication'
+  | 'creator-editions'
+  | 'footprint-timeline'
+  | 'footprint-providers'
+  | 'moderation-appeals'
+  | 'workbench-queue'
   | 'path-roots'
   | 'path-bindings'
   | 'realm-author'
