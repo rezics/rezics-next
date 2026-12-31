@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isLocale } from '../../../paraglide/runtime.js';
 import { loadSubjectPage } from '../../pages/subject-page-load';
 import { candidateContext } from '../candidate-context';
+import { publicCitationReading } from '../cite/source';
 import { requirementFields } from './address';
 import { comparisonOverview } from './projection';
 import { comparisonLabels, subjectId, type ComparisonAddress, type ComparisonRecord, type Pair } from './model';
@@ -29,6 +30,7 @@ function comparisonAddress(input: ComparisonAddress): ComparisonAddress {
 async function overviewReader(
   { locale, realm, reader, context }: Omit<ComparisonAddress, 'id' | 'other'>,
   signal: AbortSignal,
+  withPins = false,
 ) {
   const { subjectKernelClient } = await import('../../pages/subject-queries');
   const { client, authorization } = await subjectKernelClient(locale, realm, reader, signal);
@@ -40,7 +42,13 @@ async function overviewReader(
       includeTermsAuthority: false,
     });
     if (loaded.kind !== 'page') return;
-    return comparisonOverview(loaded.page, expected, { locale, context, realm }, comparisonLabels)?.record;
+    return comparisonOverview(
+      loaded.page,
+      expected,
+      { locale, context, realm },
+      comparisonLabels,
+      withPins ? publicCitationReading : undefined,
+    )?.record;
   };
 }
 
@@ -94,7 +102,7 @@ export const loadComparison = createServerFn({ method: 'POST', strict: false })
     const { id, other } = data;
     const signal = getRequest().signal;
     try {
-      const read = await overviewReader(data, signal);
+      const read = await overviewReader(data, signal, true);
       const [left, right] = await Promise.all([read(id), read(other)]);
       return left && right && !signal.aborted ? { left, right } : null;
     } catch {

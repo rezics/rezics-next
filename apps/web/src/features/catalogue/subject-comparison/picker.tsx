@@ -8,6 +8,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import type { ShortIdentifierProps } from '@rezics/ui/short-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { readWithin } from '../../../kernel/read-deadline';
+import { searchReadTimeout } from '../../../search/search-read-timeout';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { csrfHeaders } from '../../../session/browser-state';
@@ -25,7 +27,8 @@ import { subjectId, type ComparisonAddress, type Pair } from './model';
 import { ComparisonTable, type Evidence } from './table';
 
 type Read = (address: ComparisonAddress, signal: AbortSignal) => Promise<Pair | null>;
-const readPair: Read = (data, signal) => loadComparison({ data, signal, headers: csrfHeaders() });
+const readPair: Read = (data, signal) =>
+  readWithin((active) => loadComparison({ data, signal: active, headers: csrfHeaders() }), signal, searchReadTimeout);
 
 export type ComparisonProps = Omit<ComparisonAddress, 'other'> & {
   source: object;

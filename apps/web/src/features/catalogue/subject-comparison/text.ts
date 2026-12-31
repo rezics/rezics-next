@@ -3,6 +3,8 @@ import { candidateContext } from '../candidate-context';
 import { comparisonHref } from './address';
 import { commonField, type Presentation } from './reading';
 
+export const line = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim();
+
 /** Only the displayed rows go into the reading. Each occurrence has its own numbered, live explanation. */
 export function comparisonText(reading: Presentation, origin: string, prepared: Date) {
   const { locale, view, sections, records, title, peers, explanation } = reading;
@@ -10,7 +12,6 @@ export function comparisonText(reading: Presentation, origin: string, prepared: 
   const { words } = reading;
   const url = (path: string) => new URL(path, origin).href;
   const identity = (id?: string) => (id && peers.has(id) ? shortenIdentifier(id, peers.get(id)) : '');
-  const line = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim();
   const join = (...parts: (string | undefined)[]) =>
     parts
       .map((part) => line(part ?? ''))

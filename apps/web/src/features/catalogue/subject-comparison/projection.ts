@@ -1,5 +1,6 @@
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import type { Release } from '@rezics/definitions/contract';
+import { readNativeSpoilerLevel } from '@rezics/filter';
 import { LANGUAGE_PROPERTY, languageName, originalLanguage } from '../../../subject/language';
 import { quantityPresentation } from '../../../subject/native-quantity';
 import { readingDateText, type TimePresentation } from '../../../subject/native-time';
@@ -32,7 +33,9 @@ export type ComparisonLabels = {
 };
 
 type Value = { language?: string; text: string; lang?: string | undefined; target?: string; key: string };
+type Version = { revision: number; release: string };
 export type Fact = {
+  assertion?: Version;
   property: string;
   label: Text;
   statement: string;
@@ -40,6 +43,7 @@ export type Fact = {
   notes: string[];
 };
 export type ComparisonRecord = {
+  source?: Version;
   id: string;
   title: Text;
   type: Text;
@@ -168,12 +172,51 @@ export function projectRecord(
   };
 }
 
+function exactVersion({ revision, release }: Version) {
+  return (
+    Number.isSafeInteger(revision) && revision > 0 && revision <= 2147483647 && /^sha256:[a-f0-9]{64}$/.test(release)
+  );
+}
+
+/** Attach only the exact Global statements already admitted to the comparison, in one pass. */
+export function pinComparison(record: ComparisonRecord, subject: Subject) {
+  if (subject.context !== candidateContext || record.id !== subject.id || !exactVersion(subject)) return;
+  record.source = { revision: subject.revision, release: subject.release };
+  const facts = new Map(record.facts.map((fact) => [fact.statement, fact]));
+  const seen = new Set<string>();
+  for (const [property, rows] of Object.entries(subject.statements)) {
+    for (const row of rows ?? []) {
+      const fact = facts.get(row.id);
+      if (!fact) continue;
+      if (seen.has(row.id)) {
+        delete fact.assertion;
+        continue;
+      }
+      seen.add(row.id);
+      if (
+        !row.rezics ||
+        !exactVersion(row.rezics) ||
+        property !== fact.property ||
+        row.property.id !== property ||
+        row.qualifiers.some(
+          (part) =>
+            part.property.id === SPOILER_PROPERTY &&
+            (part.value.type !== 'value' || readNativeSpoilerLevel(part.value.content) !== '0'),
+        )
+      )
+        continue;
+      fact.assertion = { revision: row.rezics.revision, release: row.rezics.release };
+    }
+  }
+}
+
 /** Bind both clients to the requested overview before projecting any value or catalogue definition. */
 export function comparisonOverview(
   page: SubjectPageData,
   expected: string,
   { context, locale, realm }: Pick<ComparisonAddress, 'context' | 'locale' | 'realm'>,
   labels: ComparisonLabels,
+  canCite?: (page: SubjectPageData, read: NonNullable<ReturnType<typeof subjectBody>>) => boolean,
 ) {
   if (page.account || page.subject !== expected) return;
   const body = subjectBody(page);
@@ -225,5 +268,6 @@ export function comparisonOverview(
     if (Object.keys(fields).length) record.fields = fields;
   }
   if (record.facts.length > 512 || encodedBytes(record) > 512 * 1024) return;
+  if (!realm && canCite?.(page, body)) pinComparison(record, body.subject);
   return { record, source: { id: expected, revision: body.subject.revision }, release: body.subject.release };
 }

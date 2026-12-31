@@ -89,6 +89,34 @@ From a Catalogue overview, **Compare with another entry** can also start a compa
 Choose **Open comparison** to continue with a site-wide pair. Realm comparisons stay on
 the original overview.
 
+### Ask an assistant about the evidence
+
+Start with a public comparison that has citable values. For two editions, open **Details**
+and choose **All visible facts** to include shared credits. Choose **Ask assistant**.
+Check which edition is A and which is B. Select the two page counts. To investigate a
+credit, select the translator too. Search the current view or move between pages.
+Up to 12 values stay selected.
+
+Choose **Review request**. Ask your personal assistant which differences the evidence
+supports and which relationships or details need another source. Inspect the full prompt
+before copying it. It contains your question, both public titles, IDs and versions and only
+the statements you selected. Keep private information out of your question.
+
+Paste the JSON reply and choose **Preview suggestions**. Open the sources below each
+finding in a new tab. Two page counts can establish a difference in length. They cannot
+tell you which pages changed. Edit the wording, check **Keep** beside each finding you
+want and choose **Check selected findings**. A missing credit remains an open question.
+
+Use **Download .txt** to keep the selected findings and exact references. If the download
+fails, copy the **Text preview**. The links open current explanations. If you have access
+to private Notes, **Continue in a private note** opens an unsaved [Research](../guides/research.md)
+draft for entry A with both entries and the cited facts attached. Check the destination
+and save it yourself. Nothing is published.
+
+If either entry is unavailable, choose **Retry**. You can resume with the same evidence.
+If a version or the displayed evidence changed, choose **Choose evidence again** and make
+a new request. The earlier reply belongs to the old comparison.
+
 ## Check a story without opening the ending
 
 In **Products → Reading**, open **Find a story for me**. Add up to six titles or releases.
