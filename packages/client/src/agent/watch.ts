@@ -4,7 +4,7 @@ import { withManualTokenGuard } from './manual-host.ts';
 import { changeReads, changesTools } from './changes.ts';
 import { fingerprint } from './rule-contract.ts';
 import { ruleReads, rulesTools } from './rules.ts';
-import { AgentError, closed, dispatcher, tool, type AgentContext, type AgentOptions } from './runtime.ts';
+import { AgentDelivery, AgentError, closed, dispatcher, tool, type AgentContext, type AgentOptions } from './runtime.ts';
 import {
   changed,
   checkSource,
@@ -198,7 +198,6 @@ export function createWatchHost(settings: AgentOptions, selected: readonly Selec
     const { reader, guard } = channel(store, version, watch, owner);
     const page = await readPage(reader, watch.source, replay ?? prior?.replay ?? watch.pending ?? watch.complete);
     const { key, view } = await present(watch, version, page, prior?.checkedAt ?? Date.now());
-    guard();
     return { store, watch, version, key, view, page, guard };
   }
 
@@ -237,6 +236,7 @@ export function createWatchHost(settings: AgentOptions, selected: readonly Selec
             return advance(observation, false);
           }
         : undefined;
+    guard();
     return { view: structuredClone(view), acceptDisplayed };
   }
 
@@ -295,7 +295,9 @@ export function createWatchHost(settings: AgentOptions, selected: readonly Selec
         entries.push(() => failure(error, index));
       }
     }
-    return {
+    // The outer dispatcher can still await token renewal and activity callbacks. Recheck each
+    // watch after those callbacks, so withdrawing one approval leaves the other slots available.
+    return new AgentDelivery(() => ({
       entries: entries.map((visible) => {
         const item = visible();
         return item.state === 'unavailable'
@@ -303,7 +305,7 @@ export function createWatchHost(settings: AgentOptions, selected: readonly Selec
           : item;
       }),
       next: end < slots.length ? { set, offset: end } : null,
-    };
+    }));
   }
 
   const agent = dispatcher(options, (ctx) => {
@@ -333,7 +335,7 @@ export function createWatchHost(settings: AgentOptions, selected: readonly Selec
     ];
   });
 
-  type Batch = Awaited<ReturnType<typeof batch>>;
+  type Batch = ReturnType<Awaited<ReturnType<typeof batch>>['release']>;
   return {
     // The trusted SDK retains exact review receipts. Never give a model the private replay position.
     agent: {
