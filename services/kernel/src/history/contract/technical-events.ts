@@ -6,6 +6,8 @@ export const TECHNICAL_EVENT_SUBJECTS = Object.freeze({
   'com.rezics.library.subject.listed.v1': 'subjectId',
   'com.rezics.rating.public_figure.changed.v1': 'subjectId',
   'com.rezics.rating.realm_rank.changed.v1': 'subjectId',
+  'com.rezics.content.review-discovery.opened.v1': 'id',
+  'com.rezics.content.review-discovery.progress.v1': 'id',
   'com.rezics.content.post.erased.v1': 'postId',
   'com.rezics.content.moderation.erasure.v1': null,
   'com.rezics.content.media.collection-pending.v1': 'mediaId',
@@ -41,6 +43,8 @@ export function technicalHistoryEvent(event: { type: string; subject?: string | 
       return data.accountErasure === true;
     case 'mediaId':
       return typeof data.containerId === 'string';
+    case 'id':
+      return typeof data.route === 'number' && data.route % 16 === 0;
     case 'subjectId':
       return true;
   }
