@@ -3,6 +3,7 @@ import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import type { Pool } from 'pg';
+import { MAX_SUBJECT_SOURCE_UNITS } from '@rezics/definitions/validate';
 import { createHash } from 'node:crypto';
 import {
   authoritativeTimeValue,
@@ -175,8 +176,8 @@ function sourceMembers(
 ) {
   const state = building(tx, set);
   if (state.seal !== 'building') throw new TypeError('Semantic source set is sealed');
-  if (input.sources.length + input.terms.length > 512)
-    throw new RangeError('Semantic source append exceeds the existing 512 input bound');
+  if (input.sources.length + input.terms.length > MAX_SUBJECT_SOURCE_UNITS)
+    throw new RangeError(`Semantic source append exceeds the existing ${MAX_SUBJECT_SOURCE_UNITS} input bound`);
   const members: Record<string, unknown>[] = [];
   for (const source of input.sources) {
     if (source.kind !== 'contribution' || sourceHome(source.subjectId) !== state.locator.partition)

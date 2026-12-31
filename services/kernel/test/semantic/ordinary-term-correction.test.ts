@@ -435,6 +435,50 @@ test('native terms deletion and restoration retain the real original imported fi
   ]);
 });
 
+test('term corrections count changed field-language pairs independently of resulting facts', async () => {
+  const entries = (prefix: string, count: number, value: string | null) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`${prefix}-x-${i}`, value]));
+  const labels = { en: 'Book' };
+  const created = await f.call('POST', '/v1/subjects', 'owner', {
+    type: 'schema:Book',
+    labels,
+    descriptions: entries('en', 256, 'Old'),
+    aliases: { en: ['First', 'Second'] },
+  });
+  f.status(created, 201);
+  const subject = created.body.subject.id as string;
+  const before = await termSourceSets(subject);
+  const aliases = { en: ['Second', 'First'], ja: [] };
+  const correction = (count: number) => ({
+    labels,
+    descriptions: { ...entries('en', 256, null), ...entries('fr', count, 'New') },
+    aliases,
+  });
+  const overflow = await patch(subject, 1, correction(256));
+  f.status(overflow, 400);
+  expect(overflow.body).toMatchObject({
+    code: 'invalid_request',
+    errors: [{ pointer: '/aliases/en', code: 'out_of_range' }],
+    detail: expect.stringMatching(/513.*512/),
+  });
+  expect(await termSourceSets(subject)).toEqual(before);
+  expect(await f.revisions(subject)).toEqual([{ revision: 1, kind: 'create' }]);
+
+  const atLimit = await patch(subject, 1, correction(255));
+  f.status(atLimit, 200);
+  expect(atLimit.body).toEqual({ subject, revision: 2 });
+  const below = await patch(subject, 2, {
+    descriptions: { ...entries('fr', 255, null), ...entries('en', 256, 'Old') },
+    aliases,
+  });
+  f.status(below, 200);
+  expect(await f.revisions(subject)).toEqual([
+    { revision: 1, kind: 'create' },
+    { revision: 2, kind: 'terms' },
+    { revision: 3, kind: 'terms' },
+  ]);
+});
+
 test('a native term fact-bound failure rolls back the command SourceSet allocation with its revision and publication', async () => {
   const languages = ['en', 'fr', 'de', 'es', 'it', 'ja', 'ko', 'zh', 'pt', 'ru', 'ar', 'nl', 'sv', 'pl', 'fi', 'da'];
   const aliases = Object.fromEntries(

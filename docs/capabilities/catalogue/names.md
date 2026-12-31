@@ -185,6 +185,10 @@ languages and drafts survive language switches, denials and stale responses. Rem
 native limits. Current authority and derived-term eligibility belong to the server; server refusal details remain
 visible, and a profile link appears only when the existing canonical account lookup supplies it.
 
+The editor counts fields that differ from the stored terms across all languages. During conflict resolution
+it compares the resolved patch with the latest terms. Above 512 changes it keeps the draft editable and
+disables saving until the editor reduces the patch.
+
 Discard restores only the selected language's local draft; an added language without stored terms stays removable,
 even after discard. Review edits leads to the unsaved fields across all languages, including invalid and
 unchanged-value replacements. Blank entries and intended removals stay distinct. Field actions return to the
@@ -252,6 +256,12 @@ type TermsPatch = {
 };
 type TermsResult = { subject: string; revision: number };
 ```
+
+One revision may change up to 512 field and language pairs, independently of the resulting fact limit.
+A deletion counts once, as does replacing or reordering one language's entire alias list. Unchanged values
+and removing an absent entry count zero. A larger correction returns `400 invalid_request` before writing
+a revision. The detail gives the actual and maximum counts. An `out_of_range` pointer identifies the first
+excess entry in label, description, then alias order, with languages sorted by tag within each field.
 
 Omitted fields and languages remain unchanged. Null removes that language entry. An alias array replaces that
 language's complete alias set. Native language, text, count and request byte limits apply; at least one valid

@@ -239,7 +239,7 @@ test('replacement selection preserves writable ranks beside rejected rows in one
   expect(bounded).toMatchObject({ complete: false, candidates: [], adoption: null });
 });
 
-test('candidate listing resumes a journaled cursor after an interrupted seed run', async () => {
+test('candidate listing rechecks page one before resuming page three or restarting an invalid checkpoint', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'rezics-candidate-list-'));
   const journalPath = join(directory, 'showcase.sqlite');
   let journal = new ShowcaseJournal(journalPath);
@@ -257,56 +257,61 @@ test('candidate listing resumes a journaled cursor after an interrupted seed run
     decision: 'rejected',
     rank: 'deprecated',
   };
-  const cursors: (string | null)[] = [];
-  let interrupt = true;
-  const review = {
-    async reviewedCandidates(_id: string, query: { cursor?: string }) {
-      cursors.push(query.cursor ?? null);
-      if (query.cursor && interrupt) {
-        interrupt = false;
-        throw new Error('simulated interrupted candidate read');
-      }
-      return query.cursor
-        ? {
-            candidates: [{ id: terminal, source: null, statement, head: null, rank: 'preferred' }],
-            next: null,
-            adoption: { mode: 'replace', head: 11 },
-          }
-        : {
-            candidates: [{ id: original, source: null, statement, head: null, rank: 'normal' }, rejected],
-            next: 'next-page',
-            adoption: { mode: 'replace', head: 11 },
-          };
-    },
-  };
-
   try {
-    await expect(
-      readCurrentCandidatePages(review as never, canonical, 'schema:name', {
-        journal,
-        intent: 'candidate-resume-test',
-      }),
-    ).rejects.toThrow('simulated interrupted candidate read');
-    journal.close();
-    journal = new ShowcaseJournal(journalPath);
-    const current = await readCurrentCandidatePages(review as never, canonical, 'schema:name', {
-      journal,
-      intent: 'candidate-resume-test',
-    });
+    for (const scenario of ['unchanged', 'unadopted', 'expired', 'changed head', 'deleted']) {
+      const cursors: (string | null)[] = [];
+      let visit = 0;
+      const review = {
+        async reviewedCandidates(_id: string, { cursor }: { cursor?: string }) {
+          cursors.push(cursor ?? null);
+          if (!cursor) visit++;
+          const head = scenario === 'changed head' && visit > 1 ? 12 : 11;
+          const adoption = scenario === 'unadopted' ? null : { mode: 'replace', head };
+          if (!cursor) {
+            const first =
+              scenario === 'deleted' && visit > 1
+                ? { id: original, deleted: true }
+                : { id: original, source: null, statement, head: null, rank: adoption ? 'normal' : null };
+            return { candidates: [first], next: `second-${visit}`, adoption };
+          }
+          if (cursor === `second-${visit}`) return { candidates: [rejected], next: `third-${visit}`, adoption };
+          if (visit === 1) throw new Error('simulated interrupted candidate read');
+          if (scenario === 'expired' && cursor === 'third-1')
+            throw new ImportTransportError(400, 'https://rezics.com/problems/invalid_request');
+          return {
+            candidates: [{ id: terminal, source: null, statement, head: null, rank: adoption ? 'preferred' : null }],
+            next: null,
+            adoption,
+          };
+        },
+      };
+      const read = () => readCurrentCandidatePages(review as never, canonical, 'schema:name', { journal });
+      await expect(read()).rejects.toThrow('simulated interrupted candidate read');
+      journal.close();
+      journal = new ShowcaseJournal(journalPath);
+      const current = await read();
 
-    expect(cursors).toEqual([null, 'next-page', null, 'next-page']);
-    expect(current.candidates).toContainEqual(rejected);
-    expect(current).toMatchObject({
-      complete: true,
-      adoption: {
-        mode: 'replace',
-        head: 11,
-        selection: [
-          { candidate: original, rank: 'normal' },
-          { candidate: terminal, rank: 'preferred' },
-        ],
-      },
-    });
+      const resumed =
+        scenario === 'expired'
+          ? ['third-1', null, 'second-3', 'third-3']
+          : scenario === 'changed head' || scenario === 'deleted'
+            ? ['second-2', 'third-2']
+            : ['third-1'];
+      expect(cursors).toEqual([null, 'second-1', 'third-1', null, ...resumed]);
+      expect(current.complete).toBe(true);
+      expect(current.candidates).toContainEqual(rejected);
+      expect(current.tombstones).toEqual(scenario === 'deleted' ? [original] : []);
+      if (scenario === 'unadopted') expect(current.adoption).toBeNull();
+      else
+        expect(current.adoption).toEqual({
+          mode: 'replace',
+          head: scenario === 'changed head' ? 12 : 11,
+          selection: [
+            ...(scenario === 'deleted' ? [] : [{ candidate: original, rank: 'normal' }]),
+            { candidate: terminal, rank: 'preferred' },
+          ],
+        });
+    }
   } finally {
     journal.close();
     rmSync(directory, { recursive: true, force: true });

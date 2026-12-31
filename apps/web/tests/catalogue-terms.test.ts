@@ -9,6 +9,7 @@ import {
   termsPatch,
   termsCorrectionAllowed,
   type TermsCommand,
+  type TermsDraft,
   type TermsRead,
 } from '../src/features/catalogue/subject-terms';
 import {
@@ -111,6 +112,31 @@ const env = {
     }),
   },
 } as unknown as Partial<SessionEnv>;
+
+test('the editor counts deletions and recalculates the limit against the latest terms', () => {
+  const descriptions: Record<string, string> = {};
+  const original = { labels: { en: 'Book' }, descriptions, aliases: {} };
+  const drafts: TermsDraft = {};
+  for (let i = 0; i < 256; i++) {
+    const tag = `en-x-${i}`;
+    descriptions[tag] = 'Old';
+    drafts[tag] = languageDraft(original, tag);
+    drafts[tag].descriptions.mode = 'remove';
+  }
+  for (let i = 0; i < 257; i++) {
+    const tag = `fr-x-${String(i).padStart(3, '0')}`;
+    drafts[tag] = languageDraft(original, tag);
+    drafts[tag].descriptions = { mode: 'set', value: 'New' };
+  }
+  const draft = termsPatch(original, drafts);
+  expect(draft.changeCount).toBe(513);
+  expect(draft.errors).toEqual([{ pointer: '/descriptions/fr-x-256', code: 'out_of_range' }]);
+  const current = { ...original, descriptions: { ...descriptions, 'fr-x-000': 'New' } };
+  const changes = partitionTermChanges(original, current, draft.patch);
+  const resolved = applyTermResolutions(changes, current, {}, {});
+  expect(resolved.changeCount).toBe(512);
+  expect(resolved.errors).toEqual([]);
+});
 
 test('an editor explicitly patches one language terms while preserving other languages and rereads the returned native subject with honest stale or denied states', async () => {
   const fixture = catalogueTermsFixture();
