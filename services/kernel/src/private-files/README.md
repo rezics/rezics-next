@@ -86,8 +86,10 @@ Both retention stages preserve the identity, metadata, checkpoint and all claime
 reserves the slot and full declared size, even for a previously discounted save. A lower limit cannot
 prevent retirement. Recovery rechecks the private file gate and current write authority and
 restores the same snapshot. Only incomplete, active uploads older than seven days enter the expiration worker.
-Once the first page retires an abandoned transfer, its remaining parts stay unreadable. Each worker step
-can release at most 64 parts. A spent identity prevents delayed retries from reusing the ID. Command
+The first expiry page removes the transfer from inventory and releases its entire logical reservation
+and slot in the same transaction. Remaining parts stay unreadable and count toward physical usage.
+Each pass retires up to 64 parts, records their provider deletion obligations and saves the remaining
+chunk count. A spent identity prevents delayed retries from reusing the ID. Command
 receipts store a keyed request digest and a boolean acknowledgement. Events carry an empty payload.
 Replaying begin or complete rechecks current authorization and reads live progress, so historical
 receipts cannot return deleted metadata.

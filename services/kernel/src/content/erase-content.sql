@@ -1,7 +1,7 @@
 -- unbound: one input route scopes the post, related thread and media updates; the checker does not trace route columns through data-modifying CTEs
 -- Only terminal account disposal passes a null deletion time for a media object.
 WITH input AS NOT MATERIALIZED (
-  SELECT :kind::text AS kind, :route::integer AS route, :id::uuid AS id, :deleted_at::timestamptz AS deleted_at
+  SELECT :kind::text AS kind, :route::integer AS route, :id::uuid AS id, :deleted_at::nullable(timestamptz) AS deleted_at
 ), post_change AS (
   UPDATE content.post SET availability = 'erased', security_revision = security_revision + 1,
     deleted_at = i.deleted_at

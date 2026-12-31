@@ -4041,7 +4041,7 @@ $$;
 CREATE FUNCTION content.project_save_storage() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE complete boolean;
+DECLARE complete boolean; reserved boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
     PERFORM content.set_file_usage(OLD.route,'save',OLD.storage_id,'account',OLD.account_id,'save',OLD.storage_id,NULL,
@@ -4049,12 +4049,13 @@ BEGIN
     RETURN OLD;
   END IF;
   complete := NEW.state='complete' AND NOT NEW.trashed;
+  -- Recovery keeps the full reservation, even for a discounted save. Irreversible
+  -- expiry releases it on the first page while remaining chunks stay measured.
+  reserved := NEW.trashed OR NEW.state='uploading';
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
-    -- Private recovery retains the declared reservation. Withdrawing a discounted
-    -- save must still work if this exceeds the current ceiling.
-    CASE WHEN complete THEN 0 ELSE NEW.size_bytes END,complete::int,(NOT complete)::int,
+    CASE WHEN reserved THEN NEW.size_bytes ELSE 0 END,complete::int,reserved::int,
     p_enforce=>NOT NEW.trashed AND NEW.state<>'expiring');
   RETURN NEW;
 END;
@@ -4920,7 +4921,12 @@ BEGIN
     UPDATE content.file_public_cost SET distribution_bytes=distribution_bytes+d,archive_bytes=archive_bytes+a
       WHERE stripe=r.route%128;
   END IF;
-  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0 THEN
+  -- A measured project keeps its pricing and undo history even when its last
+  -- child moves into private recovery. Detached children have their own IDs.
+  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0
+     AND NOT (r.category IN ('game','model','package') AND EXISTS (
+       SELECT FROM content.drive_node n WHERE n.id=r.resource_id AND n.route=r.route AND n.kind='project'
+     )) THEN
     DELETE FROM content.file_resource WHERE route=r.route AND category=r.category AND resource_id=r.resource_id;
     IF r.category NOT IN ('game','model','package','drive') THEN
       DELETE FROM content.file_charge_policy WHERE category=r.category AND scope='resource' AND scope_id=r.resource_id;
@@ -4992,6 +4998,11 @@ CREATE FUNCTION content.sync_drive_inventory() RETURNS trigger
 BEGIN
   IF TG_OP<>'INSERT' AND OLD.kind='project' AND OLD.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',OLD.workspace,OLD.category,OLD.route,-1);
+  END IF;
+  IF TG_OP='DELETE' AND OLD.kind='project' THEN
+    -- Terminal disposal has drained every attached file and reservation.
+    DELETE FROM content.file_resource WHERE route=OLD.route AND category=OLD.category AND resource_id=OLD.id
+      AND files=0 AND physical_bytes=0 AND used_bytes=0 AND reserved_bytes=0 AND reserved_files=0;
   END IF;
   IF TG_OP<>'DELETE' AND NEW.kind='project' AND NEW.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',NEW.workspace,NEW.category,NEW.route,1);

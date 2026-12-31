@@ -54,7 +54,9 @@ commits. The participant processes at most 50 keys per page and never holds a co
 The account partition admits one random job ID against the exact Access barrier. The workflow carries that
 ID and a step number. [Native progress](account-erasure-status.sql) owns the cursor, phase and cumulative
 evidence of data found. Indexed source reads recover missing projections only against the matching
-tombstone and current partition coverage. [Late recovery](account-erasure-late.ts) replays the recorded
+tombstone and current partition coverage. [Poll recovery](reactions-contract.md#community-polls) can drain
+ballots in the account partition while coverage elsewhere is incomplete. The initial inventory and
+both terminal acknowledgements still require complete coverage. [Late recovery](account-erasure-late.ts) replays the recorded
 locator and resolves it after the source disposition. A missing proof leaves the participant pending.
 Hosted and discussion continuations retain only resource coordinates and bounded results in
 `content.erasure_page_receipt`. Maintenance markers carry a random UUID.
@@ -224,6 +226,10 @@ uploads. Each uploads page touches at most 50 locators. The native media lock se
 decision with claims, Wiki adoption and publication. A retained [shared image](media-contract.md#storage-attribution)
 keeps its objects. The account loses its Wiki contribution credit even if adoption or upload delivery arrived
 late. For an import, the locator repair effect resolves the uploader from the exact native media ID.
+
+A publication can retain its text and live images after its author has moved another claimed
+image to Trash. Terminal account disposal ends that image's recovery window before considering
+publication retention. Its physical usage stays in staging until the purge succeeds.
 
 Each erased image requires an idempotent prefix delete. A confirmed purge sets `storage_purged` in a
 maintenance command. If collection already removed the native row, the provider must independently
