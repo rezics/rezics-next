@@ -1,7 +1,7 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import { hostedIdPattern } from '../hosted-book.ts';
-import { AgentError, closed, command } from './runtime.ts';
+import { AgentError, closed, command, result } from './runtime.ts';
 
 export const hostedId = t.String({ pattern: hostedIdPattern.source });
 export const nullableId = t.Union([hostedId, t.Null()]);
@@ -28,10 +28,13 @@ export function chapterFor(catalogueId: string, value: unknown) {
 
 export function requireSelection(matches: unknown): asserts matches {
   if (!matches)
-    throw new AgentError('Studio could not verify this selection. Reopen the exact Book and check the versions.', {
-      code: 'selection_changed',
-      next: 'review_state',
-    });
+    throw new AgentError(
+      'Studio could not verify this selection. Read the same resource again and check the version.',
+      {
+        code: 'selection_changed',
+        next: 'review_state',
+      },
+    );
 }
 
 export function requireReceipt(matches: unknown): asserts matches {
@@ -41,6 +44,32 @@ export function requireReceipt(matches: unknown): asserts matches {
       next: 'reconcile',
       effect_status: 'unknown',
     });
+}
+
+const receipt = t.Object({ catalogueId: hostedId, revisionId: hostedId }, closed);
+
+export function checkedChange(
+  response: { status: number; data: { catalogueId: string; revisionId: string } | null },
+  catalogueId: string,
+  expectedRevisionId?: string,
+) {
+  const saved = result(response);
+  requireReceipt(
+    response.status === 200 &&
+      Value.Check(receipt, saved) &&
+      saved.catalogueId === catalogueId &&
+      saved.revisionId !== expectedRevisionId &&
+      sameRoute(catalogueId, saved.revisionId),
+  );
+  return saved;
+}
+
+export const etag = t.String({ pattern: '^"[\\x21\\x23-\\x7e]{1,2048}"$' });
+
+export function checkedTag(headers?: HeadersInit) {
+  const tag = new Headers(headers).get('etag');
+  requireSelection(Value.Check(etag, tag));
+  return tag;
 }
 
 export function conditional(key: string, etag: string) {

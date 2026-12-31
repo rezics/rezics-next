@@ -14,11 +14,14 @@ import { Value } from 'typebox/value';
 import { manuscriptBlockChanges } from '../hosted-book.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 import {
+  checkedChange,
   checkedPage,
+  checkedTag,
   conditional,
   cursor,
   digest,
   documentAddress,
+  etag,
   hostedId,
   nullableId,
   pageQuery,
@@ -36,6 +39,17 @@ const maxBytes = 2 * 1024 * 1024;
 const licence = t.String({ minLength: 1, maxLength: 128, pattern: '\\S' });
 const subjectIds = t.Array(hostedId, { maxItems: 128, uniqueItems: true });
 const metadata = { title, licence, subjectIds };
+const assignedTitle = t.Object({ catalogueId: hostedId, title }, closed);
+const discovery = t.Object(
+  {
+    catalogueId: hostedId,
+    revisionId: hostedId,
+    enabled: t.Boolean(),
+    independent: t.Boolean(),
+    title: t.Union([title, t.Null()]),
+  },
+  closed,
+);
 const privateTitle = t.Union([title, t.Literal('')]);
 const savedRow = t.Object({ ...target.properties, title: privateTitle, updatedAt: t.String() }, closed);
 const byline = t.Union([t.Null(), t.Object({ claimId: hostedId, subjectId: hostedId, label: title }, closed)]);
@@ -73,6 +87,10 @@ const receiptFields = (value: DocumentTarget) => ({
   revisionId: value.revisionId,
   sha256: value.sha256,
 });
+
+function validTitle(value: string) {
+  return value.isWellFormed() && !value.includes('\0');
+}
 
 function bodyDigest(body: DocumentSnapshot) {
   const bytes = new TextEncoder().encode(serializeDocument(body));
@@ -301,6 +319,56 @@ export function studioTools(context: AgentContext) {
         return item;
       },
       { access: 'private', operations: ['own_hosted_catalogues.get'] },
+    ),
+    tool(
+      'studio_title',
+      'As an assigned title editor, read only the private opening title. Use the Book ID from the editing link. Keep the quoted etag with this Book and viewer for studio_edit_title.',
+      t.Object({ catalogueId: hostedId }, closed),
+      async ({ catalogueId }) => {
+        const response = await book(catalogueId).title.get();
+        const row = result(response);
+        // An assigned editor can live on a different route from the author.
+        requireSelection(
+          response.status === 200 &&
+            Value.Check(assignedTitle, row) &&
+            row.catalogueId === catalogueId &&
+            validTitle(row.title),
+        );
+        return { ...row, etag: checkedTag(response.headers) };
+      },
+      { access: 'private', operations: ['manuscript.get_title'] },
+    ),
+    tool(
+      'studio_edit_title',
+      'As the assigned editor, replace just the reviewed draft title with the exact quoted etag from studio_title. Keep the original key, title and etag on retry. The revision receipt acknowledges this save. Read the current wording separately.',
+      t.Object({ ...assignedTitle.properties, etag, key: id }, closed),
+      async ({ catalogueId, title, etag, key }) => {
+        if (!validTitle(title)) throw new AgentError('Provide a complete title without a null character.');
+        // A newer title must not block replay. Kernel checks the original editor grant before receipt lookup.
+        const response = await book(catalogueId).title.put({ title }, conditional(key, etag));
+        return checkedChange(response, catalogueId);
+      },
+      { access: 'draft', operations: ['manuscript.edit_title'] },
+      'replace',
+    ),
+    tool(
+      'studio_discovery',
+      'As the author, inspect full title lookup consent for the published opening. Optionally pin its revisionId. An enabled setting can have a withheld title and does not guarantee search results. This tool never changes discovery.',
+      t.Object({ catalogueId: hostedId, revisionId: t.Optional(hostedId) }, closed),
+      async ({ catalogueId, revisionId }) => {
+        const response = await book(catalogueId).discovery.get();
+        const row = result(response);
+        requireSelection(
+          response.status === 200 &&
+            Value.Check(discovery, row) &&
+            row.catalogueId === catalogueId &&
+            sameRoute(catalogueId, row.revisionId) &&
+            (revisionId === undefined || row.revisionId === revisionId) &&
+            (row.title === null || validTitle(row.title)),
+        );
+        return { ...row, etag: checkedTag(response.headers) };
+      },
+      { access: 'private', operations: ['manuscript.get_discovery'] },
     ),
     tool(
       'studio_documents',

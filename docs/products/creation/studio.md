@@ -50,6 +50,12 @@ For example, compare a chapter in the outline with its latest private save, then
 one paragraph by its block ID. Check the saved version before changing a placement.
 If the chapter appears twice, choose which occurrence should use the correction.
 
+An [assigned title editor](#get-help-with-a-draft-title) can give their agent the Book ID
+from the editing link. The agent can read just the draft title and submit the exact change
+the editor approves. Check the current title again after saving. As the author, you can
+also ask whether you allowed [full title lookup](publishing.md#help-readers-find-an-opening-by-title)
+for a published opening. That check leaves the setting unchanged.
+
 You can pause preparation and return with the stage ID. Review the order, languages
 and exact versions before approving a release. Making the opening public and activating
 the chapter release each need your approval. Keep [local files](../applications/local-editor.md#headless-markdown-session)
