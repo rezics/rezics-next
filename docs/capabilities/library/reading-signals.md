@@ -54,11 +54,32 @@ Other answers on that same shared record still count as reader reports.
 
 ## Direct account and agent operations
 
+### Personal agent
+
+On the explicit `library` topic, [personal feedback tools](../../../apps/web/public/agents/skills/rezics-library/SKILL.md#review-one-readers-answers)
+operate on one exact Subject. `library_reading_feedback` makes one owner GET with
+`agent_progress:read` when paired. A read selector can pin `includeWarnings: false` to
+withhold spoilers. A saved creator credit records a choice and does not verify current
+public disclosure. The tool omits the credit identifier.
+
+`library_reading_feedback_save` also requires `agent_progress:write` and exact approval.
+It reads the same Subject before writing. To change or withdraw a shared answer or
+creator declaration, open **My reading feedback** on the exact book or edition on the
+Website. The agent only creates private answers or replaces existing private answers.
+Confirm `replaceAll: true` on edits, including clearing omitted or withheld answers.
+The PUT uses the original revision and key even on retry. A second GET after receipt
+reports the current revision, audience and match result without revealing another
+device’s new answers. This tool cannot share, credit an author or delete feedback.
+Using the same API with a paired connection keeps these restrictions. The paired write
+grant excludes `shared: true`, `creatorCreditId` and changes to a shared or credited record.
+
+### Direct account client
+
 Use the [typed client](../../../packages/client/src/reading-signals.ts) with the reader's
 own authorized credential and the [shared vocabulary](../../../packages/operations/src/reading-signals.ts).
-The same owner and exposure checks apply to the Website and personal agents. Never
-infer consent to share from the audience of a review, a shelf or a progress update.
-Keep warning details behind the reader's spoiler choice.
+The account API requires owner access for feedback and separate consent for sharing.
+Never infer that consent from the audience of a review, shelf or progress update. Keep
+warning details behind the reader's spoiler choice.
 
 | Operation | HTTP | Authority and result |
 | --- | --- | --- |

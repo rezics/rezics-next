@@ -31,6 +31,22 @@ arrives. Adding or moving to a future date is unavailable.
 
 ## Personal agents
 
+On the explicit `library` topic use [the Library guide](../../../apps/web/public/agents/skills/rezics-library/SKILL.md#check-a-day-or-a-streak).
+With `agent_progress:read`, `library_reading_days` returns one native page and a continuation
+bound to zone, source, generation and edit advice. Follow it even at the boundary between
+sources. `library_reading_streak` advances the SDK walk by at most two pages per call. A
+dispatcher keeps one private walk with one entry per distinct day. End a pending visit with
+`cancel: true` and the same selection and cursor. Cancellation discards the evidence locally
+and sends no request. A new visit replaces the previous one. After 15 minutes idle the
+cursor expires. The final call orders the distinct dates.
+A new process must restart or use the page tool. Discard a partial count on restart.
+
+For an approved change, `library_reading_day_save` adds or moves a check-in and
+`library_reading_day_remove` requires explicit discard access. Both require
+`agent_progress:write` when paired. The service’s `canEdit` reports account access.
+The returned `actions` reflect the host’s narrower tool selection. Neither authorizes a
+specific change. Each command makes one PUT. Start a fresh read after receiving the receipt.
+
 Use an authorized Kernel client with the owner’s current permission. Supply the
 reader’s IANA time zone. Read before offering a change and present the exact date
 and action for approval. A check-in is independent of progress and journal edits.

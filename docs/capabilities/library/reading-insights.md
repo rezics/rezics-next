@@ -23,6 +23,23 @@ SQL, discards uncertain clients, and permits rollback only within the original r
 Decision: The Web overview uses the installed callable client and closed Valibot HTTP-boundary pattern, retains private
 values only in component state, and requires explicit refresh after reader or source replacement.
 
+## Personal agent
+
+Use `library_reading_insights` on the explicit `library` topic with a private progress read.
+The [Library guide](../../../apps/web/public/agents/skills/rezics-library/SKILL.md#review-private-reading-patterns)
+covers the three selections. Each one makes a single GET through the installed client.
+The `overview` focus reads the bounded five-panel composition for a reported finish year
+and preserves independent snapshots, failed panels and unavailable coverage. It validates
+the diary destinations for the same year, all twelve months and unallocated finishes.
+Only a host with `library_diary` receives these actions. Opening a visit is a separate call.
+
+Use `profiles` with a year or `assessments` without a year to read only that panel.
+Keep exact decimal counts across the displayed, unknown and remaining profile groups.
+Keep scores within a single meaning revision and report how many sessions supplied scores.
+A histogram of retained answers cannot establish exposure to other works or future preferences.
+[Paired regression cases](../../../packages/client/tests/agent-library-reflection.test.ts)
+cover partial grants, diary destinations, different historical releases and missing scores.
+
 ## Mounted panel contract
 
 `GET /v1/libraryReadingInsightsProfiles?year=2020`, operation `library_reading_insights.profiles`, is an independent
