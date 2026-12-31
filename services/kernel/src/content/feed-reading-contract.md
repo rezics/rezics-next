@@ -167,17 +167,24 @@ replayed workflow can maintain native eligibility and publication time but canno
 a board invalidation or one dirty discussion. The [first discussion page](conversation-activity-repair-context.sql)
 fixes the source cut and last public `(created_at, post_id)`. Every [page](conversation-activity-repair-posts.sql)
 retains the earliest publication time or recovers it from the indexed publication envelope. A changed Thread
-or policy revision or generation restarts the recount. Missing publication evidence withholds the result.
+or policy revision or generation restarts the recount.
 
 During a recount, ordinary admissions for keys through the saved cursor or beyond the fixed end adjust
 the partial total immediately. The remaining interval belongs to subsequent pages, which reread the current
-Post and head. Even an empty last page can complete the accumulated prefix. A body edit preserves the
-cursor and time. Removing the latest contribution checks one candidate in the same generation. A contradictory
-candidate retires coverage for repair. The opening keeps the membership generation when the scan completes.
+Post and head. A body edit preserves the cursor and time.
+
+The [final summary update](conversation-activity-repair-summary.sql) reads one entry from the generation
+index, even when the last page is empty. Missing times sort first. A surviving member with no publication
+time or an empty generation withholds the result. Otherwise the first entry supplies the latest contribution.
+Removing a reply or recovering its timestamp before completion can resolve a gap from an earlier page.
+After completion, removing the latest contribution checks one dated candidate in the same generation.
+A contradictory candidate retires coverage for repair. The opening keeps the membership generation.
 The separate `coverage_generation` advances on later summary changes, preserving reader confirmation.
 
-`repair_pending_since` records the start of pending work across restarts. `repair_restarts` counts interrupted
-passes on the opening. Inspect those fields with the cursor and end when diagnosing delayed coverage.
+`repair_pending_since` starts when an opening first needs repair, including an opening created by direct
+workflow replay. It survives restarts and clears on completion or unrecoverable coverage. The oldest pending
+opening has the earliest such timestamp. `repair_restarts` counts interrupted passes on the opening.
+Inspect those fields with the cursor and end when diagnosing delayed coverage.
 `createContentWork` schedules one page per due partition per minute. For a discussion with N public posts
 and no changes to its remaining interval, expect `ceil(N/100)` discussion turns after enumeration.
 Ordinary edits to existing posts and new appends beyond the end add no turns. Other due openings share that
@@ -262,6 +269,8 @@ returning an empty page or exact zero.
   At most twelve body statements run. The context query adds one descending public-post seek for the initial
   end. The page seeks after the cursor through that end in the same partial index. Its lateral publication
   lookup uses the partial outbox index and examines at most one matching source row per returned post.
+  The last opening update adds one ordered seek in `conversation_activity_public_latest_idx` using
+  route, thread and membership generation. Earlier pages skip that seek.
   `BEGIN`, `COMMIT`/`ROLLBACK`, deadline control and index maintenance add transaction costs.
   Each minute the scheduler checks all configured partitions in windows of 128. For an uninitialized
   home one ordered `thread_pkey` probe checks the full route range for any Thread, including drafts. A home
@@ -271,8 +280,9 @@ returning an empty page or exact zero.
   in batches of eight. Runner, retry and checkpoint work are additional. Missing timestamp proof leaves the
   opening unrecoverable. `sourceComplete` records enumeration only. Each opening still needs current proof.
 - Growth check: [native repair cases](../../test/content/conversation-activity-native-source.test.ts) interleave a
-  recount with either delayed removal, restore and replay. A three-page case changes the prefix and remainder,
-  appends a reply and opens a fresh connection on each turn. Check plans at three scales for Post history, unrelated threads,
+  recount with delayed removal, restore and replay. A three-page case tracks pending age from replay,
+  changes the prefix and remainder, appends a reply and removes an undated reply. A surviving undated
+  reply still withholds coverage. Check plans at three scales for Post history, unrelated threads,
   Board frontiers and runner work across all pools.
 
 ## Home and Subject conversation activity

@@ -1,8 +1,9 @@
 INSERT INTO content.conversation_activity_episode AS stored
-  (route, post_id, thread_id, opening, contributed_at,
+  (route, post_id, thread_id, opening, repair_pending_since, contributed_at,
    native_eligible, included_generation, security_revision, source_epoch, source_position, source_event_seq)
 VALUES
   (:route::integer, :post_id::uuid, :thread_id::uuid, :opening::boolean,
+   CASE WHEN :opening::boolean THEN transaction_timestamp() END,
    :contributed_at::nullable(timestamptz), :eligible::boolean, :included_generation::nullable(bigint),
    :security_revision::bigint, :source_epoch::integer, :source_position::bigint, :source_event_seq::integer)
 ON CONFLICT (route, post_id) DO UPDATE SET

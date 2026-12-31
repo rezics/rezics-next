@@ -428,7 +428,7 @@ async function invalidateActivityCoverage(
            repair_through_created_at=NULL, repair_through_post_id=NULL,
            repair_pending_since=COALESCE(opening.repair_pending_since, transaction_timestamp()),
            repair_restarts=COALESCE(opening.repair_restarts,0) + (opening.coverage_state='repairing')::integer,
-           repair_missing_publication=false, repair_source_epoch=NULL, repair_source_position=NULL
+           repair_source_epoch=NULL, repair_source_position=NULL
       FROM unnest($2::uuid[]) AS affected(thread_id)
      WHERE opening.route=$1 AND opening.thread_id=affected.thread_id AND opening.opening
        AND ((opening.coverage_epoch, opening.coverage_position, opening.coverage_event_seq)
@@ -584,9 +584,12 @@ async function adjustActivityCoverage(
       needsRepair: false,
     };
     if (!opening && previousPublic !== included) change.delta += included ? 1 : -1;
-    if (included && !contributedAt) change.needsRepair = true;
-    if (included && !previousPublic && contributedAt) change.added.push({ postId, at: contributedAt });
-    if (previousPublic && !included && summary?.coverage_latest_post_id === postId) change.removedLatest = true;
+    // During repair the final page resolves publication times from the surviving membership.
+    if (summary?.coverage_state === 'current') {
+      if (included && !contributedAt) change.needsRepair = true;
+      if (included && !previousPublic && contributedAt) change.added.push({ postId, at: contributedAt });
+      if (previousPublic && !included && summary.coverage_latest_post_id === postId) change.removedLatest = true;
+    }
     const parameters = {
       route: postRoute,
       post_id: postId,
@@ -670,7 +673,7 @@ async function applyActivityChange(
       }
     }
   }
-  if ((latestAt === null || latestPostId === null) && (summary.coverage_state === 'current' || replyCount > 0n)) {
+  if (summary.coverage_state === 'current' && (latestAt === null || latestPostId === null)) {
     return reset();
   }
   await client.query(
