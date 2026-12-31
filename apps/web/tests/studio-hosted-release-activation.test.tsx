@@ -23,6 +23,7 @@ import {
 } from '../src/studio/hosted-release-activation-contract';
 import { createHostedReleaseActivationTransport } from '../src/studio/hosted-release-activation-native';
 import { HostedReleaseActivationVisit, preparedActivationReview } from '../src/studio/hosted-release-activation';
+import { sealedStageLocator } from '../src/studio/hosted-release-preparation-locator';
 import { HostedReleasePreparationVisit } from '../src/studio/hosted-release-preparation';
 import { activationCopy } from '../src/studio/hosted-release-activation-copy';
 import { comparisonCopy } from '../src/studio/hosted-release-comparison-copy';
@@ -980,14 +981,17 @@ test('a private original opening gives visibility guidance without publishing an
   }
 });
 
-test('a paused sparse review resumes at the same selection and reopens the last removal', async () => {
+test('after closing a tab, only the same selection reopens the last removal until restart', async () => {
   const f = fixture();
+  const stage = sealedStageLocator(owner);
+  stage.remember(prepared.stageId);
   const requests: Array<string | null> = [];
   const readComparison = async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
     requests.push(cursor);
-    if (!cursor) return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'selected' } };
-    if (cursor === 'selected')
-      return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'previous-tail' } };
+    // Simulate 99,999 selected and 100,000 previous ranks, 100 per empty step.
+    const page = cursor === null ? 0 : Number(cursor);
+    if (page < 1999)
+      return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: String(page + 1) } };
     return {
       ok: true,
       value: {
@@ -1004,17 +1008,81 @@ test('a paused sparse review resumes at the same selection and reopens the last 
   await reading;
   expect(requests).toEqual([null]);
   original.dispose();
+  window.sessionStorage.clear();
+  expect(stage.read()).toBe(prepared.stageId);
+  for (const changed of [
+    { candidateGenerationId: id(32) },
+    { sourceRevisionId: id(92), expectedHeadRevisionId: id(92) },
+    { expectedPublicationId: id(91) },
+  ]) {
+    const review = { ...f.options.review, ...changed };
+    const foreign = new HostedReleaseActivationVisit({
+      ...f.options,
+      owner: {
+        ...owner,
+        item: {
+          ...owner.item,
+          headRevisionId: review.expectedHeadRevisionId,
+          publicationId: review.expectedPublicationId,
+        },
+      },
+      review,
+      native: { ...f.native, readComparison },
+    });
+    await foreign.readComparison('resume');
+    expect(foreign.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+    foreign.dispose();
+  }
+  expect(requests).toEqual([null]);
   const resumed = open();
   await resumed.readComparison('resume');
-  expect(requests).toEqual([null, 'selected', 'previous-tail']);
+  expect(requests).toEqual([null, ...Array.from({ length: 1999 }, (_, i) => String(i + 1))]);
   expect(resumed.snapshot()).toMatchObject({
     comparison: { kind: 'ready', page: { items: [{ change: 'removed' }], nextCursor: null } },
   });
   resumed.dispose();
+  window.sessionStorage.clear();
   const reopened = open();
   await reopened.readComparison('resume');
-  expect(requests).toEqual([null, 'selected', 'previous-tail', 'previous-tail']);
+  expect(requests.slice(1999)).toEqual(['1999', '1999']);
+  const restart = reopened.readComparison();
+  reopened.dispose();
+  await restart;
+  const fresh = open();
+  expect(fresh.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+  fresh.dispose();
   expect(f.calls).toHaveLength(0);
+  stage.forget(prepared.stageId);
+  f.visit.dispose();
+});
+
+test('a rejected saved position offers a fresh comparison without retrying the rejected seek', async () => {
+  const f = fixture();
+  const readComparison = mock(async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (cursor) return { ok: false, error: { kind: 'invalid', message: 'Position expired' } };
+    return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'expired' } };
+  });
+  const open = () => new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const first = open();
+  const reading = first.readComparison();
+  first.pauseComparison();
+  await reading;
+  first.dispose();
+  const visit = open();
+  await visit.readComparison('resume');
+  await mounted(async (container, root) => {
+    await act(async () => root.render(<HostedReleaseActivationView visit={visit} locale="en" />));
+    const copy = comparisonCopy.en;
+    const report = within(getByRole(container, 'region', { name: copy.heading }));
+    expect(report.getByRole('alert').textContent).toBe(copy.invalid);
+    expect(report.queryByRole('button', { name: copy.retry })).toBeNull();
+    expect(report.getByRole('button', { name: copy.back })).toBeDefined();
+  });
+  visit.dispose();
+  const reopened = open();
+  await reopened.readComparison('resume');
+  expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'expired']);
+  expect(reopened.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
   reopened.dispose();
   f.visit.dispose();
 });

@@ -154,7 +154,9 @@ export function HostedReleaseComparisonView({
           </Button>
         </div>
       )}
-      {comparison.kind === 'failed' ? <p role="alert">{stale ? copy.stale : copy.failed}</p> : null}
+      {comparison.kind === 'failed' && (
+        <p role="alert">{comparison.reason === 'unavailable' ? copy.failed : copy[comparison.reason]}</p>
+      )}
       {comparison.kind === 'ready' ? (
         comparison.page.items.length ? (
           <ul className="min-w-0 divide-y divide-border">
@@ -175,7 +177,7 @@ export function HostedReleaseComparisonView({
               {copy.next}
             </Button>
           ) : null}
-          {comparison.kind === 'failed' ? (
+          {comparison.kind === 'failed' && comparison.reason === 'unavailable' ? (
             <Button className={control} variant="outline" onClick={() => void visit.readComparison('retry')}>
               {copy.retry}
             </Button>

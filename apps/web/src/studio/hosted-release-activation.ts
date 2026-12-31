@@ -74,7 +74,7 @@ export type ActivationComparison =
   | { kind: 'idle'; cursor?: string | null }
   | { kind: 'loading'; cursor: string | null; pausing?: true }
   | { kind: 'ready'; cursor: string | null; page: ComparisonPage }
-  | { kind: 'failed'; cursor: string | null; reason: 'stale' | 'unavailable' };
+  | { kind: 'failed'; cursor: string | null; reason: 'stale' | 'invalid' | 'unavailable' };
 export type ActivationState =
   | { kind: 'ended'; reason: 'session' | 'denied' }
   | {
@@ -221,8 +221,11 @@ export class HostedReleaseActivationVisit {
       if (comparison.kind !== 'ready' || comparison.page.nextCursor === null) return;
       cursor = comparison.page.nextCursor;
     } else if (direction === 'retry') {
-      if (comparison.kind !== 'failed') return;
+      if (comparison.kind !== 'failed' || comparison.reason !== 'unavailable') return;
       cursor = comparison.cursor;
+    } else {
+      // Explicit restart must survive a closed tab even if the first read is interrupted.
+      this.comparisonPosition.remember(null);
     }
     const input: ComparisonRequest = {
       catalogueId: review.catalogueId,
@@ -242,11 +245,10 @@ export class HostedReleaseActivationVisit {
         if (!current() || this.state.kind !== 'active') return;
         if (!result.ok) {
           if (result.error.kind === 'denied') return this.retire('denied');
-          const reason = result.error.kind === 'stale' ? 'stale' : 'unavailable';
-          if (reason === 'stale') {
-            this.selectionChanged = true;
-            this.comparisonPosition.remember(null);
-          }
+          const kind = result.error.kind;
+          const reason = kind === 'stale' || (kind === 'invalid' && cursor !== null) ? kind : 'unavailable';
+          if (reason === 'stale') this.selectionChanged = true;
+          if (reason !== 'unavailable') this.comparisonPosition.remember(null);
           this.update({
             ...this.state,
             phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
@@ -450,6 +452,7 @@ export class HostedReleaseActivationVisit {
       if (changed) {
         this.selectionChanged = true;
         this.stopComparison();
+        this.comparisonPosition.remember(null);
       }
       this.update({ ...this.state, observedPublicationId, comparison: changed ? null : this.state.comparison });
       const receipt = state.receipt;
