@@ -1,3 +1,7 @@
+import { useRouter } from '@tanstack/react-router';
+import { useAdmittedPageTrail } from '../../../../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import type { PageTrail } from '../../../../search/visited-pages';
 import { ResourceDetails } from '../../../../resource-details';
 import { cn } from '@rezics/ui/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -63,6 +67,7 @@ function resultText(reason: Extract<PublicationResult, { ok: false }>['reason'])
 
 type PublicationViewProps = {
   page: PublicationPage;
+  trail?: PageTrail;
   submit: PublicationSubmit;
   onReload?: () => void;
   isCurrent?: () => boolean;
@@ -115,6 +120,7 @@ type IntentState = {
 /** A source read is selection context; only a complete native command response is a publication result. */
 function PublicationIntentView({
   page,
+  trail,
   submit,
   onReload,
   isCurrent = () => true,
@@ -126,6 +132,7 @@ function PublicationIntentView({
   modeNavigation,
   queryAction,
 }: PublicationViewProps) {
+  const router = useRouter({ warn: false });
   const source = page.source;
   const ready = source.state === 'ready';
   const candidates = ready ? publicationCandidates(source.page) : [];
@@ -473,15 +480,21 @@ function PublicationIntentView({
   ) : undefined;
 
   const continuation =
-    ready && source.page.next && !locked ? (
+    ready && (page.address.cursor || source.page.next) && !locked ? (
       <div className="space-y-1" data-publication-continuation>
-        <p className="text-sm text-muted-foreground">{m.library_publication_more_pages()}</p>
-        <a
-          className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
-          href={`${base}/publish?${new URLSearchParams({ cursor: source.page.next })}`}
-        >
-          {m.library_publication_next()}
-        </a>
+        {source.page.next && <p className="text-sm text-muted-foreground">{m.library_publication_more_pages()}</p>}
+        <VisitedPageNavigation
+          section={m.library_publication_choose()}
+          current={page.address.cursor}
+          offered={source.page.next}
+          trail={trail}
+          href={(cursor) => (cursor ? `${base}/publish?${new URLSearchParams({ cursor })}` : `${base}/publish`)}
+          onMove={({ href }) => {
+            if (!active.current || !isCurrent() || current.current.busy) return;
+            if (!router) return false;
+            void router.navigate({ href });
+          }}
+        />
       </div>
     ) : undefined;
 
@@ -703,6 +716,19 @@ function CurrentPublicationPage({
             state: owner.isCurrent() && !query.isFetching && data?.source.state === 'denied' ? 'denied' : 'unavailable',
           },
         };
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      subject,
+      owner.observation?.id,
+      getLocale(),
+      address.id,
+      page.source.state === 'ready' ? page.source.revision : null,
+    ]),
+    address.cursor,
+    page.source.state === 'ready' ? (page.source.page.next ?? null) : null,
+    page.source.state === 'ready' && owner.observation ? 'ready' : page.source.state === 'denied' ? 'reset' : 'pending',
+    'collection-publication',
+  );
   const mode: CollectionPublicationWorkspaceMode =
     page.builtin || (wholeQuery && page.source.state === 'ready') ? 'query' : 'selected';
   const querySource =
@@ -747,6 +773,7 @@ function CurrentPublicationPage({
       ) : null}
       <CollectionPublicationPageView
         page={page}
+        trail={trail}
         mode={mode}
         modeNavigation={modeNavigation}
         queryAction={
