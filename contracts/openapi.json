@@ -58482,6 +58482,24 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "reference": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "sourceMemoId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "targetMemoId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sourceMemoId",
+                      "targetMemoId"
+                    ],
+                    "type": "object"
+                  },
                   "relations": {
                     "additionalProperties": false,
                     "properties": {
@@ -58701,6 +58719,42 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "reference": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "relationId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sourceMemoId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "sourceVersionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "targetMemoId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "targetVersionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "sourceMemoId",
+                        "targetMemoId",
+                        "sourceVersionId",
+                        "targetVersionId",
+                        "relationId"
+                      ],
+                      "type": "object"
                     },
                     "relations": {
                       "additionalProperties": false,
@@ -62507,6 +62561,10 @@
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                       "type": "string"
                     },
+                    "headRevisionId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
                     "next": {
                       "maxLength": 4096,
                       "minLength": 1,
@@ -62575,6 +62633,7 @@
                   },
                   "required": [
                     "documentId",
+                    "headRevisionId",
                     "revisions",
                     "next"
                   ],
@@ -99814,6 +99873,16 @@
           },
           {
             "in": "query",
+            "name": "readNextSubjectId",
+            "required": false,
+            "schema": {
+              "description": "With readNext only. Check this exact Subject for a live placement at the returned revision.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "title",
             "required": false,
             "schema": {
@@ -102025,6 +102094,22 @@
                     "readNext": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "readNextMembership": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "present": {
+                          "type": "boolean"
+                        },
+                        "subjectId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "present"
+                      ],
+                      "type": "object"
                     }
                   },
                   "required": [
@@ -118204,6 +118289,24 @@
           },
           {
             "in": "query",
+            "name": "throughChangeNo",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeChangeNo",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -118446,6 +118549,10 @@
                               "null"
                             ]
                           },
+                          "changeNo": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          },
                           "memberRevision": {
                             "type": "string"
                           },
@@ -118483,6 +118590,7 @@
                         },
                         "required": [
                           "address",
+                          "changeNo",
                           "operation",
                           "recordedAt",
                           "occurrenceId",
@@ -118842,6 +118950,10 @@
                               "null"
                             ]
                           },
+                          "changeNo": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          },
                           "memberRevision": {
                             "type": "string"
                           },
@@ -118879,6 +118991,7 @@
                         },
                         "required": [
                           "address",
+                          "changeNo",
                           "operation",
                           "recordedAt",
                           "occurrenceId",
@@ -141651,6 +141764,7 @@
                           "purpose": {
                             "enum": [
                               "book_plan",
+                              "book_shortlist",
                               "book_preview",
                               "feed_tuning"
                             ],
@@ -141869,6 +141983,7 @@
                           "purpose": {
                             "enum": [
                               "book_plan",
+                              "book_shortlist",
                               "book_preview",
                               "feed_tuning"
                             ],
@@ -142134,6 +142249,7 @@
                     "purpose": {
                       "enum": [
                         "book_plan",
+                        "book_shortlist",
                         "book_preview",
                         "feed_tuning"
                       ],
@@ -178662,6 +178778,140 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "books": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "characterCount": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "difficulty": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "easy",
+                                        "moderate",
+                                        "demanding"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "focus": {
+                                  "items": {
+                                    "enum": [
+                                      "character",
+                                      "plot",
+                                      "world"
+                                    ]
+                                  },
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "languages": {
+                                  "items": {
+                                    "maxLength": 35,
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$",
+                                    "type": "string"
+                                  },
+                                  "maxItems": 8,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "moods": {
+                                  "items": {
+                                    "enum": [
+                                      "lighthearted",
+                                      "funny",
+                                      "hopeful",
+                                      "uplifting",
+                                      "healing",
+                                      "moving",
+                                      "oppressive",
+                                      "romantic",
+                                      "reflective",
+                                      "adventurous",
+                                      "tense",
+                                      "dark",
+                                      "sad",
+                                      "challenging"
+                                    ]
+                                  },
+                                  "maxItems": 14,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "pace": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "slow",
+                                        "steady",
+                                        "fast"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "languages",
+                                "characterCount",
+                                "moods",
+                                "pace",
+                                "difficulty",
+                                "focus"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 5,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "purpose": {
+                            "const": "book_shortlist",
+                            "type": "string"
+                          },
+                          "request": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "ticket": {
+                            "maxLength": 64,
+                            "minLength": 8,
+                            "pattern": "^[0-9a-f]{8,64}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "ticket",
+                          "request",
+                          "books"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
                           "items": {
                             "items": {
                               "additionalProperties": false,
@@ -178793,6 +179043,7 @@
                     "purpose": {
                       "enum": [
                         "book_plan",
+                        "book_shortlist",
                         "book_preview",
                         "feed_tuning"
                       ],
@@ -178873,12 +179124,16 @@
         "x-authority-resource-types": [
           "access.account"
         ],
-        "x-exposure": "gate:economy",
+        "x-exposure": "gate:platform_agent",
         "x-private-response": true,
         "x-rate-limit": {
           "family": "write",
           "units": 1
         },
+        "x-required-exposures": [
+          "gate:platform_agent",
+          "gate:economy"
+        ],
         "x-requires-mount": "hosted-inference"
       }
     },
@@ -179077,6 +179332,140 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "books": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "characterCount": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "difficulty": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "easy",
+                                        "moderate",
+                                        "demanding"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "focus": {
+                                  "items": {
+                                    "enum": [
+                                      "character",
+                                      "plot",
+                                      "world"
+                                    ]
+                                  },
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "languages": {
+                                  "items": {
+                                    "maxLength": 35,
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$",
+                                    "type": "string"
+                                  },
+                                  "maxItems": 8,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "moods": {
+                                  "items": {
+                                    "enum": [
+                                      "lighthearted",
+                                      "funny",
+                                      "hopeful",
+                                      "uplifting",
+                                      "healing",
+                                      "moving",
+                                      "oppressive",
+                                      "romantic",
+                                      "reflective",
+                                      "adventurous",
+                                      "tense",
+                                      "dark",
+                                      "sad",
+                                      "challenging"
+                                    ]
+                                  },
+                                  "maxItems": 14,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "pace": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "slow",
+                                        "steady",
+                                        "fast"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "languages",
+                                "characterCount",
+                                "moods",
+                                "pace",
+                                "difficulty",
+                                "focus"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 5,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "purpose": {
+                            "const": "book_shortlist",
+                            "type": "string"
+                          },
+                          "request": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "ticket": {
+                            "maxLength": 64,
+                            "minLength": 8,
+                            "pattern": "^[0-9a-f]{8,64}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "ticket",
+                          "request",
+                          "books"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
                           "items": {
                             "items": {
                               "additionalProperties": false,
@@ -179231,6 +179620,7 @@
                         "purpose": {
                           "enum": [
                             "book_plan",
+                            "book_shortlist",
                             "book_preview",
                             "feed_tuning"
                           ],
@@ -179346,12 +179736,16 @@
         "x-authority-resource-types": [
           "access.account"
         ],
-        "x-exposure": "gate:economy",
+        "x-exposure": "gate:platform_agent",
         "x-private-response": true,
         "x-rate-limit": {
           "family": "write",
           "units": 1
         },
+        "x-required-exposures": [
+          "gate:platform_agent",
+          "gate:economy"
+        ],
         "x-requires-mount": "hosted-inference"
       }
     },
@@ -271855,6 +272249,14 @@
           },
           {
             "in": "query",
+            "name": "afterSubjectId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "audience",
             "required": false,
             "schema": {
@@ -276656,6 +277058,10 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "headRevisionId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
                     "items": {
                       "items": {
                         "additionalProperties": false,
@@ -277440,6 +277846,10 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "headRevisionId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
                     "items": {
                       "items": {
                         "additionalProperties": false,
@@ -326556,6 +326966,25 @@
             "schema": {
               "maxLength": 4096,
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "afterRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483646,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
             }
           }
         ],
