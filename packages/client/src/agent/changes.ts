@@ -7,21 +7,28 @@ import {
   progressChanges,
   subjectChanges,
   type ProgressHead,
+  type SubjectHead,
 } from './changes-history.ts';
 import { knowledgeChanges, manuscriptChanges, memoChanges } from './changes-documents.ts';
+import { publicationChanges, publicationScope, type PublicationHead } from './changes-publication.ts';
 
 export type { ChangeScope };
-export { reads as changeReads };
 
 const reads = {
   collection: ['collection.structure_history_list'],
   library: ['library_entry_state_history.list'],
   progress: ['progress_session.read', 'progress_session.changes'],
   subject: ['subject.list_revisions'],
+  publication: ['hosted_catalogue.get', 'hosted_catalogue.resolve_metadata'],
   manuscript: ['manuscript.list_revisions'],
   knowledge: ['knowledge_document.history', 'knowledge_document.compare'],
   memo_reference: ['knowledge_memo.search'],
 } as const satisfies Record<ChangeScope['kind'], readonly string[]>;
+
+export function changeReads(scope: ChangeScope): readonly string[] {
+  if (scope.kind === 'publication' && !scope.chapter) return [reads.publication[0]];
+  return reads[scope.kind];
+}
 
 function observe(context: AgentContext, scope: ChangeScope, saved: unknown) {
   const client = context.kernel();
@@ -34,6 +41,8 @@ function observe(context: AgentContext, scope: ChangeScope, saved: unknown) {
       return progressChanges(client, scope.sessionId, saved);
     case 'subject':
       return subjectChanges(client, scope.subjectId, saved);
+    case 'publication':
+      return publicationChanges(client, scope, saved);
     case 'manuscript':
       return manuscriptChanges(client, scope.catalogueId, scope.documentId, saved);
     case 'knowledge':
@@ -50,6 +59,8 @@ export type ChangeCheck = {
   coverage: Observation['coverage'];
   reason?: string;
   progressHead?: ProgressHead;
+  subjectHead?: SubjectHead;
+  publicationHead?: PublicationHead;
   items: Observation['items'][number][];
   checkpoint: string;
   end: boolean;
@@ -62,8 +73,8 @@ export async function readChanges(context: AgentContext, input: ChangesInput): P
       code: 'invalid_arguments',
       next: 'inspect_schema',
     });
-  const scope = { ...input.scope };
-  if (!reads[scope.kind].every((operation) => context.allows(operation)))
+  const scope = input.scope.kind === 'publication' ? publicationScope(input.scope) : { ...input.scope };
+  if (!changeReads(scope).every(context.allows))
     throw new AgentError('The configured session cannot read this selection.', {
       code: 'tool_unavailable',
       next: 'check_access',
@@ -77,6 +88,8 @@ export async function readChanges(context: AgentContext, input: ChangesInput): P
     coverage: page.coverage,
     ...('reason' in page && { reason: page.reason }),
     ...('progressHead' in page && { progressHead: page.progressHead }),
+    ...('subjectHead' in page && { subjectHead: page.subjectHead }),
+    ...('publicationHead' in page && { publicationHead: page.publicationHead }),
     items: [...page.items],
     checkpoint: await checkpoint.encode(page.position),
     end: page.end,
@@ -95,7 +108,8 @@ export function changesTools(context: AgentContext) {
   return [
     tool(
       'changes_check',
-      'Check one selected Library entry, session, curated list, Subject, Studio draft or Knowledge source. ' +
+      'Check one Library entry, session, list, Subject, published Book, Studio draft or Knowledge source. ' +
+        'Use subjectHead.afterRevision for the earlier Subject boundary. Compare a Book’s current published head and optionally one chapter. A release change alone cannot establish a new chapter. ' +
         'Omit checkpoint once for a baseline. After processing each page, reuse its checkpoint and scope until end. ' +
         'Review a changed head or gap before accepting the checkpoint. Head comparisons can miss intermediate edits.',
       changesInput,

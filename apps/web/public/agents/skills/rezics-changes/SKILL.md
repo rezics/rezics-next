@@ -1,6 +1,6 @@
 ---
 name: rezics-changes
-description: Check one Library entry, progress session, Collection, Subject, Studio draft or Knowledge reference and resume from a private checkpoint.
+description: Check one Library entry, progress session, Collection, Subject, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.
 ---
 
 # Check what changed
@@ -30,6 +30,7 @@ tracking a curated list, substitute its ID in this input.
 | `progress` | `sessionId` | `progress_session:read`. Recorded intents in ascending revision order. Unit counts describe requested additions and removals. Journal edits are separate. |
 | `collection` | `collectionId` | Current curator with `collection:update`. Newest changes to occurrences first, including additions, moves, note changes, deletions, restorations and transfers. Repeated Subjects can have distinct occurrence IDs. |
 | `subject` | `subjectId` | `subject:read`. Newest revisions first with any disclosed field and language hints. |
+| `publication` | `catalogueId`, optional `chapter` | `agent_progress:read` when paired. Checks the current published head of one accessible hosted Book. |
 | `manuscript` | `catalogueId`, `documentId` | Author with `manuscript:revise`. Compares the current Studio revision ID with the saved one. |
 | `knowledge` | `notebookId`, `documentId` | Owner with `account:read`. On a changed head, compares two saved revisions. Reports outgoing reference IDs added, removed or changed within the document, including retargeted citations. |
 | `memo_reference` | `sourceMemoId`, `targetMemoId` | Owner with `account:read` on both live memos. Checks one directed link and the two version IDs. The link can change while the target version stays fixed. |
@@ -37,6 +38,46 @@ tracking a curated list, substitute its ID in this input.
 For a memo, keep source and target in the original order. A link can be added, removed or
 replaced. `endpoint_changed` means a memo version changed while the observed relation ID stayed
 the same. A document citation can point to a resource that needs its own fresh access check.
+
+## Check a published Book
+
+Use a catalogue ID from the selected Book. A Subject or Edition ID cannot identify a release.
+For the whole Book omit `chapter`. To check one placement too, copy its exact `occurrenceId`
+and optional `bodyLanguage` from a reviewed `library_hosted_chapters` source. For example,
+replace both IDs in this French chapter selection.
+
+```json
+{
+  "scope": {
+    "kind": "publication",
+    "catalogueId": "01964c22-ac14-7925-83ea-b00c0fca19b0",
+    "chapter": { "occurrenceId": "6a51a111-a10a-8b18-8395-b00ca4678957", "bodyLanguage": "fr" }
+  }
+}
+```
+
+Omitting `bodyLanguage` follows the canonical selection at that occurrence. A supplied language
+must match exactly. Never replace it with a fallback. Each check requires a titled published
+opening and current access. It reads metadata only. Use a connection that permits multiple
+requests. A single request suffices to establish the whole Book baseline.
+
+`publicationHead.publicationRevisionId` is the current published head. When a chapter was
+selected, `publicationHead.source` gives its exact pin, including the selected language if any.
+On `release_changed`, report both publication IDs. For a selected occurrence, compare the
+reauthorized `chapter.earlier` and `chapter.current` sources from that item.
+
+| `chapter.change` | What the two observations establish |
+| --- | --- |
+| `same_target` | The selected source, revision and body digest match. Other parts of the Book may differ. |
+| `revision_changed` | The same source has a different revision with the same body digest. |
+| `body_changed` | The same source and language have different revisions and body digests. |
+| `source_changed` | The placement now selects a different document or Post. |
+| `language_changed` | The canonical language selection changed. Review the two sources independently. |
+
+A different release can reflect reordering or correction. These reads cannot establish a chapter's
+first publication, a reader's activity, every intervening edit or the state of a private draft.
+Keep the previous checkpoint on withdrawal, missing access to either source or a missing occurrence.
+If the head moved during the check, retry the same input. Never substitute a neighbouring chapter.
 
 ## Resume one page at a time
 
@@ -57,6 +98,18 @@ that page's checkpoint. After an overnight pause, resume with it to read below 1
 The remaining range ends at 101. Even if 144 now exists, it belongs to the next run.
 Each resumed page checks access again. Only retained and currently disclosed rows can appear.
 The Library also checks that this is the same live entry.
+
+For a Subject, `subjectHead.through` gives the observed revision even at `window: "baseline"`.
+On later checks, `subjectHead.afterRevision` stays at the previous completed boundary throughout
+the visit. In the example above, these numbers stay at 143 and 100 respectively. While
+`window` is `in_progress`, 143 is only the upper bound. `complete` means the entire range was
+observed, including an empty range when the two numbers match. `gap` requires a separate review
+even at the end. Only accepting the final position makes 143 the next starting point.
+
+For Catalogue changes on that same saved Subject, give the person the earlier revision
+(`afterRevision`, or `through` from their accepted baseline) and the exact `subjectId`.
+Keep checkpoints and approval receipts in the host. Opening a comparison never advances a watch.
+Do not derive revisions from dates.
 
 `coverage: "history"` covers recorded changes within the checked window. The final page determines
 whether the whole window was covered. `coverage: "head"` compares observed states only.

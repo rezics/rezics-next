@@ -64,6 +64,7 @@ to finish the baseline. Changes before the baseline are outside this watch.
 | --- | --- | --- |
 | `scope.kind: library` and `subjectId` | `agent_library:read` | Entry incarnation, revision and recorded state transitions |
 | `progress` and `sessionId` | `agent_progress:read` | Session intent revisions, including unit counts |
+| `publication` and `catalogueId` | `agent_progress:read` | Current published head of a hosted Book and optionally one selected chapter |
 | `manuscript` and `catalogueId`, `documentId` | `agent_studio:read` | Previous and current Studio revision IDs |
 | `knowledge` and `notebookId`, `documentId` | `agent_notes:read` | Two saved heads and outgoing reference IDs added, removed or changed |
 | `memo_reference` and `sourceMemoId`, `targetMemoId` | `agent_memos:read` | Directed link and endpoint versions |
@@ -74,6 +75,20 @@ to finish the baseline. Changes before the baseline are outside this watch.
 
 See [change scopes](../../apps/web/public/agents/skills/rezics-changes/SKILL.md#select-the-scope)
 and [monitor recipes](rules.md#maintain-a-watch-or-curate-a-shelf) for selectors and access.
+
+For a Subject, `add` shows the accepted baseline in `subjectHead.through`. On later visits, use
+`subjectHead.afterRevision` as the earlier revision in Catalogue changes for the same `subjectId`.
+The digest and owner review keep that number fixed across pages. `through` is the observed upper
+bound until the owner accepts the final page. The [window](../../apps/web/public/agents/skills/rezics-changes/SKILL.md#resume-one-page-at-a-time)
+reports coverage independently of acknowledgement. Never share a checkpoint or receipt with Web.
+
+For a hosted Book, use the [publication selector](../../apps/web/public/agents/skills/rezics-changes/SKILL.md#check-a-published-book).
+Omit `chapter` to watch only the release. To follow one placement, supply `chapter.occurrenceId`
+and optionally an exact `chapter.bodyLanguage`. Each repeated placement has a separate identity.
+`review` shows both publication IDs and any selected chapter comparison. A changed release
+alone cannot establish a new chapter. A missing or withdrawn source stops the check. Restore
+access before retrying, or use `edit` to approve a different selection and a fresh baseline.
+
 Following uses your existing inbox. Omit `itemKind` for all supported items or set it to `post`
 for posts. Use `filters: {}` for all previews or `"saved"` to apply your saved Following phrases.
 Changed saved filters require a fresh decision. Late delivery, withdrawals and changing visibility
@@ -170,9 +185,12 @@ checks `watch_digest` for assistant calls. Owner reads use `changes_check` or `r
 Policies cannot expand the underlying connection.
 
 The [SDK](../../packages/client/src/agent/watch.ts) reads one page of at most 20 items per watch,
-with at most 256 KiB of evidence per page. A source uses one or two Kernel reads, except a list
-monitor with live titles, which can need 20 member lookups plus two curator reads. Normal
-acknowledgement rereads one page. A single versioned compare-and-swap stores the approval,
+with at most 256 KiB of evidence per page. Most sources use one or two Kernel reads. A whole
+Book takes one read at baseline or while unchanged and three after a release change. A chapter
+watch uses three or four point reads, including a final check of the current published head.
+It never fetches chapter bodies or scans the outline. A list monitor with live titles can need
+20 member lookups plus two curator reads. Normal acknowledgement rereads one page.
+A single versioned compare-and-swap stores the approval,
 last completed and interrupted positions and partial decisions in at most 128 KiB.
 The store keeps no returned titles or bodies. There is no growing local event log.
 [Regression cases](watch.test.ts) cover interrupted visits, missing authority and stale decisions.

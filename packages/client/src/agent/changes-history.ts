@@ -134,6 +134,11 @@ function reverseHistory<Row extends { revision: number }, Item>(
   return history(current, true, items);
 }
 
+/** Window coverage describes this read. Only the host can accept its checkpoint. */
+export type SubjectHead =
+  | { through: number; window: 'baseline'; afterRevision?: never }
+  | { through: number; afterRevision: number; window: 'in_progress' | 'complete' | 'gap' };
+
 export async function subjectChanges(client: KernelClient, subjectId: string, saved: unknown) {
   const mark = previous(subjectPosition, saved);
   const pending = mark?.pending;
@@ -146,12 +151,18 @@ export async function subjectChanges(client: KernelClient, subjectId: string, sa
   validateWindow(page.revisions, page.next, limit);
   const through = mark?.pending ? mark.through : page.revisions[0]?.revision;
   if (!Value.Check(revisionNumber, through)) invalidPage();
-  if (!mark) return quiet({ through }, true);
-  return reverseHistory(mark, { through }, page.revisions, page.next, 'history_gap', (row) => {
+  if (!mark) return { ...quiet({ through }, true), subjectHead: { through, window: 'baseline' } as const };
+  const observed = reverseHistory(mark, { through }, page.revisions, page.next, 'history_gap', (row) => {
     if (typeof row.kind !== 'string' || !row.kind) invalidPage();
     const { kind: operation, ...summary } = subjectRevisionSummary(row);
     return { kind: 'subject' as const, operation, ...summary };
   });
+  const subjectHead: SubjectHead = {
+    through,
+    afterRevision: pending?.floor ?? mark.through,
+    window: !observed.end ? 'in_progress' : observed.state === 'review' ? 'gap' : 'complete',
+  };
+  return { ...observed, subjectHead };
 }
 
 /** Entries also advance for edits outside state history. Show recorded transitions and flag any missing revisions. */
