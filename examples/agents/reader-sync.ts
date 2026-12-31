@@ -1,20 +1,37 @@
 import { createInterface } from 'node:readline/promises';
 import { AgentError } from '@rezics/client/agent';
-import { createReaderSyncHost, revokeReaderSync, type ReaderSyncSelection } from '@rezics/client/reader-sync';
+import {
+  createReaderSyncHost,
+  inspectReaderSync,
+  revokeReaderSync,
+  type ReaderSyncSelection,
+} from '@rezics/client/reader-sync';
+import { localAgentHost } from './access.ts';
 import { readCalibre } from './calibre.ts';
+import { personalConnection } from './personal.ts';
 import { openReaderStore } from './reader-store.ts';
-import { errorData, run } from './stdio.ts';
+import { errorData, run, terminalText } from './stdio.ts';
 
-const help = `bun examples/agents/reader-sync.ts <command>
-  Owner terminal only        enroll, review, revoke
+const help = `bun --no-env-file examples/agents/reader-sync.ts <command>
+  Owner terminal only        enroll, review, inspect, revoke
   Read tools with {}         reader_sync_status, reader_sync_preview
   Draft tools with {}        reader_sync_step, reader_sync_retry
   Agent discovery and host   tools, mcp
 
 Use one owner-only directory and an absolute REZICS_READER_CHECKPOINT path per link.
-Revocation works offline with only this path. Otherwise choose REZICS_AGENT_TOPICS=library,
-REZICS_AGENT_ACCESS=read or draft, REZICS_ORIGIN, REZICS_ACCOUNT_ID, REZICS_ACCESS_TOKEN,
+Inspect and revoke work offline with just this path. Otherwise choose REZICS_AGENT_TOPICS=library,
+REZICS_AGENT_ACCESS=read or draft (draft for enrollment, owner review, step and retry),
 REZICS_READER_DEVICE_ID, REZICS_READER_EDITION_ID and REZICS_READER_SESSION_ID.
+
+Choose one account in this host.
+  Paired   Set REZICS_AGENT_SESSION to a separate private connection file. Pin REZICS_ACCOUNT_ID
+           if known. Connect with agent_progress:read and add agent_progress:write for changes.
+           Choose at least eight hours. Enrollment needs local draft access even for read-only
+           comparisons. Each new value needs owner review in this terminal.
+  Manual   Set REZICS_ORIGIN, REZICS_ACCOUNT_ID and REZICS_ACCESS_TOKEN. Only a manual link may
+           allow later forward changes at enrollment.
+Do not mix a pairing with endpoints or other credentials. Use the reader link alone, without
+other approvals or selections. REZICS_AGENT_ACTIVITY can log tool activity in a separate file.
 
 Configure one REZICS_READER_SOURCE in the trusted host environment.
   audiobookshelf (default)   REZICS_READER_UNIT=second or percent, AUDIOBOOKSHELF_ORIGIN,
@@ -35,8 +52,32 @@ function setting(name: string) {
   return value;
 }
 
-function selection(): ReaderSyncSelection {
-  if (setting('REZICS_AGENT_TOPICS') !== 'library') throw new AgentError('Select the library topic alone.');
+export async function readerConnection(env: Readonly<Record<string, string | undefined>> = process.env) {
+  if (
+    env.REZICS_AGENT_TOPICS !== 'library' ||
+    env.REZICS_AGENT_ALLOW_DISCARD === '1' ||
+    env.REZICS_AGENT_ALLOW_LIBRARY_EXPORT === '1' ||
+    [
+      env.REZICS_AGENT_POLICY_FILE,
+      env.REZICS_AGENT_REVIEW_SOCKET,
+      env.REZICS_AGENT_CHECKPOINT,
+      env.REZICS_AGENT_PUBLISHER_KEY_FILE,
+      env.REZICS_AGENT_PUBLISHING_AS,
+      env.REZICS_AGENT_RULE_SELECTION_FILE,
+      env.REZICS_AGENT_OPENING_SELECTION_FILE,
+      env.REZICS_AGENT_COMMUNITY_SELECTION_FILE,
+      env.REZICS_WATCHES,
+      env.REZICS_WATCH_SET_FILE,
+      env.REZICS_LIST_REVIEW_REQUEST,
+    ].some((value) => value !== undefined)
+  )
+    throw new AgentError('Select only library and the reader link. Keep other grants and approvals separate.');
+  const personalSession = await personalConnection(env);
+  const observer = localAgentHost(undefined, env.REZICS_AGENT_ACTIVITY);
+  return { personalSession, observe: observer?.observe };
+}
+
+function selection(origin: string, accountId: string): ReaderSyncSelection {
   const unit = setting('REZICS_READER_UNIT');
   if (unit !== 'second' && unit !== 'percent') throw new AgentError('Choose second or percent.');
   const provider = process.env.REZICS_READER_SOURCE ?? 'audiobookshelf';
@@ -54,8 +95,8 @@ function selection(): ReaderSyncSelection {
         ];
   if (other.some((name) => process.env[name])) throw new AgentError('Configure one reader source per host.');
   const target = {
-    origin: setting('REZICS_ORIGIN'),
-    accountId: setting('REZICS_ACCOUNT_ID'),
+    origin,
+    accountId,
     deviceId: setting('REZICS_READER_DEVICE_ID'),
     editionId: setting('REZICS_READER_EDITION_ID'),
     sessionId: setting('REZICS_READER_SESSION_ID'),
@@ -92,7 +133,7 @@ async function main() {
   const command = process.argv[2] ?? 'help';
   if (process.argv.length > 3) throw new AgentError('Pass only the command. Keep credentials in the host.');
   if (command === 'help' || command === '--help') return console.log(help);
-  const owner = command === 'enroll' || command === 'review' || command === 'revoke';
+  const owner = command === 'enroll' || command === 'review' || command === 'inspect' || command === 'revoke';
   if (owner && !(process.stdin.isTTY && process.stdout.isTTY))
     throw new AgentError('Use a private owner terminal to manage this link.');
   const path = setting('REZICS_READER_CHECKPOINT');
@@ -108,15 +149,17 @@ async function main() {
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   terminal?.once('SIGINT', stop);
-  const show = (value: unknown) => console.log(JSON.stringify(value, null, 2));
+  const show = (value: unknown) => console.log(terminalText(value));
   const ask = async (text: string) =>
     (await terminal!.question(text + ' Otherwise press Enter to cancel. ', { signal })).trim();
   try {
-    if (command === 'revoke') {
-      show({ checkpoint: path });
+    if (command === 'inspect' || command === 'revoke') {
+      const { version, state, outstanding } = inspectReaderSync(store);
+      show({ checkpoint: path, state, outstanding });
+      if (command === 'inspect') return;
       if ((await ask('Type revoke to stop this link permanently. A sent write can still apply.')) !== 'revoke')
         return show({ state: 'cancelled' });
-      const result = revokeReaderSync(store);
+      const result = revokeReaderSync(store, version);
       show(result);
       if (result.outstanding) console.log('Inspect the saved session before linking again.');
       return;
@@ -124,18 +167,23 @@ async function main() {
     const access = process.env.REZICS_AGENT_ACCESS ?? 'read';
     if (access !== 'read' && access !== 'draft') throw new AgentError('Choose read or draft access.');
     if (owner && access !== 'draft') throw new AgentError('Enrollment and review need draft access.');
-    const target = selection();
+    const { personalSession, observe } = await readerConnection();
+    const target = selection(
+      personalSession?.origin ?? setting('REZICS_ORIGIN'),
+      personalSession?.accountId ?? setting('REZICS_ACCOUNT_ID'),
+    );
     const local = 'kind' in target.source;
     const host = createReaderSyncHost({
       store,
       selection: target,
       access,
-      token: setting('REZICS_ACCESS_TOKEN'),
+      ...(personalSession ? { personalSession } : { token: setting('REZICS_ACCESS_TOKEN') }),
+      ...(observe && { observe }),
       ...(local ? { readCalibre } : { audiobookshelfToken: setting('AUDIOBOOKSHELF_ACCESS_TOKEN') }),
       signal,
     });
     if (owner) {
-      show(target);
+      show({ ...target, personalSessionId: personalSession?.sessionId ?? null });
       if (local) {
         console.log(
           'Verify the Kobo profile, reader and edition yourself. The local columns cannot identify the reader.',
@@ -158,6 +206,10 @@ async function main() {
           show(reading);
           if (local) console.log('Check the last-read time in UTC', new Date(reading.point.updatedAt).toISOString());
           console.log('The selected agent can see both positions. Any initial difference needs owner review.');
+          if (personalSession) {
+            console.log('This link belongs to the displayed personal session. Review each new value here.');
+            return (await ask('Type review to link.')) === 'review' ? 'review' : 'cancel';
+          }
           console.log('Forward allows later advances to this session on request. Review asks every time.');
           const choice = await ask('Type forward or review to link.');
           return choice === 'forward' || choice === 'review' ? choice : 'cancel';
@@ -192,7 +244,7 @@ async function main() {
     await run(host.agent, {
       name: 'rezics-reader-sync',
       instructions:
-        'One private reader link. Compare with reader_sync_preview. Run one step only when asked. Stop for owner review on conflicts. Reconcile a pending command with reader_sync_retry after retryAt. Never request paths, raw records or credentials.',
+        'One private reader link. Compare with reader_sync_preview. Run one step only when asked. Stop for the owner on review. Reconcile a pending command with reader_sync_retry after retryAt. Never request paths, raw records or credentials.',
     });
   } finally {
     terminal?.close();
