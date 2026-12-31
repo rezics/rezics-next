@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
+import { mainAction, mainOperation } from './main-operations.ts';
 import { partitionOf, routeOf, PARTITIONS } from '../route/route.ts';
 import type { AccountActor } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
@@ -31,49 +32,18 @@ export type MainAuthority = Readonly<{
   delivered(ticket: MainTicket, deadline: number): Promise<void>;
 }>;
 
-const actions = new Map<string, string>([
-  ['progress_session.start', 'progress_session:create'],
-  ['library.hosted_reading.save', 'progress_session:update'],
-  ['library.hosted_reading.clear', 'progress_session:update'],
-  ...['record', 'complete', 'abandon', 'reopen', 'retire', 'journal'].map(
-    (operation) => ['progress_session.' + operation, 'progress_session:update'] as const,
-  ),
-]);
+export { mainAction };
 
-export function mainAction(operation: string) {
-  return actions.get(operation);
-}
-
-// Matched against the mounted route, never a caller-supplied operation ID.
-const progressRoutes = new Set([
-  'progress_session.create',
-  'progress_session.record',
-  'progress_session.complete',
-  'progress_session.abandon',
-  'progress_session.reopen',
-  'progress_session.retire',
-  'progress_session.read',
-  'progress_session.list',
-  'progress_session.discovery',
-  'progress_session.units',
-  'progress_session.changes',
-  'progress_session_journal.read',
-  'progress_session_journal.update',
-  'hosted_reading.list',
-  'hosted_reading.get',
-  'hosted_reading.metadata',
-  'hosted_reading.save',
-  'hosted_reading.clear',
-]);
-
-export function assertMainRoute(pool: Pool, path: string | undefined, detail: Record<string, unknown> | undefined) {
+// Only mounted metadata can select an operation. Resource and account checks
+// still run inside each admitted operation.
+export function assertMainRoute(
+  pool: Pool,
+  path: string | undefined,
+  method: string,
+  detail: Record<string, unknown> | undefined,
+) {
   if (!mainAuthority(pool) || path === '/health') return;
-  if (
-    detail?.['x-exposure'] !== 'gate:reading_progress' ||
-    typeof detail.operationId !== 'string' ||
-    !progressRoutes.has(detail.operationId)
-  )
-    throw new PlatformClosedError();
+  if (!mainOperation(method, detail)) throw new PlatformClosedError();
 }
 
 const token = /^[a-zA-Z0-9_-]{43}$/;

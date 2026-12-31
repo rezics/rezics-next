@@ -88,7 +88,9 @@ active, unfenced actor and its minimum authentication epoch. A valid delegation 
 assignment and principal. Progress additionally requires a direct actor, the current reading-progress
 opening or exact direct Global grant, and the original operation scope. Main's resource checks still
 run inside the native operation. A local lifecycle copy can refuse admission and cannot grant it.
-[The route and command lists](../kernel/src/command/main-protocol.ts) are deliberately finite.
+[The operation map](../kernel/src/command/main-operations.ts) binds each supported HTTP operation,
+method and action to its command when present. Other operations in the same exposure group stay closed.
+Use the [offline coverage report](../kernel/src/command/README.md#main-operation-coverage) before proposing a change.
 
 ### Ordering a progress save and suspension
 
