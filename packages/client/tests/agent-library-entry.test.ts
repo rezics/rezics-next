@@ -360,24 +360,34 @@ test('only a native missing entry allows a create preview and creation can never
   expect(await sent[3]!.json()).toEqual({ exactSubject: true, state: 'planned', audience: 'private' });
 });
 
+const profile = {
+  provenance: 'profile',
+  releaseDigest: 'sha256:' + 'a'.repeat(64),
+  acceptingType: 'schema:Book',
+  profileId: 'book',
+};
+const transition = {
+  revision: 4,
+  priorRevision: 3,
+  beforeState: 'in_progress',
+  beforeProfilePin: profile,
+  afterState: 'planned',
+  afterProfilePin: profile,
+  commandId: Bun.randomUUIDv7(),
+  commandKind: 'library.entry.put',
+  changedAt: stamp,
+};
+const restoreTarget = { subjectId, incarnationId, changeRevision: 4, commandId: transition.commandId, currentRevision: 5 };
+const history = (changes = {}) =>
+  json(200, {
+    current: { incarnationId, revision: entry.revision, state: entry.state },
+    change: transition,
+    availability: 'available',
+    ...changes,
+  });
+
 test('history retains gaps and refuses a reused change revision under another incarnation or command', async () => {
-  const profile = {
-    provenance: 'profile',
-    releaseDigest: 'sha256:' + 'a'.repeat(64),
-    acceptingType: 'schema:Book',
-    profileId: 'book',
-  };
-  const change = {
-    revision: 4,
-    priorRevision: 3,
-    beforeState: 'retired',
-    beforeProfilePin: profile,
-    afterState: 'planned',
-    afterProfilePin: profile,
-    commandId: Bun.randomUUIDv7(),
-    commandKind: 'library.entry.put',
-    changedAt: stamp,
-  };
+  const change = { ...transition, beforeState: 'retired' };
   const page = { incarnationId, currentRevision: 6, changes: [change], coverage: 'partial', next };
   const current = { incarnationId, revision: 6, state: 'planned' };
   const review = { change, current, availability: 'state_unavailable' };
@@ -397,6 +407,113 @@ test('history retains gaps and refuses a reused change revision under another in
   await expect(call('library_entry_history_review', query)).rejects.toThrow('changed');
   await expect(call('library_entry_history_review', query)).rejects.toThrow('changed');
   expect(sent.map(({ method }) => method)).toEqual(['GET', 'GET', 'GET', 'GET']);
+});
+
+test('restoring an old status retries only its native command even after replacement hides the change', async () => {
+  const restored = { state: 'in_progress', revision: 6 };
+  const replacement = { incarnationId: Bun.randomUUIDv7(), audience: 'public' };
+  const { call, sent } = paired([
+    status(),
+    history(),
+    status(),
+    history(),
+    null,
+    status(replacement),
+    status(restored),
+    status(replacement),
+  ]);
+  const preview = (await call('library_entry_restore_preview', restoreTarget)) as Review;
+  expect(preview).toMatchObject({
+    requiresPublish: false,
+    mayFollow: false,
+    command: {
+      review: {
+        ...restoreTarget,
+        before: { state: 'planned', audience: 'private' },
+        after: { state: 'in_progress', audience: 'private' },
+      },
+    },
+  });
+  const input = { ...preview.command, confirmed: true };
+  await expect(call('library_entry_restore', input)).rejects.toThrow('original key');
+  expect(await call('library_entry_restore', input)).toMatchObject({
+    receipt: { ...restored, incarnationId, audience: 'private' },
+    verification: 'changed',
+    current: replacement,
+  });
+  expect(sent.map(({ method }) => method)).toEqual(['GET', 'GET', 'GET', 'GET', 'POST', 'GET', 'POST', 'GET']);
+  for (const request of [sent[4]!, sent[6]!]) {
+    expect(new URL(request.url).pathname).toBe('/v1/libraryEntries/' + subjectId + '/state-history/4:restore');
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(input.key));
+    expect(await request.json()).toEqual({ incarnationId, currentRevision: 5 });
+  }
+});
+
+test('public status restore requires the original account, publish permission and exact public approval', async () => {
+  const visible = { audience: 'public' };
+  const draft = paired([status(visible), history()]);
+  const preview = (await draft.call('library_entry_restore_preview', restoreTarget)) as Review;
+  expect(preview).toMatchObject({ requiresPublish: true });
+  const input = { ...preview.command, confirmed: true, publicChangeConfirmed: true };
+  await expect(draft.call('library_entry_restore', input)).rejects.toThrow('publish');
+  const other = paired([], { account: Bun.randomUUIDv7(), access: 'publish' });
+  await expect(other.call('library_entry_restore', input)).rejects.toThrow('account changed');
+  expect(other.sent).toHaveLength(0);
+  const restored = { ...visible, state: 'in_progress', revision: 6 };
+  const owner = paired([status(visible), history(), status(restored), null], { access: 'publish' });
+  await expect(owner.call('library_entry_restore', { ...preview.command, confirmed: true })).rejects.toThrow('public');
+  expect(await owner.call('library_entry_restore', input)).toMatchObject({
+    receipt: restored,
+    verification: 'unavailable',
+    recovery: { effect_status: 'applied', next: 'read_state' },
+  });
+  expect(owner.sent.map(({ method }) => method)).toEqual(['GET', 'GET', 'POST', 'GET']);
+});
+
+test('restore refuses stale evidence, unchanged states and a withdrawn profile without issuing a write', async () => {
+  const revoked = () => history({ availability: 'state_unavailable' });
+  const { call, sent } = paired([
+    status({ revision: 6 }),
+    status(),
+    history({ change: { ...transition, beforeState: 'planned', afterState: 'paused' } }),
+    status(),
+    revoked(),
+    status(),
+    history(),
+    status({ audience: 'public' }),
+    status(),
+    revoked(),
+  ]);
+  await expect(call('library_entry_restore_preview', restoreTarget)).rejects.toThrow('changed');
+  for (const reason of ['unchanged', 'state_unavailable'])
+    expect(await call('library_entry_restore_preview', restoreTarget)).toMatchObject({ reason, command: null });
+  const preview = (await call('library_entry_restore_preview', restoreTarget)) as Review;
+  const input = { ...preview.command, confirmed: true };
+  await expect(paired([], { scopes: read }).call('library_entry_restore', input)).rejects.toThrow('disabled');
+  const writeOnly = paired([], { scopes: ['agent_library:write'] });
+  await expect(writeOnly.call('library_entry_restore', input)).rejects.toThrow('disabled');
+  await expect(call('library_entry_restore', input)).rejects.toThrow('changed');
+  await expect(call('library_entry_restore', input)).rejects.toThrow('changed');
+  expect(sent.every(({ method }) => method === 'GET')).toBe(true);
+});
+
+test('a mismatched restore receipt stays uncertain until the same key recovers the exact effect', async () => {
+  const restored = { state: 'in_progress', revision: 6 };
+  const { call, sent } = paired([
+    status(),
+    history(),
+    status(),
+    history(),
+    status({ ...restored, audience: 'public' }),
+    status(restored),
+    status(restored),
+    status(restored),
+  ]);
+  const preview = (await call('library_entry_restore_preview', restoreTarget)) as Review;
+  const input = { ...preview.command, confirmed: true };
+  await expect(call('library_entry_restore', input)).rejects.toThrow('Unconfirmed Library receipt');
+  expect(await call('library_entry_restore', input)).toMatchObject({ verification: 'current', receipt: restored });
+  expect(sent.map(({ method }) => method)).toEqual(['GET', 'GET', 'GET', 'GET', 'POST', 'GET', 'POST', 'GET']);
 });
 
 test('a full label page separates assignment and status revisions without inferring audience, rank or progress', async () => {

@@ -165,10 +165,53 @@ profile changes, newest first. Carry the page's `incarnationId` into
 `revision` as `changeRevision` and copy `commandId` unchanged.
 The review compares that exact transition with today's state. `available` means the prior state
 is admitted now. `no_prior_state` denotes creation and `state_unavailable` means that earlier state
-cannot currently be applied. These are read-only results. Paired access does not include state
-restore or the saved correction workflow.
+cannot currently be applied. These reads grant no restore authority. A nonpublic Subject can
+also require `agent_subjects:read` and the account's current permission to read that Subject.
 
 The [history contract](../../docs/capabilities/library/entry-state-history.md) retains at most 64
 changes per account and Subject across incarnations. Respect `complete`, `partial` or `unknown`
 coverage. Audience-only edits, personal fields and progress have separate records. Gaps cannot
 supply the reader's old note, priority or exact reading activity.
+
+## Restore a prior status
+
+Choose a change in the current entry's history. Restoring it creates a new revision with that
+change's **before** state under the current profile. It updates shelf activity and may record a
+new completion time. It preserves the current Status audience and never starts or clears a Follow,
+even for `in_progress`. Personal notes, priority, progress and deleted entries stay untouched.
+
+Keep the selected `library_entry_history_review` result in `$review/change.json` in a fresh
+private directory as above. Supply its current revision separately from the selected transition.
+
+```sh
+jq -e 'select(.availability == "available") |
+  {subjectId,incarnationId:.current.incarnationId,currentRevision:.current.revision,
+   changeRevision:.change.revision,commandId:.change.commandId}' "$review/change.json" |
+  bun examples/agents/cli.ts library_entry_restore_preview > "$review/preview.json"
+```
+
+Inspect the exact Subject, both statuses and audience. Stop on a changed selection, or on
+`command:null` with `no_prior_state`, `state_unavailable` or `unchanged`. The following example
+uses a private status. It requires both Library scopes and a separate host approval.
+
+```sh
+export REZICS_AGENT_ACCESS=draft
+jq -e 'select(.requiresPublish == false) | .command + {confirmed:true}' \
+  "$review/preview.json" > "$review/command.json"
+jq '{rules:[{tool:"library_entry_restore",exact:.}]}' \
+  "$review/command.json" > "$review/proposal.json"
+bun examples/agents/approve.ts "$review/proposal.json" "$review/approval.json" 15
+REZICS_AGENT_POLICY_FILE="$review/approval.json" \
+  bun examples/agents/cli.ts library_entry_restore < "$review/command.json"
+```
+
+For a public status, confirm that the restored status should be visible to visitors. Set
+`REZICS_AGENT_ACCESS=publish` and use
+`select(.requiresPublish == true) | .command + {confirmed:true,publicChangeConfirmed:true}`
+when preparing the exact input. Review it in the terminal before sending.
+
+After a lost reply, [reconcile the original command](#reconcile-a-lost-reply-or-replacement).
+A newer revision or a replacement can hide the selected change. The original key and guards
+can still recover a receipt. If the entry is inaccessible, keep the original input private and
+stop until access returns. A later refusal cannot settle a previous attempt. Never substitute
+`library_entry_put`, which can start a Follow.

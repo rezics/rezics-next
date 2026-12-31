@@ -1,6 +1,7 @@
-import { Type as t } from 'typebox';
+import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import { changed, incarnationId } from './library-entry-record.ts';
+import { entryRestoreTools, selectedChange } from './library-entry-restore.ts';
 import { checkPage, page, revision, unexpected } from './library-requests.ts';
 import { closed, id, result, tool, type AgentContext } from './runtime.ts';
 
@@ -41,6 +42,33 @@ function checkChange(row: unknown, through: number) {
 }
 
 export function entryHistoryTools(context: AgentContext) {
+  async function readChange({ subjectId, incarnationId, changeRevision, commandId }: Static<typeof selectedChange>) {
+    const { change, current, availability } = result(
+      await context.kernel().libraryEntries({ subjectId })['state-history']({ changeRevision }).get(),
+    );
+    // The route addresses a revision number. A new incarnation can reuse that number.
+    if (
+      current?.incarnationId !== incarnationId ||
+      change?.commandId !== commandId ||
+      change.revision !== changeRevision
+    )
+      changed();
+    if (
+      !Value.Check(revision, current.revision) ||
+      !Value.Check(stored, current.state) ||
+      !['available', 'no_prior_state', 'state_unavailable'].includes(availability) ||
+      (change.beforeState === null) !== (availability === 'no_prior_state')
+    )
+      unexpected();
+    checkChange(change, current.revision);
+    return {
+      subjectId,
+      change,
+      current: { incarnationId, revision: current.revision, state: current.state },
+      availability,
+    };
+  }
+
   return [
     tool(
       'library_entry_history',
@@ -76,34 +104,10 @@ export function entryHistoryTools(context: AgentContext) {
     tool(
       'library_entry_history_review',
       'Inspect one retained change from library_entry_history and compare it with the current status. Use changeRevision and commandId from the same incarnation. Availability concerns the prior state under the current profile. This read grants no restore authority.',
-      t.Object({ subjectId: id, incarnationId: id, changeRevision: revision, commandId: id }, closed),
-      async ({ subjectId, incarnationId, changeRevision, commandId }) => {
-        const { change, current, availability } = result(
-          await context.kernel().libraryEntries({ subjectId })['state-history']({ changeRevision }).get(),
-        );
-        // The route addresses a revision number. A new incarnation can reuse that number.
-        if (
-          current?.incarnationId !== incarnationId ||
-          change?.commandId !== commandId ||
-          change.revision !== changeRevision
-        )
-          changed();
-        if (
-          !Value.Check(revision, current.revision) ||
-          !Value.Check(stored, current.state) ||
-          !['available', 'no_prior_state', 'state_unavailable'].includes(availability) ||
-          (change.beforeState === null) !== (availability === 'no_prior_state')
-        )
-          unexpected();
-        checkChange(change, current.revision);
-        return {
-          subjectId,
-          change,
-          current: { incarnationId, revision: current.revision, state: current.state },
-          availability,
-        };
-      },
+      selectedChange,
+      readChange,
       { access: 'private', operations: ['library_entry_state_history.review'] },
     ),
+    ...entryRestoreTools(context, readChange),
   ];
 }
