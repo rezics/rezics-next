@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { admitFilter, facetProperties, searchCardProperties, type FilterRelease } from '../src/index.ts';
+import {
+  admitFilter,
+  facetProperties,
+  searchCardProperties,
+  workEditionSelection,
+  type FilterRelease,
+} from '../src/index.ts';
 
 const item = { datatype: 'wikibase-item', qualifiers: [] };
 const release: FilterRelease = {
@@ -81,4 +87,20 @@ test('an exact holder inherits only legal facets and keeps search-only relations
       exact,
     ),
   ).toThrow();
+});
+
+test('only editions of one required forward Work replace ordinary identity and count hints', () => {
+  const edition = { type: { in: ['bf:Instance'] } };
+  const property = 'schema:exampleOfWork';
+  const first = '0193cb00-0001-7000-8000-000000000001';
+  const second = '0193cb00-0001-7000-8000-000000000002';
+  const work = { statement: { property, in: [first] } };
+  const other = { statement: { property, in: [second] } };
+  const length = { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } };
+  expect(workEditionSelection({ and: [edition, work] })).toBe(true);
+  expect(workEditionSelection({ and: [edition, { or: [work, other] }] })).toBe(false);
+  expect(workEditionSelection({ and: [edition, { statement: { property, in: [first, second] } }] })).toBe(false);
+  expect(workEditionSelection({ and: [edition, { statement: { ...work.statement, inverse: true } }] })).toBe(false);
+  expect(workEditionSelection({ and: [edition, work, length] })).toBe(false);
+  expect(workEditionSelection({ and: [{ type: { in: ['wd:Q20631656'] } }, work] })).toBe(false);
 });

@@ -63,6 +63,7 @@ import {
   type MappingGuard,
 } from './list-presentation-identity.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
+import { matchesTarget } from './targets.ts';
 import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
@@ -545,12 +546,15 @@ async function observeSubjects(
           const observation = visible.get(request.id)!;
           const relation = isRelationProperty(release, request.property);
           const allLocators = locatorsByProperty.get(`${request.id}/${request.property}`) ?? [];
-          const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
+          const type = observation.header.type;
+          // A publisher can fall beyond the work context's first four credits. Give each displayed
+          // property its own bounded prefix within the same relation batch.
+          const plan = workPlan?.(type);
+          const cardFields = plan?.workEdition ? plan.bookFacts : release.types[type]!.listPresentation?.keyFacts;
+          const generic = cardFields?.includes(request.property);
           // Topic previews stop on the first raw locator, including a hidden or stale one.
           const genre =
-            workPlan?.bookChoices &&
-            request.property === 'schema:genre' &&
-            workPlan(observation.header.type).bookFacts?.includes(request.property);
+            workPlan?.bookChoices && request.property === 'schema:genre' && plan?.bookFacts?.includes(request.property);
           const chosenLocators =
             workPlan?.bookTopics || genre
               ? allLocators.slice(0, 1)
@@ -1638,7 +1642,7 @@ async function prepareListPresentation(
     const projected = new Map(
       [...subjects].flatMap(([id, subject]) => {
         if (!subject) return [];
-        const bookFacts = workPlan?.(subject.header.type).bookFacts;
+        const { bookFacts, workEdition: edition } = workPlan?.(subject.header.type) ?? {};
         const topic = (property: string) =>
           options.bookTopics || (options.bookChoices && property === 'schema:genre' && bookFacts?.includes(property));
         const allowed: FactRow[] = [];
@@ -1660,6 +1664,13 @@ async function prepareListPresentation(
           if (options.recommendation) return [];
           const value = representable(fact, active.release);
           if (topic(fact.property!) && (value?.facet?.kind !== 'item' || !disclosedBookLink(fact.body, value.value)))
+            return [];
+          if (
+            edition &&
+            value?.facet?.kind === 'item' &&
+            bookFacts?.includes(value.property) &&
+            !disclosedBookLink(fact.body, value.value, active.release.properties[value.property]!.qualifiers)
+          )
             return [];
           return value ? [value] : [];
         });
@@ -1693,7 +1704,7 @@ async function prepareListPresentation(
         if (bookFacts)
           for (const property of bookFacts) {
             if (
-              (topic(property) || (options.bookChoices && property === 'schema:inLanguage')) &&
+              (edition || topic(property) || (options.bookChoices && property === 'schema:inLanguage')) &&
               withheld.has(property)
             )
               pending.delete(property);
@@ -1779,13 +1790,13 @@ async function prepareListPresentation(
         )
           unready();
         const facts: Record<string, CopyWorkListFact[]> = {};
-        const bookFacts = workPlan?.(subject.header.type).bookFacts;
+        const { bookFacts, workEdition: edition } = workPlan?.(subject.header.type) ?? {};
         for (const [property, values] of projected.get(identity.terminal)!) {
           const topic = options.bookTopics || (options.bookChoices && property === 'schema:genre');
           if (
             bookFacts &&
             original !== identity.terminal &&
-            (topic || (options.bookChoices && property === 'schema:inLanguage') || bookCountFact(property))
+            (edition || topic || (options.bookChoices && property === 'schema:inLanguage') || bookCountFact(property))
           )
             continue;
           if (bookFacts && Object.keys(facts).length === 4) break;
@@ -1795,12 +1806,18 @@ async function prepareListPresentation(
             if (!target) return [];
             if ('state' in target) return unready();
             if (topic && (target.type !== 'skos:Concept' || target.id !== value.id)) return [];
+            if (
+              edition &&
+              (target.id !== value.id ||
+                !matchesTarget(active.release, target.type, active.release.properties[property]?.targets ?? []))
+            )
+              return [];
             const labels = evidence.chooseTexts(
               Object.entries(target.labels).map(([language, value]) => ({ language, value })),
               profile,
               undefined,
             );
-            if (topic && !Object.values(labels).some((value) => value.trim())) return [];
+            if ((topic || edition) && !Object.values(labels).some((value) => value.trim())) return [];
             return [{ kind: 'item', id: target.id, labels }];
           });
           if (disclosed.length) facts[property] = disclosed;

@@ -7,7 +7,7 @@ import {
 import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
 import { pickLanguage, subjectOriginalLanguage } from '@rezics/composition';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
-import { bookCardFactOrder, readNativeCalendarDate, searchFactKind } from '@rezics/filter';
+import { bookCardFactOrder, readNativeCalendarDate, searchFactKind, WORK_EDITION_FACTS } from '@rezics/filter';
 import { BOOK_TOPIC_PROPERTIES } from './book-topics.ts';
 import { isPointQuantity } from './search-quantity.ts';
 import type {
@@ -73,7 +73,7 @@ export function listWorkPlan(
   };
 }
 
-type ListPlan = { properties: string[]; work?: WorkPlan; bookFacts?: string[] };
+type ListPlan = { properties: string[]; work?: WorkPlan; bookFacts?: string[]; workEdition?: true };
 
 const counts = ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'];
 
@@ -89,6 +89,20 @@ function bookConcept(release: Release, type: string, id: string) {
     field.targets[0] === 'skos:Concept' &&
     !field.disclosure
   );
+}
+
+/** The Work is already fixed. Each clue must be a public facet of the Edition in the current release. */
+function workEditionFacts(release: Release) {
+  const definition = release.types['bf:Instance']!;
+  return WORK_EDITION_FACTS.filter((id) => {
+    if (id === 'wdt:P437') return bookConcept(release, 'bf:Instance', id);
+    const field = release.properties[id];
+    if (!definition.properties.includes(id) || !definition.facets.includes(id) || !field || field.disclosure)
+      return false;
+    if (id === 'schema:publisher')
+      return field.datatype === 'wikibase-item' && field.relation?.group === 'credit' && !!field.targets?.length;
+    return !field.relation && searchFactKind(field) === (id === 'schema:inLanguage' ? 'code' : 'time');
+  });
 }
 
 /** Keep identity and date first. Only this holder's released scalar slots can supply a count. */
@@ -165,7 +179,21 @@ export function createListWorkPlanner(
       const creators = work.creators.filter((id) => id === 'schema:author');
       return { properties: creators, work: { kind: work.kind, creators, relations: [], dates: [] } };
     }
-    const bookFacts = bookCounts && bookSearchFacts(release, type, bookCounts, options.bookChoices);
+    if (
+      type === 'bf:Instance' &&
+      options.bookChoices === 'workEditions' &&
+      definition.listPresentation?.keyFacts.length
+    ) {
+      const bookFacts = workEditionFacts(release);
+      // Read each item field independently without pushing a later publisher ahead of the first credits.
+      return {
+        properties: work ? [...new Set([...work.creators, ...work.relations, ...work.dates, ...bookFacts])] : bookFacts,
+        ...(work && { work }),
+        bookFacts,
+        workEdition: true,
+      };
+    }
+    const bookFacts = bookCounts && bookSearchFacts(release, type, bookCounts, options.bookChoices === 'catalogue');
     const properties = bookFacts ?? [...(definition.listPresentation?.keyFacts ?? [])];
     return {
       properties: work ? [...new Set([...properties, ...work.creators, ...work.relations, ...work.dates])] : properties,

@@ -36,6 +36,14 @@ genre locator can supply one current, labelled, unredirected Concept. Apply the 
 stale or unlabelled first value never triggers a replacement seek. Keep the four-property limit
 after disclosure. Exclude this live profile from prepared cards and the sampled preview.
 
+For [one Work’s Editions](../../search/docs/works-and-credits.md#editions-of-one-work), the
+`workEditions` choice reserves all four slots for the Edition’s language, distribution format,
+publication date and publisher. Use only released public fields. Select format and publisher
+independently of the first credits in the work context. A public label and an admitted target Type
+on the original item are required. Skip redirected holders, withheld fields and spoiler-qualified
+links above level zero. No missing value can come from the Work, the query or a title.
+See the [batch bounds](../../search/docs/cost-queries.md#live-book-and-edition-choices).
+
 Global Detail display uses the same addressed batches. For each expanded slot it also reads the latest rejected candidates up to the remaining display limit, excludes selected IDs after the limit, and applies the current visibility witness to the selected and rejected facts together.
 
 `effectiveGlobalSlotFactsBatch` reads up to 256 addressed slots on each existing snapshot.

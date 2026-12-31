@@ -1,7 +1,39 @@
-import { facetProperties, searchFactKind, type FilterRelease } from './filter.ts';
+import { facetProperties, searchFactKind, type DiscoveryFilterDocument, type FilterRelease } from './filter.ts';
 
 const YEAR_LIMIT = 4;
 const FACTS_PER_TYPE = 2;
+
+export const WORK_EDITION_FACTS = Object.freeze([
+  'schema:inLanguage',
+  'wdt:P437',
+  'schema:datePublished',
+  'schema:publisher',
+] as const);
+
+/** The edition list fixes one forward Work link. Broader searches keep their ordinary identity and count hints. */
+export function workEditionSelection(filter: DiscoveryFilterDocument | undefined) {
+  if (!filter || !('and' in filter)) return false;
+  let edition = false;
+  let work = false;
+  for (const leaf of filter.and) {
+    if ('type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'bf:Instance') {
+      edition = true;
+      continue;
+    }
+    if (!('statement' in leaf) || leaf.statement.qualifiers) return false;
+    const statement = leaf.statement;
+    if (statement.property === 'schema:datePublished') {
+      if (!('range' in statement)) return false;
+      continue;
+    }
+    if (!('in' in statement) || statement.inverse || statement.concept) return false;
+    if (statement.property === 'schema:exampleOfWork') {
+      if (work || statement.in.length !== 1) return false;
+      work = true;
+    } else if (!WORK_EDITION_FACTS.some((id) => id === statement.property)) return false;
+  }
+  return edition && work;
+}
 
 /** Keep the same priority before and after disclosure. A missing fact leaves space for the next
  * property. The holder's reader checks availability, then emits at most four nonempty properties. */

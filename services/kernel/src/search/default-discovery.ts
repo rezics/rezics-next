@@ -409,9 +409,18 @@ async function enrichDiscoveryPage(
         const current = bySubject.get(hit.key.id);
         const workContext = byContext.get(hit.key.id);
         const figure = figures?.get(hit.key.id)?.figure;
+        const editionPresentation =
+          bookCards?.bookChoices === 'workEditions' &&
+          hit.key.kind === 'bf:Instance' &&
+          'listPresentation' in hit &&
+          hit.listPresentation;
         return {
           ...hit,
           ...(current ? { facts: current.facts } : {}),
+          ...(current &&
+            editionPresentation && {
+              listPresentation: { ...editionPresentation, keyFacts: Object.keys(current.facts) },
+            }),
           ...(workContext ? { workContext } : {}),
           ...(figure && hit.summary.value.creativeWork ? { figure: { ...figure, scale: { ...figure.scale } } } : {}),
         };

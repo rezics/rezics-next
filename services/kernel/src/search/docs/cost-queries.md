@@ -13,6 +13,19 @@ and keep the four-property card limit. Do not add a network read per row. The pu
 prepared cards and explicit property lists keep their own budgets. Check the
 [full card and active count cases](../../../test/semantic/list-presentation-privacy.test.ts).
 
+For [editions of one Work](../../../../../packages/filter/src/search-card-properties.ts), two
+printings can have the same title, author, date and language. The earlier card left no room for
+format or publisher. Reserve two scalar fields and two item fields within those same four slots.
+The [List reader](../../semantic/docs/lists.md) keeps publication date and language and drops
+the page and length slots. Its work context already addresses publisher, but that credit can fall
+beyond the first four credits. Add one format range, at most four raw locators, and select up to
+three locators independently for each item field. For `n` results, budget up to `6n` item targets
+before deduplication, with original and terminal disclosure on opening and close. The work context
+keeps its own bounded lookahead. At the Web page size of ten, up to 60 item targets fit the existing
+100-key batch before redirects and other context. Larger sets use the same bounded batches.
+Each continuation pays for its own returned rows. Neither the number of editions on the Work nor
+the number of possible publishers adds a scan to card assembly.
+
 ## Current Book cards in a shared title order
 
 For an authorized [title window](../collection-title-page.ts) of Books with at most a type condition,

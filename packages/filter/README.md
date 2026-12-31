@@ -126,8 +126,11 @@ and the facets of its bases. The exported `facetProperties(release, types)` prov
 supplied type order, it returns each type's own facets followed by each base's facets in base order, without repeats.
 If the Type declares its effective properties, inherited facets must also occur in that list.
 A base URI shared with a concrete sibling cannot make the sibling's fields searchable here.
-Search cards use the curated prefix specified by `cardFacetCount` when present. Additional relation
-facets can be requested explicitly. Lookups use own properties only. A registered string facet admits `in` only when its
+Default Search cards use the curated prefix specified by `cardFacetCount` when present. Additional relation
+facets can be requested explicitly. For [editions of one Work](../../services/kernel/src/search/docs/works-and-credits.md#editions-of-one-work),
+`workEditionSelection` recognizes the parsed conjunction and `WORK_EDITION_FACTS` orders the four display
+fields. Admission and disclosure stay with the server. Lookups use own properties only.
+A registered string facet admits `in` only when its
 definition declares `value.pattern`: each value must be 1 to 128 code units and match that pattern, compiled with the
 `u` flag once per property definition; without a pattern the catalogue facet condition stays unsupported.
 

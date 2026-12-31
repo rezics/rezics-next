@@ -4,6 +4,22 @@
 
 Keep the selected work, its qualified appearances and the precise name that matched the query. [Release groups](../release-search.md) own the separate grouped representation.
 
+## Editions of one Work
+
+Use a live `discovery-v1` request with descriptions and no explicit property list. Intersect
+`bf:Instance` and one forward `schema:exampleOfWork` ID. Add optional text, language code,
+publisher ID, distribution format ID and an inclusive year range on `schema:datePublished`
+with equal numeric bounds. The [released filter](../../../../../packages/definitions/test/book-recipe-facets.test.ts)
+already admits `wdt:P437` through the shared relation. Enumerate only language and the two
+item fields as choices. Keep the Work predicate, reader and both Search grants on every page.
+
+On this [selection](../../../../../packages/filter/src/search-card-properties.ts), the
+[current list reader](../../semantic/docs/lists.md) supplies the printing’s own disclosed
+`facts`. The hit’s `listPresentation.keyFacts` names the returned fields in order. A card is
+a bounded preview. Its values cannot prove completeness, a matching statement or a reading
+destination. The [page cost](cost-queries.md#live-book-and-edition-choices) is independent
+of which native inverse page contains that printing.
+
 ## Qualified work context in discovery-v1
 
 The optional `workContext` on a Semantic discovery hit is the current native list projection; Web owns its

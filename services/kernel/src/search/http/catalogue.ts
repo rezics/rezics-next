@@ -284,7 +284,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       const listOptions = {
         ...(languages.length ? { languages } : {}),
         bookCounts: [] as const,
-        ...(choices && { bookChoices: true as const }),
+        ...(choices && { bookChoices: 'catalogue' as const }),
       };
       let opening: CopyWorkListOpening | undefined;
       let summaries: ReadonlyMap<string, SubjectSummary | null>;

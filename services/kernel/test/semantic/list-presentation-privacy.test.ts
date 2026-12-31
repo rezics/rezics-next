@@ -30,6 +30,7 @@ import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
 import provenance from '../../src/semantic/list-presentation-provenance.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
+import { bookCardOptions } from '../../src/search/discovery-request.ts';
 import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { openPreparedBookCardPage } from '../../src/search/book-card-opening.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
@@ -107,14 +108,34 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     expect(values.get(unknown)).toBeNull();
     // The Search projection has the same four-property budget. Keep the date and author
     // when both active ranges fit, and never borrow the parent Book's amounts.
-    const edition = await f.create('bf:Instance', {
-      'schema:exampleOfWork': book,
-      'schema:inLanguage': 'fr',
-      'schema:author': author,
-      'schema:datePublished': date,
-      'rezics:characterCount': quantity('+1250000'),
-      'rezics:chapterCount': quantity('+0'),
-    });
+    const paperback = await f.create('skos:Concept', {}, { en: 'Paperback' });
+    const publisher = await f.create('schema:Organization', {}, { en: 'Public press' });
+    const edition = await f.create(
+      'bf:Instance',
+      {
+        'schema:exampleOfWork': book,
+        'schema:inLanguage': 'fr',
+        // The publisher falls beyond the first four creator locators.
+        'schema:author': author,
+        'schema:contributor': author,
+        'schema:editor': author,
+        'schema:illustrator': author,
+        'wdt:P437': paperback,
+        'schema:datePublished': date,
+        'rezics:characterCount': quantity('+1250000'),
+        'rezics:chapterCount': quantity('+0'),
+      },
+      { en: 'Native list edition' },
+      {
+        'schema:publisher': [
+          { ...citedValue('schema:publisher', publisher), qualifiers: [citedValue('wdt:P1932', 'Press', false)] },
+          {
+            ...citedValue('schema:publisher', author),
+            qualifiers: [citedValue('rezics:spoilerLevel', quantity('+1'), false)],
+          },
+        ],
+      },
+    );
     const cards = await readListPresentationFacts(await f.deps(), [book, edition], {
       languages: ['en'],
       workContext: true,
@@ -142,7 +163,7 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     });
     const choices = await readListPresentationFacts(await f.deps(), [book, edition], {
       languages: ['en'],
-      bookChoices: true,
+      bookChoices: 'catalogue',
       bookCounts: [],
     });
     expect(choices.get(book)?.facts).toEqual({
@@ -155,6 +176,37 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
       'schema:exampleOfWork': [{ kind: 'item', id: book, labels: { en: 'Native list subject' } }],
       'schema:inLanguage': [{ kind: 'code', value: 'fr' }],
     });
+    const options = bookCardOptions(
+      {
+        representation: 'discovery-v1',
+        descriptions: true,
+        filter: {
+          and: [
+            { type: { in: ['bf:Instance'] } },
+            { statement: { property: 'schema:exampleOfWork', in: [book] } },
+            { statement: { property: 'schema:inLanguage', in: ['fr'] } },
+          ],
+        },
+      },
+      {},
+    );
+    const printings = await prepareListPresentationFacts(await f.deps(), [edition], {
+      languages: ['en'],
+      workContext: true,
+      ...options,
+    });
+    const visible = (await printings.finish())!.get(edition)!;
+    expect(visible.facts).toEqual({
+      'schema:inLanguage': [{ kind: 'code', value: 'fr' }],
+      'wdt:P437': [{ kind: 'item', id: paperback, labels: { en: 'Paperback' } }],
+      'schema:datePublished': [{ kind: 'time', year: 2024, month: 1, day: 1 }],
+      'schema:publisher': [{ kind: 'item', id: publisher, labels: { en: 'Public press' } }],
+    });
+    await f.hide(paperback);
+    expect(await printings.finish()).toBeNull();
+    const redacted = await readListPresentationFacts(await f.deps(), [edition], { workContext: true, ...options });
+    expect(redacted.get(edition)?.facts['wdt:P437']).toBeUndefined();
+    expect(redacted.get(edition)?.facts['schema:publisher']).toEqual(visible.facts['schema:publisher']);
     expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
 
     const visit = await prepareListPresentationFacts(await f.deps(), [sparse]);

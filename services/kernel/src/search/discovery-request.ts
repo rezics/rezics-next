@@ -3,6 +3,7 @@ import {
   FilterError,
   parseDiscoveryFilter,
   positiveDiscoveryFilter,
+  workEditionSelection,
   type DiscoveryFilterDocument,
   type FilterRelease,
 } from '@rezics/filter';
@@ -26,12 +27,12 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
 
 /** Presentation priority only. Never turn a submitted bound into a displayed quantity. */
 export function bookCardOptions(
-  { descriptions, properties: requested, filter, realmId, collectionDirectory }: MixedDiscoveryRequest,
+  { descriptions, properties: requested, filter, realmId, collectionDirectory, textField }: MixedDiscoveryRequest,
   context?: Pick<DiscoveryReadContext, 'feedWindow' | 'publishedHomeOrder' | 'feedIntroductions' | 'bookStockRank'>,
 ) {
   if (!descriptions || requested !== undefined) return;
   const properties = new Set<string>();
-  const options: { bookChoices?: true } = {};
+  const options: { bookChoices?: 'catalogue' | 'workEditions' } = {};
   // Stock openings have their own publication profile. Only live unscoped searches can opt in.
   const live =
     context &&
@@ -52,10 +53,14 @@ export function bookCardOptions(
       node.type.in.length === 1 &&
       (node.type.in[0] === 'schema:Book' || node.type.in[0] === 'bf:Instance')
     )
-      options.bookChoices = true;
+      options.bookChoices = 'catalogue';
     else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
   }
-  if (filter !== undefined) visit(parseDiscoveryFilter(filter));
+  if (filter !== undefined) {
+    const parsed = parseDiscoveryFilter(filter);
+    visit(parsed);
+    if (live && !textField && workEditionSelection(parsed)) options.bookChoices = 'workEditions';
+  }
   return { bookCounts: [...properties], ...options };
 }
 
