@@ -66,6 +66,7 @@ export function installDbosSchema(url: string, root = directory): void {
     [resolve(directory, 'node_modules/.bin/dbos'), 'schema', url, '--schema', DBOS_SCHEMA],
     {
       cwd: root,
+      env: { DBOS_WORKFLOW_HISTORY: 'v1' },
     },
   );
 }

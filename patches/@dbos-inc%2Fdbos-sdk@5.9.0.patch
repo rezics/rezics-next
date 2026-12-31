@@ -1,3 +1,5 @@
+# Kernel opts into an SDK native start witness and committed-copy observer during system schema install.
+# Remove when upstream supplies equivalent permanent origin and capture. Reproducer: services/kernel/test/work/history-coverage.test.ts.
 # DBOS 5.9.0 lacks a permanent per-actual-workflow-ID late-writer fence.
 # Cancellation/delete/resume cannot close writers across deduplication deletion.
 # Remove when the pinned upstream SDK supplies equivalent native migration guards,
@@ -1757,3 +1759,148 @@ index 0000000000000..5a191fafce0f6
 +    });
 +}
 +exports.readWorkflowStatusScanPage = readWorkflowStatusScanPage;
+diff --git a/dist/src/sysdb_migrations/migration_runner.js b/dist/src/sysdb_migrations/migration_runner.js
+index eca68d8345dea..9e180dab85d1e 100644
+--- a/dist/src/sysdb_migrations/migration_runner.js
++++ b/dist/src/sysdb_migrations/migration_runner.js
+@@ -124,4 +124,7 @@
+         return { fromVersion: current, toVersion: current, appliedCount: 0 };
+     }
++    const history = !isCockroach && schemaName === 'dbos' && process.env.DBOS_WORKFLOW_HISTORY === 'v1'
++        ? require('./workflow_history') : undefined;
++    const fresh = history && await history.beginHistory(client, schemaName, current);
+     let applied = 0;
+     let lastAppliedVersion = current;
+@@ -170,4 +173,5 @@
+         lastAppliedVersion = maxKnown;
+     }
++    if (history) await history.finishHistory(client, fresh);
+     return { fromVersion: current, toVersion: lastAppliedVersion, appliedCount: applied };
+ }
+diff --git a/dist/src/sysdb_migrations/workflow_history.js b/dist/src/sysdb_migrations/workflow_history.js
+new file mode 100644
+index 0000000000000..744414a696ea0
+--- /dev/null
++++ b/dist/src/sysdb_migrations/workflow_history.js
+@@ -0,0 +1,121 @@
++"use strict";
++// Optional, co-located PostgreSQL receiver. Existing executors hit the same
++// physical boundary. No change to the positional upstream migration array.
++const tables = ['workflow_status', 'workflow_input', 'workflow_output', 'operation_outputs',
++    'workflow_events', 'workflow_events_history', 'notifications', 'streams'];
++
++async function beginHistory(client, schemaName, current) {
++    if (current !== 0) return false;
++    // Reserve a never-initialized namespace before the first migration. A
++    // retry after this reservation cannot mint a second beginning.
++    const fresh = await client.query(`SELECT
++        NOT EXISTS (SELECT FROM pg_namespace WHERE nspname IN ($1,'core','access'))
++        AND NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
++            WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND left(n.nspname,3)<>'pg_'
++            AND c.relkind IN ('r','p','m','f')) AS fresh`, [schemaName]);
++    if (!fresh.rows[0]?.fresh) return false;
++    await client.query('CREATE SCHEMA "dbos"');
++    return true;
++}
++
++async function finishHistory(client, fresh) {
++    if ((await client.query("SELECT to_regclass('dbos.workflow_history_control') AS installed")).rows[0]?.installed) return;
++    await client.query('BEGIN');
++    try {
++        await client.query(`LOCK TABLE ` + [...tables, 'workflow_writer_fences', 'workflow_writer_fence_domain']
++            .map((name) => 'dbos.' + name).join(',') + ' IN ACCESS EXCLUSIVE MODE');
++        await client.query(`CREATE TABLE dbos.workflow_history_control (
++            singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
++            version int NOT NULL DEFAULT 1 CHECK(version=1),
++            installation uuid NOT NULL DEFAULT gen_random_uuid(),
++            restore_generation uuid NOT NULL,
++            origin boolean NOT NULL, receiver regprocedure, missed boolean NOT NULL DEFAULT false
++        )`);
++        await client.query(`INSERT INTO dbos.workflow_history_control(restore_generation,origin)
++            SELECT restore_generation, $1 AND ` + [...tables, 'workflow_writer_fences']
++                .map((name) => 'NOT EXISTS (SELECT FROM dbos.' + name + ' LIMIT 1)').join(' AND ') +
++            ' FROM dbos.workflow_writer_fence_domain WHERE singleton', [fresh]);
++        await client.query(`CREATE FUNCTION dbos.preserve_workflow_history() RETURNS trigger
++          LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
++          BEGIN
++            IF TG_OP<>'UPDATE' THEN RAISE EXCEPTION 'Permanent workflow history origin'; END IF;
++            IF (OLD.installation,OLD.restore_generation,OLD.version,OLD.origin,OLD.singleton)
++               IS DISTINCT FROM (NEW.installation,NEW.restore_generation,NEW.version,NEW.origin,NEW.singleton)
++               OR (OLD.missed AND NOT NEW.missed)
++               OR (OLD.receiver IS NOT NULL AND OLD.receiver IS DISTINCT FROM NEW.receiver)
++               OR (NEW.receiver IS DISTINCT FROM OLD.receiver AND NEW.receiver IS NULL)
++            THEN RAISE EXCEPTION 'Immutable workflow history origin'; END IF;
++            RETURN NEW;
++          END $$`);
++        await client.query(`CREATE TRIGGER preserve_workflow_history BEFORE UPDATE OR DELETE ON dbos.workflow_history_control
++            FOR EACH ROW EXECUTE FUNCTION dbos.preserve_workflow_history()`);
++        await client.query(`CREATE TRIGGER preserve_workflow_history_truncate BEFORE TRUNCATE ON dbos.workflow_history_control
++            FOR EACH STATEMENT EXECUTE FUNCTION dbos.preserve_workflow_history()`);
++        for (const guard of ['preserve_workflow_history', 'preserve_workflow_history_truncate'])
++            await client.query('ALTER TABLE dbos.workflow_history_control ENABLE ALWAYS TRIGGER ' + guard);
++        await client.query(`CREATE FUNCTION dbos.bind_workflow_history(listener regprocedure) RETURNS uuid
++          LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
++          DECLARE bound uuid;
++          BEGIN
++            IF listener IS NULL OR NOT EXISTS(SELECT FROM pg_proc WHERE oid=listener
++              AND prorettype='void'::regtype AND proargtypes='25 25 25 25 25 25 16'::oidvector)
++            THEN RAISE EXCEPTION 'Invalid workflow history listener'; END IF;
++            UPDATE dbos.workflow_history_control SET receiver=listener
++              WHERE singleton AND (receiver IS NULL OR receiver=listener) RETURNING installation INTO STRICT bound;
++            RETURN bound;
++          END $$`);
++        await client.query(`CREATE FUNCTION dbos.observe_workflow_history() RETURNS trigger
++          LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
++          DECLARE listener regprocedure; actual text; detail text; payload text; child text; incomplete boolean:=false;
++          BEGIN
++            SELECT receiver INTO STRICT listener FROM dbos.workflow_history_control WHERE singleton;
++            IF listener IS NULL THEN
++              UPDATE dbos.workflow_history_control SET missed=true WHERE singleton AND receiver IS NULL AND NOT missed;
++              SELECT receiver INTO STRICT listener FROM dbos.workflow_history_control WHERE singleton;
++              IF listener IS NULL THEN RETURN NULL; END IF;
++            END IF;
++            IF TG_TABLE_NAME='workflow_writer_fence_domain' THEN actual:=NULL;
++            ELSIF TG_TABLE_NAME='notifications' THEN actual:=NEW.destination_uuid;
++            ELSE actual:=NEW.workflow_uuid;
++            END IF;
++            IF TG_TABLE_NAME='workflow_input' THEN payload:=NEW.inputs;
++            ELSIF TG_TABLE_NAME='workflow_output' THEN
++              payload:=NEW.output; incomplete:=NEW.error IS NOT NULL;
++            ELSIF TG_TABLE_NAME='operation_outputs' THEN
++              payload:=NEW.output; detail:=NEW.function_name; child:=NEW.child_workflow_id;
++              incomplete:=NEW.error IS NOT NULL;
++            ELSIF TG_TABLE_NAME='workflow_status' THEN
++              payload:=NEW.name; detail:=NEW.queue_name; child:=jsonb_build_array(
++                NEW.queue_partition_key,NEW.schedule_name,NEW.parent_workflow_id,NEW.creator_xid)::text;
++              incomplete:=NEW.inputs IS NOT NULL OR NEW.output IS NOT NULL OR NEW.error IS NOT NULL
++                OR NEW.forked_from IS NOT NULL
++                OR COALESCE(NEW.authenticated_user,'')<>'' OR COALESCE(NEW.assumed_role,'')<>''
++                OR COALESCE(NEW.authenticated_roles,'[]') NOT IN ('','[]')
++                OR NEW.attributes IS NOT NULL OR NEW.object_name IS NOT NULL OR NEW.object_id IS NOT NULL
++                OR NEW.class_name IS NOT NULL OR NEW.config_name IS NOT NULL OR NEW.deduplication_id IS NOT NULL
++                OR NEW.suspend_key IS NOT NULL
++                OR NEW.result_waiter_ids IS NOT NULL OR NEW.application_name IS DISTINCT FROM 'rezics-kernel'
++                OR NEW.serialization IS DISTINCT FROM 'js_superjson';
++            END IF;
++            IF octet_length(actual)>1024 OR octet_length(detail)>512 OR octet_length(payload)>65536
++               OR octet_length(child)>1024 THEN
++              incomplete:=true; actual:=NULL; detail:=NULL; payload:=NULL; child:=NULL;
++            END IF;
++            EXECUTE format('SELECT %s($1,$2,$3,$4,$5,$6,$7)',listener::oid::regproc)
++              USING TG_TABLE_NAME::text,TG_OP::text,actual,payload,detail,child,incomplete;
++            RETURN NULL;
++          END $$`);
++        for (const table of [...tables, 'workflow_writer_fence_domain']) {
++            const events = table === 'workflow_writer_fence_domain' ? 'UPDATE' : 'INSERT OR UPDATE';
++            await client.query('CREATE CONSTRAINT TRIGGER observe_workflow_history AFTER ' + events +
++                ' ON dbos.' + table + ' DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION dbos.observe_workflow_history()');
++            await client.query('ALTER TABLE dbos.' + table + ' ENABLE ALWAYS TRIGGER observe_workflow_history');
++        }
++        await client.query('COMMIT');
++    } catch (error) {
++        await client.query('ROLLBACK');
++        throw error;
++    }
++}
++exports.beginHistory = beginHistory;
++exports.finishHistory = finishHistory;
