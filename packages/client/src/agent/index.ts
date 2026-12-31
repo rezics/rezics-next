@@ -26,6 +26,14 @@ export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelecti
 export { manualAgentToken, reviewAgentProposal } from './runtime.ts';
 export { withManualTokenGuard } from './manual-host.ts';
 export { checkChanges, type ChangeScope, type ChangeCheck } from './changes.ts';
+export type {
+  KnowledgeTableSelection,
+  KnowledgeTableWindow,
+  KnowledgeTableCreation,
+  KnowledgeTableRevision,
+  KnowledgeTableProposal,
+  KnowledgeTableReceipt,
+} from './knowledge-table.ts';
 export {
   createCollectionReviewHost,
   inspectCollectionReview,
