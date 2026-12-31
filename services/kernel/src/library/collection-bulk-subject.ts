@@ -1,10 +1,9 @@
 import { DurableInitiatorUnavailableError, GrantDeniedError } from '../access/contract/errors.ts';
 import type { CommandAttempt } from '../command/command.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
-import readSubjectReference from '../semantic/read-subject-reference.sql';
+import { readVisibleSubjectPoint } from '../semantic/references.ts';
 import { commandAccessContext } from './access-port.ts';
 import type { BulkDependencies, TargetCommand } from './bulk-contract.ts';
 import { resolveSubject } from './subject-anchor.ts';
@@ -31,7 +30,7 @@ export async function restoreBulkSubjectReader(
         anchor: {
           resource: { route, id, eligibility: subjectReadEligibility({ route, id }) },
           async validate(client) {
-            const reference = await nativeSourceQuery(client, readSubjectReference, { route, subject_id: id });
+            const reference = await readVisibleSubjectPoint(client, route, id);
             inspected = true;
             return reference?.id === id;
           },

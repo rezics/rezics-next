@@ -94,6 +94,14 @@ preview, confirmation, status, outcomes and cancellation routes through MCP and 
 [owner walkthrough](../../../apps/web/public/agents/skills/rezics-collections/SKILL.md#review-and-execute-a-bulk-change)
 for confirmation and recovery. A normal review reads the operation and one outcome page per call.
 
+A [named connection](../../../examples/agents/personal.md) can inspect an existing operation.
+The reader needs Library and Collection reads and current access to its source and destination.
+A private Everything selection, a presence filter or a session filter also needs progress reads.
+If the original private conditions cannot be established, return to the owner session.
+Open a [status proposal](../../products/platform/agent-handoff.md#suggest-a-shelf-status)
+in My Library to edit the selection and confirm it there. Running bulk writes through a host
+requires a separately authorized account client.
+
 For exact reselection, exclusions or an explicit retry of terminal failures, the
 [replacement preview](../../../packages/client/src/agent/library-operation-manifest.ts) reads the
 original operation, up to 50 unfiltered 20-row outcome pages and the operation again. It requires all

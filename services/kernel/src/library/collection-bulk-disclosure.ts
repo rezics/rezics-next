@@ -6,7 +6,8 @@ import { admitGroup } from './access-port.ts';
 import type { CollectionBulkDependencies } from './collection-bulk-operation.ts';
 import { isBulkVisibility, type CollectionBulkIntent } from './collection-bulk-store.ts';
 import { createCollectionReads } from './collection-reads.ts';
-import { collectionMemberPrivateReads, prepareCollectionPrivateReads } from './owner-filter.ts';
+import { collectionMemberPrivateReads } from './owner-filter.ts';
+import { personalPopulationReads, prepareCollectionPrivateReads, type PrivateRead } from './collection-private-reads.ts';
 
 function capturedFilter(text: string | null): FilterDocument | undefined {
   if (text === null) return undefined;
@@ -45,6 +46,7 @@ export async function preparePairedBulkDisclosure(
   });
   const reads = createCollectionReads(deps);
   let filter: FilterDocument | undefined;
+  let population: readonly PrivateRead[] = [];
   if (selection.kind === 'query') {
     const source = selection.capture;
     if (
@@ -68,11 +70,7 @@ export async function preparePairedBulkDisclosure(
         (current.builtinKind !== 'state' && current.builtinKind !== 'everything')
       )
         throw new GrantDeniedError();
-      // Everything includes subjects supported only by a retained session or Copy.
-      if (current.builtinKind === 'everything') {
-        const presence = { owner: { presence: true } } as const;
-        filter = filter ? { and: [filter, presence] } : presence;
-      }
+      population = personalPopulationReads(owner, current.builtinKind);
     } else if (
       source.membershipKind === 'curated' ||
       // An explicit filter on dynamic output runs the private working graph.
@@ -84,6 +82,8 @@ export async function preparePairedBulkDisclosure(
   if (destination !== null && (selection.kind !== 'query' || destination !== selection.sourceId))
     await reads.readCollectionSummary(owner, destination, deadline);
   // The final operation read already requires the owner's Library list action.
-  const extra = collectionMemberPrivateReads(filter).filter(({ action }) => action !== 'library_entry:list');
-  return prepareCollectionPrivateReads(deps, owner, extra, deadline);
+  const extra = new Map<string, PrivateRead>();
+  for (const read of [...population, ...collectionMemberPrivateReads(filter)])
+    if (read.action !== 'library_entry:list') extra.set(read.action, read);
+  return prepareCollectionPrivateReads(deps, owner, [...extra.values()], deadline);
 }

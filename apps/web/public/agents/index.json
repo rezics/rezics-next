@@ -89,7 +89,7 @@
     {
       "topic": "changes",
       "name": "rezics-changes",
-      "description": "Check one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.",
+      "description": "Check account-wide completions or one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.",
       "href": "/agents/skills/rezics-changes/SKILL.md"
     },
     {

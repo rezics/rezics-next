@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { readPartition } from '../partition/partition.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { withReadTransaction } from './read.ts';
@@ -23,6 +24,12 @@ export async function readImportedSubjectClaim(
   return claim ? { subjectId: claim.subject_id } : null;
 }
 
+/** Existence of the exact visible source is one part of an anchor. The owner still checks access
+ * to the source and reanchors any redirect before use. */
+export function readVisibleSubjectPoint(client: Pick<PoolClient, 'query'>, route: number, id: string) {
+  return nativeSourceQuery(client, readReference, { route, subject_id: id });
+}
+
 /** Authorize the source identity in its snapshot; callers reanchor redirects independently. */
 export async function readSubjectReference(
   pool: Pool,
@@ -37,7 +44,7 @@ export async function readSubjectReference(
     async (client) => {
       const partition = await readPartition(client, partitionOf(route));
       if (!partition) return null;
-      const source = await readReference.run(client, { route, subject_id: id });
+      const source = await readVisibleSubjectPoint(client, route, id);
       if (!source || !(await authorize(client))) return null;
       if (source.redirect) throw new SubjectRedirectError(id, source.redirect);
       return {
