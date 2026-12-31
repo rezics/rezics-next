@@ -68,15 +68,31 @@ export const PrivateJump: Story = {
   async play({ canvasElement, globals }) {
     const nav = within(within(canvasElement).getByRole('navigation', { name: 'Saved items' }));
     const body = within(canvasElement.ownerDocument.body);
-    const { jump, page } = pageNavigationLabels(globals.locale);
+    const { jump, page, range } = pageNavigationLabels(globals.locale);
     await expect(nav.queryByRole('link')).toBeNull();
     await userEvent.click(nav.getByRole('button', { name: jump }));
     const dialog = within(await body.findByRole('dialog', { name: jump }));
     await userEvent.type(dialog.getByRole('textbox'), '338');
     await userEvent.click(dialog.getByRole('button', { name: jump }));
     await waitFor(() => expect(nav.getByRole('status', { name: page(338) })).toHaveFocus());
-    await expect(nav.getAllByRole('button', { name: jump })).toHaveLength(2);
+    const gaps = nav.getAllByRole('button', { name: jump });
+    await expect(gaps).toHaveLength(2);
+    const earlier = gaps[0]!;
+    earlier.focus();
+    await userEvent.keyboard('{Enter}');
+    const field = await body.findByRole('textbox', { name: jump });
+    await waitFor(() => expect(field).toHaveFocus());
+    await userEvent.keyboard('678{Enter}');
+    await expect(body.getByRole('alert')).toHaveTextContent(range(1, 677));
+    await expect(nav.getByRole('status', { name: page(338) })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(earlier).toHaveFocus());
+    await expect(body.queryByRole('textbox', { name: jump })).toBeNull();
     await userEvent.click(nav.getByRole('button', { name: page(339) }));
     await expect(nav.getByRole('status', { name: page(339) })).toHaveFocus();
+    await userEvent.click(nav.getAllByRole('button', { name: jump })[1]!);
+    await waitFor(() => expect(body.getByRole('textbox', { name: jump })).toHaveFocus());
+    await userEvent.keyboard('661{Enter}');
+    await waitFor(() => expect(nav.getByRole('status', { name: page(661) })).toHaveFocus());
   },
 };
