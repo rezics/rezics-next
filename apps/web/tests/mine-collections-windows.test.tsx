@@ -190,7 +190,9 @@ test('the private Collections route retains admitted cursor coordinates across l
     const nav = [...host.querySelectorAll('nav')].find(
       (candidate) => candidate.getAttribute('aria-label') === m.library_collections_heading(),
     );
-    const link = [...(nav?.querySelectorAll('a') ?? [])].find((candidate) => candidate.textContent?.trim() === label);
+    const link = [...(nav?.querySelectorAll('a') ?? [])].find((candidate) =>
+      candidate.getAttribute('aria-label')?.startsWith(label),
+    );
     if (!link) throw new Error(`Missing Collections movement: ${label}`);
     return link as HTMLAnchorElement;
   };
@@ -224,7 +226,7 @@ test('the private Collections route retains admitted cursor coordinates across l
     expect(host.querySelector('[data-collection-browse="rows"]')?.textContent).toContain('Collection sparse');
     expect(host.querySelectorAll('[data-collection-pager] [aria-current=page]')).toHaveLength(1);
     expect(document.activeElement?.getAttribute('aria-current')).toBe('page');
-    expect(document.activeElement?.textContent).toBe(m.subject_connections_page_status({ page: 2 }));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(m.subject_connections_page_status({ page: 2 }));
 
     const previews = host.querySelector<HTMLElement>(
       `[data-slot="view-pair"] button[aria-label="${m.library_collection_previews()}"]`,
@@ -264,9 +266,7 @@ test('the private Collections route retains admitted cursor coordinates across l
     await navigate('/en/library/collections?cursor=stale&layout=rows');
     expect(host.textContent).toContain(m.library_collections_cursor_reset());
     expect(
-      [...host.querySelectorAll('nav')].some((nav) =>
-        [...nav.querySelectorAll('a')].some((a) => a.textContent?.trim() === m.library_collections_previous()),
-      ),
+      [...host.querySelectorAll('nav')].some((nav) => [...nav.querySelectorAll('a')].some((a) => a.rel === 'prev')),
     ).toBe(false);
     await click(movementLink(m.library_next_page()));
     expect(router.state.location.search).toEqual({ cursor: 'cursor-a', layout: 'rows' });
@@ -275,9 +275,7 @@ test('the private Collections route retains admitted cursor coordinates across l
     await navigate('/en/library/collections?cursor=direct&layout=rows');
     expect(movementLink(m.library_collections_first_page()).getAttribute('href')).toContain('layout=rows');
     expect(
-      [...host.querySelectorAll('nav')].some((nav) =>
-        [...nav.querySelectorAll('a')].some((a) => a.textContent?.trim() === m.library_collections_previous()),
-      ),
+      [...host.querySelectorAll('nav')].some((nav) => [...nav.querySelectorAll('a')].some((a) => a.rel === 'prev')),
     ).toBe(false);
   } finally {
     await act(async () => root.unmount());

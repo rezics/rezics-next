@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { ResourceDetailsDialog } from '../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -24,34 +25,18 @@ export function usePage(count: number, initialRow = 0) {
   const current = Math.min(page, last);
   return {
     start: current * pageSize,
-    controls:
-      last > 0 ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className={action}
-            disabled={!current}
-            onClick={() => setPage(current - 1)}
-          >
-            {m.library_my_logs_previous()}
-          </Button>
-          <span role="status" className="text-sm tabular-nums">
-            {current + 1} / {last + 1}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className={action}
-            disabled={current === last}
-            onClick={() => setPage(current + 1)}
-          >
-            {m.library_my_logs_next()}
-          </Button>
-        </div>
-      ) : null,
+    controls: (
+      <CataloguePageNavigation
+        page={current + 1}
+        pages={last + 1}
+        labels={{
+          navigation: m.rwshelfspot_page_links(),
+          previous: m.library_my_logs_previous(),
+          next: m.library_my_logs_next(),
+        }}
+        onPageChange={(target) => setPage(target - 1)}
+      />
+    ),
   };
 }
 

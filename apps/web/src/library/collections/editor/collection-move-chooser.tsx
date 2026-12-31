@@ -1,3 +1,4 @@
+import { CollectionVisitPages } from '../collection-visit-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
@@ -416,44 +417,16 @@ export function CollectionMoveChooser({
             </Button>
           </div>
         ) : null}
-        <div className="flex min-w-0 flex-wrap gap-2">
-          {choiceVisit.canGoPrevious ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={controlClass}
-              disabled={disabled || loading || !previousPageVisit(choiceVisit)}
-              onClick={(event) => {
-                const previous = previousPageVisit(choiceVisit);
-                if (previous) void readChoices(previous, event.currentTarget);
-              }}
-            >
-              {m.library_collection_move_previous()}
-            </Button>
-          ) : null}
-          {choiceVisit.page > 1 ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={controlClass}
-              disabled={disabled || loading}
-              onClick={(event) => restartChoices(event.currentTarget)}
-            >
-              {m.library_collection_move_restart()}
-            </Button>
-          ) : null}
-          {choices.next && !choiceIssue ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={controlClass}
-              disabled={disabled || loading}
-              onClick={(event) => void readChoices(nextPageVisit(choiceVisit, choices.next), event.currentTarget)}
-            >
-              {m.library_collection_move_more_destinations()}
-            </Button>
-          ) : null}
-        </div>
+        <CollectionVisitPages
+          section={placement ? m.library_collection_move_destination() : m.feeds_choose_collection()}
+          visit={choiceVisit}
+          previous={previousPageVisit(choiceVisit)}
+          offered={choiceIssue ? null : choices.next}
+          busy={disabled || loading}
+          restart={restartChoices}
+          advance={nextPageVisit}
+          load={(visit, opener) => void readChoices(visit, opener)}
+        />
       </div>
 
       {destination && placement ? (
@@ -536,52 +509,16 @@ export function CollectionMoveChooser({
               </Button>
             </div>
           ) : null}
-          <div className="flex min-w-0 flex-wrap gap-2">
-            {placementVisit.canGoPrevious ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={disabled || loading}
-                onClick={(event) => {
-                  const previous = previousPageVisit(placementVisit);
-                  if (previous)
-                    void readPlacementPage(previous, destination, event.currentTarget, selectionAdmitted.current);
-                }}
-              >
-                {m.library_collection_move_previous()}
-              </Button>
-            ) : null}
-            {placementVisit.page > 1 ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={disabled || loading}
-                onClick={(event) => restartPlacements(event.currentTarget)}
-              >
-                {m.library_collection_move_restart()}
-              </Button>
-            ) : null}
-            {placements.next && !placementIssue ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={disabled || loading}
-                onClick={(event) =>
-                  void readPlacementPage(
-                    nextPageVisit(placementVisit, placements.next),
-                    destination,
-                    event.currentTarget,
-                    selectionAdmitted.current,
-                  )
-                }
-              >
-                {m.library_collection_move_more_members()}
-              </Button>
-            ) : null}
-          </div>
+          <CollectionVisitPages
+            section={m.library_collection_move_placement()}
+            visit={placementVisit}
+            previous={previousPageVisit(placementVisit)}
+            offered={placementIssue ? null : placements.next}
+            busy={disabled || loading}
+            restart={restartPlacements}
+            advance={nextPageVisit}
+            load={(visit, opener) => void readPlacementPage(visit, destination, opener, selectionAdmitted.current)}
+          />
         </div>
       ) : null}
       {destination && placement ? (

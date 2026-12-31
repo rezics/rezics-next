@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
@@ -407,7 +408,7 @@ test.each(['empty', 'sparse', 'member'] as const)(
       expect(hydrationErrors).toEqual([]);
       expect(readCalls).toEqual([{}]);
       await until(() => visiblePrivateNames(browser).includes(expected), `hydrated ${state} inventory`);
-      expect(browser.host.querySelector('a[href*="cursor="]')?.textContent).toBe(next ? m.realms_more() : undefined);
+      expect(Boolean(browser.host.querySelector('nav a[rel="next"]'))).toBe(Boolean(next));
       if (state === 'member') {
         await clickButton(browser, m.realm_leave());
         expect(visiblePrivateNames(browser)).toContain(m.my_realms_leave_review());
@@ -627,7 +628,7 @@ test('a retired keyboard continuation cannot focus or reveal its late private re
     expect(surface.host.textContent ?? '').not.toContain('Late original realm');
     expect(surface.host.textContent ?? '').not.toContain('Current first-page realm');
     expect(surface.host.querySelector('section[aria-labelledby] h1')).toBeNull();
-    expect(surface.host.textContent).not.toContain(m.prq_previous());
+    expect(inventoryLink(surface, 'previous')).toBeUndefined();
   } finally {
     response.resolve(page('Settled response'));
     await surface.dispose();
@@ -674,8 +675,8 @@ test('keyboard continuation focuses the admitted heading on an empty terminal pa
     expect(heading.tabIndex).toBe(-1);
     expect(surface.host.querySelector('section')?.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(surface.host.textContent).toContain(m.realms_empty());
-    expect(surface.host.textContent).toContain(m.prq_previous());
-    expect(surface.host.textContent).toContain(m.realms_first_page());
+    expect(inventoryLink(surface, 'previous')).toBeDefined();
+    expect(inventoryLink(surface, 'first')).toBeDefined();
     expect(surface.host.querySelector('a[href*="cursor="]')).toBeNull();
     expect(window.document.activeElement).toBe(heading);
   } finally {
@@ -785,11 +786,13 @@ test('unmount retires saved loader callbacks; a later explicit visit can load a 
   }
 });
 
-function inventoryLink(surface: Surface, label: string) {
-  return [...surface.host.querySelectorAll<HTMLAnchorElement>('nav a')].find((link) => link.textContent === label)!;
+function inventoryLink(surface: Surface, label: 'previous' | 'first' | 'next') {
+  return [...surface.host.querySelectorAll<HTMLAnchorElement>('nav a')].find((link) =>
+    visitedPageName(label)(link.getAttribute('aria-label') ?? ''),
+  )!;
 }
 
-async function moveInventory(surface: Surface, label: string, keyboard = false) {
+async function moveInventory(surface: Surface, label: 'previous' | 'first' | 'next', keyboard = false) {
   const count = readCalls.length;
   await activateLink(inventoryLink(surface, label), keyboard ? 0 : 1);
   await until(() => readCalls.length > count && surface.router.state.status === 'idle', label);
@@ -806,8 +809,8 @@ test('the shell keeps a sparse visit and its keyboard return path through a dela
     await surface.mount();
     const visit = surface.host.querySelector('[data-slot="my-realms-visit"]');
     expect(visit).not.toBeNull();
-    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
-    await activateLink(inventoryLink(surface, m.realms_more()), 0);
+    expect(inventoryLink(surface, 'previous')).toBeUndefined();
+    await activateLink(inventoryLink(surface, 'next'), 0);
     await until(() => readCalls.length === 2, 'the pending private read');
     expect(surface.host.querySelector('[data-slot="my-realms-visit"]')).toBe(visit);
     expect(surface.host.querySelector('[data-route-pending]')).toBeNull();
@@ -816,12 +819,12 @@ test('the shell keeps a sparse visit and its keyboard return path through a dela
     await until(() => surface.router.state.status === 'idle', 'the admitted continuation');
     expect(visiblePrivateNames(surface)).toContain('Second window');
     expect(window.document.activeElement).toBe(surface.host.querySelector('h1'));
-    const previous = inventoryLink(surface, m.prq_previous());
+    const previous = inventoryLink(surface, 'previous');
     expect(new URL(previous.href).searchParams.get('cursor')).toBe(sparse);
-    await moveInventory(surface, m.prq_previous());
+    await moveInventory(surface, 'previous');
     expect(surface.host.textContent).toContain(m.realm_list_details_sparse_page_empty());
-    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
-    expect(inventoryLink(surface, m.realms_first_page()).getAttribute('href')).toBe('/en/realms');
+    expect(inventoryLink(surface, 'previous')).toBeUndefined();
+    expect(inventoryLink(surface, 'first').getAttribute('href')).toBe('/en/realms');
     expect(readCalls).toEqual([{ cursor: sparse }, { cursor: next }, { cursor: sparse }]);
   } finally {
     await surface.dispose();
@@ -844,27 +847,27 @@ test('three guarded native windows return through sparse and terminal pages, ret
   try {
     await surface.load();
     await surface.mount();
-    await moveInventory(surface, m.realms_more());
+    await moveInventory(surface, 'next');
     expect(surface.host.textContent).toContain(m.realm_list_details_sparse_page_empty());
-    await moveInventory(surface, m.realms_more(), true);
+    await moveInventory(surface, 'next', true);
     expect(surface.host.textContent).toContain(m.realms_empty());
     expect(window.document.activeElement).toBe(surface.host.querySelector('section h1'));
     failure = second;
-    await moveInventory(surface, m.prq_previous(), true);
+    await moveInventory(surface, 'previous', true);
     expect(surface.router.state.location.search).toEqual({ cursor: second });
     expect(surface.host.querySelector('section[aria-labelledby] h1')).toBeNull();
     failure = undefined;
     await act(async () => surface.host.querySelector('button')!.click());
     await until(() => readCalls.length === 5 && surface.router.state.status === 'idle', 'exact Previous Retry');
-    expect(inventoryLink(surface, m.prq_previous()).getAttribute('href')).toBe('/en/realms');
+    expect(inventoryLink(surface, 'previous').getAttribute('href')).toBe('/en/realms');
     failure = null;
-    await moveInventory(surface, m.realms_first_page());
+    await moveInventory(surface, 'first');
     expect(surface.router.state.location.search).toEqual({});
     failure = undefined;
     await act(async () => surface.host.querySelector('button')!.click());
     await until(() => readCalls.length === 7 && surface.router.state.status === 'idle', 'exact First Retry');
     expect(surface.host.textContent).toContain('First');
-    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+    expect(inventoryLink(surface, 'previous')).toBeUndefined();
     expect(readCalls).toEqual([
       {},
       { cursor: second },
@@ -892,18 +895,18 @@ test('eight retained predecessors bound branching; direct cursor visits invent n
   try {
     await surface.load();
     await surface.mount();
-    for (let i = 0; i < 10; i++) await moveInventory(surface, m.realms_more());
-    await moveInventory(surface, m.prq_previous());
+    for (let i = 0; i < 10; i++) await moveInventory(surface, 'next');
+    await moveInventory(surface, 'previous');
     branch = true;
-    await moveInventory(surface, m.realms_more());
-    await moveInventory(surface, m.realms_more());
-    for (let i = 0; i < 8; i++) await moveInventory(surface, m.prq_previous());
-    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+    await moveInventory(surface, 'next');
+    await moveInventory(surface, 'next');
+    for (let i = 0; i < 8; i++) await moveInventory(surface, 'previous');
+    expect(inventoryLink(surface, 'previous')).toBeUndefined();
     expect(surface.host.textContent).toContain('Window 3');
-    await moveInventory(surface, m.realms_first_page(), true);
+    await moveInventory(surface, 'first', true);
     expect(surface.router.state.location.search).toEqual({});
     expect(window.document.activeElement).toBe(surface.host.querySelector('section h1'));
-    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+    expect(inventoryLink(surface, 'previous')).toBeUndefined();
     expect(surface.client.getQueryCache().findAll({ queryKey: ['my-realms'] })).toHaveLength(1);
   } finally {
     await surface.dispose();
@@ -912,9 +915,9 @@ test('eight retained predecessors bound branching; direct cursor visits invent n
   try {
     await direct.load();
     await direct.mount();
-    expect(inventoryLink(direct, m.prq_previous())).toBeUndefined();
-    expect(inventoryLink(direct, m.realms_first_page())).toBeDefined();
-    await moveInventory(direct, m.realms_first_page());
+    expect(inventoryLink(direct, 'previous')).toBeUndefined();
+    expect(inventoryLink(direct, 'first')).toBeDefined();
+    await moveInventory(direct, 'first');
     expect(direct.router.state.location.search).toEqual({});
   } finally {
     await direct.dispose();
@@ -929,9 +932,9 @@ test('rapid navigation is serialized and focus follows Previous only while the r
   try {
     await surface.load();
     await surface.mount();
-    await moveInventory(surface, m.realms_more());
+    await moveInventory(surface, 'next');
     returning = true;
-    const previous = inventoryLink(surface, m.prq_previous());
+    const previous = inventoryLink(surface, 'previous');
     previous.focus();
     await act(async () => {
       previous.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
@@ -946,8 +949,8 @@ test('rapid navigation is serialized and focus follows Previous only while the r
     expect(readCalls).toEqual([{}, { cursor: 'second' }, {}]);
     expect(window.document.activeElement).toBe(elsewhere);
     elsewhere.remove();
-    await moveInventory(surface, m.realms_more());
-    await moveInventory(surface, m.prq_previous(), true);
+    await moveInventory(surface, 'next');
+    await moveInventory(surface, 'previous', true);
     expect(window.document.activeElement).toBe(surface.host.querySelector('section h1'));
   } finally {
     response.resolve(page('Settled'));
@@ -966,9 +969,9 @@ test('equal source replacement and A/B/A retire staged return coordinates despit
     try {
       await surface.load();
       await surface.mount();
-      await moveInventory(surface, m.realms_more());
+      await moveInventory(surface, 'next');
       returning = true;
-      await activateLink(inventoryLink(surface, m.prq_previous()), 0);
+      await activateLink(inventoryLink(surface, 'previous'), 0);
       await until(() => readCalls.length === 3, 'pending return');
       if (replace === 'aba') await surface.setSession(signedIn('other-account'));
       await surface.setSession(signedIn());
@@ -977,11 +980,11 @@ test('equal source replacement and A/B/A retire staged return coordinates despit
       response.resolve(page('Retired return'));
       await until(() => surface.router.state.status === 'idle', 'retired return');
       expect(surface.host.textContent).not.toContain('Retired return');
-      expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+      expect(inventoryLink(surface, 'previous')).toBeUndefined();
       expect(surface.client.getQueryCache().find({ queryKey: ['my-realms', ''], exact: true })).toBe(replacement);
       await surface.router.invalidate();
       await until(() => surface.host.textContent?.includes('Retired return') ?? false, 'fresh return');
-      expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+      expect(inventoryLink(surface, 'previous')).toBeUndefined();
       expect(window.document.activeElement).not.toBe(surface.host.querySelector('section h1'));
     } finally {
       response.resolve(page('Settled'));

@@ -1,8 +1,9 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
-import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { PageNavigation } from '@rezics/ui/page-navigation';
+import { cn } from '@rezics/ui/utils';
+import { RetainedPageNumbers } from '../../../search/visited-page-navigation';
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 
 type Cursor = string | null;
@@ -41,19 +42,19 @@ export function useCollectionPages({ scope, current, next, ready, mine, reset }:
     store.set(router, arrive(reset ? undefined : store.get(router), scope, current, next));
     setHydrated(true);
   }, [ready, store, router, scope, current, next, reset]);
-  const positionRef = useRef<HTMLSpanElement>(null);
+  const positionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!ready || !hydrated || mine) return;
     const intent = pending.get(router);
     // The router can mount the old page once while the destination is loading.
     if (!intent || (intent.scope === scope && intent.source === current && !reset)) return;
     pending.delete(router);
-    const position = positionRef.current;
+    const position = collectionPosition(positionRef.current);
     if (!position || intent.scope !== scope || intent.target !== current) return;
     const doc = position.ownerDocument;
     if (doc.activeElement && doc.activeElement !== doc.body) return;
     position.focus({ preventScroll: true });
-    position.scrollIntoView?.({ block: 'start' });
+    positionRef.current?.scrollIntoView?.({ block: 'start' });
   }, [ready, hydrated, scope, current, mine, router, reset]);
   const index = trail.pages.indexOf(current);
   return {
@@ -73,69 +74,107 @@ export function memberPageLabel(action: string) {
   return m.collection_member_pages() + ' · ' + action;
 }
 
-export type PageLink = (cursor: Cursor, label: string, content: ReactNode) => ReactNode;
-export function CollectionPageTrail({ trail, link }: { trail: ReturnType<typeof useCollectionPages>; link: PageLink }) {
-  const { pages, index, start, mine } = trail;
+export function collectionPosition(navigation: HTMLElement | null) {
+  return navigation?.querySelector<HTMLElement>('[aria-current="page"]') ?? navigation;
+}
+
+export type PageLink = (cursor: Cursor, label: string, content: ReactNode, rel?: 'prev' | 'next') => ReactNode;
+type PageActions = {
+  trail: ReturnType<typeof useCollectionPages>;
+  link: PageLink;
+  jump: (cursor: Cursor, trigger: HTMLButtonElement) => void;
+};
+
+export function CollectionPageTrail({ trail, link, jump, footer }: PageActions & { footer?: boolean }) {
+  const { pages, index, start, mine, previous, next } = trail;
   const scoped = (label: string) => (mine ? label : memberPageLabel(label));
-  const from = Math.max(0, Math.min(index - 1, pages.length - 3));
-  const visible = pages.length <= 5 ? pages : pages.slice(from, from + 3);
-  const offsetInTrail = pages.length <= 5 ? 0 : from;
-  const end = offsetInTrail + visible.length;
-  function number(position: number) {
-    const n = start === null ? null : start + position;
-    const difference = position - index;
-    const relative = difference < 0 ? '−' + Math.abs(difference) : '+' + difference;
-    const label = n === null ? m.subject_connections_current_page() : m.subject_connections_page_status({ page: n });
+  const name = (page: number) => m.subject_connections_page_status({ page });
+  const first = mine ? m.library_collections_first_page() : m.library_dynamic_page_reader_first_page();
+  const before = m.library_collections_previous();
+  const after = m.library_next_page();
+
+  const reset = () =>
+    link(
+      null,
+      scoped(footer ? first : name(1) + ' · ' + first),
+      start === null ? (
+        first
+      ) : (
+        <>
+          <ChevronsLeftIcon aria-hidden className="size-4 sm:hidden rtl:rotate-180" />
+          <span className="max-sm:sr-only">{first}</span>
+        </>
+      ),
+    );
+  function destinations() {
+    if (start === null)
+      return (
+        <>
+          {reset()}
+          {previous != null &&
+            link(
+              previous,
+              scoped(footer ? before : m.subject_connections_page_status({ page: '−1' })),
+              <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />,
+              'prev',
+            )}
+          {next &&
+            link(
+              next,
+              scoped(footer ? after : m.subject_connections_page_status({ page: '+1' })),
+              <ChevronRightIcon aria-hidden className="size-4 rtl:rotate-180" />,
+              'next',
+            )}
+        </>
+      );
+    const from = start <= 2 ? 1 : start;
+    const page = start + index;
+    const address = (number: number) => (number === 1 ? null : pages[number - start]!);
     return (
-      <PaginationItem key={position === index ? 'current' : position}>
-        {position === index ? (
-          <PagePosition ref={trail.positionRef} tabIndex={-1} className="scroll-mt-24">
-            {!mine && <span className="sr-only">{m.collection_member_pages()} · </span>}
-            {label}
-          </PagePosition>
-        ) : (
-          link(
-            pages[position]!,
-            scoped(n === null ? m.subject_connections_page_status({ page: relative }) : label),
-            <>
-              {position === 0 && index === 1 && <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />}
-              {n ?? relative}
-              {position === pages.length - 1 && difference === 1 && (
-                <ChevronRightIcon aria-hidden className="size-4 rtl:rotate-180" />
-              )}
-            </>,
-          )
-        )}
-      </PaginationItem>
+      <>
+        {from > 1 && reset()}
+        <RetainedPageNumbers
+          page={page}
+          from={from}
+          to={start + pages.length - 1}
+          position={scoped(name(page))}
+          onJump={(number, trigger) => jump(address(number), trigger)}
+        >
+          {(number) => {
+            const rel = number === page + 1 ? 'next' : number === page - 1 ? 'prev' : undefined;
+            const hint =
+              number === 1 && (!mine || !rel)
+                ? first
+                : rel === 'next'
+                  ? after
+                  : rel === 'prev'
+                    ? before
+                    : m.rwshelfspot_page_links();
+            return link(address(number), scoped(footer ? hint + ' · ' + name(number) : name(number)), number, rel);
+          }}
+        </RetainedPageNumbers>
+      </>
     );
   }
-  const gap = (
-    <PaginationItem aria-hidden="true" className="text-muted-foreground">
-      …
-    </PaginationItem>
-  );
+  if (footer) return destinations();
   return (
     <PageNavigation
       data-collection-pager
+      ref={trail.positionRef}
+      tabIndex={-1}
       aria-label={
         scoped(m.rwshelfspot_page_links()) +
         ' · ' +
-        (start === null
-          ? m.subject_connections_current_page()
-          : m.subject_connections_page_status({ page: start + index }))
+        (start === null ? m.subject_connections_current_page() : name(start + index))
       }
-      className="gap-x-3"
+      className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] gap-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      {!mine && <span className="text-sm font-medium">{m.collection_member_pages()}</span>}
-      <PaginationContent className="max-w-full flex-wrap justify-center gap-1">
-        {start !== 1 || offsetInTrail > 0 ? (
-          <PaginationItem>{link(null, scoped(m.subject_connections_page_status({ page: 1 })), 1)}</PaginationItem>
-        ) : null}
-        {start === null || start + offsetInTrail > 2 ? gap : null}
-        {visible.map((_, offset) => number(offsetInTrail + offset))}
-        {end < pages.length - 1 ? gap : null}
-        {end < pages.length ? number(pages.length - 1) : null}
-      </PaginationContent>
+      {!mine && (
+        <span className={cn('me-2 text-sm font-medium', pages.length > 4 && 'hidden sm:inline')}>
+          {m.collection_member_pages()}
+        </span>
+      )}
+      {destinations()}
     </PageNavigation>
   );
 }

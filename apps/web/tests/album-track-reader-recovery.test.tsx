@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -31,8 +32,11 @@ async function ui() {
       root.render(createElement(QueryClientProvider, { client }, createElement(AlbumTrackReader, props)));
     });
   };
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label)
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     button.focus();
     await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
@@ -61,24 +65,20 @@ test('Previous retains only eight exact prior addresses; Start and Retry perform
       return Promise.resolve({ ...initial, next: pageNumber < 12 ? `cursor-${pageNumber + 1}` : null });
     };
     await mounted.render({ ...exampleAddress, locale: 'en', source: {}, reader: null, transport, initial });
-    await mounted.click(m.work_parts_more());
-    for (let page = 2; page <= 9; page++) await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
+    for (let page = 2; page <= 9; page++) await mounted.click(pageButton(mounted.host, 'next')!);
     expect(addresses.map((address) => address.cursor)).toEqual(
       Array.from({ length: 9 }, (_, index) => `cursor-${index + 1}`),
     );
-    const previous = () =>
-      Array.from(mounted.host.querySelectorAll('button')).find(
-        (button) => button.textContent === m.album_tracks_previous(),
-      )!;
-    expect(previous().disabled).toBe(false);
-    for (let count = 0; count < 8; count++) await mounted.click(m.album_tracks_previous());
+    expect(pageButton(mounted.host, 'previous')).toBeDefined();
+    for (let count = 0; count < 8; count++) await mounted.click(pageButton(mounted.host, 'previous')!);
     expect(addresses.slice(9).map((address) => address.cursor)).toEqual(
       Array.from({ length: 8 }, (_, index) => `cursor-${8 - index}`),
     );
-    expect(previous().disabled).toBe(true);
-    await mounted.click(m.work_parts_restart());
+    expect(pageButton(mounted.host, 'previous')).toBe(pageButton(mounted.host, 'first'));
+    await mounted.click(pageButton(mounted.host, 'first')!);
     expect(addresses.at(-1)).toEqual({ ...exampleAddress, stream: initial.stream.key });
-    expect(previous().disabled).toBe(false);
+    expect(pageButton(mounted.host, 'previous')).toBeUndefined();
   } finally {
     await mounted.close();
   }
@@ -106,7 +106,7 @@ test('failed continuation retries its exact address and retired viewer work cann
     const source = {};
     const props = { ...exampleAddress, locale: 'en', source, reader: null, initial, transport };
     await mounted.render(props);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain(m.album_tracks_next_unavailable());
     expect(mounted.host.querySelectorAll('[data-slot="album-track-row"]')).toHaveLength(initial.rows.length);
     recover = true;
@@ -116,7 +116,7 @@ test('failed continuation retries its exact address and retired viewer work cann
 
     const delayedProps = { ...props, source: {}, transport: () => delayed };
     await mounted.render(delayedProps);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     await act(async () => {
       mounted.client.setQueryData(['session'], { state: 'signed-in', subject: exampleAlbum, csrfToken: 'changed' });
       mounted.client.setQueryData(['session'], { state: 'signed-out' });

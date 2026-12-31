@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -31,6 +33,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
   const copy = loanCounterCopy(locale);
   const [query, setQuery] = useState('');
   const [request, setRequest] = useState<LoansAddress>({ locale, filter: 'open', cursor: null });
+  const [pages, setPages] = useState(() => firstCursorPage(request.cursor ?? undefined));
   const [page, setPage] = useState<LoansPageData>();
   const [kept, setKept] = useState(new Map<string, LoanItem>());
   const [review, setReview] = useState(false);
@@ -91,7 +94,10 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
     return () => controller.abort();
   }, [request, viewer, isCurrent, review, denied, deny]);
 
-  const read = (cursor: string | null) => {
+  const read = (next: CursorPage[]) => {
+    const cursor = next.at(-1)?.cursor ?? null;
+    if (!isCurrent('copy.list')) return;
+    setPages(next);
     setPage(undefined);
     setRequest({ ...request, cursor });
     setReview(false);
@@ -101,7 +107,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
     const next = new Map(kept);
     if (!next.delete(item.loan.id) && next.size < limit) next.set(item.loan.id, item);
     setKept(next);
-    if (!next.size && review) read(null);
+    if (!next.size && review) read(firstCursorPage());
     else if (review) heading.current?.focus();
   };
 
@@ -139,7 +145,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
         <>
           <p className="text-sm text-muted-foreground">{review ? copy.hint : copy.scope}</p>
           {review ? (
-            <Button variant="outline" className="ui-control" onClick={() => read(null)}>
+            <Button variant="outline" className="ui-control" onClick={() => read(firstCursorPage())}>
               {copy.find}
             </Button>
           ) : (
@@ -174,20 +180,22 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
                   </p>
                 )}
                 {unavailable === 'unavailable' && (
-                  <Button className="ui-control" variant="outline" onClick={() => read(request.cursor)}>
+                  <Button className="ui-control" variant="outline" onClick={() => read([...pages])}>
                     {m.subject_view_retry()}
                   </Button>
                 )}
-                {request.cursor && page && (
-                  <Button className="ui-control" variant="outline" onClick={() => read(null)}>
-                    {m.library_collections_first_page()}
-                  </Button>
-                )}
-                {page?.next && (
-                  <Button className="ui-control" variant="outline" onClick={() => read(page.next)}>
-                    {copy.next}
-                  </Button>
-                )}
+                {page &&
+                  (unavailable && request.cursor ? (
+                    <Button className="ui-control" variant="outline" onClick={() => read(firstCursorPage())}>
+                      {m.library_collections_first_page()}
+                    </Button>
+                  ) : (
+                    <VisitedPageNavigation
+                      section={copy.find}
+                      locale={locale}
+                      {...cursorPageNavigation(pages, page.next, read)}
+                    />
+                  ))}
               </div>
             </>
           )}

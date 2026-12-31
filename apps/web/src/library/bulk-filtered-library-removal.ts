@@ -1,3 +1,5 @@
+import { bulkResultPages } from './bulk-result-pages';
+import type { CursorPage } from '../search/visited-pages';
 import type { Kernel } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
 import type { BulkUndoRead, BulkUndoOutcome } from './bulk-operation-undo-evidence';
@@ -71,6 +73,7 @@ export type FilteredRemovalState = {
   observedOperation?: FilteredRemovalOperation;
   page?: { outcomes: BulkUndoOutcome[]; next: string | null } | undefined;
   reading?: boolean;
+  pages?: CursorPage[];
   readFailure?: BulkUndoRead['state'] | undefined;
 };
 
@@ -231,6 +234,7 @@ export class FilteredLibraryRemoval {
       ...this.state,
       reading: false,
       page: result.page,
+      pages: bulkResultPages(this.state.pages, this.state.page?.next, cursor),
       readFailure: undefined,
       observedOperation: result.operation,
     });

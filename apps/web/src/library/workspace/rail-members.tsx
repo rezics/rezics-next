@@ -5,6 +5,7 @@ import { ChevronFirst, FileText } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { coverSubject } from '../subject-row';
 import type { RailMembersModel, RailSelection } from './rail-model';
 
@@ -16,11 +17,7 @@ function notice(model: RailMembersModel) {
     case 'idle':
       return null;
     case 'loaded':
-      return model.rows.length
-        ? null
-        : model.first || model.previous || model.next
-          ? m.library_rail_members_sparse()
-          : m.library_collection_empty();
+      return model.rows.length ? null : model.pages ? m.library_rail_members_sparse() : m.library_collection_empty();
     case 'loading':
       return m.library_rail_members_loading();
     case 'preparing':
@@ -56,11 +53,13 @@ function Thumbnail({ member }: Pick<RailSelection, 'member'>) {
 /** Members are links, independent of their group's disclosure and collection-level destination. */
 export function RailMembers({
   model,
+  label,
   moving,
   current,
   renderLink,
 }: {
   model: RailMembersModel;
+  label: string;
   moving: RefObject<Element | null>;
   current?: string | null | undefined;
   renderLink?: ((selection: RailSelection, content: ReactNode) => ReactNode) | undefined;
@@ -146,20 +145,15 @@ export function RailMembers({
             <ChevronFirst aria-hidden className="size-4 rtl:rotate-180" />
           </PageButton>
         )}
-        {model.previous && (
-          <PageButton
-            direction="previous"
-            compact
-            title={m.library_window_previous()}
-            onClick={() => move(model.previous!)}
-          >
-            {m.library_window_previous()}
-          </PageButton>
-        )}
-        {model.next && (
-          <PageButton direction="next" compact title={m.search_window_next()} onClick={() => move(model.next!)}>
-            {m.search_window_next()}
-          </PageButton>
+        {model.pages && (
+          <CataloguePageNavigation
+            className="w-auto flex-1"
+            labels={{ navigation: label }}
+            from={model.pages.from}
+            page={model.pages.page}
+            pages={model.pages.to}
+            onPageChange={(target) => move(() => model.pages!.choose(target))}
+          />
         )}
       </div>
     </div>

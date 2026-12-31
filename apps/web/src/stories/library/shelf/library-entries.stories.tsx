@@ -1,3 +1,4 @@
+import { pageNavigationLabels } from '@rezics/ui/page-navigation';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { taskReviewFormat, taskReviewLifetime, type TaskReview } from '@rezics/client/task-review';
 import { currentList } from '../current-list';
@@ -220,7 +221,7 @@ export const MemberOccurrence: Story = {
     await waitFor(() => expect(view.queryByRole('button', { name: m.library_workspace_return({ title }) })).toBeNull());
     if (phoneLibrary()) rail = within(await shortcuts());
     else await waitFor(() => expect(canvasElement.ownerDocument.activeElement).toHaveAttribute('href', href));
-    await enterLinkOrButton(await rail.findByRole('button', { name: m.search_window_next() }));
+    await enterLinkOrButton(await rail.findByRole('button', { name: m.library_window_number({ page: 2 }) }));
     const next = await rail.findByRole('link', { name: pickText(reviewBooks[6]!.labels, getLocale()).text });
     await expect(next).toHaveFocus();
     await expect(next.getAttribute('href')).toMatch(/\?cursor=[^#]+#find-member-/);
@@ -529,7 +530,7 @@ export const TypeSelected: Story = {
     await waitFor(() => expect(action).toBeEnabled());
     await userEvent.click(action);
     const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
-    await userEvent.click(await dialog.findByRole('button', { name: m.library_types_next() }));
+    await userEvent.click(await dialog.findByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · ') }));
     await userEvent.click(await dialog.findByRole('link', { name: movieLabel() }));
     await expect(
       await canvas.findByRole('button', { name: m.library_type_action({ type: movieLabel() }) }),
@@ -760,7 +761,7 @@ export const MemberSparse: Story = {
     const first = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
     await expect(await canvas.findByRole('link', { name: first })).toBeVisible();
     await waitFor(() => expect(mountedShelfRows(canvasElement)).toHaveLength(3));
-    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    await expect(canvas.queryByRole('navigation', { name: m.rwshelfspot_page_links() })).toBeNull();
   },
 };
 
@@ -776,7 +777,9 @@ export const MemberLarge: Story = {
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
-    await expect(canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() })).toBeVisible();
+    const pages = within(canvas.getByRole('navigation', { name: m.library_tracked_entries() }));
+    await expect(pages.getByRole('button', { name: pageNavigationLabels(getLocale()).jump })).toBeVisible();
+    await expect(canvas.queryByRole('textbox', { name: pageNavigationLabels(getLocale()).jump })).toBeNull();
     const table = canvas.getByRole('table');
     const activityDate = table.querySelector('[data-shelf-column="lastActivity"] time')!;
     const dateText = canvasElement.ownerDocument.createRange();
@@ -876,6 +879,20 @@ export const StatusFileReview: Story = {
   },
 };
 
+async function jumpToShelfPage(canvasElement: HTMLElement, page: number) {
+  const top = within(within(canvasElement).getByRole('navigation', { name: m.library_tracked_entries() }));
+  const jump = top.getByRole('button', { name: pageNavigationLabels(getLocale()).jump });
+  await waitFor(() => expect(jump).toBeEnabled());
+  await enterLinkOrButton(jump);
+  const dialog = within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: pageNavigationLabels(getLocale()).jump,
+    }),
+  );
+  await waitFor(() => expect(dialog.getByRole('textbox')).toHaveFocus());
+  await userEvent.keyboard(String(page) + '{Enter}');
+}
+
 export const MemberLargePaging: Story = {
   ...MemberLarge,
   name: 'Owner, large shelf paging',
@@ -884,19 +901,30 @@ export const MemberLargePaging: Story = {
     await MemberLarge.play!(context);
     const { canvasElement } = context;
     const canvas = within(canvasElement);
-    const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
-    await waitFor(() => expect(jump).toBeEnabled());
-    await chooseSelectValue(jump, '20');
+    await jumpToShelfPage(canvasElement, 20);
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(373) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_tracked_entries() })).toHaveFocus());
     const footer = canvas.getByRole('navigation', { name: m.rwshelfspot_page_links() });
     const pages = Math.ceil(largeShelfCount / PERSONAL_SHELF_PAGE_LIMIT);
-    const target = within(footer).getByRole('textbox', { name: m.catalogue_page_jump() });
-    await userEvent.type(target, String(pages + 1) + '{Enter}');
-    await expect(target).toHaveFocus();
-    await expect(within(footer).getByRole('alert')).toHaveTextContent(m.catalogue_page_range({ pages: String(pages) }));
+    const gaps = within(footer).getAllByRole('button', { name: pageNavigationLabels(getLocale()).jump });
+    await expect(gaps).toHaveLength(2);
+    const body = within(canvasElement.ownerDocument.body);
+    for (const gap of gaps) {
+      await enterLinkOrButton(gap);
+      const dialog = within(await body.findByRole('dialog', { name: pageNavigationLabels(getLocale()).jump }));
+      const target = dialog.getByRole('textbox', { name: pageNavigationLabels(getLocale()).jump });
+      await waitFor(() => expect(target).toHaveFocus());
+      await userEvent.keyboard(String(pages + 1) + '{Enter}');
+      await expect(target).toHaveFocus();
+      await expect(dialog.getByRole('alert')).toHaveTextContent(String(pages));
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(gap).toHaveFocus());
+      await waitFor(() =>
+        expect(body.queryByRole('textbox', { name: pageNavigationLabels(getLocale()).jump })).toBeNull(),
+      );
+    }
     await expect(footer.querySelectorAll('[aria-current=page]')).toHaveLength(1);
     await expect(within(footer).queryByRole('link', { name: m.library_window_number({ page: 20 }) })).toBeNull();
     const first = within(footer).getByRole('link', { name: m.library_window_number({ page: 1 }) });
@@ -919,7 +947,8 @@ export const MemberLargeFinalPage: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(620) })).toBeVisible();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(largeShelfCount % PERSONAL_SHELF_PAGE_LIMIT);
-    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    const footer = canvas.getByRole('navigation', { name: m.rwshelfspot_page_links() });
+    await expect(footer.querySelector('a[rel=next]')).toBeNull();
   },
 };
 
@@ -1102,9 +1131,7 @@ export const SelectedOnTwoShelfPages: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
     await userEvent.click(await canvas.findByRole('checkbox', { name: shelfVolumeTitle(1) }));
-    const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
-    await waitFor(() => expect(jump).toBeEnabled());
-    await chooseSelectValue(jump, '20');
+    await jumpToShelfPage(canvasElement, 20);
     await userEvent.click(await canvas.findByRole('checkbox', { name: shelfVolumeTitle(373) }));
     const tray = await canvas.findByRole('region', { name: m.library_selection_heading() });
     await expect(tray).toHaveTextContent(m.library_selection_page_count({ total: 2, here: 1 }));

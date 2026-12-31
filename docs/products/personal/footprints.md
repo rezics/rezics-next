@@ -52,11 +52,13 @@ remove the platform filter, even if you always used the same device.
 
 To correct 15 minutes and 20 seconds to 25 minutes and 20 seconds, change only
 **Minutes**. If a save needs a retry, choose **Retry**. The timeline may restart on
-the first page. Use **Next page** to revisit earlier plays.
+the first page. Use the page numbers to revisit earlier plays. If you followed a link
+to an older page, choose the first page to start a numbered visit.
 
 ## Compare sources
 
 Keep a platform's reported total alongside your timeline. A later observation can correct
-it downward. [Launcher](../applications/launcher.md) can export completed game runs when
+it downward. You can page through provider totals while keeping your place in the
+timeline. [Launcher](../applications/launcher.md) can export completed game runs when
 you opt in. Reimporting a run with the same identity keeps a single record. Link time to a
 [progress session](progress.md) when relevant. A time entry alone cannot mark a work finished.

@@ -368,7 +368,8 @@ export const PageOrderAndReturn: Story = {
     await expect(original).toHaveLength(collectionStoryMembers.length);
     const reading = canvas.getByRole('region', { name: m.library_collection_members() });
     await expect(reading.querySelectorAll('[data-collection-occurrence-availability]')).toHaveLength(original.length);
-    const next = () => canvas.getByRole('link', { name: memberPageLabel(m.library_next_page()) });
+    const next = () =>
+      canvas.getByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) });
     const continuation = next().getAttribute('href')!;
     const params = new URL(continuation, 'https://rezics.invalid').searchParams;
     await expect(params.get('cursor')).toBe('next-page');
@@ -993,7 +994,9 @@ export const OnePage: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await view.findByRole('link', { name: 'Snow Country' });
-    await expect(view.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
+    await expect(
+      view.queryByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) }),
+    ).toBeNull();
   },
 };
 
@@ -1003,7 +1006,7 @@ export const ManyPages: Story = {
   render: () => render('many-pages'),
   play: async (context) => {
     const view = await detailReady(context);
-    await view.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
+    await view.findByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) });
   },
 };
 
@@ -1062,7 +1065,7 @@ export const LongNotesSparseContinuation: Story = {
       await userEvent.click(within(detail).getByRole('button', { name: m.collection_reading_close() }));
       await expect(openers[index]).toHaveFocus();
     }
-    await view.findByRole('link', { name: memberPageLabel(m.library_next_page()) });
+    await view.findByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) });
     const withheld = context.canvasElement.querySelector<HTMLElement>(
       `[data-collection-member-id="${collectionLongNotesSparse.withheldOccurrenceId}"][data-collection-occurrence-availability="unavailable"]`,
     );
@@ -1095,8 +1098,12 @@ export const EmptyLaterWindow: Story = {
     await expect(await canvas.findByRole('heading', { name: m.library_dynamic_page_reader_empty() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: memberPageLabel(m.rwshelfspot_page_links()) })).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
-    await expect(canvas.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
-    const first = canvas.getByRole('link', { name: memberPageLabel(m.library_dynamic_page_reader_first_page()) });
+    await expect(
+      canvas.queryByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) }),
+    ).toBeNull();
+    const first = canvas.getByRole('link', {
+      name: (name) => name.startsWith(memberPageLabel(m.library_dynamic_page_reader_first_page())),
+    });
     const address = new URL(first.getAttribute('href')!, window.location.origin);
     await expect(address.searchParams.get('cursor')).toBeNull();
     await expect(address.searchParams.get('layout')).toBe('grid');
@@ -1110,7 +1117,9 @@ export const FinalPage: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await view.findByRole('link', { name: 'Kokoro' });
-    await expect(view.queryByRole('link', { name: memberPageLabel(m.library_next_page()) })).toBeNull();
+    await expect(
+      view.queryByRole('link', { name: (name) => name.startsWith(memberPageLabel(m.library_next_page())) }),
+    ).toBeNull();
   },
 };
 

@@ -27,8 +27,8 @@ function zonePath(id: string, route = '') {
   return `/zones/${id}${route ? `/${route}` : ''}`;
 }
 
-function MangaPreview({ route, visitor = 'Signed In' }: { route?: string; visitor?: 'Signed In' | 'Signed Out' }) {
-  return <PageStory visitor={visitor} path={zonePath(mangaCandidateIds.preview, route)} previewNewTabs />;
+function MangaPreview({ route }: { route?: string }) {
+  return <PageStory path={zonePath(mangaCandidateIds.preview, route)} previewNewTabs />;
 }
 
 export const AdmittedPreview = {
@@ -42,7 +42,7 @@ export const AdmittedPreview = {
   },
 } satisfies Story;
 
-export const Guest: Story = { render: () => <MangaPreview visitor="Signed Out" /> };
+export const Guest: Story = { globals: { visitor: 'guest' }, render: () => <MangaPreview /> };
 
 export const Catalogue = {
   render: () => <MangaPreview route={mangaCatalogueRoutes.all} />,

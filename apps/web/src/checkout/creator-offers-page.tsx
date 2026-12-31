@@ -464,21 +464,7 @@ function OfferPages({
       locale={locale}
       footer={footer}
       href={(target) => creatorOffersHref(locale, target)}
-      onMove={(event) => {
-        if (
-          !router ||
-          !navigate ||
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.altKey ||
-          event.shiftKey
-        )
-          return;
-        event.preventDefault();
-        void navigate(event.currentTarget.getAttribute('href')!);
-      }}
+      onMove={router && navigate ? ({ href }) => void navigate(href) : undefined}
     />
   );
 }

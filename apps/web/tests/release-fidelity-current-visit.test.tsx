@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -154,7 +155,7 @@ test('selected Context release visit keeps exact duplicate occurrence, date, evi
   const visit = await mount(data);
   try {
     await visit.stream('forward:rezics:releaseSupersedes');
-    await visit.click(visit.button(m.release_fidelity_next({}, o)));
+    await visit.click(pageButton(visit.host, 'next', o)!);
     const rows = () => visit.host.querySelectorAll<HTMLElement>('[data-slot="release-related"] > ul > li');
     await eventually(() => expect(rows()).toHaveLength(2));
     const first = rows()[0]!;

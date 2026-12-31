@@ -180,13 +180,13 @@ export const Pagination: Story = {
   tags: ['interaction', '!dev'],
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.av_next_page() }));
+    await userEvent.click(
+      await view.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await view.findByText(m.av_empty());
-    await userEvent.click(view.getByRole('button', { name: m.av_previous_page() }));
-    await view.findByText(m.av_evidence());
-    await userEvent.click(view.getByRole('button', { name: m.av_next_page() }));
-    await view.findByText(m.av_empty());
-    await userEvent.click(view.getByRole('button', { name: m.av_first_page() }));
+    await userEvent.click(
+      view.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
+    );
     await view.findByText(m.av_evidence());
   },
 };

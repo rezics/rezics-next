@@ -1,3 +1,4 @@
+import { m } from '../../../paraglide/messages.js';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -223,7 +224,11 @@ export const TwoPagesThenFreeze: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: selection.start }));
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Northern coast/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
-    await userEvent.click(await canvas.findByRole('button', { name: selection.next }));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: (name) => name.includes(m.library_window_number({ page: 2 })) && name.includes(selection.page),
+      }),
+    );
     await expect(await canvas.findByText('fr', { exact: true })).toBeVisible();
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Tide pools/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
@@ -244,7 +249,11 @@ export const LostBatchThenFreeze: Story = {
     await expect(await canvas.findByText(selection.pending)).toBeVisible();
     await expect(canvas.getByRole('button', { name: selection.freeze })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: copy.retry }));
-    await userEvent.click(await canvas.findByRole('button', { name: selection.next }));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: (name) => name.includes(m.library_window_number({ page: 2 })) && name.includes(selection.page),
+      }),
+    );
     await expect(await canvas.findByText('fr', { exact: true })).toBeVisible();
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Tide pools/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));
@@ -261,13 +270,17 @@ export const ResumeSameDraftAfterReload: Story = {
     const canvas = within(canvasElement);
     const selection = releaseSelectionCopy[getLocale()];
     const section = await canvas.findByRole('region', { name: selection.heading });
-    await expect(within(section).getByText('1', { exact: true })).toBeVisible();
+    await expect(within(section).getByText('1', { exact: true, selector: 'dd' })).toBeVisible();
     await expect(within(section).getByText(selection.choices, { exact: false })).toBeVisible();
-    await userEvent.click(await within(section).findByRole('button', { name: selection.next }));
+    await userEvent.click(
+      await within(section).findByRole('button', {
+        name: (name) => name.includes(m.library_window_number({ page: 2 })) && name.includes(selection.page),
+      }),
+    );
     await userEvent.click(await within(section).findByRole('checkbox', { name: /Tide pools/ }));
     await userEvent.click(within(section).getByRole('button', { name: selection.add }));
     await userEvent.click(await within(section).findByRole('button', { name: selection.freeze }));
     await expect(within(section).getByText(selection.frozen)).toBeVisible();
-    await expect(within(section).getByText('2', { exact: true })).toBeVisible();
+    await expect(within(section).getByText('2', { exact: true, selector: 'dd' })).toBeVisible();
   },
 };

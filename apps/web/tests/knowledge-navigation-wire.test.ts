@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
@@ -85,8 +86,9 @@ test('HTTP boundary rejects malformed addresses, oversized pages and misaddresse
   ])
     expect(admitKnowledgeNavigationPage(200, bad, root)).toEqual({ state: 'unavailable' });
   expect(admitKnowledgeNavigationPage(409, { code: 'stale_cursor' }, root)).toEqual({ state: 'changed' });
-  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { ...root, cursor: 'expired' }))
-    .toEqual({ state: 'changed' });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { ...root, cursor: 'expired' })).toEqual({
+    state: 'changed',
+  });
   expect(admitKnowledgeNavigationPage(403, {}, root)).toEqual({ state: 'denied' });
 });
 
@@ -120,7 +122,8 @@ test('reading preserves native order, retries its attempted cursor, and explicit
     'First native row',
     'Supplied title',
   ]);
-  reader.actions(first).more();
+  const continuation = nextCursorPage(reader.positions, first.page!.next!)!;
+  reader.actions(first).turnPage(continuation);
   await Promise.resolve();
   expect(reader.getSnapshot().page).toBeUndefined();
   expect(reader.getSnapshot().state).toBe('unavailable');
@@ -128,7 +131,7 @@ test('reading preserves native order, retries its attempted cursor, and explicit
   await Promise.resolve();
   expect(calls[1]).toEqual(calls[2]);
   expect(reader.getSnapshot().state).toBe('changed');
-  reader.actions(first).more();
+  reader.actions(first).turnPage(continuation);
   expect(calls).toHaveLength(3);
   reader.actions(reader.getSnapshot()).restart();
   await Promise.resolve();
@@ -176,7 +179,8 @@ test('changing the notebook Subject drops the old cursor and retires its delayed
     { request: { kind: 'owned' }, breadcrumbs: [] },
   );
   await reader.open();
-  reader.actions(reader.getSnapshot()).more();
+  const first = reader.getSnapshot();
+  reader.actions(first).turnPage(nextCursorPage(reader.positions, first.page!.next!)!);
   expect(reader.getSnapshot().retainedRequest).toEqual({ kind: 'owned' });
   const stale = reader.actions(reader.getSnapshot());
   stale.filter(subjectId);

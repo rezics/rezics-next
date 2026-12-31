@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -201,7 +202,7 @@ export const RetiredComparisonAfterContinuation: Story = {
     const { row } = await compare(canvasElement);
     const { panel } = await inspectAssociation(row);
     const releases = within(row.closest<HTMLDetailsElement>('details[data-slot="game-release-destination"]')!);
-    await userEvent.click(releases.getByRole('button', { name: m.work_parts_more() }));
+    await userEvent.click(releases.getByRole('button', { name: visitedPageName('next') }));
     await expect(await releases.findByText(m.game_reader_editions_empty())).toBeVisible();
     await expect(panel).not.toBeInTheDocument();
     await expect(row).not.toBeInTheDocument();

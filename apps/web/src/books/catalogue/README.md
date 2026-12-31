@@ -60,18 +60,20 @@ opening without a more specific return offers **Books** at `/{locale}/books`. Co
 link leaves the Discover selection and personal checkpoint behind.
 
 **Catalogue** opens on `/{locale}/books?view=catalogue`, initially showing Books. A reader can
-browse, filter, order and page through Books, Series and Editions without leaving that route.
+browse, filter, order and scroll through Books, Series and Editions without leaving that route.
 The [catalogue address](address.ts) uses Search's parser and serializer. A switch to a different
 type keeps the display languages and starts its first page without predicates from the old type.
 An unsupported type or invalid predicate offers recovery instead of silently broadening the list.
 The type links remain usable when the results fail.
 
 The [shared results view](../../search/search-visit.tsx) owns admission, ranking, disclosure,
-filtering, pagination, recovery and result return. Only the current view reads results.
+filtering, [continuous reading](../../search/results.md), recovery and result return. A sort or
+filter starts at the beginning. Keep the controls and the last accepted list visible while the
+same reader waits for the new criteria. Only the new answer can admit another continuation.
 The header's **Title or ISBN** field keeps the title editable while the underlying list stays visible.
 The open composer shows the active type and applied criteria outside the field. Submitting with
 or without a title sends `q`, the released `type` and committed conditions to Search using GET. It omits
-the directory's `view` and cursor. Back returns to the exact catalogue page. The header offers
+the directory's `view` and cursor. Back returns to the originating catalogue result. The header offers
 alternate types only when the switch would keep the conditions. The fallback form supplies a
 title field and selector when the header cannot mount. ISBN lookup remains available when none
 of the Type frames can be read.
@@ -182,7 +184,8 @@ The preview follows links and GET forms in its mounted router. Invented titles i
 
 In **Discover → Search → Book Results**, `discover-search-book-results--complete-book-list` opens the global Book results.
 `--empty`, `--sparse` and `--unavailable-recovery` cover Search recovery. `--large-book-list` supplies 240 Book
-results through the same exact-type Search route. Each cursor replaces a window of up to 20 results.
+results through the same exact-type Search route. Each cursor supplies up to 20 more results.
+Search bounds the number of mounted batches and restores the selected result on Back.
 [Book Search result stories](../../stories/discover/search/book-results.stories.tsx)
 
 The illustrated **Zones → Books → Catalogue** opens at `zones-books--index`.

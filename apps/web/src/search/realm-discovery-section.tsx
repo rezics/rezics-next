@@ -31,7 +31,7 @@ export const loadSearchRealmDiscovery: SearchRealmDiscoveryLoader = (request, si
   });
 };
 
-/** Accumulated public rows, one bounded page per action; disposal fences every late completion. */
+/** One fresh public page per action. Disposal fences late completions. */
 export function createSearchRealmDiscoveryPage(
   load: SearchRealmDiscoveryLoader,
   locale: string,
@@ -57,6 +57,8 @@ export function createSearchRealmDiscoveryPage(
   });
   return {
     start: () => page.start(),
+    currentCursor: page.currentCursor,
+    first: page.first,
     next: () => page.next(),
     retry: () => page.retry(),
     dispose: () => page.dispose(),
@@ -71,12 +73,12 @@ export function SearchRealmDiscoverySection({
   locale: string;
   load?: SearchRealmDiscoveryLoader | undefined;
 }) {
-  const [snapshot, setSnapshot] = useState<RealmDiscoveryWindow & { owner: object }>();
+  const [snapshot, setSnapshot] = useState<RealmDiscoveryWindow & { owner: object; cursor: string | undefined }>();
   const owner = useMemo(() => ({ locale, load }), [locale, load]);
   const current = useRef<ReturnType<typeof createSearchRealmDiscoveryPage> | null>(null);
   useEffect(() => {
     const page = createSearchRealmDiscoveryPage(owner.load, owner.locale, (state, progress) =>
-      setSnapshot({ owner, state, ...progress }),
+      setSnapshot({ owner, state, ...progress, cursor: page.currentCursor() }),
     );
     current.current = page;
     let active = true;
@@ -105,6 +107,8 @@ export function SearchRealmDiscoverySection({
       <RealmDiscoverySection
         sort="trending"
         state={state}
+        cursor={snapshot?.owner === owner ? snapshot.cursor : undefined}
+        onFirst={() => void current.current?.first()}
         locale={locale}
         pending={pending}
         retry={retry}

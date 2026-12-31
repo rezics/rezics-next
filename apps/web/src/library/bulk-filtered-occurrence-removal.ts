@@ -1,3 +1,5 @@
+import { bulkResultPages } from './bulk-result-pages';
+import type { CursorPage } from '../search/visited-pages';
 import { hasAudience, matchesDestination, type BulkCollection } from './bulk-collection-destination';
 import type { KernelClient } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
@@ -72,6 +74,7 @@ export type RemovalState = Readonly<{
   operation?: RemovalOperation;
   read?: BulkRead;
   reading?: boolean;
+  pages?: CursorPage[];
 }>;
 type Admission = { context: () => boolean; read: () => boolean; preview: () => boolean; confirm: () => boolean };
 const canonical = (value: unknown): string =>
@@ -269,7 +272,20 @@ export class FilteredOccurrenceRemoval {
       read = { state: 'unavailable' };
     }
     // A read cannot turn a lost confirmation into a newly prepared command or change its original deadline.
-    this.publish({ ...this.state, reading: false, read });
+    this.publish({
+      ...this.state,
+      reading: false,
+      read,
+      ...(read.state === 'ready'
+        ? {
+            pages: bulkResultPages(
+              this.state.pages,
+              this.state.read?.state === 'ready' ? this.state.read.page.next : null,
+              cursor,
+            ),
+          }
+        : {}),
+    });
     return read.state === 'ready';
   }
 }

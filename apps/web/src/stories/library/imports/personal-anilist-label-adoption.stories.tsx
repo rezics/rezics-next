@@ -126,8 +126,10 @@ function LabelStory({ state }: { state: 'evidence' | 'review' | 'pending' | 'cur
         async readLabels() {
           return { kind: 'labels-read', labels: [] };
         },
-        async labelTargets() {
-          return { kind: 'label-targets', labels: [], next: null };
+        async labelTargets(_query, cursor) {
+          return cursor
+            ? { kind: 'label-targets', labels: [{ id: label, name: 'Private favourites', revision: 1 }], next: null }
+            : { kind: 'label-targets', labels: [], next: 'later-labels' };
         },
       },
     });

@@ -235,8 +235,9 @@ retires it. Reference remains a separate read-only lookup.
 The [scan](manuscript-find.ts) issues one admitted read at a time with a 20-second deadline,
 up to 42 reads or 12 excerpts per step. Two full pages of 20 chapters fit in that read budget.
 An empty page can still have a continuation. A failed read retains its address for retry.
-**Continue search** resumes at the next unread header, page or first omitted match. Going
-back can revisit up to eight previous result windows. The scan keeps their starting addresses
+Use **Continue search** when a step has no matches and more headers remain. Once a step has
+matches, numbered choices resume at the first unread address or return to a retained group.
+Up to eight previous result groups are available. The scan keeps their starting addresses
 with up to one page of headers each. It retains no chapter bodies between reads.
 
 For a stable list, a pass costs one request per header page and one per chapter, plus another

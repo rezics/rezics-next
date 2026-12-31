@@ -1,3 +1,4 @@
+import { HostedOutlinePages } from './hosted-outline-pages';
 import { ReleaseComparisonView } from './release-comparison-view';
 import { overviewCopy } from './manuscript-overview-copy';
 import { ShellPathLink } from '../shell/path-link';
@@ -62,12 +63,6 @@ function Window({
   const options = { locale };
   const outlineId = useId();
   const positions = new Intl.NumberFormat(locale);
-  const outline = useRef<HTMLElement>(null);
-  function changePage(cursor: string | null) {
-    // The paging button disappears during the read. Keep keyboard focus with this outline.
-    outline.current?.focus({ preventScroll: true });
-    void window.load(cursor);
-  }
   const published = command.kind === 'active' && command.phase === 'acknowledged';
   if (published && state.kind === 'failed' && command.readbackError) return null;
   const replacing = command.kind === 'active' && command.operation === 'replace' && !published;
@@ -94,31 +89,14 @@ function Window({
         </div>
       ) : null}
       {state.kind === 'ready' ? (
-        <>
-          <div className="studio-action-row">
-            {state.page.nextCursor !== null ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked && !published}
-                onClick={() => changePage(state.page.nextCursor)}
-              >
-                {m.studio_draft_point_next({}, options)}
-              </Button>
-            ) : null}
-            {state.cursor !== null ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked && !published}
-                onClick={() => changePage(null)}
-              >
-                {m.studio_draft_point_restart({}, options)}
-              </Button>
-            ) : null}
-          </div>
+        <HostedOutlinePages
+          section={title}
+          locale={locale}
+          window={window}
+          page={state.page}
+          busy={locked && !published}
+          count={visible.length}
+        >
           {published ? (
             <HistoryOutline page={state.page} title={m.studio_book_history_current_release({}, options)} />
           ) : (
@@ -228,18 +206,12 @@ function Window({
               </ol>
             </>
           )}
-        </>
+        </HostedOutlinePages>
       ) : null}
     </>
   );
   return (
-    <section
-      ref={outline}
-      tabIndex={-1}
-      className="studio-stack"
-      aria-label={title}
-      aria-busy={state.kind === 'loading'}
-    >
+    <section tabIndex={-1} className="studio-stack" aria-label={title} aria-busy={state.kind === 'loading'}>
       {collapse && state.kind !== 'failed' ? (
         <NativeDisclosure
           label={collapse}

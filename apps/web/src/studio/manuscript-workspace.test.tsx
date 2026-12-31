@@ -1,3 +1,4 @@
+import { visitedPageName } from '../stories/support/visited-page-name';
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -92,7 +93,7 @@ test('recover an unplaced chapter on a sparse page, find an older passage and pr
   try {
     expect(list).not.toHaveBeenCalled();
     await act(async () => button('Chapter drafts').click());
-    await act(async () => button('Next drafts').click());
+    await act(async () => getByRole(screen.host, 'button', { name: visitedPageName('next') }).click());
     expect(list.mock.calls.map(([data]) => data.cursor)).toEqual([null, 'next']);
     expect(read).not.toHaveBeenCalled();
     await act(async () => button('Preview').click());

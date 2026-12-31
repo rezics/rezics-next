@@ -773,6 +773,7 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     await act(async () => report.getByRole('button', { name: copy.retry }).click());
     expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'sparse-next', 'sparse-next']);
     expect(readComparison.mock.calls[1]![0]).toEqual(readComparison.mock.calls[2]![0]);
+    expect(report.getByRole('button', { name: /Previous · Page 1/ })).toBeDefined();
     const [added, replaced, removed, unavailable, details] = report.getAllByRole('listitem').map((row) => within(row));
     expect(added!.getByText(copy.added)).toBeDefined();
     expect(added!.getByText('ja')).toBeDefined();
@@ -794,6 +795,11 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     expect(unavailable!.getByText(copy.unavailable)).toBeDefined();
     expect(unavailable!.queryByText(id(82))).toBeNull();
     expect(details!.getByText(copy.details)).toBeDefined();
+    await act(async () => report.getByRole('button', { name: /Previous · Page 1/ }).click());
+    expect(report.getByText(copy.empty)).toBeDefined();
+    await act(async () => report.getByRole('button', { name: /Next · Page 2/ }).click());
+    expect(readComparison.mock.calls.slice(-2).map(([input]) => input.cursor)).toEqual([null, 'sparse-next']);
+    expect(report.getByText(copy.removed)).toBeDefined();
     expect(f.calls).toHaveLength(0);
   } finally {
     await act(async () => {
@@ -990,8 +996,7 @@ test('after closing a tab, only the same selection reopens the last removal unti
     requests.push(cursor);
     // Simulate 99,999 selected and 100,000 previous ranks, 100 per empty step.
     const page = cursor === null ? 0 : Number(cursor);
-    if (page < 1999)
-      return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: String(page + 1) } };
+    if (page < 1999) return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: String(page + 1) } };
     return {
       ok: true,
       value: {

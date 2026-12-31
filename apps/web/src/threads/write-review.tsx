@@ -12,7 +12,8 @@ import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joi
 import { realmChoiceReferences, realmReference } from '../community/realm-place';
 import type { RealmLink } from '../community/realm-page-model';
 import { m } from '../paraglide/messages.js';
-import { firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { subjectPublicationHref } from '../features/pages/subject-community-navigation';
 import {
   beginReviewEntryRead,
@@ -224,9 +225,12 @@ function WriteReviewVisitView({
   const expiredRealmCursor = realms.state === 'failed' && realms.expired;
   const settled = realms.state === 'ready' || realms.state === 'failed';
   const continued = !!realms.pages.at(-1)?.cursor;
-  const previous = settled && !expiredRealmCursor && realms.pages.at(-2)?.cursor;
-  const next = realms.state === 'ready' && realms.next ? nextCursorPage(realms.pages, realms.next) : undefined;
-  const repeated = realms.state === 'ready' && !!realms.next && !next;
+  const navigation = cursorPageNavigation(
+    realms.pages,
+    realms.state === 'ready' ? realms.next : null,
+    (pages) => void readRealms(pages),
+  );
+  const repeated = realms.state === 'ready' && !!realms.next && !navigation.offered;
 
   if (!visit.ready) return <p role="alert">{m.thread_review_unavailable()}</p>;
 
@@ -411,34 +415,17 @@ function WriteReviewVisitView({
                   </ul>
                 ) : null}
                 <div className="flex flex-wrap gap-2 empty:hidden">
-                  {previous && (
-                    <Button
-                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                      type="button"
-                      variant="outline"
-                      onClick={() => void readRealms(realms.pages.slice(0, -1))}
-                    >
-                      {m.realm_members_previous()}
-                    </Button>
+                  {settled && !expiredRealmCursor && !repeated && (
+                    <VisitedPageNavigation {...navigation} section={m.thread_review_choose_realm()} />
                   )}
-                  {next && (
-                    <Button
-                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                      type="button"
-                      variant="outline"
-                      onClick={() => void readRealms(next)}
-                    >
-                      {m.realms_more()}
-                    </Button>
-                  )}
-                  {settled && (continued || expiredRealmCursor || repeated) && (
+                  {(expiredRealmCursor || repeated) && (
                     <Button
                       className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
                       type="button"
                       variant="outline"
                       onClick={() => void readRealms(firstCursorPage())}
                     >
-                      {expiredRealmCursor || repeated ? m.thread_review_restart() : m.realms_first_page()}
+                      {m.thread_review_restart()}
                     </Button>
                   )}
                 </div>

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../../search/visited-pages';
 import { IdentifierDetail } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { selectionGroups, selectionIdentity, type SelectionIdentityItem } from '../selection-identity';
@@ -18,7 +20,7 @@ const control = 'ui-control h-auto max-w-full whitespace-normal';
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationPicked = { selected: SelectedAssignment; title: string };
 type LabelContext = { id: string; name: string; revision?: number };
-type TargetRequest = { query: string; cursor?: string };
+type TargetRequest = { query: string; pages: CursorPage[] };
 type ResultItem = ConsolidationResult['items'][number];
 
 export type ConsolidationPanelProps = {
@@ -41,7 +43,7 @@ export type ConsolidationPanelProps = {
   onOpenChange(open: boolean): void;
   onQueryChange(query: string): void;
   onSearch(): void;
-  onMoreTargets(): void;
+  onTargetPage(pages: CursorPage[]): void;
   onRetryTargets(): void;
   onRestartPrefix(): void;
   onTargetSelect(label: LibraryLabelSummary): void;
@@ -80,7 +82,7 @@ export function ConsolidationPanel({
   onOpenChange,
   onQueryChange,
   onSearch,
-  onMoreTargets,
+  onTargetPage,
   onRetryTargets,
   onRestartPrefix,
   onTargetSelect,
@@ -237,18 +239,13 @@ export function ConsolidationPanel({
                     {!cataloguePage.labels.some((label) => label.id !== source.id) ? (
                       <p role="status">{m.library_consolidation_no_targets()}</p>
                     ) : null}
-                    {cataloguePage.next ? (
-                      <div className="border-t pt-3">
-                        <Button
-                          className={control}
-                          variant="outline"
-                          disabled={busy || !catalogueRequest}
-                          onClick={onMoreTargets}
-                        >
-                          {m.library_more()}
-                        </Button>
-                      </div>
-                    ) : null}
+                    {catalogueRequest && (
+                      <VisitedPageNavigation
+                        section={m.library_consolidation_target()}
+                        busy={busy}
+                        {...cursorPageNavigation(catalogueRequest.pages, cataloguePage.next, onTargetPage)}
+                      />
+                    )}
                   </>
                 ) : cataloguePage ? (
                   <div role="alert" className="space-y-2 rounded-md border p-3">
@@ -367,7 +364,9 @@ export function ConsolidationPanel({
               <span className="shrink-0 tabular-nums text-muted-foreground">
                 {nextItem + 1} / {confirmation.itemCount}
               </span>
-              <bdi className="min-w-0 font-medium wrap-anywhere">{workName(reviewItems[nextItem].selected.subjectId)}</bdi>
+              <bdi className="min-w-0 font-medium wrap-anywhere">
+                {workName(reviewItems[nextItem].selected.subjectId)}
+              </bdi>
             </p>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">

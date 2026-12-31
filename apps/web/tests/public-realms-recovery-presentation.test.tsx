@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { setup } from './public-realms-fixture.ts';
@@ -6,11 +7,11 @@ import { m } from '../src/paraglide/messages.js';
 test('failed Previous and cursor-free First retry the requested coordinate without false history; preparing and expired recovery remain truthful', async () => {
   const app = await setup();
   try {
-    await app.click(m.public_account_next());
-    await app.click(m.public_account_next());
+    await app.click(visitedPageName('next'));
+    await app.click(visitedPageName('next'));
     const coordinates = [...app.visit().coordinates];
     app.state(503);
-    await app.click(m.music_context_previous_page(), true);
+    await app.click(visitedPageName('previous'), true);
     expect(app.visit().coordinates).toEqual(coordinates);
     expect(app.host.querySelector('button')?.textContent).toBe(m.public_account_retry());
     expect(app.host.querySelector('article')).not.toBe(app.host.ownerDocument.activeElement);
@@ -19,14 +20,14 @@ test('failed Previous and cursor-free First retry the requested coordinate witho
     expect(app.calls.slice(-2)).toEqual(['c1', 'c1']);
     expect(app.visit().coordinates).toEqual([undefined, 'c1']);
     app.state(503);
-    await app.click(m.public_account_start_again());
+    await app.click(visitedPageName('first'));
     expect(app.visit().coordinates).toEqual([undefined, 'c1']);
     app.state(200);
     await app.click(m.public_account_retry());
     expect(app.calls.slice(-2)).toEqual([null, null]);
     expect(app.visit().coordinates).toEqual([undefined]);
     app.state(202);
-    await app.click(m.public_account_next());
+    await app.click(visitedPageName('next'));
     expect(app.host.textContent).toContain(m.public_account_preparing());
     expect(app.host.textContent).not.toContain('Loading');
     app.state(400);
@@ -35,7 +36,7 @@ test('failed Previous and cursor-free First retry the requested coordinate witho
     });
     expect(app.host.textContent).toContain(m.public_account_cursor_expired());
     expect(app.link(m.public_account_start_again())).toBeDefined();
-    expect(app.link(m.public_account_next())).toBeUndefined();
+    expect(app.link(visitedPageName('next'))).toBeUndefined();
     app.state(200);
     await app.click(m.public_account_start_again());
     expect(app.calls.at(-1)).toBeNull();
@@ -47,8 +48,8 @@ test('failed Previous and cursor-free First retry the requested coordinate witho
 test('later direct entry, equal-address replacement, ignored cancellation and moved focus cannot resurrect retired history or transfer focus', async () => {
   const app = await setup('/en/@mira/realms?cursor=c7&keep=%2f#reading');
   try {
-    expect(app.link(m.music_context_previous_page())).toBeUndefined();
-    expect(app.link(m.public_account_start_again())).toBeDefined();
+    expect(app.link(visitedPageName('previous'))).toBeUndefined();
+    expect(app.link(visitedPageName('first'))).toBeDefined();
     const first = app.visit();
     await act(async () => {
       await app.router.invalidate({ sync: true });
@@ -62,7 +63,7 @@ test('later direct entry, equal-address replacement, ignored cancellation and mo
     expect(second.active).toBe(false);
     expect(app.visit()).not.toBe(first);
     const release = app.hold();
-    await app.click(m.public_account_next(), true);
+    await app.click(visitedPageName('next'), true);
     const outside = app.host.ownerDocument.createElement('button');
     app.host.ownerDocument.body.append(outside);
     outside.focus();
@@ -73,7 +74,7 @@ test('later direct entry, equal-address replacement, ignored cancellation and mo
     expect(app.host.ownerDocument.activeElement).toBe(outside);
     expect(app.visit().coordinates).toEqual(['c7', 'c8']);
     const late = app.hold();
-    await app.click(m.public_account_next());
+    await app.click(visitedPageName('next'));
     const retired = app.visit();
     await act(async () => {
       await app.router.navigate({ href: '/en/@mira/realms?cursor=c2' });
@@ -84,7 +85,7 @@ test('later direct entry, equal-address replacement, ignored cancellation and mo
     });
     expect(retired.active).toBe(false);
     expect(app.visit().coordinates).toEqual(['c2']);
-    expect(app.link(m.music_context_previous_page())).toBeUndefined();
+    expect(app.link(visitedPageName('previous'))).toBeUndefined();
     app.publish(false);
     const calls = app.calls.length;
     await act(async () => {

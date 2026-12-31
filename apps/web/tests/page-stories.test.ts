@@ -328,7 +328,10 @@ test(
       expect(new URL(href, frame).pathname).toMatch(/^\/en\/subjects\/[^/]+\/[^/]+\/reviews$/);
       await more.press('Enter');
       await atRoute(page, 'Signed In', href);
-      await page.getByRole('link', { name: m.work_reviews_more({}, options), exact: true }).waitFor();
+      await page
+        .getByRole('navigation', { name: m.subject_reviews({}, options), exact: true })
+        .getByRole('link', { name: new RegExp(m.library_window_number({ page: 2 }, options)) })
+        .waitFor();
       expect(page.url()).toBe(frame);
     });
   },

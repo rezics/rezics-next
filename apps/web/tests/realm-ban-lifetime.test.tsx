@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -203,7 +204,7 @@ function hidden() {
   for (const text of [row.reason, account.displayName, 'Private command reason', m.realm_bans_removal_pending()])
     expect(host.textContent).not.toContain(text);
   expect(host.querySelector('textarea')).toBeNull();
-  expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.realm_bans_next())).toBe(false);
+  expect(pageButton(host, 'next')).toBeUndefined();
 }
 function clean() {
   expect(host.querySelector('input')?.value).toBe('');
@@ -471,7 +472,10 @@ test('Default Realm ban management retains original reader and command lifetime 
   expect(host.textContent).toContain(m.realm_bans_empty());
   const recoveryReads = lists.length;
   const recoveryWrites = writes.length;
-  await click(m.realm_bans_next());
+  await act(async () => {
+    pageButton(host, 'next')!.click();
+    await tick();
+  });
   expect(new URL(lists.at(-1)!.request.url).searchParams.get('cursor')).toBe('sparse-next');
   await settle(lists.at(-1)!, Response.json({ code: 'unavailable' }, { status: 503 }));
   expect(lists).toHaveLength(recoveryReads + 1);
@@ -481,7 +485,10 @@ test('Default Realm ban management retains original reader and command lifetime 
   expect(new URL(lists.at(-1)!.request.url).searchParams.get('cursor')).toBe('sparse-next');
   await list(lists.at(-1), [], 'expired-next');
   expect(window.document.activeElement).toBe(host.querySelector('h2'));
-  await click(m.realm_bans_next());
+  await act(async () => {
+    pageButton(host, 'next')!.click();
+    await tick();
+  });
   expect(new URL(lists.at(-1)!.request.url).searchParams.get('cursor')).toBe('expired-next');
   await settle(lists.at(-1)!, Response.json({ code: 'invalid_cursor' }, { status: 400 }));
   expect(host.textContent).toContain(m.realm_bans_cursor_invalid());

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 
@@ -80,11 +81,12 @@ export function useKnowledgeNavigationOrientation<Snapshot extends ReadingSnapsh
     );
   }, [snapshot, getSnapshot, embedded, selectedDocumentId, orientation]);
 
-  const activate = (event: MouseEvent<HTMLElement>, action: () => void) => {
+  const activate = (event: KnowledgeActivation, action: () => void) => {
     requested.current = undefined;
     orientation.cancel();
     if (snapshot !== getSnapshot()) return;
-    const orient = orientation.request(event.currentTarget, !embedded && event.detail === 0);
+    const { trigger, keyboard } = navigationActivation(event);
+    const orient = orientation.request(trigger, !embedded && keyboard);
     action();
     const started = getSnapshot();
     if (orient && started !== snapshot && started.state === 'preparing')

@@ -1,3 +1,4 @@
+import { comparisonCopy } from '../../../studio/hosted-release-comparison-copy';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -9,6 +10,7 @@ import type { HistoricalReaderSource } from '../../../threads/historical-reader-
 import type { HostedOwnedBook } from '../../../studio/hosted-contract';
 import type {
   ActivationProgress,
+  ReadComparison,
   HostedReleaseActivationOperations,
 } from '../../../studio/hosted-release-activation-contract';
 import type { ReleaseProgress } from '../../../studio/hosted-release-preparation-contract';
@@ -18,7 +20,7 @@ import { HostedReleasePreparationVisit } from '../../../studio/hosted-release-pr
 import { HostedReleasePreparationView } from '../../../studio/hosted-release-preparation-view';
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
-type Scenario = 'checking' | 'restart' | 'lost-reply';
+type Scenario = 'checking' | 'restart' | 'lost-reply' | 'changes';
 const owner: HostedOwnedBook = {
   viewer: { accountId: id(10), authnEpoch: 1 },
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
@@ -126,6 +128,38 @@ async function prepare(scenario: Scenario, locale: Locale) {
       }
       return { ok: true, value };
     };
+  const readComparison: ReadComparison = async ({
+    catalogueId,
+    stageId,
+    candidateGenerationId,
+    expectedPublicationId,
+    cursor,
+  }) => ({
+    ok: true,
+    value: {
+      catalogueId,
+      stageId,
+      candidateGenerationId,
+      expectedPublicationId,
+      sourceRevisionId: id(4),
+      items: cursor
+        ? [
+            {
+              occurrenceId: id(61),
+              language: 'fr',
+              change: 'added',
+              before: null,
+              after: {
+                title: 'Les mares de marée',
+                isDefault: false,
+                target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+              },
+            },
+          ]
+        : [],
+      nextCursor: cursor ? null : 'later-changes',
+    },
+  });
   const native = createHostedReleaseActivationTransport({
     startHostedPublicationActivation: command('start'),
     advanceHostedPublicationActivationAuthority: command('advance'),
@@ -141,6 +175,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
       },
     }),
     admitPublic: async () => true,
+    ...(scenario === 'changes' ? { readComparison } : {}),
   });
   const visit = new HostedReleasePreparationVisit({
     owner,
@@ -215,6 +250,19 @@ async function checkToReady(canvasElement: HTMLElement) {
   await expect(await canvas.findByRole('button', { name: copy.activate })).toBeEnabled();
   return { canvas, copy };
 }
+export const ReviewChanges: Story = {
+  args: { scenario: 'changes' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = comparisonCopy[getLocale()];
+    await userEvent.click(await canvas.findByRole('button', { name: copy.first }));
+    const pages = within(await canvas.findByRole('navigation', { name: copy.heading }));
+    await userEvent.click(
+      pages.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
+    await expect(await canvas.findByText('Les mares de marée')).toBeVisible();
+  },
+};
 export const CheckThenActivate: Story = {
   name: 'Check and activate a release',
   parameters: {

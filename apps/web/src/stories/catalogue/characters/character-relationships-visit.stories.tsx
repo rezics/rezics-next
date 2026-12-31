@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { chooseSelectValue } from '../../support/select-option';
 import { RelationSignIn } from '../../../features/catalogue/relation-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -18,7 +19,6 @@ import {
   appearanceWorkB,
   characterRelationshipsFixture,
   characterRelationshipsId,
-  relatedCharacterId,
   voicePersonId,
 } from '../../../kernel/fake/character-relationships';
 import { relationFixture } from '../../../kernel/fake/catalogue-relations';
@@ -363,10 +363,10 @@ export const NonGlobalUnsupported: Story = { render: () => <DenialExample nonGlo
 export const PreviousPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: m.character_relationships_more() });
-    await userEvent.click(canvas.getByRole('button', { name: m.character_relationships_more() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.character_relationships_previous() }));
-    await canvas.findByRole('button', { name: m.character_relationships_more() });
+    await canvas.findByRole('button', { name: visitedPageName('next') });
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('previous') }));
+    await canvas.findByRole('button', { name: visitedPageName('next') });
   },
 };
 export const TargetVisitAndReturn: Story = {
@@ -395,10 +395,10 @@ export const RetiredReaderIgnoresLateResponse: Story = {
   args: { scenario: 'late' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.character_relationships_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(canvas.getByRole('button', { name: 'Retire current reader' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Release retired response' }));
-    await expect(canvas.queryByRole('button', { name: m.character_relationships_previous() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 export const DirtyStayAndLeave: Story = {

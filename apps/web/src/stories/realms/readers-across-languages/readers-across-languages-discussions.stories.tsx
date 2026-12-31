@@ -194,7 +194,7 @@ export const SparseHot: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.board_threads_page_empty())).toBeVisible();
-    const next = canvas.getByRole('link', { name: m.threads_next_page() });
+    const next = canvas.getByRole('link', { name: [m.prq_next(), m.rw_discussion_pages_after_list()].join(' · ') });
     await expect(next).toHaveAttribute('href', expect.stringContaining('?sort=hot&cursor=older'));
     await userEvent.click(next);
     await expect(await canvas.findByRole('list', { name: m.rw_discover_all() })).toBeVisible();

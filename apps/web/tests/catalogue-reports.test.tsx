@@ -1,4 +1,5 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type {
@@ -442,7 +443,7 @@ test('mounted queue can dismiss a pending report with an unavailable Subject and
   try {
     expect(mounted.host.textContent).toContain(m.moderation_target_unavailable());
     expect(button(mounted.host, m.catalogue_reports_hide_subject())).toBeUndefined();
-    await act(async () => button(mounted.host, m.threads_next_page())?.click());
+    await act(async () => pageButton(mounted.host, 2)!.click());
     expect(continued).toBe('native-cursor / exact');
     await act(async () => button(mounted.host, m.moderation_dismiss())?.click());
     expect(mounted.host.textContent).toContain(m.moderation_queue_uncertain());
@@ -713,7 +714,7 @@ test('browsing another submission retains one uncertain command and keeps its re
     expect(document.activeElement).toBe(host.querySelector('article h2'));
     expect(subjectReads).toBe(initialReads);
     await act(async () => button(host, m.moderation_dismiss())!.click());
-    expect(button(host, m.threads_next_page())?.disabled).toBe(true);
+    expect(pageButton(host, 2)?.getAttribute('aria-disabled')).toBe('true');
     await act(async () => button(host, shortenIdentifier(other.id))!.click());
     const detail = host.querySelector('article')!;
     expect(detail.textContent).toContain(other.evidence);
@@ -849,7 +850,7 @@ test('an empty Subject queue can refresh in place and still offers an explicit m
     await act(async () => refresh.click());
     expect(document.activeElement).toBe(button(mounted.host, m.moderation_queue_refresh()));
     expect(mounted.host.textContent).toContain(m.moderation_reports_empty());
-    expect(button(mounted.host, m.threads_next_page())).toBeUndefined();
+    expect(pageButton(mounted.host, 'next')).toBeUndefined();
     const control = button(mounted.host, m.catalogue_reports_manuscript_reports())!;
     expect(control.getAttribute('aria-pressed')).toBe('false');
     await act(async () => control.click());
@@ -935,7 +936,9 @@ test('the manuscript filter keeps its own continuation, exact inspection and dis
     ).toBeNull();
     expect(button(host, m.moderation_dismiss())).toBeUndefined();
     expect(button(host, m.catalogue_reports_take_down_manuscript())).toBeUndefined();
-    await act(async () => button(host, m.threads_next_page())!.click());
+    expect(pageButton(host, 2)).toBeUndefined();
+    expect(pageButton(host, 'first')).toBeDefined();
+    await act(async () => pageButton(host, 'next')!.click());
     expect(continued).toBe(next);
     await act(async () => button(host, m.catalogue_reports_subject_reports())!.click());
     expect(filterSelection).toBe('subject');

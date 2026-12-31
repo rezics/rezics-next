@@ -10,6 +10,7 @@ import { installPostReadingDom } from './post-reading-dom';
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { getByRole } = await import('@testing-library/dom');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { default: userEvent } = await import('@testing-library/user-event');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
@@ -210,7 +211,7 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>) {
   return {
     host,
     button: (name: string) => getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement,
-    click: async (name: string) =>
+    click: async (name: string | ReturnType<typeof visitedPageName>) =>
       act(async () => {
         (getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement).click();
         await opening;
@@ -290,12 +291,12 @@ test('one replacing picker page preserves sparse continuation and exact retry, r
     expect(getByRole(ui.host, 'status').textContent).toBe(
       'This list is still being prepared. An empty page does not mean there are no drafts.',
     );
-    await ui.click('Next drafts');
+    await ui.click(visitedPageName(2));
     expect(ui.host.textContent).not.toContain('Independent chapter');
     await ui.click('Retry this page');
     expect(calls).toEqual([undefined, 'opaque+/=', 'opaque+/=']);
     expect(ui.host.textContent).toContain('Independent chapter');
-    await ui.click('Restart list');
+    await ui.click(visitedPageName(1));
     expect(calls).toEqual([undefined, 'opaque+/=', 'opaque+/=', undefined]);
     expect(ui.host.textContent).not.toContain('Independent chapter');
     await ui.click('Cancel');

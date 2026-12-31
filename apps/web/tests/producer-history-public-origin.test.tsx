@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
@@ -223,12 +224,12 @@ test('Organization origin completes three producer windows, exact Retry and corr
       [...region.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent === name)!;
     const click = async (name: string, region: ParentNode = host) => act(async () => button(name, region).click());
     const m = messages.m;
-    await click(m.producer_history_more());
-    await click(m.producer_history_more());
+    await act(async () => pageButton(host, 'next')!.click());
+    await act(async () => pageButton(host, 'next')!.click());
     expect(host.textContent).toContain(m.producer_history_empty());
     expect(host.querySelectorAll('li[data-slot="list-row"]')).toHaveLength(0);
     failBackward = true;
-    await click(m.producer_history_previous());
+    await act(async () => pageButton(host, 'previous')!.click());
     const failedTarget = producerReads.at(-1)!.data;
     expect(host.textContent).toContain(m.producer_history_unavailable());
     button(m.producer_history_retry()).focus();
@@ -236,11 +237,11 @@ test('Organization origin completes three producer windows, exact Retry and corr
     expect(producerReads.at(-1)!.data).toEqual(failedTarget);
     expect(failedTarget).toMatchObject({ cursor: 'window-2', session: 'window-session-1' });
     expect(window.document.activeElement?.tagName).toBe('H2');
-    await click(m.producer_history_first());
+    await click(m.producer_history_restart());
     expect(producerReads.at(-1)!.data.cursor).toBeUndefined();
     expect(producerReads.at(-1)!.data.session).toBeUndefined();
-    await click(m.producer_history_more());
-    await click(m.producer_history_previous());
+    await act(async () => pageButton(host, 'next')!.click());
+    await act(async () => pageButton(host, 'previous')!.click());
     const origin = producerReads.at(-1)!.data;
     const occurrences = host.querySelectorAll('li[data-slot="list-row"]');
     expect(occurrences).toHaveLength(2);
@@ -282,9 +283,7 @@ test('Organization origin completes three producer windows, exact Retry and corr
     );
     expect(host.textContent).toContain(m.producer_history_correction_retired());
     await click(m.producer_history_retired_close());
-    expect(
-      [...host.querySelectorAll('button')].some((item) => item.textContent === m.producer_history_previous()),
-    ).toBe(false);
+    expect(!!pageButton(host, 'previous')).toBe(false);
     await click(m.producer_history_correct(), host.querySelectorAll('li[data-slot="list-row"]')[1]!);
     await click(m.relation_open());
     await click(m.candidate_review());
@@ -354,8 +353,8 @@ test('Organization origin completes three producer windows, exact Retry and corr
     await act(async () => tick());
     expect(producerReads.length).toBe(4 + journeyReads);
 
-    await click(m.producer_history_more());
-    expect(button(m.producer_history_previous())).toBeDefined();
+    await act(async () => pageButton(host, 'next')!.click());
+    expect(pageButton(host, 'previous')).toBeDefined();
     for (const [key, value] of [
       [['session'], { state: 'signed-in', subject: 'origin-reader', csrfToken: 'csrf-origin' }],
       [['exposure', 'viewer'], []],
@@ -367,10 +366,8 @@ test('Organization origin completes three producer windows, exact Retry and corr
         queryClient.setQueryData(key, value);
         await tick();
       });
-      expect(
-        [...host.querySelectorAll('button')].some((item) => item.textContent === m.producer_history_previous()),
-      ).toBe(false);
-      await click(m.producer_history_more());
+      expect(!!pageButton(host, 'previous')).toBe(false);
+      await act(async () => pageButton(host, 'next')!.click());
     }
 
     const oversized = producerHistoryEntryVisit({

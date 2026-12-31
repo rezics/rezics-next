@@ -210,6 +210,14 @@ and continuation follow the same rules as ordinary Posts. The separate catalogue
 for tuning. It cannot supply an introduction. Only eligible works can add up to three author credits or
 personal Library controls.
 
+The [selected work read](../semantic/docs/lists.md#qualified-list-work-context) can also supply
+`summary.bookTags` on a Following or discovery Book. Each entry names a directly linked public
+Concept by ID and label in the reader's language order. Show up to three in the space left by
+author credits. A Book without an author can still have tags. An unavailable tag never supplies
+a credit or decides whether the Book belongs in Home. Omit the array when no label qualifies.
+The [native Feed case](../../test/content/about-post.test.ts) covers two Books that use the same
+Concept at different spoiler levels and a withdrawn tag.
+
 Post photos follow the document's first visible occurrence, then other declared attachments. Exclude
 concealed and decorative images and previews of embedded objects. Check each image against the owning
 thread. Batch the first image from each Post before later images, with up to 32 declared media per Post

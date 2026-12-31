@@ -129,7 +129,7 @@ test('the production route rereads three native windows, retries Previous, close
   async function click(label: string) {
     const control = [
       ...host.querySelectorAll<HTMLElement>('button:not(:disabled), [data-shell-context-navigation] a'),
-    ].find((button) => button.textContent === label);
+    ].find((button) => button.textContent === label || button.getAttribute('aria-label') === label);
     expect(control).toBeDefined();
     await act(async () => {
       control!.focus();
@@ -154,13 +154,13 @@ test('the production route rereads three native windows, retries Previous, close
     expect(router.state.location.search.cursor).toBe(nextQueueCursor);
     await click(m.moderation_workbench_history());
     expect(reads).toEqual([undefined]);
-    await click(m.threads_next_page());
+    await click(m.library_window_number({ page: 2 }));
     expect(host.textContent).toContain(entry.statement);
-    await click(m.threads_next_page());
+    await click(m.library_window_number({ page: 3 }));
     expect(host.textContent).not.toContain(entry.statement);
     expect(host.textContent).toContain(m.moderation_history_empty());
     failPrevious = true;
-    await click(m.moderation_workbench_previous());
+    await click(m.library_window_number({ page: 2 }));
     expect(host.textContent).toContain(m.moderation_workbench_history_unavailable());
     await click(m.moderation_queue_retry());
     expect(reads).toEqual([undefined, 'history-2', 'history-3', 'history-2', 'history-2']);
@@ -178,11 +178,11 @@ test('the production route rereads three native windows, retries Previous, close
     expect(host.querySelector('a[href*="original-post"]')).toBeNull();
     await click(m.moderation_history_close_receipt());
     expect((window.document.activeElement as HTMLElement)?.dataset.historyReceipt).toBe(entry.id);
-    await click(m.moderation_workbench_previous());
+    await click(m.library_window_number({ page: 1 }));
     expect(router.state.location.search.historyCursor).toBeUndefined();
     expect(host.textContent).toContain(m.moderation_workbench_empty_next());
-    await click(m.threads_next_page());
-    await click(m.moderation_workbench_first());
+    await click(m.library_window_number({ page: 2 }));
+    await click(m.library_window_number({ page: 1 }));
     expect(router.state.location.search.historyCursor).toBeUndefined();
     await click(m.moderation_workbench_history_return());
     expect(queueReads).toBe(3);

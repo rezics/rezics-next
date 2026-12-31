@@ -174,6 +174,7 @@ type Feed<T> = {
   failure: ManagedAccountsFailure | null;
   restartable: boolean;
   previous?: boolean;
+  position?: { page: number; from: number };
   failedRequest?: ManagedAccountsCursors;
   retryAt?: number;
 };
@@ -206,8 +207,8 @@ function pageItems<T>(items: T[], key: (item: T) => string): T[] {
   return [...unique.values()];
 }
 
-type Coordinate = { cursor: string | null; prior: (string | null)[] };
-const firstCoordinate = (): Coordinate => ({ cursor: null, prior: [] });
+type Coordinate = { cursor: string | null; prior: (string | null)[]; page: number };
+const firstCoordinate = (): Coordinate => ({ cursor: null, prior: [], page: 1 });
 
 /** One initial page and one request per explicit feed action. Sibling payloads never advance each other's cursor. */
 export class ManagedAccountsInventory {
@@ -336,13 +337,13 @@ export class ManagedAccountsInventory {
   async more(feed: ManagedFeed) {
     return this.readFeed(feed, 'next');
   }
-  async previous(feed: ManagedFeed) {
-    return this.readFeed(feed, 'previous');
+  async previous(feed: ManagedFeed, page?: number) {
+    return this.readFeed(feed, 'previous', page);
   }
   async firstPage(feed: ManagedFeed) {
     return this.readFeed(feed, 'first');
   }
-  private async readFeed(feed: ManagedFeed, movement: 'next' | 'previous' | 'first') {
+  private async readFeed(feed: ManagedFeed, movement: 'next' | 'previous' | 'first', page?: number) {
     if (!this.live()) return;
     const before = this.value;
     if (!before.account || before.loading || before[feed].busy) return;
@@ -354,8 +355,10 @@ export class ManagedAccountsInventory {
       if (!before[feed].restartable) return;
       target = firstCoordinate();
     } else if (movement === 'previous') {
-      if (!position.prior.length) return;
-      target = { cursor: position.prior.at(-1)!, prior: position.prior.slice(0, -1) };
+      const destination = page ?? position.page - 1;
+      const index = position.prior.length - (position.page - destination);
+      if (!Number.isSafeInteger(index) || index < 0 || index >= position.prior.length) return;
+      target = { cursor: position.prior[index]!, prior: position.prior.slice(0, index), page: destination };
     } else if (this.failed[feed]) {
       // Retry repeats the complete failed movement, even a cursor-free First or Previous.
       target = this.failed[feed];
@@ -363,7 +366,11 @@ export class ManagedAccountsInventory {
       target = position;
     } else {
       if (before[feed].next === null) return;
-      target = { cursor: before[feed].next, prior: [...position.prior, position.cursor].slice(-8) };
+      target = {
+        cursor: before[feed].next,
+        prior: [...position.prior, position.cursor].slice(-8),
+        page: position.page + 1,
+      };
     }
     const cursors: ManagedAccountsCursors =
       target.cursor === null
@@ -406,7 +413,11 @@ export class ManagedAccountsInventory {
         ? { account: result.page.account, navigation: navigation(result.page) }
         : {}),
     };
-    const movementState = { previous: target.prior.length > 0, restartable: target.cursor !== null };
+    const movementState = {
+      previous: target.prior.length > 0,
+      restartable: target.cursor !== null,
+      position: { page: target.page, from: target.page - target.prior.length },
+    };
     if (feed === 'organizations') {
       const next = result.page.organizations;
       this.publish({

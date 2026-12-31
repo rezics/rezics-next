@@ -1,6 +1,6 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -124,14 +124,38 @@ export function DirectorySearch({
   const page = result?.read.state === 'ready' ? result.read : undefined;
   const notebook = result?.notebook;
   const position = result?.position;
-  const previous = position?.previous.at(-1);
+  const scope = subjectId ? m.knowledge_directory_subject({}, options) : m.knowledge_directory_all({}, options);
+  function pager(position: DirectoryPosition, next: DirectoryPosition['here'] | undefined) {
+    // A group may span multiple notebook reads. Its rank indexes the retained native address in this visit only.
+    const first = position.page - position.previous.length;
+    return (
+      <VisitedPageNavigation
+        section={scope}
+        locale={locale}
+        current={position.page > 1 ? String(position.page) : undefined}
+        offered={next ? String(position.page + 1) : null}
+        trail={{ page: position.page, prior: position.previous.map((_, index) => String(first + index)) }}
+        onSelect={(target, move) => {
+          if (move === 'next') {
+            if (next) change(advanceDirectoryScan(position, next));
+            return;
+          }
+          const page = move === 'first' ? 1 : Number(target);
+          const index = page - first;
+          const here = position.previous[index];
+          if (here) change({ ...position, page, here, previous: position.previous.slice(0, index) }, true);
+          else if (move === 'first') change(startDirectoryScan(position.q));
+        }}
+      />
+    );
+  }
   const reopened = saved && saved === request;
   const priorGroups = !!position?.previous.length;
   return (
     <div className="min-w-0 space-y-4">
       <PassageQuery
         locale={locale}
-        scope={subjectId ? m.knowledge_directory_subject({}, options) : m.knowledge_directory_all({}, options)}
+        scope={scope}
         field={field}
         draft={draft}
         edit={(value) => {
@@ -244,29 +268,7 @@ export function DirectorySearch({
             {position.here.skipped && <p className="text-sm">{m.knowledge_directory_skipped({}, options)}</p>}
             {!searching && (
               <div className="flex flex-wrap items-center gap-2">
-                {page && previous && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={knowledgeControl}
-                    onClick={() =>
-                      change({ ...position, here: previous, previous: position.previous.slice(0, -1) }, true)
-                    }
-                  >
-                    <ChevronLeft aria-hidden />
-                    {m.knowledge_directory_previous({}, options)}
-                  </Button>
-                )}
-                {page?.next && (
-                  <Button
-                    type="button"
-                    className={knowledgeControl}
-                    onClick={() => change(advanceDirectoryScan(position, page.next!))}
-                  >
-                    {m.notes_find_continue({}, options)}
-                    <ChevronRight aria-hidden />
-                  </Button>
-                )}
+                {page && pager(position, page.next)}
                 {page?.skip && (
                   <Button
                     type="button"
@@ -284,7 +286,7 @@ export function DirectorySearch({
                       : m.knowledge_navigation_retry({}, options)}
                   </Button>
                 )}
-                {(state === 'changed' || position.here.skipped || priorGroups) && (
+                {(state === 'changed' || position.here.skipped || (!page && priorGroups)) && (
                   <Button
                     type="button"
                     variant={state === 'changed' ? 'default' : 'ghost'}

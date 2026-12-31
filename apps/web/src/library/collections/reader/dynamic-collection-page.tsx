@@ -2,9 +2,12 @@ import { ManageRecordVisibility } from '../../record-links';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionFilteredActions } from './collection-filtered-actions';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
+import { PageLink } from '@rezics/ui/page-navigation';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import type { PageMove } from '../../../search/visited-pages';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { collectionFindTarget } from '../../../subject/collection-return';
 import { m } from '../../../paraglide/messages.js';
@@ -46,21 +49,11 @@ import type { ManagedSavedQuery } from '../editor/saved-query-management/control
 import type { QueryKey } from '@tanstack/react-query';
 import type { RulePage } from '../editor/rules/collection-rule-read';
 import { DynamicRuleResultsReview } from '../editor/rules/dynamic-rule-review';
-import type {
-  ResultsCursor,
-  ResultsWindowFocusHandoff,
-  ResultsWindowMove,
-  ResultsWindowView,
-} from './saved-query-results-windows';
+import type { ResultsCursor, ResultsWindowFocusHandoff, ResultsWindowView } from './saved-query-results-windows';
 
 type DynamicResultsWindowNavigation = {
   view: (page: DynamicCollectionPageData) => ResultsWindowView;
-  move: (
-    page: DynamicCollectionPageData,
-    target: ResultsCursor,
-    movement: ResultsWindowMove,
-    source?: HTMLElement,
-  ) => boolean;
+  move: (page: DynamicCollectionPageData, target: ResultsCursor, movement: PageMove, source?: HTMLElement) => boolean;
   admit: (page: DynamicCollectionPageData) => { changed: boolean; focus?: ResultsWindowFocusHandoff };
   fail: (page: DynamicCollectionPageData) => boolean;
   retireReplacement: (next: DynamicCollectionPageData) => void;
@@ -271,20 +264,6 @@ function DynamicCollectionPageLifetime({
       if (windowNavigation.fail(current)) setWindowObservation((value) => value + 1);
     }
   }, [current, membersReady, incompleteFilter, viewerId, windowNavigation, windowObservation, windows?.pendingTarget]);
-  function activateWindow(event: MouseEvent<HTMLAnchorElement>, target: ResultsCursor, movement: ResultsWindowMove) {
-    if (
-      !windowNavigation ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    if (windowNavigation.move(current, target, movement, event.detail === 0 ? event.currentTarget : undefined))
-      event.preventDefault();
-  }
   const locale = getLocale();
   const saved = isOrdinarySavedQuery(current);
   const publicationAdmission = useOperationAdmission('collection.update');
@@ -443,7 +422,14 @@ function DynamicCollectionPageLifetime({
               ? m.library_dynamic_retry_ready()
               : null}
         </p>
-        {current.cursorRestarted ? <p role="status">{m.library_collections_cursor_reset()}</p> : null}
+        {current.cursorRestarted ? (
+          <div className="flex flex-wrap items-center gap-x-2">
+            <p role="status">{m.library_collections_cursor_reset()}</p>
+            {membersReady && laterPage && (
+              <PageLink href={firstPageHref}>{m.library_dynamic_page_reader_first_page()}</PageLink>
+            )}
+          </div>
+        ) : null}
         <CollectionReadingToolbar
           searchId={membersReady && current.publicMemberWindow ? current.id : undefined}
           value={layout ?? 'list'}
@@ -541,39 +527,17 @@ function DynamicCollectionPageLifetime({
             </Button>
           </div>
         ) : null}
-        {membersReady && (laterPage || current.next || windows?.hasPrevious) ? (
-          <nav aria-label={m.library_collection_members()} className="flex min-w-0 flex-wrap gap-2">
-            {windows?.hasPrevious ? (
-              <a
-                href={savedQueryResultsAddress(locale, current.id, windows.previous, search, {
-                  layout,
-                  returnTo,
-                })}
-                onClick={(event) => activateWindow(event, windows.previous, 'previous')}
-                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}
-              >
-                {m.library_dynamic_page_reader_previous()}
-              </a>
-            ) : null}
-            {laterPage ? (
-              <a
-                href={firstPageHref}
-                onClick={(event) => activateWindow(event, undefined, 'first')}
-                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}
-              >
-                {m.library_dynamic_page_reader_first_page()}
-              </a>
-            ) : null}
-            {current.next ? (
-              <a
-                href={savedQueryResultsAddress(locale, current.id, current.next, search, { layout, returnTo })}
-                onClick={(event) => activateWindow(event, current.next!, 'continue')}
-                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm')}
-              >
-                {saved ? m.library_dynamic_page_reader_continue() : m.library_collection_more()}
-              </a>
-            ) : null}
-          </nav>
+        {membersReady ? (
+          <VisitedPageNavigation
+            section={m.library_collection_members()}
+            current={resultCursor}
+            offered={current.next}
+            trail={windows?.trail}
+            href={(cursor) => savedQueryResultsAddress(locale, current.id, cursor, search, { layout, returnTo })}
+            onMove={({ trigger, keyboard }, target, movement) => {
+              if (!windowNavigation?.move(current, target, movement, keyboard ? trigger : undefined)) return false;
+            }}
+          />
         ) : null}
         <SavedQueryManagement
           key={observation}

@@ -69,12 +69,17 @@ bars for partial coverage or two empty periods. Continuations replace the page a
 A sparse page can continue. An expired cursor requires starting again. The comparison never estimates
 membership trends, response rates, readership or reach.
 
-**Previous page** rereads the last known cursor using the selected duration, period and validated Realm
-return. **Start from the first page** covers the cursorless predecessor and remains available on direct
-later-page visits. A period switch keeps the prior coordinates. A page change resets the question filter.
-Back and Forward use the exact history entry. The browser keeps at most eight entries with up to eight
-prior cursors each in memory, scoped to the reader, session generation, locale and Realm. A new tab or
-reload starts without prior coordinates. Refusal or closure clears this manager’s trail for that Realm.
+Use [numbered links](../../../../../docs/design/lists.md#moving-through-a-list) for known positions
+and the offered continuation. An ellipsis accepts a page number within the retained range. Each
+selection rereads that page with the chosen duration, period and validated Realm return. A period
+switch keeps the page history. A page change resets the question filter. Keyboard focus stays on
+the link during a delayed replacement, then moves to the activity heading unless the reader moved on.
+
+A new tab or reload at an opaque cursor has no known page number. Offer a return to the first page
+and any available continuation. Following the continuation makes the previous address available.
+Numbering resumes at page one. Back and Forward use the exact history entry. Keep at most eight
+entries with up to eight prior cursors each in memory, scoped to the reader, session generation,
+locale and Realm. Refusal or closure clears this manager’s history for the Realm.
 
 ## Admission and cost
 
@@ -107,5 +112,8 @@ After route and locale generation, run
 `bun run --cwd apps/web test src/insights/participation/native.test.ts src/insights/participation/view.test.tsx tests/realm-management.test.tsx`.
 Exercise the routed `realms-management-discussion-activity--*` stories at desktop1280 and phone390.
 Verify both manager-only entries, reports-only denial, keyboard focus and read reuse on both switches,
-modified clicks, thread Back and the original named Realm return. Check a delayed change of page and period,
-revocation during refresh, sparse and expired pages, long titles and retry.
+modified clicks, thread Back and the original named Realm return. In `PreviousWindow`, follow a direct
+cursor, change the period and duration, then return to the prior address. Check that Back restores
+the initiating link and Forward rereads the selected page. In `Sparse`, check numbered links on an
+empty page and keyboard focus during a delayed replacement. Check revocation during refresh,
+expired pages, long titles and retry.

@@ -1,7 +1,9 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { PlatformReturn } from '../return-link';
 import { Availability, matchingExposureNames } from './availability';
 import { exposureGroupName } from './groups';
@@ -18,7 +20,7 @@ import {
   type Page,
 } from './data';
 import { ExposureOperation } from './operation';
-import { useExposureVisit, type ExposureBoundIO } from './lifetime';
+import { initialExposurePosition, useExposureVisit, type ExposureBoundIO, type ExposurePosition } from './lifetime';
 
 type StandaloneIO = {
   read(query?: ExposureQuery): Promise<Page>;
@@ -27,15 +29,14 @@ type StandaloneIO = {
 type ViewProps = {
   page: Page;
   adminHref?: string | undefined;
-  selection: ExposureQuery;
+  selection: ExposurePosition;
   intent: Intent | null;
   outcome: Outcome | null;
   busy: boolean;
   canReview: boolean;
   canSend: boolean;
   onReload(): void;
-  onFirstPage(): void;
-  onNextPage(): void;
+  onPage(position: ExposurePosition): void;
   onReview(group: string, action: Action): void;
   onConfirm(): void;
   onCancel(): void;
@@ -51,8 +52,7 @@ function ExposureView({
   canReview,
   canSend,
   onReload,
-  onFirstPage,
-  onNextPage,
+  onPage,
   onReview,
   onConfirm,
   onCancel,
@@ -78,6 +78,12 @@ function ExposureView({
     if (focusAfter.current === 'review') target?.scrollIntoView?.({ block: 'nearest' });
     focusAfter.current = null;
   }, [busy, page, intent, outcome]);
+
+  function choose(pages: CursorPage[]) {
+    const cursor = pages.at(-1)?.cursor;
+    focusAfter.current = 'groups';
+    onPage({ pages, query: { ...(cursor ? { cursor } : {}), limit: selection.query.limit ?? 20 } });
+  }
 
   const selected = intent && current?.exposureGroups.find((row) => row.group === intent.group);
   const change =
@@ -126,15 +132,12 @@ function ExposureView({
             )}
           </div>
           <div className="flex min-w-0 flex-wrap gap-2 self-start">
-            {(selection.cursor || page.status === 'invalid-cursor') && (
+            {!current && (selection.query.cursor || page.status === 'invalid-cursor') && (
               <Button
                 className={controlClass}
                 variant={page.status === 'invalid-cursor' ? 'default' : 'outline'}
                 disabled={busy}
-                onClick={() => {
-                  focusAfter.current = 'groups';
-                  onFirstPage();
-                }}
+                onClick={() => choose(firstCursorPage())}
               >
                 {m.exposure_first_page()}
               </Button>
@@ -182,7 +185,7 @@ function ExposureView({
             <Availability
               rows={current.exposureGroups}
               adminHref={adminHref}
-              paged={!!(current.next || selection.cursor)}
+              paged={!!(current.next || selection.query.cursor)}
               busy={busy}
               readOnly={!offered.length}
               review={(group) => intent?.group === group && change}
@@ -209,20 +212,11 @@ function ExposureView({
                 )
               }
             />
-            {current.next && (
-              <Button
-                className={controlClass}
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  focusAfter.current = 'groups';
-                  onNextPage();
-                }}
-              >
-                {m.exposure_next_page()}
-                <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-              </Button>
-            )}
+            <VisitedPageNavigation
+              section={m.exposure_groups()}
+              busy={busy}
+              {...cursorPageNavigation(selection.pages, current.next, choose)}
+            />
           </>
         )}
       </div>
@@ -236,7 +230,8 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
   const [operation, setOperation] = useState(() => new ExposureOperation());
   const [, render] = useState(0);
   const [reading, setReading] = useState(false);
-  const [selection, setSelection] = useState<ExposureQuery>({});
+  const [selection, setSelection] = useState(initialExposurePosition);
+  const command = useRef<{ intent: Intent; position: ExposurePosition } | null>(null);
   const inFlight = useRef(false);
   const input = useRef(initial);
   const generation = useRef(0);
@@ -248,7 +243,8 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
     setPage(initial);
     setOperation(new ExposureOperation());
     setReading(false);
-    setSelection({});
+    setSelection(initialExposurePosition());
+    command.current = null;
   }
 
   const intent = operation.intent;
@@ -261,15 +257,15 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
   const canSend = !!intent && canChangeExposure(page, intent.group, intent.action);
   const update = () => render((value) => value + 1);
 
-  async function read(query: ExposureQuery = selection) {
+  async function read(position: ExposurePosition = selection) {
     if (inFlight.current) return;
     inFlight.current = true;
     const ticket = generation.current;
     setReading(true);
     try {
-      const result = await io.read(query);
+      const result = await io.read({ ...position.query });
       if (ticket === generation.current) {
-        setSelection(query);
+        setSelection(position);
         setPage(result);
       }
     } catch {
@@ -283,14 +279,19 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
   }
 
   async function send() {
-    if (inFlight.current || !canSend) return;
+    if (inFlight.current || !canSend || !intent) return;
     inFlight.current = true;
     const ticket = generation.current;
-    const pending = operation.send((submitted) => io.change(submitted, selection));
+    if (command.current?.intent !== intent) command.current = { intent, position: selection };
+    const { position } = command.current;
+    const pending = operation.send((submitted) => io.change(submitted, { ...position.query }));
     update();
     try {
       const result = await pending;
-      if (ticket === generation.current && result) setPage(result.current);
+      if (ticket === generation.current && result) {
+        setSelection(position);
+        setPage(result.current);
+      }
     } finally {
       if (ticket === generation.current) {
         inFlight.current = false;
@@ -309,11 +310,7 @@ export function PlatformExposurePage({ initial, io }: { initial: Page; io: Stand
       canReview={canReview}
       canSend={canSend}
       onReload={() => void read()}
-      onFirstPage={() => void read({ limit: selection.limit ?? 20 })}
-      onNextPage={() => {
-        if (page.status === 'ready' && page.current.next)
-          void read({ cursor: page.current.next, limit: selection.limit ?? 20 });
-      }}
+      onPage={(position) => void read(position)}
       onReview={(group, action) => {
         if (!canReview || inFlight.current || !canChangeExposure(page, group, action)) return;
         operation.review({ group, action, key: crypto.randomUUID(), body: {} });
@@ -343,11 +340,7 @@ export function PlatformExposureBoundPage({ initial, io }: { initial: ExposureRe
       canReview={visit.canReview}
       canSend={visit.canSend}
       onReload={() => void visit.read()}
-      onFirstPage={() => void visit.read({ limit: visit.selection.limit ?? 20 })}
-      onNextPage={() => {
-        if (page.status === 'ready' && page.current.next)
-          void visit.read({ cursor: page.current.next, limit: visit.selection.limit ?? 20 });
-      }}
+      onPage={(position) => void visit.read(position)}
       onReview={(group, action) => visit.review(group, action)}
       onConfirm={() => void visit.send()}
       onCancel={() => visit.cancel()}

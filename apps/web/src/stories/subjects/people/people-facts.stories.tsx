@@ -64,7 +64,7 @@ export const Overflow: Story = {
     const canvas = within(canvasElement);
     const field = canvasElement.querySelector('[id="profile-fact-wdt%3AP106"]')!.parentElement!;
     await userEvent.click(within(field).getByRole('button', { name: m.people_facts_browse() }));
-    await userEvent.click(within(field).getByRole('button', { name: m.people_facts_next() }));
+    await userEvent.click(within(field).getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(field.querySelector('h4')).toHaveFocus();
     await expect(within(field).getByText('Condition 21')).toBeVisible();
     await expect(canvas.getByText(m.people_facts_scope())).toBeVisible();

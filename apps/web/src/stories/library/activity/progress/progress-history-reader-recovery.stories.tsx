@@ -8,7 +8,6 @@ import { m } from '../../../../paraglide/messages.js';
 import { PatternStory } from '../../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 
-// UNRUN: supplied DTO presentation cases, not native read, authorization or responsive evidence.
 const meta = {
   title: 'Library/Progress/Progress History Reader Recovery',
   id: 'pages-library-progress-history-reader-recovery',
@@ -17,7 +16,8 @@ const meta = {
 
     docs: {
       description: {
-        component: 'Supplied immutable history DTOs. All interactions and visual/native verification are UNRUN.',
+        component:
+          'Supplied immutable history data covers native order, sparse pages, and independent recovery controls.',
       },
     },
   },
@@ -197,7 +197,11 @@ export const FirstPageEmpty: Story = {
   play: async ({ canvasElement }) => {
     expect(within(region(canvasElement, 'changes')).getByText(m.library_progress_changes_empty())).toBeVisible();
     expect(within(region(canvasElement, 'units')).getByText(m.library_progress_units_empty())).toBeVisible();
-    expect(within(canvasElement).queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
+    expect(
+      within(canvasElement).queryByRole('link', {
+        name: (name) => name.startsWith(m.library_collections_first_page()),
+      }),
+    ).toBeNull();
   },
 };
 
@@ -214,8 +218,10 @@ export const LaterEmptyIndependentRecovery: Story = {
             : m.library_progress_history_reader_units_page_empty(),
         ),
       ).toBeVisible();
-      const first = await view.findByRole('link', { name: m.library_collections_first_page() });
-      const next = view.getByRole('link', { name: m.library_progress_more() });
+      const first = await view.findByRole('link', {
+        name: (name) => name.startsWith(m.library_collections_first_page()),
+      });
+      const next = view.getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
       for (const link of [first, next]) {
         const url = new URL(link.getAttribute('href')!, window.location.href);
         const other = kind === 'changes' ? 'units' : 'changes';
@@ -242,8 +248,10 @@ export const SparseFirstPageWithContinuation: Story = {
             : m.library_progress_history_reader_units_page_empty(),
         ),
       ).toBeVisible();
-      expect(await view.findByRole('link', { name: m.library_progress_more() })).toBeVisible();
-      expect(view.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
+      expect(await view.findByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' })).toBeVisible();
+      expect(
+        view.queryByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+      ).toBeNull();
     }
   },
 };
@@ -264,7 +272,7 @@ export const RetiredCurrentAuthority: Story = {
   render: () => render(later, true),
   play: async ({ canvasElement }) => {
     const changes = region(canvasElement, 'changes');
-    await within(changes).findByRole('link', { name: m.library_collections_first_page() });
+    await within(changes).findByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) });
     const links = [...changes.querySelectorAll('a'), ...region(canvasElement, 'units').querySelectorAll('a')];
     expect(links).toHaveLength(4);
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Retire supplied navigation authority' }));

@@ -4,6 +4,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { publicationSignalsHref } from '../../../moderation/publication-signals/model';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import { queueViewports } from './fixtures';
@@ -133,10 +134,18 @@ export const ReviewQueue: Story = {
     await expect(view.getByText(m.moderation_signals_assessment_prioritize())).toBeVisible();
     await expect(view.queryByText('illustrative-model-v1')).not.toBeInTheDocument();
     await expect(view.queryByRole('button', { name: m.moderation_take_down() })).not.toBeInTheDocument();
-    await userEvent.click(view.getByRole('link', { name: m.threads_next_page() }));
+    const second = view.getByRole('link', { name: visitedPageName(2) });
+    await expect(second).toHaveAttribute('href', expect.stringContaining('cursor=native%2Bfrontier%2F2'));
+    await userEvent.click(second);
     await expect(await view.findByText(m.moderation_signals_sparse())).toBeVisible();
     await expect(view.queryByText(m.moderation_signals_rapid())).not.toBeInTheDocument();
-    await userEvent.click(view.getByRole('link', { name: m.moderation_signals_first() }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName(3) }));
+    await expect(await view.findByText(m.moderation_signals_empty())).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName(2) })).toHaveAttribute(
+      'href',
+      second.getAttribute('href'),
+    );
+    await userEvent.click(view.getByRole('link', { name: visitedPageName(1) }));
     await expect(await view.findByText(m.moderation_signals_rapid())).toBeVisible();
 
     const mark = await view.findByRole('button', { name: m.moderation_signals_mark_exact({ id: signal.id }) });
@@ -222,6 +231,6 @@ export const Denied: Story = {
     await expect(await view.findByText(m.moderation_signals_denied())).toBeVisible();
     await expect(canvasElement.querySelector('[data-shell-context-navigation]')).toBeNull();
     await expect(view.queryByText(m.moderation_signals_rapid())).not.toBeInTheDocument();
-    await expect(view.queryByRole('link', { name: m.threads_next_page() })).not.toBeInTheDocument();
+    await expect(view.queryByRole('link', { name: visitedPageName('next') })).not.toBeInTheDocument();
   },
 };

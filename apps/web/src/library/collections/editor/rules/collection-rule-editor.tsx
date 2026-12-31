@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { ResourceDetails } from '../../../../resource-details';
 import { CopyPlatformPicker } from '../../../copy-edition-picker';
 import { CheckCircle2Icon, LockKeyholeIcon } from 'lucide-react';
@@ -566,6 +568,7 @@ function RuleForm({
   const source: SavedQuerySource =
     page.state === 'ready' ? (page.rule.source ?? { kind: 'owner' }) : (seedSource ?? { kind: 'owner' });
   const [choices, setChoices] = useState(page.choices);
+  const [labelPages, setLabelPages] = useState(() => firstCursorPage());
   const [query, setQuery] = useState('');
   const prefix = collectionRuleLabelPrefix(query);
   const prefixError = prefix.ok
@@ -770,6 +773,7 @@ function RuleForm({
             generation: choiceAddress.current.generation,
           };
           setQuery('');
+          setLabelPages(firstCursorPage());
           setChoices(current.choices);
         }
         setConflict(false);
@@ -793,7 +797,8 @@ function RuleForm({
       operation.finish();
     }
   }
-  async function labelPage(cursor?: string, context = choiceContext.current) {
+  async function labelPage(pages: CursorPage[] = firstCursorPage(), context = choiceContext.current) {
+    const cursor = pages.at(-1)?.cursor;
     if (
       !isCurrent() ||
       !labels ||
@@ -802,11 +807,11 @@ function RuleForm({
       captured.current ||
       !prefix.ok ||
       query !== choiceAddress.current.raw ||
+      context !== choiceContext.current ||
       (cursor !== undefined &&
-        (context !== choiceContext.current ||
-          prefix.query !== choiceContext.current.q ||
+        (prefix.query !== choiceContext.current.q ||
           choiceAddress.current.generation !== choiceContext.current.generation ||
-          cursor !== choiceContext.current.next))
+          (cursor !== choiceContext.current.next && !labelPages.slice(0, -1).some((at) => at.cursor === cursor))))
     )
       return;
     const operation = start();
@@ -828,6 +833,7 @@ function RuleForm({
         result.address.cursor === (requested.cursor ?? null)
       ) {
         choiceContext.current = { q: requested.q, next: result.choices.labels.next, generation: requested.generation };
+        setLabelPages(pages);
         setChoices(result.choices);
       } else setFeedback(m.library_rule_unavailable());
     } catch {
@@ -1077,6 +1083,7 @@ function RuleForm({
                               };
                               // A raw edit retires even equal normalized queries and their continuation positions.
                               choiceContext.current = { q: '', next: null, generation: -1 };
+                              setLabelPages(firstCursorPage());
                               setChoices((current) => ({
                                 ...current,
                                 labels: { state: 'ready', values: [], next: null },
@@ -1102,18 +1109,18 @@ function RuleForm({
                             >
                               {m.search_apply()}
                             </Button>
-                            {choices.labels.next &&
-                              prefix.ok &&
+                            {prefix.ok &&
                               choiceContext.current.q === prefix.query &&
                               choiceContext.current.generation === choiceAddress.current.generation && (
-                                <Button
-                                  className="ui-control"
-                                  type="button"
-                                  variant="outline"
-                                  onClick={() => void labelPage(choices.labels.next!, labelContext)}
-                                >
-                                  {m.library_label_more()}
-                                </Button>
+                                <VisitedPageNavigation
+                                  section={m.library_labels_heading()}
+                                  busy={pending}
+                                  {...cursorPageNavigation(
+                                    labelPages,
+                                    choices.labels.next,
+                                    (pages) => void labelPage(pages, labelContext),
+                                  )}
+                                />
                               )}
                           </div>
                         </Field>

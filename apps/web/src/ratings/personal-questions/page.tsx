@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { PersonalDirectoryPage } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -26,14 +28,14 @@ export type PersonalPort = {
   ) => Promise<QuestionResult>;
 };
 
-type Position = { cursor: string | null; previous: (string | null)[] };
+type Position = { cursor: string | undefined; trail: PageTrail };
 type Directory = Position & { state: PersonalState; prefix: string };
 type Visit = {
   directory: Directory;
   answers: (Position & { questionId: string }) | null;
   focus?: string;
 };
-const first: Position = { cursor: null, previous: [] };
+const first: Position = { cursor: undefined, trail: startTrail(undefined) };
 const start: Visit = { directory: { ...first, state: 'active', prefix: '' }, answers: null };
 const back = 'inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline';
 
@@ -136,7 +138,7 @@ function Window({
 
   if (!result) return <p role="status">{m.library_my_ratings_preparing()}</p>;
   const next = 'page' in result ? result.page.next : null;
-  const { cursor, previous } = position;
+  const { cursor, trail } = position;
   return (
     <section ref={region} tabIndex={-1} className="min-w-0 space-y-4 scroll-mt-24">
       {result.kind === 'directory' ? (
@@ -173,28 +175,18 @@ function Window({
         </div>
       )}
       {('page' in result || result.kind === 'unavailable') && (
-        <div className="flex flex-wrap items-center gap-2">
-          {cursor && previous.at(-1) !== null && (
-            <Button variant="ghost" disabled={locked} onClick={() => turn(first)}>{m.library_label_first_page()}</Button>
-          )}
-          {previous.length > 0 && (
-            <Button
-              variant="outline"
-              disabled={locked}
-              onClick={() => turn({ cursor: previous.at(-1)!, previous: previous.slice(0, -1) })}
-            >
-              {m.library_label_previous_page()}
-            </Button>
-          )}
-          {next && (
-            <Button variant="outline" disabled={locked} onClick={() => turn({
-              cursor: next,
-              previous: [...previous, cursor].slice(-OWN_VOTES_PREDECESSOR_LIMIT),
-            })}>
-              {m.library_next_page()}
-            </Button>
-          )}
-        </div>
+        <VisitedPageNavigation
+          current={cursor}
+          offered={next}
+          trail={trail}
+          locale={locale}
+          section={m.library_my_ratings_heading()}
+          busy={locked}
+          onSelect={(target, movement) => turn({
+            cursor: target,
+            trail: advanceTrail(trail, cursor, target, movement, OWN_VOTES_PREDECESSOR_LIMIT),
+          })}
+        />
       )}
     </section>
   );

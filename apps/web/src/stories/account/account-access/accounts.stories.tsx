@@ -98,7 +98,12 @@ export const ReviewRoundTrip: Story = {
     const main = within(await view.findByRole('main'));
     const back = main.getByRole('link', { name: m.av_accounts() });
     await expect(back).toHaveAttribute('href', `/${getLocale()}/accounts`);
-    for (const target of [evidence, decision, back, view.getByRole('button', { name: m.av_next_page() })]) {
+    for (const target of [
+      evidence,
+      decision,
+      back,
+      view.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    ]) {
       expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
     await userEvent.click(back);

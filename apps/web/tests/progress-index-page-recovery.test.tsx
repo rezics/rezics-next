@@ -117,6 +117,7 @@ const { default: userEvent } = await import('@testing-library/user-event');
 const { CurrentViewerProgressIndexPage, ProgressIndexPage } =
   await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
 const subject = (owner: string) => ({
@@ -330,8 +331,8 @@ test('Progress windows preserve subject scope and locale and distinguish a spars
               : m.library_progress_discovery_empty_owner();
             expect(h.host.textContent).toContain(cursor || next ? m.library_progress_page_empty() : empty);
             if (cursor || next) expect(h.host.textContent).not.toContain(empty);
-            const first = h.view.queryByRole('button', { name: m.library_collections_first_page(), exact: true });
-            const more = h.view.queryByRole('button', { name: m.library_progress_more(), exact: true });
+            const first = h.view.queryByRole('button', { name: visitedPageName('first') });
+            const more = h.view.queryByRole('button', { name: visitedPageName('next') });
             expect(!!first).toBe(!!cursor);
             expect(!!more).toBe(!!next);
             expect(reads).toHaveLength(0);
@@ -354,8 +355,8 @@ test('Standalone progress links retain the current filters without exposing an e
       const next = 'next/opaque+==';
       const h = await mount(envelope({ locale, subjectId, next }), true);
       try {
-        const first = h.view.getByRole('link', { name: m.library_collections_first_page(), exact: true });
-        const more = h.view.getByRole('link', { name: m.library_progress_more(), exact: true });
+        const first = h.view.getByRole('link', { name: visitedPageName('first') });
+        const more = h.view.getByRole('link', { name: visitedPageName('next') });
         for (const link of [first, more]) {
           const target = new URL(link.getAttribute('href')!, 'https://rezics.test');
           expect(target.pathname).toBe(`/${locale}/library/progress`);
@@ -450,7 +451,7 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
   const first = await mount(envelope({ cursor: null }), true);
   try {
     expect(first.host.textContent).toContain(m.library_progress_measure_work_empty());
-    expect(first.view.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
+    expect(first.view.queryByRole('link', { name: visitedPageName('first') })).toBeNull();
   } finally {
     await first.close();
   }
@@ -461,7 +462,7 @@ test('First and next page controls reject retired locale, admission and returned
     const initial = envelope({ next: 'next/opaque+==' });
     const h = await mount(initial);
     try {
-      const navigation = [m.library_collections_first_page(), m.library_progress_more()].map((name) =>
+      const navigation = [visitedPageName('first'), visitedPageName('next')].map((name) =>
         h.view.getByRole('button', { name, exact: true }),
       );
       await tick(() => {
@@ -528,7 +529,7 @@ test('Current private authority and original uncertain mutation intent remain ex
       expect(writes[1]!.data).toEqual(original);
       expect(writes[1]!.headers).toBe(first.headers);
       const retired = h.activation(kind);
-      const navigation = [m.library_collections_first_page(), m.library_progress_more()].map((name) =>
+      const navigation = [visitedPageName('first'), visitedPageName('next')].map((name) =>
         h.view.getByRole('button', { name, exact: true }),
       );
       await tick(() => {

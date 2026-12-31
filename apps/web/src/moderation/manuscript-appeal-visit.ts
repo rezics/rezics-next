@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ManuscriptAppealsProps } from './manuscript-appeals';
 import type { ManuscriptAppealInput, ManuscriptAppealRead } from './manuscript-appeal-read';
@@ -7,6 +8,7 @@ import { samePrivateReader } from './private-reader-origin';
 type View = {
   generation: number;
   address: ManuscriptAppealInput;
+  pages: CursorPage[];
   locked: boolean;
   page: ManuscriptAppealRead | { state: 'loading' | 'closed' | 'unavailable' };
 };
@@ -26,7 +28,13 @@ export function manuscriptAppealVisit(
   let active = false;
   let retired = false;
   let request: AbortController | undefined;
-  let view: View = { generation: 0, address: { documentId }, locked: false, page: { state: 'loading' } };
+  let view: View = {
+    generation: 0,
+    address: { documentId },
+    pages: firstCursorPage(),
+    locked: false,
+    page: { state: 'loading' },
+  };
   const publish = (next: View) => {
     const prior = view;
     view = next;
@@ -45,16 +53,22 @@ export function manuscriptAppealVisit(
     if (retired) return;
     retired = true;
     request?.abort();
-    publish({ generation: view.generation + 1, address: { documentId }, locked: false, page: { state: 'closed' } });
+    publish({
+      generation: view.generation + 1,
+      address: { documentId },
+      pages: firstCursorPage(),
+      locked: false,
+      page: { state: 'closed' },
+    });
   };
-  async function load(address: ManuscriptAppealInput) {
+  async function load(address: ManuscriptAppealInput, pages = view.pages) {
     if (!current() || view.locked) return;
     const generation = view.generation + 1;
     request?.abort();
     const controller = new AbortController();
     request = controller;
     const sameRequest = () => current() && !controller.signal.aborted && generation === view.generation;
-    publish({ generation, address, locked: false, page: { state: 'loading' } });
+    publish({ generation, address, pages, locked: false, page: { state: 'loading' } });
     const key = JSON.stringify(['manuscript.appeals', reportId, documentId, address.cursor, address.selection]);
     try {
       const page = await preparePrivateReaderRead(
@@ -77,9 +91,9 @@ export function manuscriptAppealVisit(
             !page.nativeSession))
       )
         return close();
-      publish({ generation, address, locked: false, page });
+      publish({ generation, address, pages, locked: false, page });
     } catch {
-      if (sameRequest()) publish({ generation, address, locked: false, page: { state: 'unavailable' } });
+      if (sameRequest()) publish({ generation, address, pages, locked: false, page: { state: 'unavailable' } });
     }
   }
   function queue() {
@@ -97,7 +111,7 @@ export function manuscriptAppealVisit(
     start() {
       active = true;
       const stop = session.subscribe(close);
-      if (current()) void load({ documentId });
+      if (current()) void load({ documentId }, firstCursorPage());
       else close();
       return () => {
         active = false;
@@ -106,12 +120,15 @@ export function manuscriptAppealVisit(
         if (view.locked) onUnresolvedChange?.(false);
       };
     },
-    restart: () => load({ documentId }),
+    restart: () => load({ documentId }, firstCursorPage()),
     refresh: () => load(view.address),
     queue,
-    next() {
+    turn(generation: number, pages: CursorPage[]) {
       const { page } = view;
-      if (page.state === 'ready' && page.next) return load({ documentId, cursor: page.next });
+      if (view.generation !== generation || page.state !== 'ready') return;
+      const cursor = pages.at(-1)?.cursor;
+      if (cursor && cursor !== page.next && !view.pages.some((prior) => prior.cursor === cursor)) return;
+      return load({ documentId, ...(cursor ? { cursor } : {}) }, pages);
     },
     inspect(id: string) {
       const { page, address } = view;

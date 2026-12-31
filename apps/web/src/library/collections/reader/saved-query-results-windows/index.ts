@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { DynamicCollectionPage } from '../dynamic-collection';
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../../../search/visited-pages';
 
 export type ResultsWindowMode = 'anonymous' | 'session';
-export type ResultsWindowMove = 'continue' | 'previous' | 'first';
 export type ResultsCursor = string | undefined;
 
 export type ResultsWindowFocusHandoff = {
@@ -13,7 +13,7 @@ export type ResultsWindowFocusHandoff = {
 type StoredFocusHandoff = ResultsWindowFocusHandoff & { release: () => void };
 type StagedMove = {
   target: ResultsCursor;
-  move: ResultsWindowMove;
+  move: PageMove;
   focus?: StoredFocusHandoff | undefined;
   failed: boolean;
 };
@@ -21,7 +21,7 @@ type Reading = {
   scope: string;
   current: ResultsCursor;
   admitted: boolean;
-  predecessors: ResultsCursor[];
+  trail: PageTrail;
   staged?: StagedMove;
 };
 type Visit = { base: string; readings: Partial<Record<ResultsWindowMode, Reading>> };
@@ -89,7 +89,14 @@ export function savedQueryResultsWindowScope(
   viewerId: string | null,
   page: Pick<
     DynamicCollectionPage,
-    'id' | 'revision' | 'filterReleaseKey' | 'visibility' | 'viewerActions' | 'presentationKindSource' | 'coverSource'
+    | 'id'
+    | 'builtinKind'
+    | 'revision'
+    | 'filterReleaseKey'
+    | 'visibility'
+    | 'viewerActions'
+    | 'presentationKindSource'
+    | 'coverSource'
   >,
 ): string {
   const authority = page.viewerActions
@@ -105,6 +112,7 @@ export function savedQueryResultsWindowScope(
     mode,
     mode === 'session' ? viewerId : null,
     page.id,
+    page.builtinKind ?? null,
     page.revision ?? null,
     page.filterReleaseKey ?? null,
     page.visibility ?? null,
@@ -138,7 +146,7 @@ function readingFor(visit: Visit, mode: ResultsWindowMode, scope: string): Readi
   const current = visit.readings[mode];
   if (current?.scope === scope) return current;
   releaseReading(current);
-  const next: Reading = { scope, current: undefined, admitted: false, predecessors: [] };
+  const next: Reading = { scope, current: undefined, admitted: false, trail: startTrail(undefined) };
   visit.readings[mode] = next;
   return next;
 }
@@ -146,8 +154,7 @@ function readingFor(visit: Visit, mode: ResultsWindowMode, scope: string): Readi
 export type ResultsWindowView = {
   current: ResultsCursor;
   isCurrent: boolean;
-  previous?: ResultsCursor;
-  hasPrevious: boolean;
+  trail: PageTrail;
   pendingTarget: boolean;
   failedTarget: boolean;
 };
@@ -164,10 +171,7 @@ export function readSavedQueryResultsWindow(
   return {
     current: reading.current,
     isCurrent,
-    ...(isCurrent && reading.predecessors.length
-      ? { previous: reading.predecessors[reading.predecessors.length - 1] }
-      : {}),
-    hasPrevious: isCurrent && reading.predecessors.length > 0,
+    trail: isCurrent ? reading.trail : startTrail(routeCursor),
     pendingTarget: reading.staged !== undefined && reading.staged.target === routeCursor,
     failedTarget: reading.staged?.failed === true && reading.staged.target === routeCursor,
   };
@@ -180,13 +184,15 @@ export function stageSavedQueryResultsWindowMove(
   scope: string,
   from: ResultsCursor,
   target: ResultsCursor,
-  move: ResultsWindowMove,
+  move: PageMove,
   source?: HTMLElement,
 ): boolean {
   const reading = visitFor(client, base).readings[mode];
   if (!reading || reading.scope !== scope || !reading.admitted || reading.current !== from || reading.staged)
     return false;
-  if (move === 'previous' && reading.predecessors[reading.predecessors.length - 1] !== target) return false;
+  if (move === 'previous' && !reading.trail.prior.includes(target)) return false;
+  if (move === 'first' && target !== undefined) return false;
+  if (move === 'next' && (!target || target === from || reading.trail.prior.includes(target))) return false;
   reading.staged = { target, move, focus: focusHandoff(source), failed: false };
   return true;
 }
@@ -208,11 +214,11 @@ export function admitSavedQueryResultsWindow(
     const changed =
       !reading.admitted ||
       reading.current !== undefined ||
-      reading.predecessors.length > 0 ||
+      reading.trail.prior.length > 0 ||
       reading.staged !== undefined;
     reading.current = undefined;
     reading.admitted = true;
-    reading.predecessors = [];
+    reading.trail = startTrail(undefined);
     delete reading.staged;
     return { changed, ...(focus ? { focus } : {}) };
   }
@@ -220,9 +226,7 @@ export function admitSavedQueryResultsWindow(
     const staged = reading.staged;
     const focus = staged.focus?.eligible() ? staged.focus : undefined;
     staged.focus?.release();
-    if (staged.move === 'continue') reading.predecessors = [...reading.predecessors, reading.current].slice(-8);
-    else if (staged.move === 'previous') reading.predecessors = reading.predecessors.slice(0, -1);
-    else reading.predecessors = [];
+    reading.trail = advanceTrail(reading.trail, reading.current, cursor, staged.move);
     reading.current = cursor;
     reading.admitted = true;
     delete reading.staged;
@@ -232,7 +236,7 @@ export function admitSavedQueryResultsWindow(
     releaseReading(reading);
     reading.current = cursor;
     reading.admitted = true;
-    reading.predecessors = [];
+    reading.trail = startTrail(cursor);
     delete reading.staged;
     return { changed: true };
   }

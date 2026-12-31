@@ -91,15 +91,15 @@ still applies.
 
 ## Finite inventory return
 
-Decision: keep at most eight accepted predecessor coordinates, current and one staged exact target in the existing
-per-QueryClient named-route visit. Previous rereads the most recent retained predecessor; First deliberately reads
-without a cursor, including on direct later-page visits. A direct visit, reload or new tab has no predecessor.
-Next after Previous starts a new branch; First clears the predecessor chain. No old page body is retained.
+The named route keeps the current cursor, eight accepted predecessors and one staged target per QueryClient.
+Show page numbers along that path when the list began at the first page. A numbered link rereads its exact
+cursor and discards the later positions on admission. Page one clears the trail. Direct visits, reloads and new
+tabs at a cursor offer First without guessing the page number. No previous page bodies are retained.
 
 Each explicit movement makes one existing native page read through the signed-in route guard and a fresh caller.
 Only exact-target loader admission commits the staged history change. Failure retains the accepted chain and exact
 target for existing route Retry; denial, closed, restartable failure and native waits keep their separate handling.
-Sparse and empty terminal windows keep Previous and First. Coordinates stay opaque within the native 4096-character
+Sparse and empty terminal windows keep their return links. Coordinates stay opaque within the native 4096-character
 ceiling; no offset or predecessor is inferred. Only the current native window of at most 20 rows is displayed.
 
 The source transfers coordinates across the movement's caller-host remount while retiring each old address and
@@ -109,7 +109,7 @@ and focus; ordinary query observation does not. Leaving the named route clears e
 and cleanup cannot alter a new owner's history. No additional session observer, private storage or entry authority
 is introduced. Current-entry and selected-command admission remain owned by the preceding section.
 
-Keyboard Next, Previous and First transfer focus to the newly admitted heading only while that movement still owns
+Keyboard page changes transfer focus to the newly admitted heading only while that movement still owns
 the request and the reader has not focused or pointed elsewhere. Retirement clears the pending focus effect.
 
 Decision: current-entry rows lead with the supplied identity, description and independently admitted Open/Manage

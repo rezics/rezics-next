@@ -57,6 +57,14 @@ export const SelectedEmpty: Story = {
   render: () => publishRoute(publicationStoryIds.ready),
   play: async ({ canvasElement }) => {
     const canvas = await readyPublication(canvasElement);
+    const page = (number: number) =>
+      canvas.findByRole('link', { name: (name) => name.includes(m.library_window_number({ page: number })) });
+    await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
+    await userEvent.click(await page(2));
+    await expect(await canvas.findByText(m.library_publication_no_disclosed())).toBeVisible();
+    await userEvent.click(await page(1));
+    await page(2);
+    await expect(canvas.getAllByRole('checkbox')[0]!).not.toBeChecked();
     await openReview(canvasElement);
     const publish = canvas.getByRole('button', { name: m.library_publication_publish() });
     const zero =
@@ -196,6 +204,8 @@ export const Retry: Story = {
     await expect(canvas.queryByRole('heading', { name: m.library_publication_output() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_publication_retry() }));
     await expect(canvas.getAllByRole('checkbox')[0]!).toBeDisabled();
-    await expect(canvas.queryByRole('link', { name: m.library_publication_next() })).toBeNull();
+    await expect(
+      canvas.queryByRole('link', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    ).toBeNull();
   },
 };

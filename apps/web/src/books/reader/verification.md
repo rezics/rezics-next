@@ -46,8 +46,10 @@ concealed text, repeated words, long passages, release changes during the read a
 
 The Subject catalogue chooser retains eight observed predecessor coordinates plus current/staged
 coordinates in the existing route owner, scoped to Subject, locale and viewer/session. Each cursor is at most
-4,096 characters. Only successful explicit More traversal creates a predecessor; sparse pages count as pages.
-Back/Forward can revisit retained coordinates; direct/evicted positions never invent Previous. First page clears
+4,096 characters. Only a successful forward read creates a predecessor. Sparse pages count as pages.
+Page numbers follow a traversal starting with the first page and keep their ranks as earlier addresses
+expire. A jump can reach only a retained predecessor or the single offered successor. Back and Forward
+can revisit retained coordinates. Direct or evicted positions have no assumed rank. First page clears
 the frontier after fresh admission. Failed reads retain their exact URL for Retry. Later pages also offer a
 restart that omits only the chooser cursor. Selected publications carry an explicit `catalogueReturn=1`
 and optional `catalogueCursor` independently of chapter/contents return operands, so ordinary and modified links can return to that same position through one
@@ -85,7 +87,7 @@ windows of twelve placements per request. A failed continuation retains its curs
 before opening the discussion and a visit replacement while a read is pending.
 
 The standalone contents outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
-branch mounts up to 20 immediate occurrences. Previous and More traverse already loaded windows locally. More at
+branch mounts up to 20 immediate occurrences. Page numbers traverse already loaded windows locally. More at
 the retained frontier performs one native continuation read and preserves source order and first-reveal
 deduplication. Empty and duplicate-only pages advance the supplied continuation without refill or discarding
 visible rows. Collapse retains the branch's records, window, continuation and failure. Each initial expansion or
@@ -159,11 +161,15 @@ Review `interfaces-hosted-book-reader` at 390px and 1280px in light and dark acr
 Set `readerJourney` to `true` for the optional traversal checks. `MultipleContentsPages`, `NestedLevelReturn`
 and `FailedPreviousRetry` cover branch append, sibling restoration and exact return after failure.
 `LongContents` has 243 occurrences with repeated bodies, long titles and unavailable entries.
+Reveal eleven windows. Check that a jump to twelve stays in the input, Escape restores its trigger,
+and a jump to four restores chapter 61. Continue through the last window.
 Follow the last chapter back to its cursor. In `IndependentCheckpointFailure`, retry with a progress edit pending.
 
 `MultipleCataloguePages`, `SparseCatalogueContinuation`, `DirectCatalogueEntry`, `FailedCatalogueRetry` and
 `SelectedCatalogueReturn` use the reader tests' illustrative responses for nested chapters.
-Check that an empty page preserves More and a selected publication returns to the exact chooser cursor.
+Check that an empty page preserves Next and a selected publication returns to the exact chooser cursor.
+In `ChapterLanguagePages`, follow the sparse next page and retry with Enter. Check that the French option
+receives focus and that the original chapter stays mounted until a choice is made.
 
 [Checkpoint Recovery](../../stories/book/reader/book-checkpoint-recovery.stories.tsx) mounts the checkpoint
 component with a simulated transport. Inspect `Saved`, `UnknownSave`, `UnknownClear`, `DelayedRetry`, `Applied`,

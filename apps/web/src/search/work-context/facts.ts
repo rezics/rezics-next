@@ -1,5 +1,6 @@
 import { isBookCount } from '../../subject/book-count-properties';
 import { pickText } from '@rezics/composition';
+import { EDITION_CARD_PROPERTIES } from '@rezics/filter';
 import { fallbackListFactProperties, fallbackListPresentation, parseListPresentation } from '@rezics/ui/cover';
 import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../../media/summary';
@@ -69,10 +70,10 @@ export function resultPreview(
     return value?.kind === 'quantity' ? value : undefined;
   });
   // Keep each native item target attached while reusing the shared formatter and its four-value cap.
-  const facts = (factProperties ?? Object.keys(hit.facts ?? {}))
+  const grouped = (factProperties ?? Object.keys(hit.facts ?? {}))
     .slice(0, 4)
-    .filter((property) => !literary || !isBookCount(property))
-    .flatMap((property) =>
+    .filter((property) => !literary || (!isBookCount(property) && property !== 'schema:keywords'))
+    .map((property) =>
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
         listKeyFacts({ [property]: [value] }, [property], dateProperties, locale).map((formatted) => ({
           ...formatted,
@@ -95,7 +96,45 @@ export function resultPreview(
           ...(value.kind === 'code' ? { code: value.value } : {}),
         })),
       ),
-    )
-    .slice(0, 4);
+    );
+  // Preserve every literary cue before filling the remaining places with extra values.
+  // Keep the source order within and between roles (e.g. joint authors).
+  let remaining = 4;
+  let roles = grouped.filter((group) => group.length).length;
+  const facts = grouped.flatMap((group) => {
+    if (!group.length) return [];
+    roles--;
+    const kept = group.slice(0, remaining - (literary ? roles : 0));
+    remaining -= kept.length;
+    return kept;
+  });
+  // A printing may identify its own contributors independently of its parent Work and date.
+  if (
+    hit.type === 'bf:Instance' &&
+    hit.editionDetails &&
+    (!hit.summary || (hit.summary.id === hit.id && hit.summary.type === hit.type))
+  ) {
+    const options = { locale: locale as never };
+    for (const property of EDITION_CARD_PROPERTIES) {
+      const item = hit.editionDetails[property];
+      if (!item || facts.some((fact) => fact.property === property)) continue;
+      const label = pickText(item.labels, locale);
+      if (!label.text.trim()) continue;
+      const role =
+        property === 'schema:translator'
+          ? m.literary_edition_compare_translator({}, options)
+          : property === 'schema:publisher'
+            ? m.literary_edition_catalogue_publisher({}, options)
+            : m.literary_edition_compare_format({}, options);
+      facts.push({
+        property,
+        text: label.text,
+        ...(label.lang && { lang: label.lang }),
+        id: item.id,
+        propertyLabel: { text: role, lang: locale },
+        sameWorkTitle: false,
+      });
+    }
+  }
   return { subject, listPresentation, facts, lengths, dateFact };
 }

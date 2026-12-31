@@ -17,11 +17,13 @@ empty success. The consumer-local adapter in `content-editions/creator-editions.
 The [native listing route](../../../services/kernel/src/content/edition-routes.ts) owns current admission and
 disclosure. A missing or refused listing cannot establish an empty inventory.
 
-Next, refresh and retry each request one native page. Sparse and empty pages with a continuation retain Next; there is
-no refill, count, per-row read, body fetch or title enrichment.
-Unavailable continuations retain same-page retry and offer explicit first-page restart through the existing localized
-links; route errors use the current validated cursor, and restarting drops only the cursor before a fresh session-bound read.
-Next and first-page restart use a native fragment on the existing, ready-only inventory boundary; its localized heading names the focus target without hydration or refresh focus effects.
+One page activation, refresh or retry reads one native page. The shared page navigator numbers admitted
+positions and the offered continuation, including on sparse pages. It retains at most eight earlier addresses
+within the same account, session and locale. A direct cursor has no known rank. Restart, refresh and retry
+remain available when applicable. The reader makes no refill, count, per-row, body or title enrichment reads.
+Unavailable continuations retain same-page retry and explicit first-page recovery. Restart drops only the cursor.
+Page links keep a native fragment on the existing, ready-only inventory boundary. Its localized heading
+names the focus target without hydration. A refresh does not move focus.
 Each row leads with the admitted Subject name or its disclosure state. Version, revision time, licence and state
 distinguish editions. A separate disclosure holds the exact identifiers and digest. Drafts link to the resume destination
 `/editions/new?editionId=…`. Published editions link separately to buyer reading `/editions/{id}` and the declared

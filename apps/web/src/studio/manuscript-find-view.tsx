@@ -8,7 +8,8 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { markerCopy } from '../features/catalogue/cite/marker-copy';
 import { m } from '../paraglide/messages.js';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
-import { draftPage, findDraftText, type DraftResults, type DraftReturn } from './manuscript-find';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { draftPage, draftResultPage, findDraftText, type DraftResults, type DraftReturn } from './manuscript-find';
 import { startReview } from './manuscript-find-pass';
 import { passCopy } from './manuscript-find-pass-copy';
 import { findCopy } from './manuscript-find-copy';
@@ -250,7 +251,7 @@ export function ManuscriptFind({
                         : null
                       : !page.next
                         ? ' · ' +
-                          (!page.hits.length && !page.previous.length
+                          (!page.hits.length && page.position === 1
                             ? m.search_no_results({}, options)
                             : citation
                               ? markerCopy[locale].match
@@ -261,7 +262,7 @@ export function ManuscriptFind({
       </p>
       {page && !changed && (
         <>
-          {!reference && !busy && hits.length > 0 && !page.previous.length && (
+          {!reference && !busy && hits.length > 0 && page.position === 1 && (
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="button"
@@ -333,22 +334,32 @@ export function ManuscriptFind({
           </ol>
           {!busy && (
             <div className="studio-action-row">
-              {page.previous.length > 0 && (
-                <ToolbarButton
-                  label={m.search_window_previous({}, options)}
-                  icon={<ArrowLeft className="rtl:rotate-180" />}
-                  onClick={() => void run(draftPage(page.query, page.previous.slice(0, -1), page.previous.at(-1)))}
+              {!reviewing && (
+                <VisitedPageNavigation
+                  section={copy.title}
+                  current={page.position > 1 ? String(page.position) : undefined}
+                  trail={{
+                    page: page.position,
+                    prior: page.previous.map((_, index) => {
+                      const position = page.position - page.previous.length + index;
+                      return position === 1 ? undefined : String(position);
+                    }),
+                  }}
+                  offered={page.next && hits.length && !page.issue ? String(page.position + 1) : undefined}
+                  onSelect={(target) => {
+                    const destination = draftResultPage(page, Number(target ?? 1));
+                    if (destination) void run(destination);
+                  }}
                 />
               )}
-              {page.next && (!reviewing || !hits.length) && (
+              {page.next && (!hits.length || (!reviewing && page.issue)) && (
                 <Button
                   type="button"
                   variant="outline"
                   ref={reviewing && !hits.length ? selected : undefined}
                   onClick={() => {
                     if (!page.next) return;
-                    if (page.issue || !page.hits.length) void run({ ...page, issue: undefined });
-                    else void run(draftPage(page.query, [...page.previous, page.origin].slice(-8), page.next));
+                    void run({ ...page, issue: undefined });
                   }}
                 >
                   {page.issue ? m.search_facet_retry({}, options) : copy.more}

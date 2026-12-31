@@ -3,8 +3,10 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowRight, ChevronsLeft, Link2, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Link2, Search } from 'lucide-react';
 import { useId } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { SubjectPaging } from './linked-subject-trail';
 import { m } from '../../paraglide/messages.js';
 import { type DirectoryFilter, useSubjectLookup } from './linked-subject-lookup';
 import { BrowseFieldsLink } from './field-directory';
@@ -19,7 +21,7 @@ type DirectoryProps = {
   typeLabels: Record<string, string>;
   address: LinkedSubjectAddress;
   locale: string;
-  previous?: string | undefined;
+  paging: SubjectPaging;
   current: () => boolean;
   filter?: DirectoryFilter;
 };
@@ -46,7 +48,7 @@ export function LinkedSubjectDirectory(props: DirectoryProps) {
   return <DirectoryWindow key={windowKey} {...props} />;
 }
 
-function DirectoryWindow({ page, typeLabels, path, address, locale, previous, current, filter }: DirectoryProps) {
+function DirectoryWindow({ page, typeLabels, path, address, locale, paging, current, filter }: DirectoryProps) {
   const heading = useId();
   const scope = useId();
   const switchHint = useId();
@@ -255,46 +257,13 @@ function DirectoryWindow({ page, typeLabels, path, address, locale, previous, cu
           ) : null}
         </div>
       ) : null}
-      {directoryCursor || page.nextDirectoryCursor ? (
-        <nav
-          aria-label={m.realm_linked_subjects()}
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 @min-[24rem]/subjects:pt-4"
-        >
-          {directoryCursor ? (
-            <a
-              className={directoryPaging}
-              data-history-return-key="directory-start"
-              data-discovery-focus="classification"
-              href={classificationHref(path, selection)}
-            >
-              <ChevronsLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-              {m.realm_linked_directory_first()}
-            </a>
-          ) : null}
-          {directoryCursor && previous ? (
-            <a
-              className={directoryPaging}
-              data-history-return-key="directory-previous"
-              data-discovery-focus="classification"
-              href={classificationHref(path, { ...selection, directoryCursor: previous })}
-            >
-              <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-              {m.realm_linked_previous()}
-            </a>
-          ) : null}
-          {page.nextDirectoryCursor ? (
-            <a
-              className={cn(directoryPaging, 'ms-auto')}
-              data-history-return-key="directory-next"
-              data-discovery-focus="classification"
-              href={classificationHref(path, { ...selection, directoryCursor: page.nextDirectoryCursor })}
-            >
-              {m.realm_linked_directory_next()}
-              <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-            </a>
-          ) : null}
-        </nav>
-      ) : null}
+      <VisitedPageNavigation
+        {...paging}
+        section={m.realm_linked_subjects()}
+        current={directoryCursor}
+        offered={page.nextDirectoryCursor}
+        href={(target) => classificationHref(path, target ? { ...selection, directoryCursor: target } : selection)}
+      />
     </section>
   );
 }

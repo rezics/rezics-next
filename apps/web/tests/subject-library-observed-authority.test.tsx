@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
@@ -449,7 +450,7 @@ test('Quick updates and Label actions require matching read provenance and indep
   await ready();
   await openLabels();
   await act(async () => prefixes.at(-1)!.resolve(page('A', '', 'cursor-one')));
-  await click(m.library_label_more());
+  await act(async () => numberedPageButton(host.querySelector('[data-subject-label-picker]')!, 2).click());
   expect(pages.at(-1)!.data).toEqual({ query: '', cursor: 'cursor-one' });
   await act(async () =>
     pages.at(-1)!.resolve({

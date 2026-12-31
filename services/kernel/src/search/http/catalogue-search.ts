@@ -24,6 +24,7 @@ type CatalogueInput = {
   catalogue: Catalogue;
   standaloneBooks?: boolean;
   topicSample?: () => boolean;
+  bookCardCapacity?: () => boolean;
   context: Omit<PublicSearchReadContext, 'complete'>;
 };
 
@@ -89,6 +90,7 @@ async function execute(input: CatalogueInput, pool?: Pool): Promise<SearchHttpRe
           shareBookOpening: input.standaloneBooks === true && context.scope?.actor === actor,
           ...(authority ? { authority } : {}),
           ...(input.topicSample && { topicSample: input.topicSample }),
+          ...(input.bookCardCapacity && { bookCardCapacity: input.bookCardCapacity }),
           ...(context.bookPage ? { bookPage: context.bookPage } : {}),
         }),
         body.languages ?? [],

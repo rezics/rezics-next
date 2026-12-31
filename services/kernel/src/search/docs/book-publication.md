@@ -135,6 +135,12 @@ The provisional and complete pools each hold at most 64 entries, 4 MiB total and
 authorization verdicts or grants. Timeouts, capacity eviction and process loss return
 requests to ordinary custody.
 
+Strip [Book result tags](requests.md#book-result-tags) before storing either page. A selected
+keyword in the rank proof cannot authorize unrelated tags or their labels. Require matching
+release activations on both closing snapshots. A single replay with spare capacity can request
+fresh tags under that activation before the final publication check. A shared replay skips
+them so that optional reads cannot queue behind one another on the same permit.
+
 Each completed cut occupies its own slot. A bounded request digest directory points
 to the most recently opened complete cut for each predicate. Select it at admission,
 then keep that exact slot through live disclosure and signing. Another visitor can

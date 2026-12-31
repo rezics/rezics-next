@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { OpeningClassification } from '../publication-scope';
 import type { InteractiveAttachment, InteractivePresentation } from '@rezics/operations/interactive-post';
 import type { KernelClient } from '@rezics/client';
@@ -220,23 +221,28 @@ export function isOwnDraftCursor(value: unknown): value is string {
 export type OwnDraftCoordinate = string | null;
 export type OwnDraftMovement = 'initial' | 'next' | 'previous' | 'first' | 'refresh';
 
+export type OwnDraftCoordinates = { cursor: OwnDraftCoordinate; trail: PageTrail };
+
+export const firstDraftPage: OwnDraftCoordinates = { cursor: null, trail: startTrail(undefined) };
+
 /** Retain only the admitted path coordinates for this mounted private visit. */
 export function moveOwnDraftCoordinates(
-  coordinates: readonly OwnDraftCoordinate[],
+  coordinates: OwnDraftCoordinates,
   movement: OwnDraftMovement,
   target: OwnDraftCoordinate,
-): readonly OwnDraftCoordinate[] {
-  switch (movement) {
-    case 'initial':
-    case 'first':
-      return [null];
-    case 'previous':
-      return coordinates.slice(0, -1);
-    case 'refresh':
-      return coordinates;
-    case 'next':
-      return [...coordinates, target].slice(-(OWN_DRAFT_PREDECESSOR_LIMIT + 1));
-  }
+): OwnDraftCoordinates {
+  if (movement === 'refresh') return coordinates;
+  if (movement === 'initial' || movement === 'first') return firstDraftPage;
+  return {
+    cursor: target,
+    trail: advanceTrail(
+      coordinates.trail,
+      coordinates.cursor ?? undefined,
+      target ?? undefined,
+      movement,
+      OWN_DRAFT_PREDECESSOR_LIMIT,
+    ),
+  };
 }
 
 export function titleCandidate(entry: OwnDraftEntry, accountId: string): boolean {

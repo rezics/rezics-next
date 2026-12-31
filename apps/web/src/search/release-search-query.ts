@@ -235,7 +235,7 @@ async function readSelections(parsed: ParsedReleaseSearch, locale: string): Prom
   return Object.fromEntries(values.filter((entry) => entry[1] !== undefined)) as ReleaseSearchSelections;
 }
 
-const readReleaseSearch = createServerFn({ method: 'GET' })
+export const readReleaseSearch = createServerFn({ method: 'GET' })
   .validator(v.parser(v.object({ locale: v.string(), rawJson: v.pipe(v.string(), v.maxLength(65536)) })))
   .handler(async ({ data }): Promise<ReleaseSearchResult> => {
     setResponseHeader('Cache-Control', 'private, no-store');

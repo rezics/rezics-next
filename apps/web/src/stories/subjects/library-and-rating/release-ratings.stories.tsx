@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ratingCounts } from '../../../features/pages/rating-counts';
@@ -58,7 +59,7 @@ function journey(pair: typeof editions, interrupt = false): Story {
         await area.findByText(pair.label, { exact: true });
         await expect(slot).toHaveTextContent(pair.distinctions[index]!);
         await chooseSelectValue(await area.findByRole('combobox', { name: m.review_rating_source() }), bookRealm);
-        if (interrupt) await userEvent.click(await area.findByRole('button', { name: m.threads_next_page() }));
+        if (interrupt) await userEvent.click(await area.findByRole('button', { name: visitedPageName('next') }));
         else {
           const search = await area.findByRole('textbox', { name: m.rating_personal_prefix() });
           await userEvent.type(search, 'How %{Enter}');

@@ -226,21 +226,20 @@ open when the inspection closes. Keep comparison independent.
 Expanding or inspecting adds no native reads. Browser review uses Enter and Space on the native summaries.
 Storybook checks tab order and native click activation because synthetic key events omit that browser action.
 
-**Previous page** and **Next page** operate around the current position. A direct cursor or
-a path whose first address has expired can show **Current page** without an ordinal. The full list
-keeps the relation stream's sixteen most recent addresses, including the current one. Previous
-reopens a known address through the Subject route. This also covers the first page, which has no
-continuation token. **Start again** remains available at the oldest retained cursor. In the embedded
-disclosure, keyboard page turns return focus to its summary unless the reader has moved on.
+[Page numbers](../../../../../../docs/design/lists.md#moving-through-a-list) reopen retained addresses
+or follow the supplied continuation. Keep a copied cursor unnumbered when its rank is unknown.
+The full list keeps the relation stream's sixteen most recent addresses, including the current one.
+Choosing an earlier number reopens that address through the Subject route. Page one needs no token.
+In the embedded disclosure, keyboard turns return focus to its summary unless the reader has moved on.
 
-The embedded reader keeps at most eight accepted prior addresses, evicting the oldest first. Only successful next
-navigation pushes an address; successful Previous pops it. Pending and failed navigation do neither. Start requests
+The embedded reader keeps at most eight accepted prior addresses, evicting the oldest first. A successful forward
+read pushes an address. A successful earlier read trims the trail to that position. Pending and failed navigation do neither. Start requests
 the first window and clears traversal metadata only after accepted success. Pending and failed addresses are named
 separately from an accepted window. Retained work facts during continuation failure remain evidence of the live work
 admission, not proof that the requested edition window succeeded. No former release row remains navigable.
 
-Decision: Previous uses a bounded backward stack with no Forward command; after retirement, recovery reruns the
-installed current-Subject route loader without restoring transient edition selection or reveal consent.
+After retirement, recovery reruns the installed current-Subject route loader without restoring transient
+edition selection or reveal consent.
 
 Decision: Game edition and evidence values render through the catalogue-owned `WorkReadingPort`. Page composition (`work-reading-binding.tsx`) binds the live `CandidateValue` adapter; the detail page does not import `pages/data`. Edition inspection, comparison and recovery are module-local render adapters over the existing window application.
 
@@ -321,8 +320,7 @@ date in each row, including its accessible link name. Format, year and publisher
 when they distinguish rows. In a paged visit, a choice available on only one page can still help find a
 release elsewhere. In `pages-library-games--release-pages`, choose Windows and Traditional Chinese and
 type “reissue”. Move from zero matches to the reissue, inspect it and return. Continue through the sparse
-page to reach the final two releases. Use **Previous page** twice to return to the reissue with
-the same criteria. Only admitted fields on each page determine the count.
+page to reach the final two releases. Select page two to skip directly back to the reissue with the same criteria. Only admitted fields on each page determine the count.
 A missing language does not inherit the work's languages. The two Windows releases of
 The Ferryman’s Letters have the same title in the same year. Only the August release lists Traditional Chinese.
 The Linux release leaves language unspecified. Keep platforms and languages together, visually separate

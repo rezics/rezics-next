@@ -316,6 +316,46 @@ test('native Studio creation retries the same private intent after an uncertain 
   }
 });
 
+test('draft and publication pages commit only on success and retry the exact first address', async () => {
+  const { firstCursorPage, nextCursorPage } = await import('../src/search/visited-pages');
+  const drafts: (string | null)[] = [];
+  const publications: (string | null)[] = [];
+  const controller = new StudioController(
+    { ...input(), documentCursor: 'opaque/resumed', publications: { items: [], nextCursor: 'opaque/release' } },
+    {
+      ...port().value,
+      documents: async ({ cursor }) => {
+        drafts.push(cursor);
+        return drafts.length === 1 ? failure('unavailable') : ok({ items: [], nextCursor: 'opaque-next' });
+      },
+      publications: async ({ cursor }) => {
+        publications.push(cursor);
+        return publications.length === 2 ? failure('unavailable') : ok({ items: [], nextCursor: null });
+      },
+    },
+  );
+  const disconnect = controller.connect();
+  try {
+    const resumed = controller.snapshot().documentPages;
+    expect(resumed.at(-1)?.cursor).toBe('opaque/resumed');
+    expect(resumed.at(-1)?.page).toBeUndefined();
+    const first = firstCursorPage();
+    expect(await controller.loadDocuments(first)).toBe(false);
+    expect(controller.snapshot().documentPages).toBe(resumed);
+    expect(await controller.retry()).toBe(true);
+    expect(drafts).toEqual([null, null]);
+    expect(controller.snapshot().documentPages).toBe(first);
+    expect(controller.snapshot().failedDocumentPages).toBeNull();
+    const second = nextCursorPage(controller.snapshot().publicationPages, 'opaque/release')!;
+    expect(await controller.loadPublications(second)).toBe(true);
+    expect(await controller.loadPublications(first)).toBe(false);
+    expect(controller.snapshot().publicationPages).toBe(second);
+    expect(publications).toEqual(['opaque/release', null]);
+  } finally {
+    disconnect();
+  }
+});
+
 test('native Studio keeps its account inventory bounded when a new row is acknowledged', async () => {
   const fixture = port();
   const rows = Array.from({ length: 20 }, (_, index) => ({

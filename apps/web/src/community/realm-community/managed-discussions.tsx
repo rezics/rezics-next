@@ -13,6 +13,8 @@ import { DiscussionActivity, replyLabel } from '../../threads/discussion-activit
 import { useDiscussionOpening } from '../../threads/discussion-trail';
 import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionToolbar } from '../../threads/discussion-sort';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { SubjectPaging } from './linked-subject-trail';
 import { m } from '../../paraglide/messages.js';
 import { browserSessionOwner } from '../../reader/lifetime';
 import { websiteSignInHref } from '../../session/return-target';
@@ -283,7 +285,7 @@ function Results({
   path,
   current,
   query,
-  previous,
+  paging,
   submit,
   replySearch,
   replies,
@@ -301,7 +303,7 @@ function Results({
   path: string;
   current: () => boolean;
   query: ManagedFilters;
-  previous: string | undefined;
+  paging: SubjectPaging;
   submit: (href: string, document: Document) => void;
   replySearch:
     | { key: string; realmOwner: string; publicRead: boolean; viewerId: string | null; isCurrent(): boolean }
@@ -533,40 +535,13 @@ function Results({
         current={current}
         replies={replies}
       />
-      {cursor || page.nextCursor ? (
-        <nav className="flex flex-wrap gap-2" aria-label={m.board_threads_heading()}>
-          {cursor ? (
-            <a
-              className={directoryPaging}
-              href={managedHref(path, first)}
-              data-history-return-key="results-start"
-              data-discovery-focus="results"
-            >
-              {m.subject_discussion_first_page()}
-            </a>
-          ) : null}
-          {cursor && previous ? (
-            <a
-              className={directoryPaging}
-              href={managedHref(path, { ...first, cursor: previous })}
-              data-history-return-key="results-previous"
-              data-discovery-focus="results"
-            >
-              {m.realm_linked_previous_results()}
-            </a>
-          ) : null}
-          {page.nextCursor ? (
-            <a
-              className={cn(directoryPaging, 'ms-auto')}
-              href={managedHref(path, { ...first, cursor: page.nextCursor })}
-              data-history-return-key="results-next"
-              data-discovery-focus="results"
-            >
-              {m.threads_next_page()}
-            </a>
-          ) : null}
-        </nav>
-      ) : null}
+      <VisitedPageNavigation
+        {...paging}
+        section={m.board_threads_heading()}
+        current={cursor}
+        offered={page.nextCursor}
+        href={(target) => managedHref(path, target ? { ...first, cursor: target } : first)}
+      />
       {canConfigure && 'canManage' in page && page.canManage ? (
         <a
           className={cn(textLink, 'text-muted-foreground')}
@@ -671,6 +646,7 @@ function ManagedDiscussions({
     retired: closed || stale || result?.kind === 'denied',
     current: resultCurrent,
     visit: navigation.visit,
+    turn: navigation.turn,
   });
   const reload = () => {
     if (resultCurrent()) void loaded.refetch();
@@ -723,7 +699,7 @@ function ManagedDiscussions({
             query={query}
             locale={locale}
             coverSrc={coverSrc}
-            previous={trail.previousResults}
+            paging={trail.resultsPaging}
             submit={navigation.submit}
             replySearch={replySearch}
             replies={replies}

@@ -13,6 +13,20 @@ input and control boundaries, selection and focus indicators and table borders.
 Review mounted phone and desktop layouts. Align text, spacing and hit targets to shared control sizes.
 Match the reference viewport when comparing control order and geometry.
 
+### Search result rows
+
+Use [FeedCard](../../packages/ui/docs/lists.md#feed-cards) for one ranked destination. Help readers
+recognize the record, see what matched and tell similar results apart. Keep the title, linked credits,
+resource menu and destination consistent with Feed. Leave stream reactions, reply counts and
+recommendation explanations to the feed. A missing value needs no placeholder.
+
+Choose the smallest set of facts that distinguishes the result. For people keep the name, aliases and
+identity. For releases keep the date, platform or version. For a Book put the portrait beside the title,
+author, two-line synopsis and a final line of genre, length and visible topic badges. Preserve
+translation and publication facts for editions. Show a verified matching passage in place of an
+unrelated opening. Keep facts attached to their actual source and destination.
+[Web examples and disclosure rules](../../apps/web/src/search/results.md#distinguish-same-name-results)
+
 ## Reading controls
 
 Give a reading feed one row directly below the shell. Start with the stream switcher, end with
@@ -20,13 +34,13 @@ controls for the current results and put the first item against the divider. Let
 scroll sideways and reveal the active tab. Keep the controls in reach without wrapping the row.
 A directory link, persistent preference or duplicate page heading costs the reader a line on every visit.
 
-| Reader decision | Placement and behavior |
-| --- | --- |
-| Switch streams | Keep the current name, weight and underline visible. Offer full names and a way to distinguish duplicates. Put adding a saved feed beside the tabs on a wide screen. |
-| Change one order | Show the actual choice and one chevron. Open a nearby menu, mark the active choice and close on selection. Use **Best** for ranked recommendations and **Newest** for a chronological stream. |
-| Narrow results | Use one labelled sliders icon. Count applied conditions only. Open a panel for multiple fields, sections, recovery or an explicit Apply step. Keep the selections, individual removal and clear action together. |
-| Combine phone actions | In a feed with several controls, give the tab strip one adjacent trigger and one sheet. Open on **Filters**, then offer **Sort** and **Add feed** when available. Render sort choices directly in the tab. Keep the tab strip still while long contents scroll. |
-| Change future recommendations | Use **Settings → Feeds → Recommendation preferences** for editing, preview and saving. Keep explanations and recovery available where an item appears or is hidden. |
+| Reader decision               | Placement and behavior                                                                                                                                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Switch streams                | Keep the current name, weight and underline visible. Offer full names and a way to distinguish duplicates. Put adding a saved feed beside the tabs on a wide screen.                                                                                            |
+| Change one order              | Show the actual choice and one chevron. Open a nearby menu, mark the active choice and close on selection. Use **Best** for ranked recommendations and **Newest** for a chronological stream.                                                                   |
+| Narrow results                | Use one labelled sliders icon. Count applied conditions only. Open a panel for multiple fields, sections, recovery or an explicit Apply step. Keep the selections, individual removal and clear action together.                                                |
+| Combine phone actions         | In a feed with several controls, give the tab strip one adjacent trigger and one sheet. Open on **Filters**, then offer **Sort** and **Add feed** when available. Render sort choices directly in the tab. Keep the tab strip still while long contents scroll. |
+| Change future recommendations | Use **Settings → Feeds → Recommendation preferences** for editing, preview and saving. Keep explanations and recovery available where an item appears or is hidden.                                                                                             |
 
 Opening the panel or changing its tab must preserve the result and any unfinished inputs. Fetch a
 directory when the reader opens that specific field. When a filter acts immediately, **View results**
@@ -107,13 +121,19 @@ revisiting known results. Short previews can link directly to the full list.
   or access to an arbitrary page. Use a bounded seek for a direct jump. Never fetch every intervening page.
   Keep private positions within their owner and retire them when identity or access changes.
 
-Put [page navigation](../../packages/ui/src/components/page-navigation.tsx) after the rows.
-Use previous and next labels with the known current position as quiet text. Keep ordering and filter
-changes above the rows. Give exact jump and retry controls their own names.
-Choose the shared implementation by the destinations the data source actually provides.
+For explicit paging, use [numbered destinations](../../packages/ui/src/components/page-navigation.tsx).
+Put them by the results and repeat them at the end of a long page. Show `1 2 3 … 677` at the start
+and `1 … 337 338 339 … 677` around page 338 when all those pages are directly reachable. At every width
+keep one focusable target per destination in each group. Mark the current number with `aria-current`.
+Avoid a standalone previous / current / next strip.
 
-- [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) supports indexed
-  destinations. Expose a jump only within the range the owner can serve directly.
+Each ellipsis opens one focused page field. Enter or submit goes directly to a valid number.
+Keep invalid input editable and explain the served range. Escape returns focus to that ellipsis.
+Hide the field at rest. Never draw an ellipsis over an unreachable gap. Check this from the visible
+trigger on both phone and desktop, including the middle of a long list with two gaps.
+
+- [IndexedPageNavigation](../../packages/ui/src/components/page-navigation.tsx) owns the numbers and jump.
+  [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) binds Web addresses.
 - [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) offers the first page,
   known earlier positions and the supplied continuation. Use links for shareable addresses and commands
   for private state. Advance the [page trail](../../apps/web/src/search/visited-pages.ts) on success.

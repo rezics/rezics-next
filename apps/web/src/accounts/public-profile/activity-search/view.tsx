@@ -7,6 +7,7 @@ import { useOperationAdmission } from '../../../kernel/exposure';
 import { personalRead } from '../../../kernel/query';
 import { m } from '../../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { PublicResultWindow } from '../../../search/public-result-window';
 import { searchSessionOwner } from '../../../search/search-session-owner';
 import { browserSessionOwner } from '../../../session/browser-state';
@@ -47,6 +48,7 @@ function ProfileActivitySearchVisit({
   hash,
   children,
 }: ContributionSearchInput & { search: string; hash: string }) {
+  const router = useRouter({ warn: false });
   const pathname = accountHref(locale, handle, view);
   const { active, valid, selection } = profileActivityAddress(view, search);
   const options = { locale: isLocale(locale) ? locale : 'en' };
@@ -138,27 +140,17 @@ function ProfileActivitySearchVisit({
                     : { kind: state.next ? 'sparse' : 'empty' }
                 }
                 navigation={
-                  state.next || selection.cursor ? (
-                    <div className="flex flex-wrap gap-3">
-                      {selection.cursor && (
-                        <ContributionLink
-                          href={href({ view: selection.view, text: selection.text })}
-                          className={actionClass}
-                        >
-                          {m.public_account_start_again({}, options)}
-                        </ContributionLink>
-                      )}
-                      {state.next && (
-                        <ContributionLink
-                          href={href({ ...selection, cursor: state.next })}
-                          rel="next"
-                          className={actionClass}
-                        >
-                          {m.public_account_next({}, options)}
-                        </ContributionLink>
-                      )}
-                    </div>
-                  ) : null
+                  <VisitedPageNavigation
+                    current={selection.cursor}
+                    offered={state.next}
+                    locale={locale}
+                    section={m.search_results({}, options)}
+                    href={(cursor) => href({ view: selection.view, text: selection.text, ...(cursor && { cursor }) })}
+                    onMove={({ href }) => {
+                      if (!router) return false;
+                      router.history.push(href);
+                    }}
+                  />
                 }
               />
             </>

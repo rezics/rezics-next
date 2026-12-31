@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { LockKeyhole } from 'lucide-react';
 import { useOperation } from '../../session/reader';
 import { PageContent } from '../../shell/page-content';
@@ -7,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../../shell/page-heading';
-import { getLocale } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import type { OwnVoteEntry, OwnVotesPage } from './types';
 import { executeOwnVoteIntent, voteReadbackForIntent, type OwnVotesRead } from './actions';
@@ -224,8 +226,7 @@ export function CurrentViewerOwnVotesPage({
       {...(admittedReturn ? { returnIndex: admittedReturn.index } : {})}
       onDeparturePair={returnVisit.inspect}
       {...(origin.isCurrent() ? { onNavigate: (destination: OwnVotesCoordinateMove) => void move(destination) } : {})}
-      hasPrevious={coordinates.hasPrevious}
-      previousCursor={coordinates.previousCursor}
+      trail={coordinates.trail}
       firstAvailable={cursor !== null || invalidAddress}
       confirmMovement={confirmMovement}
     />
@@ -258,8 +259,7 @@ export function OwnVotesWorkspace({
   returnIndex,
   onDeparturePair,
   onNavigate,
-  hasPrevious = false,
-  previousCursor = null,
+  trail = startTrail(cursor ?? undefined),
   firstAvailable = cursor !== null,
   confirmMovement,
 }: {
@@ -284,8 +284,7 @@ export function OwnVotesWorkspace({
   returnIndex?: Map<string, OwnVoteEntry>;
   onDeparturePair?: (pair: VotePair | null) => void;
   onNavigate?: (move: OwnVotesCoordinateMove) => void;
-  hasPrevious?: boolean;
-  previousCursor?: string | null;
+  trail?: PageTrail;
   firstAvailable?: boolean;
   confirmMovement?: OwnVotesDepartureRef | undefined;
 }) {
@@ -653,6 +652,13 @@ export function OwnVotesWorkspace({
   };
 
   const audienceSearch = audience ? { audience } : {};
+  const previousCursor = trail.prior.at(-1) ?? null;
+  const pageHref = (cursor?: string) => {
+    const query = new URLSearchParams();
+    if (audience) query.set('audience', audience);
+    if (cursor !== undefined) query.set('cursor', cursor);
+    return localizeHref('/library/ratings' + (query.size ? '?' + query : ''));
+  };
   const Region = embedded ? 'section' : PageContent;
   return (
     <Region
@@ -804,45 +810,63 @@ export function OwnVotesWorkspace({
               {m.library_my_ratings_retry_page()}
             </Button>
           ) : null}
-          <nav
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden"
-            aria-label={m.library_my_ratings_heading()}
-          >
-            {cursor !== null ? (
-              <Link
-                className={windowLink}
-                to="/library/ratings"
-                search={audienceSearch}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) => navigateLink(event, { kind: 'first', cursor: null })}
-              >
-                {m.library_my_ratings_first()}
-              </Link>
-            ) : null}
-            {hasPrevious ? (
-              <Link
-                className={windowLink}
-                to="/library/ratings"
-                search={previousCursor === null ? audienceSearch : { ...audienceSearch, cursor: previousCursor }}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) =>
-                  navigateLink(event, { kind: 'previous', cursor: previousCursor })
-                }
-              >
-                {m.library_my_ratings_previous()}
-              </Link>
-            ) : null}
-            {visiblePage.next ? (
-              <Link
-                className={windowLink}
-                to="/library/ratings"
-                search={{ ...audienceSearch, cursor: visiblePage.next }}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) =>
-                  navigateLink(event, { kind: 'continue', cursor: visiblePage.next! })
-                }
-              >
-                {m.library_my_ratings_continue()}
-              </Link>
-            ) : null}
-          </nav>
+          {trail.page !== null ? (
+            <VisitedPageNavigation
+              current={cursor ?? undefined}
+              offered={visiblePage.next}
+              section={m.library_my_ratings_heading()}
+              locale={locale}
+              trail={trail}
+              href={pageHref}
+              onMove={(_activation, cursor, move) => {
+                if (!presentationCurrent()) return;
+                if (!onNavigate) return false;
+                onNavigate({ kind: move === 'next' ? 'continue' : move, cursor: cursor ?? null });
+              }}
+            />
+          ) : (
+            <nav
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden"
+              aria-label={m.library_my_ratings_heading()}
+            >
+              {cursor !== null ? (
+                <Link
+                  className={windowLink}
+                  to="/library/ratings"
+                  search={audienceSearch}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) =>
+                    navigateLink(event, { kind: 'first', cursor: null })
+                  }
+                >
+                  {m.library_my_ratings_first()}
+                </Link>
+              ) : null}
+              {trail.prior.length > 0 ? (
+                <Link
+                  className={windowLink}
+                  to="/library/ratings"
+                  search={previousCursor === null ? audienceSearch : { ...audienceSearch, cursor: previousCursor }}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) =>
+                    navigateLink(event, { kind: 'previous', cursor: previousCursor })
+                  }
+                >
+                  {m.library_my_ratings_previous()}
+                </Link>
+              ) : null}
+              {visiblePage.next ? (
+                <Link
+                  className={windowLink}
+                  to="/library/ratings"
+                  search={{ ...audienceSearch, cursor: visiblePage.next }}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) =>
+                    navigateLink(event, { kind: 'continue', cursor: visiblePage.next! })
+                  }
+                >
+                  {m.library_my_ratings_continue()}
+                </Link>
+              ) : null}
+            </nav>
+          )}
           {visiblePage.votes.length && (cursor !== null || visiblePage.next) ? (
             <p className="text-xs text-muted-foreground">{m.library_my_ratings_page_order()}</p>
           ) : null}

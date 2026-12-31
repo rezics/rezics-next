@@ -73,7 +73,12 @@ describe('native catalogue work-parts correction', () => {
       await openWorkParts(page, fixture.series);
       const relation = page.getByLabel('Relation', { exact: true });
       await chooseBrowserSelect(relation, 'Members');
-      await playExpect(page.getByRole('button', { name: m.work_parts_more(), exact: true })).toBeVisible();
+      await playExpect(
+        page.getByRole('button', {
+          name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.work_parts_title()].join(' · '),
+          exact: true,
+        }),
+      ).toBeVisible();
       await playExpect(page.getByRole('status').filter({ hasText: '21' }).first()).toBeVisible();
       await playExpect(page.getByText(m.work_parts_slice(), { exact: false })).toBeVisible();
       const accuracy = fixture.memberStream.count.exact ? m.work_parts_exact() : m.work_parts_at_least();
@@ -87,7 +92,12 @@ describe('native catalogue work-parts correction', () => {
       if (fixture.memberStream.caughtUp) await playExpect(freshness).not.toBeVisible();
       else await playExpect(freshness).toBeVisible();
 
-      await page.getByRole('button', { name: m.work_parts_more(), exact: true }).click();
+      await page
+        .getByRole('button', {
+          name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.work_parts_title()].join(' · '),
+          exact: true,
+        })
+        .click();
       const lastBook = fixture.books[20]!;
       await playExpect(page.getByRole('heading', { name: lastBook.label, exact: true })).toBeVisible();
       await playExpect(page.getByRole('heading', { name: fixture.books[0]!.label, exact: true })).not.toBeVisible();

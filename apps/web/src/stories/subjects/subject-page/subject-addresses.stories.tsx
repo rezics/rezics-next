@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { ComponentProps } from 'react';
+import { storyVisitor, useStoryVisitor } from '../../support/visitor';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { realmShelfReturn } from '../../../community/realm-reading-return';
 import { communityPublicationVisitHref } from '../../../features/pages/subject-visit-navigation';
@@ -23,7 +23,6 @@ import { openBookDetails } from '../../support/book-showcase-story';
 import { bookShelfState } from '../../support/book-shelf';
 import { PageStory, type PageStoryContext, type PreparePageFixture } from '../../page';
 
-type Visitor = Pick<ComponentProps<typeof PageStory>, 'visitor'>;
 const meta = {
   title: 'Subjects/Subject Page/Saved addresses',
   id: 'pages-subjects-saved-addresses',
@@ -36,11 +35,9 @@ const meta = {
       },
     },
   },
-  args: { visitor: 'Signed Out' },
-  argTypes: { visitor: { control: 'radio', options: ['Signed Out', 'Signed In'] } },
-} satisfies Meta<Visitor>;
+} satisfies Meta;
 export default meta;
-type Story = StoryObj<Visitor>;
+type Story = StoryObj<typeof meta>;
 
 let router: PageStoryContext['router'] | undefined;
 function observe(current: PageStoryContext) {
@@ -51,14 +48,12 @@ function observe(current: PageStoryContext) {
 }
 
 function visit(path: (member: boolean) => string, prepare: PreparePageFixture, accountId = accounts.accounts[0]!.id) {
-  return function Address({ visitor }: Visitor) {
-    const member = visitor === 'Signed In';
+  return function Address() {
+    const member = useStoryVisitor() === 'Signed In';
     return (
       <PageStory
         path={path(member)}
-        visitor={visitor}
-        credentialMode={member ? 'session' : 'anonymous'}
-        accountId={member ? accountId : undefined}
+        accountId={accountId}
         prepareFixture={prepare}
         onReady={observe}
         previewNewTabs
@@ -100,8 +95,8 @@ export const ShortReading: Story = {
     () => prepareClubVisit('reading'),
     clubMember,
   ),
-  play: async ({ canvasElement, args }) => {
-    await selectedReading(canvasElement, args.visitor === 'Signed In');
+  play: async ({ canvasElement, globals }) => {
+    await selectedReading(canvasElement, storyVisitor(globals) === 'Signed In');
   },
 };
 
@@ -114,10 +109,9 @@ async function retryButton(canvasElement: HTMLElement, address: string) {
 
 export const OpeningFailure: Story = {
   name: 'Choose how to reopen the reading group’s book',
-  args: { visitor: 'Signed In' },
   render: visit(clubAddress, () => prepareClubVisit('opening-failure'), clubMember),
-  play: async ({ canvasElement, args }) => {
-    await retryButton(canvasElement, clubAddress(args.visitor === 'Signed In'));
+  play: async ({ canvasElement, globals }) => {
+    await retryButton(canvasElement, clubAddress(storyVisitor(globals) === 'Signed In'));
     await expect(within(canvasElement).getByRole('link', { name: m.subject_context_switch_global() })).toBeVisible();
   },
 };
@@ -126,8 +120,8 @@ export const RecoverSources: Story = {
   ...OpeningFailure,
   name: 'Retry the same reading and inspect the source of the chosen passage',
   tags: ['!dev', '!autodocs', 'interaction'],
-  play: async ({ canvasElement, args }) => {
-    const member = args.visitor === 'Signed In';
+  play: async ({ canvasElement, globals }) => {
+    const member = storyVisitor(globals) === 'Signed In';
     await userEvent.click(await retryButton(canvasElement, clubAddress(member)));
     const source = await selectedReading(canvasElement, member);
     const destination = source.getAttribute('href');
@@ -162,10 +156,10 @@ export const RestrictedEditions: Story = {
     () => subjectViewHref(work(), getLocale(), 'overview'),
     () => prepareBookShowcase('editions-denied'),
   ),
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement, globals }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: work().label });
-    if (args.visitor === 'Signed In') await bookShelfState({ canvasElement });
+    if (storyVisitor(globals) === 'Signed In') await bookShelfState({ canvasElement });
     const shelf = await canvas.findByRole('region', { name: m.work_franchise_title() });
     await expect(shelf).toHaveTextContent(storyTitle());
     const details = await openBookDetails({ canvasElement });
@@ -217,7 +211,6 @@ export const QuotationsFromSideStories: Story = {
 
 export const RenamedRelations: Story = {
   name: 'Open Side stories after the book was renamed',
-  args: { visitor: 'Signed In' },
   render: visit(renamed, ready),
   play: sideStoriesSelected,
 };
@@ -271,7 +264,6 @@ async function fullWindow(canvasElement: HTMLElement) {
 
 export const AuthorBooks: Story = {
   name: 'Browse Nao Mizuno’s bibliography',
-  args: { visitor: 'Signed In' },
   render: visit(() => '/subjects/' + bookAuthor.id + '/relations' + authorProperty, ready),
   play: async ({ canvasElement }) => {
     await fullWindow(canvasElement);
@@ -318,7 +310,6 @@ async function interruptedBooks(canvasElement: HTMLElement) {
 
 export const FailedBibliography: Story = {
   name: 'Restart a failed window in the same bibliography',
-  args: { visitor: 'Signed In' },
   render: visit(bibliography, () => prepareBookShowcase('bibliography-restart')),
   play: async ({ canvasElement }) => {
     await interruptedBooks(canvasElement);

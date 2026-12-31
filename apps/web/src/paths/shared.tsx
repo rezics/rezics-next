@@ -3,10 +3,14 @@ import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Check, Copy, Star } from 'lucide-react';
+import { useRouter } from '@tanstack/react-router';
 import { useEffect, useId, useState } from 'react';
 import { ShareLinkField } from '../media/share-link-field';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { browserSessionOwner } from '../session/browser-state';
 import { browserPublicOrigin } from '../shell/origin';
 
 export const linkClass =
@@ -167,24 +171,36 @@ export function PageLinks({
   after,
   next,
   href,
+  section,
+  viewer,
+  roots = false,
 }: {
   after: string | undefined;
   next: string | null;
   href: (cursor?: string) => string;
+  section: string;
+  viewer: string | null;
+  roots?: boolean;
 }) {
-  if (!after && !next) return null;
+  const router = useRouter();
+  const session = browserSessionOwner.getSnapshot().revision;
+  // Changing a sibling directory must neither renumber this one nor lose its cursor in the URL.
+  const root = new URL(href(), 'https://rezics.invalid');
+  root.searchParams.delete('after');
+  root.searchParams.delete('rootsAfter');
+  root.searchParams.sort();
+  const scope = JSON.stringify([viewer, session, section, root.href]);
+  const trail = useAdmittedPageTrail(scope, after, next, 'ready', roots ? 'path-roots' : 'path-bindings');
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      {after && (
-        <a className={linkClass} href={href()}>
-          {m.settings_managed_first_page()}
-        </a>
-      )}
-      {next && (
-        <a className={linkClass} href={href(next)}>
-          {m.search_window_next()}
-        </a>
-      )}
-    </div>
+    <VisitedPageNavigation
+      section={section}
+      current={after}
+      offered={next}
+      href={href}
+      trail={trail}
+      onMove={({ href }) => {
+        if (session === browserSessionOwner.getSnapshot().revision) void router.navigate({ href });
+      }}
+    />
   );
 }

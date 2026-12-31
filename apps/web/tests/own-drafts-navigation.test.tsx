@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
@@ -36,7 +37,7 @@ test('only admitted discussion openings link to Studio and preserve the current 
     const link = () => f.host.querySelector<HTMLAnchorElement>('a[href*="/studio?"]');
     expect(link()?.getAttribute('href')).toBe(`/en/studio?postId=${row().id}`);
     expect(link()?.getAttribute('role')).toBeNull();
-    await f.click('Continue to older drafts');
+    await f.move('next');
     const destination = new URL(link()!.getAttribute('href')!, 'https://site.test');
     expect(destination.pathname).toBe('/en/studio');
     expect([...destination.searchParams]).toEqual([
@@ -92,18 +93,16 @@ test('continues through a terminal page, returns with fresh metadata, and delibe
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    await f.click('Continue to older drafts');
-    await f.click('Continue to older drafts');
+    await f.move('next');
+    await f.move('next');
     expect(f.host.textContent).toContain('Terminal window');
     expect(f.host.textContent).not.toContain('First window');
-    await f.click('Previous page');
+    await f.move('previous');
     expect(f.host.textContent).toContain('Second window');
-    await f.click(m.own_drafts_first_page());
+    await f.move('first');
     expect(f.host.textContent).toContain('First window');
     expect(requests).toEqual([undefined, 'cursor-one', 'cursor-two', 'cursor-one', undefined]);
-    expect([...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Previous page')).toBe(
-      false,
-    );
+    expect(Boolean(pageButton(f.host, 'previous'))).toBe(false);
   } finally {
     await f.close();
   }
@@ -127,11 +126,11 @@ test('an empty terminal window can return, and preparation never claims the inve
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    await f.click('Continue to older drafts');
+    await f.move('next');
     expect(f.host.textContent).toContain(m.own_drafts_empty_page());
     expect(f.host.querySelectorAll('li')).toHaveLength(0);
-    expect(f.host.textContent).not.toContain(m.own_drafts_continue());
-    await f.click('Previous page');
+    expect(pageButton(f.host, 'next')).toBeUndefined();
+    await f.move('previous');
     expect(f.host.textContent).toContain('One draft');
     await f.click(m.own_drafts_refresh());
     expect(f.host.textContent).toContain(m.own_drafts_preparing());
@@ -174,21 +173,19 @@ test('Previous and cursor-free First retain exact failed targets for Retry', asy
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    await f.click('Continue to older drafts');
-    await f.click('Continue to older drafts');
-    await f.click('Previous page');
+    await f.move('next');
+    await f.move('next');
+    await f.move('previous');
     expect(f.host.textContent).toContain(m.own_drafts_unavailable());
     expect(f.host.querySelectorAll('li')).toHaveLength(0);
     await f.click('Retry this page');
     expect(f.host.textContent).toContain('Middle window');
-    await f.click(m.own_drafts_first_page());
+    await f.move('first');
     expect(f.host.textContent).toContain(m.own_drafts_unavailable());
     await f.click('Retry this page');
     expect(f.host.textContent).toContain('First window');
     expect(requests).toEqual([undefined, 'cursor-one', 'cursor-two', 'cursor-one', 'cursor-one', undefined, undefined]);
-    expect([...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Previous page')).toBe(
-      false,
-    );
+    expect(Boolean(pageButton(f.host, 'previous'))).toBe(false);
   } finally {
     await f.close();
   }
@@ -213,17 +210,13 @@ test('keeps eight predecessors and follows a refetched page when branching after
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    for (let index = 0; index < 10; index++) await f.click('Continue to older drafts');
+    for (let index = 0; index < 10; index++) await f.move('next');
     expect(f.host.textContent).toContain('Window 10');
-    expect(
-      [...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === m.own_drafts_first_page()),
-    ).toBe(true);
-    for (let index = 0; index < 8; index++) await f.click('Previous page');
+    expect(Boolean(pageButton(f.host, 'first'))).toBe(true);
+    for (let index = 0; index < 8; index++) await f.move('previous');
     expect(f.host.textContent).toContain('Window 2 refreshed');
-    expect([...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Previous page')).toBe(
-      false,
-    );
-    await f.click('Continue to older drafts');
+    expect(Boolean(pageButton(f.host, 'previous'))).toBe(false);
+    await f.move('next');
     expect(f.host.textContent).toContain('Branched window');
     expect(requests.at(-1)).toBe('branch-after-return');
   } finally {
@@ -260,7 +253,7 @@ test('rapid activation admits one request; replacement retires a late cursor and
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader: readerA });
-    const continueButton = button(f.host, 'Continue to older drafts');
+    const continueButton = pageButton(f.host, 'next')!;
     await act(async () => {
       continueButton.click();
       continueButton.click();
@@ -270,7 +263,7 @@ test('rapid activation admits one request; replacement retires a late cursor and
     expect(f.host.textContent).toContain(m.own_drafts_loading());
     expect(button(f.host, m.own_drafts_inspect()).disabled).toBe(true);
     expect(f.host.querySelector('a[href*="/studio?"]')).toBeNull();
-    expect(button(f.host, m.own_drafts_continue())).toBe(continueButton);
+    expect(pageButton(f.host, 'next')).toBe(continueButton);
     expect(continueButton.getAttribute('aria-disabled')).toBe('true');
     await f.render({ identity, active: true, reader: readerB });
     expect(nextSignal?.aborted).toBe(true);
@@ -284,7 +277,7 @@ test('rapid activation admits one request; replacement retires a late cursor and
     expect(bodySignal?.aborted).toBe(false);
     await f.click('Return to drafts');
     expect(bodySignal?.aborted).toBe(true);
-    await f.click('Continue to older drafts');
+    await f.move('next');
     await act(async () => finishBody(selected(row(), 'Late selected bytes')));
     expect(f.host.querySelector('article')).toBeNull();
     expect(f.host.textContent).not.toContain('Late selected bytes');
@@ -314,7 +307,7 @@ test('refresh retries the same cursor and filters new metadata only for the same
   const input = () => f.host.querySelector<HTMLInputElement>('input[type=search]')!;
   try {
     await f.render({ identity, active: true, reader });
-    await f.click(m.own_drafts_continue());
+    await f.move('next');
     await act(async () => user.type(input(), 'Early'));
     await f.click(m.own_drafts_refresh());
     expect(f.host.querySelector('input[type=search]')).toBeNull();
@@ -357,7 +350,7 @@ test.each(['viewer', 'epoch'] as const)('%s mismatch permanently retires paginat
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    await f.click('Continue to older drafts');
+    await f.move('next');
     expect(f.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_denied({}, { locale: 'en' }));
     expect(f.host.textContent).not.toContain('Admitted window');
     expect(f.host.textContent).not.toContain('Retired window');
@@ -387,7 +380,7 @@ test.each(['stale', 'concealed'] as const)('%s selection reloads its page withou
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader });
-    await f.click(m.own_drafts_continue());
+    await f.move('next');
     await f.click(m.own_drafts_inspect());
     expect(requests).toEqual([undefined, 'older']);
     expect(f.host.textContent).not.toContain('Original title');
@@ -405,7 +398,7 @@ test.each(['stale', 'concealed'] as const)('%s selection reloads its page withou
     expect(inspections).toBe(1);
     expect(f.host.textContent).toContain('Replacement window');
     expect(f.window.document.activeElement).toBe(f.host.querySelector('h1'));
-    await f.click(m.own_drafts_previous());
+    await f.move('previous');
     expect(f.host.textContent).toContain('First window');
   } finally {
     await f.close();
@@ -484,7 +477,7 @@ test('keyboard movement focuses the inventory heading only while its handoff rem
     expect(f.window.document.activeElement).toBe(outside);
     expect(f.host.textContent).toContain('First window again');
 
-    const next = button(f.host, 'Continue to older drafts');
+    const next = pageButton(f.host, 'next')!;
     await act(async () => {
       next.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       next.click();
@@ -513,9 +506,7 @@ test('rejects malformed next coordinates and requires explicit First', async () 
     await f.render({ identity, active: true, reader });
     expect(f.host.textContent).toContain(m.own_drafts_restart_required());
     expect(f.host.querySelectorAll('li')).toHaveLength(0);
-    expect(
-      [...f.host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Continue to older drafts'),
-    ).toBe(false);
+    expect(Boolean(pageButton(f.host, 'next'))).toBe(false);
     await f.click(m.own_drafts_first_page());
     expect(f.host.textContent).toContain('First window');
     expect(requests).toEqual([undefined, undefined]);

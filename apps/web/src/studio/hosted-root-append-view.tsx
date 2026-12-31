@@ -1,3 +1,4 @@
+import { HostedOutlinePages } from './hosted-outline-pages';
 import { RevisionReference } from './version-reference';
 import { fullDateTime } from '../threads/byline-time';
 import { ExactVersionDetails } from './revisions';
@@ -20,6 +21,7 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
   return (
     <section
       className="studio-stack"
+      tabIndex={-1}
       aria-label={m.studio_root_append_outline({}, options)}
       aria-busy={state.kind === 'loading'}
     >
@@ -37,7 +39,12 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
         </div>
       ) : null}
       {state.kind === 'ready' ? (
-        <>
+        <HostedOutlinePages
+          section={m.studio_root_append_outline({}, options)}
+          locale={locale}
+          window={window}
+          page={state.page}
+        >
           {!state.page.items.length ? <p>{m.studio_root_append_empty_page({}, options)}</p> : null}
           <ol className="studio-draft-list">
             {state.page.items.map((item) => (
@@ -51,14 +58,7 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
               </li>
             ))}
           </ol>
-          {state.page.nextCursor !== null ? (
-            <div className="studio-action-row">
-              <Button className="ui-control" type="button" variant="outline" onClick={() => void window.next()}>
-                {m.studio_root_append_next({}, options)}
-              </Button>
-            </div>
-          ) : null}
-        </>
+        </HostedOutlinePages>
       ) : null}
     </section>
   );

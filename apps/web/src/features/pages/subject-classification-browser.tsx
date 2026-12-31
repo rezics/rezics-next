@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -11,7 +13,7 @@ import {
 } from './subject-classification-window';
 
 type Page = ClassificationPosition & {
-  history: (string | null)[];
+  trail: PageTrail;
   result?: ClassificationWindow | 'failed';
 };
 type Move = (action: () => void) => void;
@@ -42,13 +44,14 @@ export function useClassificationBrowser({
   const [visit, setVisit] = useState<{ scope: object; address?: string | undefined; page?: Page }>(() => ({
     scope,
     address,
-    ...(initial && { page: { ...initial, history: [] } }),
+    ...(initial && { page: { ...initial, trail: startTrail(initial.cursor ?? undefined) } }),
   }));
   if (visit.scope !== scope)
     setVisit({
       scope,
       address,
-      ...(address !== visit.address && initial && { page: { ...initial, history: [] } }),
+      ...(address !== visit.address &&
+        initial && { page: { ...initial, trail: startTrail(initial.cursor ?? undefined) } }),
     });
   const page = visit.scope === scope ? visit.page : undefined;
   useEffect(() => {
@@ -79,7 +82,8 @@ export function useClassificationBrowser({
     setVisit((current) => (current === visit ? { scope, address, ...(next && { page: next }) } : current));
   }
   const result = page?.result && page.result !== 'failed' ? page.result : undefined;
-  const first = (property: string, cursor: string | null = null) => show({ property, cursor, history: [] });
+  const first = (property: string, cursor: string | null = null) =>
+    show({ property, cursor, trail: startTrail(cursor ?? undefined) });
   const o = { locale: locale as never };
   const notice =
     page && !result ? (
@@ -93,7 +97,7 @@ export function useClassificationBrowser({
             className="ui-control-sm"
             variant="outline"
             size="sm"
-            onClick={() => show({ property: page.property, cursor: page.cursor, history: page.history })}
+            onClick={() => show({ property: page.property, cursor: page.cursor, trail: page.trail })}
           >
             {m.subject_view_retry({}, o)}
           </Button>
@@ -102,48 +106,25 @@ export function useClassificationBrowser({
     ) : undefined;
   function navigation(move: Move, disabled = false, label = m.subject_work_tag_navigation({}, o)): ReactNode {
     if (!page || (!page.cursor && !result?.next)) return null;
-    const { cursor, property, history } = page;
+    const { cursor, property, trail } = page;
     return (
-      <nav className="flex flex-wrap items-center gap-2" aria-label={label}>
-        {cursor !== null && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={disabled}
-            onClick={() =>
-              move(() =>
-                history.length
-                  ? show({ property, cursor: history.at(-1)!, history: history.slice(0, -1) })
-                  : first(property),
-              )
-            }
-          >
-            {history.length ? m.subject_connections_previous({}, o) : m.subject_view_restart({}, o)}
-          </Button>
-        )}
-        {result?.next && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={disabled}
-            onClick={() =>
-              move(() =>
-                show({
-                  property,
-                  cursor: result.next,
-                  history: [...history, cursor].slice(-8),
-                }),
-              )
-            }
-          >
-            {m.subject_connections_next({}, o)}
-          </Button>
-        )}
-      </nav>
+      <VisitedPageNavigation
+        section={label}
+        locale={locale}
+        current={cursor ?? undefined}
+        offered={result?.next}
+        trail={trail}
+        busy={disabled}
+        onSelect={(target, direction) =>
+          move(() =>
+            show({
+              property,
+              cursor: target ?? null,
+              trail: advanceTrail(trail, cursor ?? undefined, target, direction),
+            }),
+          )
+        }
+      />
     );
   }
   function chooser(fields: ClassificationField[], move: Move) {

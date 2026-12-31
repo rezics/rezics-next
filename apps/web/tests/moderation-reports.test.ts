@@ -287,7 +287,7 @@ test('the report page retains publication context and native continuation when i
   expect(markup).toContain('Reports for this post');
   expect(markup).toContain(`&amp;place=${id(1)}&amp;thread=${id(2)}&amp;post=${id(3)}&amp;tab=appeals`);
   expect(markup).toContain('There may be more reports on the next page.');
-  expect(markup).toContain('Next page');
+  expect(markup).toContain('aria-label="Next · Page 2 · Reports"');
   expect(markup).not.toContain('sealed+native/cursor==');
   expect(markup).not.toContain('<textarea');
 });

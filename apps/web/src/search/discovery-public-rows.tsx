@@ -139,14 +139,14 @@ function ReviewRow({
               label={m.subject_spoiler_show({}, options(locale))}
               hideLabel={m.subject_spoiler_hide({}, options(locale))}
             >
-              <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
+              <p lang={searchContext.language ?? undefined} className="line-clamp-2 wrap-anywhere">
                 {excerpt}
               </p>
             </SpoilerBlur>
           ) : (
             <p
               lang={searchContext?.state === 'available' ? (searchContext.language ?? undefined) : undefined}
-              className="line-clamp-3 break-words"
+              className="line-clamp-2 wrap-anywhere"
             >
               {excerpt}
             </p>

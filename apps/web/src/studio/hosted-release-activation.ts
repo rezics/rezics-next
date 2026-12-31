@@ -1,3 +1,11 @@
+import { rememberCursor, seenCursor } from '../search/visited-pages';
+import {
+  admitVersionAddress,
+  initialVersionNavigation,
+  versionAddress,
+  type VersionMovement,
+  type VersionNavigation,
+} from './version-navigation';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOwnedBook } from './hosted-contract';
@@ -71,10 +79,15 @@ export type ActivationReadback =
   | 'empty'
   | 'verified';
 export type ActivationComparison =
-  | { kind: 'idle'; cursor?: string | null }
+  | { kind: 'idle'; cursor?: string | null; navigation?: VersionNavigation }
   | { kind: 'loading'; cursor: string | null; pausing?: true }
-  | { kind: 'ready'; cursor: string | null; page: ComparisonPage }
-  | { kind: 'failed'; cursor: string | null; reason: 'stale' | 'invalid' | 'unavailable' };
+  | { kind: 'ready'; cursor: string | null; navigation: VersionNavigation; page: ComparisonPage }
+  | {
+      kind: 'failed';
+      cursor: string | null;
+      navigation: VersionNavigation;
+      reason: 'stale' | 'invalid' | 'unavailable';
+    };
 export type ActivationState =
   | { kind: 'ended'; reason: 'session' | 'denied' }
   | {
@@ -208,25 +221,26 @@ export class HostedReleaseActivationVisit {
     this.update({ ...this.state, comparison: { ...this.state.comparison, pausing: true } });
   };
 
-  readComparison = async (direction: 'first' | 'next' | 'retry' | 'resume' = 'first') => {
+  readComparison = async (direction: VersionMovement | 'retry' | 'resume' = 'first') => {
     const read = this.options.native.readComparison;
     if (!read || !this.current() || this.comparisonRequest || this.state.kind !== 'active') return;
     const { comparison, review } = this.state;
-    if (!comparison || this.selectionChanged) return;
-    let cursor: string | null = null;
-    if (direction === 'resume') {
-      if (comparison.kind !== 'idle' || !comparison.cursor) return;
-      cursor = comparison.cursor;
-    } else if (direction === 'next') {
-      if (comparison.kind !== 'ready' || comparison.page.nextCursor === null) return;
-      cursor = comparison.page.nextCursor;
-    } else if (direction === 'retry') {
-      if (comparison.kind !== 'failed' || comparison.reason !== 'unavailable') return;
-      cursor = comparison.cursor;
-    } else {
-      // Explicit restart must survive a closed tab even if the first read is interrupted.
-      this.comparisonPosition.remember(null);
-    }
+    if (!comparison || this.selectionChanged || comparison.kind === 'loading') return;
+    if (direction === 'retry' && (comparison.kind !== 'failed' || comparison.reason !== 'unavailable')) return;
+    let navigation = comparison.navigation ?? initialVersionNavigation();
+    const address =
+      direction === 'resume'
+        ? comparison.kind === 'idle' && comparison.cursor
+          ? (navigation.staged ?? { cursor: comparison.cursor, movement: 'first' as const })
+          : null
+        : versionAddress(navigation, direction, comparison.kind === 'ready' ? comparison.page.nextCursor : null);
+    if (!address) return;
+    // An explicit restart clears the device hint even if the first read is interrupted.
+    if (direction === 'first') this.comparisonPosition.remember(null);
+    let { cursor } = address;
+    let target = address;
+    let visited = cursor ? rememberCursor(undefined, cursor) : undefined;
+    const back = address.movement === 'previous' || (direction === 'first' && comparison.kind === 'ready');
     const input: ComparisonRequest = {
       catalogueId: review.catalogueId,
       stageId: review.stageId,
@@ -252,7 +266,7 @@ export class HostedReleaseActivationVisit {
           this.update({
             ...this.state,
             phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
-            comparison: { kind: 'failed', cursor, reason },
+            comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, reason },
           });
           return;
         }
@@ -263,29 +277,49 @@ export class HostedReleaseActivationVisit {
           page.candidateGenerationId !== input.candidateGenerationId ||
           page.expectedPublicationId !== input.expectedPublicationId ||
           page.sourceRevisionId !== review.sourceRevisionId ||
-          (cursor !== null && page.nextCursor === cursor)
+          (page.nextCursor !== null && seenCursor(visited, page.nextCursor))
         ) {
           this.comparisonPosition.remember(null);
-          this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason: 'stale' } });
+          this.update({
+            ...this.state,
+            comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, reason: 'stale' },
+          });
           return;
         }
-        if (page.items.length || !page.nextCursor) {
+        // Every successful native window has an address, including automatically
+        // traversed empty ones. An explicit return stops on the selected page.
+        navigation = admitVersionAddress(navigation, target);
+        if (back || page.items.length || !page.nextCursor) {
           // Reopening must show this page again until the writer explicitly moves past it.
           this.comparisonPosition.remember(cursor);
-          this.update({ ...this.state, comparison: { kind: 'ready', cursor, page } });
+          this.update({ ...this.state, comparison: { kind: 'ready', navigation, cursor, page } });
           return;
         }
-        cursor = page.nextCursor;
+        const next = versionAddress(navigation, 'next', page.nextCursor);
+        if (!next || next.cursor === null) {
+          this.comparisonPosition.remember(null);
+          this.update({ ...this.state, comparison: { kind: 'failed', navigation, cursor, reason: 'stale' } });
+          return;
+        }
+        cursor = next.cursor;
+        visited = rememberCursor(visited, cursor);
+        target = next;
         this.comparisonPosition.remember(cursor);
         if (this.state.comparison?.kind === 'loading' && this.state.comparison.pausing) {
-          this.update({ ...this.state, comparison: { kind: 'idle', cursor } });
+          this.update({
+            ...this.state,
+            comparison: { kind: 'idle', cursor, navigation: { ...navigation, staged: target } },
+          });
           return;
         }
       }
     } catch (error) {
       if (!(error instanceof TypeError || (error instanceof DOMException && error.name === 'AbortError'))) throw error;
       if (current() && this.state.kind === 'active')
-        this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason: 'unavailable' } });
+        this.update({
+          ...this.state,
+          comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, reason: 'unavailable' },
+        });
     } finally {
       if (this.comparisonRequest === request) this.comparisonRequest = null;
     }

@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { BodyPosition } from './body-read';
 import type { DirectoryPosition } from './directory-scan';
 import type { TitlePosition } from './title-read';
@@ -36,6 +37,10 @@ export class KnowledgeNavigationReading {
   private snapshot: KnowledgeNavigationSnapshot;
   private listeners = new Set<() => void>();
   private sequence = 0;
+  private pageAddresses: CursorPage[];
+  get positions(): readonly CursorPage[] {
+    return this.pageAddresses;
+  }
   private retired = false;
   constructor(
     private read: KnowledgeNavigationReader,
@@ -43,6 +48,7 @@ export class KnowledgeNavigationReading {
     expired = false,
     private current = () => true,
   ) {
+    this.pageAddresses = firstCursorPage(frontier.request.cursor);
     this.snapshot = { state: expired ? 'changed' : 'preparing', frontier };
   }
   getSnapshot = () => this.snapshot;
@@ -56,10 +62,12 @@ export class KnowledgeNavigationReading {
     this.snapshot = snapshot;
     for (const listener of this.listeners) listener();
   }
-  async open(frontier: KnowledgeNavigationFrontier = this.snapshot.frontier) {
+  async open(frontier: KnowledgeNavigationFrontier = this.snapshot.frontier, pages?: CursorPage[]) {
     if (this.retired || !this.current()) return;
     const sequence = ++this.sequence;
     const previous = this.snapshot;
+    const addresses =
+      pages ?? (frontier === previous.frontier ? this.pageAddresses : firstCursorPage(frontier.request.cursor));
     const retained =
       previous.page?.kind === 'owned' &&
       previous.frontier.request.kind === 'owned' &&
@@ -78,10 +86,12 @@ export class KnowledgeNavigationReading {
     } catch (error) {
       if (this.retired || !this.current() || this.sequence !== sequence) return;
       if (isPlatformClosedError(error)) throw error;
+      this.pageAddresses = addresses;
       this.publish({ state: 'unavailable', frontier });
       return;
     }
     if (this.retired || !this.current() || this.sequence !== sequence) return;
+    this.pageAddresses = addresses;
     if (result.state !== 'ready') {
       this.publish({ state: result.state, frontier });
       return;
@@ -118,12 +128,17 @@ export class KnowledgeNavigationReading {
         const { cursor: _, ...request } = snapshot.frontier.request;
         void this.open({ request, breadcrumbs: [] });
       },
-      more: () => {
-        if (current() && snapshot.state === 'ready' && snapshot.page?.next)
-          void this.open({
+      turnPage: (pages: CursorPage[]) => {
+        if (!current() || snapshot.state !== 'ready') return;
+        const { cursor: _, ...request } = snapshot.frontier.request;
+        const cursor = pages.at(-1)?.cursor;
+        void this.open(
+          {
             ...snapshot.frontier,
-            request: { ...snapshot.frontier.request, cursor: snapshot.page.next },
-          });
+            request: { ...request, ...(cursor ? { cursor } : {}) },
+          },
+          pages,
+        );
       },
       root: () => {
         if (!current() || snapshot.frontier.request.kind !== 'outline') return;
@@ -164,6 +179,7 @@ export class KnowledgeNavigationReading {
   }
   retire() {
     this.retired = true;
+    this.pageAddresses = firstCursorPage();
     this.sequence++;
     this.publish({ state: 'retired', frontier: { request: { kind: 'owned' }, breadcrumbs: [] } });
     this.listeners.clear();

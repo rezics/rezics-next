@@ -1,8 +1,9 @@
+import { advanceTrail, startTrail, type PageTrail, type PageMove } from '../search/visited-pages';
 import type { Locale } from '../paraglide/runtime.js';
 import { LibraryPageStatus, LibrarySignInLink } from './page-status';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { useSession } from './application';
 import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 import { SessionRecoveryPage } from '../session';
@@ -23,6 +24,10 @@ import { readLoansCurrent, type LoansCurrentRead } from './loans-actions';
 import { loansFilterCopy } from './loans-filter-copy';
 
 const subscribe = () => () => {};
+// Keep private coordinates in the admitted browser reader. History carries only a visit identifier.
+type LoanVisit = { id: string; address: LoansAddress; trail: PageTrail };
+const visits = new WeakMap<object, LoanVisit[]>();
+type LoanPages = { trail: PageTrail; stage: (target: string | undefined, move: PageMove) => string | undefined };
 const closed: LoansOrigin = { isCurrent: () => false, headers: () => null };
 const operations = ['copy.list', 'copy.get', 'copy.create', 'copy.update'] as const;
 
@@ -63,6 +68,28 @@ export function LoansCurrent({
   if (scope.id !== origin.id)
     setScope({ id: origin.id, seed: scope.seed && !scope.hydrated && !!subject && allowed, hydrated });
   else if (scope.hydrated !== hydrated) setScope({ ...scope, hydrated });
+  const visitId = useLocation({ select: (location) => (location.state as { loanVisit?: string }).loanVisit });
+  const reader = allowed ? value.observation : undefined;
+  const visit =
+    reader && visitId
+      ? visits.get(reader)?.find((entry) => entry.id === visitId && sameLoansAddress(address, entry.address))
+      : undefined;
+  const cursor = address.cursor ?? undefined;
+  const trail = visit?.trail ?? startTrail(cursor);
+  const pages: LoanPages = {
+    trail,
+    stage: (target, move) => {
+      if (!origin.isCurrent() || !reader) return;
+      const id = crypto.randomUUID();
+      const next = {
+        id,
+        address: { ...address, cursor: target ?? null },
+        trail: advanceTrail(trail, cursor, target, move),
+      };
+      visits.set(reader, [...(visits.get(reader) ?? []).slice(-8), next]);
+      return id;
+    },
+  };
   const shown = useRef<string | null>(null);
   if (allowed) shown.current = origin.id;
   if (hydrated && (session.state === 'unknown' || session.state === 'unavailable'))
@@ -102,6 +129,7 @@ export function LoansCurrent({
       ) : null}
       <div hidden={!allowed}>
         <CurrentLoansRead
+          pages={pages}
           key={origin.id}
           subject={subject}
           address={address}
@@ -116,6 +144,7 @@ export function LoansCurrent({
 }
 
 function CurrentLoansRead({
+  pages,
   subject,
   address,
   initial,
@@ -124,6 +153,7 @@ function CurrentLoansRead({
   origin,
 }: {
   subject: string;
+  pages: LoanPages;
   address: LoansAddress;
   initial: LoansCurrentRead;
   seed: boolean;
@@ -204,6 +234,7 @@ function CurrentLoansRead({
     );
   return (
     <LoansPage
+      pages={pages}
       key={origin.id}
       page={page}
       address={address}

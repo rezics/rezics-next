@@ -182,7 +182,9 @@ metadata. Once the author requests changes, Studio advances through unchanged pa
 there is a change or the review ends. Pause after a step or reopen the sealed preparation on this
 device, including after closing the tab. Choose **Continue comparison** to resume or **Return to
 the first page** to start over. A page with changes reopens at its start until the author requests
-another page. Each open review keeps its own current position.
+another page. Each open review keeps its own current position and up to eight prior addresses.
+Count each successfully read window, including unchanged ones. Returning to an earlier page stops
+at that exact window. A saved position without local visit history reopens without a page number.
 
 Studio saves one opaque checkpoint per account, authentication epoch and Book in local storage.
 It requires the same stage, candidate generation, source revision and previous publication.

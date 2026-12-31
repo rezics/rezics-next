@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useEffect, useMemo, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -273,7 +274,7 @@ export const Sparse: Story = {
   args: { source: fixture('sparse') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await expect(await canvas.findByRole('button', { name: /account-02/ })).toBeVisible();
   },
 };
@@ -281,25 +282,25 @@ export const ThreeWindowReturn: Story = {
   args: { source: threeWindows },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     const inspectHana = await canvas.findByRole('button', { name: /account-03/ });
     await userEvent.click(inspectHana);
     await expect(await canvas.findByText('Hana Mori')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('button', { name: /account-03/ })).toHaveFocus();
-    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(canvas.getByRole('button', { name: m.rm_window_refresh_page() }));
-    await expect(canvas.getByRole('button', { name: m.realm_members_previous() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.realm_members_first() })).toBeVisible();
-    expect(canvas.queryByRole('button', { name: m.realm_members_more() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_previous() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_previous() }));
-    await expect(canvas.getByRole('button', { name: m.realm_members_more() })).toBeVisible();
-    expect(canvas.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_more() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_first() }));
-    expect(canvas.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
-    expect(canvas.queryByRole('button', { name: m.realm_members_first() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: visitedPageName('first') })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('previous') }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('previous') }));
+    await expect(canvas.getByRole('button', { name: visitedPageName('next') })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('first') }));
+    expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    expect(canvas.queryByRole('button', { name: visitedPageName('first') })).toBeNull();
   },
 };
 export const Denied: Story = {

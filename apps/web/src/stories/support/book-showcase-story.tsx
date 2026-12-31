@@ -1,3 +1,4 @@
+import { useStoryMember } from './visitor';
 import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -95,7 +96,7 @@ export function prepareBookVisit(state: BookScenario, member: boolean) {
 export function BookStory({
   state = 'rich',
   view = 'overview',
-  member = true,
+  member: fixedMember,
   subject = 'book',
   realm = false,
   reviewQuery,
@@ -114,6 +115,7 @@ export function BookStory({
   fragment?: string;
 }) {
   const locale = getLocale();
+  const member = useStoryMember(fixedMember);
   const prepareFixture = useCallback(() => {
     const release = prepareBookVisit(state, member && !realm);
     if (subject !== 'book' || !['rich', 'rating-directory', 'rating-directory-sparse', 'narration', 'narration-uncertain'].includes(state))

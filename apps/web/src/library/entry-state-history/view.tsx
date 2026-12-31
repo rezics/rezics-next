@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -349,6 +351,7 @@ function HistoryPage({
   onRefresh: () => void;
 }) {
   const [page, setPage] = useState<EntryStatePage | null>(null);
+  const [pages, setPages] = useState(() => firstCursorPage());
   const [review, setReview] = useState<{ value: EntryStateReview; credential: string } | null>(null);
   const [notice, setNotice] = useState<ReadNotice | null>(null);
   const [busy, setBusy] = useState<'page' | 'review' | null>(null);
@@ -378,7 +381,8 @@ function HistoryPage({
   const current = (id: number, ...operations: Parameters<SlotLifetime['current']>) =>
     mounted.current && flight.current === id && isCurrent(basis, ...operations);
 
-  async function load(cursor?: string) {
+  async function load(next: CursorPage[] = firstCursorPage()) {
+    const cursor = next.at(-1)?.cursor;
     if (busy || commandPending || !isCurrent(basis, 'library_entry_state_history.list')) return;
     const id = ++flight.current;
     setBusy('page');
@@ -407,6 +411,7 @@ function HistoryPage({
       ) {
         setNotice('changed');
       } else {
+        setPages(next);
         setPage(response.result.value);
       }
     } catch {
@@ -659,14 +664,16 @@ function HistoryPage({
                   </SelectContent>
                 </Select>
               </label>
-              {page.next && (
-                <Button variant="outline" disabled={!!busy || commandPending} onClick={() => void load(page.next!)}>
-                  {m.library_entry_history_next()}
+              <VisitedPageNavigation
+                section={m.library_entry_history_title()}
+                busy={!!busy || commandPending}
+                {...cursorPageNavigation(pages, page.next, (next) => void load(next))}
+              />
+              {!pages.at(-1)?.cursor && (
+                <Button variant="outline" disabled={!!busy || commandPending} onClick={() => void load()}>
+                  {m.library_entry_history_restart()}
                 </Button>
               )}
-              <Button variant="outline" disabled={!!busy || commandPending} onClick={() => void load()}>
-                {m.library_entry_history_restart()}
-              </Button>
             </div>
           )}
           {expanded && (

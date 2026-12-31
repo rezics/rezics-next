@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowUpRight, CheckCircle2, RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
@@ -76,7 +77,7 @@ export function ExternalIdentities() {
   );
 }
 type Status = Extract<Response, { kind: 'status' }>;
-type Posts = Extract<Response, { kind: 'posts' }>;
+type Posts = Extract<Response, { kind: 'posts' }> & { cursor: string | undefined };
 type Decision =
   | { kind: 'claim'; post: Contribution; connection: Connection }
   | { kind: 'unlink'; connection: Connection };
@@ -107,7 +108,7 @@ function Workspace({
   );
 
   const run = useCallback(
-    async (action: 'enter' | 'refresh' | Decision | { kind: 'next'; before: string; linkId: string }) => {
+    async (action: 'enter' | 'refresh' | Decision | { kind: 'page'; before: string | undefined; linkId: string }) => {
       const controller = mount.current;
       if (!controller || controller.signal.aborted || running.current || !current()) return;
       running.current = true;
@@ -131,7 +132,7 @@ function Workspace({
         if (action === 'enter') {
           const callback = takeTelegramReturn(viewer);
           if (callback) await request(callback);
-        } else if (typeof action === 'object' && action.kind !== 'next') {
+        } else if (typeof action === 'object' && action.kind !== 'page') {
           const key = crypto.randomUUID();
           const linkId = action.connection.linkId;
           if (action.kind === 'unlink') {
@@ -147,7 +148,7 @@ function Workspace({
         }
         let linkId: string;
         let before: string | undefined;
-        if (typeof action === 'object' && action.kind === 'next') {
+        if (typeof action === 'object' && action.kind === 'page') {
           linkId = action.linkId;
           before = action.before;
         } else {
@@ -160,8 +161,8 @@ function Workspace({
         }
         const page = await request({ op: 'page', linkId, ...(before ? { before } : {}) });
         if (page.kind !== 'posts') throw new Error('Missing page');
-        setPosts(page);
-        if (before) heading.current?.focus();
+        setPosts({ ...page, cursor: before });
+        if (typeof action === 'object' && action.kind === 'page') heading.current?.focus();
       } catch {
         if (active()) {
           setError(true);
@@ -301,16 +302,13 @@ function Workspace({
                     </li>
                   ))}
                 </ul>
-                {posts.next && (
-                  <Button
-                    disabled={busy}
-                    className="ui-control"
-                    variant="outline"
-                    onClick={() => void run({ kind: 'next', linkId: telegram.linkId, before: posts.next! })}
-                  >
-                    {m.external_identities_next()}
-                  </Button>
-                )}
+                <VisitedPageNavigation
+                  section={m.external_identities_title()}
+                  current={posts.cursor}
+                  offered={posts.next}
+                  busy={busy}
+                  onSelect={(before) => void run({ kind: 'page', linkId: telegram.linkId, before })}
+                />
               </>
             )}
           </section>

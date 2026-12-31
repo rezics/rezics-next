@@ -282,13 +282,16 @@ export const ConflictReload: Story = {
     await expect(view.queryByText(m.settings_saved())).toBeNull();
   },
 };
+const nextCollectionsPage = () =>
+  [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_collections_heading()].join(' · ');
+
 export const EmptyOwnerPage: Story = {
   render: () => <Example scenario="empty" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.settings_privacy_empty());
     await expect(view.queryByRole('combobox')).toBeNull();
-    await expect(view.queryByRole('button', { name: m.settings_privacy_load_more() })).toBeNull();
+    await expect(view.queryByRole('button', { name: nextCollectionsPage() })).toBeNull();
   },
 };
 export const OwnerPageUnavailable: Story = {
@@ -307,7 +310,7 @@ export const FailedNextPage: Story = {
   render: () => <Example scenario="paging" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(await view.findByRole('button', { name: nextCollectionsPage() }));
     await view.findByText(m.settings_privacy_unavailable());
     await view.findByRole('link', { name: initial.title });
     await expect(view.queryByText(m.settings_privacy_empty())).toBeNull();
@@ -317,12 +320,27 @@ export const NextPageRecovered: Story = {
   render: () => <Example scenario="paging" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(await view.findByRole('button', { name: nextCollectionsPage() }));
     await userEvent.click(await view.findByRole('button', { name: m.settings_retry() }));
     await view.findByRole('link', { name: 'Weekend reading' });
     await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
     await expect(view.getAllByRole('combobox')).toHaveLength(1);
-    await expect(view.queryByRole('button', { name: m.settings_privacy_load_more() })).toBeNull();
+    await expect(
+      view.queryByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 3 }), m.library_collections_heading()].join(
+          ' · ',
+        ),
+      }),
+    ).toBeNull();
+    await userEvent.click(
+      view.getByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_collections_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
+    await view.findByRole('link', { name: initial.title });
+    await expect(view.queryByRole('link', { name: 'Weekend reading' })).toBeNull();
   },
 };
 
@@ -332,7 +350,7 @@ export const CurrentPageReadRefused: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('link', { name: initial.title });
-    await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(await view.findByRole('button', { name: nextCollectionsPage() }));
     await view.findByText(m.settings_privacy_forbidden());
     await expect(view.queryByText(initial.title)).toBeNull();
     await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
@@ -503,7 +521,7 @@ export const IndependentRecoveryDelays: Story = {
     const selects = view.getAllByRole('combobox');
     await waitFor(() => expect(selects[0]).toBeEnabled());
     // Establish the page delay while the window is clean. A pending row blocks replacement.
-    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(view.getByRole('button', { name: nextCollectionsPage() }));
     await view.findByText(m.settings_privacy_page_retry_wait());
     await chooseSelectOptionByName(selects[0]!, m.settings_privacy_private());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
@@ -618,7 +636,7 @@ export const RejectedCursorRestart: Story = {
   render: () => <ListRestartExample scenario="cursor" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(await view.findByRole('button', { name: nextCollectionsPage() }));
     await view.findByText(m.settings_privacy_unavailable());
     await userEvent.click(view.getByRole('button', { name: m.settings_retry() }));
     await view.findByText(m.settings_privacy_unavailable());
@@ -638,7 +656,7 @@ export const ExhaustedListRefresh: Story = {
     await view.findAllByRole('combobox');
     const select = view.getAllByRole('combobox')[0]!;
     await expect(view.getAllByRole('combobox')).toHaveLength(2);
-    await expect(view.queryByRole('button', { name: m.settings_privacy_load_more() })).toBeNull();
+    await expect(view.queryByRole('button', { name: nextCollectionsPage() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_refresh_list() }));
     await view.findByRole('link', { name: 'Current reading' });
     await expect(view.getAllByRole('combobox')).toHaveLength(1);

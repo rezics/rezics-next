@@ -34,7 +34,6 @@ const meta = {
     },
   },
   args: {
-    visitor: 'Signed In',
     path: discoveryPath(),
     prepareFixture: () => {
       selectAnimeShowcase('rich');
@@ -51,7 +50,7 @@ export const AdmittedPreviewDeferred: Story = {
   name: 'Home',
 };
 
-export const Guest: Story = { args: { visitor: 'Signed Out' } };
+export const Guest: Story = { globals: { visitor: 'guest' } };
 
 export const Index: Story = {
   name: 'Catalogue',

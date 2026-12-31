@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, type ReactNode } from 'react';
@@ -112,9 +113,9 @@ test('ordinary overview separates a failed stream from accepted rows and retries
     expect(calls).toHaveLength(1);
     await act(async () => finish({ ok: false, reason: 'unavailable' }));
     expect(ui.host.textContent).not.toContain(m.music_location_empty());
-    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
+    expect(pageButton(ui.host, 'previous')).toBeUndefined();
     expect(ui.host.querySelector('button[aria-pressed="true"]')?.textContent).toBe('In area');
-    expect([...ui.host.querySelectorAll('button')].some((node) => node.textContent === 'Next page')).toBe(false);
+    expect(pageButton(ui.host, 'next')).toBeUndefined();
     await ui.click(m.music_location_retry());
     expect(calls[1]).toEqual(calls[0]);
     expect(ui.host.textContent).toContain('North Shore');
@@ -138,29 +139,28 @@ test('More, Previous and Start read only chosen opaque addresses, including exac
     await ui.render(
       <MusicLocationReader {...props} initial={{ ...venue, session: 'session:seed' }} transport={transport} />,
     );
-    await ui.click('Next page');
+    await act(async () => pageButton(ui.host, 'next')!.click());
     const failed = { ...fixture.address, stream: venue.stream!.key, cursor: venue.next!, session: 'session:seed' };
     expect(calls).toEqual([failed]);
     fail = false;
     await ui.click(m.music_location_retry());
     expect(calls[1]).toEqual(failed);
-    await ui.click(m.music_location_previous());
+    await act(async () => pageButton(ui.host, 'previous')!.click());
     expect(calls[2]).toEqual({ ...fixture.address, stream: venue.stream!.key });
-    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
-    for (let index = 0; index < 10; index++) await ui.click('Next page');
+    expect(pageButton(ui.host, 'previous')).toBeUndefined();
+    for (let index = 0; index < 10; index++) await act(async () => pageButton(ui.host, 'next')!.click());
     const retained = calls.slice(-8);
     for (let index = 6; index >= 0; index--) {
-      await ui.click(m.music_location_previous());
+      await act(async () => pageButton(ui.host, 'previous')!.click());
       expect(calls.at(-1)).toEqual(retained[index]);
     }
-    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
+    expect(pageButton(ui.host, 'previous')).toBeUndefined();
     expect(ui.host.textContent).toContain(m.music_location_boundary());
     const count = calls.length;
-    await ui.click(m.music_location_previous());
-    expect(calls).toHaveLength(count);
-    await ui.click(m.music_location_start());
+    expect(pageButton(ui.host, 'previous')).toBeUndefined();
+    await act(async () => pageButton(ui.host, 'first')!.click());
     expect(calls.at(-1)).toEqual({ ...fixture.address, stream: venue.stream!.key, session: `session:${count}` });
-    expect(ui.button(m.music_location_previous()).disabled).toBe(true);
+    expect(pageButton(ui.host, 'previous')).toBeUndefined();
     expect(ui.host.textContent).not.toContain(m.music_location_boundary());
   } finally {
     await ui.close();
@@ -252,7 +252,7 @@ test('denied, withheld and changed results remove retained rows and offer no una
     const ui = await mount();
     try {
       await ui.render(<MusicLocationReader {...props} transport={async () => ({ ok: false, reason })} />);
-      await ui.click('Next page');
+      await act(async () => pageButton(ui.host, 'next')!.click());
       expect(ui.host.querySelector('[data-slot="music-location-row"]')).toBeNull();
       expect(ui.host.querySelector('a')).toBeNull();
       expect([...ui.host.querySelectorAll('button')].some((node) => node.textContent?.includes('Retry'))).toBe(false);
@@ -271,7 +271,7 @@ test('A/B/A sources, locale and viewer retirement fence delayed success and fail
     });
   try {
     await ui.render(<MusicLocationReader {...props} transport={delayed} />);
-    await ui.click('Next page');
+    await act(async () => pageButton(ui.host, 'next')!.click());
     const old = complete;
     await ui.render(<MusicLocationReader {...props} source={{}} initial={undefined} transport={delayed} />);
     const replaced = complete;

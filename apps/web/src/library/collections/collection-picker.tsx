@@ -76,8 +76,6 @@ export function CollectionPicker({ source = nativeCollections, ...props }: Props
         directory: mine ? m.library_collections_heading() : m.collection_discovery_heading(),
         emptyPage: m.collection_discovery_page_empty(),
         empty: mine ? m.library_collections_empty() : m.collection_discovery_empty(),
-        previous: m.collection_discovery_previous(),
-        more: m.collection_discovery_next(),
         looking: m.candidate_loading(),
         lookup: m.collection_picker_find(),
         confirm: m.collection_picker_use(),

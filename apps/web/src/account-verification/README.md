@@ -23,6 +23,8 @@ changes both public destinations. A visibility command carries the observed old 
 response retains the exact command and key for deliberate retry during the mounted visit.
 
 The [private client](claims.ts) reads a single 20-row window and an opaque continuation.
+Both public and private claim lists offer the next native page and up to eight recent addresses.
+Switching pages is unavailable during a claim edit.
 A namesake on row 25 must remain reachable and distinguishable from row one. A new name
 returns to the first window. A change to an existing row rereads its current coordinate.
 The Studio byline picker uses the separate byline window. Continue through an empty page
@@ -70,11 +72,12 @@ Review-window coordinates use the released native list-cursor grammar: ASCII bas
 UTF-8 bytes. Retain at most eight prior accepted coordinates and one current coordinate (36,864 bytes); one staged
 movement target may coexist with them during its read (40,960 bytes maximum). The retained history contains only
 cursor coordinates, while the query cache replaces one bounded page per reviewer observation and locale. A direct
-cursor has no inferred predecessor. Next admits one prior coordinate only after the replacement page is admitted;
-Previous removes its target only after that target is admitted; First clears history only after the cursor-free page
-is admitted. Refresh and Retry reread the current requested coordinate without changing the history.
+cursor has no inferred predecessor. Show the retained page numbers and the one offered continuation. A gap
+can jump only within the contiguous retained range. Keep First page separate when an earlier address expired.
+Only a successful read adds a prior coordinate, truncates the trail at a selected destination or clears it
+after a return to the first page. Refresh and Retry reread the requested coordinate without adding a visit.
 
-Each initial, Next, Previous, First, Refresh or Retry action invokes one existing `readReviewPage` call. That call
+An initial read, a page choice, Refresh or Retry invokes one existing `readReviewPage` call. That call
 runs one native discovery request and one pending-page request in parallel. A non-empty page retains the existing
 label reads: at most one batched Accounts request and one subject request per returned row (at most 20); an empty
 page adds no label requests. No history entry retains a page, row, evidence or decision draft.

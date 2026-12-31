@@ -155,8 +155,17 @@ async function mountCollections(href: string, overview = false) {
 
 test('served named Collections route replaces sparse/empty windows, survives cursor remount, retries exact failure and browses back/first', async () => {
   const { router, host, settle, close } = await mountCollections('/@mira/collections?keep=a%2fb&keep=2#anchor');
-  const link = (slot: string) =>
-    host.querySelector<HTMLAnchorElement>(`[data-slot="account-collections"] [data-slot="${slot}"]`);
+  const link = (slot: string) => {
+    const query =
+      slot === 'previous'
+        ? 'a[rel="prev"]'
+        : slot === 'continuation'
+          ? 'a[rel="next"]'
+          : slot === 'first'
+            ? 'nav a:not([href*="cursor="])'
+            : '[data-slot="' + slot + '"]';
+    return host.querySelector<HTMLAnchorElement>('[data-slot="account-collections"] ' + query);
+  };
   const click = async (slot: string) => {
     expect(link(slot)).not.toBeNull();
     await act(async () => {
@@ -266,7 +275,7 @@ for (const surface of ['overview', 'named'] as const) {
     );
     const query = overview ? agentPageQuery('mira', 'en') : agentViewQuery('mira', 'en', 'collections');
     const rows = () => host.querySelector('[data-slot="account-collections"]');
-    const next = () => host.querySelector('[data-slot="account-collections"] [data-slot="continuation"]');
+    const next = () => host.querySelector('[data-slot="account-collections"] a[rel="next"]');
     const withheld = () => {
       expect(rows()).toBeNull();
       expect(host.textContent).not.toContain('Shelf 1');
@@ -361,7 +370,7 @@ test('admitted coordinates are bounded, direct later entry invents none, failed 
   const visit = new CollectionVisit();
   const activator = window.document.createElement('a') as unknown as HTMLElement;
   visit.receive('direct', true);
-  expect(visit.previous).toBeUndefined();
+  expect(visit.trail).toEqual({ page: null, prior: [] });
   for (let index = 0; index < 12; index++) {
     visit.begin('next', String(index), activator);
     visit.receive(String(index), true);

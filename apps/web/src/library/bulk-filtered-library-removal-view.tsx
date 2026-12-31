@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { OutcomeTitle } from './bulk-operation-item';
 import { OperationReference } from './bulk-operation-presentation';
@@ -352,21 +354,14 @@ export function FilteredLibraryRemovalReview({
                   ))}
                 </ul>
               </PreviewScope>
-              {page.next ? (
-                <Button
-                  className="ui-control-sm"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!canRead || journey.busy}
-                  onClick={(event) => {
-                    onFocusIntent('read', event.currentTarget);
-                    void journey.read(page.next!);
-                  }}
-                >
-                  {m.library_filtered_entry_remove_more()}
-                </Button>
-              ) : null}
+              <VisitedPageNavigation
+                section={m.library_filtered_entry_remove_action()}
+                busy={!canRead || journey.busy}
+                {...cursorPageNavigation(journey.state.pages ?? firstCursorPage(), page.next, (pages, trigger) => {
+                  onFocusIntent('read', trigger);
+                  void journey.read(pages.at(-1)?.cursor);
+                })}
+              />
             </>
           ) : null}
           <a

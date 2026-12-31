@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -12,6 +13,7 @@ import {
 import { prepareDiscussionViews } from '../../../kernel/fake/discussion-views';
 import { japaneseEdition, linkedModel } from '../../../kernel/fake/realm-discovery';
 import {
+  interfaceRealmAddress,
   interfaceRealmId,
   interfaceRealmDiscussionThreads,
   participationAccountId,
@@ -61,7 +63,7 @@ function render(
       visitor={accountId ? 'Signed In' : 'Signed Out'}
       credentialMode={accountId ? 'session' : 'anonymous'}
       {...(accountId ? { accountId } : {})}
-      path={change === 'across-sections' ? questionTabPath() ?? path() : path()}
+      path={change === 'across-sections' ? (questionTabPath() ?? path()) : path()}
       prepareFixture={prepareFixture}
       previewNewTabs={change === 'across-sections' ? questionTab : scenario === 'bugs'}
     />
@@ -181,13 +183,44 @@ const editionQuestions = {
 export const EditionQuestions: Story = {
   render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
 };
+export const QuestionListContinuation: Story = {
+  ...EditionQuestions,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('link', { name: 'Long chapters lose their final paragraph' }));
+    const group = await waitFor(() => {
+      const root = context.canvasElement.querySelector<HTMLElement>('[data-slot="other-questions"]');
+      expect(root?.querySelector('summary')).toBeVisible();
+      return root!;
+    });
+    await userEvent.click(group.querySelector('summary')!);
+    const next = await within(group).findByRole('link', { name: visitedPageName(2) });
+    await expect(next).toHaveAttribute(
+      'href',
+      managedHref('/' + getLocale() + '/realms/' + interfaceRealmId, {
+        ...editionQuestions,
+        cursor: 'more_discussions',
+      }),
+    );
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: 'The glossary repeats the first entry' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
+      'href',
+      managedHref('/' + getLocale() + '/realms/by-address/' + interfaceRealmAddress, editionQuestions),
+    );
+  },
+};
 // Open the real reader in a second preview so inspecting a result keeps the editor mounted.
 function questionTabPath(path = new URLSearchParams(window.location.search).get('inspect')) {
   const prefix = '/' + getLocale();
   if (
     path?.startsWith(prefix + '/threads/') ||
     path?.startsWith(prefix + '/posts/') ||
-    path === managedHref(prefix + '/realms/' + interfaceRealmId, { subjectId: japaneseEdition.id, questionsOnly: 'yes' })
+    path ===
+      managedHref(prefix + '/realms/' + interfaceRealmId, { subjectId: japaneseEdition.id, questionsOnly: 'yes' })
   )
     return path;
 }
@@ -267,7 +300,7 @@ export const SubscribeToEditionQuestions: Story = {
   play: async (context) => {
     await pageReady(context);
     const { canvas, canvasElement, userEvent } = context;
-    await userEvent.click(await canvas.findByRole('link', { name: m.threads_next_page() }));
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName('next') }));
     await expect(await canvas.findByRole('link', { name: 'The glossary repeats the first entry' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Why do translated footnotes disappear?' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.rcv_title() }));
@@ -476,7 +509,7 @@ export const SearchWithinSection: Story = {
     await expect(view.getByRole('link', { name: first.title! })).toBeVisible();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByText(m.board_discussion_search_sparse())).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.threads_next_page() }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('next') }));
     const result = await view.findByRole('link', { name: comparison.title! });
     await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
     const destination = new URL(result.getAttribute('href')!, 'https://rezics.invalid');
@@ -615,7 +648,7 @@ export const UnreadAfterSparsePage: Story = {
     await pageReady(context);
     const view = within(context.canvasElement);
     const body = within(context.canvasElement.ownerDocument.body);
-    await userEvent.click(await view.findByRole('link', { name: m.threads_next_page() }));
+    await userEvent.click(await view.findByRole('link', { name: visitedPageName('next') }));
     const result = await view.findByRole('link', { name: first.title! });
     const origin = new URL(result.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn')!;
     await expect(origin).toContain('cursor=past_hidden_rows');

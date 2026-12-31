@@ -1,5 +1,6 @@
-import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowRight, BookmarkCheck, ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { ArrowRight, BookmarkCheck, ImageOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { AssetTile } from './model';
@@ -106,52 +107,26 @@ export function AssetShelf({
   );
 }
 
-export type AssetPaging = { previous?: string | undefined; next?: string | undefined; page?: number; pages?: number };
+export type AssetPaging =
+  | { current: string | undefined; offered: string | null | undefined; href: (cursor: string | undefined) => string }
+  | { page: number; pages: number; hrefForPage: (page: number) => string };
+
 export function AssetPager({ paging }: { paging: AssetPaging }) {
-  const { previous, next, page, pages } = paging;
-  if (!previous && !next) return null;
-  // Native cursors indicate continuation only. A numbered window belongs to the local sample.
-  if (!page && next)
-    return (
-      <div className="flex justify-center" data-asset-pager>
-        <Button
-          nativeButton={false}
-          variant="outline"
-          className="ui-touch-target"
-          render={<a href={next} rel="next" />}
-        >
-          {m.collection_discovery_next()}
-          <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
-        </Button>
-      </div>
-    );
+  if ('page' in paging ? paging.pages < 2 : !paging.current && !paging.offered) return null;
   return (
-    <div className="flex shrink-0 items-center justify-center gap-1" data-asset-pager>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="ui-touch-target"
-        disabled={!previous}
-        aria-label={m.collection_discovery_previous()}
-        {...(previous ? { nativeButton: false, render: <a href={previous} /> } : {})}
-      >
-        <ChevronLeft aria-hidden className="size-4 rtl:rotate-180" />
-      </Button>
-      {page && pages && (
-        <span className="px-2 text-sm tabular-nums">
-          {page} / {pages}
-        </span>
+    <div className="flex justify-center" data-asset-pager>
+      {'page' in paging ? (
+        <CataloguePageNavigation
+          {...paging}
+          labels={{
+            navigation: m.zone_assets(),
+            previous: m.collection_discovery_previous(),
+            next: m.collection_discovery_next(),
+          }}
+        />
+      ) : (
+        <VisitedPageNavigation {...paging} section={m.zone_assets()} />
       )}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="ui-touch-target"
-        disabled={!next}
-        aria-label={m.collection_discovery_next()}
-        {...(next ? { nativeButton: false, render: <a href={next} /> } : {})}
-      >
-        <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
-      </Button>
     </div>
   );
 }

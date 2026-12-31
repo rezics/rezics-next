@@ -54,7 +54,14 @@ export const CheckSelection: StoryObj<typeof meta> = {
     await expect(confirm).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await expect(confirm).toBeDisabled();
-    await userEvent.click(await canvas.findByRole('button', { name: m.buyer_history_next() }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await expect(await canvas.findByRole('button', { name: /Northern railway textures.*2.0/ })).toBeVisible();
+    await userEvent.click(
+      await canvas.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
+    );
+    await expect(await canvas.findByRole('button', { name: /Northern railway textures.*12$/ })).toBeVisible();
+    await expect(confirm).toBeDisabled();
   },
 };

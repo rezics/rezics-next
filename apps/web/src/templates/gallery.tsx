@@ -12,6 +12,8 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Search, Shapes, X } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -435,7 +437,9 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
   const locale = getLocale();
   const { new: creating, invalid, ...filters } = address;
   const [fork, start] = useState<{ realmId: string; source: TemplateDetail } | null>(null);
-  const [previous, remember] = useState<GalleryAddress[]>([]);
+  const [history, remember] = useState<{ owner: string; trail: PageTrail }>();
+  const owner = JSON.stringify([visit.key, galleryHref(locale, address)]);
+  const trail = history?.owner === owner ? history.trail : startTrail(address.cursor);
   const canRead = visit.signedIn || (!creating && (!address.scope || address.scope === 'public'));
   const query = useQuery({
     queryKey: [...templateReads, visit.key, 'gallery', filters],
@@ -486,7 +490,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
     );
   }
   const changeFilters = (next: GalleryAddress) => {
-    remember([]);
+    remember(undefined);
     change(next);
   };
   const data = query.isError ? undefined : query.data;
@@ -574,38 +578,23 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap justify-between gap-2">
-        {address.cursor ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            onClick={() => {
-              const first = { ...address };
-              delete first.cursor;
-              change(previous.at(-1) ?? first);
-              remember(previous.slice(0, -1));
-            }}
-          >
-            <ChevronLeft aria-hidden />
-            {previous.length ? m.board_directory_previous() : m.library_collections_first_page()}
-          </Button>
-        ) : null}
-        {data?.next ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass + ' ms-auto'}
-            onClick={() => {
-              remember([...previous, address]);
-              change({ ...address, cursor: data.next! });
-            }}
-          >
-            {m.board_directory_next()}
-            <ChevronRight aria-hidden />
-          </Button>
-        ) : null}
-      </div>
+      <VisitedPageNavigation
+        current={address.cursor}
+        offered={data?.next}
+        section={m.tpl_gallery_title()}
+        trail={trail}
+        busy={query.isPending}
+        onSelect={(target, move) => {
+          const next = { ...address };
+          if (target) next.cursor = target;
+          else delete next.cursor;
+          remember({
+            owner: JSON.stringify([visit.key, galleryHref(locale, next)]),
+            trail: advanceTrail(trail, address.cursor, target, move),
+          });
+          change(next);
+        }}
+      />
     </div>
   );
 }

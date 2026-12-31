@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -64,7 +66,7 @@ export function ReviewCopyDialog(props: Props) {
   );
 }
 
-type Visit = { source: Source; previous: (string | null)[]; seek: boolean };
+type Visit = { source: Source; trail: PageTrail; seek: boolean };
 function Picker({
   locale,
   audience,
@@ -79,7 +81,7 @@ function Picker({
   const labels = reviewCopyLabels(locale);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [term, setTerm] = useState('');
-  const [visit, setVisit] = useState<Visit>({ source: first, previous: [], seek: false });
+  const [visit, setVisit] = useState<Visit>({ source: first, trail: startTrail(undefined), seek: false });
   const [page, setPage] = useState<Window>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<TransferNotice>('');
@@ -89,7 +91,7 @@ function Picker({
   const output = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<AbortController | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  const { source, previous } = visit;
+  const { source, trail } = visit;
   const query = term.trim().toLocaleLowerCase(locale);
   const matches = (item: Item) => copyText({ source, item }).toLocaleLowerCase(locale).includes(query);
   const options = page?.rows.filter(matches) ?? [];
@@ -127,7 +129,12 @@ function Picker({
           setNotice(labels.changed);
         }
         if (!request.seek || !result.next || n === 4 || result.rows.some(matches)) {
-          setVisit({ ...request, source: address, seek: false });
+          // A filtered search can skip several pages. Its return addresses are no longer consecutive.
+          setVisit({
+            source: address,
+            trail: n > 1 ? { ...request.trail, page: null } : request.trail,
+            seek: false,
+          });
           setPage({ ...result, skipped });
           return;
         }
@@ -141,7 +148,7 @@ function Picker({
   }
 
   useLayoutEffect(() => {
-    void move({ source: first, previous: [], seek: false });
+    void move({ source: first, trail: startTrail(undefined), seek: false });
     return () => pending.current?.abort();
   }, []);
 
@@ -152,7 +159,7 @@ function Picker({
 
   function scope(kind: Source['kind'], target: string | null = null) {
     setTerm('');
-    void move({ source: { kind, target, cursor: null }, previous: [], seek: false });
+    void move({ source: { kind, target, cursor: null }, trail: startTrail(undefined), seek: false });
   }
   function toggle(item: Item) {
     if (!current() || busy) return;
@@ -344,52 +351,74 @@ function Picker({
       {manual && <p role="status">{m.library_report_manual()}</p>}
       {busy && <p role="status">{m.library_bangumi_label_loading()}</p>}
       {notice && <p role="status">{suggestCopy ? notice.manual : notice}</p>}
-      {!preview && (
-        <div className="flex flex-wrap items-center gap-1">
-          {source.cursor && (
-            <Button
-              className={control}
-              variant="ghost"
-              disabled={busy}
-              onClick={() => scope(source.kind, source.target)}
-            >
-              {m.library_archive_recovery_first_page()}
-            </Button>
-          )}
-          {!!previous.length && (
-            <Button
-              className={control}
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void move({
-                  source: { ...source, cursor: previous.at(-1)! },
-                  previous: previous.slice(0, -1),
-                  seek: false,
-                })
-              }
-            >
-              {m.library_label_previous_page()}
-            </Button>
-          )}
-          {page?.next && (
-            <Button
-              className={control}
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void move({
-                  source: { ...source, cursor: page.next },
-                  previous: [...previous, source.cursor].slice(-8),
-                  seek: !!query,
-                })
-              }
-            >
-              {query ? labels.more : m.library_next_page()}
-            </Button>
-          )}
-        </div>
-      )}
+      {!preview &&
+        (page && !query && trail.page !== null ? (
+          <VisitedPageNavigation
+            section={labels.start}
+            locale={locale}
+            current={source.cursor ?? undefined}
+            offered={page.next}
+            trail={trail}
+            busy={busy}
+            onSelect={(cursor, movement) => {
+              if (!current() || busy) return;
+              if (movement === 'first') return scope(source.kind, source.target);
+              void move({
+                source: { ...source, cursor: cursor ?? null },
+                trail: advanceTrail(trail, source.cursor ?? undefined, cursor, movement),
+                seek: false,
+              });
+            }}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-1">
+            {source.cursor && (
+              <Button
+                className={control}
+                variant="ghost"
+                disabled={busy}
+                onClick={() => scope(source.kind, source.target)}
+              >
+                {m.library_archive_recovery_first_page()}
+              </Button>
+            )}
+            {!!trail.prior.length && (
+              <Button
+                className={control}
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void move({
+                    source: { ...source, cursor: trail.prior.at(-1) ?? null },
+                    trail:
+                      trail.prior.at(-1) === undefined
+                        ? startTrail(undefined)
+                        : advanceTrail(trail, source.cursor ?? undefined, trail.prior.at(-1), 'previous'),
+                    seek: false,
+                  })
+                }
+              >
+                {m.library_label_previous_page()}
+              </Button>
+            )}
+            {page?.next && (
+              <Button
+                className={control}
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void move({
+                    source: { ...source, cursor: page.next },
+                    trail: advanceTrail(trail, source.cursor ?? undefined, page.next ?? undefined, 'next'),
+                    seek: !!query,
+                  })
+                }
+              >
+                {query ? labels.more : m.library_next_page()}
+              </Button>
+            )}
+          </div>
+        ))}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         {preview && (
           <Button

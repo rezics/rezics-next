@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpenIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,6 +17,8 @@ import { entryChapterTime } from './chapter-time';
 type ChapterWindow = {
   page?: Extract<ChapterPage, { state: 'loaded' }>;
   status: ChapterPage['state'] | 'loading';
+  pages?: CursorPage[];
+  retry?: CursorPage[];
 };
 
 export function EntryChapters({
@@ -49,6 +53,7 @@ export function EntryChapters({
     return null;
   return (
     <ChapterDisclosure
+      key={JSON.stringify([viewer, subjectId, entry.incarnationId, locale])}
       locale={locale}
       created={created}
       viewer={viewer}
@@ -85,11 +90,11 @@ function ChapterDisclosure({
   const page = result?.page;
   const status = result?.status;
   const loading = status === 'loading';
-  const check = async () => {
+  const check = async (pages: CursorPage[] = firstCursorPage()) => {
     if (!disclosure.current?.open || !isCurrent() || request.current) return;
     const control = new AbortController();
     request.current = control;
-    const cursor = page?.nextCursor;
+    const cursor = pages.at(-1)?.cursor;
     setResult({ ...result, status: 'loading' });
     const response = await readEntryChapters({
       headers: headers(),
@@ -104,9 +109,9 @@ function ChapterDisclosure({
     )
       disclosure.current.querySelector('summary')?.focus({ preventScroll: true });
     if (response.state === 'loaded') {
-      setResult({ status: 'loaded', page: chaptersSinceEntry(response, created) });
+      setResult({ status: 'loaded', pages, page: chaptersSinceEntry(response, created) });
     } else if (response.state === 'unavailable') {
-      setResult({ ...result, status: 'unavailable' });
+      setResult({ ...result, retry: pages, status: 'unavailable' });
     } else {
       setResult({ status: response.state });
     }
@@ -187,23 +192,22 @@ function ChapterDisclosure({
         {status === 'denied' ? <p>{m.library_entry_chapters_denied({}, options)}</p> : null}
         {status === 'unavailable' ? <p>{m.library_entry_chapters_unavailable({}, options)}</p> : null}
         {status === 'stale' ? <p>{m.library_entry_chapters_stale({}, options)}</p> : null}
-        {loading || status === 'unavailable' || status === 'stale' || page?.nextCursor ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            aria-disabled={loading}
-            onClick={() => void check()}
-          >
-            {loading
-              ? m.library_entry_chapters_loading({}, options)
-              : status === 'stale'
-                ? m.library_entry_chapters_restart({}, options)
-                : status === 'unavailable'
-                  ? m.library_entry_chapters_retry({}, options)
-                  : m.library_entry_chapters_more({}, options)}
+        {loading && <p role="status">{m.library_entry_chapters_loading({}, options)}</p>}
+        {status === 'unavailable' || status === 'stale' ? (
+          <Button type="button" variant="outline" className="ui-control" onClick={() => void check(result?.retry)}>
+            {status === 'stale'
+              ? m.library_entry_chapters_restart({}, options)
+              : m.library_entry_chapters_retry({}, options)}
           </Button>
         ) : null}
+        {page && result?.pages && (
+          <VisitedPageNavigation
+            section={m.library_entry_chapters_check({}, options)}
+            busy={loading}
+            locale={locale}
+            {...cursorPageNavigation(result.pages, result.retry ? null : page.nextCursor, (pages) => void check(pages))}
+          />
+        )}
       </div>
     </details>
   );

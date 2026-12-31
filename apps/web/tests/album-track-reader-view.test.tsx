@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
@@ -41,8 +42,11 @@ async function ui() {
       root.render(createElement(QueryClientProvider, { client }, createElement(AlbumTrackReader, props)));
     });
   };
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label)
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     button.focus();
     await act(async () => {
@@ -171,7 +175,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     expect(new URL(selectedTarget.href).searchParams.get('via')).toContain(repeated[1]!.statementId);
     await inspect(secondIndex);
     expect(document.activeElement).toBe(secondOpener);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain(m.album_tracks_next_unavailable());
     expect(mounted.host.querySelectorAll('[data-slot="album-track-row"]').length).toBe(3);
     fixture.recover();

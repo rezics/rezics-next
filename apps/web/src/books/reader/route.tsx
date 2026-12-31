@@ -29,7 +29,7 @@ import { narrataPlayLabel } from '../../narrata/book';
 import { GamebookContents } from '../../narrata/contents/tabs';
 import { chapterRecordFragment, editionReadingFragment } from './book-link';
 import { BookPublicationsList, PublicationHeading } from './book-publications-list';
-import { ContentsPagination } from './contents-pagination';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref, type Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
@@ -591,18 +591,25 @@ export function HostedBookVisitView({
           : m.book_reader_unavailable({}, options);
   if (chooser) {
     const page = visit.state === 'catalogues' ? visit.page : null;
-    const previous = coordinates.catalogues.previousForVisit(catalogueIdentity, chooser.cursor, page !== null);
-    const next = page?.nextCursor;
-    const href = (cursor: string | null) =>
-      hostedBookSubjectHref(chooser.subjectId, locale, cursor ?? undefined, workReturn);
-    const traverse = (event: MouseEvent<HTMLElement>, cursor: string | null, movement: 'next' | 'exact' | 'first') => {
-      if (!ordinaryActivation(event)) return;
-      event.preventDefault();
-      coordinates.captureCatalogueFocus(null, event.detail === 0);
-      coordinates.catalogues.stage(cursor, movement);
-      if (cursor === chooser.cursor) reload();
-      else navigate(href(cursor));
-    };
+    const trail = coordinates.catalogues.trailForVisit(catalogueIdentity, chooser.cursor, page !== null);
+    const longPage = (page?.items.length ?? 0) > 8;
+    const navigation = (footer = false) => (
+      <VisitedPageNavigation
+        section={m.book_reader_catalogues_heading({}, options)}
+        footer={footer}
+        locale={locale}
+        current={chooser.cursor ?? undefined}
+        offered={page?.nextCursor}
+        trail={trail}
+        href={(cursor) => hostedBookSubjectHref(chooser.subjectId, locale, cursor, workReturn)}
+        onMove={({ href, keyboard }, cursor, move) => {
+          if (!coordinates.catalogues.bound(catalogueIdentity)) return;
+          coordinates.captureCatalogueFocus(null, keyboard);
+          coordinates.catalogues.stage(cursor ?? null, move === 'previous' ? 'exact' : move);
+          navigate(href);
+        }}
+      />
+    );
     return (
       <section
         ref={catalogueRegion}
@@ -628,11 +635,12 @@ export function HostedBookVisitView({
           }
           locale={locale}
         />
+        {longPage && navigation()}
         {page ? (
           <>
             {page.items.length === 0 ? (
               <p role="status" className="max-w-prose text-muted-foreground">
-                {!chooser.cursor && !next
+                {!chooser.cursor && !page.nextCursor
                   ? m.book_reader_catalogues_none({}, options)
                   : m.book_reader_catalogues_empty({}, options)}
               </p>
@@ -671,37 +679,22 @@ export function HostedBookVisitView({
             ) : null}
           </>
         )}
-        <ContentsPagination
-          locale={locale}
-          publications
-          label={m.book_reader_catalogues_heading({}, options)}
-          actions={[
-            !page && {
-              kind: 'retry',
-              onClick: (event) => {
-                coordinates.captureCatalogueFocus(null, event.detail === 0);
-                reload();
-              },
-            },
-            previous && {
-              kind: 'previous',
-              href: href(previous.cursor),
-              onClick: (event) => traverse(event, previous.cursor, 'exact'),
-            },
-            chooser.cursor !== null && {
-              kind: 'first',
-              href: href(null),
-              onClick: (event) => traverse(event, null, 'first'),
-            },
-            next
-              ? {
-                  kind: 'more',
-                  href: href(next),
-                  onClick: (event) => traverse(event, next, 'next'),
-                }
-              : null,
-          ]}
-        />
+        {!page && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="justify-self-start"
+            onClick={(event) => {
+              if (!coordinates.catalogues.bound(catalogueIdentity)) return;
+              coordinates.captureCatalogueFocus(null, event.detail === 0);
+              reload();
+            }}
+          >
+            {m.book_reader_retry({}, options)}
+          </Button>
+        )}
+        {navigation(longPage)}
       </section>
     );
   }

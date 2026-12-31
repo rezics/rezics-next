@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -130,17 +131,6 @@ export function ManuscriptBylinePicker({ binding, accountLabel, value, current, 
       </div>
     );
   }
-  const navigate = (movement: VersionMovement | 'retry', label: string) => (
-    <Button
-      type="button"
-      variant="outline"
-      className="ui-control"
-      disabled={status === 'reading'}
-      onClick={() => void browse(movement)}
-    >
-      {label}
-    </Button>
-  );
   return (
     <Dialog
       open={open}
@@ -243,12 +233,18 @@ export function ManuscriptBylinePicker({ binding, accountLabel, value, current, 
             </div>
             {status === 'failed' && <p role="alert">{copy.failed}</p>}
             <div className="studio-action-row empty:hidden">
-              {status === 'failed' && navigate('retry', m.studio_books_retry({}, { locale }))}
-              {nav.cursor !== null &&
-                nav.predecessors[nav.predecessors.length - 1] !== null &&
-                navigate('first', copy.first)}
-              {nav.predecessors.length > 0 && navigate('previous', copy.previous)}
-              {page?.next && navigate('next', copy.next)}
+              {status === 'failed' && (
+                <Button type="button" variant="outline" className="ui-control" onClick={() => void browse('retry')}>
+                  {m.studio_books_retry({}, { locale })}
+                </Button>
+              )}
+              <VersionPages
+                navigation={nav}
+                next={page?.next}
+                section={copy.change}
+                busy={status === 'reading'}
+                onMove={browse}
+              />
             </div>
             <div className="studio-action-row">
               <Button

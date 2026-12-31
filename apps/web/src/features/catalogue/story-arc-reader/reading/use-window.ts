@@ -11,6 +11,7 @@ type State = {
   accepted?: Admitted | undefined;
   trail: ArcAddress[];
   evicted: boolean;
+  rank?: number | undefined;
   pending?: Request | undefined;
   failure?: Failure | undefined;
   busy: boolean;
@@ -89,14 +90,20 @@ export function useArcWindow(input: {
     }
     let trail = prior.trail;
     let evicted = prior.evicted;
+    let rank = request.address.cursor ? undefined : 1;
+    const current = before.accepted?.address.cursor ? before.rank : 1;
     if (request.intent === 'more' && before.accepted) {
+      if (current) rank = current + 1;
       trail = [...trail, before.accepted.address];
       if (trail.length > 8) {
         trail = trail.slice(-8);
         evicted = true;
       }
-    } else if (request.intent === 'previous') trail = trail.slice(0, -1);
-    else if (request.intent !== 'more') {
+    } else if (request.intent === 'previous') {
+      const index = trail.findIndex((entry) => entry.cursor === request.address.cursor);
+      if (current && index >= 0) rank = current - (trail.length - index);
+      trail = trail.slice(0, Math.max(0, index));
+    } else if (request.intent !== 'more') {
       trail = [];
       evicted = false;
     }
@@ -105,6 +112,7 @@ export function useArcWindow(input: {
       accepted: { page: result, address: normalized(request.address, result) },
       trail,
       evicted,
+      rank,
       busy: false,
       version: prior.version + 1,
     });
@@ -145,8 +153,8 @@ export function useArcWindow(input: {
       if (accepted?.page.next && !live.current.failure)
         return read({ address: { ...accepted.address, cursor: accepted.page.next }, intent: 'more' });
     },
-    back: () => {
-      const address = live.current.trail.at(-1);
+    back: (cursor: string | undefined) => {
+      const address = live.current.trail.find((entry) => entry.cursor === cursor);
       if (address) return read({ address, intent: 'previous' });
     },
   };

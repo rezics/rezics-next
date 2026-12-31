@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { parseLabelsAddress } from '../labels-address';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -495,14 +496,23 @@ function LabelShelfRead({
     },
   });
   const prior = previousLabelShelfWindow(windows);
+  const number = source.cursor === null ? 1 : windows.current === source.cursor ? windows.number : undefined;
   const windowLinks: LabelShelfWindowLinks = {
-    ...(shown.state === 'loaded' && !windows.pending && windows.current === source.cursor
-      ? {
-          visited: windows.predecessors,
-          choose: (target, control) => moveTo('previous', target, control),
-        }
-      : {}),
-    number: source.cursor === null ? 1 : windows.current === source.cursor ? windows.number : undefined,
+    navigation:
+      shown.state === 'loaded' && !windows.pending ? (
+        <VisitedPageNavigation
+          current={source.cursor ?? undefined}
+          trail={{
+            page: number ?? null,
+            prior: source.cursor === null ? [] : windows.predecessors.map((cursor) => cursor ?? undefined),
+          }}
+          offered={shown.next}
+          section={m.library_labels_heading()}
+          locale={locale}
+          href={(cursor) => hrefAt(cursor ?? null)}
+          onMove={({ trigger }, target, movement) => moveTo(movement, target ?? null, trigger)}
+        />
+      ) : undefined,
     ...(hasPreviousLabelShelfWindow(windows) && prior !== undefined ? { previous: action('previous', prior) } : {}),
     ...(source.cursor !== null ||
     windows.current !== null ||

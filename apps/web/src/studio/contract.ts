@@ -228,6 +228,8 @@ export type StudioInput = Readonly<{
   title: string;
   profile: StudioProfile;
   documents: StudioPage<StudioDocument>;
+  /** An account draft link can resume at an opaque position with no known page number. */
+  documentCursor?: string;
   /** A current Post selection admitted by the owning private reader. */
   initialSelection?: StudioSelection;
   publications: StudioPage<PublicationRecord>;
@@ -255,7 +257,7 @@ export interface StudioPort {
   /** The account of the current native visit for device-local draft preferences. */
   draftDeviceAccount?(): string | null;
   documents(
-    input: { projectId: string; cursor: string },
+    input: { projectId: string; cursor: string | null },
     signal: AbortSignal,
   ): Promise<StudioResult<StudioPage<StudioDocument>>>;
   open(input: { projectId: string; postId: string }, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
@@ -295,7 +297,7 @@ export interface StudioPort {
     signal: AbortSignal,
   ): Promise<StudioResult<PublicationRecord>>;
   publications(
-    input: { projectId: string; cursor: string },
+    input: { projectId: string; cursor: string | null },
     signal: AbortSignal,
   ): Promise<StudioResult<StudioPage<PublicationRecord>>>;
 }

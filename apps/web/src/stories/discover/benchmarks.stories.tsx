@@ -1,4 +1,6 @@
-import { chooseSelectOptionByName, chooseSelectValue } from '../support/select-option';
+import { pageNavigationLabels } from '@rezics/ui/page-navigation';
+import { getLocale } from '../../paraglide/runtime.js';
+import { chooseSelectOptionByName } from '../support/select-option';
 import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -96,7 +98,9 @@ export const RetryEvidence: Story = {
     );
     await userEvent.click(page.getByRole('button', { name: m.authored_evidence() }));
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.click(
+      page.getByRole('button', { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await userEvent.click(await page.findByRole('button', { name: m.knowledge_retry() }));
     const answer = await page.findByRole('article');
     await expect(within(answer).getByRole('link', { name: /example\.org/ })).toBeVisible();
@@ -114,7 +118,9 @@ export const SplitEvidence: Story = {
     await userEvent.click(buttons[0]!);
     await userEvent.click(buttons[2]!);
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.click(
+      page.getByRole('button', { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await chooseSelectOptionByName(
       await page.findByRole('combobox', { name: m.benchmark_tasks() }),
       m.benchmark_task({ n: '3' }),
@@ -135,9 +141,11 @@ export const RestartEvidence: Story = {
   play: async (context) => {
     await SplitEvidence.play!(context);
     const page = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(page.getByRole('button', { name: m.geography_previous() }));
+    await userEvent.click(
+      page.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
+    );
     await userEvent.click(await page.findByRole('button', { name: m.knowledge_collaboration_first_page() }));
-    const next = { name: m.geography_next() };
+    const next = { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) };
     await waitFor(() => expect(page.getByRole('button', next)).toBeEnabled());
     await userEvent.click(page.getByRole('button', next));
     await chooseSelectOptionByName(
@@ -164,8 +172,16 @@ export const VersionBelowIndex: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    const picker = { name: m.benchmark_index() + ' · ' + m.catalogue_page_jump() };
-    await chooseSelectValue(await page.findByRole('combobox', picker), '5');
+    const pages = () => within(page.getAllByRole('navigation', { name: m.benchmark_index() })[0]!);
+    await page.findAllByRole('navigation', { name: m.benchmark_index() });
+    await userEvent.click(pages().getByRole('button', { name: pageNavigationLabels(getLocale()).jump }));
+    const editor = await within(canvasElement.ownerDocument.body).findByRole('textbox', {
+      name: pageNavigationLabels(getLocale()).jump,
+    });
+    await userEvent.type(editor, '5{Enter}');
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 5 }) })).toHaveFocus(),
+    );
     await userEvent.click(page.getByRole('button', { name: m.benchmark_versions() }));
     const version = { name: 'Timetable extraction · 1.0' };
     await userEvent.click(page.getByRole('link', version));
@@ -174,7 +190,7 @@ export const VersionBelowIndex: Story = {
     view.history.back();
     // The version can receive focus while the results above it are still loading.
     await waitFor(() => {
-      expect(page.getByRole('combobox', picker)).toHaveTextContent(m.library_window_number({ page: 5 }));
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 5 }) })).toBeVisible();
       const link = page.getByRole('link', version);
       expect(link).toHaveFocus();
       const { top, bottom } = link.getBoundingClientRect();

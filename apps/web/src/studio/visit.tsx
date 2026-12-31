@@ -410,6 +410,7 @@ function StudioAccountWorkspace({
         title: m.own_drafts_title({}, { locale }),
         profile: { kind: 'articles', seriesTitle: null },
         documents: { items: documents, nextCursor: page.next },
+        ...(requestedCursor === null ? {} : { documentCursor: requestedCursor }),
         publications: { items: [], nextCursor: null },
         ...(initialSelection ? { initialSelection } : {}),
         canCreateDraft: Boolean(visit.commands?.create),

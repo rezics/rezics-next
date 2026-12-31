@@ -189,7 +189,7 @@ export const HeaderFinder: Story = {
     await canvas.findByText('Compare the earlier translation.', {}, { timeout: 15_000 });
     const name = [m.favorites_heading(), m.favorites_filter_loaded(), m.favorites_filter_note()].join(' · ');
     await canvas.findByRole('searchbox', { name });
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.favorites_next() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) })).toBeEnabled());
   },
 };
 
@@ -221,9 +221,9 @@ export const HideUnavailableLink: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(row().queryByRole('link')).toBeNull();
     await expect(row().queryByRole('button', { name: new RegExp(m.saved_manage_audience()) })).toBeNull();
-    await userEvent.click(page.getByRole('button', { name: m.favorites_next() }));
+    await userEvent.click(page.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await page.findByText('Read the translation aloud.');
-    await userEvent.click(page.getByRole('button', { name: m.favorites_previous() }));
+    await userEvent.click(page.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     await page.findByText(note);
     await expect(row().getByText(m.library_visibility_private())).toBeVisible();
   },
@@ -241,7 +241,7 @@ export const KeepPrivateFilter: Story = {
     await userEvent.type(field(), 'translation{Enter}');
     await waitFor(() => expect(canvas.queryByText('Kokoro')).toBeNull());
     await expect(canvas.getByText('Compare the earlier translation.')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.favorites_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect((await canvas.findByText('Read the translation aloud.')).closest('li')).toHaveFocus();
     await expect(field()).toHaveValue('translation');
     await expect(canvas.queryByText('Compare the earlier translation.')).toBeNull();
@@ -282,10 +282,10 @@ export const KeepPrivateFilter: Story = {
     history.back();
     await canvas.findByText('Read the translation aloud.');
     await expect(history.location.href).toBe(origin);
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.favorites_previous() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) })).toBeEnabled());
     await expect(field()).toHaveValue('translation');
     await expect(canvas.getByRole('button', { name: kindName(m.favorites_pages()) })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.favorites_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     await expect(await canvas.findByText(m.favorites_filter_none({ total: 20 }))).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.notes_filter_clear({ label: m.favorites_pages() }) }));
     await expect(field()).toHaveValue('translation');

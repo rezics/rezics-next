@@ -326,7 +326,7 @@ test('receipt survives failed metadata and one-window readback; reading retries 
   expect(f.admit.mock.calls).toHaveLength(1);
   expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(9) });
   const window = f.state().publication!;
-  await window.next();
+  await window.move('next');
   expect(f.native.readOutlineWindow.mock.calls.at(-1)![0]).toMatchObject({
     revision: { revisionId: id(9) },
     cursor: 'opaque+/=next',

@@ -1,6 +1,8 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
 import { CorrectionSubject } from '../correction-subject';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, specialistHeading, specialistPage, specialistLink } from '../specialist-profile';
+import { ProfileTask, specialistHeading, specialistPage } from '../specialist-profile';
 import { FileMetadata } from './metadata';
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerBlur } from '../../pages/values';
@@ -140,6 +142,7 @@ function CatalogueFileProfileLive({
   }>();
   const session = useRef<string | undefined>(undefined);
   const cursor = useRef<string | undefined>(undefined);
+  const trail = useRef<PageTrail>(startTrail(undefined));
   const streamKey = useRef<string | undefined>(undefined);
   const detailId = useRef<string | undefined>(undefined);
   const [detailRow, setDetailRow] = useState<string>();
@@ -175,7 +178,7 @@ function CatalogueFileProfileLive({
       detail?: string | undefined;
       row?: string | undefined;
     },
-    event?: MouseEvent<HTMLButtonElement>,
+    event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
   ) {
     if (!slice.active() || running.current) return;
     readFocus.cancel();
@@ -219,6 +222,15 @@ function CatalogueFileProfileLive({
       setPage(value);
       setAcknowledgedRefresh(false);
       session.current = value.session ?? session.current;
+      trail.current =
+        continuation && value.stream?.key === streamKey.current
+          ? advanceTrail(
+              trail.current,
+              cursor.current,
+              continuation,
+              trail.current.prior.includes(continuation) ? 'previous' : 'next',
+            )
+          : startTrail(continuation);
       streamKey.current = value.stream?.key;
       cursor.current = continuation;
       detailId.current = selected;
@@ -563,17 +575,17 @@ function CatalogueFileProfileLive({
                           );
                         })}
                       </ul>
-                      {read.next && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={actionClass}
-                          disabled={busy}
-                          onClick={(event) => void load({ cursor: read.next ?? undefined, detail: undefined }, event)}
-                        >
-                          {m.catalogue_file_next({}, o)}
-                        </Button>
-                      )}
+                      <VisitedPageNavigation
+                        section={m.catalogue_file_title({}, o)}
+                        locale={locale}
+                        current={cursor.current}
+                        trail={trail.current}
+                        offered={read.next}
+                        busy={busy}
+                        onSelect={(cursor, _action, trigger, keyboard) =>
+                          void load({ cursor, detail: undefined }, { currentTarget: trigger, detail: keyboard ? 0 : 1 })
+                        }
+                      />
                     </section>
                   </>
                 )}

@@ -321,7 +321,7 @@ export const SavedChapterReturn: Story = {
     await expect(initial.getAllByText('Chapter 2')).toHaveLength(3);
     const hidden = initial.getByText(m.book_reader_checkpoint_withheld()).closest('li')!;
     await expect(hidden.querySelector('a,time,bdi')).toBeNull();
-    await userEvent.click(initial.getByRole('button', { name: m.library_next_page() }));
+    await userEvent.click(initial.getByRole('button', { name: (name) => name.startsWith(m.search_window_next()) }));
     const options = { name: /^The Meridian Register, Volume 21/ };
     const last = await initial.findByRole('link', options);
     const href = last.getAttribute('href');
@@ -332,7 +332,9 @@ export const SavedChapterReturn: Story = {
     const restored = await (await books()).findByRole('link', options);
     await expect(restored).toHaveAttribute('href', href);
     await waitFor(() => expect(restored).toHaveFocus());
-    await expect((await books()).getByRole('button', { name: m.library_continue_previous_window() })).toBeEnabled();
+    await expect(
+      (await books()).getByRole('button', { name: (name) => name.startsWith(m.search_window_previous()) }),
+    ).toBeEnabled();
     canvasElement.ownerDocument.defaultView!.history.forward();
     const nextChapter = catalogueStressChapterTitle(
       novelCatalogueStress,

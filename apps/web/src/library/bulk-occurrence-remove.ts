@@ -1,3 +1,5 @@
+import { bulkResultPages } from './bulk-result-pages';
+import type { CursorPage } from '../search/visited-pages';
 import {
   collectionTargetIdentity,
   isCatalogueTarget,
@@ -136,6 +138,7 @@ export type BulkOccurrenceRemoveJourneyState = Readonly<{
   operation?: BulkOperationSnapshot;
   read?: BulkUndoRead;
   reading?: boolean;
+  pages?: CursorPage[];
 }>;
 export type BulkOccurrenceRemoveReader = (address: OperationAddress) => Promise<BulkUndoRead>;
 
@@ -295,7 +298,20 @@ export class BulkOccurrenceRemoveJourney {
       }
       result = { state: 'unavailable' };
     }
-    this.state = { ...this.state, reading: false, read: result };
+    this.state = {
+      ...this.state,
+      reading: false,
+      read: result,
+      ...(result.state === 'ready'
+        ? {
+            pages: bulkResultPages(
+              this.state.pages,
+              this.state.read?.state === 'ready' ? this.state.read.page.next : null,
+              cursor,
+            ),
+          }
+        : {}),
+    };
     this.changed();
     return result.state === 'ready';
   }

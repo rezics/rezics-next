@@ -42,6 +42,11 @@ export function useEditionWindow(input: {
   const accepted = useRef<Position | undefined>(undefined);
   const history = useRef<Position[]>([]);
 
+  const repeated = (cursor: string) =>
+    cursor === accepted.current?.address.cursor ||
+    cursor === accepted.current?.checkpoint?.anchor ||
+    history.current.some((position) => position.address.cursor === cursor);
+
   const read = async (request: Request) => {
     if (!mounted.current || !current() || flight.current) return false;
     flight.current = true;
@@ -58,13 +63,7 @@ export function useEditionWindow(input: {
         : undefined,
     );
     setFailure(undefined);
-    if (
-      intent === 'next' &&
-      target.cursor &&
-      (target.cursor === accepted.current?.address.cursor ||
-        target.cursor === accepted.current?.checkpoint?.anchor ||
-        history.current.some((item) => item.address.cursor === target.cursor))
-    ) {
+    if (intent === 'next' && target.cursor && repeated(target.cursor)) {
       flight.current = false;
       setBusy(false);
       setFailure({ ok: false, reason: 'restart' });
@@ -95,7 +94,11 @@ export function useEditionWindow(input: {
         }
         accepted.current = position(target, history.current.at(-1));
       } else if (intent === 'previous') {
-        accepted.current = history.current.pop();
+        const index = history.current.findIndex((entry) => entry.address === target);
+        if (index >= 0) {
+          accepted.current = history.current[index];
+          history.current = history.current.slice(0, index);
+        }
       } else if (intent === 'next' && accepted.current) {
         history.current = [...history.current, accepted.current].slice(-historyLimit);
         accepted.current = position(target, accepted.current);
@@ -138,17 +141,17 @@ export function useEditionWindow(input: {
     busy,
     revision,
     requested,
+    repeated: !!page?.next && repeated(page.next),
     history: history.current.map((prior) => prior.address.cursor ?? null),
     pageNumber: !requested.cursor
       ? 1
       : accepted.current?.address.cursor === requested.cursor
         ? accepted.current?.page
         : undefined,
-    previous: history.current.at(-1)?.address,
     start: () => read({ address, intent: 'start' }),
     next: (cursor: string) => read({ address: { ...address, cursor }, intent: 'next' }),
-    back: () => {
-      const target = history.current.at(-1)?.address;
+    back: (cursor?: string) => {
+      const target = history.current.find((entry) => entry.address.cursor === cursor)?.address;
       return target ? read({ address: target, intent: 'previous' }) : Promise.resolve(false);
     },
     retry: () =>

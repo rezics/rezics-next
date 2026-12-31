@@ -1,3 +1,12 @@
+import { VersionPages } from './version-pages';
+import {
+  admitVersionAddress,
+  initialVersionNavigation,
+  versionAddress,
+  type VersionAddress,
+  type VersionMovement,
+  type VersionNavigation,
+} from './version-navigation';
 import { RevisionReference } from './version-reference';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
@@ -26,9 +35,10 @@ type Props = Readonly<{
   isCurrent: () => boolean;
   locale: Locale;
 }>;
-type Review =
+type Review = { navigation: VersionNavigation } & (
   | { kind: 'loading' | 'stale' | 'unavailable'; input: TranslationHandoffRequest }
-  | { kind: 'ready'; input: TranslationHandoffRequest; page: TranslationHandoffPage };
+  | { kind: 'ready'; input: TranslationHandoffRequest; page: TranslationHandoffPage }
+);
 
 export function TranslationHandoff(props: Props) {
   const [open, setOpen] = useState(false);
@@ -56,19 +66,39 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
 
   useEffect(() => () => request.current?.abort(), []);
 
-  async function load(input: TranslationHandoffRequest) {
+  async function load(
+    input: TranslationHandoffRequest,
+    navigation = initialVersionNavigation(),
+    address: VersionAddress = { movement: 'first', cursor: null },
+  ) {
     if (request.current || !isCurrent()) return;
     const pending = new AbortController();
     request.current = pending;
-    setReview({ kind: 'loading', input });
+    const staged = { ...navigation, staged: address };
+    setReview({ kind: 'loading', input, navigation: staged });
     try {
       const result = await readTranslationHandoff({ data: input, signal: pending.signal });
-      if (!pending.signal.aborted && isCurrent()) setReview({ ...result, input });
+      if (!pending.signal.aborted && isCurrent())
+        setReview({
+          ...result,
+          input,
+          navigation: result.kind === 'ready' ? admitVersionAddress(navigation, address) : staged,
+        });
     } catch {
-      if (!pending.signal.aborted && isCurrent()) setReview({ kind: 'unavailable', input });
+      if (!pending.signal.aborted && isCurrent()) setReview({ kind: 'unavailable', input, navigation: staged });
     } finally {
       if (request.current === pending) request.current = null;
     }
+  }
+
+  function changePage(movement: VersionMovement | 'retry') {
+    if (!review || (review.kind !== 'ready' && review.kind !== 'unavailable')) return;
+    const address = versionAddress(
+      review.navigation,
+      movement,
+      review.kind === 'ready' ? review.page.nextCursor : null,
+    );
+    if (address) void load({ ...review.input, cursor: address.cursor }, review.navigation, address);
   }
 
   const valid =
@@ -80,7 +110,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
   if (!isCurrent()) return null;
 
   return (
-    <div className="studio-stack min-w-0" aria-busy={loading}>
+    <div role="region" aria-label={copy.heading} tabIndex={-1} className="studio-stack min-w-0" aria-busy={loading}>
       <p className="studio-help">{copy.help}</p>
       <p className="studio-help break-all">
         {copy.current} <ResourceIdentifier label={copy.current} value={draftRevisionId} locale={locale} />
@@ -152,7 +182,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
       {review?.kind === 'unavailable' ? (
         <div className="studio-stack">
           <p role="alert">{m.studio_draft_point_read_failed({}, options)}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={() => void load(review.input)}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => changePage('retry')}>
             {m.studio_draft_point_retry_read({}, options)}
           </Button>
         </div>
@@ -202,16 +232,15 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
           ) : (
             <p role="status">{copy.empty}</p>
           )}
-          {review.page.nextCursor !== null ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => void load({ ...review.input, cursor: review.page.nextCursor })}
-            >
-              {m.studio_draft_point_next({}, options)}
-            </Button>
-          ) : null}
+          <VersionPages
+            section={copy.heading}
+            navigation={review.navigation}
+            next={review.page.nextCursor}
+            onMove={(movement, { trigger }) => {
+              trigger.closest<HTMLElement>('[role=region]')?.focus({ preventScroll: true });
+              changePage(movement);
+            }}
+          />
         </div>
       ) : null}
     </div>

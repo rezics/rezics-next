@@ -13,6 +13,16 @@ and keep the four-property card limit. Do not add a network read per row. The pu
 prepared cards and explicit property lists keep their own budgets. Check the
 [full card and active count cases](../../../test/semantic/list-presentation-privacy.test.ts).
 
+For [Book result tags](requests.md#book-result-tags), run a separate live List observation
+for the returned Books and Editions together, up to `n = 20`. At each observation the native slot batch
+addresses at most `6n` slots. These come from the first three keyword locators and up to three
+direct Concept addresses per Book, deduplicated before reading. Each Edition instead uses at
+most three slots, the first translator, publisher and format. Retain at most `3n` targets
+before original and terminal disclosure. Missing, stale or hidden evidence earns no refill.
+Skip this read for metered work, a waiting queue, no spare admission or connection, or less
+than 750 ms remaining. Allow it at most 150 ms and preserve 600 ms for closing. A
+[shared public rank](book-publication.md#public-book-rank-publication) never stores these additional labels.
+
 For [editions of one Work](../../../../../packages/filter/src/search-card-properties.ts), two
 printings can have the same title, author, date and language. The earlier card left no room for
 format or publisher. Reserve two scalar fields and two item fields within those same four slots.

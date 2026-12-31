@@ -95,6 +95,11 @@ return control focuses that row. Selecting the same row again only returns focus
 It preserves the draft and leaves any target reread to explicit recovery. Following the distinction between reports and removals in Reddit Mod Insights,
 present the recorded outcome separately from the current subject and the visibility command receipt.
 
+Catalogue lists and publication signals keep separate page positions for the same browser session, locale and
+queue filters. Each can revisit up to eight earlier cursor addresses, the first page and the offered continuation.
+A direct cursor has no page number until the reader restarts. Each destination requires a fresh private read.
+No report, evidence or signal body is retained by the page controls.
+
 An exact Catalogue visit reads one report and omits the list and filters. A same-locale visit from the local
 Catalogue workbench reconstructs the queue link from validated queue, order and cursor values. Direct entry
 links to the local Catalogue queue. No return URL is accepted from search and no queue coordinates reach the
@@ -183,7 +188,8 @@ owns account, credential/session, locale and route retirement and async generati
 - Bound: the mounted directory keeps up to five contributing pages of twenty records alongside the loader page.
   Each record has up to three queue choices, 128-character identifiers and two 1024-character labels. Each page has
   a 256-character source observation and 4096-character opaque cursors. The last twenty cursor addresses
-  guard against cycles. Queue reads retain one native page and cursor, without target or reported-revision hydration or a page accumulator. These
+  guard against cycles. Queue reads retain one native page, up to eight earlier cursor addresses and the
+  offered continuation. No target or reported-revision hydration or queue rows from prior pages are needed. These
   browser bounds do not establish native materialization or work bounds.
 - Growth check: `tests/moderation-directory-consumer.test.tsx` covers consumer admission and retained limits. Native
   candidate, grant, membership and repair populations, final disclosure observations and actual worker operations

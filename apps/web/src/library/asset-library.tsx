@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, useSyncExternalStore } from 'react';
@@ -121,7 +123,9 @@ function PersonalAssets({
   type: AssetShelfType | undefined;
 }) {
   const visit = useId();
-  const [after, setAfter] = useState<{ collectionId: string; cursor: string }>();
+  const [position, setPosition] = useState<{ collectionId: string; pages: CursorPage[] }>();
+  const cursor = position?.pages.at(-1)?.cursor;
+  const after = position && cursor ? { collectionId: position.collectionId, cursor } : undefined;
   const query = useQuery({
     queryKey: ['personal-assets', viewer, locale, type, visit, after],
     queryFn: ({ signal }) =>
@@ -151,7 +155,7 @@ function PersonalAssets({
           </Button>
         )}
         {after && (
-          <Button variant="ghost" size="sm" onClick={() => setAfter(undefined)}>
+          <Button variant="ghost" size="sm" onClick={() => setPosition(undefined)}>
             {m.library_entries_first_page()}
           </Button>
         )}
@@ -188,20 +192,17 @@ function PersonalAssets({
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        {after && (
-          <Button variant="outline" size="sm" onClick={() => setAfter(undefined)}>
-            {m.library_entries_first_page()}
-          </Button>
-        )}
-        {next && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAfter({ collectionId: data.collectionId, cursor: next })}
-          >
-            {m.library_next_page()}
-          </Button>
-        )}
+        <VisitedPageNavigation
+          section={m.rw_catalogue_assets()}
+          locale={locale}
+          {...cursorPageNavigation(
+            data.reset || position?.collectionId !== data.collectionId ? firstCursorPage() : position.pages,
+            next,
+            (pages) => {
+              setPosition(pages.at(-1)?.cursor ? { collectionId: data.collectionId, pages } : undefined);
+            },
+          )}
+        />
         <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>
           {m.economy_refresh()}
         </Button>

@@ -1,3 +1,4 @@
+import { retainedTrail } from '../retained-path';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
@@ -18,7 +19,6 @@ import {
   abandonContinueWindowStage,
   acceptContinueWindow,
   continueWindowOwner,
-  continueWindowPrevious,
   continueWindowVisit,
   isContinueSessionQuery,
   retireContinueWindow,
@@ -31,7 +31,7 @@ import { LibraryWorkspace } from '../workspace/panes';
 import { LibraryNavigation } from '../workspace/library-nav';
 import { useCurrentLibraryNavigation } from '../workspace/pins-current';
 import { m } from '../../paraglide/messages.js';
-import { getLocale, type Locale } from '../../paraglide/runtime.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 
 type ContinueLoaderData = {
@@ -109,7 +109,7 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
   }, [ownerChangedForLoader, resume.refresh]);
 
   const visit = continueWindowVisit(queryClient, visitId, owner);
-  const previous = continueWindowPrevious(visit, currentCursor);
+
   const [navigationRevision, setNavigationRevision] = useState(0);
   const [moving, setMoving] = useState(false);
   const movingRef = useRef(false);
@@ -210,35 +210,6 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
     },
     [navigate, location.hash],
   );
-
-  const actions = useMemo<ContinueWindowAction[]>(() => {
-    if (resume.result.state !== 'loaded' || address.malformed) return [];
-    const options = { locale: locale as Locale };
-    const actions: ContinueWindowAction[] = [];
-    const href = (target: string | null) => continueCursorHref(locale, location.searchStr, location.hash, target);
-    if (previous)
-      actions.push({
-        direction: 'previous',
-        target: previous.target,
-        href: href(previous.target),
-        label: m.library_continue_previous_window({}, options),
-      });
-    if (currentCursor !== null)
-      actions.push({
-        direction: 'first',
-        target: null,
-        href: href(null),
-        label: m.library_continue_first_window({}, options),
-      });
-    if (resume.result.next !== null)
-      actions.push({
-        direction: 'next',
-        target: resume.result.next,
-        href: href(resume.result.next),
-        label: m.library_next_page({}, options),
-      });
-    return actions;
-  }, [resume.result, address.malformed, locale, location.searchStr, location.hash, previous, currentCursor]);
 
   const moveWindow = useCallback(
     (action: ContinueWindowAction, restoreHeadingFocus: boolean) => {
@@ -354,7 +325,11 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
         locale={locale}
         onRetry={() => void resume.refresh()}
         busy={resume.busy}
-        windowActions={actions}
+        windowSource={{
+          current: currentCursor ?? undefined,
+          trail: retainedTrail(visit, currentCursor),
+          href: (target) => continueCursorHref(locale, location.searchStr, location.hash, target ?? null),
+        }}
         windowBusy={moving || !!visit?.staged}
         onWindowNavigate={moveWindow}
         onNewest={() => {

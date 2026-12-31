@@ -1,5 +1,9 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { browserSessionOwner } from '../reader/lifetime';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation, type PageActivation } from '../search/visited-page-navigation';
+import type { PageTrail, PageMove } from '../search/visited-pages';
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { EditionTechnicalDetails } from './edition-identity';
 import { editionRevisionDate, editionSubjectName } from './edition-format';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -10,7 +14,7 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { localizeHref } from '../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { PageHeading } from '../shell/page-heading';
 import type { CreatorEditionsPage } from './creator-editions';
@@ -46,6 +50,23 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
   const locationSearch = useLocation({ select: (location) => location.search });
   const originToken = creatorEditionOriginTokenFromSearch(locationSearch);
   const session = useSession();
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  const moving = useRouterState({ select: (state) => state.status === 'pending' });
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([owner.revision, session.subject, getLocale()]),
+    cursor,
+    page.kind === 'ready' ? page.next : null,
+    page.kind === 'loading' || page.kind === 'unavailable'
+      ? 'pending'
+      : page.kind === 'ready' && session.subject
+        ? 'ready'
+        : 'reset',
+    'creator-editions',
+  );
   const [origin, setOrigin] = useState<CreatorEditionOriginResolution | null>(null);
   const [returnedEdition, setReturnedEdition] = useState<'checking' | 'present' | 'missing' | undefined>();
   const preserveOriginOnLeave = useRef(false);
@@ -129,6 +150,8 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
     )
       return;
     if (anchor.target && anchor.target !== '_self') return;
+    // Page links and the gap editor use the same activation after the capture phase.
+    if (anchor.closest('[data-slot="pagination"]')) return;
     const destination = new URL(anchor.href, window.location.href);
     if (destination.origin !== window.location.origin) return;
     const path = destination.pathname;
@@ -177,21 +200,25 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
   }
 
   function restartInventory() {
-    if (!originToken || origin?.kind !== 'current') {
-      void router.navigate({ href: creatorEditionsContinuationHref() });
-      return;
-    }
+    const href = creatorEditionsContinuationHref();
+    if (!originToken || origin?.kind !== 'current') return router.navigate({ href });
     const current = readCreatorEditionOrigin(originToken, session.subject);
     const receipt =
       current.kind === 'current' && current.receipt.cursor === (cursor ?? null)
         ? restartCreatorEditionOrigin(originToken)
         : null;
-    if (!receipt) {
-      void router.navigate({ href: creatorEditionsContinuationHref() });
-      return;
-    }
+    if (!receipt) return router.navigate({ href });
     preserveOriginOnLeave.current = true;
-    void router.navigate({ href: addCreatorEditionOriginToken(creatorEditionsContinuationHref(), originToken) });
+    return router.navigate({ href: addCreatorEditionOriginToken(href, originToken) });
+  }
+
+  function moveInventory({ href, trigger }: PageActivation, _cursor: string | undefined, movement: PageMove) {
+    if (movement !== 'first') retireCreatorEditionOrigin(originToken);
+    const navigation = movement === 'first' ? restartInventory() : router.navigate({ href });
+    void navigation.then(() => {
+      if (document.activeElement === trigger || document.activeElement === document.body)
+        document.getElementById(inventoryBoundaryId)?.focus({ preventScroll: true });
+    });
   }
 
   return (
@@ -208,12 +235,22 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
           {...(origin.kind === 'current' ? { editionId: origin.receipt.editionId } : {})}
         />
       ) : null}
-      <CreatorEditionsView page={page} cursor={cursor} />
+      <CreatorEditionsView page={page} cursor={cursor} trail={trail} busy={moving} onMove={moveInventory} />
     </div>
   );
 }
 
-export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) {
+export function CreatorEditionsView({
+  page,
+  cursor,
+  trail,
+  busy,
+  onMove,
+}: CreatorEditionsViewProps & {
+  trail?: PageTrail;
+  busy?: boolean;
+  onMove?: (activation: PageActivation, cursor: string | undefined, movement: PageMove) => void;
+}) {
   const peers = identityPeers(
     page.kind === 'ready' ? page.editions : [],
     (edition) => edition.editionId,
@@ -404,26 +441,19 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-4 border-t pt-4">
-            <nav className="flex flex-wrap gap-3" aria-label={m.creator_editions_pagination()}>
-              {cursor && (
-                <a
-                  className={inventoryLink('ghost')}
-                  href={creatorEditionsContinuationHref()}
-                  data-creator-origin-restart=""
-                >
-                  {m.creator_editions_restart()}
-                </a>
-              )}
-              <a className={inventoryLink('outline')} href={href} data-creator-origin-retry="">
-                {m.creator_editions_refresh()}
-              </a>
-              {page.next && (
-                <a className={inventoryLink()} href={creatorEditionsContinuationHref(page.next)}>
-                  {m.creator_editions_next()}
-                </a>
-              )}
-            </nav>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+            <a className={inventoryLink('ghost')} href={href} data-creator-origin-retry="">
+              {m.creator_editions_refresh()}
+            </a>
+            <VisitedPageNavigation
+              section={m.creator_editions_pagination()}
+              current={cursor}
+              offered={page.next}
+              trail={trail}
+              busy={busy}
+              href={creatorEditionsContinuationHref}
+              onMove={onMove}
+            />
           </div>
         </>
       )}

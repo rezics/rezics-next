@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail } from '../../search/visited-pages';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 
@@ -22,7 +23,8 @@ export class PublicCollectionWindowVisit {
   active = true;
   binding: string | undefined;
   source: WeakRef<object> | undefined;
-  coordinates: Coordinate[] = [];
+  trail = startTrail(undefined);
+  private cursor: string | undefined;
   pending: PendingMovement | undefined;
   mounts = 0;
   revision = 0;
@@ -45,15 +47,12 @@ export class PublicCollectionWindowVisit {
     };
   }
 
-  get previous(): Coordinate | undefined {
-    return this.coordinates.length > 1 ? this.coordinates.at(-2) : undefined;
-  }
-
   retire() {
     if (!this.active) return;
     this.active = false;
     this.revision++;
-    this.coordinates = [];
+    this.cursor = undefined;
+    this.trail = startTrail(undefined);
     this.source = undefined;
     this.pending?.focus?.release();
     this.pending = undefined;
@@ -65,7 +64,8 @@ export class PublicCollectionWindowVisit {
     this.revision++;
     const pending = this.pending;
     if (this.binding !== undefined && this.binding !== binding) {
-      this.coordinates = [];
+      this.cursor = undefined;
+      this.trail = startTrail(undefined);
       pending?.focus?.release();
       this.pending = undefined;
     }
@@ -82,9 +82,8 @@ export class PublicCollectionWindowVisit {
     }
     if (this.pending && this.pending.target === coordinate) {
       const { movement } = this.pending;
-      if (movement === 'first') this.coordinates = [null];
-      else if (movement === 'previous') this.coordinates = this.coordinates.slice(0, -1);
-      else this.coordinates = [...this.coordinates, coordinate].slice(-9);
+      this.trail = advanceTrail(this.trail, this.cursor, coordinate ?? undefined, movement);
+      this.cursor = coordinate ?? undefined;
       const focus = this.pending.focus;
       const transfer = focus?.eligible() ?? false;
       focus?.release();
@@ -94,7 +93,8 @@ export class PublicCollectionWindowVisit {
     this.pending?.focus?.release();
     this.pending = undefined;
     // A URL entered directly, including a later cursor, has no invented predecessor.
-    this.coordinates = [coordinate];
+    this.cursor = coordinate ?? undefined;
+    this.trail = startTrail(this.cursor);
     return false;
   }
 

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
@@ -657,8 +658,8 @@ export const PagedTypeSelectionRetainsDraft: Story = {
     );
     await userEvent.clear(query);
     await userEvent.type(query, '{Enter}');
-    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_next() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_previous() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('previous') }));
     await userEvent.type(query, 'no-such-type-prefix-93ff{Enter}');
     await expect(await canvas.findByText(m.catalogue_create_type_no_matches())).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -848,13 +849,13 @@ export const ChangedCatalogueCursor: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_search_action() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_type_search_changed());
-    expect(canvas.queryByRole('button', { name: m.catalogue_create_type_next() })).toBeNull();
+    expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await userEvent.click(
       within(canvas.getByRole('alert')).getByRole('button', { name: m.catalogue_create_type_search_action() }),
     );
-    expect(await canvas.findByRole('button', { name: m.catalogue_create_type_next() })).toBeVisible();
+    expect(await canvas.findByRole('button', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 export const UncertainSubmitRetry: Story = {

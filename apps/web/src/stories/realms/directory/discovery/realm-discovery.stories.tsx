@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../../support/visited-page-name';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -136,11 +137,11 @@ export const ComposedRows: Story = {
     await expect(canvasElement.querySelector('[data-slot="realm-discovery-initials"]')).toHaveTextContent('OG');
     await expect(await view.findByRole('link', { name: initialsRealm.name })).toBeVisible();
 
-    await userEvent.click(view.getByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName('next') }));
     await expect(await view.findByText(m.realm_discovery_unavailable())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.realm_discovery_retry() }));
     await expect(await view.findByRole('link', { name: composedAvatarRealm.name })).toBeVisible();
-    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };
 export const Sparse: Story = {
@@ -150,9 +151,9 @@ export const Sparse: Story = {
     const view = within(canvasElement);
     await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
     await expect(view.queryByRole('link')).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName('next') }));
     await expect(await view.findByText(discoveryRealm.name)).toBeVisible();
-    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };
 export const Empty: Story = { render: () => <DiscoveryFixture variant="empty" /> };

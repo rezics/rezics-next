@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import type { SubjectRead } from '@rezics/client';
@@ -5,7 +6,7 @@ import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
-import { firstCursorPage, nextCursorPage, type CursorPage } from '../../../../search/visited-pages';
+import { firstCursorPage, cursorPageNavigation, type CursorPage } from '../../../../search/visited-pages';
 import { subjectHref } from '../../../../subject/subject-href';
 import type { GameSlot, PackageEvidence } from '../../game-content-visit';
 import { PackageChoices, Sources } from './package-choice';
@@ -106,8 +107,8 @@ function PackageWindow({
     (row) => !choices.some((item) => item.holder === row.holder && item.statement === row.statement),
   );
   const next = page?.next;
-  const forward = next ? nextCursorPage(history, next) : undefined;
-  const restart = next && !forward;
+  const navigation = cursorPageNavigation(history, next, turn);
+  const restart = next && !navigation.offered;
   function turn(pages: CursorPage[]) {
     if (!current()) return;
     setRestoring(false);
@@ -246,23 +247,12 @@ function PackageWindow({
         <p role="status">{m.game_reader_packages_empty({}, o)}</p>
       ) : null}
       {page && (!page.caughtUp || restart) && <p role="status">{m.game_reader_packages_partial({}, o)}</p>}
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        {history.length > 1 && (
-          <Button variant="outline" onClick={() => turn(history.slice(0, -1))}>
-            {m.album_tracks_previous({}, o)}
-          </Button>
-        )}
-        {cursor && (history[0]?.cursor || restart || !page) && (
-          <Button variant="outline" onClick={() => turn(firstCursorPage())}>
-            {m.asset_versions_first({}, o)}
-          </Button>
-        )}
-        {forward && (
-          <Button variant="outline" onClick={() => turn(forward)}>
-            {m.work_parts_more({}, o)}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation
+        locale={locale}
+        section={m.game_reader_package_compare({}, o)}
+        busy={query.isFetching}
+        {...navigation}
+      />
     </div>
   );
 }

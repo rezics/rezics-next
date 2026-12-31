@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -344,14 +345,13 @@ export const PreviousRealmPage: Story = {
   render: () => <BookReview />,
   play: async (context) => {
     const { picker, title } = await openJoinedDestinations(context);
-    const more = () => picker.findByRole('button', { name: m.realms_more() });
+    const more = () => picker.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(await more());
     await picker.findByText(m.public_account_realms_more());
-    await expect(picker.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
-    await expect(picker.getByRole('button', { name: m.realms_first_page() })).toBeEnabled();
+    await expect(picker.getByRole('button', { name: visitedPageName('first') })).toBeEnabled();
     await userEvent.click(await more());
     await picker.findByRole('button', { name: 'Poetry circle 3' });
-    await userEvent.click(picker.getByRole('button', { name: m.realm_members_previous() }));
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('previous') }));
     await picker.findByText(m.public_account_realms_more());
     await userEvent.click(await more());
     await picker.findByRole('button', { name: 'Poetry circle 3' });

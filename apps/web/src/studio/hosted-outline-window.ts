@@ -1,3 +1,12 @@
+import { startTrail } from '../search/visited-pages';
+import {
+  admitVersionAddress,
+  initialVersionNavigation,
+  versionAddress,
+  type VersionAddress,
+  type VersionMovement,
+  type VersionNavigation,
+} from './version-navigation';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure } from './contract';
 import type { HostedOutlineWindowNative, HostedOutlineWindowPage, HostedRevision } from './hosted-contract';
@@ -11,6 +20,10 @@ export type HostedOutlineWindowState =
 /** Exact history inspection owns one page without entering the complete-tree edit adapter. */
 export class HostedOutlineWindow {
   private state: HostedOutlineWindowState = { kind: 'loading', cursor: null };
+  private paging: VersionNavigation = initialVersionNavigation();
+  get navigation() {
+    return this.paging;
+  }
   private readonly origin;
   readonly revision: HostedRevision;
   private readonly unsubscribe: () => void;
@@ -63,6 +76,7 @@ export class HostedOutlineWindow {
     this.retired = true;
     this.request?.abort();
     this.request = null;
+    this.paging = initialVersionNavigation();
     this.update({ kind: 'ended' });
   }
   dispose = () => {
@@ -72,6 +86,16 @@ export class HostedOutlineWindow {
 
   /** Retry defaults to the failed cursor. A rejected continuation never falls back to page one. */
   load = async (cursor = this.state.kind === 'ended' ? null : this.state.cursor): Promise<void> => {
+    const address =
+      this.paging.staged?.cursor === cursor
+        ? this.paging.staged
+        : cursor === null
+          ? { cursor, movement: 'first' as const }
+          : null;
+    return this.read(cursor, address);
+  };
+
+  private async read(cursor: string | null, address: VersionAddress | null) {
     if (!this.isCurrent()) {
       this.retire();
       return;
@@ -86,15 +110,27 @@ export class HostedOutlineWindow {
         this.retire();
         return;
       }
+      // A matched publication chapter can supply an exact address without its rank.
+      this.paging = result.ok
+        ? address
+          ? admitVersionAddress(this.paging, address)
+          : { admitted: true, cursor, trail: startTrail(cursor ?? undefined), staged: null }
+        : { ...this.paging, staged: address };
       this.update(
         result.ok ? { kind: 'ready', cursor, page: result.value } : { kind: 'failed', cursor, error: result.error },
       );
     } finally {
       if (this.request === request) this.request = null;
     }
-  };
+  }
 
-  next = async (): Promise<void> => {
-    if (this.state.kind === 'ready' && this.state.page.nextCursor !== null) await this.load(this.state.page.nextCursor);
+  move = async (movement: VersionMovement): Promise<void> => {
+    if (this.state.kind !== 'ready' && !(this.state.kind === 'failed' && movement === 'first')) return;
+    const address = versionAddress(
+      this.paging,
+      movement,
+      this.state.kind === 'ready' ? this.state.page.nextCursor : null,
+    );
+    if (address) await this.read(address.cursor, address);
   };
 }

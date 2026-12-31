@@ -17,7 +17,6 @@ type Props = {
   delivery: boolean;
   first: boolean;
   submit: SubmitShop;
-  navigate: (cursor: string | null) => void;
   download: (subscriptionId: string, offerId: string, file: ShopFile) => void;
 };
 type Review = MembershipPage['plans'][number];
@@ -219,7 +218,7 @@ function Membership({ entry, paid, props }: { entry: Review; paid?: Paid; props:
 }
 
 export function ShopSubscriptions(props: Props) {
-  const { page, navigate, first } = props;
+  const { page, first } = props;
   const available = first
     ? page.plans.filter(
         ({ plan }) => !page.subscriptions.some((row) => row.plan.id === plan.id && (row.active || row.renewing)),
@@ -237,18 +236,6 @@ export function ShopSubscriptions(props: Props) {
           <Membership key={plan.review} entry={plan} props={props} />
         ))}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        {!first && (
-          <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(null)}>
-            {m.economy_first_page()}
-          </Button>
-        )}
-        {page.next && (
-          <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(page.next)}>
-            {m.economy_next_page()}
-          </Button>
-        )}
-      </div>
     </>
   );
 }

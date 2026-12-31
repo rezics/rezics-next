@@ -11,7 +11,7 @@ import { Exposure } from '../kernel/exposure';
 import { ShellPathLink } from '../shell/path-link';
 import { useSession } from '../session/query';
 import { searchSessionOwner } from './search-session-owner';
-import { searchNeedsAdvanced, searchUsesSession, searchSessionLifetime } from './scoped-search-lifetime';
+import { searchNeedsAdvanced, searchUsesSession, searchReadingScope } from './scoped-search-lifetime';
 import { searchUnavailablePage } from './search-recovery';
 import { useSearchQuery } from './use-search-query';
 import { isRealmDiscoverySearch, realmDiscoveryQueryOptions } from './realm-discovery-loader';
@@ -210,10 +210,9 @@ function VisitResults(props: ResultsProps) {
           railPreference={railPreference}
           searchLinks={links}
           {...props}
-          reader={requiresReader ? (reader ?? undefined) : undefined}
           session={reader}
           signedOut={session.state === 'signed-out'}
-          key={searchSessionLifetime(locale, { ...request, cursor: undefined }, reader ?? undefined)}
+          key={searchReadingScope(locale, request)}
         />
       )}
     </div>
@@ -224,25 +223,28 @@ function LoadedVisitResults({
   request,
   pathname,
   locale,
-  reader,
   session,
   readLocation,
   ...presentation
 }: ResultsProps & {
   railPreference: readonly [boolean, (value: boolean) => void];
   searchLinks: ReactNode;
-  reader: string | undefined;
   session: string | null;
   signedOut: boolean;
 }) {
   const access = useAdvancedSearchAccess();
   const denied = access.search === 'denied' || (access.advanced === 'denied' && searchNeedsAdvanced(request));
-  const { data, readerOwner, retry, checkSpelling } = useSearchQuery(locale, request, reader, {
-    pathname,
-    standalone: true,
-    denied,
-    readLocation,
-  });
+  const { data, readerOwner, retry, checkSpelling, readWindow } = useSearchQuery(
+    locale,
+    request,
+    session ?? undefined,
+    {
+      pathname,
+      standalone: true,
+      denied,
+      readLocation,
+    },
+  );
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
   return (
     <SearchResultsView
@@ -254,6 +256,7 @@ function LoadedVisitResults({
       session={session}
       advancedSearch={access.reader !== null}
       readerOwner={readerOwner}
+      readWindow={readWindow}
       onRetry={retry}
       onCheckSpelling={checkSpelling}
       {...(realms.data ? { realmDiscovery: realms.data } : {})}

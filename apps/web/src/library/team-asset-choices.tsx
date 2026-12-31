@@ -1,6 +1,10 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { usePageResultFocus } from './use-page-result-focus';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -25,11 +29,11 @@ export function TeamPurchasePicker({
   onChange: (orderId: string | null) => void;
 }) {
   const visit = useId();
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState(() => firstCursorPage());
   const [input, setInput] = useState('');
   const [exact, setExact] = useState('');
   const [chosen, choose] = useState<Order | null>(null);
-  const before = history.at(-1);
+  const before = history.at(-1)?.cursor;
   const location: Request = exact ? { orderId: exact } : before ? { before } : {};
   const page = useQuery({
     queryKey: ['linkable-orders', visit, location],
@@ -47,6 +51,14 @@ export function TeamPurchasePicker({
       m.library_team_seats() + ' ' + order.seats,
     ].join(' · ');
   }
+  const focus = usePageResultFocus(visit);
+  const result = useRef<HTMLElement | null>(null);
+  const resultRef = (node: HTMLElement | null) => {
+    result.current = node;
+  };
+  useLayoutEffect(() => {
+    if (!page.isFetching) focus.settle(!exact && !chosen ? result.current : null);
+  }, [page.isFetching, page.data, page.isError, exact, chosen, history]);
   const orders = page.data?.orders ?? [];
   const peers = identityPeers(
     orders,
@@ -135,17 +147,20 @@ export function TeamPurchasePicker({
       ) : page.isError ? (
         <>
           <p role="status">{m.library_team_recheck()}</p>
-          <Button type="button" variant="outline" onClick={() => void page.refetch()}>
+          <Button ref={resultRef} type="button" variant="outline" onClick={() => void page.refetch()}>
             {m.subject_view_retry()}
           </Button>
         </>
       ) : !orders.length ? (
-        <p role="status">{m.library_team_no_licenses()}</p>
+        <p ref={resultRef} tabIndex={-1} role="status">
+          {m.library_team_no_licenses()}
+        </p>
       ) : (
         <ul className="divide-y">
-          {orders.map((order) => (
+          {orders.map((order, index) => (
             <li key={order.orderId}>
               <Button
+                ref={index === 0 ? resultRef : undefined}
                 type="button"
                 variant="ghost"
                 className="h-auto w-full justify-between px-1 py-2 whitespace-normal"
@@ -160,18 +175,16 @@ export function TeamPurchasePicker({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2">
-        {!exact && before && (
-          <Button type="button" variant="outline" onClick={() => setHistory(history.slice(0, -1))}>
-            {m.buyer_history_previous()}
-          </Button>
-        )}
-        {!exact && page.data?.next && (
-          <Button type="button" variant="outline" onClick={() => setHistory([...history, page.data!.next!])}>
-            {m.buyer_history_next()}
-          </Button>
-        )}
-      </div>
+      {!exact && (
+        <VisitedPageNavigation
+          section={m.library_team_order()}
+          busy={page.isFetching}
+          {...cursorPageNavigation(history, page.data?.next, (target, trigger, keyboard) => {
+            if (keyboard) focus.capture(trigger);
+            setHistory(target);
+          })}
+        />
+      )}
     </div>
   );
 }
@@ -217,18 +230,13 @@ export function TeamMemberList<T>({
           );
         })}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        {start > 0 && (
-          <Button type="button" variant="outline" onClick={() => setStart(start - 12)}>
-            {m.buyer_history_previous()}
-          </Button>
-        )}
-        {start + 12 < members.length && (
-          <Button type="button" variant="outline" onClick={() => setStart(start + 12)}>
-            {m.buyer_history_next()}
-          </Button>
-        )}
-      </div>
+      <OffsetPageNavigation
+        label={m.library_team_member()}
+        offset={start}
+        size={12}
+        total={members.length}
+        onOffsetChange={setStart}
+      />
     </>
   );
 }

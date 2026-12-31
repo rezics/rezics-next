@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
@@ -109,8 +110,9 @@ test.each(cases)(
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
-    const button = (name: string) => getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement;
-    const click = async (name: string) =>
+    const button = (name: string | ReturnType<typeof visitedPageName>) =>
+      getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement;
+    const click = async (name: string | ReturnType<typeof visitedPageName>) =>
       act(async () => {
         button(name).click();
         await loads.mock.results.at(-1)?.value;
@@ -125,12 +127,12 @@ test.each(cases)(
       expect(host.textContent).toContain(m.thread_history_page_empty({}, options));
       expect(host.textContent).not.toContain(m.thread_history_empty({}, options));
       expect(f.port.revision).not.toHaveBeenCalled();
-      await click(m.studio_revision_next({}, options));
+      await click(visitedPageName('next', options));
       expect(f.port.versions).toHaveBeenLastCalledWith(
         { projectId: 'private-project', postId: 'private-post', cursor: 'opaque+/=' },
         expect.any(AbortSignal),
       );
-      expect(queryByRole(host, 'button', { name: m.studio_revision_next({}, options) })).toBeNull();
+      expect(queryByRole(host, 'button', { name: visitedPageName('next', options) })).toBeNull();
       expect(f.port.revision).not.toHaveBeenCalled();
       const compare = m.studio_revision_compare({ savedAt: fullDateTime(f.historical.savedAt, locale) }, options);
       await click(compare);
@@ -199,7 +201,7 @@ test.each(cases)(
       expect(f.port.saveDraft).not.toHaveBeenCalled();
       expect(f.port.reviewPublication).not.toHaveBeenCalled();
       expect(f.port.publish).not.toHaveBeenCalled();
-      await click(m.studio_revision_first({}, options));
+      await click(visitedPageName('first', options));
       expect(f.port.versions).toHaveBeenLastCalledWith(
         { projectId: 'private-project', postId: 'private-post', cursor: null },
         expect.any(AbortSignal),

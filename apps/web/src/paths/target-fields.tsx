@@ -101,8 +101,6 @@ function PathDirectory({
         directory: namespace ? m.paths_namespaces() : m.zones_owner_title(),
         emptyPage: m.paths_no_matches(),
         empty: namespace ? m.paths_empty() : m.zones_owner_empty(),
-        previous: m.collection_discovery_previous(),
-        more: m.collection_discovery_next(),
         looking: m.candidate_loading(),
         lookup: m.paths_find(),
         confirm: m.paths_use_target(),

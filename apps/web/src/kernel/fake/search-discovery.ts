@@ -322,19 +322,28 @@ export const routes: FakeRoute[] = [
         const kinds = isRecord(leaf) && isRecord(leaf.kind) ? leaf.kind.in : undefined;
         if (Array.isArray(kinds)) page.hits = page.hits.filter((hit) => kinds.includes(hit.key.kind));
         if (term === 'lighthouse' && request.headers.has('authorization')) {
+          const { traversalBookEntry } = await import('./edition-work');
           page.viewerFacts = {
             state: 'current',
             question: null,
-            rows: page.hits.map((hit) => ({
-              rowKey: discoveryKey(hit),
-              subjectId: hit.key.id,
-              resolvedSubjectId: hit.key.id,
-              entry:
-                hit.key.kind === 'schema:Book'
-                  ? { state: 'present', incarnationId: null, entryState: null, audience: 'private', revision: 1 }
-                  : { state: 'unavailable', reason: 'scope' },
-              vote: { state: 'unavailable', reason: 'question' },
-            })),
+            rows: page.hits.map((hit) => {
+              const entry = traversalBookEntry(hit.key.id);
+              return {
+                rowKey: discoveryKey(hit),
+                subjectId: hit.key.id,
+                resolvedSubjectId: hit.key.id,
+                entry: entry
+                  ? {
+                      state: 'present',
+                      incarnationId: entry.incarnationId,
+                      entryState: entry.state,
+                      audience: entry.audience,
+                      revision: entry.revision,
+                    }
+                  : { state: 'absent' },
+                vote: { state: 'unavailable', reason: 'question' },
+              };
+            }),
           };
         }
         return { status: 200, ...page };

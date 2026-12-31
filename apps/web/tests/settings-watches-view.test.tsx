@@ -208,9 +208,9 @@ test('the mounted private view separates inaccessible targets, uncertain removal
     expect(host.textContent).toContain(m.settings_watches_sparse());
     expect(host.textContent).not.toContain(m.settings_watches_empty());
     response = { kind: 'page', page: { ...envelope, watches: [], next: null } };
-    await click(m.settings_watches_next());
+    await click('2');
     expect(host.textContent).toContain(m.settings_watches_end());
-    await click(m.settings_watches_first());
+    await click('1');
     expect(host.textContent).toContain(m.settings_watches_empty());
     fail = true;
     await click(m.settings_watches_refresh());
@@ -319,10 +319,10 @@ test('keyboard removal and window actions continue focus through exact retry and
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop(), 1));
     await keyboard(button(m.settings_watches_stop(), 1));
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
-    await keyboard(button(m.settings_watches_next()));
+    await keyboard(button('2'));
     expect(host.textContent).toContain(m.settings_watches_end());
     expect(window.document.activeElement).toBe(host.querySelector('h2'));
-    await keyboard(button(m.settings_watches_previous()));
+    await keyboard(button('1'));
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
 
     window.document.body.append(outside);
@@ -344,7 +344,7 @@ test('keyboard removal and window actions continue focus through exact retry and
     await keyboard(button(m.settings_watches_retry_original()));
     expect(attempts[2]).toBe(attempts[3]);
     expect(host.textContent).toContain(m.settings_watches_sparse());
-    expect(button(m.settings_watches_next()).disabled).toBe(false);
+    expect(button('2').disabled).toBe(false);
     expect(window.document.activeElement).toBe(host.querySelector('h2'));
   } finally {
     await act(async () => root.unmount());
@@ -474,7 +474,7 @@ test('a disclosed later-page visit returns to its exact current window without s
         ),
       );
     });
-    await act(async () => button(m.settings_watches_next()).click());
+    await act(async () => button('2').click());
     expect(requests).toEqual([
       { kind: 'thread', cursor: null },
       { kind: 'thread', cursor: 'later-window' },
@@ -505,7 +505,7 @@ test('a disclosed later-page visit returns to its exact current window without s
     expect(host.textContent).toContain(m.settings_watches_returned());
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
     expect(requests.at(-1)).toEqual({ kind: 'thread', cursor: 'later-window' });
-    expect(button(m.settings_watches_previous())).toBeTruthy();
+    expect(button('1')).toBeTruthy();
     expect(link('Later thread')).toBeTruthy();
     await act(async () => button(m.settings_watches_stop()).click());
     expect(attempted[0]).toMatchObject({ watchId: 'visited-window', kind: 'thread', expectedRevision: 7 });

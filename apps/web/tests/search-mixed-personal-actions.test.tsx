@@ -120,6 +120,64 @@ test('private page final admission is terminal, bounded and retains ordinary pub
   });
 });
 
+test('mixed Book entries need their own current read and write grants, even on an admitted private page', async () => {
+  const page = structuredClone(discoveryExample);
+  const book = page.hits.find((hit) => hit.key.kind === 'schema:Book')!;
+  const resource = { type: book.key.kind, id: book.key.id };
+  page.hits = [book];
+  page.viewerFacts = {
+    state: 'current',
+    question: null,
+    rows: [
+      {
+        rowKey: discoveryKey(book),
+        subjectId: resource.id,
+        resolvedSubjectId: resource.id,
+        entry: { state: 'absent' },
+        vote: { state: 'unavailable', reason: 'question' },
+      },
+    ],
+  };
+  const input = {
+    expectedReader: 'reader',
+    expectedCredential: 'credential',
+    locale: 'en',
+    request: { representation: 'discovery-v1' as const, text: 'Mira', limit: 20 },
+  };
+  const ports = {
+    authorize: async () => 'Bearer reader',
+    prepareCapabilities: async () => () => ({
+      release: 'release',
+      exposure: '[]',
+      entries: { [resource.type]: capability },
+      vote: false,
+    }),
+    read: async () => ({ status: 'ready' as const, page }),
+  };
+  const read = { action: 'library_entry:read', operations: ['library_entry.get'] };
+  const write = { action: 'library_entry:update', operations: ['library_entry.put'] };
+  for (const grant of [
+    { ...resource, viewerActions: [read] },
+    { ...resource, viewerActions: [write] },
+    { ...resource, type: 'bf:Instance', viewerActions: [read, write] },
+    { ...resource, id: crypto.randomUUID(), viewerActions: [read, write] },
+  ]) {
+    const result = await readBoundDiscoveryPage(input, { ...ports, readShelfAdvice: async () => [grant] });
+    expect(result.state).toMatchObject({
+      page: { viewerFacts: { rows: [{ entry: { state: 'unavailable' }, vote: { reason: 'question' } }] } },
+    });
+  }
+  const accepted = await readBoundDiscoveryPage(input, {
+    ...ports,
+    readShelfAdvice: async (authorization, resources) => {
+      expect(authorization).toBe('Bearer reader');
+      expect(resources).toEqual([resource]);
+      return [{ ...resource, viewerActions: [read, write] }];
+    },
+  });
+  expect(accepted.state).toEqual({ status: 'ready', page });
+});
+
 test('capability metadata shares one finite transport byte allowance across native reads', async () => {
   const fetcher = discoveryMetadataFetch(new AbortController().signal)(
     (async () => new Response('x'.repeat(600000))) as typeof fetch,

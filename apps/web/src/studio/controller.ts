@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { OpeningClassification } from '../threads/publication-scope';
 import { checkDocument, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { editionDocumentDigest } from '../content-editions/edition-model';
@@ -56,6 +57,8 @@ export type WorkingDocument = Readonly<{
 export type VersionCopyReview = Readonly<{ version: ExactDocument; workingSequence: number }>;
 export type StudioState = Readonly<{
   documents: StudioPage<StudioDocument>;
+  documentPages: readonly CursorPage[];
+  publicationPages: readonly CursorPage[];
   publications: StudioPage<PublicationRecord>;
   currentBookPublication: PublicationRecord | null;
   structure: BookStructure | null;
@@ -76,7 +79,7 @@ export type StudioState = Readonly<{
   result: StudioFeedback | null;
   issue: (StudioFailure & { withdrawalChanged?: true }) | null;
   message: string;
-  failedDocumentCursor: string | null;
+  failedDocumentPages: CursorPage[] | null;
   deviceNativeBlocked: boolean;
   deviceAutosaveSuspended: boolean;
 }>;
@@ -268,6 +271,8 @@ export class StudioController {
   ) {
     this.state = {
       documents: input.documents,
+      documentPages: firstCursorPage(input.documentCursor),
+      publicationPages: firstCursorPage(),
       publications: input.publications,
       currentBookPublication: input.currentBookPublication ?? null,
       structure: input.profile.kind === 'book' ? input.profile.structure : null,
@@ -287,7 +292,7 @@ export class StudioController {
       result: null,
       issue: null,
       message: '',
-      failedDocumentCursor: null,
+      failedDocumentPages: null,
       deviceNativeBlocked: false,
       deviceAutosaveSuspended: false,
     };
@@ -370,7 +375,14 @@ export class StudioController {
       return false;
     };
     this.request = request;
-    this.patch({ operation, busy: workspaceOperationMessage(operation), issue: null, result: null, message: '' });
+    this.patch({
+      operation,
+      busy: workspaceOperationMessage(operation),
+      issue: null,
+      result: null,
+      message: '',
+      failedDocumentPages: null,
+    });
     try {
       const result = await action(request.signal);
       if (!current()) return false;
@@ -794,19 +806,18 @@ export class StudioController {
     visit(body.doc);
     return [...ids];
   }
-  loadDocuments = async () => {
-    const cursor = this.state.documents.nextCursor;
-    if (!cursor || this.hasUnresolvedCommand()) return;
+  loadDocuments = async (pages: CursorPage[]): Promise<boolean> => {
+    if (!this.current() || this.state.operation || this.hasUnresolvedCommand() || !pages.length) return false;
+    const cursor = pages.at(-1)?.cursor ?? null;
     const loaded = await this.run(
       'documents',
       (signal) => this.port.documents({ projectId: this.input.projectId, cursor }, signal),
-      (documents) => {
-        this.patch({ documents, failedDocumentCursor: null });
-      },
+      (documents) => this.patch({ documents, documentPages: pages }),
     );
-    if (!loaded) this.patch({ failedDocumentCursor: cursor });
+    if (!loaded && this.current() && this.state.issue && !this.state.operation)
+      this.patch({ failedDocumentPages: pages });
+    return loaded;
   };
-  failedPageCursor = (): string | null => this.state.failedDocumentCursor;
   createNativeDraft = async (input: NativeDraftCreate): Promise<boolean> => {
     if (
       !this.current() ||
@@ -1350,13 +1361,13 @@ export class StudioController {
       },
     );
   };
-  loadPublications = async () => {
-    const cursor = this.state.publications.nextCursor;
-    if (!cursor || this.hasUnresolvedCommand()) return;
-    await this.run(
+  loadPublications = async (pages: CursorPage[]): Promise<boolean> => {
+    if (this.hasUnresolvedCommand() || !pages.length) return false;
+    const cursor = pages.at(-1)?.cursor ?? null;
+    return this.run(
       'publications',
       (signal) => this.port.publications({ projectId: this.input.projectId, cursor }, signal),
-      (publications) => this.patch({ publications }),
+      (publications) => this.patch({ publications, publicationPages: pages }),
     );
   };
   retry = async () => {
@@ -1364,7 +1375,7 @@ export class StudioController {
     if (this.reapplyAttempt) return this.sendBlockReapply();
     if (this.createAttempt) return this.createDraft(this.createAttempt.title);
     if (this.nativeCreateAttempt) return this.createNativeDraft(this.nativeCreateAttempt);
-    if (this.state.failedDocumentCursor) return this.loadDocuments();
+    if (this.state.failedDocumentPages) return this.loadDocuments(this.state.failedDocumentPages);
     if (this.organizeAttempt) return this.organize(this.organizeAttempt.change);
     if (this.publishAttempt) return this.publish();
     return false;

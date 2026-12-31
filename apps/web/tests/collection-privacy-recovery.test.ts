@@ -487,6 +487,8 @@ test('Failed owner-list paging retains existing rows/cursor and offers retry wit
   await pager.load();
   await pager.load();
   expect(pager.snapshot()).toEqual({
+    cursor: null,
+    trail: { page: 1, prior: [] },
     collections: firstPage,
     next: 'opaque+/cursor==',
     window: 1,
@@ -504,6 +506,26 @@ test('Failed owner-list paging retains existing rows/cursor and offers retry wit
   expect(pager.snapshot()).toMatchObject({ next: null, window: 2, failure: null, loading: false });
   await pager.load();
   expect(reads).toHaveLength(3);
+});
+
+test('a failed return retries the exact visited cursor, including an empty continuation', async () => {
+  const reads: (string | null)[] = [];
+  const pager = new CollectionPrivacyPager(async (cursor) => {
+    reads.push(cursor);
+    if (reads.length === 4) throw new Error('Previous page unavailable');
+    return { ok: true, value: { collections: [initial], next: cursor === null ? '' : cursor === '' ? 'last' : null } };
+  }, settingsAmbient);
+  await pager.load();
+  await pager.load();
+  await pager.load();
+  const last = pager.snapshot();
+  await pager.turn(last.window, '', 'previous');
+  expect(pager.snapshot().trail.page).toBe(3);
+  expect(pager.retryAdvances()).toBe(false);
+  await pager.load();
+  expect(pager.snapshot().trail.page).toBe(2);
+  await pager.turn(last.window, undefined, 'first');
+  expect(reads).toEqual([null, '', 'last', '', '']);
 });
 
 test('duplicate identities within one native page keep the first row', async () => {
@@ -849,7 +871,7 @@ test('a stalled page keeps its window and cursor, and a late page cannot replace
       failure: 'unavailable',
       loading: false,
     });
-    expect(pager.retryStartsAtFirstPage()).toBe(false);
+    expect(pager.retryAdvances()).toBe(true);
     const retry = pager.load();
     await flushPromiseJobs();
     expect(reads).toEqual([null, 'exact-next-page', 'exact-next-page']);
@@ -861,7 +883,7 @@ test('a stalled page keeps its window and cursor, and a late page cannot replace
       failure: 'unavailable',
       loading: false,
     });
-    expect(pager.retryStartsAtFirstPage()).toBe(false);
+    expect(pager.retryAdvances()).toBe(true);
     nextPage.resolve({ ok: true, value: { collections: [late], next: 'stale' } });
     await flushPromiseJobs();
     expect(pager.snapshot().collections).toEqual([initial]);
@@ -877,7 +899,7 @@ test('a stalled page keeps its window and cursor, and a late page cannot replace
       loading: false,
       restarting: false,
     });
-    expect(pager.retryStartsAtFirstPage()).toBe(true);
+    expect(pager.retryAdvances()).toBe(false);
     restartPage.resolve({ ok: true, value: { collections: [fresh], next: null } });
     await flushPromiseJobs();
     expect(pager.snapshot().collections).toEqual([initial]);

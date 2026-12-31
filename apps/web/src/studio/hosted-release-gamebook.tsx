@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -33,7 +34,7 @@ export function PreparedGamebookField({
   if (gamebook?.entryId && !chapters.has(gamebook.entryId))
     chapters.set(gamebook.entryId, gamebook.title ?? gamebook.entryId);
   return (
-    <section className="grid min-w-0 gap-2">
+    <section aria-label={copy.enable} tabIndex={-1} className="grid min-w-0 gap-2">
       <Field orientation="horizontal">
         <FieldLabel className="min-h-10 w-fit" htmlFor={enable}>
           <Switch id={enable} disabled={busy} checked={!!gamebook} onCheckedChange={visit.enableGamebook} />
@@ -53,28 +54,18 @@ export function PreparedGamebookField({
           {outline?.kind === 'loading' ? <p role="status">{selectionCopy.loading}</p> : null}
           {outline?.kind === 'failed' ? <p role="alert">{selectionCopy.pageFailed}</p> : null}
           <div className="flex flex-wrap gap-3">
-            {outline?.kind === 'ready' && outline.page.nextCursor ? (
-              <Button
-                type="button"
-                className="ui-control"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void visit.loadSelectionPage('next')}
-              >
-                {selectionCopy.next}
-              </Button>
-            ) : null}
-            {outline?.kind === 'ready' && outline.cursor ? (
-              <Button
-                type="button"
-                className="ui-control"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void visit.loadSelectionPage('first')}
-              >
-                {selectionCopy.first}
-              </Button>
-            ) : null}
+            {outline?.kind === 'ready' && visit.selectionNavigation && (
+              <VersionPages
+                section={selectionCopy.page}
+                navigation={visit.selectionNavigation}
+                next={outline.page.nextCursor}
+                busy={busy}
+                onMove={(movement, { trigger }) => {
+                  trigger.closest('section')?.focus({ preventScroll: true });
+                  void visit.loadSelectionPage(movement);
+                }}
+              />
+            )}
             {outline?.kind === 'failed' ? (
               <Button
                 type="button"

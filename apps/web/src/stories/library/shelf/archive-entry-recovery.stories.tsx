@@ -543,8 +543,9 @@ export const SparseContinuation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_archive_entry_empty())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_archive_entry_next() })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_next() }));
+    const pages = within(canvas.getByRole('navigation', { name: m.library_archive_entry_records() }));
+    await userEvent.click(pages.getByText('2', { selector: 'button' }));
+    await expect(await pages.findByText('2', { selector: '[aria-current="page"]' })).toBeVisible();
     const select = await canvas.findByRole('button', { name: m.library_archive_entry_select({ ordinal: 5 }) });
     const mapping = within(select.closest('article')!);
     await userEvent.click(mapping.getByRole('button', { name: m.library_archive_compare_lookup() }));

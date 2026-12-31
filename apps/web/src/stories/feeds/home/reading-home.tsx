@@ -10,8 +10,8 @@ export function ReadingHome(
   return (
     <PageStory
       {...props}
-      accountId={props.visitor === 'Signed In' ? discussionReaderId : undefined}
-      credentialMode={props.visitor === 'Signed In' ? 'session' : 'anonymous'}
+      accountId={discussionReaderId}
+      credentialMode="session"
       homeFeedFixture={props.homeFeedFixture ?? 'reading'}
       prepareFixture={prepareStoryServerRequests}
     />

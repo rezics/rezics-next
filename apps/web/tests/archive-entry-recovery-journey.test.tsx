@@ -645,11 +645,11 @@ test('Independent archive readers commit exact windows and keep choices and ackn
     expect(f.calls.filter((call) => call.path.endsWith('/preview')).map(({ after }) => after)).toEqual([-1, 0, 0]);
     f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'existing', labelId } });
     await f.journey.page('next');
-    await f.journey.page('previous');
+    await f.journey.page('previous', 0);
     expect(f.journey.snapshot().state!.pageNavigation).toMatchObject({ current: 0, previous: [-1] });
     await f.journey.page('next');
     expect(f.journey.snapshot().state!.pageNavigation).toMatchObject({ current: 1, previous: [-1, 0] });
-    await f.journey.page('previous');
+    await f.journey.page('previous', 0);
     await f.journey.page('first');
     expect(f.journey.snapshot().state!.pageNavigation).toMatchObject({ current: -1, previous: [] });
     await f.journey.page('next');
@@ -680,7 +680,7 @@ test('Independent archive readers commit exact windows and keep choices and ackn
     expect(f.journey.snapshot().state!.pageNavigation.current).toBe(reviewedCoordinate);
     const markup = renderToStaticMarkup(<ArchiveEntryRecoveryView journey={f.journey} />);
     expect(markup).toMatch(/<section(?=[^>]*id="archive-results")(?=[^>]*\shidden="")[^>]*>/);
-    await f.journey.results('previous');
+    await f.journey.results('previous', 0);
     expect(f.journey.snapshot().state!.resultsNavigation).toMatchObject({ current: 0, previous: [-1] });
     await f.journey.results('first');
     expect(f.journey.snapshot().state!.resultsNavigation).toMatchObject({ current: -1, previous: [] });

@@ -242,8 +242,18 @@ async function mounted(initialPath = '/library/ratings') {
 async function waitForCursor(view: Awaited<ReturnType<typeof mounted>>, cursor: string | null) {
   return waitForText(view.host, `route:${cursor ?? 'first'}`);
 }
+function ratingsPage(page: number, previous = false) {
+  return [
+    previous ? m.search_window_previous() : m.search_window_next(),
+    m.library_window_number({ page }),
+    m.library_my_ratings_heading(),
+  ].join(' · ');
+}
+
 function hasLink(view: Awaited<ReturnType<typeof mounted>>, name: string) {
-  return [...view.host.querySelectorAll('a')].some((candidate) => candidate.textContent?.trim() === name);
+  return [...view.host.querySelectorAll('a')].some(
+    (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+  );
 }
 async function waitForLink(view: Awaited<ReturnType<typeof mounted>>, name: string) {
   if (hasLink(view, name)) return true;
@@ -571,7 +581,9 @@ test('real route pagination retries the exact cursor, preserves sparse and termi
   };
   const view = await mounted();
   const findLink = (name: string) => {
-    const link = [...view.host.querySelectorAll('a')].find((candidate) => candidate.textContent?.trim() === name);
+    const link = [...view.host.querySelectorAll('a')].find(
+      (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+    );
     if (!link) throw new Error(`Expected ${name} link`);
     return link;
   };
@@ -587,7 +599,7 @@ test('real route pagination retries the exact cursor, preserves sparse and termi
   };
   try {
     expect(reads.map((read) => read.cursor)).toEqual([null]);
-    await moveAndRead(m.library_my_ratings_continue(), 'cursor-a', m.library_my_ratings_unavailable());
+    await moveAndRead(ratingsPage(2), 'cursor-a', m.library_my_ratings_unavailable());
     expect(view.host.querySelector('button')?.textContent).toBe(m.library_my_ratings_retry_page());
 
     const retryIndex = reads.length;
@@ -600,14 +612,14 @@ test('real route pagination retries the exact cursor, preserves sparse and termi
     expect(retryRead.cursor).toBe('cursor-a');
     await act(async () => retryRead.promise);
     expect(await waitForText(view.host, m.library_my_ratings_sparse())).toBe(true);
-    expect(await waitForLink(view, m.library_my_ratings_continue())).toBe(true);
+    expect(await waitForLink(view, ratingsPage(3))).toBe(true);
 
-    await moveAndRead(m.library_my_ratings_continue(), 'cursor-b', m.library_my_ratings_empty());
-    await moveAndRead(m.library_my_ratings_previous(), 'cursor-a', m.library_my_ratings_sparse());
-    expect(hasLink(view, m.library_my_ratings_continue())).toBe(true);
-    await moveAndRead(m.library_my_ratings_continue(), 'cursor-c', m.library_my_ratings_empty());
-    await moveAndRead(m.library_my_ratings_previous(), 'cursor-a', m.library_my_ratings_sparse());
-    await moveAndRead(m.library_my_ratings_first(), null, 'Kokoro');
+    await moveAndRead(ratingsPage(3), 'cursor-b', m.library_my_ratings_empty());
+    await moveAndRead(ratingsPage(2, true), 'cursor-a', m.library_my_ratings_sparse());
+    expect(hasLink(view, ratingsPage(3))).toBe(true);
+    await moveAndRead(ratingsPage(3), 'cursor-c', m.library_my_ratings_empty());
+    await moveAndRead(ratingsPage(2, true), 'cursor-a', m.library_my_ratings_sparse());
+    await moveAndRead(ratingsPage(1, true), null, 'Kokoro');
 
     expect(reads.map((read) => read.cursor)).toEqual([
       null,
@@ -619,7 +631,7 @@ test('real route pagination retries the exact cursor, preserves sparse and termi
       'cursor-a',
       null,
     ]);
-    expect(view.host.querySelector('a')?.textContent).not.toBe(m.library_my_ratings_previous());
+    expect(hasLink(view, ratingsPage(1, true))).toBe(false);
     expect(view.host.querySelectorAll('[data-own-vote-pair]')).toHaveLength(1);
   } finally {
     await view.close();
@@ -652,7 +664,9 @@ test('the route retains eight predecessor cursors and each Previous performs a f
   };
   const view = await mounted();
   const findLink = (name: string) => {
-    const link = [...view.host.querySelectorAll('a')].find((candidate) => candidate.textContent?.trim() === name);
+    const link = [...view.host.querySelectorAll('a')].find(
+      (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+    );
     if (!link) throw new Error(`Expected ${name} link`);
     return link;
   };
@@ -665,16 +679,16 @@ test('the route retains eight predecessor cursors and each Previous performs a f
     await act(async () => read.promise);
     expect(await waitForCursor(view, cursor)).toBe(true);
     if (number > 0) expect(await waitForText(view.host, `Page ${number}`)).toBe(true);
-    if (name === m.library_my_ratings_previous() && number > 2)
-      expect(await waitForLink(view, m.library_my_ratings_previous())).toBe(true);
+    if (name === ratingsPage(number + 1, true) && number > 2)
+      expect(await waitForLink(view, ratingsPage(number, true))).toBe(true);
   };
   try {
-    for (let page = 1; page <= 10; page += 1) await moveAndRead(m.library_my_ratings_continue(), page);
-    expect(hasLink(view, m.library_my_ratings_continue())).toBe(false);
-    expect(await waitForLink(view, m.library_my_ratings_previous())).toBe(true);
-    for (let page = 9; page >= 2; page -= 1) await moveAndRead(m.library_my_ratings_previous(), page);
+    for (let page = 1; page <= 10; page += 1) await moveAndRead(ratingsPage(page + 1), page);
+    expect(hasLink(view, ratingsPage(12))).toBe(false);
+    expect(await waitForLink(view, ratingsPage(10, true))).toBe(true);
+    for (let page = 9; page >= 2; page -= 1) await moveAndRead(ratingsPage(page + 1, true), page);
     await act(async () => tick());
-    expect(hasLink(view, m.library_my_ratings_previous())).toBe(false);
+    expect(hasLink(view, ratingsPage(2, true))).toBe(false);
     expect(reads.map((read) => read.cursor)).toEqual([
       null,
       ...Array.from({ length: 10 }, (_, index) => `cursor-${index + 1}`),
@@ -701,7 +715,9 @@ test('dirty movement keeps the draft on Stay, retires it on Leave, then returns 
   };
   const view = await mounted();
   const findLink = (name: string) => {
-    const link = [...view.host.querySelectorAll('a')].find((candidate) => candidate.textContent?.trim() === name);
+    const link = [...view.host.querySelectorAll('a')].find(
+      (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+    );
     if (!link) throw new Error(`Expected ${name} link`);
     return link;
   };
@@ -714,7 +730,7 @@ test('dirty movement keeps the draft on Stay, retires it on Leave, then returns 
   };
   try {
     const draft = await editDraft(view);
-    const continueName = m.library_my_ratings_continue();
+    const continueName = ratingsPage(2);
     await view.click(findLink(continueName));
     expect(await waitForBodyText(view, m.library_my_ratings_departure_title())).toBe(true);
     await view.click(bodyButton(view, m.library_my_ratings_stay()));
@@ -768,7 +784,9 @@ test('pending and uncertain commands lock staged movement; source and A/B/A repl
   };
   const view = await mounted();
   const findLink = (name: string) => {
-    const link = [...view.host.querySelectorAll('a')].find((candidate) => candidate.textContent?.trim() === name);
+    const link = [...view.host.querySelectorAll('a')].find(
+      (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+    );
     if (!link) throw new Error(`Expected ${name} link`);
     return link;
   };
@@ -787,7 +805,7 @@ test('pending and uncertain commands lock staged movement; source and A/B/A repl
     await view.click(other);
     expect(commandCalls).toHaveLength(1);
     expect(view.host.querySelector('[data-selected]')?.getAttribute('data-own-vote-target')).toBe(target);
-    await view.click(findLink(m.library_my_ratings_continue()));
+    await view.click(findLink(ratingsPage(2)));
     expect(await waitForBodyText(view, m.library_my_ratings_departure_locked())).toBe(true);
     expect(document.body.textContent).not.toContain(m.library_my_ratings_leave());
     await view.click(bodyButton(view, m.library_my_ratings_stay()));
@@ -796,7 +814,7 @@ test('pending and uncertain commands lock staged movement; source and A/B/A repl
     await act(async () => pendingCommand.promise);
     expect(await waitForText(view.host, m.subject_rating_control_retry_save())).toBe(true);
 
-    await view.click(findLink(m.library_my_ratings_continue()));
+    await view.click(findLink(ratingsPage(2)));
     expect(await waitForBodyText(view, m.library_my_ratings_departure_locked())).toBe(true);
     expect(document.body.textContent).not.toContain(m.library_my_ratings_leave());
     await view.click(bodyButton(view, m.library_my_ratings_stay()));
@@ -832,7 +850,7 @@ test('pending and uncertain commands lock staged movement; source and A/B/A repl
       await editDraft(replaced);
       await replaced.click(
         [...replaced.host.querySelectorAll('a')].find(
-          (candidate) => candidate.textContent?.trim() === m.library_my_ratings_continue(),
+          (candidate) => candidate.getAttribute('aria-label') === ratingsPage(2),
         )!,
       );
       expect(await waitForBodyText(replaced, m.library_my_ratings_departure_title())).toBe(true);

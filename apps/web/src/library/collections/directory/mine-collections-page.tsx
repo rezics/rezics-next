@@ -1,6 +1,7 @@
 import { ListsStart, NewListLink } from '../collection-lists-start';
-import { CollectionPageTrail, useCollectionPages, type PageLink } from './collection-page-trail';
+import { collectionPosition, CollectionPageTrail, useCollectionPages, type PageLink } from './collection-page-trail';
 import { Input } from '@rezics/ui/shadcn/input';
+import { cn } from '@rezics/ui/utils';
 import { useRegisterHeaderSearchPreset } from '../../../search/header-search/preset';
 import { ResultEmptyState } from '../../../search/result-empty-state';
 import {
@@ -11,11 +12,11 @@ import {
 import { MineCollectionsAddressRecovery } from './mine-collections-address-recovery';
 import { Exposure, useOperation, useOperationAdmission } from '../../../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { numberedPageClass, pageActionClass, PageNavigation } from '@rezics/ui/page-navigation';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { rememberCollection, restoreCollection } from './mine-collections-return';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
-import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, PlusIcon, LibraryBig } from 'lucide-react';
+import { PlusIcon, LibraryBig } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -514,12 +515,28 @@ export function MineCollectionsPageView({
     ready: loaded && !!windowAuthorityKey && !!windowCurrent?.(),
     reset: !!page.cursorReset,
   });
-  const pageLink: PageLink = (target, label, content) => (
+  const pageSearch = (target: string | null) => ({ ...criteria, layout, ...(target ? { cursor: target } : {}) });
+  function admitPage(target: string | null, trigger: HTMLElement) {
+    const action =
+      target === null
+        ? 'first'
+        : target === page.next
+          ? 'next'
+          : hasCurrentCoordinate && windowSnapshot.coordinates.at(-2) === target
+            ? 'previous'
+            : 'jump';
+    return !onMove || onMove(action, target, trigger);
+  }
+  function jump(target: string | null, trigger: HTMLButtonElement) {
+    if (admitPage(target, trigger)) void navigate({ to: path, search: pageSearch(target) });
+  }
+  const pageLink: PageLink = (target, label, content, rel) => (
     <Link
       to={path}
       activeOptions={{ exact: true }}
       aria-label={label}
-      search={{ ...criteria, layout, ...(target ? { cursor: target } : {}) }}
+      rel={rel}
+      search={pageSearch(target)}
       onClick={(event) => {
         if (
           event.defaultPrevented ||
@@ -530,17 +547,9 @@ export function MineCollectionsPageView({
           event.altKey
         )
           return;
-        const action =
-          target === null
-            ? 'first'
-            : target === page.next
-              ? 'next'
-              : hasCurrentCoordinate && windowSnapshot.coordinates.at(-2) === target
-                ? 'previous'
-                : 'jump';
-        if (onMove && !onMove(action, target, event.currentTarget)) event.preventDefault();
+        if (!admitPage(target, event.currentTarget)) event.preventDefault();
       }}
-      className={pageActionClass}
+      className={cn(pageActionClass, numberedPageClass)}
     >
       {content}
     </Link>
@@ -552,7 +561,8 @@ export function MineCollectionsPageView({
       windows.cancelMovementFocus(windowAuthorityKey);
       return;
     }
-    if (windows.consumeFocus(windowAuthorityKey)) (trail.positionRef.current ?? collectionRegion.current)?.focus();
+    if (windows.consumeFocus(windowAuthorityKey))
+      (collectionPosition(trail.positionRef.current) ?? collectionRegion.current)?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent, trail.positionRef]);
   // Native order and cursors belong to the whole account window. A sparse window can still continue.
   const matches = lists
@@ -719,7 +729,7 @@ export function MineCollectionsPageView({
         >
           {paged ? (
             <Exposure operation="collection.list">
-              <CollectionPageTrail trail={trail} link={pageLink} />
+              <CollectionPageTrail trail={trail} link={pageLink} jump={jump} />
             </Exposure>
           ) : null}
           {title && matches.length ? (
@@ -787,41 +797,9 @@ export function MineCollectionsPageView({
         <Exposure operation="collection.list">
           <PageNavigation
             aria-label={lists ? m.collection_lists_mine() : m.library_collections_heading()}
-            className="border-t border-border pt-3"
+            className="gap-0 border-t border-border pt-3"
           >
-            {currentCursor &&
-              trail.previous !== null &&
-              pageLink(
-                null,
-                m.library_collections_first_page(),
-                <>
-                  <ChevronsLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
-                  <span className="max-sm:sr-only">{m.library_collections_first_page()}</span>
-                </>,
-              )}
-            {trail.previous !== undefined &&
-              pageLink(
-                trail.previous,
-                m.library_collections_previous(),
-                <>
-                  <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
-                  {m.library_collections_previous()}
-                </>,
-              )}
-            <PagePosition>
-              {trail.start === null
-                ? m.subject_connections_current_page()
-                : m.subject_connections_page_status({ page: trail.start + trail.index })}
-            </PagePosition>
-            {trail.next &&
-              pageLink(
-                trail.next,
-                m.library_next_page(),
-                <>
-                  {m.library_next_page()}
-                  <ChevronRightIcon aria-hidden className="size-4 rtl:rotate-180" />
-                </>,
-              )}
+            <CollectionPageTrail trail={trail} link={pageLink} jump={jump} footer />
           </PageNavigation>
         </Exposure>
       ) : null}

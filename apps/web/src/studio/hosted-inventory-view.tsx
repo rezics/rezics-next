@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -419,6 +420,7 @@ export function HostedBookInventory(props: InventoryProps) {
   useLoadingFeedback(state.kind === 'loading', initial ? 'cover' : 'activity');
   const options = { locale };
   const overview = section === 'overview';
+  const position = visit.position();
   const [filter, setFilter] = useState('');
   const items = overview ? (page?.items.slice(0, 3) ?? []) : matchingTitles(page?.items ?? [], filter, locale);
   const paging = useRef(false);
@@ -546,43 +548,17 @@ export function HostedBookInventory(props: InventoryProps) {
           {empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}
         </p>
       )}
-      <div className="studio-action-row empty:hidden">
-        {!overview && cursor !== null && (
-          <>
-            <Button
-              className="ui-control"
-              type="button"
-              variant="ghost"
-              disabled={state.kind === 'loading'}
-              onClick={() => move(() => visit.load(null))}
-            >
-              {m.av_first_page({}, options)}
-            </Button>
-            {visit.hasPrevious() && (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={state.kind === 'loading'}
-                onClick={() => move(visit.previous)}
-              >
-                {m.av_previous_page({}, options)}
-              </Button>
-            )}
-          </>
-        )}
-        {page.nextCursor !== null && (!overview || !page.items.length) ? (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            aria-disabled={state.kind === 'loading'}
-            onClick={() => move(visit.next)}
-          >
-            {state.kind === 'loading' ? m.studio_books_loading({}, options) : m.studio_books_more({}, options)}
-          </Button>
-        ) : null}
-      </div>
+      {(!overview || !page.items.length) && (
+        <VisitedPageNavigation
+          section={m.studio_books_heading({}, options)}
+          locale={locale}
+          current={position.cursor}
+          trail={position.trail}
+          offered={page.nextCursor}
+          busy={state.kind === 'loading'}
+          onSelect={(target, movement) => move(movement === 'next' ? visit.next : () => visit.load(target ?? null))}
+        />
+      )}
     </>
   );
   return (
@@ -654,6 +630,7 @@ export function HostedBookInventory(props: InventoryProps) {
               variant="outline"
               onClick={() => {
                 returning.current = true;
+                inventory.current?.focus({ preventScroll: true });
                 void visit.load();
               }}
             >

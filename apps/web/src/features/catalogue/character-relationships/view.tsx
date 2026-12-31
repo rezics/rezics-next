@@ -124,6 +124,7 @@ function CharacterRelationshipsLive({
   const session = useRef<string | undefined>(undefined);
   const cursorAddresses = useRef<(string | null)[]>(visit ? [...visit.cursors] : [initialCursor ?? null]);
   const cursorIndex = useRef(visit?.index ?? 0);
+  const rank = useRef<number | null>(cursorAddresses.current[0] === null ? cursorIndex.current + 1 : null);
   const cursor = useRef<string | undefined>(cursorAddresses.current[cursorIndex.current] ?? undefined);
   const pageRoot = useRef<HTMLElement>(null);
   const focusAttempted = useRef(false);
@@ -215,7 +216,7 @@ function CharacterRelationshipsLive({
   async function load(
     key: string | undefined,
     next?: string,
-    event?: MouseEvent<HTMLButtonElement>,
+    event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
     action: ReadAction = 'retry',
   ) {
     if (!slice.active()) return;
@@ -267,12 +268,18 @@ function CharacterRelationshipsLive({
       if (action === 'stream' || action === 'restart') {
         cursorAddresses.current = [null];
         cursorIndex.current = 0;
+        rank.current = 1;
       } else if (action === 'previous') {
-        cursorIndex.current = Math.max(0, cursorIndex.current - 1);
+        const index = cursorAddresses.current.indexOf(next ?? null);
+        if (index >= 0) {
+          if (rank.current !== null) rank.current -= cursorIndex.current - index;
+          cursorIndex.current = index;
+        }
       } else if (action === 'next' && next) {
         const advanced = advanceCharacterRelationshipsCursor(cursorAddresses.current, cursorIndex.current, next);
         cursorAddresses.current = advanced.cursors;
         cursorIndex.current = advanced.index;
+        if (rank.current !== null) rank.current++;
       }
       const workValue =
         (action === 'stream' && value.stream?.key !== stream?.key) ||
@@ -451,14 +458,21 @@ function CharacterRelationshipsLive({
               onSelectWork={selectWork}
               {...(signedIn && currentRead ? { onCorrect: open } : {})}
               onTargetVisit={visitTarget}
-              canPrevious={cursorIndex.current > 0}
-              returnChanged={returnChanged}
-              onPrevious={(event) => {
-                const previous = cursorAddresses.current[cursorIndex.current - 1];
-                if (cursorIndex.current > 0) void load(stream?.key, previous ?? undefined, event, 'previous');
+              current={cursor.current}
+              trail={{
+                page: rank.current,
+                prior: cursorAddresses.current.slice(0, cursorIndex.current).map((entry) => entry ?? undefined),
               }}
-              onMore={(event) => void load(stream?.key, read.next ?? undefined, event, 'next')}
-              {...(cursor.current || returnChanged || expired
+              returnChanged={returnChanged}
+              onMove={(target, action, trigger, fromKeyboard) =>
+                void load(
+                  stream?.key,
+                  target,
+                  { currentTarget: trigger, detail: fromKeyboard ? 0 : 1 },
+                  action === 'first' ? 'restart' : action,
+                )
+              }
+              {...(returnChanged || expired
                 ? {
                     onRestart: (event: MouseEvent<HTMLButtonElement>) =>
                       void load(stream?.key, undefined, event, 'restart'),

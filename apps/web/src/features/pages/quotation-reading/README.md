@@ -2,6 +2,12 @@
 
 The reader keeps one native page and one previous descriptor. Explicit refresh replaces normal focus/reconnect refetch. Selection always rereads through native membership with the admitted cursor and session. No list row is hydrated independently.
 
+Quotation numbers select a row within the current page. The separate page controls follow the offered continuation
+or readmit the immediately preceding page and its selection. Each descriptor carries a private page number, so
+discarding older cursors leaves the remaining positions accurate. Page 1 starts a fresh native read once its descriptor
+is gone. The page number stays local, including on return. An empty admitted page keeps its navigation and receives
+focus in place of the selected heading.
+
 Return uses one volatile descriptor receipt tied to the existing browser reader observation; its opaque URL marker carries no native descriptor. A lost receipt reports stale selection and offers restart. Back/Forward without a retained descriptor supplies intent at the first native page and never searches later pages. Correction and current context links carry the safe reader destination; native editor admission remains authoritative.
 
 Each text language and speaker, creator, work or recording association retains its own original assertion, qualifiers,

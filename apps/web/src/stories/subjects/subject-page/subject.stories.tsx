@@ -1,3 +1,5 @@
+import { exploreRatings } from '../explore-ratings';
+import { visitedPageName } from '../../support/visited-page-name';
 import recordedSubject from '../../../kernel/recorded/subject.json';
 import { coverSrc } from '../../../media/cover-src';
 import { useCallback, useState } from 'react';
@@ -101,20 +103,21 @@ async function subjectReady(context: { canvasElement: HTMLElement }) {
 
 const member = likeVisit(false);
 export const SignedIn: Story = {
-  name: 'Member',
+  name: 'Subject overview',
   parameters: {
     docs: {
       codePanel: true,
-      source: { code: '<PageStory visitor="Signed In" {...likeVisit(false)} path={pagePaths.subject} />' },
+      source: { code: '<PageStory {...likeVisit(false)} path={pagePaths.subject} />' },
     },
   },
   play: subjectReady,
-  render: () => <PageStory visitor="Signed In" {...member} path={pagePaths.subject} />,
+  render: () => <PageStory {...member} path={pagePaths.subject} />,
 };
 export const SignedOut: Story = {
+  globals: { visitor: 'guest' },
   name: 'Signed out',
   play: subjectReady,
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
+  render: () => <PageStory path={pagePaths.subject} />,
 };
 
 /** Illustrative passage fixtures on the recorded composition, not new native evidence. */
@@ -209,8 +212,9 @@ function prepareCollectionVisit(publishOnAdd = false, response?: Parameters<type
   };
 }
 export const LikeWithoutCollections: Story = {
+  globals: { visitor: 'member' },
   parameters: { admitted: [] },
-  render: () => <PageStory visitor="Signed In" {...member} path={pagePaths.subject} />,
+  render: () => <PageStory {...member} path={pagePaths.subject} />,
   play: async (context) => {
     await subjectReady(context);
     const trigger = await within(context.canvasElement).findByRole('button', {
@@ -578,26 +582,30 @@ async function heroReady(context: { canvasElement: HTMLElement }, reveal: boolea
 }
 
 export const HeroSignedInSpoilersHidden: Story = {
+  globals: { visitor: 'member' },
   name: 'Hero / Signed In / Spoilers Hidden',
   play: (context) => heroReady(context, false),
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
 };
 export const HeroSignedInSpoilersShown: Story = {
+  globals: { visitor: 'member' },
   tags: ['!dev'],
   name: 'Hero / Signed In / Spoilers Shown',
   play: (context) => heroReady(context, true),
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
 };
 export const HeroSignedOutSpoilersHidden: Story = {
+  globals: { visitor: 'guest' },
   name: 'Hero / Signed Out / Spoilers Hidden',
   play: (context) => heroReady(context, false),
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
+  render: () => <PageStory path={pagePaths.subject} />,
 };
 export const HeroSignedOutSpoilersShown: Story = {
+  globals: { visitor: 'guest' },
   tags: ['!dev'],
   name: 'Hero / Signed Out / Spoilers Shown',
   play: (context) => heroReady(context, true),
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
+  render: () => <PageStory path={pagePaths.subject} />,
 };
 
 export const GlobalScore: Story = {
@@ -785,7 +793,7 @@ export const RestoreExpired: Story = {
 };
 
 export const PublicCommunity: Story = {
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
+  render: () => <PageStory path={pagePaths.subject} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -828,11 +836,10 @@ export const EditionsSecondPage: Story = {
   render: () => <PageStory visitor="Signed Out" path={continuedPath} />,
 };
 
-/** Connected route fixtures: assertions are authored, UNRUN in this source delivery. */
 export const RatingSourceFailure: Story = {
   name: 'Ratings / Independent source failure',
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const canvas = within(context.canvasElement);
     await expect(context.canvasElement.querySelector('[data-slot="public-rating-figure"]')).not.toBeNull();
     await expect(context.canvasElement.querySelector('[data-slot="rating-distribution"]')).not.toBeNull();
@@ -846,10 +853,10 @@ export const RatingSourceFailure: Story = {
 export const SparseRatingPopulations: Story = {
   name: 'Ratings / Sparse population page with next',
   play: async (context) => {
-    await pageReady(context);
+    await exploreRatings(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.rating_population_empty_page())).toBeVisible();
-    const next = canvas.getByRole('button', { name: m.rating_population_next() });
+    const next = canvas.getByRole('button', { name: visitedPageName(2) });
     await userEvent.click(next);
     const first = await canvas.findByRole('checkbox', { name: 'The Quiet Novel Club' });
     await expect(canvas.getAllByRole('checkbox').length).toBeGreaterThan(3);

@@ -14,6 +14,7 @@ import { GovernanceReturn, GovernanceLoading } from './governance-return';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { FormEvent } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { MemberAddress } from './source';
@@ -663,43 +664,18 @@ function MembersView({
           ) : (
             <p role="status">{read.page.next !== null ? m.realm_members_sparse() : m.realm_members_empty()}</p>
           )}
-          {visit.canPrevious() || visit.canFirst() || read.page.next !== null ? (
-            <nav aria-label={m.realm_members_heading()} className="flex flex-wrap items-center gap-2 border-t pt-4">
-              {visit.canPrevious() ? (
-                <Button
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={checkingRemoval}
-                  aria-disabled={snapshot.moving}
-                  onClick={() => movePage(visit.previousAddress(), visit.previous)}
-                >
-                  {m.realm_members_previous()}
-                </Button>
-              ) : null}
-              {visit.canFirst() ? (
-                <Button
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={checkingRemoval}
-                  aria-disabled={snapshot.moving}
-                  onClick={() => movePage(visit.firstAddress(), visit.first)}
-                >
-                  {m.realm_members_first()}
-                </Button>
-              ) : null}
-              {read.page.next !== null ? (
-                <Button
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={checkingRemoval}
-                  aria-disabled={snapshot.moving}
-                  onClick={() => movePage(visit.moreAddress(), visit.more)}
-                >
-                  {m.realm_members_more()}
-                </Button>
-              ) : null}
-            </nav>
-          ) : null}
+          <VisitedPageNavigation
+            current={snapshot.address.cursor ?? undefined}
+            offered={read.page.next}
+            section={m.realm_members_heading()}
+            busy={checkingRemoval || !!snapshot.moving}
+            trail={visit.trail}
+            onSelect={(target, move) => {
+              if (move === 'first') movePage(visit.firstAddress(), visit.first);
+              else if (move === 'previous') movePage(visit.previousAddress(target), () => visit.previous(target));
+              else movePage(visit.moreAddress(), visit.more);
+            }}
+          />
         </section>
       ) : (
         <section aria-labelledby={id} className="space-y-4 border-t pt-5">

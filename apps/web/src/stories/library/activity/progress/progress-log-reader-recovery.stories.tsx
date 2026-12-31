@@ -12,7 +12,6 @@ import { subjectOf } from '../../../../library/subject-summary';
 import { m } from '../../../../paraglide/messages.js';
 import { PatternStory } from '../../../page';
 
-// UNRUN: dedicated supplied-reader stories and interactions; no visual, native or authority proof.
 const meta = {
   title: 'Library/Progress/Progress Log Reader Recovery',
   id: 'patterns-library-progress-log-reader-recovery',
@@ -103,9 +102,11 @@ export const Normal: Story = {
   play: async ({ canvasElement }) => {
     const view = await reader(canvasElement);
     expect(view.getAllByRole('listitem')).toHaveLength(2);
-    const more = await view.findByRole('link', { name: m.library_logs_more() });
+    const more = await view.findByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     expect(new URL(more.getAttribute('href')!, document.baseURI).searchParams.get('logs')).toBe(next);
-    expect(view.queryByRole('link', { name: m.library_progress_log_reader_first_page() })).not.toBeInTheDocument();
+    expect(
+      view.queryByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).not.toBeInTheDocument();
     expect(view.getAllByRole('listitem')[0]!.querySelector('time')?.getAttribute('datetime')).toBe(log.publishedAt);
   },
 };
@@ -146,11 +147,15 @@ export const LaterPageEmpty: Story = {
     const view = await reader(canvasElement);
     expect(view.getByText(m.library_progress_log_reader_page_empty())).toBeVisible();
     expect(view.queryByText(m.library_logs_empty())).not.toBeInTheDocument();
-    const first = await view.findByRole('link', { name: m.library_progress_log_reader_first_page() });
+    const first = await view.findByRole('link', {
+      name: (name) => name.startsWith(m.library_collections_first_page()),
+    });
     const url = new URL(first.getAttribute('href')!, document.baseURI);
     expect(decodeURIComponent(url.pathname.split('/library/progress/')[1]!)).toBe(progress.session.id);
     expect(Object.fromEntries(url.searchParams)).toEqual(otherCursors);
-    expect(view.queryByRole('link', { name: m.library_logs_more() })).not.toBeInTheDocument();
+    expect(
+      view.queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' }),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -159,8 +164,8 @@ export const EmptyPageWithContinuation: Story = {
   play: async ({ canvasElement }) => {
     const view = await reader(canvasElement);
     expect(view.getByText(m.library_progress_log_reader_page_empty())).toBeVisible();
-    await view.findByRole('link', { name: m.library_progress_log_reader_first_page() });
-    const more = await view.findByRole('link', { name: m.library_logs_more() });
+    await view.findByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) });
+    const more = await view.findByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     expect(Object.fromEntries(new URL(more.getAttribute('href')!, document.baseURI).searchParams)).toEqual({
       logs: next,
       ...otherCursors,
@@ -193,9 +198,13 @@ export const RetirementWhileMounted: Story = {
   render: () => <Reader logs={[longLog]} later continuation={next} retirementControl />,
   play: async ({ canvasElement }) => {
     const view = await reader(canvasElement);
-    await view.findByRole('link', { name: m.library_progress_log_reader_first_page() });
+    await view.findByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) });
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Retire this view (story control)' }));
-    expect(view.queryByRole('link', { name: m.library_progress_log_reader_first_page() })).not.toBeInTheDocument();
-    expect(view.queryByRole('link', { name: m.library_logs_more() })).not.toBeInTheDocument();
+    expect(
+      view.queryByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).not.toBeInTheDocument();
+    expect(
+      view.queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' }),
+    ).not.toBeInTheDocument();
   },
 };

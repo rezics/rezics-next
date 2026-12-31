@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -193,7 +194,7 @@ test('mounted anonymous Character keeps assertions separate, retries only credit
     await act(async () => retry.click());
     expect(calls.at(-1)?.only).toBe('credits');
     expect(host.textContent).toContain('Disclosed performer');
-    const next = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Next page')!;
+    const next = pageButton(host.querySelector('[aria-labelledby=connections-characters]')!, 'next')!;
     await act(async () => next.click());
     expect(calls.at(-1)?.selection?.characters?.cursor).toBe('native-next');
     const target = host.querySelector<HTMLAnchorElement>(

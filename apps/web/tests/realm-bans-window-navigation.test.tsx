@@ -27,19 +27,19 @@ test('native windows retain eight addresses, one twenty-row body and exact Realm
   };
   await paint(props(realm, undefined, read));
   for (let n = 1; n <= 10; n++) {
-    await activate(m.realm_bans_next());
+    await activate('next');
     expect(requests.at(-1)).toBe(addresses[n]);
   }
   await activate(m.realm_bans_refresh());
   expect(requests.at(-1)).toBe(addresses[10]);
   for (let n = 9; n >= 2; n--) {
-    await activate(m.realm_bans_previous());
+    await activate('previous');
     expect(requests.at(-1)).toBe(addresses[n]);
     expect(host.querySelectorAll('li')).toHaveLength(20);
     expect(host.textContent).toContain(`window ${n}`);
     expect(host.textContent).not.toContain(`window ${n + 1}`);
   }
-  expect(button(m.realm_bans_previous()).disabled).toBe(true);
+  expect(button('previous')).toBeUndefined();
   expect(host.textContent).toContain(m.realm_bans_history_discarded());
   expect(requests).toHaveLength(20);
 });
@@ -49,28 +49,28 @@ test('failed directions retry exactly, sparse pages continue and expiration requ
   let next: BanReadState = ready('sparse-two');
   const read = async (cursor?: string) => (cursors.push(cursor), next);
   await paint(props(realm, ready('sparse-one'), read));
-  await activate(m.realm_bans_next());
+  await activate('next');
   next = { state: 'unavailable' };
-  await activate(m.realm_bans_previous());
+  await activate('previous');
   await activate(m.realm_bans_read_retry());
   expect(cursors).toEqual(['sparse-one', undefined, undefined]);
   next = ready('sparse-one');
   await activate(m.realm_bans_read_retry());
-  expect(button(m.realm_bans_previous()).disabled).toBe(true);
+  expect(button('previous')).toBeUndefined();
   next = { state: 'unavailable' };
-  await activate(m.realm_bans_next());
+  await activate('next');
   next = ready('sparse-two');
   await activate(m.realm_bans_read_retry());
   expect(cursors.slice(-2)).toEqual(['sparse-one', 'sparse-one']);
   await activate(m.realm_bans_refresh());
   expect(cursors.at(-1)).toBe('sparse-one');
   next = { state: 'invalid-cursor' };
-  await activate(m.realm_bans_next());
+  await activate('next');
   expect(button(m.realm_bans_read_retry())).toBeUndefined();
   next = ready('fresh');
   await activate(m.realm_bans_restart());
   expect(cursors.at(-1)).toBeUndefined();
-  expect(button(m.realm_bans_previous()).disabled).toBe(true);
+  expect(button('previous')).toBeUndefined();
 });
 
 test('exact inspection and Stay preserve review; Leave retires it before rereading the same address', async () => {
@@ -83,7 +83,7 @@ test('exact inspection and Stay preserve review; Leave retires it before rereadi
     inspect: async (input) => (inspections.push(input), { state: 'current', input, ban: row('exact episode') }),
     write: async () => (++writes, { ok: false, reason: 'unavailable' }),
   });
-  await activate(m.realm_bans_next());
+  await activate('next');
   const account = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(account, realm);
@@ -108,11 +108,11 @@ test('exact inspection and Stay preserve review; Leave retires it before rereadi
     Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(reason, ' ');
     reason.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
-  await activate(m.realm_bans_next());
+  await activate('next');
   await activate(m.thread_authoring_stay());
   expect(reason.value).toBe(' ');
   expect(reads).toBe(2);
-  await activate(m.realm_bans_next());
+  await activate('next');
   await activate(m.thread_authoring_leave());
   expect(reads).toBe(3);
 });

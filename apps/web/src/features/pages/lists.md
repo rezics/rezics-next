@@ -28,8 +28,8 @@ Subject ID; More/Retry appends one native page, transient failures preserve the 
 restart replaces the reading.
 
 Collection and Library Members keep all explicitly revealed rows, including through duplicate-only and empty
-intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. Previous
-and Next traverse loaded windows locally, while More reads from the current native frontier. Subject UUID
+intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. [Page numbers](../../../../../docs/design/lists.md#moving-through-a-list)
+select a loaded window locally. More reads from the current native frontier. Subject UUID
 comparison ignores letter case. The first disclosed row owns its label, summary and facts together. Facts remain
 supplied card metadata, with no derived total or authority and no extra lookups.
 

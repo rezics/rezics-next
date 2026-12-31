@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { QueryClient } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -131,7 +132,7 @@ const meta = {
       await expect(canvas.getByText(m.route_error_description({}, options))).toBeVisible();
       await expect(canvas.queryByText(m.realms_empty({}, options))).toBeNull();
       await expect(canvas.queryByText(m.realm_list_details_sparse_page_empty({}, options))).toBeNull();
-      await expect(canvas.queryByRole('link', { name: m.realms_more({}, options) })).toBeNull();
+      await expect(canvas.queryByRole('link', { name: visitedPageName('next', options) })).toBeNull();
       await expect(canvasElement.querySelector('[data-slot="my-realms-item"]')).toBeNull();
       return;
     }
@@ -178,7 +179,7 @@ const meta = {
 
       if (page.next) {
         const navigation = view.getByRole('navigation', { name: m.realms_heading({}, options) });
-        const next = within(navigation).getByRole('link', { name: m.realms_more({}, options) });
+        const next = within(navigation).getByRole('link', { name: visitedPageName('next', options) });
         const href = next.getAttribute('href');
         await expect(href).toBeTruthy();
         const destination = new URL(href!, window.location.origin);
@@ -196,7 +197,7 @@ const meta = {
         await expect(getComputedStyle(next).outlineStyle).not.toBe('none');
       } else {
         await expect(view.queryByRole('navigation', { name: m.realms_heading({}, options) })).toBeNull();
-        await expect(view.queryByRole('link', { name: m.realms_more({}, options) })).toBeNull();
+        await expect(view.queryByRole('link', { name: visitedPageName('next', options) })).toBeNull();
       }
       await expect((article as HTMLElement).scrollWidth).toBeLessThanOrEqual((article as HTMLElement).clientWidth + 1);
     }

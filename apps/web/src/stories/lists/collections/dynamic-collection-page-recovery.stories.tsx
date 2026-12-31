@@ -74,7 +74,11 @@ function localEmpty(hasNext: boolean) {
     expect(await view.findByText(m.library_dynamic_page_reader_empty())).toBeVisible();
     noGlobalEmpty(canvasElement);
     const nav = view.getByRole('navigation', { name: m.library_collection_members() });
-    expect(within(nav).getByRole('link', { name: m.library_dynamic_page_reader_first_page() })).toBeVisible();
+    expect(
+      within(nav).getByRole('link', {
+        name: [m.library_collections_first_page(), m.library_collection_members()].join(' · '),
+      }),
+    ).toBeVisible();
     expect(within(nav).queryAllByRole('link')).toHaveLength(hasNext ? 2 : 1);
   };
 }
@@ -130,7 +134,13 @@ export const SparseFirstPage: Story = {
     noGlobalEmpty(canvasElement);
     const nav = within(view.getByRole('navigation', { name: m.library_collection_members() }));
     expect(nav.getAllByRole('link')).toHaveLength(1);
-    expect(nav.getByRole('link', { name: m.library_collection_more() })).toBeVisible();
+    expect(
+      nav.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_collection_members()].join(
+          ' · ',
+        ),
+      }),
+    ).toBeVisible();
   },
 };
 const firstSubject = '0192f3a0-6c1e-7b2a-9d4e-000000000015';
@@ -141,7 +151,12 @@ export const LaterMembers: Story = {
       {
         cursor,
         next,
-        members: [member('second', 'Second'), { subject: null }, member(firstSubject, 'First'), member('last', 'Second')],
+        members: [
+          member('second', 'Second'),
+          { subject: null },
+          member(firstSubject, 'First'),
+          member('last', 'Second'),
+        ],
       },
       undefined,
       '#find-subject-' + firstSubject,
@@ -155,7 +170,11 @@ export const LaterMembers: Story = {
     expect(item).toHaveFocus();
     expect(item).not.toHaveAttribute('data-collection-member-id');
     expect(view.getByText(m.library_subject_unavailable())).toBeVisible();
-    expect(view.getByRole('link', { name: m.library_dynamic_page_reader_first_page() })).toBeVisible();
+    expect(
+      view.getByRole('link', {
+        name: [m.library_collections_first_page(), m.library_collection_members()].join(' · '),
+      }),
+    ).toBeVisible();
     expect(view.queryByText(m.library_dynamic_page_reader_empty())).toBeNull();
   },
 };
@@ -168,8 +187,10 @@ export const RepeatedFiltersAndKeyboardRecovery: Story = {
     await localEmpty(true)(context);
     const view = within(context.canvasElement);
     const nav = view.getByRole('navigation', { name: m.library_collection_members() });
-    const first = within(nav).getByRole('link', { name: m.library_dynamic_page_reader_first_page() });
-    const more = within(nav).getByRole('link', { name: m.library_collection_more() });
+    const first = within(nav).getByRole('link', {
+      name: [m.library_collections_first_page(), m.library_collection_members()].join(' · '),
+    });
+    const more = within(nav).getByRole('link', { name: [m.prq_next(), m.library_collection_members()].join(' · ') });
     const expected = Object.entries(search).flatMap(([key, values]) => values.map((value) => [key, value]));
     for (const anchor of [first, more]) {
       const url = new URL(anchor.getAttribute('href')!, window.location.origin);

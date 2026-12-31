@@ -40,10 +40,11 @@ Incomplete coverage stays visible independently of rows and pagination. `partial
 `unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
 inference from an empty page. Empty sparse pages retain their native continuation.
 
-While browsing, **More books** follows one native continuation, even on empty pages.
-**Previous page** revisits a recent address and **First page** starts over. The
-[inventory visit](hosted-inventory.ts) uses [version navigation](version-navigation.ts)
-for up to eight previous addresses, retaining no past pages. Previous rows remain visible
+The [inventory visit](hosted-inventory.ts) offers the next native continuation even on empty pages.
+Show page numbers for that continuation and up to eight preceding addresses in the same traversal.
+A gap selects one of those addresses in one read. Returning to the first page starts over.
+A restored cursor without a known rank keeps relative actions until the author starts over.
+Previous rows remain visible
 and inactive during paging. Failure clears them. The page title filter still applies to
 publication history and chapter drafts.
 

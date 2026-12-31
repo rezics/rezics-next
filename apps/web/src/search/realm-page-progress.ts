@@ -145,9 +145,13 @@ export function createRealmPageProgress(input: {
       }
       return request();
     },
+    first() {
+      if (window.state.kind !== 'ready' || window.retry || acceptedCursor === undefined) return;
+      return request(true);
+    },
     retry() {
       if (!window.retry || window.pending) return;
-      return request(window.restart);
+      return request(window.restart || (acceptedCursor !== undefined && progress.cursor === undefined));
     },
     dispose() {
       disposed = true;

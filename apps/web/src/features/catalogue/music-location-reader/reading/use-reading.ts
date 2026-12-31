@@ -158,8 +158,8 @@ export function useMusicLocationReading(input: {
         intent: 'more',
       });
     },
-    back: () => {
-      const address = previousAddress(live.current.navigation);
+    back: (cursor: string | undefined) => {
+      const address = live.current.navigation.trail.slice(0, -1).find((entry) => entry.cursor === cursor);
       if (address && !live.current.failure) return read({ address, intent: 'previous' });
     },
     start,

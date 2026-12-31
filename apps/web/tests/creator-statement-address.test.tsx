@@ -103,10 +103,10 @@ test('admitted cursor windows stay bounded, branch from a returned page, and iso
     const failedFirstNext = listAddress('list-1+/=');
     windows.prepareDeparture(current, page, 'list-origin', href(failedFirstNext), true);
     windows.failed(failedFirstNext, 'list-failed', true);
-    expect(windows.controls(failedFirstNext, { kind: 'unavailable' }).previous).toBeNull();
+    expect(windows.controls(failedFirstNext, { kind: 'unavailable' })).toEqual({ page: null, prior: [] });
     windows.prepareDeparture(failedFirstNext, { kind: 'unavailable' }, 'list-failed', href(current), true);
     windows.admit(current, 'list-restored', page, true);
-    expect(windows.controls(current, page).previous).toBeUndefined();
+    expect(windows.controls(current, page).prior).toHaveLength(0);
     for (let index = 1; index <= CREATOR_STATEMENT_PREDECESSOR_LIMIT + 2; index++) {
       const target = listAddress(`list-${index}+/=`);
       expect(windows.prepareDeparture(current, page, `list-source-${index}`, href(target), true)).toBe(true);
@@ -114,28 +114,31 @@ test('admitted cursor windows stay bounded, branch from a returned page, and iso
       windows.admit(target, `list-source-${index}`, page, true);
       current = target;
     }
-    expect(windows.controls(current, page).previous).toBe(`list-${CREATOR_STATEMENT_PREDECESSOR_LIMIT + 1}+/=`);
+    expect(windows.controls(current, page).prior.at(-1)).toBe(`list-${CREATOR_STATEMENT_PREDECESSOR_LIMIT + 1}+/=`);
+
+    expect(windows.controls(current, page).page).toBe(CREATOR_STATEMENT_PREDECESSOR_LIMIT + 3);
+    expect(windows.controls(current, page).prior).toHaveLength(CREATOR_STATEMENT_PREDECESSOR_LIMIT);
 
     // A returned cursor page can supply a different next target; the forward path branches there.
-    const previous = listAddress(`list-${CREATOR_STATEMENT_PREDECESSOR_LIMIT + 1}+/=`);
+    const previous = listAddress('list-5+/=');
     expect(windows.prepareDeparture(current, page, 'branch-source', href(previous), true)).toBe(true);
     current = previous;
     page = listPage('branch+/=');
     windows.admit(current, 'branch-source', page, true);
-    expect(windows.controls(current, page).next).toBe('branch+/=');
+    expect(windows.controls(current, page)).toEqual({ page: 6, prior: ['list-2+/=', 'list-3+/=', 'list-4+/='] });
     const branch = listAddress('branch+/=');
     windows.prepareDeparture(current, page, 'branch-target', href(branch), true);
     page = listPage(null);
     windows.admit(branch, 'branch-target', page, true);
-    expect(windows.controls(branch, page).previous).toBe(previous.cursor);
+    expect(windows.controls(branch, page).prior.at(-1)).toBe(previous.cursor);
 
     // Failed targets retain their raw address. Admission, not the failed read, commits it.
     const retry = listAddress('failed+/=target');
     expect(windows.prepareDeparture(branch, listPage(retry.cursor), 'failed-source', href(retry), true)).toBe(true);
     windows.failed(retry, 'failed-source', true);
-    expect(windows.controls(retry, { kind: 'unavailable' }).previous).toBe(branch.cursor);
+    expect(windows.controls(retry, { kind: 'unavailable' }).prior.at(-1)).toBe(branch.cursor);
     windows.admit(retry, 'retry-source', listPage(null), true);
-    expect(windows.controls(retry, listPage(null)).previous).toBe(branch.cursor);
+    expect(windows.controls(retry, listPage(null)).prior.at(-1)).toBe(branch.cursor);
 
     // Line coordinates remain exact-statement scoped and keep the supplied list return untouched.
     const from = 'list-return+/=raw';
@@ -145,10 +148,10 @@ test('admitted cursor windows stay bounded, branch from a returned page, and iso
     const lineOne = detailAddress(detail.id, 'line-1+/=', from);
     windows.prepareDeparture(detail, details, 'detail-direct', href(lineOne), true);
     windows.failed(lineOne, 'line-failed', true);
-    expect(windows.controls(lineOne, { kind: 'unavailable' }).previous).toBeNull();
+    expect(windows.controls(lineOne, { kind: 'unavailable' })).toEqual({ page: null, prior: [] });
     windows.prepareDeparture(lineOne, { kind: 'unavailable' }, 'line-failed', href(detail), true);
     windows.admit(detail, 'line-restored', details, true);
-    expect(windows.controls(detail, details).previous).toBeUndefined();
+    expect(windows.controls(detail, details).prior).toHaveLength(0);
     windows.prepareDeparture(detail, details, 'line-one-source', href(lineOne), true);
     detail = lineOne;
     details = detailPage(detail.id, 'line-2+/=');
@@ -158,7 +161,7 @@ test('admitted cursor windows stay bounded, branch from a returned page, and iso
     detail = lineTwo;
     details = detailPage(detail.id, null);
     windows.admit(detail, 'line-two-source', details, true);
-    expect(windows.controls(detail, details).previous).toBe('line-1+/=');
+    expect(windows.controls(detail, details)).toEqual({ page: 3, prior: [undefined, 'line-1+/='] });
     const lineOneAgain = detailAddress(detail.id, 'line-1+/=', from);
     windows.prepareDeparture(detail, details, 'line-back-source', href(lineOneAgain), true);
     windows.admit(lineOneAgain, 'line-back-source', detailPage(lineOneAgain.id, 'line-2+/='), true);
@@ -166,10 +169,10 @@ test('admitted cursor windows stay bounded, branch from a returned page, and iso
 
     const otherStatement = detailAddress(paidCreatorStatementFixture.id, 'later-lines', from);
     windows.admit(otherStatement, 'other-statement-source', detailPage(otherStatement.id, null), true);
-    expect(windows.controls(otherStatement, detailPage(otherStatement.id, null)).previous).toBeUndefined();
+    expect(windows.controls(otherStatement, detailPage(otherStatement.id, null)).prior).toHaveLength(0);
     const directLater = new CreatorStatementWindows('visit-b');
     directLater.admit(otherStatement, 'direct-later-source', detailPage(otherStatement.id, null), true);
-    expect(directLater.controls(otherStatement, detailPage(otherStatement.id, null)).previous).toBeUndefined();
+    expect(directLater.controls(otherStatement, detailPage(otherStatement.id, null)).prior).toHaveLength(0);
   } finally {
     release();
     windows.reset();

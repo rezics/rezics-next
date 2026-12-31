@@ -110,9 +110,11 @@ export type FeedSubjectIntroduction = Readonly<{
   photos?: readonly FeedPostPhoto[];
 }>;
 export type FeedWorkAuthor = Readonly<{ id: string; label: { value: string; language: string } }>;
+export type FeedBookTag = Readonly<{ id: string; label: { value: string; language: string } }>;
 export type FeedPublicSummary = SubjectSummary & {
   subjectReactions?: FeedSubjectReactions;
   authors?: FeedWorkAuthor[];
+  bookTags?: FeedBookTag[];
   about?: FeedSubjectIntroduction;
 };
 export type FeedContinuationSubject = ContinueSubject<FeedPublicSummary>;

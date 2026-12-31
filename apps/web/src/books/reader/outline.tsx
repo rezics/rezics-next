@@ -26,6 +26,10 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
   const options = { locale: locale as never };
   const outlineId = useId();
   const regions = useRef(new Map<string | null, HTMLElement>());
+  const registerRegion = useCallback((parent: string | null, element: HTMLElement | null) => {
+    if (element) regions.current.set(parent, element);
+    else regions.current.delete(parent);
+  }, []);
   const intent = useMemo<{
     current: { owner: Element | null; parent: string | null; before: number; start: number; keyboard: boolean } | null;
   }>(() => ({ current: null }), [reader]);
@@ -35,6 +39,17 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
     };
     const moved = (event: FocusEvent) => {
       const owner = intent.current?.owner;
+      // The shared pager may briefly restore focus when the activating number becomes the current page.
+      if (
+        intent.current &&
+        !owner?.isConnected &&
+        event.target instanceof Element &&
+        event.target.matches('[aria-current="page"]') &&
+        event.target.closest('[data-branch]') === regions.current.get(intent.current.parent)
+      ) {
+        intent.current.owner = event.target;
+        return;
+      }
       if (intent.current && event.target !== owner && !(event.target === document.body && !owner?.isConnected))
         cancel();
     };
@@ -77,7 +92,8 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
           return;
         }
         const target =
-          added?.querySelector<HTMLElement>('a, button') ?? region.querySelector<HTMLElement>('[data-branch-result]');
+          added?.querySelector<HTMLElement>('a, button') ??
+          region.querySelector<HTMLElement>(':scope > :not(ol) [data-branch-result], :scope > [data-branch-result]');
         target?.focus();
       });
     };
@@ -115,10 +131,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
             {...{ reader, locale, selection, registerRow, request }}
             destination={destination}
             parent={snapshot.root}
-            registerRegion={(parent, element) => {
-              if (element) regions.current.set(parent, element);
-              else regions.current.delete(parent);
-            }}
+            registerRegion={registerRegion}
           />
         </nav>
       ) : page?.kind === 'chapter' ? (
@@ -171,6 +184,10 @@ const OutlineBranch = memo(function BookOutlineBranchView({
   const options = { locale: locale as never };
   const outline = reader.outline;
   const readView = useCallback(() => outline.branchView(parent), [outline, parent]);
+  const region = useCallback(
+    (element: HTMLDivElement | null) => registerRegion(parent, element),
+    [parent, registerRegion],
+  );
   const branch = useSyncExternalStore(outline.subscribe, readView, readView)?.branch;
   if (!branch?.expanded) return null;
   const busy = branch.state === 'loading';
@@ -184,14 +201,18 @@ const OutlineBranch = memo(function BookOutlineBranchView({
     !cachedNext && (failed || more?.state === 'unavailable' || (branch.state === 'idle' && !!branch.attempt));
   const showWindow = (start: number, keyboard: boolean) =>
     request(parent, () => outline.showWindow(parent, start), keyboard, start);
+  const pagination = {
+    locale,
+    title: branch.page?.title || m.book_reader_contents({}, options),
+    start: visibleStart,
+    length: branch.rows.length,
+    busy,
+    showWindow,
+  };
   const address = (value: BookContentsAddress): BookContentsAddress => ({ ...value, selection });
   return (
-    <div
-      ref={(element) => registerRegion(parent, element)}
-      className="grid min-w-0 gap-2"
-      aria-busy={busy}
-      data-branch={parent ?? ''}
-    >
+    <div ref={region} className="grid min-w-0 gap-2" aria-busy={busy} data-branch={parent ?? ''}>
+      {visible.length > 8 && <ContentsPagination {...pagination} />}
       <ChapterContentsList start={visibleStart + 1}>
         {visible.map((row) => {
           const entry =
@@ -271,29 +292,16 @@ const OutlineBranch = memo(function BookOutlineBranchView({
         </div>
       ) : null}
       <ContentsPagination
-        locale={options.locale}
-        actions={[
-          visibleStart > 0 && {
-            kind: 'previous',
-            disabled: busy,
-            onClick: (event) => showWindow(visibleStart - BOOK_OUTLINE_WINDOW_SIZE, event.detail === 0),
-          },
+        {...pagination}
+        footer={visible.length > 8}
+        retry={retry}
+        read={
           retry
-            ? {
-                kind: 'retry',
-                branchResult: true,
-                onClick: (event) => request(parent, () => reader.retryBranch(parent), event.detail === 0),
-              }
-            : (cachedNext || more?.state === 'more') && {
-                kind: 'more',
-                disabled: busy,
-                branchResult: true,
-                onClick: (event) => {
-                  if (cachedNext) showWindow(visibleEnd, event.detail === 0);
-                  else request(parent, () => reader.moreBranch(parent), event.detail === 0);
-                },
-              },
-        ]}
+            ? (keyboard) => request(parent, () => reader.retryBranch(parent), keyboard)
+            : !cachedNext && more?.state === 'more'
+              ? (keyboard) => request(parent, () => reader.moreBranch(parent), keyboard)
+              : undefined
+        }
       />
       {!retry && !cachedNext && more?.state !== 'more' && !busy && branch.page ? (
         <p

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceDetails } from '../resource-details';
@@ -195,43 +197,24 @@ function Paging({
   reader,
   section,
   next,
-  cursor,
+  pages,
   pending,
 }: {
   reader: ManagedAccountReader;
   section: DetailSection;
   next: string | null;
-  cursor?: string | undefined;
+  pages?: CursorPage[] | undefined;
   pending: boolean;
 }) {
-  const label = section === 'members' ? m.managed_holders_title() : m.managed_operated_title();
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-      {cursor ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={recoveryButtonClassName}
-          disabled={pending}
-          aria-label={`${m.settings_managed_first_page()} · ${label}`}
-          onClick={() => void reader.load(section)}
-        >
-          {m.settings_managed_first_page()}
-        </Button>
-      ) : null}
-      {next ? (
-        <Button
-          type="button"
-          variant="outline"
-          className={recoveryButtonClassName}
-          disabled={pending}
-          aria-label={`${m.managed_next()} · ${label}`}
-          onClick={() => void reader.load(section, next)}
-        >
-          {m.managed_next()}
-        </Button>
-      ) : null}
-    </div>
+    <VisitedPageNavigation
+      {...cursorPageNavigation(pages ?? firstCursorPage(), next, (target) => {
+        if (reader.snapshot()[section].pages !== pages) return;
+        void reader.load(section, target.at(-1)?.cursor, target);
+      })}
+      section={section === 'members' ? m.managed_holders_title() : m.managed_operated_title()}
+      busy={pending}
+    />
   );
 }
 
@@ -435,7 +418,7 @@ export function ManagedAccountDetailCard({
                         reader={reader}
                         section="members"
                         next={members.page.next}
-                        cursor={members.cursor}
+                        pages={members.pages}
                         pending={state.pending || members.pending || waiting}
                       />
                     ) : null}
@@ -502,7 +485,7 @@ export function ManagedAccountDetailCard({
                         reader={reader}
                         section="responsibilities"
                         next={responsibilities.page.next}
-                        cursor={responsibilities.cursor}
+                        pages={responsibilities.pages}
                         pending={state.pending || responsibilities.pending || waiting}
                       />
                     ) : null}

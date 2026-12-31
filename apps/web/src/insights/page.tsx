@@ -1,3 +1,4 @@
+import { startInsightWindow } from './windows';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -26,7 +27,14 @@ export function InsightsPage(props: Props) {
   return admitted ? (
     <Visit key={identity} {...props} reader={reader} />
   ) : (
-    <InsightsView {...props} busy={false} result={{ kind: 'denied' }} onRead={() => {}} />
+    <InsightsView
+      request={startInsightWindow(props.scope)}
+      days={props.days}
+      onDays={props.onDays}
+      busy={false}
+      result={{ kind: 'denied' }}
+      onRead={() => {}}
+    />
   );
 }
 
@@ -34,7 +42,7 @@ function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const locale = getLocale();
-  const [request, setRequest] = useState({ scope });
+  const [request, setRequest] = useState(() => startInsightWindow(scope));
   const [state, setState] = useState<{ request: typeof request; result: Result }>();
   const busy = state?.request !== request;
   const visit = useRecordVisit(reader, days, state?.result ?? null);
@@ -52,7 +60,7 @@ function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
     });
     const release = readerSessionSource(client).subscribe(retire);
     const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) setRequest({ scope: request.scope });
+      if (event.persisted) setRequest({ ...request });
     };
     window.addEventListener('pagehide', retire);
     window.addEventListener('pageshow', restore);
@@ -81,12 +89,12 @@ function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
   return (
     <InsightsView
       visit={visit}
-      scope={request.scope}
+      request={state?.request ?? request}
       days={days}
       onDays={onDays}
       result={state?.result ?? null}
       busy={busy}
-      onRead={(selection) => setRequest({ scope: selection })}
+      onRead={setRequest}
     />
   );
 }

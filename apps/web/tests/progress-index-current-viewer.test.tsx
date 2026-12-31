@@ -316,6 +316,7 @@ const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 const tick = async (fn: () => unknown = () => {}) =>
@@ -530,7 +531,7 @@ async function mountRouted() {
   );
   const view = within(host);
   const user = userEvent.setup({ document: window.document });
-  const click = (label: string) =>
+  const click = (label: string | ReturnType<typeof visitedPageName>) =>
     tick(async () => {
       await user.click(view.getByRole('button', { name: label, exact: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -742,19 +743,19 @@ test('Routed current viewer traverses, retries, opens an exact session and retur
         .map((call) => new URL(call.request.url).searchParams.get('cursor'));
     expect(listCursors()).toEqual([null]);
 
-    await h.click(m.library_progress_more());
+    await h.click(visitedPageName(2));
     expect(h.router.state.location.search.cursor).toBe('cursor-one');
     expect(h.view.getByRole('button', { name: m.library_progress_retry(), exact: true })).toBeDefined();
     expect(h.host.querySelector(`[data-progress-session-id="${id(20)}"]`)).toBeNull();
 
     await h.click(m.library_progress_retry());
     expect(h.host.querySelector(`[data-progress-session-id="${id(21)}"]`)).not.toBeNull();
-    await h.click(m.library_progress_more());
+    await h.click(visitedPageName(3));
     expect(h.router.state.location.search.cursor).toBe('cursor-two');
     expect(h.view.getByText(m.library_progress_page_empty())).toBeDefined();
-    expect(h.view.getByRole('button', { name: m.library_progress_index_previous(), exact: true })).toBeDefined();
+    expect(h.view.getByRole('button', { name: visitedPageName(2) })).toBeDefined();
 
-    await h.click(m.library_progress_index_previous());
+    await h.click(visitedPageName(2));
     expect(h.router.state.location.search.cursor).toBe('cursor-one');
     const sessionLink = h.host.querySelector<HTMLAnchorElement>(`a[href="/en/library/progress/${id(21)}"]`)!;
     await tick(async () => {
@@ -777,9 +778,9 @@ test('Routed current viewer traverses, retries, opens an exact session and retur
     expect(listCursors().filter((cursor) => cursor === 'cursor-one')).toHaveLength(beforeReturn + 1);
     expect(h.host.querySelector(`[data-progress-session-id="${id(21)}"]`)).not.toBeNull();
     expect(window.document.activeElement).toBe(h.host.querySelector(`[data-progress-session-id="${id(21)}"]`));
-    expect(h.view.getByRole('button', { name: m.library_progress_index_previous(), exact: true })).toBeDefined();
+    expect(h.view.getByRole('button', { name: visitedPageName(1) })).toBeDefined();
 
-    await h.click(m.library_collections_first_page());
+    await h.click(visitedPageName(1));
     expect(h.router.state.location.search.cursor).toBeUndefined();
     expect(listCursors().at(-1)).toBeNull();
   } finally {

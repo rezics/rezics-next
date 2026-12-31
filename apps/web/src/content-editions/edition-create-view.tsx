@@ -1,3 +1,4 @@
+import { firstCursorPage } from '../search/visited-pages';
 import { websiteSignInHref } from '../session/return-target';
 import { EditionCandidateList, type CandidatePosition } from './edition-candidate-list';
 import type { ReadCandidates } from './edition-candidates';
@@ -183,7 +184,7 @@ export function EditionPublication({
   const session = useSession();
   const router = useRouter({ warn: false });
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
-  const [position, setPosition] = useState<CandidatePosition>({ kind: 'review', pages: [] });
+  const [position, setPosition] = useState<CandidatePosition>({ kind: 'review', pages: firstCursorPage() });
   const { previousSource } = state;
   const sourceLink = state.sourceLink ?? '';
   const sourceInput = useRef<HTMLInputElement>(null);

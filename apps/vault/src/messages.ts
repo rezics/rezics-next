@@ -389,7 +389,6 @@ export const items = {
   results: 'Results',
   previous: 'Previous page',
   next: 'Next page',
-  page: (page: number, total: number) => page.toLocaleString() + ' / ' + total.toLocaleString(),
   noFolder: 'No folder',
   missing: 'Unavailable item',
   search: 'Search items',

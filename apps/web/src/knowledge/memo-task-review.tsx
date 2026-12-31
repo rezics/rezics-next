@@ -1,5 +1,6 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ListTodo, X } from 'lucide-react';
+import { ChevronRight, ListTodo, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
@@ -234,35 +235,13 @@ export function useTaskReview({ operations, enabled, blocked, revision, formatte
                       </button>
                     );
                   })}
-                  {page.open > taskPageSize && (
-                    <div className="flex items-center justify-between">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={m.notes_unchecked_previous()}
-                        className="ui-touch-target"
-                        disabled={!page.offset}
-                        onClick={() => load(page.offset - taskPageSize)}
-                      >
-                        <ChevronLeft aria-hidden className="rtl:rotate-180" />
-                      </Button>
-                      <bdi dir="ltr">
-                        {page.offset + 1}–{page.offset + page.items.length} / {page.open}
-                      </bdi>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={m.notes_unchecked_next()}
-                        className="ui-touch-target"
-                        disabled={page.offset + taskPageSize >= page.open}
-                        onClick={() => load(page.offset + taskPageSize)}
-                      >
-                        <ChevronRight aria-hidden className="rtl:rotate-180" />
-                      </Button>
-                    </div>
-                  )}
+                  <OffsetPageNavigation
+                    label={m.notes_unchecked_view()}
+                    offset={page.offset}
+                    size={taskPageSize}
+                    total={page.open}
+                    onOffsetChange={load}
+                  />
                 </>
               )}
             </li>

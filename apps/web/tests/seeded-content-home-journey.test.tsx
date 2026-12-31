@@ -6,6 +6,8 @@ import type { FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
 import { admittedFeedWorkId } from '../src/features/feed/home-work-library/contract';
 import { discoveryCollectionCard } from '../src/kernel/fake/discovery-collection-card';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
+import { recordedBookState } from '../src/kernel/fake/library-entry-states';
+import { readerStateText } from '../src/shell/reader-facts';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 
@@ -90,7 +92,7 @@ function withPersonalFacts(page: FeedPage): FeedPage {
             state: 'present',
             incarnationId: null,
             audience: 'private' as const,
-            entryState: 'reading',
+            entryState: recordedBookState('active')!,
             revision: 4,
           },
           vote: {
@@ -101,7 +103,10 @@ function withPersonalFacts(page: FeedPage): FeedPage {
             units: 14,
             revision: 2,
           },
-          actions: { state: 'current', allowed: [] },
+          actions: {
+            state: 'current',
+            allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+          },
         },
       ],
     },
@@ -178,7 +183,9 @@ test('seeded Home persona journey: public Collection facts show to everyone, pri
   await paint(journey('signed-in', withPersonalFacts(page), readerId));
   const score = m.subject_ratings_yours({ score: '7 / 10' }, { locale: 'en' });
   expect(host.textContent).toContain(score);
-  expect(host.querySelector('a[href*="slot=collections"]')?.textContent).toBe(m.feed_action_in_library());
+  expect(host.querySelector('a[href*="slot=collections"]')?.textContent).toBe(
+    readerStateText('schema:Book', recordedBookState('active')!, 'en'),
+  );
 
   await paint(journey('signed-in', withPersonalFacts(page), null));
   expect(host.textContent).not.toContain(score);

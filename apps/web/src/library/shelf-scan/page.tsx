@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -202,25 +203,15 @@ export default function ShelfScan({
               {m.subject_view_retry()}
             </Button>
           )}
-          {!failed && choices.length > 2 && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="ui-control"
-                variant="outline"
-                disabled={!offset}
-                onClick={() => isCurrent('copy.list') && setVisit({ ...visit, offset: offset - 2 })}
-              >
-                {m.library_continue_previous_window()}
-              </Button>
-              <Button
-                className="ui-control"
-                variant="outline"
-                disabled={offset + 2 >= choices.length}
-                onClick={() => isCurrent('copy.list') && setVisit({ ...visit, offset: offset + 2 })}
-              >
-                {m.library_next_page()}
-              </Button>
-            </div>
+          {!failed && (
+            <OffsetPageNavigation
+              label={m.library_scan_choose()}
+              offset={offset}
+              size={2}
+              total={choices.length}
+              onOffsetChange={(offset) => isCurrent('copy.list') && setVisit({ ...visit, offset })}
+              showRange={false}
+            />
           )}
           {!failed && choices.length > 0 && (
             <Editions

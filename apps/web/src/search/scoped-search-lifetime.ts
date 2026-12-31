@@ -1,6 +1,6 @@
 import { parseDiscoveryFilter, walkDiscoveryFilter } from '@rezics/filter';
 import { parseText, type TextNode } from '../../../../packages/search-text/src/index.ts';
-import { publicCatalogueFilter } from './search-request';
+import { bookCatalogueSelection, catalogueCharacterBands, publicCatalogueFilter } from './search-request';
 import { usesQueryTextOperators } from './query-text-operators';
 import type { SearchLoaderDeps } from './search-params';
 
@@ -65,6 +65,43 @@ export function searchNeedsAdvanced(state: SearchLoaderDeps): boolean {
     }
   }
   return false;
+}
+
+const editionWork = 'schema:exampleOfWork';
+
+/** Only ordinary facet predicates can change in place. Keep the entire authored expression
+ * when a private, saved or type selector could change the meaning of its other branches. */
+function readingPredicate(input: SearchLoaderDeps['condition'] | string) {
+  if (!input) return;
+  try {
+    const document = typeof input === 'string' ? parseDiscoveryFilter(JSON.parse(input)) : input;
+    for (const node of walkDiscoveryFilter(document)) {
+      if ('statement' in node) {
+        if (node.statement.property === editionWork) return input;
+      } else if (!('and' in node || 'or' in node || 'not' in node)) return input;
+    }
+  } catch {
+    return input;
+  }
+}
+
+/** Portable Book addresses can carry type and character bands together. Match the type
+ * exposed by catalogueControls without changing the actual request, reader or address. */
+export function searchReadingScope(locale: string, state: SearchLoaderDeps): string {
+  const { cursor: _cursor, sort: _sort, ranges: _ranges, type, facets, condition, filter, ...scope } = state;
+  const portable =
+    condition || filter
+      ? (bookCatalogueSelection(state) ?? (catalogueCharacterBands(state) && ['schema:Book']))
+      : undefined;
+  return JSON.stringify([
+    locale,
+    scope,
+    portable ?? (type ? [type] : facets.type),
+    type && facets.type,
+    facets[editionWork],
+    portable ? undefined : readingPredicate(condition),
+    portable ? undefined : readingPredicate(filter),
+  ]);
 }
 
 /** A browser owner is only a cache hint; the server resolves and compares the current session. */

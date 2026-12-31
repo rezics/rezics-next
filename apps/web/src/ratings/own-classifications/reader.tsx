@@ -159,6 +159,7 @@ export function ClassificationsReader({
       isCurrent={current}
       onNext={onNext}
       previous={windows?.previous(frontier) ?? null}
+      trail={windows?.trail(frontier)}
       focusHeading={focusHeading}
       onRetry={refresh}
       commands={

@@ -8,6 +8,7 @@ import {
   storySessionCsrfToken,
 } from '../.storybook/react-start';
 import { env } from '../.storybook/cloudflare-workers';
+import { readSessionIdentity } from '../src/session/state';
 import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
 
 const previousRequest = globalThis.Request;
@@ -72,25 +73,27 @@ test('network requests and explicit replacement headers do not inherit fixture c
   expect(new Request('https://example.test/').headers.get('cookie')).toBeNull();
 });
 
-test('story session normalization preserves the unsupported configured Library visit', async () => {
-  const unsupported = { state: 'unsupported', viewer: 'story-viewer', csrfToken: null, work: { nativeCallCount: 0 } };
-  const readVisit = createServerFn().handler(async () => unsupported);
-  const readSession = createServerFn().handler(async () => ({
-    state: 'signed-in',
-    subject: 'story-viewer',
-    csrfToken: null,
-  }));
-
-  setStoryRequestContext({ visitor: 'Signed In', url: '/en/subjects/fieldnotes/details' });
-  expect(await readVisit()).toEqual(unsupported);
-  expect(await readSession()).toEqual({
-    state: 'signed-in',
-    subject: 'story-viewer',
-    csrfToken: 'story-csrf-token',
+test('a delayed member read stays with its original actor across guest and replacement visits', async () => {
+  const url = '/en/subjects/fieldnotes/details';
+  const released = Promise.withResolvers<void>();
+  const read = createServerFn().handler(async () => {
+    const request = getRequest().clone();
+    await released.promise;
+    return readSessionIdentity(request, env);
   });
-
-  setStoryRequestContext({ visitor: 'Signed Out', url: '/en/subjects/fieldnotes/details' });
-  expect(await readSession()).toMatchObject({ state: 'signed-out', csrfToken: null });
+  setStoryRequestContext({ visitor: 'Signed In', accountId: 'first-reader', url });
+  const release = prepareStoryServerRequests();
+  const firstToken = storySessionCsrfToken();
+  const member = read();
+  release();
+  setStoryRequestContext({ visitor: 'Signed Out', url });
+  const guest = read();
+  setStoryRequestContext({ visitor: 'Signed In', accountId: 'second-reader', url });
+  const next = read();
+  released.resolve();
+  expect(await member).toEqual({ state: 'signed-in', subject: 'first-reader', csrfToken: firstToken });
+  expect(await guest).toEqual({ state: 'signed-out', csrfToken: null });
+  expect(await next).toEqual({ state: 'signed-in', subject: 'second-reader', csrfToken: storySessionCsrfToken() });
 });
 
 test('an opted-in story server call preserves the submitted CSRF and requires the synthetic session token', async () => {

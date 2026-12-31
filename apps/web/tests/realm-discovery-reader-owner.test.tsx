@@ -133,7 +133,7 @@ test('replacing an injected Realm reader at the same locale/sort hides its windo
     await act(async () => root.render(createElement(Fixture)));
     expect(host.textContent).toContain('Old Realm');
     const more = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.realm_discovery_continue({}, { locale: 'en' }),
+      (button) => button.title === m.library_window_number({ page: 2 }, { locale: 'en' }),
     )!;
     await act(async () => more.click());
     expect(replacedSignal).toBeInstanceOf(AbortSignal);

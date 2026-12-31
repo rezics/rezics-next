@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, within } from 'storybook/test';
@@ -205,8 +206,8 @@ export const CheckInGlobal: Story = {
   ),
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByText(m.release_fidelity_date_context());
-    await userEvent.click(await canvas.findByRole('button', { name: m.release_fidelity_next() }));
-    await canvas.findByRole('button', { name: m.prq_previous() });
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
+    await canvas.findByRole('button', { name: visitedPageName('previous') });
     const link = await canvas.findByRole('link', {
       name: (name) => name.includes(m.release_fidelity_global_facts()) && name.includes(releaseTitle),
     });

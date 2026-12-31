@@ -426,7 +426,13 @@ function StoryScreen() {
         }
         page={mode === 'denied' || failed || mode === 'return-refreshing' ? null : page}
         cursor={cursor}
-        hasPrevious={cursor !== null}
+        trail={
+          mode === 'previous'
+            ? { page: null, prior: ['sealed-prior-cursor'] }
+            : cursor === null
+              ? { page: 1, prior: [] }
+              : { page: 2, prior: [undefined] }
+        }
         {...((mode === 'separate' || mode === 'copy' || mode === 'copy-changed') && {
           onNavigate: ({ cursor: next }: { cursor: string | null }) => {
             const response = copyPages?.[next ? 1 : 0] ?? fixture(mode, next);
@@ -436,7 +442,6 @@ function StoryScreen() {
             setPage(response);
           },
         })}
-        previousCursor={mode === 'previous' ? 'sealed-prior-cursor' : null}
         locale={locale}
         isCurrent={() => true}
         returnPending={mode === 'return-refreshing'}
@@ -469,11 +474,14 @@ function StoryScreen() {
 
 function Story({ mode, locale = getLocale() }: { mode: Mode; locale?: (typeof locales)[number] }) {
   setLocale(locale, { reload: false });
-  const fixtureValue = useMemo(() => ({
-    mode,
-    locale,
-    ...(mode.startsWith('personal') && { personal: privateRatingsFixture(mode === 'personal-uncertain') }),
-  }), [mode, locale]);
+  const fixtureValue = useMemo(
+    () => ({
+      mode,
+      locale,
+      ...(mode.startsWith('personal') && { personal: privateRatingsFixture(mode === 'personal-uncertain') }),
+    }),
+    [mode, locale],
+  );
   const router = useMemo(
     () =>
       createRouter({
@@ -549,7 +557,9 @@ export const ChooseExactEditionAndRealm: StoryType = {
     await userEvent.clear(score);
     await userEvent.type(score, '3');
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_my_ratings_use_previous(), description }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: m.library_my_ratings_use_previous(), description }),
+    );
     await expect(canvas.getByRole('spinbutton', { description })).toHaveValue(0);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_cancel() }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear(), description }));
@@ -582,7 +592,13 @@ export const OneEditionPerPage: StoryType = {
       description: /English Web serial.*Harbour readers/,
     });
     await userEvent.click(first);
-    await userEvent.click(canvas.getByRole('link', { name: m.library_my_ratings_continue() }));
+    await userEvent.click(
+      canvas.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_my_ratings_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
     await expect(
       await canvas.findByRole('button', {
         name: m.library_my_ratings_inspect(),
@@ -591,7 +607,13 @@ export const OneEditionPerPage: StoryType = {
     ).toBeVisible();
     await expect(canvas.queryByText('Harbour readers')).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
-    await userEvent.click(canvas.getByRole('link', { name: m.library_my_ratings_previous() }));
+    await userEvent.click(
+      canvas.getByRole('link', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_my_ratings_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
     const renamed = await canvas.findByRole('button', {
       name: m.library_my_ratings_inspect(),
       description: /English Web serial.*Harbour reviewers/,
@@ -879,7 +901,13 @@ export const DependencyRecovery: StoryType = {
     await expect(canvas.getByText(m.library_my_ratings_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_retry_page() }));
     await expect(canvas.getByText(m.library_my_ratings_sparse())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.library_my_ratings_continue() })).toBeVisible();
+    await expect(
+      canvas.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_my_ratings_heading()].join(
+          ' · ',
+        ),
+      }),
+    ).toBeVisible();
   },
 };
 export const ReturnRefreshing: StoryType = { render: () => <Story mode="return-refreshing" /> };

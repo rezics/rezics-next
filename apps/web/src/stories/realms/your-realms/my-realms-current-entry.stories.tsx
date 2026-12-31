@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -371,28 +372,28 @@ export const RoutedSparseContinuation: Story = {
     const view = within(within(canvasElement).getByRole('main'));
     await expect(await view.findByText(m.realm_list_details_sparse_page_empty())).toBeVisible();
     await expect(view.queryByText(m.realms_empty())).toBeNull();
-    const next = view.getByRole('link', { name: m.realms_more() });
+    const next = view.getByRole('link', { name: visitedPageName('next') });
     await expect(new URL(next.getAttribute('href')!, location.origin).searchParams.get('cursor')).toBe(
       interfaceCursors.next,
     );
-    await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
+    await expect(view.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
     next.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
     await waitFor(() => expect(view.getByRole('heading', { level: 1, name: m.realms_heading() })).toHaveFocus());
-    const previous = view.getByRole('link', { name: m.prq_previous() });
+    const previous = view.getByRole('link', { name: visitedPageName('previous') });
     await expect(previous).toBeVisible();
     await expect(new URL(previous.getAttribute('href')!, location.origin).searchParams.get('cursor')).toBe(
       interfaceCursors.sparse,
     );
     await userEvent.click(previous);
     await expect(await view.findByText(m.realm_list_details_sparse_page_empty())).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
-    await expect(view.getByRole('link', { name: m.realms_first_page() })).toHaveAttribute(
+    await expect(view.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms`,
     );
-    await userEvent.click(view.getByRole('link', { name: m.realms_more() }));
-    await expect(await view.findByRole('link', { name: m.prq_previous() })).toBeVisible();
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('next') }));
+    await expect(await view.findByRole('link', { name: visitedPageName('previous') })).toBeVisible();
   },
 };

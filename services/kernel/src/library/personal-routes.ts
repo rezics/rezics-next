@@ -1,4 +1,6 @@
 import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
+import { bookEntryStatesRequest, bookEntryStatesResponse, readBookEntryStates } from './book-entry-states.ts';
+import type { ViewerPersonalActionsReader } from './viewer-personal-actions.ts';
 import { shelfTitleMatch } from './shelf-title-key.ts';
 import { sortName } from '../semantic/title-sort-key.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -125,6 +127,7 @@ type Dependencies = {
   access: () => Access;
   clock?: KernelClock;
   shelves?: () => ShelfReads;
+  viewerPersonalActions?: ViewerPersonalActionsReader;
   loanHttpWork?: LoanHttpWorkOwner;
   shelfTypeDigest?: ShelfTypeDigest;
   titleSource?: ShelfTitleSource;
@@ -1459,6 +1462,28 @@ function accountLibraryRoutes(
             );
             return { records, next: page.next };
           }),
+        );
+      },
+    )
+    .post(
+      '/v1/libraryEntryStates',
+      {
+        body: bookEntryStatesRequest,
+        response: { 200: bookEntryStatesResponse, ...shelfFailures() },
+        detail: {
+          ...detail('library_entry.states', 'library_entry:read'),
+          'x-authority-resource-types': ['schema:Book', 'bf:Instance'],
+          'x-required-actions': ENTRY_REVIEW_ACTIONS,
+          'x-read-only': true,
+          'x-private-response': true,
+          description: 'Read available shelf choices for up to 50 exact Books and Editions. An omitted result is unknown.',
+        },
+      },
+      async ({ actor, body, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        account(actor);
+        return admission.run('normal', job, () =>
+          command(() => readBookEntryStates({ ...config(), actor, deadline: job.deadline }, body)),
         );
       },
     )

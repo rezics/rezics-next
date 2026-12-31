@@ -223,21 +223,25 @@ test('a scalar visitor filter and excluded tag keep the last rated Book first ac
   expect(cost.home).toBe(0);
 });
 
-test('current cards require the fourth item and its qualifier witness even after three labels fill the display', async () => {
+test('Collection cards verify all witnesses but show only public tags in the first three positions', async () => {
   const keyword = 'schema:keywords';
   const qualifier = 'role';
+  const spoiler = 'rezics:spoilerLevel';
   const active = {
     ...release,
     release: {
       ...release.release,
       properties: {
-        [keyword]: { datatype: 'wikibase-item', relation: { group: 'classification' }, qualifiers: [qualifier] },
+        [keyword]: { datatype: 'wikibase-item', relation: { group: 'classification' }, qualifiers: [qualifier, spoiler] },
         [qualifier]: { datatype: 'wikibase-item' },
+        [spoiler]: { datatype: 'quantity', units: ['1'] },
       },
     },
   };
   const ids = [key(1), key(2), key(3), key(4)];
   const role = key(5);
+  const ordinary = key(0);
+  const withSpoilers = key(6);
   let includeRole = false;
   let label = 'first';
   function records(keys: string[], holder = false) {
@@ -258,7 +262,8 @@ test('current cards require the fourth item and its qualifier witness even after
               property: keyword,
               value,
               facet: { kind: 'item' as const },
-              ...(index === 3 && { qualifiers: [{ property: qualifier, value: role }] }),
+              ...(id === ordinary && index === 3 && { qualifiers: [{ property: qualifier, value: role }] }),
+              ...(id === withSpoilers && index < 3 && { qualifiers: [{ property: spoiler, value: String(index) }] }),
             }))
           : [],
       };
@@ -273,13 +278,29 @@ test('current cards require the fourth item and its qualifier witness even after
     holders: records([...keys], true),
     targets: records(includeRole ? [...ids, role] : ids),
   });
-  const open = () => openTitleCards(input.source, [key(0)], active, [keyword], Date.now() + 1000);
+  const holders = [ordinary, withSpoilers];
+  const open = () => openTitleCards(input.source, holders, active, [keyword], Date.now() + 1000);
   await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
   includeRole = true;
   const cards = (await open())!;
-  const subjects = cards.snapshots(new Map([[0, [key(0)]]])).get(0)!.subjects;
+  const snapshots = cards.snapshots(Map.groupBy(holders, subjectPartition));
+  const subjects = [...snapshots.values()].flatMap((snapshot) => snapshot.subjects);
   const facts = await projectFacts(input.source, subjects, [keyword], ['en'], cards.targets);
   expect(facts[0]![keyword]!.map((fact) => fact.kind === 'item' && fact.id)).toEqual(ids.slice(0, 3));
+  // The second Book names the same Concepts. Only level zero is public and the fourth tag cannot replace a spoiler.
+  expect(facts[1]![keyword]).toEqual([{ kind: 'item', id: ids[0], labels: { en: ids[0] } }]);
   label = 'renamed';
   expect((await open())!.anchor).not.toEqual(cards.anchor);
+
+  // Full Source still needs a labelled Concept for each item in the display prefix.
+  input.source.read = async (home, keys) => {
+    const snapshot = records([...keys]).snapshots.get(home)!;
+    for (const target of snapshot.subjects) {
+      if (target.id === ids[1]) target.type = 'schema:Person';
+      if (target.id === ids[2]) target.labels = [];
+    }
+    return snapshot;
+  };
+  const current = await projectFacts(input.source, subjects, [keyword], ['en']);
+  expect(current[0]![keyword]).toEqual([{ kind: 'item', id: ids[0], labels: { en: ids[0] } }]);
 });

@@ -183,8 +183,14 @@ test('Empty log pages distinguish the first visit and retain both sibling cursor
             cursor || continuation ? m.library_progress_log_reader_page_empty() : m.library_logs_empty(),
           );
           if (cursor || continuation) expect(region.textContent).not.toContain(m.library_logs_empty());
-          const first = view.queryByRole('link', { name: m.library_progress_log_reader_first_page(), exact: true });
-          const more = view.queryByRole('link', { name: m.library_logs_more(), exact: true });
+          const first = view.queryByRole('link', {
+            name: (name) => name.startsWith(m.library_collections_first_page()),
+            exact: true,
+          });
+          const more = view.queryByRole('link', {
+            name: (_, link) => link.getAttribute('rel') === 'next',
+            exact: true,
+          });
           expect(!!first).toBe(!!cursor);
           expect(!!more).toBe(!!continuation);
           for (const link of [first, more].filter((item): item is HTMLElement => !!item)) {
@@ -293,9 +299,8 @@ test('First and forward navigation reject retired captures, including modified c
         const { capture, ...fallback } = h.origin;
         await h.show(page([log], next), search, fallback);
       }
-      const links = [m.library_progress_log_reader_first_page(), m.library_logs_more()].map((name) =>
-        within(h.region()).getByRole('link', { name, exact: true }),
-      );
+      const links = within(within(h.region()).getByRole('navigation')).getAllByRole('link');
+      expect(links).toHaveLength(2);
       const before = h.router.state.location.href;
       await act(async () => {
         if (retirement === 'capture') h.rotate();

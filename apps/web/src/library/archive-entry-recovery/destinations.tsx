@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../../search/visited-pages';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -79,9 +81,10 @@ export function JournalSessionChoice({
 }) {
   const id = useId();
   const [page, setPage] = useState<Awaited<ReturnType<typeof readImportOccurrences>>>();
-  const [cursors, setCursors] = useState<string[]>([]);
+  const [requested, request] = useState(() => firstCursorPage());
+  const [admitted, admit] = useState(requested);
   const [attempt, retry] = useState(0);
-  const cursor = cursors.at(-1);
+  const cursor = requested.at(-1)?.cursor;
   useEffect(() => {
     if (!targetId) return;
     const controller = new AbortController();
@@ -89,13 +92,15 @@ export function JournalSessionChoice({
     setPage(undefined);
     void readImportOccurrences({ data: { targetId, sender: viewer, ...(cursor ? { cursor } : {}) }, signal })
       .then((result) => {
-        if (!signal.aborted) setPage(result);
+        if (signal.aborted) return;
+        if (result.kind === 'occurrences') admit(requested);
+        setPage(result);
       })
       .catch(() => {
         if (!signal.aborted) setPage({ kind: 'unavailable' });
       });
     return () => controller.abort();
-  }, [targetId, viewer, cursor, attempt]);
+  }, [targetId, viewer, cursor, requested, attempt]);
   const choices = occurrenceChoices(
     page?.kind === 'occurrences'
       ? page.sessions.filter(
@@ -128,18 +133,11 @@ export function JournalSessionChoice({
       {page?.kind === 'occurrences' && !choices.length && (
         <p role="status">{m.library_progress_discovery_empty_filtered()}</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        {cursor && (
-          <Button type="button" variant="outline" onClick={() => setCursors(cursors.slice(0, -1))}>
-            {m.library_label_previous_page()}
-          </Button>
-        )}
-        {page?.kind === 'occurrences' && page.next && (
-          <Button type="button" variant="outline" onClick={() => setCursors([...cursors, page.next!])}>
-            {m.library_progress_more()}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation
+        section={m.library_vndb_progress_occurrence()}
+        {...cursorPageNavigation(admitted, page?.kind === 'occurrences' ? page.next : undefined, request)}
+        busy={disabled || !page}
+      />
     </>
   );
 }

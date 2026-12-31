@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
@@ -182,7 +183,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     expect(originalLinks.some((a) => a.getAttribute('href')?.includes('wdt%3AP725'))).toBe(true);
     expect(originalLinks.some((a) => a.getAttribute('href')?.includes('schema%3Acharacter'))).toBe(true);
     expect(host.innerHTML).toContain('https://bgm.tv/subject/10380');
-    await click(m.subject_connections_next());
+    await act(async () => pageButton(host, 'next')!.click());
     expect(calls.at(-1)?.selection?.characters?.cursor).toBe('native-next');
     expect(host.textContent).toContain('STEINS;GATE 0');
     const work = [...host.querySelectorAll('a')].find((node) => node.textContent === 'STEINS;GATE 0')!;
@@ -196,7 +197,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
         { cursor: 'native-next', reading: 'b'.repeat(64), page: 2 },
       ],
     });
-    await click(m.subject_connections_previous());
+    await act(async () => pageButton(host, 'previous')!.click());
     expect(calls.at(-1)?.selection?.characters?.reading).toBe('a'.repeat(64));
     expect(host.textContent).not.toContain('STEINS;GATE 0');
     response = async () => {
@@ -204,7 +205,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
       value.sections.characters!.section = { ok: false, status: 409 };
       return value;
     };
-    await click(m.subject_connections_next());
+    await act(async () => pageButton(host, 'next')!.click());
     response = fixture.read;
     await click(m.subject_relation_restart());
     expect(calls.at(-1)?.selection?.characters?.cursor).toBeUndefined();
@@ -309,7 +310,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     await render(managedSource, member);
     expect(host.textContent).toContain('今井麻美');
     expect(calls).toHaveLength(before); // The mounted Connections controller supplies the profile without another read.
-    await click(m.subject_connections_next());
+    await act(async () => pageButton(host, 'next')!.click());
     const selected = host.querySelector('[data-slot="character-public-reading"]');
     preferences = { suitability: 'show' };
     await render(managedSource, member);

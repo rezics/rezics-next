@@ -479,7 +479,11 @@ export const JumpToUnreviewedTitle: Story = {
     await userEvent.clear(search());
     await jump(0);
     await userEvent.type(search(), 'Lanterns');
-    await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_next_page() }));
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: (name) => name.includes(m.prq_next()) && name.includes(m.library_import_page_navigation()),
+      }),
+    );
     await expect(await canvas.findByRole('heading', { level: 3, name: titles[2]! })).toBeVisible();
     await expect(search()).toHaveValue('');
     await jump(2);

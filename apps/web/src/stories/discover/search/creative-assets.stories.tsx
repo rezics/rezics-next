@@ -21,7 +21,7 @@ const prepareBeaconSearch = () => prepareAssetSearch({ includeBeacon: true });
 const preparePendingSearch = () => prepareAssetSearch({ indexNotReady: true });
 function browse(prepareFixture: typeof prepareAssetSearch, path = '/discover') {
   return (
-    <PageStory prepareSessionOnEntry visitor="Signed Out" path={path} prepareFixture={prepareFixture} onReady={enter} />
+    <PageStory prepareSessionOnEntry path={path} prepareFixture={prepareFixture} onReady={enter} />
   );
 }
 

@@ -11,7 +11,8 @@ import {
   type CreatorSalesData,
 } from './creator-sales';
 import { CreatorSalesPage, creatorSalesHref } from './creator-sales-page';
-import { CreatorSalesWindows, type SalesCoordinate, type SalesMovement } from './creator-sales-windows';
+import { CreatorSalesWindows, type SalesCoordinate } from './creator-sales-windows';
+import type { PageMove } from '../search/visited-pages';
 
 type Origin = ReturnType<typeof useCreatorCurrentOrigin>['origin'];
 type Props = {
@@ -400,7 +401,7 @@ function CurrentSalesRead({
     }
   });
   const move = (
-    movement: SalesMovement,
+    movement: PageMove,
     target: SalesCoordinate,
     keyboard: boolean,
     element?: HTMLElement,
@@ -486,8 +487,8 @@ function CurrentSalesRead({
       windows={
         navigate
           ? {
-              previous: windows.coordinates.previous,
-              staged: windows.coordinates.staged,
+              trail: windows.coordinates.current === cursor ? windows.coordinates.trail : undefined,
+              staged: !!windows.coordinates.staged,
               move,
               retry: () => {
                 const target = windows.coordinates.staged;

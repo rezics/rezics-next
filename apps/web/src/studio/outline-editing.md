@@ -13,6 +13,9 @@ In **Works**, expand **Organize** on the original Book and choose a chapter orde
 Read the labels and position numbers that the editor will see. Numbers refer to the full outline.
 An arrow joins two neighbors that can trade places. A gap may hide a whole section or a chapter the
 editor cannot see. Continue through later pages even when the current page has no eligible pair.
+Page numbers identify windows visited from the beginning of this outline. A saved swap opens the
+changed occurrence directly. Its row number does not establish a page number. Start from the first
+page again to restore numbered navigation.
 
 Look up a person or organization by exact handle. For an organization choose its members or owners.
 This includes anyone who takes on that role later. Confirm the assignment, copy the link and

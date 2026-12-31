@@ -175,7 +175,6 @@ function GlobalWindow<Data extends DiscussionResult, Key extends QueryKey>({
           trail,
           href: (cursor?: string) => discussionWindowHref(locale, cursor ? { ...firstPage, cursor } : firstPage),
           count: page.pinnedThreads.length + page.threads.length,
-          nextLabel: filtered ? m.board_discussion_search_next() : m.board_directory_next(),
         }
       : null;
   useEffect(() => {

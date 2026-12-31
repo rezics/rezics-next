@@ -244,7 +244,7 @@ test('real Continue retains FULL order, historical decimals, literal zero, origi
   expect(document.activeElement).toBe(more);
   await ui.show({ initial, read, scope: 'owner:first', destination: true });
   expect(ui.host.querySelector('h2')).toBeNull();
-  const next = navigation(ui.host, m.library_next_page());
+  const next = ui.host.querySelector<HTMLAnchorElement>('nav a[rel="next"]')!;
   expect(next.getAttribute('href')).toBe(`/en/library/continue?cursor=${encodeURIComponent(page.next!)}`);
   await act(async () => {
     next.focus();
@@ -353,7 +353,7 @@ test('current recovery reads one FULL page with its original opaque cursor and c
   await act(async () => retry(ui.host).click());
   expect(ui.host.querySelector('section')?.getAttribute('data-continue-state')).toBe('loaded');
   expect(ui.host.querySelector('[role="alert"]')).toBeNull();
-  const next = navigation(ui.host, m.library_next_page());
+  const next = ui.host.querySelector<HTMLAnchorElement>('nav a[rel="next"]')!;
   await act(async () => next.focus());
   expect(calls).toHaveLength(1);
   expect(calls[0]!.headers.get('authorization')).toBe('Bearer current-owner');

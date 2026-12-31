@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { languageName } from '../subject/language';
 import { manuscriptDraftLink } from './book-toc';
@@ -205,8 +206,8 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
     for (const key of row.differences) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const start = page * pageSize;
-  const jump = (offset: number) => {
-    setPage(page + offset);
+  const jump = (target: number) => {
+    setPage(target - 1);
     requestAnimationFrame(() => focus(results.current));
   };
   const reader = visit.readerLink.snapshot();
@@ -426,22 +427,14 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
                   );
                 })}
               </ol>
-              {found.length > pageSize ? (
-                <div className="studio-action-row">
-                  <Button variant="outline" className={control} type="button" disabled={!page} onClick={() => jump(-1)}>
-                    {m.search_window_previous({}, options)}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className={control}
-                    type="button"
-                    disabled={start + pageSize >= found.length}
-                    onClick={() => jump(1)}
-                  >
-                    {m.search_window_next({}, options)}
-                  </Button>
-                </div>
-              ) : null}
+              <CataloguePageNavigation
+                page={page + 1}
+                pages={Math.ceil(found.length / pageSize)}
+                labels={{ navigation: copy.compare }}
+                locale={locale}
+                onPageChange={jump}
+                disabled={busy}
+              />
             </>
           )}
         </>

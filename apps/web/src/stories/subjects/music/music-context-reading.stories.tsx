@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -220,14 +221,14 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const source = await canvas.findByRole('link', { name: m.music_context_return_source() });
-    const next = canvas.getByRole('button', { name: m.music_context_next_page() });
+    const next = canvas.getByRole('button', { name: visitedPageName('next') });
     next.focus();
     await userEvent.keyboard('{Enter}');
     const event = await canvas.findByRole('link', { name: /Night music at Harbor Stage/ });
     await expect(event.closest('ol')).toHaveFocus();
     const list = event.closest('ol')!;
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
-    await userEvent.click(canvas.getByRole('button', { name: m.music_context_previous_page() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('previous') }));
     await canvas.findByRole('link', { name: 'Harbor Hall' });
     await chooseSelectOptionByName(
       canvas.getByRole('combobox', { name: m.music_context_stream_label() }),

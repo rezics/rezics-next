@@ -1,3 +1,4 @@
+import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
 import { createContext, useContext, useRef } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -151,6 +152,19 @@ export function useCommunityWindow(
     : undefined;
   const state = empty ? (next ? 'continuation' : 'empty') : region.state === 'ready' ? 'populated' : region.state;
   const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region: publicRegion });
+  const cursor = publicRegion.request?.cursor;
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([locale, subject.id, kind, node, links.page(), publicRegion.request?.place, reading.viewer?.id]),
+    cursor,
+    publicRegion.state === 'ready' ? publicRegion.next : null,
+    !paged
+      ? 'reset'
+      : updatingReading || publicRegion.state === 'unavailable' || publicRegion.state === 'loading'
+        ? 'pending'
+        : publicRegion.state === 'ready'
+          ? 'ready'
+          : 'reset',
+  );
   const order = region.request?.sort ?? 'active';
   const occurrences = new Map<string, number>();
   const compact = !paged && previewLimit !== undefined;
@@ -172,6 +186,8 @@ export function useCommunityWindow(
     href: subjectReviews && !paged && region.request?.sort ? links.ordered(order) : href,
     selection,
     links,
+    cursor,
+    trail,
     order,
     returnTo,
     router,

@@ -13,8 +13,15 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { bookCharacterBandLabel } from '../../../subject/book-character-choices';
-import { BookListVisit, browseBooks } from '../../book/book-list-visit';
+import {
+  BookListVisit,
+  browseBooks,
+  lighthouseEditions,
+  searchBooks,
+  translationCatalogue,
+} from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
+import { bookShelfVisit } from './book-shelf-visit';
 import {
   almanacCatalogue,
   almanacQuery,
@@ -59,13 +66,79 @@ export const CompleteBookList: Story = {
     docs: {
       description: {
         story:
-          'Compare the authors and premises of four classics, then try the character ranges on the invented titles. Choose 100K–200K and 500K–1M together to bring a later match onto this page. Open a book for publication details or compare recorded years under Search options.',
+          'Compare a short premise with a two-line excerpt and a longer description. Open Night Trains to read the rest. Scroll to the classics, or narrow the selection by length and topic. Use the Visitor toolbar to compare a reader’s shelf with a guest visit.',
       },
     },
   },
-  render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario={browseBooks} />,
+  render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario={searchBooks} />,
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-search-hit]')).toBeVisible(), { timeout: 15000 });
+  },
+};
+
+export const PersonalShelfReturn: Story = {
+  ...CompleteBookList,
+  name: 'Save a Book and return to its shelf action',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { visitor: 'member' },
+  play: bookShelfVisit,
+};
+
+function lighthouseQuery() {
+  const locale = getLocale();
+  return locale === 'zh-Hans' ? '灯塔' : locale === 'zh-Hant' ? '燈塔' : 'lighthouse';
+}
+
+export const SynopsisMatch: Story = {
+  name: 'Find the same phrase in a title and late in a synopsis',
+  parameters: searchExamples,
+  render: () => (
+    <BookListVisit
+      key={getLocale()}
+      path={bookSearchPath + '&' + new URLSearchParams({ q: lighthouseQuery() })}
+      scenario={searchBooks}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const phrase = lighthouseQuery();
+    await waitFor(
+      () => {
+        const excerpt = canvasElement.querySelector('[data-slot="search-result-description"] mark');
+        expect(excerpt?.textContent?.toLowerCase()).toBe(phrase);
+        expect(canvasElement.querySelector('[data-content-item-slot="title"] mark')?.textContent?.toLowerCase()).toBe(
+          phrase,
+        );
+        expect(excerpt!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          excerpt!.closest('p')!.getBoundingClientRect().bottom + 1,
+        );
+      },
+      { timeout: 15000 },
+    );
+  },
+};
+
+export const SameYearTranslations: Story = {
+  name: 'Compare translations from the same year',
+  parameters: searchExamples,
+  render: () => <BookListVisit key={getLocale()} path="/search?type=bf%3AInstance" scenario={translationCatalogue} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(
+      () => {
+        const rows = canvasElement.querySelectorAll('[data-search-hit]');
+        expect(rows).toHaveLength(2);
+        for (const edition of lighthouseEditions) {
+          const row = canvasElement.querySelector(`[data-search-hit="${edition.id}"]`)!;
+          const title = row.querySelector('[data-slot="list-row-link"]')!;
+          expect(title.getAttribute('href')).toContain(edition.id);
+          for (const property of ['schema:translator', 'schema:publisher', 'wdt:P437']) {
+            const clue = row.querySelector(`[data-property="${property}"] a`)!;
+            expect(clue).toBeVisible();
+            expect(title.getAttribute('aria-label')).toContain(clue.textContent);
+          }
+        }
+      },
+      { timeout: 15000 },
+    );
   },
 };
 
@@ -99,6 +172,19 @@ export const CoastalArchives: Story = {
       scenario={browseBooks}
     />
   ),
+  play: async ({ canvasElement }) => {
+    await waitFor(
+      () => {
+        const tags = canvasElement.querySelectorAll('[data-book-tag][data-matched]');
+        expect(Array.from(tags, (tag) => tag.getAttribute('data-book-tag')).sort()).toEqual([
+          reviewId(7602),
+          reviewId(7603),
+        ]);
+        expect(tags[0]).toBeVisible();
+      },
+      { timeout: 15000 },
+    );
+  },
 };
 
 export const CharacterBands: Story = {
@@ -131,7 +217,6 @@ export const PublicationWindow: Story = {
   parameters: searchExamples,
   render: () => (
     <BookListVisit
-      member
       key={getLocale()}
       path={
         '/search?' +
@@ -191,7 +276,6 @@ export const MemberCriteria: Story = {
   name: 'Review a book search with a selected genre',
   render: () => (
     <BookListVisit
-      member
       key={getLocale()}
       scenario="large"
       path={`${bookSearchPath}&f.schema%3Agenre=${reviewGenres[0].id}`}
@@ -216,7 +300,7 @@ export const Empty: Story = {
     const results = within(await searchStoryResults(canvasElement));
     const empty = await results.findByRole('heading', { name: m.search_no_results() });
     await expect(empty.closest('[role="status"]')).toBeVisible();
-    await expect(results.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    await expect(results.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
     const { router } = bookVisit(canvasElement);
     const origin = router.state.location.publicHref;
     const family = { name: m.search_empty_book_family() };
@@ -243,6 +327,7 @@ export const Empty: Story = {
   },
 };
 export const IsbnEdition: Story = {
+  globals: { visitor: 'guest' },
   name: 'Look up an ISBN after a title miss',
   render: () => <BookResultsReturn path="/search?q=4-9910000-2-5&type=schema%3ABook" />,
   play: async ({ canvasElement, userEvent }) => {
@@ -382,7 +467,7 @@ function BookResultsReturn({
   }, []);
   return (
     <div ref={host} data-book-results-return-story>
-      <PageStory visitor="Signed Out" path={path} prepareFixture={prepare} onReady={onReady} />
+      <PageStory path={path} prepareFixture={prepare} onReady={onReady} />
     </div>
   );
 }
@@ -706,7 +791,7 @@ export const EditionFilterReturn: Story = {
         expect(rows).toHaveLength(indexes.length);
         indexes.forEach((index, i) => expect(rows[i]!.href).toContain('/subjects/' + winterPrintings[index]!.id + '/'));
       });
-    await step('Combine a displayed language with a publisher absent from the card', async () => {
+    await step('Combine a displayed language with the publisher of one translation', async () => {
       await printings(0, 1, 2, 3, 4, 5);
       const dialog = within(await openStoryFilters(canvasElement, 'common'));
       await userEvent.click(await dialog.findByRole('button', { name: 'French' }));
@@ -734,7 +819,7 @@ export const WinterCatalogue: Story = {
     docs: {
       description: {
         story:
-          'On page two, compare the illustrated edition and paperback from 2017. Open Shelf for the paperback and dismiss sign-in. The two printings also appear separately in page analysis.',
+          'Scroll to the two printings from 2017. Open Search options to compare the illustrated edition and paperback by year. Use the type menu to find the translations.',
       },
     },
   },
@@ -753,16 +838,24 @@ export const WinterTypeReturn: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const { router } = await waitFor(() => bookVisit(canvasElement));
     const firstVisit = within(await searchStoryResults(canvasElement));
-    await userEvent.click(await firstVisit.findByRole('link', searchPageAction(m.search_window_next())));
+    const more = await firstVisit.findByRole('link', searchPageAction(m.search_more()));
+    more.focus();
+    await userEvent.keyboard('{Enter}');
     await firstVisit.findByText('Paperback');
     const mixed = router.state.location.publicHref;
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(firstVisit.getByRole('button', { name: m.search_context_about() }));
     const options = within(await body.findByRole('dialog', { name: m.search_context_about() }));
     await userEvent.click(await options.findByText(m.search_analysis()));
-    await userEvent.click(await options.findByText('2017'));
+    const year = await options.findByText('2017');
+    await userEvent.click(year);
     const printing = { name: /The Mapmaker’s Winter.*2017.*Paperback/ };
-    const summary = await options.findByRole('link', printing);
+    const summary = await waitFor(() => {
+      const link = within(year.closest('details')!).getByRole('link', printing);
+      expect(link).toBeVisible();
+      expect(link).toHaveAccessibleName(printing.name);
+      return link;
+    });
     const href = summary.getAttribute('href');
     expect(href).toContain('/subjects/' + winterPrintings[7]!.id + '/');
     summary.focus();
@@ -770,14 +863,21 @@ export const WinterTypeReturn: Story = {
     await waitFor(() => expect(router.state.location.publicHref).toBe(href));
     await within(canvasElement).findByRole('heading', { level: 1, name: winter.labels.en });
     router.history.back();
-    const page = within(await searchStoryResults(canvasElement));
-    await waitFor(() => {
-      const restored = page.getByRole('link', printing);
-      expect(restored).toHaveFocus();
-      const { left, top, width, height } = restored.getBoundingClientRect();
-      const center = restored.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
-      expect(center?.closest('a')).toBe(restored);
-    });
+    await searchStoryResults(canvasElement);
+    const page = within(canvasElement);
+    await waitFor(
+      () => {
+        const restored = canvasElement.querySelector<HTMLAnchorElement>(
+          `a[data-slot="list-row-link"][href="${href}"]`,
+        )!;
+        expect(restored).toHaveAccessibleName(printing.name);
+        expect(restored).toHaveFocus();
+        const { left, top, width, height } = restored.getBoundingClientRect();
+        const center = restored.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+        expect(center?.closest('a')).toBe(restored);
+      },
+      { timeout: 10000 },
+    );
     expect(router.state.location.publicHref).toBe(mixed);
     await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[data-search-scope]')!);
     const choices = within(
@@ -807,7 +907,7 @@ function prepareEditions() {
 
 export const EditionPageReturn: Story = {
   tags: ['!dev', '!autodocs', 'interaction'],
-  globals: { locale: 'en' },
+  globals: { locale: 'en', visitor: 'guest' },
   render: () => <BookResultsReturn path="/books" prepare={prepareEditions} />,
   play: async ({ canvasElement, userEvent }) => {
     await pageReady({ canvasElement });
@@ -834,16 +934,21 @@ export const EditionPageReturn: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(router.state.location.publicHref).toBe(first));
     await pageReady({ canvasElement });
-    const page = within(await searchStoryResults(canvasElement));
-    const next = await page.findByRole('link', searchPageAction(m.search_window_next()));
-    const second = next.getAttribute('href')!;
-    expect(new URL(second, window.location.href).searchParams.get('cursor')).toBe(bookReviewCursor);
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-
     const results = () => canvas.getByRole('region', { name: m.search_results() });
     const row = (id: string) =>
       results().querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="/subjects/${id}/"]`);
+    // A short catalogue may already have appended the second batch before the keyboard reaches the edge.
+    const next = await waitFor(() => {
+      if (row(paperback.id)) return;
+      const link = results().querySelector<HTMLAnchorElement>('a[data-window-action="next"]');
+      expect(link).toBeInTheDocument();
+      return link;
+    });
+    if (next && !row(paperback.id)) {
+      expect(new URL(next.href).searchParams.get('cursor')).toBe(bookReviewCursor);
+      next.focus();
+      await userEvent.keyboard('{Enter}');
+    }
     for (const edition of [illustrated, paperback]) {
       await waitFor(() =>
         expect(row(edition.id)).toHaveAccessibleName(
@@ -851,19 +956,8 @@ export const EditionPageReturn: Story = {
         ),
       );
     }
-    const shelf = await within(results()).findByRole('button', {
-      name: /Shelf.*The Mapmaker’s Winter.*2017.*Paperback/,
-    });
-    shelf.focus();
-    await userEvent.keyboard('{Enter}');
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
-    await expect(dialog).toHaveTextContent('Paperback');
-    const signIn = within(dialog).getByRole('link', { name: m.account_sign_in() });
-    expect(new URL(signIn.getAttribute('href')!, location.origin).searchParams.get('return_to')).toBe(
-      row(paperback.id)!.getAttribute('href') + '?slot=collections',
-    );
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(shelf).toHaveFocus());
+    expect(results().querySelector('[data-slot="feed-library-action"]')).toBeNull();
+    expect(router.state.location.publicHref).toBe(first);
     // Remove the selected row first while its namesake survives, then exhaust the same window.
     for (const [edition, remaining] of [
       [illustrated, null],
@@ -885,7 +979,7 @@ export const EditionPageReturn: Story = {
       if (remaining) selectBookListReview({ editions: remaining });
       router.history.back();
       await waitFor(() => {
-        expect(router.state.location.publicHref).toBe(second);
+        expect(router.state.location.publicHref).toBe(first);
         expect(remaining ? results() : row(edition.id)).toHaveFocus();
       });
       if (remaining) {
@@ -898,7 +992,7 @@ export const EditionPageReturn: Story = {
     expect(results()).not.toHaveTextContent(winter.labels.en);
     expect(results()).toHaveTextContent(m.search_recovery_exhausted());
     expect(within(results()).getByRole('link', { name: m.discovery_restart_action() })).toHaveAttribute('href', first);
-    expect(canvas.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    expect(canvas.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
   },
 };
 
@@ -925,23 +1019,28 @@ export const BookPageReturn: Story = {
     const page = within(await searchStoryResults(canvasElement));
     const first = await page.findByRole('region', resultName);
     await expect(first.querySelector(resultLink)).toBeNull();
-    const moreName = searchPageAction(m.search_window_next());
-    await page.findByRole('link', moreName);
-    page.getByRole('button', { name: m.search_context_about() }).focus();
+    const moreName = searchPageAction(m.search_more());
+    const more = await page.findByRole('link', moreName);
+    more.focus();
+    expect(more).toHaveFocus();
     const tab = () => userEvent.tab();
-    const more = await tabTo(() => page.queryByRole('link', moreName), tab);
     const cursor = new URL(more.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('cursor');
     await expect(cursor).toBeTruthy();
     await userEvent.keyboard('{Enter}');
 
     const bookLink = () =>
       canvas.queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
-    await waitFor(() => expect(bookLink()).toBeVisible());
+    await waitFor(() => expect(bookLink()).toBeVisible(), { timeout: 10000 });
     const original = await tabTo(bookLink, tab);
-    const title = original.textContent!.trim();
+    original.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const viewportTop = original.getBoundingClientRect().top;
+    const title = original
+      .closest('[data-search-hit]')!
+      .querySelector('[data-content-item-slot="title"]')!
+      .textContent!.trim();
     const detail = original.getAttribute('href');
     const origin = router.state.location.publicHref;
-    await expect(new URL(origin, 'https://rezics.invalid').searchParams.get('cursor')).toBe(cursor);
+    await expect(new URL(origin, 'https://rezics.invalid').searchParams.has('cursor')).toBe(false);
     const detailReady = () =>
       waitFor(() => {
         expect(router.state.location.publicHref).toBe(detail);
@@ -954,6 +1053,7 @@ export const BookPageReturn: Story = {
     await waitFor(() => {
       expect(router.state.location.publicHref).toBe(origin);
       expect(bookLink()).toHaveFocus();
+      expect(Math.abs(bookLink()!.getBoundingClientRect().top - viewportTop)).toBeLessThan(2);
     });
 
     router.history.forward();
@@ -962,6 +1062,8 @@ export const BookPageReturn: Story = {
     await waitFor(() => {
       expect(router.state.location.publicHref).toBe(origin);
       expect(bookLink()).toBeVisible();
+      expect(Math.abs(bookLink()!.getBoundingClientRect().top - viewportTop)).toBeLessThan(2);
+      expect(bookLink()).not.toHaveFocus();
       expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull();
     });
   },

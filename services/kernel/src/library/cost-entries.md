@@ -4,6 +4,20 @@
 
 Trace one private entry from its active slot through clear, Undo and collection. Include the owner counter and invalidation hooks.
 
+## Book result shelf states
+
+A public result alone cannot establish whether even the first Book is on the reader’s shelf.
+A separate private request per row would repeat account admission and Subject disclosure for every
+result. [One request](visibility.md#bounded-viewer-facts) instead covers a complete Search window.
+It accepts at most 50 unique UUIDs, before work, and never scans the reader’s Library. Each submitted
+ID goes through one batched Subject opening and a final exact currentness check. At most 50 original
+and 50 corresponding identity keys enter the existing viewer-facts reader. Its Entry reads use
+[owner and Subject keys](viewer-facts-entries.sql). Generic and typed references fit one 100-key
+Access batch per action visit. Keep the producer’s 16 KiB input, 64 KiB output and currentness
+limits, including its counted-vote and identity checks. The visible output and temporary lookup
+maps are linear in requested rows. Refuse the 51st ID and keep public results readable on failure.
+Home already owns this reader and issues no additional request.
+
 ## Native entry incarnation cutover page
 
 - Touches: one partition metadata point and at most 100 materialized raw live entry keys through the route-leading

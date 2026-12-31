@@ -367,7 +367,11 @@ export function createRealmClaimReview(
       await readPage(state.cursor);
     },
     async restart() {
-      if (!['unavailable', 'invalid-cursor', 'stale-cursor'].includes(state.read.kind) || state.outcome === 'uncertain')
+      const later = state.read.kind === 'ready' && state.cursor && state.outcome === 'idle' && !state.intent;
+      if (
+        (!later && !['unavailable', 'invalid-cursor', 'stale-cursor'].includes(state.read.kind)) ||
+        state.outcome === 'uncertain'
+      )
         return;
       await readPage(undefined);
     },

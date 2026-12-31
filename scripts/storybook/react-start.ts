@@ -42,6 +42,27 @@ export function setStoryRequestContext(context: StoryContext): void {
   (globalThis as StoryGlobals).__rezicsStoryContext = context;
 }
 
+// The finite cast of a catalogue shares one browser. Copies keep the original account even
+// when a server handler prepares its Request after a different visitor has mounted.
+const sessionIds = new Map<string, string>();
+const storySessions = new Map<string, { accountId: string | undefined; csrfToken: string }>();
+
+function storySessionId(accountId?: string) {
+  const csrfToken = storySessionCsrfToken();
+  const key = JSON.stringify([accountId, csrfToken]);
+  const existing = sessionIds.get(key);
+  if (existing) return existing;
+  const id = String(sessionIds.size + 1).padStart(43, '0');
+  sessionIds.set(key, id);
+  storySessions.set(id, { accountId, csrfToken });
+  return id;
+}
+
+export function storySession(storeName: string) {
+  // Non-primary origins prefix the session id with the site address.
+  return storySessions.get(storeName.slice(-43));
+}
+
 // A browser drops Cookie when constructing a Request. Only local server-function requests
 // carry this metadata. Explicitly built network requests still use the native constructor.
 const storyRequest = Symbol.for('rezics.storybook.server-request');
@@ -103,7 +124,7 @@ export function requestForStory(input?: RequestInfo | URL, init?: RequestInit): 
   const cookie =
     headers.get('cookie') ??
     (storyContext?.visitor === 'Signed In' && credentials !== 'omit'
-      ? `__Host-rezics_session=${'a'.repeat(43)}`
+      ? `__Host-rezics_session=${storySessionId(storyContext.accountId)}`
       : null);
   return withStoryHeaders(request, headers, cookie);
 }
@@ -119,7 +140,6 @@ export function createServerFn({ method = 'GET' }: { method?: 'GET' | 'POST' } =
     handler<T extends (...args: never[]) => unknown>(handler: T): T {
       return ((input?: unknown) => {
         const supplied = input as { headers?: HeadersInit; signal?: AbortSignal } | undefined;
-        const fixtureSession = beforeSessionRead;
         const previous = activeServerRequest;
         let result: unknown;
         try {
@@ -137,35 +157,9 @@ export function createServerFn({ method = 'GET' }: { method?: 'GET' | 'POST' } =
           // Each handler captures its own Request before awaiting session or network work.
           activeServerRequest = previous;
         }
-        return Promise.resolve(result).then((value) => {
-          const context = (globalThis as StoryGlobals).__rezicsStoryContext;
-          // Label read envelopes carry CSRF too; preserve their page-state discriminant.
-          if (
-            value &&
-            typeof value === 'object' &&
-            (('labels' in value && 'operations' in value) || ('label' in value && 'entries' in value))
-          )
-            return value;
-          if (
-            context &&
-            value &&
-            typeof value === 'object' &&
-            'subject' in value &&
-            (value.subject === null || typeof value.subject === 'string') &&
-            'state' in value &&
-            (value.state === 'signed-in' || value.state === 'signed-out' || value.state === 'unavailable') &&
-            'csrfToken' in value
-          ) {
-            // An explicit worker outage must reach the real route guard.
-            if (fixtureSession && value.state === 'unavailable') return value;
-            return {
-              ...value,
-              state: context.visitor === 'Signed In' ? 'signed-in' : 'signed-out',
-              csrfToken: context.visitor === 'Signed In' ? storySessionCsrfToken() : null,
-            };
-          }
-          return value;
-        });
+        // The recorded worker owns the result, including signed-out and unavailable states.
+        // Reading the current toolbar here would relabel a delayed response with another visit.
+        return Promise.resolve(result);
       }) as unknown as T;
     },
   };

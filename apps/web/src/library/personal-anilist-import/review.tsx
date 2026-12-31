@@ -122,8 +122,8 @@ export function AniListReviewPage({
       ) : (
         <ImportPageNavigation
           position={snap.position}
-          hasNext={snap.next !== null}
-          nextLabel={m.library_anilist_next_page()}
+          coordinate={snap.after}
+          next={snap.next}
           busy={busy || snap.cancelled}
           onFirst={onFirst}
           onPrevious={onPrevious}

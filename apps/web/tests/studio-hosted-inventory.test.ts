@@ -175,6 +175,37 @@ test('sparse pages keep their native continuation and retry the exact failed cur
   identity.client.clear();
 });
 
+test('a jump back releases intervening boundaries and preserves the rank after a failed read', async () => {
+  const identity = session();
+  const calls: (string | null)[] = [];
+  const boundaries = [null, 'second', 'third', 'fourth'];
+  const visit = new HostedInventoryVisit(
+    {
+      listOwn: async (_, cursor) => {
+        calls.push(cursor);
+        if (calls.length === 5) return hostedFailure('unavailable', 'Retry this page');
+        return ok(page([], boundaries[boundaries.indexOf(cursor) + 1] ?? null));
+      },
+    },
+    identity.source,
+    accountId,
+  );
+  try {
+    await visit.load();
+    for (let i = 0; i < 3; i++) await visit.next();
+    await visit.load('second');
+    expect(visit.position().trail.page).toBe(4);
+    await visit.load();
+    expect(visit.position().trail.page).toBe(2);
+    await visit.next();
+    expect(visit.snapshot()).toMatchObject({ kind: 'ready', cursor: 'third' });
+    expect(calls).toEqual([...boundaries, 'second', 'second', 'third']);
+  } finally {
+    visit.dispose();
+    identity.client.clear();
+  }
+});
+
 test('a repeated native cursor fails closed instead of looping or showing an empty result', async () => {
   const identity = session();
   const visit = new HostedInventoryVisit({ listOwn: async () => ok(page([], 'repeat')) }, identity.source, accountId);

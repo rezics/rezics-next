@@ -81,7 +81,7 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
   const root = createRoot(host);
   const filter = () => host.querySelector<HTMLInputElement>('input[type="search"]')!;
   const button = (name: string) =>
-    Array.from(host.querySelectorAll('button')).find((button) => button.textContent === name)!;
+    Array.from(host.querySelectorAll('button')).find((button) => button.getAttribute('aria-label') === name)!;
   async function settle(until: () => boolean) {
     for (let i = 0; i < 30 && !until(); i++)
       await act(async () => {
@@ -92,17 +92,17 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
   try {
     await router.load();
     await act(async () => root.render(<RouterProvider router={router} />));
-    await settle(() => button(m.favorites_next())?.disabled === false);
+    await settle(() => button(m.library_window_number({ page: 2 }))?.disabled === false);
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(filter(), 'translation');
       filter().dispatchEvent(new window.Event('input', { bubbles: true }));
     });
     expect(host.querySelector('li[data-favorite-id]')).toBeNull();
     expect(reads).toHaveLength(1);
-    button(m.favorites_next()).focus();
-    await act(async () => button(m.favorites_next()).click());
+    button(m.library_window_number({ page: 2 })).focus();
+    await act(async () => button(m.library_window_number({ page: 2 })).click());
     await settle(() => !!host.querySelector('[data-favorite-id="b"]'));
-    expect(button(m.favorites_previous()).closest('nav')?.querySelector('[aria-current=page]')?.textContent).toBe(
+    expect(button(m.library_window_number({ page: 1 })).closest('nav')?.querySelector('[aria-current=page]')?.getAttribute('aria-label')).toBe(
       m.library_window_number({ page: 2 }),
     );
     expect(document.activeElement).toBe(host.querySelector('[data-favorite-id="b"]'));
@@ -118,36 +118,36 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
     const returning = Promise.withResolvers<void>();
     delay = returning.promise;
     await act(async () => history.back());
-    await settle(() => reads.length === 3 && button(m.favorites_previous())?.disabled === true);
+    await settle(() => reads.length === 3 && button(m.library_window_number({ page: 1 }))?.disabled === true);
     expect(host.querySelector('a[data-saved-source]')).toBeNull();
     expect(host.textContent).not.toContain('Second');
     returning.resolve();
-    await settle(() => button(m.favorites_previous())?.disabled === false);
+    await settle(() => button(m.library_window_number({ page: 1 }))?.disabled === false);
     expect(document.activeElement).toBe(host.querySelector('a[data-saved-source]'));
     expect(filter().value).toBe('translation');
     expect(reads.map(({ cursor }) => cursor)).toEqual([undefined, 'later', 'later']);
     expect(JSON.stringify(reads)).not.toContain('translation');
-    button(m.favorites_previous()).focus();
-    await act(async () => button(m.favorites_previous()).click());
-    await settle(() => button(m.favorites_next())?.disabled === false);
+    button(m.library_window_number({ page: 1 })).focus();
+    await act(async () => button(m.library_window_number({ page: 1 })).click());
+    await settle(() => button(m.library_window_number({ page: 2 }))?.disabled === false);
     expect(reads.at(-1)?.cursor).toBeUndefined();
     expect(filter().value).toBe('translation');
     expect(document.activeElement?.textContent).toBe(m.favorites_filter_none({ total: 1 }));
     const pending = Promise.withResolvers<void>();
     delay = pending.promise;
-    button(m.favorites_next()).focus();
-    await act(async () => button(m.favorites_next()).click());
+    button(m.library_window_number({ page: 2 })).focus();
+    await act(async () => button(m.library_window_number({ page: 2 })).click());
     await settle(() => reads.length === 5);
     const manage = host.querySelector<HTMLAnchorElement>('a')!;
     manage.focus();
     pending.resolve();
-    await settle(() => button(m.favorites_previous())?.disabled === false);
+    await settle(() => button(m.library_window_number({ page: 1 }))?.disabled === false);
     expect(document.activeElement).toBe(manage);
     // An in-place refresh keeps its link, but a paused read must still block same-tab navigation.
     window.dispatchEvent(new window.Event('offline'));
     try {
       await act(async () => queryClient.invalidateQueries({ queryKey: key }));
-      await settle(() => button(m.favorites_previous())?.disabled === true);
+      await settle(() => button(m.library_window_number({ page: 1 }))?.disabled === true);
       expect(reads).toHaveLength(5);
       await act(async () => host.querySelector<HTMLAnchorElement>('a[data-saved-source]')!.click());
       expect(history.location.href).toContain('cursor=later');
@@ -157,7 +157,7 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
         window.dispatchEvent(new window.Event('online'));
       });
     }
-    await settle(() => button(m.favorites_previous())?.disabled === false);
+    await settle(() => button(m.library_window_number({ page: 1 }))?.disabled === false);
     expect(reads).toHaveLength(6);
     expect(reads.at(-1)?.cursor).toBe('later');
     expect(host.querySelector('a[data-saved-source]')).toBeNull();

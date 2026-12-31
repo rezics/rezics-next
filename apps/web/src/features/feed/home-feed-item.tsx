@@ -17,6 +17,7 @@ import {
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
 import { FeedCardAccount, FeedCardByline, feedPostByline, FeedWorkByline } from './card-attribution';
+import { BookCardTags } from './book-card-tags';
 import {
   FeedCardParentContext,
   FeedCardPreview,
@@ -29,7 +30,8 @@ import {
 } from './card-presentation';
 import type { FeedActionBarProps } from './action-bar';
 import { admittedFeedWorkId } from './home-work-library/contract';
-import { HomeWorkRating } from './home-work-library/view';
+import { HomeWorkLibraryAction, HomeWorkRating } from './home-work-library/view';
+import { isBookShelf } from './home-work-library/action';
 import { HomeCollectionPreview, HomePublicOwnerContext } from './home-public-owner/view';
 
 function readingProgress(item: Extract<FeedItem, { source: 'continue' }>, locale: string) {
@@ -76,6 +78,10 @@ export function homeFeedItemPresentation(
   const subject = item.destination.kind === 'subject' && 'label' in summary;
   const named = !subject || !!summary.label?.value.trim();
   const hasIdentity = named || !!visual || (subject && !!summary.authors?.length);
+  const tags =
+    subject && workId && item.key.kind === 'schema:Book' && item.source !== 'continue'
+      ? summary.bookTags?.map(({ id, label }) => ({ id, text: label.value, lang: label.language }))
+      : undefined;
   // Replies inherit the thread's headline. Only the opening can introduce an authored question.
   const opening = feedCardText(item);
   const showHeadline =
@@ -118,6 +124,21 @@ export function homeFeedItemPresentation(
     linkPreview,
     ...(titleLang && { titleLang }),
     menu,
+    ...(workId && details && hasIdentity && isBookShelf(item.key.kind)
+      ? {
+          layout: 'book',
+          headerAction: (
+            <HomeWorkLibraryAction
+              rowKey={item.id}
+              subjectId={workId}
+              subjectType={item.key.kind}
+              href={details}
+              title={title}
+              locale={locale}
+            />
+          ),
+        }
+      : {}),
     visual,
     byline: subject && !!summary.authors?.length && <FeedWorkByline item={item} locale={locale} />,
     className: cn(
@@ -170,6 +191,7 @@ export function homeFeedItemPresentation(
         )}
         {workId && <HomeWorkRating rowKey={item.id} subjectId={workId} locale={locale} />}
         <FeedCardSubjectContext item={item} locale={locale} />
+        {hasIdentity && !!tags?.length && <BookCardTags tags={tags} />}
         {activity?.state === 'current' && item.destination.kind !== 'thread' ? (
           <p data-slot="conversation-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
             <span

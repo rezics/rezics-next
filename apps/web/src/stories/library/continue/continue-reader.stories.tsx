@@ -210,8 +210,13 @@ export const DestinationNavigation: Story = {
       'href',
       `/${getLocale()}/library/progress/${full.subjects[0]!.activeProgressSession!.id}`,
     );
-    const next = canvas.getByRole('link', { name: m.library_next_page() }) as HTMLAnchorElement;
-    await target(next);
+    const next = canvas.getByRole('link', {
+      name: (name) => name.startsWith(m.search_window_next()),
+    }) as HTMLAnchorElement;
+    await userEvent.keyboard('{Tab}');
+    next.focus();
+    await expect(next).toHaveFocus();
+    await expect(next.matches(':focus-visible')).toBe(true);
     await follow(next, `/${getLocale()}/library/continue?cursor=${encodeURIComponent(full.next!)}`);
     noDocumentOverflow(canvasElement);
     expect(activeJourney?.reads()).toBe(0);

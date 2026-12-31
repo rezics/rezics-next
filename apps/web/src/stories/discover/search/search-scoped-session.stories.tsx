@@ -150,7 +150,7 @@ async function collectionRows(canvasElement: HTMLElement) {
       expect(row).toHaveTextContent(query);
       expect(row).toHaveTextContent('Global');
     }
-    expect(page.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    expect(page.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
     return links[1]!;
   });
 }
@@ -290,7 +290,7 @@ export const RealmRatingUnavailable: Story = {
     await expect(link).toHaveAttribute('href', `/${getLocale()}/collections/${collectionReviewIds.books}`);
     await expect(canvas.queryByRole('link', { name: m.search_population_retry() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
-    await expect(canvas.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
+    await expect(canvas.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
     await expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
     link.focus();
     await userEvent.keyboard('{Enter}');
@@ -345,6 +345,7 @@ async function firstSubject(canvasElement: HTMLElement, id: string) {
   return waitFor(() => {
     const row = region.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]');
     expect(row).toBeVisible();
+    expect(row!.closest('[inert]')).toBeNull();
     expect(row!.href).toContain('/subjects/' + id + '/');
     expect(row!.closest('[data-slot="list-row"]')).toHaveTextContent('Global');
     return row!;
@@ -396,7 +397,7 @@ export const CollectionRealmRating: Story = {
     const rows = [...results.querySelectorAll<HTMLAnchorElement>('a[data-slot="list-row-link"]')];
     expect(rows).toHaveLength(2);
     expect(rows[1]!.href).toContain('/subjects/' + atlas.id + '/');
-    expect(canvas.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    expect(canvas.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
     await waitFor(() =>
       expect(canvas.getByRole('group', { name: m.search_population_label() })).toHaveTextContent(interfaceRealmTitle),
     );
@@ -437,10 +438,18 @@ export const CollectionFromReading: Story = {
       expect(params.get('q')).toBe(query);
       expect(params.get('filter')).toBe(membership);
       expect(params.get('ratingPopulation')).toBe(interfaceRealmId);
-      await userEvent.click(await canvas.findByRole('link', searchPageAction(m.search_window_next())));
-      await firstSubject(canvasElement, atlas.id);
-      router.history.back();
+      await userEvent.click(await canvas.findByRole('link', searchPageAction(m.search_more())));
+      const second = () =>
+        canvasElement.querySelector<HTMLAnchorElement>(
+          `[data-search-hit] a[data-slot="list-row-link"][href*="/subjects/${atlas.id}/"]`,
+        );
+      await waitFor(() => expect(second()).toHaveFocus());
       await firstSubject(canvasElement, islands.id);
+      expect(router.state.location.publicHref).toBe(origin);
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(router.state.location.publicHref).toContain('/subjects/' + atlas.id + '/'));
+      router.history.back();
+      await waitFor(() => expect(second()).toHaveFocus());
       expect(router.state.location.publicHref).toBe(origin);
     });
   },
@@ -452,7 +461,7 @@ export const CollectionChanged: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await firstSubject(canvasElement, islands.id);
     selectCollection('restart');
-    await userEvent.click(await canvas.findByRole('link', searchPageAction(m.search_window_next())));
+    await userEvent.click(await canvas.findByRole('link', searchPageAction(m.search_more())));
     const restart = await canvas.findByText(m.discovery_restart_action());
     expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
     selectCollection('ready');
@@ -491,7 +500,7 @@ export const PrivateCollectionSessionEnded: Story = {
       );
       expect(rows).toHaveLength(2);
       expect(rows[1]!.href).toContain('/subjects/' + atlas.id + '/');
-      expect(canvas.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+      expect(canvas.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
       await waitFor(() => {
         expect(canvasElement.querySelector('[data-header-search]')).toHaveTextContent(collection.title);
         expect(canvas.getByRole('group', { name: m.search_population_label() })).toHaveTextContent(interfaceRealmTitle);
@@ -547,7 +556,7 @@ export const CollectionCredentialRevoked: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await firstSubject(canvasElement, islands.id);
     selectCollection('revoked');
-    const next = await canvas.findByRole('link', searchPageAction(m.search_window_next()));
+    const next = await canvas.findByRole('link', searchPageAction(m.search_more()));
     const href = next.getAttribute('href');
     await userEvent.click(next);
     await expect(await canvas.findByText(m.search_recovery_session())).toBeVisible();
@@ -630,7 +639,14 @@ async function noBackgroundRead() {
 function preparedRows(root: HTMLElement, first: number) {
   return waitFor(
     () => {
-      const links = [...root.querySelectorAll<HTMLAnchorElement>('[data-search-results] a[data-slot="list-row-link"]')];
+      const batch = [...root.querySelectorAll<HTMLElement>('[data-search-batch]')].find(
+        (element) =>
+          !element.closest('[inert]') &&
+          element
+            .querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')
+            ?.href.includes('/subjects/' + preparedBook(first).id + '/'),
+      );
+      const links = [...(batch?.querySelectorAll<HTMLAnchorElement>('a[data-slot="list-row-link"]') ?? [])];
       expect(links).toHaveLength(Math.min(100, 420 - first));
       expect(links[0]?.href).toContain('/subjects/' + preparedBook(first).id + '/');
       return links;
@@ -686,11 +702,12 @@ export const PreparedCollectionReturn: Story = {
       expect(router.state.location.state.__TSR_key).toBe(origin.state.__TSR_key);
     });
     await step('Choose the second author, then recheck the same window on Back', async () => {
-      await userEvent.click(canvas.getAllByRole('link', searchPageAction(m.search_window_next()))[0]!);
+      await userEvent.click(canvas.getAllByRole('link', searchPageAction(m.search_more()))[0]!);
       const rows = await preparedRows(canvasElement, 100);
       const destination = rows[0]!;
       const current = router.state.location.publicHref;
-      const cursor = new URL(current, location.origin).searchParams.get('cursor');
+      expect(current).toBe(origin.publicHref);
+      const cursor = destination.closest<HTMLElement>('[data-search-batch]')!.dataset.searchBatch;
       expect(cursor).toBeTruthy();
       expect(activeReads.at(-1)!.input).toEqual({ ...first.input, cursor });
       expect(preparedBook(99).labels.en).toBe(preparedBook(100).labels.en);
@@ -707,7 +724,8 @@ export const PreparedCollectionReturn: Story = {
       const restored = await preparedRows(canvasElement, 100);
       await waitFor(() => expect(restored[0]).toHaveFocus());
       expect(router.state.location.publicHref).toBe(current);
-      expect(activeReads.at(-1)!.input).toEqual({ ...first.input, cursor });
+      const restoredReads = activeReads.slice(-2).map(({ input }) => input);
+      expect(restoredReads).toContainEqual({ ...first.input, cursor });
     });
   },
 };
@@ -769,7 +787,7 @@ export const SharedBookTags: Story = {
     />
   ),
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const next = () => canvas.getAllByRole('link', searchPageAction(m.search_window_next()))[0]!;
+    const next = () => canvas.getAllByRole('link', searchPageAction(m.search_more()))[0]!;
     const search = () => new URL(visit!.router.state.location.publicHref, location.origin).searchParams;
     await preparedRows(canvasElement, 0);
     const first = within(await openStoryFilters(canvasElement));
@@ -789,7 +807,7 @@ export const SharedBookTags: Story = {
     await userEvent.click(retry);
     await waitFor(() => expect(retry).toBeEnabled(), { timeout: 4000 });
     expect(search().has('condition')).toBe(false);
-    expect(search().has('cursor')).toBe(true);
+    expect(search().has('cursor')).toBe(false);
     await userEvent.click(second.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
     await preparedRows(canvasElement, 0);
     const excluded = { not: { statement: { property: 'schema:keywords', in: [reviewId(7101)] } } };
@@ -840,7 +858,7 @@ export const SharedCollectionContinuation: Story = {
       expect(router.state.location.state.__TSR_key).toBe(origin.state.__TSR_key);
     });
     await step('Use the native cursor and restore the same author on Back', async () => {
-      await userEvent.click(canvas.getAllByRole('link', searchPageAction(m.search_window_next()))[0]!);
+      await userEvent.click(canvas.getAllByRole('link', searchPageAction(m.search_more()))[0]!);
       const [second] = await preparedRows(canvasElement, 100);
       expect(second!.closest('[data-slot="list-row"]')).toHaveTextContent(preparedBook(100).creator!.label);
       await userEvent.click(second!);
@@ -848,7 +866,8 @@ export const SharedCollectionContinuation: Story = {
       router.history.back();
       const restored = await preparedRows(canvasElement, 100);
       await waitFor(() => expect(restored[0]).toHaveFocus());
-      expect(sharedReads).toBe(132);
+      // The preceding batch is visible above the first book in this window.
+      expect(sharedReads).toBe(133);
     });
   },
 };
@@ -859,7 +878,7 @@ export const PreparedCollectionSessionEnded: Story = {
   render: () => collectionPage(collectionThirdPage, preparedPath),
   play: async ({ canvas, canvasElement, userEvent }) => {
     await preparedRows(canvasElement, 0);
-    const next = () => canvas.getAllByRole('link', searchPageAction(m.search_window_next()))[0]!;
+    const next = () => canvas.getAllByRole('link', searchPageAction(m.search_more()))[0]!;
     await userEvent.click(next());
     await preparedRows(canvasElement, 100);
     selectCollection('preparing', activeReads);
@@ -878,7 +897,10 @@ export const PreparedCollectionSessionEnded: Story = {
       setStoryRequestContext({ visitor: 'Signed Out', url: address });
       queryClient.setQueryData(sessionQueryKey, signedOutSession);
       await expect(await canvas.findByText(m.discovery_denied())).toBeVisible();
-      expect(activeReads.at(-1)).toMatchObject({ authenticated: false, input: request });
+      const { cursor: retiredCursor, ...criteria } = request;
+      expect(retiredCursor).toBeTruthy();
+      expect(activeReads.at(-1)).toMatchObject({ authenticated: false, input: criteria });
+      expect(activeReads.at(-1)!.input.cursor).toBeUndefined();
     } finally {
       late.resolve();
     }
@@ -931,7 +953,7 @@ export const CollectionReaderLoss: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await firstSubject(canvasElement, islands.id);
     selectCollection('denied');
-    await userEvent.click(await canvas.findByRole('link', searchPageAction(m.search_window_next())));
+    await userEvent.click(await canvas.findByRole('link', searchPageAction(m.search_more())));
     await expect(await canvas.findByText(m.discovery_denied())).toBeVisible();
     await expect(canvasElement.querySelector('[data-search-results] a[data-slot="list-row-link"]')).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();

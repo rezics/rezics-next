@@ -1,3 +1,6 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation } from '../search/visited-pages';
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
 import { placementLabels } from './placement-labels';
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -62,10 +65,10 @@ export function KnowledgeTransferEntry({
   const region = useRef<HTMLElement>(null);
   const download = useRef<HTMLButtonElement>(null);
   const presentationFocus = useRef<HTMLElement | null>(null);
-  const destinationAction = (event: { detail: number; currentTarget: HTMLElement }, action: () => void) => {
+  const destinationAction = (event: KnowledgeActivation, action: () => void) => {
     presentationFocus.current = null;
-    if (event.detail === 0 && document.activeElement === event.currentTarget && event.currentTarget.isConnected)
-      presentationFocus.current = event.currentTarget;
+    const { trigger, keyboard } = navigationActivation(event);
+    if (keyboard && document.activeElement === trigger && trigger.isConnected) presentationFocus.current = trigger;
     action();
   };
   const options = { locale: locale as never };
@@ -407,17 +410,18 @@ export function KnowledgeTransferEntry({
                       : m.knowledge_navigation_empty_outline({}, options)}
                   </p>
                 ) : null}
-                {visiblePage.next ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={busy}
-                    onClick={(event) => destinationAction(event, () => visit.more())}
-                  >
-                    {m.knowledge_navigation_more({}, options)}
-                  </Button>
-                ) : null}
+                <VisitedPageNavigation
+                  locale={locale}
+                  section={
+                    visiblePage.kind === 'owned'
+                      ? m.knowledge_transfer_choose_notebook({}, options)
+                      : m.knowledge_private_destination({}, options)
+                  }
+                  busy={busy || locked}
+                  {...cursorPageNavigation(visit.positions, visiblePage.next, (pages, trigger, keyboard) =>
+                    destinationAction({ trigger, keyboard }, () => visit.turnPage(pages)),
+                  )}
+                />
               </>
             ) : null}
             {scopePage ? (

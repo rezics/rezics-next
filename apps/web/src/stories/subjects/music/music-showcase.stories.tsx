@@ -1,3 +1,5 @@
+import { visitedPageName } from '../../support/visited-page-name';
+import { useStoryMember } from '../../support/visitor';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
@@ -24,7 +26,14 @@ function previewAudio(id: string) {
   if (id === musicSubjects.early.id) return audioSamples[1].url;
 }
 
-function MusicShowcase({ entry = 'album', member = false }: { entry?: keyof typeof musicSubjects; member?: boolean }) {
+function MusicShowcase({
+  entry = 'album',
+  member: fixedMember,
+}: {
+  entry?: keyof typeof musicSubjects;
+  member?: boolean;
+}) {
+  const member = useStoryMember(fixedMember);
   const item = musicSubjects[entry];
   const path = subjectHref({ id: item.id, label: item.labels.en! }, getLocale());
   return (
@@ -58,10 +67,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Album: Story = { name: 'Subject', args: { member: true } };
+export const Album: Story = { name: 'Subject' };
 export const SceneMusic: Story = {
   name: 'From a scene to an edition',
-  args: { entry: 'crossing', member: true },
+  args: { entry: 'crossing' },
   parameters: {
     docs: {
       description: {
@@ -106,7 +115,7 @@ export const TrackDisclosureKeyboard: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(tracks.getByRole('button', { name: /Prelude No\. 6$/ })).toHaveFocus();
 
-    canvas.getByRole('button', { name: m.work_parts_more() }).focus();
+    canvas.getByRole('button', { name: visitedPageName('next') }).focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('link', { name: /^Prelude No\. 21\b/ });
     await expect(canvas.getByRole('heading', { name: m.album_tracks_title() })).toHaveFocus();
@@ -127,8 +136,9 @@ export const SameTitleEditions: Story = {
     },
   },
 };
-export const Visitor: Story = {};
+export const Visitor: Story = { globals: { visitor: 'guest' } };
 export const AlbumWithoutRecordings: Story = {
+  globals: { visitor: 'member' },
   args: { entry: 'songbook', member: true },
   play: async ({ canvasElement }) => {
     const link = await within(canvasElement).findByRole('link', { name: /^Tide tables/ }, { timeout: 12000 });

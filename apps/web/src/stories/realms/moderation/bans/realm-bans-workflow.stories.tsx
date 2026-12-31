@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../../support/visited-page-name';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -129,7 +130,7 @@ export async function banAndUnban(context: { canvasElement: HTMLElement }) {
 export const Current: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('button', { name: m.realm_bans_next() })).toBeEnabled();
+    await expect(await canvas.findByRole('button', { name: visitedPageName('next') })).toBeEnabled();
   },
 };
 export const FullReason: Story = {
@@ -225,9 +226,9 @@ export const UnbanConfirmation: Story = {
 export const NextPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.realm_bans_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await expect(await canvas.findByText(shortenIdentifier('01a1a000-0000-7000-8000-000000000083'))).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.realm_bans_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };
 export const Empty: Story = {

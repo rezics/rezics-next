@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import type { EditorView } from '@codemirror/view';
 import { fromMarkdown } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,7 +12,6 @@ import { useMarkdownPicker } from './markdown-picker.tsx';
 import { useManuscriptList } from './manuscript-list.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
 import { excerpt } from './preview-excerpt.ts';
-import { PassageNavigation } from './passage-navigation.tsx';
 import { ReferenceText } from './reference-text.tsx';
 
 function collect(
@@ -227,14 +227,13 @@ export default function FileLinksDialog({
               <p role="status">No matching links. Try fewer words.</p>
             )}
             {matches.length > pageSize ? (
-              <PassageNavigation
-                previous="Previous file links"
-                next="Next file links"
-                onPrevious={start ? () => move(start - pageSize) : undefined}
-                onNext={start + pageSize < matches.length ? () => move(start + pageSize) : undefined}
-              >
-                {start + 1}–{Math.min(start + pageSize, matches.length)} of {matches.length}
-              </PassageNavigation>
+              <OffsetPageNavigation
+                label="File links"
+                offset={start}
+                size={pageSize}
+                total={matches.length}
+                onOffsetChange={move}
+              />
             ) : (
               <p className="shrink-0 text-xs text-muted-foreground">
                 Relative Markdown links only. Choose a file to read a copy.

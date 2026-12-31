@@ -58,7 +58,7 @@ const meta = {
   title: 'Discover/Search/Release Criteria Input',
   id: 'patterns-search-release-criteria-input',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory prepareSessionOnEntry visitor="Signed Out" path={path} prepareFixture={prepareReleases} />,
+  render: () => <PageStory prepareSessionOnEntry path={path} prepareFixture={prepareReleases} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -82,7 +82,7 @@ const groupPath =
     q: game.label,
     language: 'en',
     gte: '2023-10',
-    lte: '2025-02',
+    lte: '2025-05',
     sort: 'relevance',
   });
 
@@ -106,13 +106,7 @@ function rememberVisit(current: PageStoryContext) {
 export const GroupedReleases: Story = {
   globals: { locale: 'en' },
   render: () => (
-    <PageStory
-      prepareSessionOnEntry
-      visitor="Signed Out"
-      path={groupPath}
-      prepareFixture={prepareGroup}
-      onReady={rememberVisit}
-    />
+    <PageStory prepareSessionOnEntry path={groupPath} prepareFixture={prepareGroup} onReady={rememberVisit} />
   ),
 };
 
@@ -139,6 +133,15 @@ export const GroupedReleaseReturn: Story = {
     };
     choice(0, 'October 12, 2023');
     choice(2, 'August 2024');
+    const page = (page: number) => ({
+      name: (name: string) => name.includes(m.library_window_number({ page })) && name.includes(game.label),
+    });
+    await userEvent.click(children.getByRole('button', page(2)));
+    const retry = await children.findByRole('button', { name: m.search_facet_retry() });
+    choice(0, 'October 12, 2023');
+    await userEvent.click(retry);
+    await waitFor(() => expect(choice(1, 'May 23, 2025')).toBeVisible());
+    await userEvent.click(children.getByRole('button', page(1)));
     const reissue = choice(3, 'February 20, 2025');
     const target = reissue.getAttribute('href');
     await userEvent.click(reissue);

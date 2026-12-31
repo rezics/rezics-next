@@ -80,10 +80,9 @@ export const FullProjection: Story = {
   ...illustrate(full),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('link', { name: m.library_next_page() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/library/continue?cursor=${encodeURIComponent(full.next!)}`,
-    );
+    await expect(
+      await canvas.findByRole('link', { name: (name) => name.startsWith(m.search_window_next()) }),
+    ).toHaveAttribute('href', `/${getLocale()}/library/continue?cursor=${encodeURIComponent(full.next!)}`);
     await expect(canvas.queryByText('unlabelled-accepted-state')).toBeNull();
   },
 };

@@ -34,6 +34,7 @@ const identitySource: AccountIdentitySource = async () => ({
 });
 const unavailableIdentity: AccountIdentitySource = async () => ({ kind: 'unavailable' });
 export const Owner = {
+  globals: { visitor: 'member' },
   render: () => (
     <AuthStory>
       <SecurityPage
@@ -259,6 +260,7 @@ export const Preparing = {
   ),
 };
 export const SignedOut = {
+  globals: { visitor: 'guest' },
   render: () => (
     <AuthStory>
       <SecurityPage identitySource={identitySource} initial={{ kind: 'signed-out' }} />

@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 import {
   sameStatementsAddress,
   type CreatorStatementData,
@@ -7,7 +8,7 @@ import {
 
 export const CREATOR_STATEMENT_PREDECESSOR_LIMIT = 8;
 type Position = string | null;
-type Path = { current: Position; previous: Position[] };
+type Path = { current: Position; trail: PageTrail };
 type LinePath = Path & { statementId: string };
 type Page = CreatorStatementsData | CreatorStatementData | { kind: 'preparing' };
 type Movement =
@@ -29,14 +30,21 @@ type Pending = {
 };
 type Candidate = { targetId: string; cancel(): void };
 
-export type StatementWindowControls = {
-  previous?: Position;
-  restart: boolean;
-  next?: string;
-};
+function initialPath(current: Position): Path {
+  return { current, trail: startTrail(current ?? undefined) };
+}
 
-function cursor(address: CreatorStatementsAddress): Position {
-  return address.cursor;
+function moved(path: Path, current: Position, movement: PageMove): Path {
+  return {
+    current,
+    trail: advanceTrail(
+      path.trail,
+      path.current ?? undefined,
+      current ?? undefined,
+      movement,
+      CREATOR_STATEMENT_PREDECESSOR_LIMIT,
+    ),
+  };
 }
 
 function pageReady(page: Page, address: CreatorStatementsAddress) {
@@ -73,19 +81,6 @@ function parseAddress(href: string, locale: string): CreatorStatementsAddress | 
       ? decodeURIComponent(url.pathname.slice(plainPrefix.length))
       : null;
   return id ? { kind: 'detail', locale, id, cursor, from } : null;
-}
-
-function previous(
-  path: Path | undefined,
-  address: CreatorStatementsAddress,
-  pending: Pending | null,
-): Position | undefined {
-  if (pending && sameStatementsAddress(pending.target, address)) {
-    if (pending.movement === 'list-next' && address.kind === 'list') return pending.source.cursor;
-    if (pending.movement === 'line-next' && address.kind === 'detail') return pending.source.cursor;
-  }
-  const value = path?.previous.at(-1);
-  return value !== undefined && value !== address.cursor ? value : undefined;
 }
 
 /** Opaque route coordinates shared only by the active QueryClient and current identity. */
@@ -141,66 +136,48 @@ export class CreatorStatementWindows {
       this.opened = null;
     this.route = address;
     this.source = source;
-    this.list = {
-      current: address.kind === 'list' ? address.cursor : address.from,
-      previous: [],
-    };
-    this.lines =
-      address.kind === 'detail' ? { statementId: address.id, current: address.cursor, previous: [] } : undefined;
+    this.list = initialPath(address.kind === 'list' ? address.cursor : address.from);
+    this.lines = address.kind === 'detail' ? { statementId: address.id, ...initialPath(address.cursor) } : undefined;
     this.publish();
-  }
-
-  private push(path: Path, current: Position, next: Position) {
-    const previous = [...path.previous, current];
-    if (previous.length > CREATOR_STATEMENT_PREDECESSOR_LIMIT) previous.shift();
-    return { current: next, previous };
   }
 
   private commit(pending: Pending, source: string) {
     const { movement, target } = pending;
     switch (movement) {
       case 'list-next':
-        if (target.kind === 'list' && this.list) this.list = this.push(this.list, this.list.current, target.cursor);
-        break;
       case 'list-previous':
-        if (target.kind === 'list' && this.list) {
-          this.list = { current: target.cursor, previous: this.list.previous.slice(0, -1) };
-        }
+        if (target.kind === 'list' && this.list)
+          this.list = moved(this.list, target.cursor, movement === 'list-next' ? 'next' : 'previous');
         break;
       case 'list-restart':
-        if (target.kind === 'list') this.list = { current: null, previous: [] };
-        break;
-      case 'list-restore':
+        if (target.kind === 'list') this.list = initialPath(null);
         break;
       case 'line-next':
+      case 'line-previous':
         if (target.kind === 'detail' && this.lines?.statementId === target.id) {
           this.lines = {
-            ...this.push(this.lines, this.lines.current, target.cursor),
-            statementId: this.lines.statementId,
+            ...moved(this.lines, target.cursor, movement === 'line-next' ? 'next' : 'previous'),
+            statementId: target.id,
           };
         }
         break;
-      case 'line-previous':
-        if (target.kind === 'detail' && this.lines?.statementId === target.id) {
-          this.lines = { ...this.lines, current: target.cursor, previous: this.lines.previous.slice(0, -1) };
-        }
-        break;
       case 'line-restart':
-        if (target.kind === 'detail') this.lines = { statementId: target.id, current: null, previous: [] };
+        if (target.kind === 'detail') this.lines = { statementId: target.id, ...initialPath(null) };
         break;
+      case 'list-restore':
       case 'line-restore':
         break;
       case 'open':
         if (target.kind === 'detail') {
           this.opened = target.id;
-          if (this.list?.current !== target.from) this.list = { current: target.from, previous: [] };
-          this.lines = { statementId: target.id, current: target.cursor, previous: [] };
+          if (this.list?.current !== target.from) this.list = initialPath(target.from);
+          this.lines = { statementId: target.id, ...initialPath(target.cursor) };
         }
         break;
       case 'return':
         this.opened = null;
         if (target.kind === 'list') {
-          if (this.list?.current !== target.cursor) this.list = { current: target.cursor, previous: [] };
+          if (this.list?.current !== target.cursor) this.list = initialPath(target.cursor);
           this.lines = undefined;
         }
         break;
@@ -290,30 +267,28 @@ export class CreatorStatementWindows {
     }
   }
 
-  controls(address: CreatorStatementsAddress, page: Page): StatementWindowControls {
-    if (address.kind === 'list') {
-      const path = this.list?.current === address.cursor ? this.list : undefined;
-      const prior = previous(path, address, this.pending);
-      return {
-        ...(prior !== undefined ? { previous: prior } : {}),
-        restart: address.cursor !== null || !!path?.previous.length,
-        ...(page.kind === 'ready' && 'payoutStatements' in page && page.next ? { next: page.next } : {}),
-      };
-    }
-    const path =
-      this.lines?.statementId === address.id && this.lines.current === address.cursor ? this.lines : undefined;
-    const prior = previous(path, address, this.pending);
-    return {
-      ...(prior !== undefined ? { previous: prior } : {}),
-      restart: address.cursor !== null || !!path?.previous.length,
-      ...(page.kind === 'ready' &&
-      'statement' in page &&
-      page.statement.id === address.id &&
-      page.lines.kind === 'ready' &&
-      page.lines.next
-        ? { next: page.lines.next }
-        : {}),
-    };
+  private pathFor(address: CreatorStatementsAddress) {
+    const path = address.kind === 'list' ? this.list : this.lines?.statementId === address.id ? this.lines : undefined;
+    return path?.current === address.cursor ? path : undefined;
+  }
+
+  private restoring(address: CreatorStatementsAddress) {
+    const pending = this.pending;
+    if (
+      pending &&
+      sameStatementsAddress(pending.target, address) &&
+      (pending.movement === 'list-next' || pending.movement === 'line-next')
+    )
+      return pending.source.cursor;
+  }
+
+  controls(address: CreatorStatementsAddress, page: Page): PageTrail {
+    const path = this.pathFor(address);
+    if (address.kind === 'list' ? pageReady(page, address) : linesReady(page, address))
+      return path?.trail ?? startTrail(address.cursor ?? undefined);
+    // A failed read has no new rank. Keep the exact source reachable, including a cursor-free restart.
+    const previous = this.restoring(address) ?? path?.trail.prior.at(-1);
+    return { page: null, prior: previous ? [previous] : [] };
   }
 
   markPageActivation(href: string, locale: string, requestFocus: boolean) {
@@ -381,15 +356,11 @@ export class CreatorStatementWindows {
 
     let movement: Movement | undefined;
     if (source.kind === 'list' && target.kind === 'list') {
-      const path = this.list?.current === source.cursor ? this.list : undefined;
-      if (page.kind === 'ready' && 'payoutStatements' in page && page.next && target.cursor === page.next)
+      if (target.cursor === this.restoring(source)) movement = 'list-restore';
+      else if (target.cursor === null) movement = 'list-restart';
+      else if (this.pathFor(source)?.trail.prior.includes(target.cursor)) movement = 'list-previous';
+      else if (page.kind === 'ready' && 'payoutStatements' in page && page.next && target.cursor === page.next)
         movement = 'list-next';
-      else if (target.cursor === previous(path, source, this.pending)) {
-        movement =
-          this.pending?.movement === 'list-next' && target.cursor === this.pending.source.cursor
-            ? 'list-restore'
-            : 'list-previous';
-      } else if (target.cursor === null && source.cursor !== null) movement = 'list-restart';
     } else if (source.kind === 'list' && target.kind === 'detail') {
       const rowIsCurrent =
         page.kind === 'ready' &&
@@ -402,9 +373,10 @@ export class CreatorStatementWindows {
       source.id === target.id &&
       source.from === target.from
     ) {
-      const path =
-        this.lines?.statementId === source.id && this.lines.current === source.cursor ? this.lines : undefined;
-      if (
+      if (target.cursor === this.restoring(source)) movement = 'line-restore';
+      else if (target.cursor === null) movement = 'line-restart';
+      else if (this.pathFor(source)?.trail.prior.includes(target.cursor)) movement = 'line-previous';
+      else if (
         linesReady(page, source) &&
         page.kind === 'ready' &&
         'statement' in page &&
@@ -413,12 +385,6 @@ export class CreatorStatementWindows {
         target.cursor === page.lines.next
       )
         movement = 'line-next';
-      else if (target.cursor === previous(path, source, this.pending)) {
-        movement =
-          this.pending?.movement === 'line-next' && target.cursor === this.pending.source.cursor
-            ? 'line-restore'
-            : 'line-previous';
-      } else if (target.cursor === null && source.cursor !== null) movement = 'line-restart';
     } else if (source.kind === 'detail' && target.kind === 'list' && target.cursor === source.from) movement = 'return';
 
     if (!movement) {
