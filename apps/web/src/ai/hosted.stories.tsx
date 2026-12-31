@@ -1,8 +1,9 @@
 import { BookPreviewReplySchema, readBookAnswer, type InferenceTask } from '@rezics/operations/inference';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PatternStory } from '../stories/page';
-import { HostedOption } from './hosted';
+import { HostedAction, HostedOption } from './hosted';
+import { HostedTransport } from './hosted-access';
 import { ModelExchange } from './model-exchange';
 import { useHostedFixture, type Scenario } from './hosted-fixture';
 import { HostedReview } from './hosted-review';
@@ -79,3 +80,40 @@ export const ExpiredQuote: Story = { render: () => <Example scenario="expired" /
 export const Guest: Story = { render: () => <Example scenario="guest" /> };
 export const Unavailable: Story = { render: () => <Example scenario="unavailable" /> };
 export const StopWaiting: Story = { render: () => <Example scenario="waiting" /> };
+
+function WithdrawnAccess() {
+  const request = useHostedFixture('answer');
+  const withdrawn = useRef(false);
+  const [answer, setAnswer] = useState('');
+  const other = { ...task, ticket: '2bc10f82', book: { ...task.book, title: 'Walking Back to the Sea' } };
+  return (
+    <HostedTransport
+      value={async (command, signal) => {
+        if (withdrawn.current) return { kind: 'unavailable' };
+        const result = await request(command, signal);
+        if (result.kind === 'receipt') withdrawn.current = true;
+        return result;
+      }}
+    >
+      <PatternStory visitor="Signed In" accountId={accountId}>
+        <div className="mx-auto max-w-xl space-y-4">
+          {[task, other].map((book) => (
+            <section key={book.ticket}>
+              <h2 className="text-xl font-semibold">{book.book.title}</h2>
+              <HostedAction
+                task={book}
+                accept={(text) => {
+                  setAnswer(text);
+                  return true;
+                }}
+              />
+            </section>
+          ))}
+          {answer && <p>{answer}</p>}
+        </div>
+      </PatternStory>
+    </HostedTransport>
+  );
+}
+
+export const AccessWithdrawnDuringPayment: Story = { render: () => <WithdrawnAccess /> };

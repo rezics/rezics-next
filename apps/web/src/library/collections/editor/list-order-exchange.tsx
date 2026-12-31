@@ -32,7 +32,7 @@ export function ListOrderExchange({
   const opener = useRef<HTMLButtonElement>(null);
   const privacy = useRef<HTMLParagraphElement>(null);
   const available = !!viewer && access && access.session.accountId === viewer;
-  const opened = available && offer && offer.key === access.key && (shown || active);
+  const opened = available && offer && offer.key === access.key && ((shown && access.admitted) || active);
 
   useLayoutEffect(() => {
     if (offer && !opened) setOffer(undefined);
@@ -44,12 +44,13 @@ export function ListOrderExchange({
 
   if (opened && offer && access) {
     return (
-      <HostedReviewActive value={setActive}>
+      <HostedReviewActive value={{ setActive, admitted: access.admitted }}>
         <PaidOrder
           {...selection}
           task={offer.task}
           session={access.session}
           shown={shown}
+          admitted={access.admitted}
           back={() => setOffer(undefined)}
         />
       </HostedReviewActive>
@@ -105,8 +106,15 @@ function PaidOrder({
   task,
   session,
   shown,
+  admitted,
   back,
-}: Selection & { task: ListOrderTask | null; session: HostedSession; shown: boolean; back: () => void }) {
+}: Selection & {
+  task: ListOrderTask | null;
+  session: HostedSession;
+  shown: boolean;
+  admitted: boolean;
+  back: () => void;
+}) {
   const pending = usePaymentPending();
   const [order, setOrder] = useState<ListOrder>();
   const [error, setError] = useState<string>();
@@ -198,7 +206,7 @@ function PaidOrder({
       )}
       {!pending && (
         <div className="flex flex-wrap gap-2 border-t pt-2">
-          {order && (
+          {order && admitted && (
             <Button type="button" className={action} disabled={checking} onClick={() => void review()}>
               {checking ? m.ai_handoff_list_checking() : m.feeds_ai_apply()}
             </Button>

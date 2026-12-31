@@ -12,7 +12,6 @@ type HostedProps = { task: InferenceTask; accept: (text: string) => boolean; ret
 export const HostedOffers = createContext(true);
 
 export function HostedAction({ task, accept, retired = false }: HostedProps) {
-  if (!useContext(HostedOffers)) return null;
   return (
     <PlatformAgent>
       {(session) => <HostedReview key={task.ticket} {...session} task={task} accept={accept} retired={retired} />}
@@ -20,12 +19,21 @@ export function HostedAction({ task, accept, retired = false }: HostedProps) {
   );
 }
 
-export function HostedOption({ children, label }: { children: ReactNode; label?: string | undefined }) {
+export function HostedOption({
+  children,
+  label,
+  admitted = true,
+}: {
+  children: ReactNode;
+  label?: string | undefined;
+  admitted?: boolean;
+}) {
   const shown = useAIVisibility('hosted');
+  const offered = useContext(HostedOffers);
   const [active, setActive] = useState(false);
-  if (!shown && !active) return null;
+  if ((!shown || !offered || !admitted) && !active) return null;
   return (
-    <HostedReviewActive value={setActive}>
+    <HostedReviewActive value={{ setActive, admitted }}>
       <HostedDisclosure label={label ?? m.ai_hosted_title()}>{children}</HostedDisclosure>
     </HostedReviewActive>
   );
@@ -54,11 +62,12 @@ type AgentProps = {
 
 export function PlatformAgent({ viewer, label, children }: AgentProps) {
   const shown = useAIVisibility('hosted');
-  const access = useHostedSession(viewer, shown);
+  const offered = useContext(HostedOffers);
+  const access = useHostedSession(viewer, shown && offered);
   // An already submitted review stays mounted if another tab hides further offers.
   if (!access) return null;
   return (
-    <HostedOption label={label} key={access.key}>
+    <HostedOption label={label} key={access.key} admitted={access.admitted}>
       {children(access.session)}
     </HostedOption>
   );

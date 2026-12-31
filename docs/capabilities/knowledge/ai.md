@@ -29,8 +29,10 @@ sends text, grants access or approves a charge.
 
 An introduction already opened for a book keeps its prompt and answer until the reader
 leaves that interaction. A submitted payment keeps its status, receipt and recovery actions
-even if another tab hides new offers. Wallet history, manual filters, copy and paste for
-book plans and feeds, and direct agent operations stay available.
+even if another tab hides new offers. If access cannot be confirmed after payment, the same
+reader keeps the receipt and Wallet link. The page discards the answer, withdraws other
+offers and stops further submissions. Changing accounts clears the previous reader's review.
+Manual filters, copy and paste for book plans and feeds, and direct agent operations stay available.
 
 ## Choose a provider
 

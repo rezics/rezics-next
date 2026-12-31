@@ -12,7 +12,10 @@ import { ResourceIdentifier } from '../resource-identifier';
 import type { HostedCommand, HostedResult } from './hosted-actions';
 
 // Keep the submitted review reachable if another tab hides new offers.
-export const HostedReviewActive = createContext<((active: boolean) => void) | null>(null);
+export const HostedReviewActive = createContext<{
+  setActive: (active: boolean) => void;
+  admitted: boolean;
+} | null>(null);
 
 // A changing result window must not replace a request whose settlement is unknown.
 export type Payment = { id: string; reveal: () => void };
@@ -235,8 +238,10 @@ export function HostedReview({
   accept,
   back,
   unavailableMessage,
-  retired = false,
+  retired: taskRetired = false,
 }: ReviewProps) {
+  const visibility = useContext(HostedReviewActive);
+  const retired = taskRetired || visibility?.admitted === false;
   const prompt = inferencePrompt(task);
   const [review, setReview] = useState<Review>({ kind: 'ready' });
   const [busy, setBusy] = useState<'run' | 'quote' | null>(null);
@@ -249,7 +254,7 @@ export function HostedReview({
       setReview({ kind: 'unconfirmed', quoteId: review.quote.quoteId });
     }
   }, [retired, busy, review]);
-  const keepReview = useContext(HostedReviewActive);
+  const keepReview = visibility?.setActive;
   const active = busy === 'run' || review.kind === 'receipt' || review.kind === 'lost' || review.kind === 'unconfirmed';
   useLayoutEffect(() => {
     if (!active || !keepReview) return;

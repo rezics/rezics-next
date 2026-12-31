@@ -20,7 +20,8 @@ export function useHostedDisplayAccess(viewer: string, enabled: boolean): boolea
 export function useHostedSession(viewer: string | undefined, probe: boolean) {
   const transport = useContext(HostedTransport);
   const session = useSession();
-  const owner = browserObservation(useQueryClient());
+  const client = useQueryClient();
+  const owner = browserObservation(client);
   const reader = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
   const observation = reader.state === 'signed-in' ? reader.observation : null;
   const address = useLocation({ select: (location) => location.publicHref });
@@ -45,8 +46,9 @@ export function useHostedSession(viewer: string | undefined, probe: boolean) {
     });
   };
   const available = async (signal: AbortSignal) => (await send({ kind: 'access' }, signal)).kind === 'available';
+  const queryKey = ['hosted-access', accountId, observation?.id] as const;
   const access = useQuery({
-    queryKey: ['hosted-access', accountId, observation?.id],
+    queryKey,
     enabled: probe && eligible && visit.isCurrent(),
     queryFn: ({ signal }) => available(signal),
     gcTime: 0,
@@ -57,17 +59,38 @@ export function useHostedSession(viewer: string | undefined, probe: boolean) {
     refetchOnReconnect: false,
   });
 
-  if (!eligible || !accountId || !observation || !visit.isCurrent() || !access.data) return null;
+  if (!eligible || !accountId || !observation || !visit.isCurrent()) return null;
+  const admitted = access.data === true && access.isSuccess && !access.isPlaceholderData;
+  const stillAdmitted = () => {
+    const cached = client.getQueryState<boolean>(queryKey);
+    return cached?.status === 'success' && cached.data === true;
+  };
+  function withdraw(signal: AbortSignal) {
+    if (signal.aborted || !current()) return;
+    // A late admission probe must not restore the other offers on this page.
+    void client.cancelQueries({ queryKey, exact: true });
+    client.setQueryData(queryKey, false);
+  }
   const request = async (command: HostedCommand, signal: AbortSignal): Promise<HostedResult> => {
+    if (!stillAdmitted()) return { kind: 'unavailable' };
     const result = await send(command, signal);
-    // A provider can outlive the session or grant. Preserve the receipt but retire the proposal.
-    if (result.kind === 'receipt' && result.text && !(await available(signal).catch(() => false)))
-      return { ...result, text: null };
+    if (command.kind === 'access') {
+      if (result.kind !== 'available') withdraw(signal);
+      return stillAdmitted() ? result : { kind: 'unavailable' };
+    }
+    // A provider can outlive the grant. The reader can still see a charge if the final check fails.
+    if ((result.kind === 'receipt' && result.text) || result.kind === 'unavailable') {
+      const check = AbortSignal.any([signal, AbortSignal.timeout(8_000)]);
+      const allowed = stillAdmitted() && (await available(check).catch(() => false));
+      if (!allowed) withdraw(signal);
+      if (result.kind === 'receipt' && (!allowed || !stillAdmitted())) return { ...result, text: null };
+    }
     return result;
   };
   return {
     key: JSON.stringify([address, locale, observation.id]),
     session: { accountId, request, current },
-    confirmed: access.isSuccess && access.fetchStatus === 'idle' && !access.isPlaceholderData,
+    admitted,
+    confirmed: admitted && access.fetchStatus === 'idle',
   };
 }
