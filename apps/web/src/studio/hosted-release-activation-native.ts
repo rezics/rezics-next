@@ -1,3 +1,4 @@
+import { validHostedActivation } from '@rezics/client';
 import * as v from 'valibot';
 import {
   activationProgress,
@@ -41,13 +42,7 @@ export function createHostedReleaseActivationTransport(
     )
       return activationUnknown();
     const value = parsed.output;
-    if (
-      BigInt(value.checkedTargetCount) > BigInt(value.totalTargetCount) ||
-      value.restartRequired !== (value.state === 'restart') ||
-      (value.state === 'activated' ? value.publicationId === null : value.publicationId !== null) ||
-      (['ready', 'activated'].includes(value.state) && value.checkedTargetCount !== value.totalTargetCount)
-    )
-      return activationUnknown();
+    if (!validHostedActivation(value)) return activationUnknown();
     return { ok: true, value };
   };
   return {

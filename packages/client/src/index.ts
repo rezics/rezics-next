@@ -205,6 +205,15 @@ export {
 export type RealmPublicationPreparation =
   Routes['realms'][':realmId']['publications'][':subjectId']['preparation']['get']['response'][200]['preparation'];
 export type PublicationCommand = RealmPublicationPreparation['commands']['publish'];
+export {
+  hostedOccurrenceId,
+  hostedReleaseReadiness,
+  manuscriptBlockChanges,
+  validHostedActivation,
+  validManuscriptOrder,
+} from './hosted-book.ts';
+export type HostedPublicationPreparationProgress =
+  Routes['hostedCatalogues'][':id']['publicationPreparations'][':stageId']['$progress']['post']['response'][200];
 /** Exact activation progress from Content's emitted schema; ready still requires the activate command. */
 export type HostedPublicationActivationProgress =
   Routes['hostedCatalogues'][':id']['publicationPreparations'][':stageId']['$activate']['post']['response'][200];

@@ -1,6 +1,7 @@
 import { bylineCopy } from './manuscript-byline-copy';
 import { ResourceIdentifier } from '../resource-identifier';
 import { documentTextOutsideSpoilers, schemaForProfile } from '@rezics/document';
+import { manuscriptBlockChanges } from '@rezics/client';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -18,27 +19,11 @@ function firstTextChange(source: ManuscriptInput, head: ManuscriptView, locale: 
   return comparePassages(before, after, locale, true);
 }
 
-/** Match stable top-level identities as in Studio's revision summary. Insertions alone do not move retained blocks. */
 function changes(source: ManuscriptInput, head: ManuscriptView, locale: Locale) {
-  const schema = schemaForProfile('blocks');
-  const previous = new Map((source.body.doc.content ?? []).map((node, index) => [node.attrs!.id, { node, index }]));
-  let last = -1;
-  let added = 0;
-  let edited = 0;
-  let reordered = false;
-  for (const node of head.body.doc.content ?? []) {
-    const id = node.attrs!.id;
-    const old = previous.get(id);
-    if (!old) {
-      added++;
-      continue;
-    }
-    previous.delete(id);
-    if (old.index < last) reordered = true;
-    last = old.index;
-    if (node !== old.node && !schema.nodeFromJSON(node).eq(schema.nodeFromJSON(old.node))) edited++;
-  }
-  return { added, edited, removed: previous.size, reordered, excerpt: firstTextChange(source, head, locale) };
+  return {
+    ...manuscriptBlockChanges(source.body, head.body, schemaForProfile('blocks')),
+    excerpt: firstTextChange(source, head, locale),
+  };
 }
 
 export function ManuscriptComparison({

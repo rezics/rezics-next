@@ -1,3 +1,4 @@
+import { validManuscriptOrder } from '@rezics/client';
 import * as v from 'valibot';
 import { hostedBindLanguage, hostedId, hostedKey, hostedOwnerViewer, type HostedOwnerViewer } from './hosted-contract';
 import { manuscriptInput } from './manuscript-contract';
@@ -27,23 +28,7 @@ const occurrence = v.strictObject({
 const order = {
   ...book,
   revisionId: hostedId,
-  items: v.pipe(
-    v.array(occurrence),
-    v.maxLength(20),
-    v.check((items) => new Set(items.map((row) => row.occurrenceId)).size === items.length),
-    // Gaps are allowed. A swap always names consecutive positions on this very page.
-    v.check((items) =>
-      items.every((row, index) => {
-        if (!row.canSwapNext && !items[index - 1]?.canSwapNext) return false;
-        const next = items[index + 1];
-        return next
-          ? row.canSwapNext
-            ? next.ordinal === row.ordinal + 1
-            : next.ordinal > row.ordinal
-          : !row.canSwapNext;
-      }),
-    ),
-  ),
+  items: v.pipe(v.array(occurrence), v.maxLength(20), v.check((items) => validManuscriptOrder(items))),
   nextCursor: v.nullable(cursor),
 };
 export const orderRead = v.strictObject(order);
