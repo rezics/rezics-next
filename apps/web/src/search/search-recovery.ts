@@ -23,7 +23,7 @@ export type SearchRecoveryState =
   | { status: 'ready' }
   | { status: 'collection-preparing'; mode: 'owner' | 'visitor'; retryAt: number; delay: number; receipt?: number }
   | { status: 'collection-order-unsupported'; collectionId: string }
-  | { status: 'sparse' | 'exhausted'; asOf?: string }
+  | { status: 'sparse' | 'exhausted'; asOf?: string; next?: string }
   | {
       status:
         | 'loading'
@@ -217,7 +217,13 @@ export async function readSearchOutcome(
       if (page && request.cursor && page.hits.length === 0 && page.next === null)
         return { recovery: { status: 'exhausted', asOf: page.as_of } };
       if (page && page.hits.length === 0 && page.next !== null)
-        return { recovery: { status: 'sparse', asOf: page.as_of } };
+        return {
+          recovery: {
+            status: 'sparse',
+            asOf: page.as_of,
+            ...(usableContinuation(page.next, request.cursor) && { next: page.next }),
+          },
+        };
       if (page && usefulPage(page.hits.length, page.next, request.cursor)) {
         const checked =
           pageBody &&
@@ -247,7 +253,13 @@ export async function readSearchOutcome(
           const genre = 'saved' in parsed && readGameGenreFilter(parsed);
           if (genre === 'releases' || genre === 'before-2000') return { recovery: { status: 'ready' }, result };
         }
-        return { recovery: { status: 'sparse', asOf: result.as_of } };
+        return {
+          recovery: {
+            status: 'sparse',
+            asOf: result.as_of,
+            ...(usableContinuation(result.next, request.cursor) && { next: result.next }),
+          },
+        };
       }
       if (result && usefulPage(result.subjects.length, result.next, request.cursor))
         return { recovery: { status: 'ready' }, result, ...preview };

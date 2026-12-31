@@ -61,7 +61,7 @@ export const SignedOut: Story = {
     const results = within(await searchStoryResults(context.canvasElement));
     const about = results.getByRole('button', { name: m.search_context_about() });
     await expect(about).toHaveAttribute('aria-expanded', 'false');
-    await expect(results.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
+    await expect(results.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
     await context.userEvent.click(about);
     const details = await within(about.ownerDocument.body).findByRole('dialog', { name: m.search_context_about() });
     await expect(await within(details).findByRole('button', { name: m.search_context_refresh() })).toBeVisible();
@@ -231,7 +231,7 @@ async function emptyResults(context: { canvasElement: HTMLElement }) {
   await expect(searchStoryField(context.canvasElement)).toHaveValue(emptySearch.query);
   const results = within(view.getByRole('region', { name: m.search_results() }));
   await expect(within(results.getByRole('status')).getByRole('heading', { name: m.search_no_results() })).toBeVisible();
-  await expect(view.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+  await expect(view.queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
   return { results };
 }
 
@@ -361,7 +361,7 @@ export const ContinuedResults: Story = {
     const main = await searchStoryResults(context.canvasElement);
     await within(main).findByText('Mira Reading Room');
     await expect(main.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(3);
-    await expect(within(main).queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    await expect(within(main).queryByRole('link', searchPageAction(m.search_more()))).toBeNull();
   },
 };
 

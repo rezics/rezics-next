@@ -57,6 +57,120 @@ const reads: {
   bookFamilyRecovery?: true;
   finish: (status?: number, asOf?: string) => void;
 }[] = [];
+const secondHit = {
+  key: { owner: 'semantic', kind: 'schema:Book', route: 0, id: '01a1a000-0000-7000-8000-000000001245' },
+  matchEvidence: { state: 'unavailable' },
+  summary: {
+    kind: 'subject',
+    value: {
+      id: '01a1a000-0000-7000-8000-000000001245',
+      type: 'schema:Book',
+      types: ['schema:Book'],
+      label: { value: 'Mira at Sea', language: 'en' },
+      creativeWork: true,
+      cover: null,
+    },
+  },
+} satisfies (typeof discoveryExample.hits)[number];
+const searchQueryOptions = (
+  locale: string,
+  params: SearchLoaderDeps,
+  reader?: string,
+  queryKey = ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
+  presentation: { bookFamilyRecovery?: true } = {},
+) => ({
+  queryKey,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    new Promise<SearchPageData>((resolve, reject) =>
+      reads.push({
+        params,
+        signal,
+        ...presentation,
+        finish: async (status = 200, asOf?: string) => {
+          try {
+            const outcome = await readSearchOutcome(
+              discoveryRequest(params, ['en']),
+              async () => ({
+                status,
+                data: {
+                  ...discoveryExample,
+                  ...(params.cursor && { hits: [secondHit] }),
+                  ...(params.type === 'schema:BookSeries' && { hits: [seriesHit] }),
+                  ...(checkedBook ? { bookDisclosureChecked: true } : {}),
+                  ...(delayBookPresentation && {
+                    hits: (params.cursor ? [secondHit] : discoveryExample.hits)
+                      .filter(({ key }) => key.kind === 'schema:Book')
+                      .map((hit) => ({
+                        ...hit,
+                        matchEvidence: {
+                          state: 'current',
+                          source: { id: hit.key.id, revision: 7 },
+                          query: '1'.repeat(64),
+                          reasons: [
+                            { field: 'title', language: 'en', text: 'Mira’s Atlas', spans: [{ start: 0, end: 4 }] },
+                          ],
+                        } satisfies MatchEvidence,
+                      })),
+                  }),
+                  ...(asOf === undefined ? {} : { as_of: asOf, freshness: { state: 'current' } }),
+                  next: emptyBook || params.cursor ? null : 'native-next',
+                  ...(emptyBook && {
+                    hits: [],
+                    ...(!presentation.bookFamilyRecovery && {
+                      emptyRecovery: {
+                        status: 'ready',
+                        alternatives: [{ label: 'Suggested title', query: 'Suggested title' }],
+                        actions: [{ kind: 'edit-query' }],
+                      },
+                    }),
+                  }),
+                },
+                error: status === 409 ? { code: 'search_restart_required' } : undefined,
+              }),
+              signal,
+            );
+            const display: BookSearchPresentation | undefined = outcome.bookDisclosureChecked
+              ? {
+                  facetsAvailable: true,
+                  yearProperties: [],
+                  refinement: {
+                    key: 'book-refinement',
+                    properties: [
+                      {
+                        property: 'schema:keywords',
+                        mode: 'values',
+                        datatype: 'wikibase-item',
+                        labels: { en: 'Tags' },
+                        units: [],
+                      },
+                    ],
+                    deferred: [{ property: 'schema:keywords', size: 10 }],
+                  },
+                }
+              : undefined;
+            resolve({
+              ...searchUnavailablePage(params),
+              ...outcome,
+              ...(display
+                ? {
+                    refinementApplicability: { type: 'all', statement: 'all' },
+                    ...(delayBookPresentation
+                      ? {
+                          bookPresentation: new Promise<BookSearchPresentation>((complete) =>
+                            presentations.push(() => complete(display)),
+                          ),
+                        }
+                      : display),
+                  }
+                : {}),
+            });
+          } catch (error) {
+            reject(error);
+          }
+        },
+      }),
+    ),
+});
 mock.module('../src/search/search-query-options', () => ({
   searchApplication: {
     queryKey: (locale: string, params: SearchLoaderDeps, reader?: string) => [
@@ -68,104 +182,15 @@ mock.module('../src/search/search-query-options', () => ({
       searchPageForRecovery(searchUnavailablePage(params), { status: 'loading' }),
     unavailablePage: (params: SearchLoaderDeps) => searchUnavailablePage(params),
   },
-  searchQueryOptions: (
+  searchQueryOptions,
+  readSearchResults: (
     locale: string,
     params: SearchLoaderDeps,
-    reader?: string,
-    queryKey = ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
-    presentation: { bookFamilyRecovery?: true } = {},
-  ) => ({
-    queryKey,
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      new Promise<SearchPageData>((resolve, reject) =>
-        reads.push({
-          params,
-          signal,
-          ...presentation,
-          finish: async (status = 200, asOf?: string) => {
-            try {
-              const outcome = await readSearchOutcome(
-                discoveryRequest(params, ['en']),
-                async () => ({
-                  status,
-                  data: {
-                    ...discoveryExample,
-                    ...(params.type === 'schema:BookSeries' && { hits: [seriesHit] }),
-                    ...(checkedBook ? { bookDisclosureChecked: true } : {}),
-                    ...(delayBookPresentation && {
-                      hits: discoveryExample.hits
-                        .filter(({ key }) => key.kind === 'schema:Book')
-                        .map((hit) => ({
-                          ...hit,
-                          matchEvidence: {
-                            state: 'current',
-                            source: { id: hit.key.id, revision: 7 },
-                            query: '1'.repeat(64),
-                            reasons: [
-                              { field: 'title', language: 'en', text: 'Mira’s Atlas', spans: [{ start: 0, end: 4 }] },
-                            ],
-                          } satisfies MatchEvidence,
-                        })),
-                    }),
-                    ...(asOf === undefined ? {} : { as_of: asOf, freshness: { state: 'current' } }),
-                    next: emptyBook || params.cursor ? null : 'native-next',
-                    ...(emptyBook && {
-                      hits: [],
-                      ...(!presentation.bookFamilyRecovery && {
-                        emptyRecovery: {
-                          status: 'ready',
-                          alternatives: [{ label: 'Suggested title', query: 'Suggested title' }],
-                          actions: [{ kind: 'edit-query' }],
-                        },
-                      }),
-                    }),
-                  },
-                  error: status === 409 ? { code: 'search_restart_required' } : undefined,
-                }),
-                signal,
-              );
-              const display: BookSearchPresentation | undefined = outcome.bookDisclosureChecked
-                ? {
-                    facetsAvailable: true,
-                    yearProperties: [],
-                    refinement: {
-                      key: 'book-refinement',
-                      properties: [
-                        {
-                          property: 'schema:keywords',
-                          mode: 'values',
-                          datatype: 'wikibase-item',
-                          labels: { en: 'Tags' },
-                          units: [],
-                        },
-                      ],
-                      deferred: [{ property: 'schema:keywords', size: 10 }],
-                    },
-                  }
-                : undefined;
-              resolve({
-                ...searchUnavailablePage(params),
-                ...outcome,
-                ...(display
-                  ? {
-                      refinementApplicability: { type: 'all', statement: 'all' },
-                      ...(delayBookPresentation
-                        ? {
-                            bookPresentation: new Promise<BookSearchPresentation>((complete) =>
-                              presentations.push(() => complete(display)),
-                            ),
-                          }
-                        : display),
-                    }
-                  : {}),
-              });
-            } catch (error) {
-              reject(error);
-            }
-          },
-        }),
-      ),
-  }),
+    reader: string | undefined,
+    _client: unknown,
+    signal: AbortSignal,
+    presentation: { bookFamilyRecovery?: true },
+  ) => searchQueryOptions(locale, params, reader, undefined, presentation).queryFn({ signal }),
 }));
 
 const { Window } = await import('happy-dom');
@@ -215,6 +240,9 @@ let client: InstanceType<typeof QueryClient>;
 let router: ReturnType<typeof createRouter>;
 let navigation: Promise<void> | undefined;
 
+function appended() {
+  return host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${secondHit.key.id}"]`)!;
+}
 function link(action: string) {
   return host.querySelector<HTMLAnchorElement>(`[data-window-action="${action}"]`)!;
 }
@@ -377,11 +405,10 @@ test('Home starts one current filtered Book search while the results view is loa
   await click('next');
   expect(reads[3]!.params.cursor).toBe('native-next');
   await finish();
-  const detail = host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)!;
-  await act(async () => {
-    await router.navigate({ href: detail.getAttribute('href')! });
-  });
-  expect(host.textContent).toContain(`Native subject ${book.key.id}`);
+  const detail = appended();
+  expect(document.activeElement).toBe(detail);
+  await act(async () => detail.click());
+  expect(host.textContent).toContain(`Native subject ${secondHit.key.id}`);
   await act(async () => {
     router.history.back();
     await window.happyDOM.whenAsyncComplete();
@@ -390,7 +417,7 @@ test('Home starts one current filtered Book search while the results view is loa
   expect(reads[4]!.params.cursor).toBe('native-next');
   expect(host.querySelector('a[data-slot="list-row-link"]')).toBeNull();
   await finish();
-  expect(host.querySelector(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)).not.toBeNull();
+  expect(appended()).not.toBeNull();
 });
 
 test('a ready Book overview replaces its loading state as soon as a ranked result opens', async () => {
@@ -453,7 +480,7 @@ test('the checked Book search page links the exact hit and pages before Definiti
   await click('next');
   await finish();
   expect(reads[1]!.params.cursor).toBe('native-next');
-  expect(link('previous')).not.toBeNull();
+  expect(appended()).not.toBeNull();
   expect(presentations).toHaveLength(2);
   await act(async () => presentations[0]!());
   expect(facetReads).toHaveLength(0);
@@ -500,15 +527,14 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   await click('next');
   expect(reads[1]!.params).toMatchObject({ ...search, cursor: 'native-next' });
   await finish(200, '2026-11-07T00:00:00Z');
-  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 2');
-  expect(document.activeElement).toBe(host.querySelector('[data-search-results]'));
-  const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
-  const primary = () => host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)!;
-  const detail = primary();
+  expect(host.querySelectorAll('[data-search-batch]')).toHaveLength(2);
+  expect(router.state.location.search.cursor).toBeUndefined();
+  const detail = appended();
+  expect(document.activeElement).toBe(detail);
   detail.focus();
   detail.getBoundingClientRect = () => ({ top: 160 }) as DOMRect;
   await act(async () => detail.click());
-  expect(host.textContent).toContain(`Native subject ${book.key.id}`);
+  expect(host.textContent).toContain(`Native subject ${secondHit.key.id}`);
   await act(async () => {
     router.history.back();
     await window.happyDOM.whenAsyncComplete();
@@ -520,18 +546,33 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   window.scrollBy = scroll;
   try {
     await finish(200, '2026-11-07T00:00:01Z');
-    expect(document.activeElement).toBe(primary());
+    expect(document.activeElement).toBe(appended());
     expect(scroll).toHaveBeenCalledWith({ top: -160, behavior: 'instant' });
   } finally {
     window.scrollBy = previous;
   }
-  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 2');
+  // Forward and Back select the same batch but do not transfer keyboard focus a second time.
+  await act(async () => {
+    router.history.forward();
+    await window.happyDOM.whenAsyncComplete();
+  });
+  expect(host.textContent).toContain(`Native subject ${secondHit.key.id}`);
+  await act(async () => {
+    router.history.back();
+    await window.happyDOM.whenAsyncComplete();
+  });
+  expect(reads[3]!.params).toMatchObject({ ...search, cursor: 'native-next' });
+  host.focus();
+  await finish();
+  expect(appended()).not.toBeNull();
+  expect(document.activeElement).toBe(host);
+  expect(link('previous').href).not.toContain('cursor=');
   await click('previous');
-  expect(reads[3]!.params).toMatchObject(search);
-  expect(reads[3]!.params.cursor).toBeUndefined();
+  expect(reads[4]!.params).toMatchObject(search);
+  expect(reads[4]!.params.cursor).toBeUndefined();
   await finish(200, '2026-11-07T00:00:02Z');
-  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 1');
-  expect(reads).toHaveLength(4);
+  expect(host.querySelectorAll('[data-search-batch]')).toHaveLength(2);
+  expect(reads).toHaveLength(5);
 });
 
 test('a Series membership reuses its browser entry so one Back restores the filtered Search title', async () => {
@@ -671,20 +712,15 @@ test.each([undefined, crypto.randomUUID()])(
     expect(reads).toHaveLength(1);
     expect(reads[0]!.params).toMatchObject(expectedCriteria);
     expect(reads[0]!.params.ratingPopulation).toBe(ratingPopulation);
-    expect(host.textContent).toContain('Page 1');
+    const first = host.querySelector('[data-search-hit]');
+    const origin = router.state.location;
     await click('next');
     expect(reads).toHaveLength(2);
-    expect(reads[1]!.params).toMatchObject(expectedCriteria);
+    expect(reads[1]!.params).toMatchObject({ ...expectedCriteria, cursor: 'native-next' });
     await finish();
-    expect(host.textContent).toContain('Page 2');
-    expect(document.activeElement).toBe(host.querySelector('[data-search-results]'));
-    await click('previous');
-    await finish();
-    expect(reads).toHaveLength(3);
-    expect(reads.at(-1)!.params.cursor).toBeUndefined();
-    expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
-    expect(host.textContent).toContain('Page 1');
-    expect(host.querySelector('[data-search-window-current]')!.textContent).toContain('Mira');
+    expect(document.activeElement).toBe(appended());
+    expect(host.querySelector('[data-search-hit]')).toBe(first);
+    expect(router.state.location).toBe(origin);
     const subject = host.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"][href*="/subjects/"]')!;
     subject.focus();
     await act(async () => subject.click());
@@ -693,7 +729,8 @@ test.each([undefined, crypto.randomUUID()])(
       router.history.back();
       await window.happyDOM.whenAsyncComplete();
     });
-    expect(reads).toHaveLength(4);
+    expect(reads).toHaveLength(3);
+    expect(reads.at(-1)!.params.cursor).toBeUndefined();
     expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
     expect(host.textContent).not.toContain('Mira Reading Room');
     host.focus();
@@ -701,7 +738,7 @@ test.each([undefined, crypto.randomUUID()])(
     await finish();
     expect(document.activeElement).toBe(host);
     expect(host.textContent).toContain('Mira Reading Room');
-    expect(host.textContent).toContain('Page 1');
+    expect(appended()).toBeNull();
   },
 );
 
@@ -712,13 +749,13 @@ test('restart is explicit, duplicate activation is bounded and reader replacemen
   expect(reads).toHaveLength(2);
   await finish(503);
   expect(reads).toHaveLength(2);
-  expect(host.textContent).not.toContain('Mira Reading Room');
-  expect(link('previous').href).not.toContain('cursor=');
-  await click('previous');
-  await finish();
-  await click('next');
+  expect(host.textContent).toContain('Mira Reading Room');
+  const retry = host.querySelector<HTMLButtonElement>('[data-search-recovery="unavailable"] button')!;
+  expect(document.activeElement).toBe(retry);
+  await act(async () => retry.click());
+  expect(reads[2]!.params).toEqual(reads[1]!.params);
   await finish(409);
-  expect(reads).toHaveLength(4);
+  expect(reads).toHaveLength(3);
   expect(host.querySelector('[data-search-recovery="restart"]')).not.toBeNull();
   expect(host.textContent).not.toContain('Mira Reading Room');
   expect(link('first').href).not.toContain('cursor=');
@@ -754,9 +791,9 @@ test('the Book search page cancels replaced and abandoned searches and respects 
   await act(async () => {
     abandoned.finish();
   });
-  expect(host.textContent).not.toContain('Mira Reading Room');
+  expect(appended()).toBeNull();
   await finish();
-  expect(host.querySelector('[data-search-window-current]')!.textContent).toContain('Atlas');
+  expect(router.state.location.publicHref).toContain('q=Atlas');
   expect(link('previous')).toBeNull();
   await click('next');
   const outside = document.createElement('button');
@@ -766,9 +803,14 @@ test('the Book search page cancels replaced and abandoned searches and respects 
   expect(document.activeElement).toBe(outside);
   outside.remove();
 
-  await click('previous');
+  params.set('q', 'Harbor');
+  await act(async () => {
+    await router.navigate({ href: searchPageHref('en', params) });
+  });
+  await finish();
+  await click('next');
   const closing = reads.at(-1)!;
-  expect(closing.params).toMatchObject({ query: 'Atlas', cursor: undefined });
+  expect(closing.params).toMatchObject({ query: 'Harbor', cursor: 'native-next' });
   await act(async () => {
     await router.navigate({ href: '/en' });
   });
@@ -863,9 +905,9 @@ test('checked Book results can page while options load and only current authorit
 
   await click('next');
   await finish();
-  expect(link('previous')).not.toBeNull();
+  expect(appended()).not.toBeNull();
   await act(async () => facetReads[1]!.finish({ status: 'restart', httpStatus: 409, code: 'search_restart_required' }));
-  expect(link('previous')).not.toBeNull();
+  expect(appended()).not.toBeNull();
   expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
   await act(async () => host.querySelector<HTMLButtonElement>('#search-filter-entry')!.click());
   const retry = Array.from(document.querySelectorAll<HTMLButtonElement>('#desktop-filter-form button')).find(
@@ -889,7 +931,10 @@ test('checked Book results can page while options load and only current authorit
   );
   expect(host.textContent).toContain('Sea stories');
 
-  await click('previous');
+  params.set('q', 'Atlas');
+  await act(async () => {
+    await router.navigate({ href: searchPageHref('en', params) });
+  });
   await finish();
   expect(link('next')).not.toBeNull();
   const retired = facetReads.at(-1)!;
@@ -897,7 +942,7 @@ test('checked Book results can page while options load and only current authorit
   await finish();
   expect(retired.signal.aborted).toBe(true);
   await act(async () => retired.finish({ status: 'refused', httpStatus: 403, code: 'forbidden' }));
-  expect(link('previous')).not.toBeNull();
+  expect(appended()).not.toBeNull();
   expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
   await act(async () => facetReads.at(-1)!.finish({ status: 'refused', httpStatus: 403, code: 'forbidden' }));
   expect(host.querySelector('[data-search-results]')?.textContent).not.toContain('Mira Reading Room');

@@ -82,6 +82,7 @@ up to 128 serial checks while visible and online. Each marked reply enables one 
 Yield between visitor requests and take a longer break after every eight. **Stop checking**
 disarms further reads. Resume explicitly after a stop or the limit. Each check goes through
 the current reader boundary. A changed window, reader, preparation mode or unmarked answer
-ends the subscription. Preserve filters, order and Previous during the wait. Only a ready
-page adds a visited position or restores the [original result](search-window/result-return.ts)
-on Back.
+ends the subscription. Preserve the filters and order. If a continuation needs preparation,
+retain its admitted neighbors under the same reader. A change of reader removes the rows and
+starts from the submitted address. Only a ready batch adds a position or restores the
+[original result](search-window/result-return.ts) on Back.

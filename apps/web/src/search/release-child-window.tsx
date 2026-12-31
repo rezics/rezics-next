@@ -90,6 +90,8 @@ export function ReleaseChildWindow({
   const region = useRef<HTMLDetailsElement>(null);
   const action = useRef<HTMLButtonElement>(null);
   const focus = useRef<HTMLElement | null>(null);
+  // An individual group can leave the retained list while neighboring groups stay mounted.
+  useLayoutEffect(() => () => pending.current?.abort(), []);
   const visible = owner.read.current();
   const children = visible ? (view.children ?? group.releases) : [];
   const blocked = ['restart', 'denied', 'invalid', 'unsupported'].includes(view.status);

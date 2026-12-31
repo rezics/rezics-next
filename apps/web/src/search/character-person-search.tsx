@@ -16,16 +16,17 @@ import {
   type CharacterPersonSelection,
   type CharacterPersonSelectionMetadata,
 } from './character-person-selection';
-import type { DiscoveryState } from './discovery';
+import { discoveryKey, type DiscoveryState } from './discovery';
 import { characterPersonQueryOptions } from './character-person-window-query';
 import { characterPersonWindowFacts } from './character-person-window';
-import { SearchWindowControls, useSearchWindow } from './search-window';
+import { useSearchWindow, useSearchResultResume } from './search-window/use-search-window';
+import { useContinuousSearch, type WindowReport } from './search-window/continuous';
+import { SearchReadingEdge } from './search-window/navigation';
 import { DiscoveryKinds } from './discovery-kinds';
 import { QuerySharePreview } from './query-share-preview';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
 export { characterPersonQueryOptions } from './character-person-window-query';
-import { DiscoveryResults } from './discovery-results';
-import { ResultEmptyState } from './result-empty-state';
+import { DiscoveryResults, discoveryMessage } from './discovery-results';
 import {
   type CharacterPersonMode,
   type CharacterPersonSearch,
@@ -37,7 +38,11 @@ import {
   type ParsedCharacterPersonSearch,
 } from './character-person';
 import { resolveConditionEntityLabels } from './condition-entity';
-import { readCharacterPersonKinds, prepareCharacterPersonShare } from './character-person-window-server';
+import {
+  readCharacterPerson,
+  readCharacterPersonKinds,
+  prepareCharacterPersonShare,
+} from './character-person-window-server';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
 function messageOptions(locale: string) {
@@ -280,6 +285,79 @@ function CharacterPersonForm({
   );
 }
 
+function characterWindow(state: DiscoveryState): WindowReport {
+  if (state.status === 'ready')
+    return {
+      kind: 'ready',
+      ids: state.page.hits.map(discoveryKey),
+      next: state.page.next,
+      checkpoint: state.page.as_of,
+    };
+  return { kind: ['unavailable', 'not-ready', 'preparing'].includes(state.status) ? 'retry' : 'blocked', ids: [] };
+}
+
+function CharacterBatch({
+  state,
+  current,
+  reader,
+  locale,
+  parsed,
+  currentMetadata,
+  href,
+}: {
+  state: DiscoveryState;
+  current(): boolean;
+  reader: ReturnType<typeof useCharacterPersonReader>;
+  locale: string;
+  parsed: ParsedCharacterPersonSearch;
+  currentMetadata: CharacterPersonSelectionMetadata | undefined;
+  href: string;
+}) {
+  // Role labels for credited hits use the same release-bound reader as the selection's role operand.
+  const roleIds = state.status === 'ready' ? creditRoleIds(state.page.hits) : [];
+  const roleTargets = currentMetadata?.roleTargets.works ?? [];
+  const roleLabels = useQuery({
+    queryKey: ['character-person-credit-roles', locale, reader.identity, currentMetadata?.release, roleIds],
+    queryFn: async ({ signal }) => {
+      const result = await resolveConditionEntityLabels(
+        roleIds,
+        roleTargets,
+        {
+          locale,
+          languages: parsed.search.languages,
+          reader: reader.identity,
+          ...(currentMetadata ? { release: currentMetadata.release } : {}),
+          available: true,
+        },
+        signal,
+      );
+      signal.throwIfAborted();
+      if (!current()) throw new DOMException('Reader retired', 'AbortError');
+      return result;
+    },
+    enabled:
+      parsed.search.mode === 'works' &&
+      roleIds.length > 0 &&
+      roleTargets.length > 0 &&
+      !!currentMetadata &&
+      reader.ready &&
+      current(),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  return (
+    <DiscoveryResults
+      state={state}
+      locale={locale}
+      creditRoleLabels={roleLabels.data?.labels}
+      subjectHrefFor={(subject) => subjectVisitReturnHref(subject, locale, href)}
+    />
+  );
+}
+
 export function CharacterPersonSearchPage({
   locale,
   parsed,
@@ -334,68 +412,48 @@ export function CharacterPersonSearchPage({
   const selected = parsed.search.works.length > 0 || !!parsed.search.role;
   const enabled =
     reader.ready && current() && !parsed.error && !dirty && selectionReady && (!selected || !!currentMetadata);
+  const resume = useSearchResultResume(locale);
+  const search = resume
+    ? characterPersonSearchFromFields({ ...parsed.search, cursor: resume.cursor ?? undefined })
+    : parsed.search;
   const query = useQuery({
-    ...characterPersonQueryOptions(locale, parsed.search, `${principal}:${reader.identity}`, current),
+    ...characterPersonQueryOptions(locale, search, `${principal}:${reader.identity}`, current),
     enabled,
   });
-  const state: DiscoveryState = parsed.error
+  const initial: DiscoveryState = parsed.error
     ? { status: 'invalid' }
     : !enabled || query.isFetching
       ? { status: 'loading' }
       : query.isError
         ? { status: 'unavailable' }
         : (query.data?.discovery ?? { status: 'loading' });
-  // Role labels for credited hits use the same release-bound reader as the selection's role operand.
-  const roleIds = state.status === 'ready' ? creditRoleIds(state.page.hits) : [];
-  const roleTargets = currentMetadata?.roleTargets.works ?? [];
-  const roleLabels = useQuery({
-    queryKey: ['character-person-credit-roles', locale, reader.identity, currentMetadata?.release, roleIds],
-    queryFn: async ({ signal }) => {
-      const result = await resolveConditionEntityLabels(
-        roleIds,
-        roleTargets,
-        {
-          locale,
-          languages: parsed.search.languages,
-          reader: reader.identity,
-          ...(currentMetadata ? { release: currentMetadata.release } : {}),
-          available: true,
-        },
-        signal,
-      );
-      signal.throwIfAborted();
-      if (!current()) throw new DOMException('Reader retired', 'AbortError');
-      return result;
-    },
-    enabled:
-      parsed.search.mode === 'works' &&
-      roleIds.length > 0 &&
-      roleTargets.length > 0 &&
-      !!currentMetadata &&
-      reader.ready &&
-      current(),
-    retry: false,
-    gcTime: 0,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const facts = characterPersonWindowFacts(locale, parsed, state, current);
-  const windowNavigation = useSearchWindow({
-    cursor: facts.cursor,
-    href: facts.href,
+  const facts = characterPersonWindowFacts(locale, { ...parsed, search }, initial, current);
+  const windowNavigation = useSearchWindow<DiscoveryState>({
+    ...facts,
     isCurrent: facts.current,
     locale,
     session: principal,
-    ready: facts.ready,
-    settled: facts.settled,
-    preparing: facts.preparing,
-    recoverable: facts.recoverable,
-    checkpoint: facts.checkpoint,
+    readerOwner: reader.identity,
+    resultReturn: true,
     enabled: facts.enabled && !dirty,
+    readWindow: {
+      root: initial,
+      async read(cursor, signal) {
+        const search = characterPersonSearchFromFields({ ...parsed.search, cursor });
+        const result = await readCharacterPerson({ data: { locale, search }, signal });
+        return result.discovery;
+      },
+    },
   });
-  const next = state.status === 'ready' ? state.page.next : null;
-  const sparse = state.status === 'ready' && state.page.hits.length === 0 && next !== null;
+  const reading = useContinuousSearch({
+    visit: windowNavigation,
+    source: initial,
+    describe: characterWindow,
+    enabled,
+  });
+  const state = reading.failure?.blocked && reading.failure.page ? reading.failure.page : initial;
+  const ready = !dirty && state.status === 'ready';
+  const failed = reading.failure && !reading.failure.blocked && !reading.failure.repeated;
   return (
     <div className="mx-auto max-w-5xl space-y-3 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -501,21 +559,60 @@ export function CharacterPersonSearchPage({
         data-character-person-results
         data-search-recovery={state.status === 'ready' ? undefined : state.status}
         tabIndex={-1}
-        aria-busy={!dirty && state.status === 'loading'}
+        aria-busy={!dirty && (state.status === 'loading' || reading.busy)}
+        onClick={(event) => windowNavigation.followResult(event)}
         className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4"
       >
         {dirty ? (
           <p role="status" className="text-muted-foreground">
             {m.character_person_apply_changes({}, options)}
           </p>
-        ) : sparse ? (
-          <ResultEmptyState locale={locale} title={m.character_person_page_empty({}, options)} />
+        ) : ready ? (
+          <>
+            <SearchReadingEdge visit={windowNavigation} reading={reading} locale={locale} before retry />
+            <div>
+              {reading.pages.map(({ page, cursor, report }) =>
+                reading.sparse && !report.ids.length ? null : (
+                  <div
+                    key={cursor ?? ''}
+                    data-search-batch={cursor ?? ''}
+                    className="min-w-0 [&+[data-search-batch]]:border-t"
+                  >
+                    <CharacterBatch
+                      state={page}
+                      current={current}
+                      reader={reader}
+                      locale={locale}
+                      parsed={parsed}
+                      currentMetadata={currentMetadata}
+                      href={facts.href(cursor)}
+                    />
+                  </div>
+                ),
+              )}
+            </div>
+            {reading.sparse && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.character_person_page_empty({}, options)}
+              </p>
+            )}
+            {failed && (
+              <p role="alert" className="text-sm text-muted-foreground">
+                {discoveryMessage(reading.failure?.page?.status ?? 'unavailable', locale)}
+              </p>
+            )}
+            <SearchReadingEdge
+              visit={windowNavigation}
+              reading={reading}
+              locale={locale}
+              retry
+              label={m.character_person_continue({}, options)}
+            />
+          </>
         ) : (
           <DiscoveryResults
             state={state}
             locale={locale}
-            creditRoleLabels={roleLabels.data?.labels}
-            subjectHrefFor={(subject) => subjectVisitReturnHref(subject, locale, executedHref)}
             {...(state.status === 'restart' ? { restartHref: facts.firstHref } : {})}
           />
         )}
@@ -531,19 +628,6 @@ export function CharacterPersonSearchPage({
           </Button>
         )}
       </section>
-      {!dirty && facts.enabled && (
-        <SearchWindowControls
-          compact
-          restartInResults={state.status === 'restart'}
-          window={windowNavigation}
-          cursor={facts.cursor}
-          query={parsed.search.name}
-          locale={locale}
-          next={next}
-          nextLabel={m.character_person_continue({}, options)}
-          enabled={state.status !== 'loading'}
-        />
-      )}
     </div>
   );
 }

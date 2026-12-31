@@ -1,15 +1,17 @@
 # Released-edition group visit
 
-Decision: released-edition group windows consume Search's single public window adapter with an explicit
-`releaseSearchHref` constructor; the route's loader and observer share one query key and one current native read.
-[Search's bounded address contract](README.md) owns retention, browser admission and focus. This visit keeps the
-executed admitted form, never a result snapshot. Preparing cursors are unfinished reads: they do not gain positions
-or enter browser history. A bounded in-memory preparation trail prevents forward cycles while deliberate Retry
-can re-read the current preparation token. Failure retains only the lawful admitted return address.
+Groups follow [continuous Search](results.md#result-traversal-and-native-windows) with addresses
+from [releaseSearchHref](release-search.ts). The loader and observer share a query key. A paired
+browser return selects the clicked group's cursor before the loader runs. Neighboring batches
+that shared the viewport can refresh directly. The browser entry contains no result snapshots.
 
-Web's public reader/address and response origins fence dispatch and acceptance, including equal-principal
-replacement. Query, locale and checkpoint replacement retire pending focus. The route observes the loader's read
-without a second mount fetch; reader replacement and browser restoration explicitly refresh. Child windows keep
-[their independent receiving law](results.md#release-child-windows); returning never restores an expansion.
-Each activation owns its settlement by identity; a late completion for an earlier visit to the same cursor cannot
-retire the current action, whose accepted render settles focus.
+The public reader and response origin guard dispatch and acceptance. A new checkpoint replaces
+the retained groups. A replacement reader or restored document requires fresh results.
+Each group owns its [child disclosure](results.md#release-child-windows) independently.
+Leaving the retained list cancels child reads. Returning from a child focuses the group's
+closed disclosure without reopening it or replaying child requests.
+
+A temporary failure keeps the admitted groups. Retry at the failed cursor or at the producer's
+preparation cursor. An unfinished preparation adds no position. A deliberate retry can revisit
+the same token. Stop on a cycle through other preparation tokens. Denial or an expired snapshot
+withdraws the groups and their actions.

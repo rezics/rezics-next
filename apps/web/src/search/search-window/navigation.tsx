@@ -1,208 +1,92 @@
-import { useId, type ReactNode } from 'react';
-import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import type { MouseEvent } from 'react';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import type { SearchReading } from './continuous';
 import type { SearchWindowNavigation } from './use-search-window';
 
-/** Window numbers describe admitted addresses, never result offsets or totals. */
-export function SearchWindowControls({
-  window: visit,
-  cursor,
-  query,
+/** Native addresses remain available for keyboard, modified clicks, short documents and recovery. */
+export function SearchReadingEdge<Page>({
+  visit,
+  reading,
   locale,
-  next,
-  nextLabel,
-  compact = false,
+  before = false,
+  retry = false,
+  label,
   restartInResults = false,
-  enabled = true,
 }: {
-  window: SearchWindowNavigation;
-  cursor: string | undefined;
-  query?: string | undefined;
+  visit: SearchWindowNavigation<Page>;
+  reading: SearchReading<Page>;
   locale: string;
-  next?: string | null | undefined;
-  nextLabel?: string | undefined;
-  compact?: boolean;
+  before?: boolean;
+  retry?: boolean;
+  label?: string | undefined;
   restartInResults?: boolean;
-  enabled?: boolean;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  const number = visit.position.current?.number ?? (cursor ? null : 1);
-  const label = m.search_window_navigation({}, options);
-  return (
-    <ResultWindowNavigation
-      visit={visit}
-      cursor={cursor}
-      next={next}
-      enabled={enabled}
-      restartInResults={restartInResults}
-      label={label}
-      numbered={
-        number !== null
-          ? {
-              number,
-              page: (value) =>
-                m.search_window_current({ number: new Intl.NumberFormat(locale).format(value) }, options),
-            }
-          : undefined
-      }
-      current={
-        <>
-          {number === null
-            ? m.search_window_address({}, options)
-            : m.search_window_current({ number: new Intl.NumberFormat(locale).format(number) }, options)}
-          {query && (
-            <span className="sr-only">
-              {' '}
-              · <bdi>{query}</bdi>
-            </span>
-          )}
-        </>
-      }
-      labels={{
-        previous: m.search_window_previous({}, options),
-        first: m.search_window_first({}, options),
-        next: nextLabel ?? (compact ? m.search_window_next({}, options) : m.search_more({}, options)),
-        limit: m.search_window_limit({}, options),
-        repeated: m.search_window_repeated({}, options),
-      }}
-      className="border-t border-border py-3"
-      data-search-windows
-    />
-  );
-}
-
-/** Render the controls for an admitted window; each route supplies its navigation intent and localized copy. */
-export function ResultWindowNavigation({
-  visit,
-  cursor,
-  next,
-  enabled,
-  label,
-  current,
-  numbered,
-  labels,
-  firstOnRepeated = false,
-  restartInResults = false,
-  restart = false,
-  retryNext = false,
-  retryCurrent,
-  className,
-  ...markers
-}: {
-  visit: SearchWindowNavigation;
-  cursor: string | undefined;
-  next: string | null | undefined;
-  enabled: boolean;
-  label: string;
-  current: ReactNode;
-  numbered?: { number: number; page: (number: number) => string } | undefined;
-  labels: { previous: string; first: string; next: string; limit: string; repeated: string };
-  firstOnRepeated?: boolean;
-  restartInResults?: boolean;
-  restart?: boolean;
-  retryNext?: boolean;
-  retryCurrent?: string | undefined;
-  className?: string;
-  'data-search-windows'?: boolean;
-  'data-release-group-windows'?: boolean;
-}) {
-  const id = useId();
-  const currentId = `${id}-current`;
-  const limitId = `${id}-limit`;
-  const repeatedId = `${id}-repeated`;
-  const previous =
-    restart || (restartInResults && visit.position.previous?.cursor === null) ? undefined : visit.position.previous;
-  const earlier = visit.history.windows[visit.position.index - 2];
-  if (!previous && (!cursor || restartInResults) && !next && !restart && !retryCurrent && !visit.busy) return null;
-  const repeated = !!next && !visit.nextAllowed(next);
-  const disabled = !enabled || visit.busy;
-  const describedBy = [currentId, visit.position.clipped ? limitId : undefined, repeated ? repeatedId : undefined]
-    .filter(Boolean)
-    .join(' ');
-  const link = (
-    target: string | undefined,
-    action: 'first' | 'earlier' | 'previous' | 'next' | 'retry',
-    text: string,
-    number?: number | null,
-  ) => {
-    const destination = number != null && numbered ? numbered.page(number) : undefined;
-    return (
-      <PageLink
-        href={visit.href(target)}
-        direction={action === 'previous' || action === 'next' ? action : undefined}
-        data-window-action={action}
-        aria-label={destination && action !== 'earlier' ? [text, destination].join(' · ') : undefined}
-        aria-disabled={disabled || undefined}
-        aria-describedby={destination ? undefined : currentId}
-        onClick={(event) => {
-          if (
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          if (disabled) event.preventDefault();
-          else visit.activate(event, target, action);
-        }}
-      >
-        {text}
-      </PageLink>
-    );
+  const { failure, pages, previous, next, busy, repeated, pending } = reading;
+  const direction = before ? 'before' : 'after';
+  const failed = failure?.direction === direction && !failure.blocked && !failure.repeated;
+  const target = failed ? failure.target : before ? (previous?.cursor ?? undefined) : (next ?? undefined);
+  const restart = before ? !previous && !repeated && !!pages[0]?.cursor : repeated;
+  const loading = pending?.direction === direction;
+  const action = failed ? 'retry' : before ? 'previous' : 'next';
+  const available = failed ? retry : !failure && (before ? !!previous : !!next);
+  if (!available && !restart && !loading) return null;
+  const activate = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    if (busy) return event.preventDefault();
+    if (!visit.readWindow) return visit.activate(event, target, action);
+    event.preventDefault();
+    reading.move({ target, direction }, undefined, event.currentTarget);
   };
-  // The first step back from page two is already a link to the origin.
-  const first = !restartInResults && previous?.cursor !== null && (cursor || restart || (firstOnRepeated && repeated));
+  const link = 'ui-touch-target inline-flex items-center text-sm font-medium text-destination hover:underline';
   return (
-    <>
-      <PageNavigation
-        ref={visit.navigationRef}
-        aria-label={label}
-        aria-describedby={describedBy}
-        aria-busy={visit.busy || undefined}
-        className={className}
-        {...markers}
-      >
-        {first && link(undefined, 'first', labels.first, 1)}
-        {numbered &&
-          earlier?.number != null &&
-          earlier.number > 1 &&
-          link(earlier.cursor ?? undefined, 'earlier', numbered.page(earlier.number), earlier.number)}
-        <div className="flex min-w-0 max-w-full items-center justify-center gap-1">
-          {previous
-            ? link(previous.cursor ?? undefined, 'previous', labels.previous, previous.number)
-            : numbered?.number === 1 && (
-                <PageButton disabled direction="previous">
-                  {labels.previous}
-                </PageButton>
-              )}
-          <PagePosition id={currentId} role="status" data-search-window-current>
-            {current}
-          </PagePosition>
-          {next && !repeated
-            ? link(next, retryNext ? 'retry' : 'next', labels.next, numbered ? numbered.number + 1 : undefined)
-            : numbered &&
-              !repeated &&
-              !retryCurrent && (
-                <PageButton disabled direction="next">
-                  {labels.next}
-                </PageButton>
-              )}
-          {retryCurrent && link(cursor, 'retry', retryCurrent)}
-        </div>
-      </PageNavigation>
-      {visit.position.clipped && (
-        <p id={limitId} className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
-          {labels.limit}
+    <div className="relative flex min-w-0 flex-col items-center">
+      {!before && repeated && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.search_window_repeated({}, options)}
         </p>
       )}
-      {repeated && (
-        <p id={repeatedId} role="status" className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
-          {labels.repeated}
+      {restart && !restartInResults && (
+        <a
+          href={visit.firstHref}
+          data-window-action="first"
+          className={link}
+          onClick={(event) => visit.activate(event, undefined, 'first')}
+        >
+          {m.discovery_restart_action({}, options)}
+        </a>
+      )}
+      {available && (
+        <a
+          ref={before ? reading.head : reading.tail}
+          href={visit.href(target)}
+          data-window-action={action}
+          className={cn(link, !failed && !reading.reveal && 'sr-only focus:not-sr-only focus:py-2')}
+          aria-disabled={busy || undefined}
+          onClick={activate}
+        >
+          {failed
+            ? m.search_facet_retry({}, options)
+            : before
+              ? m.search_window_previous({}, options)
+              : (label ?? m.search_more({}, options))}
+        </a>
+      )}
+      {loading && (
+        <p role="status" className={cn('py-2 text-sm text-muted-foreground', before && 'absolute bottom-0')}>
+          {m.discovery_loading({}, options)}
         </p>
       )}
-    </>
+    </div>
   );
 }
