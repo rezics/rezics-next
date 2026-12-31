@@ -17,6 +17,9 @@ import { linkPageBinding } from '../../src/semantic/link-page-binding.ts';
 import { linkScanLimit, linkWindow, type LinkKey } from '../../src/semantic/link-window.ts';
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
+import upsertInboundLinks from '../../src/semantic/upsert-inbound-links.sql';
+import identityInbound from '../../src/semantic/identity-epoch-mapping-inbound.sql';
+import readInboundArrivals from '../../src/semantic/read-inbound-arrivals.sql';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
@@ -105,6 +108,81 @@ test('coordinate delivery reads each sibling revision by its exact consumer rece
     await tx.query('ROLLBACK');
     tx.release();
   }
+});
+
+test('both receivers seek tied installs exactly once and preserve membership through key refresh and replay', async () => {
+  const partition = nextPartition++;
+  const route = partition << 4;
+  const target = newId(route);
+  const source = newId(route + 16);
+  const zero = '00000000-0000-0000-0000-000000000000';
+  const first = {
+    subject_id: target,
+    source_subject_id: source,
+    statement_id: newId(route + 16),
+    context_id: GLOBAL_CONTEXT,
+    property: 'schema:exampleOfWork',
+    filter_value: zero,
+    source_type: 'bf:Instance',
+    source_revision: 1,
+    source_security_revision: 0,
+    source_key_revision: 1,
+    source_date_version: 1,
+    outbound_order: 'date',
+    order_key: '1',
+    present: true,
+    suppressed: false,
+    erasure_roles: [],
+  };
+  const second = { ...first, source_subject_id: newId(route + 16), statement_id: newId(route + 16) };
+  async function receive(changes: (typeof first & { refresh_keys?: boolean })[], identity = false) {
+    await runSemanticCopyCommand(pool, { partition, clientId: 'arrival-install-fixture' }, async (tx, transaction_id) => {
+      if (identity) await tx.query(identityInbound.sql, [route, transaction_id, JSON.stringify(changes)]);
+      else await upsertInboundLinks.run(tx, { route, transaction_id, changes });
+      return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [target] } }] };
+    });
+  }
+  const head = async () =>
+    (await admin.query<{ epoch: number; position: string }>(
+      'SELECT epoch, position::text FROM core.partition WHERE partition_no=$1',
+      [partition],
+    )).rows[0]!;
+  const before = await head();
+  const scan = (after = before.position, holder = zero, statement = zero, epoch = before.epoch) =>
+    readInboundArrivals.run(pool, {
+      route,
+      subject_id: target,
+      property: first.property,
+      epoch,
+      through: '9223372036854775807',
+      after_position: after,
+      after_source: holder,
+      after_statement: statement,
+      page_limit: 3,
+    });
+  await receive([
+    first,
+    second,
+    { ...first, context_id: newId(route) },
+    { ...first, filter_value: newId(route) },
+    { ...first, suppressed: true, statement_id: newId(route + 16) },
+  ]);
+  const installed = (await head()).position;
+  const tied = await scan();
+  expect(tied.map((row) => row.position)).toEqual([installed, installed]);
+  expect(tied.map((row) => row.subject)).toEqual([source, second.source_subject_id].sort());
+  expect(await scan(installed, tied[0]!.subject, tied[0]!.statement)).toEqual(tied.slice(1));
+  expect(await scan(before.position, zero, zero, before.epoch + 1)).toEqual([]);
+  await receive([{ ...first, refresh_keys: true, source_date_version: 2, order_key: '0backdated' }]);
+  await receive([{ ...first, source_revision: 2 }], true);
+  await receive([first]);
+  expect(await scan()).toEqual(tied);
+  await receive([{ ...first, source_revision: 3, present: false }]);
+  expect((await scan()).map((row) => row.subject)).toEqual([second.source_subject_id]);
+  await receive([{ ...first, source_revision: 4 }], true);
+  const restored = (await head()).position;
+  expect(BigInt(restored)).toBeGreaterThan(BigInt(installed));
+  expect(await scan(restored)).toMatchObject([{ subject: source, position: restored, statement: first.statement_id }]);
 });
 
 test("a batch's link changes apply out of order and twice and keep the newest state", async () => {
