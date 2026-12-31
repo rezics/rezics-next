@@ -1,4 +1,10 @@
-import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezics/composition';
+import {
+  PAGE_GLOBAL_CONTEXT,
+  UI_LOCALES,
+  parseTypeDirectoryFrame,
+  pickText,
+  publicRelatedWorkStatement,
+} from '@rezics/composition';
 import {
   createReleasedRelationDirectionResolver,
   effectiveRelationTargets,
@@ -8,6 +14,7 @@ import {
   type TypeDefinition,
 } from '@rezics/definitions/contract';
 import { Type as t } from 'typebox';
+import { Value } from 'typebox/value';
 import type { KernelClient, SubjectRead } from '../index.ts';
 import { AgentError, closed, id, language, result, tool, type AgentContext } from './runtime.ts';
 import { inspectionFields, observeSubject, relationLimit, staleSubject } from './subject-inspection.ts';
@@ -109,6 +116,42 @@ const release = t.String({ pattern: '^sha256:[0-9a-f]{64}$' });
 
 export function subjectMeaningTools(context: AgentContext) {
   return [
+    tool(
+      'subject_definitions',
+      'Read the active Definitions digest and head. Compare an optional expectedRelease from subject_describe. Keep historical evidence on its recorded release even if the active pin changed.',
+      t.Object({ expectedRelease: t.Optional(release) }, closed),
+      async ({ expectedRelease }) => {
+        const { digest, head } = result(await context.kernel().definitions.get());
+        if (!Value.Check(release, digest) || !Number.isSafeInteger(head) || head < 1)
+          throw new AgentError('Active Definitions unavailable.');
+        return { release: digest, head, state: !expectedRelease || digest === expectedRelease ? 'current' : 'changed' };
+      },
+      { access: 'read', operations: ['definitions.read'] },
+    ),
+    tool(
+      'subject_type_frame',
+      'Identify the localized Type of a search or graph result. This is a display label and optional schema mapping. Use subject_describe for admitted fields and constraints.',
+      t.Object({ typeId: curie, locale: t.Optional(t.Enum(UI_LOCALES)) }, closed),
+      async ({ typeId, locale = 'en' }) => {
+        const frame = parseTypeDirectoryFrame(
+          result(
+            await context.kernel().definitionTypes({ typeId }).frame.get({
+              query: { locale },
+            }),
+          ),
+          typeId,
+        );
+        if (!frame) throw new AgentError('Exact Type frame unavailable.');
+        return {
+          ...frame,
+          role: subjectRole(typeId),
+          describe: context.toolsFor('definition_types.read').includes('subject_describe')
+            ? { tool: 'subject_describe', input: { typeId } }
+            : null,
+        };
+      },
+      { access: 'read', operations: ['definition_types.read_frame'] },
+    ),
     tool(
       'subject_relation_meaning',
       'Resolve one direction, inverse name and qualifier meanings in the exact Definitions release from a statement or Subject. Use its property for the indicated reader. Unsupported and unavailable are distinct.',

@@ -9,6 +9,7 @@ import {
   editorialActions,
   requireReview,
   reviewHash,
+  reviewOperations,
   reviewSha256,
   unknownReceipt,
 } from './subject-review.ts';
@@ -105,7 +106,7 @@ export function subjectTermsTools(host: AgentContext) {
             : null,
         };
       },
-      { access: 'private', operations: ['subject.get', 'viewer_actions.read'] },
+      { access: 'private', operations: reviewOperations(host, ['subject.get']) },
     ),
     tool(
       'subject_terms',

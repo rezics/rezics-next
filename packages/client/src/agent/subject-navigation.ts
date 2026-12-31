@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
+import { chapterKindScheme, reviewedVocabularyLiteralMembers } from '@rezics/definitions/reviewed-vocabulary';
 import {
   ChapterFacetPageSchema,
   ChapterFacetQuerySchema,
@@ -186,6 +187,31 @@ export function subjectNavigationTools(context: AgentContext) {
         };
       },
       { access: 'read', operations: ['subject.get', 'subject.links', 'subject.relations'] },
+    ),
+    tool(
+      'subject_chapter_kinds',
+      'Resolve the current reviewed Chapter kind vocabulary to visible Concept IDs. Use IDs in placementKinds for subject_chapters and subject_chapter_facets. This does not indicate which kinds occur on a holder.',
+      t.Object({ language: t.Optional(language) }, closed),
+      async ({ language = 'en' }) => {
+        const { items } = result(await context.kernel().subjects['chapter-kinds'].get({ query: {} }));
+        const members = reviewedVocabularyLiteralMembers(chapterKindScheme);
+        if (
+          items.length > members.length ||
+          new Set(items.map((item) => item.member)).size !== items.length ||
+          new Set(items.map((item) => item.id)).size !== items.length
+        )
+          throw new AgentError('Unexpected Chapter kinds.');
+        return {
+          scheme: chapterKindScheme,
+          property: 'rezics:chapterKind',
+          items: items.map(({ id: concept, member, labels }) => {
+            if (!Value.Check(id, concept) || !members.includes(member))
+              throw new AgentError('Unexpected Chapter kind.');
+            return { id: concept, member, label: pickText(labels, language) };
+          }),
+        };
+      },
+      { access: 'read', operations: ['subject.chapter_kinds'] },
     ),
     tool(
       'subject_chapters',

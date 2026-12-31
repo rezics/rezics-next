@@ -29,9 +29,19 @@ export function unknownReceipt(): never {
   });
 }
 
+// Keep every evidence dependency mandatory. Only the enrichments can be absent on a paired host.
+export function reviewOperations(host: AgentContext, required: string[], includeContext = false) {
+  return [
+    ...required,
+    ...(includeContext && host.allows('context.get') ? ['context.get'] : []),
+    ...(host.allows('viewer_actions.read') ? ['viewer_actions.read'] : []),
+  ];
+}
+
 // A Subject grant cannot authorize the Context. Match both the action and the mounted operation.
 export async function editorialActions(host: AgentContext, context: string, subjectId?: string) {
   const unavailable = { state: 'unavailable' as const, inspection: 'unavailable' as const, operations: [] as string[] };
+  if (!host.allows('viewer_actions.read')) return unavailable;
   try {
     const requested = [{ type: 'semantic.context', id: context }];
     if (subjectId) requested.push({ type: 'semantic.subject', id: subjectId });

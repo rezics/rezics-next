@@ -8,8 +8,17 @@ import { curie, detail, reviewDigest, statementDetail, statementPreview } from '
 import { subjectReaderTools } from './subject-readers.ts';
 import { descriptor, evidence, propertyMeaning, subjectMeaningTools, subjectRole } from './subject-meaning.ts';
 import { subjectNavigationTools } from './subject-navigation.ts';
+import { subjectLookupTools } from './subject-lookup.ts';
+import { subjectEvidenceTools } from './subject-evidence.ts';
 import { subjectDistributionTools } from './subject-distribution.ts';
-import { createSubjectSearch, facetInput, facets, searchInput, type CollectionSearchMode } from './subject-search.ts';
+import {
+  createSubjectSearch,
+  facetInput,
+  facets,
+  requireCollectionRead,
+  searchInput,
+  type CollectionSearchMode,
+} from './subject-search.ts';
 import { subjectTermsTools } from './subject-terms.ts';
 import { subjectAboutRequest } from '../about-search.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
@@ -117,7 +126,7 @@ async function proposalStatus(host: AgentContext, receipt: Static<typeof proposa
 }
 
 export function subjectTools(context: AgentContext, library: boolean, mode: CollectionSearchMode) {
-  const search = createSubjectSearch(mode);
+  const search = createSubjectSearch(context, mode);
   function requireLibrary() {
     if (!library) throw new AgentError('Enable the Library topic to read private Library data.');
     context.account();
@@ -225,7 +234,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
           ? 'For ordered Collection visits use one MCP session or a persistent SDK host with a fixed reader.'
           : 'Keep Collection cursors in this session. While preparing, wait retryAfterSeconds and repeat with cursor. On a retryable failure use error.retryCursor as cursor. Omit cursor to restart.'),
       searchInput,
-      (input) => search(context.kernel(), input, requireLibrary),
+      (input) => search(input, requireLibrary),
       { access: 'read', operations: ['subject.search'] },
     ),
     tool(
@@ -256,10 +265,12 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
         'Keep the subject_search text, typeId or filter and language. Reuse nextCursor as cursor with the same input. ' +
         'Choose by value. Labels are for display and counts are unavailable.',
       facetInput,
-      (input) => facets(context.kernel(), input),
+      (input) => facets(context, input),
       { access: 'read', operations: ['subject.facets'] },
     ),
     ...subjectReaderTools(context),
+    ...subjectLookupTools(context),
+    ...subjectEvidenceTools(context),
     ...subjectDistributionTools(context),
     ...subjectMeaningTools(context),
     ...subjectNavigationTools(context),
@@ -281,7 +292,10 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
         closed,
       ),
       async ({ subjectId, ...query }) => {
-        if (query.subjectOwner === 'library') requireLibrary();
+        if (query.subjectOwner === 'library') {
+          requireLibrary();
+          requireCollectionRead(context, 'subject.members');
+        }
         if (!!query.property !== !!query.direction) throw new AgentError('Supply property and direction together.');
         const page = result(
           await context
@@ -332,6 +346,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
       async ({ detail, ...input }) => {
         if (input.subjectOwner === 'library') {
           requireLibrary();
+          requireCollectionRead(context, 'subject.get');
           if (input.context) throw new AgentError('Managed Subjects select their own context.');
           if (
             input.propertyId ||
@@ -445,7 +460,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
         const body = item(identity);
         const client = context.kernel();
         const type = await descriptor(client, identity.typeId);
-        const matches = await search(client, { text: identity.label, language: identity.language });
+        const matches = await search({ text: identity.label, language: identity.language });
         return {
           identity,
           type: {

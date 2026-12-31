@@ -13,6 +13,7 @@ import {
   editorialActions,
   requireReview,
   reviewHash,
+  reviewOperations,
   reviewSha256,
   unknownReceipt,
 } from './subject-review.ts';
@@ -90,15 +91,16 @@ async function candidates(
     endpoint.candidates.get({
       query: { property: propertyId, context, ...slot, limit: 10, ...(cursor && { cursor }) },
     }),
-    client.contexts({ id: context }).get(),
+    host.allows('context.get') ? client.contexts({ id: context }).get() : null,
     editorialActions(host, context, subjectId),
   ]);
-  const { context: current } = result(info);
+  const current = info && result(info).context;
   const page = result(response);
   if (
-    info.status !== 200 ||
-    current.id !== context ||
-    current.kind !== (context === PAGE_GLOBAL_CONTEXT ? 'global' : 'community') ||
+    (info &&
+      (info.status !== 200 ||
+        current?.id !== context ||
+        current.kind !== (context === PAGE_GLOBAL_CONTEXT ? 'global' : 'community'))) ||
     response.status !== 200 ||
     !Array.isArray(page.candidates) ||
     page.candidates.length > 10 ||
@@ -110,10 +112,13 @@ async function candidates(
   checkNext(page.next, cursor);
   const { subject } = await recheck();
   const explicit = page.adoption?.mode;
-  const policy =
-    explicit ?? (context === PAGE_GLOBAL_CONTEXT ? 'replace' : (current.defaults[propertyId] ?? 'inherit'));
+  // A native candidate page proves its own adoption. A Context's defaults require a separate read.
+  const policy = current
+    ? (explicit ?? (current.kind === 'global' ? 'replace' : (current.defaults[propertyId] ?? 'inherit')))
+    : null;
   const head = page.adoption?.head ?? null;
   const can = (operation: string, name: string) =>
+    current !== null &&
     authority.inspection === 'allowed' &&
     authority.operations.includes(operation) &&
     host.toolsFor(operation).includes(name);
@@ -143,8 +148,9 @@ async function candidates(
     if (!publicRelatedWorkStatement(statement)) return [];
     disclosed.push(statement);
     const active = rank === 'normal' || rank === 'preferred';
-    const eligibility =
-      retracted !== null
+    const eligibility = !current
+      ? 'unavailable'
+      : retracted !== null
         ? 'retracted'
         : decision === 'accepted'
           ? 'accepted'
@@ -224,8 +230,13 @@ async function candidates(
     typeId: subject.type,
     releaseDigest: type.releaseDigest,
     field: { ...propertyMeaning(subject.type, propertyId, property), multivalued: property.multivalued },
-    contextName: pickText(current.labels, language),
-    policy: { effective: policy, explicit: explicit ?? null, adoptionHead: head },
+    contextName: current ? pickText(current.labels, language) : null,
+    policy: {
+      state: current ? 'available' : 'unavailable',
+      effective: policy,
+      explicit: explicit ?? null,
+      adoptionHead: head,
+    },
     authority,
     mayAdopt,
     adoption,
@@ -289,21 +300,20 @@ function decisionTool(host: AgentContext, verdict: 'accept' | 'reject') {
 }
 
 export function subjectCandidateTools(host: AgentContext) {
+  const adoptionReview =
+    host.allows('context.get') && host.allows('viewer_actions.read') && host.allows('subject.adopt');
   return [
     tool(
       'subject_candidates',
-      'Review candidates in one Context. For relations supply slot.target with optional key, or slot.sameAs for external targets. Omit slot for scalar fields. Pass next unchanged after empty pages. Repeat the last page with reviewAdoption, the slot head and all desired forSelection entries with ranks. Verify check_global candidates in Global first.',
-      pageInput,
+      'Review candidates in one Context. For relations supply slot.target with optional key, or slot.sameAs for external targets. Omit slot for scalar fields. Pass next unchanged after empty pages. ' +
+        (adoptionReview
+          ? 'When mayAdopt, repeat the last page with reviewAdoption, the slot head and all desired forSelection entries with ranks. Verify check_global candidates in Global first.'
+          : 'Read the recorded adoption mode and head separately. An unavailable policy leaves the Context defaults unknown.'),
+      adoptionReview ? pageInput : t.Omit(pageInput, ['reviewAdoption'], closed),
       (input) => candidates(host, input),
       {
         access: 'private',
-        operations: [
-          'subject.get',
-          'definition_types.read',
-          'subject.list_candidates',
-          'context.get',
-          'viewer_actions.read',
-        ],
+        operations: reviewOperations(host, ['subject.get', 'definition_types.read', 'subject.list_candidates'], true),
       },
     ),
     decisionTool(host, 'accept'),

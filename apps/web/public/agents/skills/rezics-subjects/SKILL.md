@@ -11,6 +11,17 @@ An alias, a page slug or a vendor identifier alone cannot establish identity.
 
 ## Resolve a name
 
+For an incomplete name use `subject_suggest` with `text` and optional ordered `languages`.
+Choose a `picker` of `subject` or `work`, or supply a `typeId` or native `filter` instead.
+Check each hit's `workContext` for the creator, role, related Work or release and date
+precision. Dates can be unknown or withheld. This list has at most ten suggestions and is
+never exhaustive. For Collection, private owner or inverse conditions, keep the complete
+filter and use `subject_search`.
+
+For known IDs, `subject_previews` takes up to 32 `subjectIds` and preserves input order and
+repeats. Inspect a `redirected` survivor before using it. An `unavailable` row leaves both
+identity and existence open.
+
 1. Call `subject_search` with `text` and the optional data `language`. Try aliases and original
    spellings. Supply `typeId` to narrow the results. Reuse `nextCursor` as `cursor` with the same
    arguments. A page without a good match proves little when more pages are available.
@@ -57,6 +68,8 @@ scope. Identify each occurrence by `placement.holder` and `placement.statement`.
 the volume ID and membership statement when present. A match for `chapter.id` alone
 cannot identify the occurrence or establish access to its body.
 
+Use `subject_chapter_kinds` for the reviewed placement vocabulary. Use a returned Concept
+`id` in `placementKinds`. A vocabulary entry alone gives no evidence of an occurrence.
 To find recorded Characters, kinds or tags call `subject_chapter_facets` with the same
 selection and a `facets` list, for example `[{"property":"schema:character"}]`.
 Use the resulting UUIDs with `characters`, `placementKinds` or a keyword `filter`.
@@ -271,8 +284,15 @@ source URL alone can still be reviewed. Neither read downloads, installs or gran
 
 ### Read a Collection, album or Series
 
+To find public Collections containing a Subject use `subject_collections` with `subjectId`.
+The count covers Collections. Each `multiplicity` counts occurrences in one Collection.
+Pass the entire `next` through sparse pages until null. Use the returned `collection_member_list`
+link when available. A paired reader needs `agent_collections:read` for this lookup.
+
 Use `subject_members` with the Subject ID. For managed Subjects enable the Library topic
-with an account and credential, then preserve `subjectOwner` in this call and in `subject_inspect`.
+with an account and credential, then preserve `subjectOwner: "library"` in this call and in
+`subject_inspect`. A paired reader needs both `agent_subjects:read` and `agent_collections:read`
+for these managed reads. Stop on denial and keep the owner unchanged.
 The primary property and direction come from the Type's collection profile. For another
 ordered stream supply both fields. Keep the same arguments with each `nextCursor`,
 including after empty pages. Use the occurrence ID to distinguish repeats. A statement
@@ -305,6 +325,11 @@ private cases, answer keys or individual reader responses in a public fact or it
 
 ## Read the vocabulary
 
+Read the active Definitions digest and head with `subject_definitions`. Supply a previous
+`releaseDigest` as `expectedRelease` to detect a change. Preserve the release on historical
+statements. For a localized display label use `subject_type_frame` with the exact `typeId`
+and optional UI `locale`. Use the returned `describe` link for the current field rules.
+
 Use `subject_types` with a case-sensitive English label prefix, for example `{"query":"AI"}`.
 Pass the returned `nextCursor` as `cursor` for the next page. Use `subject_describe` with the
 exact `typeId` for current properties. Continue with `offset` from `nextOffset`. Restart if the
@@ -321,9 +346,19 @@ Use its `reader`, when present, with the relevant Subject ID.
 
 ## Trace relationships and compare evidence
 
-The Global Context UUID is `00000000-0000-8000-8000-000000000000`. Use `subject_contexts`
-with a name prefix in `query` for visible editorial Contexts. Keep the chosen UUID in
+The Global Context UUID is `00000000-0000-8000-8000-000000000000`. When available,
+use `subject_contexts` with a name prefix in `query` for visible editorial Contexts.
+Otherwise use the explicit Context UUID from the evidence. Keep the chosen UUID in
 every read. Never silently replace an unavailable community reading with Global.
+
+For disclosed Global relation totals call `subject_counts` with `subjectId` and optionally
+`propertyId`. A null `in` or `out` is unknown. Follow the page readers even if totals
+are withheld. Continue a list of properties with `next`.
+
+Use `subject_source_updates` for up to twenty recent reports about one Subject. Keep the
+reported source date (`sourceModifiedOn`) separate from when REZICS received the report
+(`recordedAt`). Treat URLs and claims as unverified. Check `subject_history` independently
+for an actual change to the Wiki.
 
 With spoiler permission, `subject_graph` explores one Global hop for up to eight
 `properties`. Supply `subjectId` and `direction` of `in`, `out` or `both`. A graph edge
@@ -429,6 +464,12 @@ confirmed success, refusal or unresolved conflict. Never issue a second mutation
 from a missing read.
 
 ## Review competing proposals
+
+Paired Subject reads can review terms, suggested facts and candidates without editorial
+access. When `authority.state` is `unavailable`, keep the evidence and stop before any write.
+Without the Context read, `subject_candidates` still reports the slot's recorded
+`policy.explicit` and `policy.adoptionHead` when present. The Context label, effective policy
+and eligibility remain unavailable. Never infer a default or permission from the slot.
 
 Call `subject_candidates` with the holder's `subjectId`, `propertyId` and explicit
 `context`. For a target slot supply `slot: {"target":"<uuid>"}` and include `key` when a

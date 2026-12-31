@@ -1,29 +1,23 @@
 import { FilterError, parseFilter, parseSubjectFilter, walkDiscoveryFilter, type SubjectFilter } from '@rezics/filter';
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
-import type { KernelClient } from '../index.ts';
 import { parseRetryAfterDeadline } from '../problem.ts';
 import { isSubjectFacetPage, searchCursor } from '../subject-facets.ts';
-import { AgentError, closed, language, result } from './runtime.ts';
+import { AgentError, closed, language, result, type AgentContext } from './runtime.ts';
 import { curie, reviewDigest } from './subject-preview.ts';
+
+export function subjectFilterInput(description: string) {
+  return t.Optional(t.Object({}, { additionalProperties: true, minProperties: 1, maxProperties: 1, description }));
+}
 
 const selection = {
   text: t.Optional(t.String({ pattern: '\\S', maxLength: 512 })),
   language: t.Optional(language),
   typeId: t.Optional(curie),
-  filter: t.Optional(
-    t.Object(
-      {},
-      {
-        additionalProperties: true,
-        minProperties: 1,
-        maxProperties: 1,
-        description:
-          'Native Subject condition in place of typeId. Combine type, statement or saved with and/or/not. A collection must be required by every match. ' +
-          'Example {"and":[{"type":{"in":["rezics:CreativeAsset"]}},{"statement":{"property":"schema:keywords","in":["<tag UUID>"]}}]}. ' +
-          'Use in or range, with optional qualifiers on that statement. Use inverse:true for links from selected IDs.',
-      },
-    ),
+  filter: subjectFilterInput(
+    'Native Subject condition in place of typeId. Combine type, statement or saved with and/or/not. A collection must be required by every match. ' +
+      'Example {"and":[{"type":{"in":["rezics:CreativeAsset"]}},{"statement":{"property":"schema:keywords","in":["<tag UUID>"]}}]}. ' +
+      'Use in or range, with optional qualifiers on that statement. Use inverse:true for links from selected IDs.',
   ),
   limit: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
   cursor: t.Optional(searchCursor),
@@ -63,18 +57,45 @@ function invalid(message: string) {
   return new AgentError(message, { code: 'invalid_arguments', next: 'inspect_schema' });
 }
 
-function condition({ filter, typeId }: Search, requireLibrary?: () => void) {
+export function requireCollectionRead(host: AgentContext, operation: string) {
+  if (!host.canUseAction(operation, 'collection:read'))
+    throw new AgentError('This operation needs a Collection read grant for the selected scope.', {
+      code: 'collection_read_unavailable',
+      next: 'check_access',
+    });
+}
+
+export function subjectCondition(
+  host: AgentContext,
+  operation: 'subject.search' | 'subject.facets' | 'subject.suggest',
+  { filter, typeId }: Search,
+  requireLibrary?: () => void,
+) {
   if (typeId && filter) throw invalid('Use typeId alone or put the Type inside filter.');
   if (!filter && !typeId) return;
   try {
     // Use the same closed, bounded grammar as Kernel. Never drop a rejected predicate and retry as text.
     const parsed = parseSubjectFilter(filter ?? { type: { in: [typeId] } });
+    const nodes = parsed.kind === 'collection' ? [] : Array.from(walkDiscoveryFilter(parsed.filter));
+    const owner = nodes.some((node) => 'owner' in node);
     if (
-      parsed.kind !== 'collection' &&
-      Array.from(walkDiscoveryFilter(parsed.filter)).some((node) => 'owner' in node)
-    ) {
+      operation === 'subject.suggest' &&
+      (parsed.kind === 'collection' ||
+        owner ||
+        nodes.some((node) => 'statement' in node && 'inverse' in node.statement))
+    )
+      throw invalid(
+        'Prefix suggestions cannot apply Collection, owner or inverse conditions. Keep the filter and use subject_search.',
+      );
+    if (parsed.kind === 'collection') requireCollectionRead(host, operation);
+    if (owner) {
       if (!requireLibrary) throw invalid('Private owner conditions are unavailable for this read.');
       requireLibrary();
+      if (!host.canUseAction(operation, 'library_entry:list'))
+        throw new AgentError('The selected owner condition needs a Library read grant.', {
+          code: 'library_read_unavailable',
+          next: 'check_access',
+        });
     }
     return parsed;
   } catch (error) {
@@ -112,12 +133,12 @@ function facetCondition(parsed?: SubjectFilter) {
   }
 }
 
-export async function facets(client: KernelClient, input: Static<typeof facetInput>) {
+export async function facets(host: AgentContext, input: Static<typeof facetInput>) {
   const { propertyId, text, language = 'en', limit = 10, cursor } = input;
   if (cursor?.startsWith(visitPrefix)) throw restart();
   const requested = [{ property: propertyId, size: limit, ...(cursor && { cursor }) }];
-  const response = await client.subjects.$facets.post({
-    ...facetCondition(condition(input)),
+  const response = await host.kernel().subjects.$facets.post({
+    ...facetCondition(subjectCondition(host, 'subject.facets', input)),
     ...(text && { text }),
     languages: [language],
     facets: requested,
@@ -239,7 +260,7 @@ function recoverPage(
 }
 
 /** A dispatcher has one trusted origin and reader. Identical openings still need independent visits. */
-export function createSubjectSearch(mode: CollectionSearchMode) {
+export function createSubjectSearch(host: AgentContext, mode: CollectionSearchMode) {
   const positions = new Map<string, Position>();
 
   function acquire(selection: string, handle: string, first: boolean) {
@@ -276,9 +297,9 @@ export function createSubjectSearch(mode: CollectionSearchMode) {
     return position;
   }
 
-  return async function search(client: KernelClient, input: Search, requireLibrary?: () => void) {
+  return async function search(input: Search, requireLibrary?: () => void) {
     const { text, language, cursor, properties, sort, spoilerThreshold, limit = 10 } = input;
-    const parsed = condition(input, requireLibrary);
+    const parsed = subjectCondition(host, 'subject.search', input, requireLibrary);
     if (!text && !parsed) throw invalid('Supply text, typeId or filter.');
     const collection = parsed?.kind === 'collection';
     const visiting = collection && mode !== 'direct';
@@ -300,7 +321,7 @@ export function createSubjectSearch(mode: CollectionSearchMode) {
     const native = visit ? visit.cursor : cursor;
     let headers: Headers | undefined;
     try {
-      const response = await client.subjects.$search.post(
+      const response = await host.kernel().subjects.$search.post(
         { ...body, ...(native && { cursor: native }) },
         visit
           ? {
