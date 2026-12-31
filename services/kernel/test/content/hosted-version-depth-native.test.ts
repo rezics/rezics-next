@@ -237,3 +237,44 @@ test('nested draft moves repair depth after subtree moves and removals at the ex
   ).toBe(12);
   expect(await readHostedVersionOccurrence(native.pool, oldSnapshot!, deepIds[7]!)).not.toBeNull();
 });
+
+test('a balanced draft retains the untouched depth witness through edits on another branch', async () => {
+  const fixture = await hostedChaptersFixture();
+  closeFixture = fixture.close;
+  const { native, catalogueId, newOccurrenceId } = fixture;
+  const root = newOccurrenceId();
+  const siblings = [newOccurrenceId(), newOccurrenceId(), newOccurrenceId()];
+  const created = await native.command('/v1/hostedCatalogues', {
+    postId: catalogueId,
+    threadId: fixture.threadId,
+    placements: [
+      { occurrenceId: root, parentId: null, position: 0, title: 'Root', kind: 'part' },
+      ...siblings.map((occurrenceId, position) => ({ occurrenceId, parentId: root, position, title: 'Part', kind: 'part' })),
+    ],
+  });
+  const original = (await readHostedRevisionSnapshot(native.pool, catalogueId, created.revisionId))!;
+  const siblingRoot = await readHostedVersionSiblingRoot(native.pool, original, root);
+  const observer = observeSql(native.pool);
+  activeObserver = observer;
+  let expectedRevisionId = created.revisionId;
+  const change = async (method: string, input: Record<string, unknown>) => {
+    const result = await native.command(`/v1/hostedCatalogues/${catalogueId}:${method}`, { expectedRevisionId, ...input }, 200);
+    expectedRevisionId = result.revisionId;
+  };
+  const insert = (occurrenceId: string, parentId: string) =>
+    change('insertDraftPoint', { occurrenceId, parentId, beforeOccurrenceId: null, title: 'Leaf', placement: { kind: 'part' } });
+  for (let i = 0; i < 3; i++) {
+    const leaf = newOccurrenceId();
+    await insert(leaf, siblings[2]!);
+    await change('removeDraftPoint', { occurrenceId: leaf });
+  }
+  await insert(newOccurrenceId(), root);
+  expect(observer.records.filter((row) => row.statement === readChildDepth.sql)).toHaveLength(0);
+  const current = (await readHostedRevisionSnapshot(native.pool, catalogueId, expectedRevisionId))!;
+  expect((await readHostedVersionOccurrence<{ subtreeHeight: number }>(native.pool, current, root))?.value.subtreeHeight).toBe(1);
+  const old = hostedVersionSequence(createHostedVersionWrite(native.pool, original), 'sibling');
+  expect(await old.readNode(siblingRoot!.rootNodeId!)).toMatchObject({
+    maximumSubtreeHeight: 0,
+    maximumSubtreeOccurrenceId: [...siblings].sort()[0],
+  });
+});

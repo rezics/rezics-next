@@ -1,3 +1,4 @@
+import { outlineSubtreeMaximum } from './versioned-outline-sequence.ts';
 import {
   hostedVersionSequence,
   stageHostedVersionOccurrence,
@@ -20,9 +21,23 @@ export type HostedVersionMaterializedNode<Value extends object> = Readonly<{
   treeParentId: string | null;
   height: number;
   count: bigint;
+  subtreeHeight: number;
+  maximumSubtreeHeight: number;
+  maximumSubtreeOccurrenceId: string;
   chapterWeight: 0n | 1n;
   chapterCount: bigint;
 }>;
+
+export function materializedDepth<Value extends object>(
+  id: string,
+  subtreeHeight: number,
+  left: HostedVersionMaterializedNode<Value> | null,
+  right: HostedVersionMaterializedNode<Value> | null,
+) {
+  const maximum = outlineSubtreeMaximum(id, subtreeHeight, left, right);
+  if (!maximum) throw new Error('Balanced outline has an unmeasured child');
+  return { subtreeHeight, ...maximum };
+}
 
 export type HostedVersionMaterializedSiblingRoot = Readonly<{
   parentId: string | null;
@@ -41,19 +56,7 @@ export function stageHostedVersionMaterializedNodes<Value extends object>(
   write: HostedVersionWrite<Value>,
   nodes: readonly HostedVersionMaterializedNode<Value>[],
 ): void {
-  for (const node of nodes) {
-    hostedVersionSequence(write, node.indexKind).writeNode({
-      id: node.id,
-      value: node.value,
-      leftId: node.leftId,
-      rightId: node.rightId,
-      treeParentId: node.treeParentId,
-      height: node.height,
-      count: node.count,
-      chapterWeight: node.chapterWeight,
-      chapterCount: node.chapterCount,
-    });
-  }
+  for (const { indexKind, ...node } of nodes) hostedVersionSequence(write, indexKind).writeNode(node);
 }
 
 export function stageHostedVersionMaterializedSiblingRoots<Value extends object>(

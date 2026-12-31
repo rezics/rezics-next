@@ -259,6 +259,24 @@ async function setTreeParent<Value>(
   if (node.treeParentId !== treeParentId) access.writeNode({ ...node, treeParentId });
 }
 
+type DepthChild = Pick<VersionedOutlineSequenceNode<unknown>, 'maximumSubtreeHeight' | 'maximumSubtreeOccurrenceId'>;
+
+/** Initial balanced trees and later rotations must choose the same witness for tied heights. */
+export function outlineSubtreeMaximum(id: string, height: number, left: DepthChild | null, right: DepthChild | null) {
+  let maximumSubtreeHeight = height;
+  let maximumSubtreeOccurrenceId = id;
+  for (const child of [left, right]) {
+    if (!child) continue;
+    const { maximumSubtreeHeight: depth, maximumSubtreeOccurrenceId: witness } = child;
+    if (depth == null || witness == null) return null;
+    if (depth > maximumSubtreeHeight || (depth === maximumSubtreeHeight && witness < maximumSubtreeOccurrenceId)) {
+      maximumSubtreeHeight = depth;
+      maximumSubtreeOccurrenceId = witness;
+    }
+  }
+  return { maximumSubtreeHeight, maximumSubtreeOccurrenceId };
+}
+
 /** Reattach existing logical nodes and recompute only their local summaries. */
 async function rebuild<Value>(
   access: VersionedOutlineSequenceReadWriteSet<Value>,
@@ -284,34 +302,8 @@ async function rebuild<Value>(
     node.subtreeHeight !== undefined ||
     left?.maximumSubtreeHeight !== undefined ||
     right?.maximumSubtreeHeight !== undefined;
-  const hasCompleteChildren =
-    (left === null ||
-      (left.maximumSubtreeHeight !== null &&
-        left.maximumSubtreeHeight !== undefined &&
-        left.maximumSubtreeOccurrenceId !== null &&
-        left.maximumSubtreeOccurrenceId !== undefined)) &&
-    (right === null ||
-      (right.maximumSubtreeHeight !== null &&
-        right.maximumSubtreeHeight !== undefined &&
-        right.maximumSubtreeOccurrenceId !== null &&
-        right.maximumSubtreeOccurrenceId !== undefined));
   const maximum =
-    tracksSubtreeHeight && node.subtreeHeight !== null && node.subtreeHeight !== undefined && hasCompleteChildren
-      ? [
-          { height: node.subtreeHeight, occurrenceId: node.id },
-          ...(left === null
-            ? []
-            : [{ height: left.maximumSubtreeHeight!, occurrenceId: left.maximumSubtreeOccurrenceId! }]),
-          ...(right === null
-            ? []
-            : [{ height: right.maximumSubtreeHeight!, occurrenceId: right.maximumSubtreeOccurrenceId! }]),
-        ].reduce((best, candidate) =>
-          candidate.height > best.height ||
-          (candidate.height === best.height && candidate.occurrenceId < best.occurrenceId)
-            ? candidate
-            : best,
-        )
-      : null;
+    node.subtreeHeight == null ? null : outlineSubtreeMaximum(node.id, node.subtreeHeight, left, right);
   const updated: VersionedOutlineSequenceNode<Value> = {
     ...node,
     leftId,
