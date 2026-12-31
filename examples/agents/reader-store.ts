@@ -1,6 +1,7 @@
 import { Database, constants as sqlite } from 'bun:sqlite';
 import { closeSync, constants, lstatSync, openSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
+import type { ContinuityStore } from '@rezics/client/agent';
 import type { ReaderSyncStore } from '@rezics/client/reader-sync';
 
 const readerId = 0x525a5244; // RZRD
@@ -11,6 +12,7 @@ const collectionReviewId = 0x525a4c52; // RZLR
 const watchId = 0x525a5754; // RZWT
 const outcomeBytes = 16 * 1024;
 type ReaderStore = ReaderSyncStore & { close(): void };
+type TaskStore = ContinuityStore & { close(): void };
 
 function protect<T>(action: () => T): T {
   try {
@@ -175,29 +177,46 @@ function openCheckpoint<T>(
 
 /** The complete reviewed page and the next position become visible in the same commit. */
 export function openContinuityStore(path: string) {
-  return openCheckpoint(path, continuityId, (store, db, current) => {
+  return openCheckpoint<TaskStore>(path, continuityId, (store, db, current) => {
     const insert = db.query<void, [number, string]>('INSERT INTO review_page(page, payload) VALUES (?, ?)');
     const read = db.query<{ payload: string }, [number]>('SELECT payload FROM review_page WHERE page = ?');
     const remove = db.query<void, []>(
       'DELETE FROM review_page WHERE page IN (SELECT page FROM review_page ORDER BY page LIMIT 16)',
     );
     const remaining = db.query<{ page: number }, []>('SELECT page FROM review_page ORDER BY page LIMIT 1');
+    const expired = new Error();
+    function outsideTransaction<T>(action: () => T) {
+      return protect(() => {
+        // A host approval callback must never inspect or mutate the uncommitted task.
+        if (db.inTransaction) throw new Error();
+        return action();
+      });
+    }
     return {
-      ...store,
-      append(version: number, value: unknown, page: number, outcomes: unknown) {
-        return protect(() => {
+      close: () => outsideTransaction(store.close),
+      load: () => outsideTransaction(store.load),
+      commit(version, value, isCurrent, page) {
+        return outsideTransaction(() => {
           current();
-          const payload = JSON.stringify(outcomes);
-          if (!Number.isSafeInteger(page) || !payload || Buffer.byteLength(payload) > outcomeBytes) throw new Error();
-          return db.transaction(() => {
-            if (!store.save(version, value)) return false;
-            insert.run(page, payload);
-            return true;
-          }).immediate();
+          const payload = page && JSON.stringify(page.outcomes);
+          if (page && (!Number.isSafeInteger(page.page) || !payload || Buffer.byteLength(payload) > outcomeBytes))
+            throw new Error();
+          try {
+            // Wait for readers and writers up front, then check approval after both writes.
+            return db.transaction(() => {
+              if (!store.save(version, value)) return false;
+              if (page && payload) insert.run(page.page, payload);
+              if (isCurrent() !== true) throw expired;
+              return true;
+            }).exclusive();
+          } catch (error) {
+            if (error === expired) return false;
+            throw error;
+          }
         });
       },
       page(page: number): unknown {
-        return protect(() => {
+        return outsideTransaction(() => {
           current();
           const row = read.get(page);
           if (!row || Buffer.byteLength(row.payload) > outcomeBytes) throw new Error();
@@ -205,7 +224,7 @@ export function openContinuityStore(path: string) {
         });
       },
       purge(version: number) {
-        return protect(() => {
+        return outsideTransaction(() => {
           current();
           return db.transaction(() => {
             if (store.load().version !== version) throw new Error();

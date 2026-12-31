@@ -10,6 +10,7 @@ import {
   revokeContinuity,
   rezicsAgent,
   type AgentOptions,
+  type ContinuityStore,
 } from '@rezics/client/agent';
 import { mcpSession } from './cli.ts';
 import { openContinuityStore } from './reader-store.ts';
@@ -91,7 +92,7 @@ function example(path: string, count: number) {
     allowRetry() {
       const { version, value } = store.load();
       (value as { pending: { retryAt: number } }).pending.retryAt = 0;
-      expect(store.save(version, value)).toBe(true);
+      expect(store.commit(version, value, () => true)).toBe(true);
       return store.load().version;
     },
     reopen() {
@@ -113,6 +114,28 @@ async function review(count: number, run: (task: ReturnType<typeof example>) => 
     task.close();
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+// Simulate a lock wait crossing a deadline only at SQLite's final approval check.
+function atCommit(store: ContinuityStore, deadline: () => number): ContinuityStore {
+  return {
+    ...store,
+    commit(version, value, isCurrent, page) {
+      return store.commit(
+        version,
+        value,
+        () => {
+          try {
+            setSystemTime(new Date(deadline()));
+            return isCurrent();
+          } finally {
+            setSystemTime();
+          }
+        },
+        page,
+      );
+    },
+  };
 }
 
 test('MCP suggestions survive restart and the owner reaches the last Subject after the first key disappears', () =>
@@ -308,6 +331,28 @@ test('a cancellation during transport prevents a late receipt from reopening the
     expect(revokeContinuity(store, store.load().version)).toMatchObject({ outstanding: true });
   }));
 
+test('a delayed start needs a live credential and renewal cannot approve itself after the old deadline', () =>
+  review(1, async (f) => {
+    const exp = Math.ceil(Date.now() / 1000) + 120;
+    f.connection.token = token(f.connection.accountId, exp);
+    const settings = { ...f.connection, ...f.selection() };
+    const { store } = settings;
+    let deadline = exp * 1000;
+    const delayed = createContinuityHost({ ...settings, store: atCommit(store, () => deadline) });
+    await expect(delayed.start({ kind: 'shelf' })).rejects.toThrow();
+    expect(store.load()).toEqual({ version: 0, value: null });
+
+    const owner = f.owner();
+    await owner.start({ kind: 'shelf' });
+    const initial = store.load();
+    deadline -= 60_000;
+    expect(store.commit(initial.version, { ...(initial.value as object), expiresAt: deadline }, () => true)).toBe(true);
+    const before = store.load();
+    await expect(delayed.renew(before.version)).rejects.toThrow();
+    expect(store.load()).toEqual(before);
+    expect((await owner.renew(before.version)).expiresAt).toBeGreaterThan(deadline);
+  }));
+
 test('expiry withholds past results immediately and removes them in bounded batches', () =>
   review(6 * 17, async (f) => {
     const host = f.owner();
@@ -318,7 +363,7 @@ test('expiry withholds past results immediately and removes them in bounded batc
     }
     const store = f.selection().store;
     const record = store.load();
-    store.save(record.version, { ...(record.value as object), expiresAt: 1 });
+    store.commit(record.version, { ...(record.value as object), expiresAt: 1 }, () => true);
     await expect(host.outcomes(17)).rejects.toThrow();
     expect(purgeContinuity(store).done).toBe(false);
     expect(() => store.page(1)).toThrow();
@@ -643,6 +688,45 @@ test('a Library selection belongs to one export and still needs an exact owner d
     const saved = await taskSnapshot(settings, owner, (await owner.status()).version, 1);
     await expect(taskSelectionCode(saved.file, [2])).rejects.toThrow();
     expect(f.writes).toHaveLength(0);
+  }));
+
+test('a Web copy expiring at commit leaves the approved page and the unfinished preview intact', () =>
+  review(7, async (f) => {
+    f.connection.token = token(f.connection.accountId, Math.ceil(Date.now() / 1000) + 3600);
+    const owner = f.owner();
+    const initial = await owner.start({ kind: 'shelf' });
+    const first = await owner.step(initial.version);
+    const saved = await owner.review(first.version, () => ({ selected: [2] }));
+    await owner.step(saved.version);
+    const view = await owner.status();
+    const { store } = f.selection();
+    const before = store.load();
+    const approved = store.page(1);
+    let deadline = 0;
+    let checked = false;
+    const delayed = atCommit(store, () => {
+      checked = true;
+      return deadline;
+    });
+    const settings = { ...f.connection, ...f.selection(), store: delayed };
+    await expect(
+      webReview(settings, owner, view, [], async (screen) => {
+        if (screen.confirm === 'export') return 'export';
+        if (screen.code) {
+          const file = parseTaskReview(readFileSync(String(screen.lines[1])), settings.accountId);
+          deadline = file.expiresAt;
+          return taskSelectionCode(file, [1]);
+        }
+        return screen.confirm === 'save' ? 'save' : 'enter';
+      }),
+    ).rejects.toThrow();
+    expect(checked).toBe(true);
+    f.reopen();
+    const reopened = f.selection().store;
+    expect(reopened.load()).toEqual(before);
+    expect(reopened.page(1)).toEqual(approved);
+    expect(() => reopened.page(2)).toThrow();
+    expect(await f.owner().review(view.version, () => ({ selected: [1] }))).toMatchObject({ pages: 2, processed: 7 });
   }));
 
 test('a renamed Subject or a changed assignment invalidates a returning Web selection before approval', () =>

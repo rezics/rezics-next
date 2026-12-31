@@ -1,12 +1,14 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
-import type { ReaderSyncStore } from './reader-sync-checkpoint.ts';
 import { AgentError, closed, id } from './runtime.ts';
 
-/** One host-selected task. append must compare the version and commit the head and page atomically.
+/** One host-selected task. Commit the next version and optional page atomically.
+ * Compare the version under lock and call isCurrent synchronously just before commit.
+ * Return false without changes on a conflict or expired approval.
  * purge removes one bounded batch at the given revoked version and returns true when empty. */
-export interface ContinuityStore extends ReaderSyncStore {
-  append(version: number, value: unknown, page: number, outcomes: unknown): boolean;
+export interface ContinuityStore {
+  load(): { version: number; value: unknown };
+  commit(version: number, value: unknown, isCurrent: () => boolean, page?: { page: number; outcomes: unknown }): boolean;
   page(page: number): unknown;
   purge(version: number): boolean;
 }
@@ -145,7 +147,7 @@ export function unavailable(): never {
 }
 
 export function changed(): never {
-  throw new AgentError('This task changed. Inspect the current checkpoint. A sent command can still apply.', {
+  throw new AgentError('The task or its approval changed. Inspect the checkpoint. A sent command can still apply.', {
     code: 'continuity_changed',
     next: 'read_state',
   });
@@ -225,7 +227,8 @@ export function revokeContinuity(store: ContinuityStore, expectedVersion: number
   else {
     checkTask(value);
     tombstone = { revoked: true, outstanding: value.pending !== null || value.uncertainLinks > 0 };
-    if (!store.save(version, tombstone)) changed();
+    // Offline revocation needs only the version fence, even after access expires.
+    if (!store.commit(version, tombstone, () => true)) changed();
   }
   return tombstone;
 }

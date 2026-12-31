@@ -23,6 +23,7 @@ import {
 } from './continuity-checkpoint.ts';
 import { memoTools } from './knowledge-memos.ts';
 import { AgentDelivery, AgentError, closed, dispatcher, id, result, tool, type AgentContext, type AgentOptions } from './runtime.ts';
+import { taskReviewDeadline } from './task-review.ts';
 
 export {
   purgeContinuity,
@@ -325,6 +326,12 @@ function host(options: Options, owner: boolean) {
     const { version, state, expiresAt } = view;
     return { version, state, expiresAt };
   }
+  function commit(session: Channel, expiresAt: number, revision: number, task: Task, page?: Receipt) {
+    // The store compares the version itself. Never reopen it from the commit callback.
+    const deadline = taskReviewDeadline(options, expiresAt);
+    const isCurrent = () => session.context.canAccess('draft') && Date.now() < deadline;
+    if (!store.commit(revision, task, isCurrent, page && { page: page.page, outcomes: page })) changed();
+  }
   function open(expected?: number) {
     const { seen, task: value } = readTask(options, origin, accountId, owner, expected);
 
@@ -344,7 +351,8 @@ function host(options: Options, owner: boolean) {
       checkTask(task);
       guard();
       if (page && !Value.Check(receipt, page)) unavailable();
-      if (!(page ? store.append(revision, task, page.page, page) : store.save(revision, task))) changed();
+      // Even a renewal must still be authorized by the original task.
+      commit(session, value.expiresAt, revision, task, page);
       revision++;
       guard();
       return summary(task, revision);
@@ -392,7 +400,7 @@ function host(options: Options, owner: boolean) {
       pending: null,
     };
     checkTask(task);
-    if (!store.save(0, task)) changed();
+    commit(session, task.expiresAt, 0, task);
     return summary(task, 1);
   }
 

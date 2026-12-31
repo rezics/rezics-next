@@ -75,8 +75,10 @@ test('a review cannot adopt a paired session and a failed receipt append cannot 
       expect(() => openContinuityStore(path)).toThrow();
       expect(() => openAgentActivityStore(path)).toThrow();
       expect(() => openPersonalSessionStore(path + '.review')).toThrow();
-      expect(task.append(0, 'first', 1, [1])).toBe(true);
-      expect(() => task.append(1, 'second', 1, [2])).toThrow();
+      expect(task.commit(0, 'first', () => true, { page: 1, outcomes: [1] })).toBe(true);
+      expect(() => task.commit(1, 'second', () => true, { page: 1, outcomes: [2] })).toThrow();
+      expect(task.commit(0, 'stale', () => true)).toBe(false);
+      expect(() => task.commit(1, 'nested', () => task.load().version === 2)).toThrow();
       expect(task.load()).toEqual({ version: 1, value: 'first' });
       expect(task.page(1)).toEqual([1]);
       expect(session.load()).toEqual({ version: 1, value: { generation: 1 } });

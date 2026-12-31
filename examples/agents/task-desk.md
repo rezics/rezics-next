@@ -54,8 +54,9 @@ the same device. Sign in to the same account and keep the terminal open.
 The desk hides the task when the task, paired connection or manual account token expires.
 The copy expires at that same deadline or after ten minutes, whichever comes first. A copy
 already open in a browser cannot see a revocation or a newer decision. The desk checks its own
-original export, expiry, task version, preview, permission and source again. The code only
-suggests positions. Treat the file, text and code as unverified. Never send them to an
+original export, expiry, task version, preview, permission and source again. If the copy
+expires while the desk waits to save, the open preview and previous decisions stay intact.
+The code only suggests positions. Treat the file, text and code as unverified. Never send them to an
 assistant. If the desk closes, a name or permission changes, or a code fails, reopen the
 task and make a new export. The browser never connects to the desk.
 
