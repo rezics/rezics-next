@@ -117,7 +117,10 @@ the analytics result.
   four first-slot reads. The existing decoder rejects mixed catalogues and duplicate revisions. A version
   request costs one owner read, one exact metadata read and one outline page of at most 20 entries.
   All bounds include the additional native authorization and source checks in their respective owner contracts.
-  Web keeps one applied result and at most one in-flight replacement. No new indexes or maintenance jobs exist.
+  Web keeps one applied result and at most one in-flight replacement. The Book picker and exact outline
+  retain up to eight prior request addresses in the visit. A return reads that address again, including
+  the inventory viewer and coverage binding or the exact Book revision. A fresh visit without a known
+  page position offers unnumbered navigation until restart. No new indexes or maintenance jobs exist.
 
 ## Acceptance
 
@@ -131,7 +134,8 @@ uses the generated route, a signed-in story session and illustrative native repo
 Back and read counts. `RoutedCaseReturn` follows a report from its filing day into the exact case and
 back twice. The second read withholds that filing, so focus returns to the date heading.
 `RoutedAccessLost` delays the report reads, then denies access and checks removal of
-private rows and actions. `AuthorRetry` checks focus after recovery. Verify the Book picker, chart and event
+private rows and actions. `AuthorRetry` checks focus after recovery. `AuthorChoosingABook` and
+`ExactOutline` cover replacement and return in each private list. Verify the Book picker, chart and event
 rows fit the article including their hover and focus surfaces. Check confirmed empty results and a withheld
 chapter. On the integrated routes, switch accounts, revoke access and use Back. Only an admitted current
 reader can see the rows, titles and private actions. Verify queue return, Book selection and explicit Studio

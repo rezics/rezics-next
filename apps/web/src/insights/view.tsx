@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { insightCursor, selectInsightWindow, type InsightWindow } from './windows';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
@@ -10,7 +12,7 @@ import { PageHeading } from '../shell/page-heading';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { BookSummary, Days, RealmActivity } from './activity';
 import { Comparison } from './comparison';
-import type { Inventory, Result, Scope, Version } from './contract';
+import type { Inventory, Result, Version } from './contract';
 import { count, dayLabel, timestamp } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
 import { WorkspaceNavigation, type RecordVisit } from './navigation';
@@ -146,18 +148,19 @@ type Props = {
   visit?: RecordVisit;
   days: Days;
   onDays: (days: Days) => void;
-  scope: Scope;
+  request: InsightWindow;
   result: Result | null;
   busy: boolean;
-  onRead: (scope: Scope) => void;
+  onRead: (request: InsightWindow) => void;
 };
 
-export function InsightsView({ scope, result, busy, days, onDays, onRead, visit }: Props) {
+export function InsightsView({ request, result, busy, days, onDays, onRead, visit }: Props) {
+  const { scope, trail } = request;
   const { titleRef, remember } = useInsightReadFocus(busy, result);
-  function read(control: HTMLElement, selection: Scope = scope) {
+  function read(control: HTMLElement, selection = request) {
     if (busy) return;
     remember(control);
-    onRead(selection);
+    onRead({ ...selection });
   }
 
   const realm = scope.kind === 'realm';
@@ -167,9 +170,8 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
       ? m.studio_book_history_inspect()
       : m.rw_insights_book();
   const activity = result?.kind === 'realm' || result?.kind === 'book' ? result : null;
-  const next = result?.kind === 'inventory' || result?.kind === 'version' ? result.next : null;
-  const later =
-    (scope.kind === 'inventory' && scope.page !== null) || (scope.kind === 'version' && scope.cursor !== null);
+  const cursor = insightCursor(scope);
+  const later = cursor !== undefined;
   const ready = result !== null && !['denied', 'unavailable', 'stale'].includes(result.kind);
   return (
     <article
@@ -256,50 +258,33 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
       {activity?.kind === 'realm' && <Queue activity={activity} />}
       {result?.kind === 'inventory' && <Books page={result} days={days} later={later} />}
       {result?.kind === 'version' && <Outline page={result} later={later} />}
-      {(next || later) && result?.kind !== 'denied' && (
-        <div className="flex flex-wrap gap-2">
-          {later && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              focusableWhenDisabled
-              onClick={(event) => {
-                if (scope.kind === 'inventory') read(event.currentTarget, { ...scope, page: null });
-                if (scope.kind === 'version') read(event.currentTarget, { ...scope, cursor: null });
-              }}
-            >
-              {m.moderation_signals_first()}
-            </Button>
-          )}
-          {next && result?.kind === 'inventory' && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={busy}
-              focusableWhenDisabled
-              onClick={(event) =>
-                read(event.currentTarget, { kind: 'inventory', page: { cursor: next, expected: result.binding } })
-              }
-            >
-              {m.studio_books_more()}
-            </Button>
-          )}
-          {next && scope.kind === 'version' && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={busy}
-              focusableWhenDisabled
-              onClick={(event) => read(event.currentTarget, { ...scope, cursor: next })}
-            >
-              {m.studio_book_history_outline_next()}
-            </Button>
-          )}
-        </div>
+      {(result?.kind === 'inventory' || result?.kind === 'version') && (
+        <VisitedPageNavigation
+          current={cursor}
+          offered={result.next}
+          trail={trail}
+          busy={busy}
+          section={result.kind === 'inventory' ? m.rw_insights_choose() : m.rw_insights_version()}
+          onSelect={(target, move, trigger) => {
+            const selection = selectInsightWindow(request, result, target, move);
+            if (selection) read(trigger, selection);
+          }}
+        />
+      )}
+      {later && (result?.kind === 'stale' || result?.kind === 'unavailable') && (
+        <Button
+          className="ui-control"
+          type="button"
+          variant="ghost"
+          disabled={busy}
+          focusableWhenDisabled
+          onClick={(event) => {
+            const first = selectInsightWindow(request, result, undefined, 'first');
+            if (first) read(event.currentTarget, first);
+          }}
+        >
+          {m.moderation_signals_first()}
+        </Button>
       )}
     </article>
   );
