@@ -913,7 +913,6 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         maintenance: createShelfMaintenanceOps({
           pool: dependencies.pool,
           access,
-          client: workClient,
           clock,
           ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
         }),

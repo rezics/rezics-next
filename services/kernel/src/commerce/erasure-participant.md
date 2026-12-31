@@ -50,8 +50,9 @@ further downstream duties.
 
 Reconciliation, royalty accounting and marking statements paid can have obligations after deletion.
 They require separate financial custody evidence. Applying an ordinary writer seal to the payee
-would prevent required payment. Named Checkout and repair workflows still need their real SDK
-dispositions. Registration alone supplies no installation cut or historical evidence.
+would prevent required payment. New payment, creator sales and subject offer jobs keep their
+state in Commerce. Each former named workflow still needs its original SDK disposition.
+Registration alone supplies no installation cut or historical evidence.
 
 After physical cleanup commits, the participant reads the current Commerce family proof.
 The Access acknowledgement transaction locks the original barrier, progress, history proof and
