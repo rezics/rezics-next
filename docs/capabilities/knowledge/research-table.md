@@ -84,6 +84,77 @@ remove saved view references and check how many answers will be lost.
    the previous records, view, page and checks. New numbers stay retired.
    For a saved table, wait for **Saved** after adding or undoing.
 
+## Keep findings from a personal agent
+
+Suppose a source changed an estimate from 12% to 2%. You need the original
+passage and the correction for next week. In the
+[private citation review](../../../apps/web/src/knowledge/history-recovery.md#review-the-effect-of-a-correction),
+choose the findings to keep. Decisions in the open checklist clear on close.
+Ask your agent to prepare those findings in a new account table or in a
+specific existing one. Give the agent your explicit picks in the trusted host.
+The browser does not send checklist decisions to an agent.
+
+1. Choose the current note and the exact earlier save for the original
+   estimate. Choose the current passage separately for the correction.
+   Review each proposed finding alongside its source excerpt. Check whether
+   the evidence covers the claim, especially for a whole-note reference.
+2. For an existing table, check the name, ID and saved version. Decide
+   whether to add a new record or fill an empty slot in a numbered record.
+   Check every repeated source, including matches outside your filters.
+   Two passages from the same note can warrant two records.
+3. Approve the exact private save separately. The table stores typed text and
+   pinned note addresses. Preview excerpts stay in the host unless you put
+   them into a field. Review copied text before any later export.
+4. Follow **Notes → Research table → My tables → In my account**.
+   Refresh the account list if needed. Match the last eight characters of
+   the receipt's table ID, the name, saved time and record count. The
+   [table page](../../../apps/web/src/routes/knowledge/index.tsx) opens the
+   library with `/knowledge?view=table`. It accepts no private table address.
+5. Choose **Clear filters** if the opening view hides a record. Check the
+   returned numbers beside the titles. Open a title, [check its source](#check-the-source-of-a-finding)
+   and edit the finding. Choose **Apply** and wait for **Saved**. A citation
+   stays on the reviewed save even if the note changes again.
+
+If a reply was lost, keep the original approved input and key. Check your
+account before another decision. Creating a fresh table with the same name
+can produce a duplicate. If another device edited the table, review those
+changes and choose the remaining gaps again.
+
+### Host workflow and limits
+
+The [Knowledge guide](../../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md#keep-an-evidence-checklist-in-a-private-research-table)
+describes the same calls for CLI, MCP and SDK hosts. The
+[SDK example](../../../packages/client/examples/knowledge-table.ts) takes verified
+pins and explicit findings from one checklist and returns a proposal for review.
+Keep `knowledge` in the selected topics.
+
+- [Account discovery](../../../packages/client/src/agent/knowledge-table-read.ts)
+  uses one native page of 20 summaries. A window reads one complete private
+  table under its version, filters the bounded records locally and returns up
+  to ten with selected values, slot names and native property definitions.
+  Only a request for the reference field returns the locator. Table access
+  and private note access are separate.
+- [Preparation](../../../packages/client/src/agent/knowledge-table-plan.ts)
+  verifies one current private head per picked notebook and document pair,
+  plus one exact read per selected earlier pin. It checks up to ten records,
+  with excerpts of up to 280 units outside spoilers. A citation to a passage
+  requires visible text in that exact block. Only the explicit picks supply
+  addresses. Preparation and confirmation each repeat these checks.
+- [Confirmation](../../../packages/client/src/agent/knowledge-table.ts)
+  binds the owner, origin, operation, command key, proposed changes and
+  evidence to the review. The native [revise operation](../../../services/kernel/src/content/knowledge-contract.md#named-research-tables)
+  can replace a full snapshot. The agent tool accepts additions and empty
+  slots only. It preserves untouched answers, references and saved views,
+  validates the entire candidate with the shared reader and submits it with
+  the original version guard. Note checks and the table write are separate.
+  A receipt may refer to a superseded version.
+- An uncertain revision can replay against the original base or an exact
+  match for the proposed snapshot using the original guard and key. A
+  different current snapshot requires reconciliation. The
+  [dispatcher regression](../../../packages/client/tests/agent-knowledge-table.test.ts)
+  covers that race, a hidden duplicate, a missing field in the last record
+  of a full table and interrupted creation with an earlier citation.
+
 ## Bring in answers from memos
 
 1. In Notes, download a [memo JSON export](../../../apps/web/src/knowledge/memo-portability.md)
