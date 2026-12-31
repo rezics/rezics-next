@@ -1,4 +1,10 @@
-import { PERSONAL_AGENT_CLIENT_ID, personalAgentLifetimeSeconds } from '@rezics/auth-contract';
+import {
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_SCOPES,
+  personalAgentActions,
+  personalAgentAllows,
+  personalAgentLifetimeSeconds,
+} from '@rezics/auth-contract';
 import { proofClockSkewSeconds } from '@rezics/auth-contract/dpop';
 import { expect, test } from 'bun:test';
 import { calculateJwkThumbprint, decodeProtectedHeader } from 'jose';
@@ -9,6 +15,65 @@ import {
   resumePersonalAgent,
   type PersonalSessionStore,
 } from '../src/personal-agent.ts';
+
+test('private Studio owner checks leave the exact draft commands behind write approval', () => {
+  const read = ['agent_studio:read'];
+  const write = ['agent_studio:write'];
+  const owner = ['manuscript:read', 'manuscript:revise'];
+  expect(personalAgentActions(read, 'manuscript.get_document')).toEqual(owner);
+  expect(personalAgentActions(read, 'manuscript.get_title')).toEqual(['manuscript:edit_title']);
+  for (const operation of ['manuscript.create_document', 'manuscript.revise_document']) {
+    expect(personalAgentActions(read, operation)).toBeUndefined();
+    expect(personalAgentActions(write, operation)).toEqual(owner);
+  }
+  const opening = [...owner, 'post:read', 'post:revise', 'realm:read', 'thread:read'];
+  expect(personalAgentActions(read, 'own_hosted_catalogues.list')).toEqual(['account:read', ...opening]);
+  expect(personalAgentActions(write, 'hosted_catalogue.insert_draft_point')).toEqual(opening);
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'hosted_catalogue.prepare_release_activate')).toBeUndefined();
+  const languages = 'hosted_catalogue.occurrence_languages';
+  expect(personalAgentActions(['agent_progress:read'], languages)).toEqual(['post:read']);
+  expect(personalAgentActions([...read, 'agent_progress:read'], languages)).toEqual(opening);
+});
+
+test('additional private reads and edit advice follow independent approvals on the selected operation', () => {
+  const progress = ['agent_progress:read'];
+  const subjects = ['agent_subjects:read'];
+  const collections = ['agent_collections:read'];
+  const library = ['agent_library:read'];
+  const day = 'library_reading_day.list';
+  expect(personalAgentActions(progress, day)).not.toContain('progress_session:update');
+  expect(personalAgentActions([...progress, 'agent_progress:write'], day)).toContain('progress_session:update');
+  for (const id of ['subject.get', 'subject.members']) {
+    expect(personalAgentActions(subjects, id)).toEqual(['subject:read']);
+    expect(personalAgentActions([...subjects, ...collections], id)).toContain('collection:read');
+  }
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'subject.suggest')).toEqual(['subject:read']);
+  const marker = 'collection_member.update';
+  expect(personalAgentActions(['agent_collections:write'], marker)).toEqual(['collection:update']);
+  expect(personalAgentActions([...collections, 'agent_collections:write'], marker)).toContain('collection:read');
+  const members = 'collection_member.list';
+  expect(personalAgentActions([...collections, ...progress], members)).toEqual([
+    'collection:read',
+    'progress_session:list',
+  ]);
+  expect(personalAgentActions([...collections, ...library], members)).toEqual([
+    'collection:read',
+    'copy:list',
+    'library_entry:list',
+  ]);
+  const report = 'library_reading_insights.report';
+  expect(personalAgentActions(progress, report)).not.toContain('copy:list');
+  expect(personalAgentActions([...progress, ...library], report)).toContain('copy:list');
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, report)).not.toContain('rating:vote');
+});
+
+test('even all personal scopes exclude public endorsements and inbox-wide acknowledgements', () => {
+  expect(personalAgentAllows(['agent_community:write'], 'notifications.mark_one_seen')).toBe(true);
+  for (const id of ['notifications.mark_seen', 'subject_designation.put', 'collection_designation.put']) {
+    expect(personalAgentAllows(PERSONAL_AGENT_SCOPES, id)).toBe(false);
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, id)).toBeUndefined();
+  }
+});
 
 // Local, synthetic issuer responses. Auth and Kernel cover actual token verification together.
 function fixture(lifetime: 'once' | 'session' = 'session', issuerOffset = 0) {

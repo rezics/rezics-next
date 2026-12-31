@@ -60,13 +60,14 @@ bun --no-env-file examples/agents/audit.ts --json |
   personal session interface with the same operation filter as the signed client. All
   transports refuse requests. Each profile's operation links are the union of possible calls.
 - `pairing.eligible` lists tools with an eligible path for every audited selection.
-  `partial` means only some selections qualify. For instance, the Collection designation
-  tools can use a personal grant for Collections while catalogue designations need another
-  channel. `outside` lists operations missing from the grant. `missingAction` identifies an
-  additional action missing for that input on an otherwise eligible operation.
-  `withheldByHost` marks a path
-  the dispatcher omits even with those operation grants. For example, a personal sidebar
-  grant cannot change notification settings through the same preference endpoint.
+  `partial` means only some selections qualify. For instance, a personal grant can inspect
+  a Collection designation. Inspecting a catalogue designation or issuing or withdrawing
+  either endorsement requires another channel. `outside` lists operations missing from
+  the grant. An `action` array names the operation followed by the native actions this input
+  requires. For example, a presence filter consults Library records, copies and reading sessions.
+  `missingAction` identifies requirements no personal grant can satisfy. `withheldByHost`
+  marks a path the dispatcher omits even with those operation grants. For example, a personal
+  sidebar grant cannot change notification settings through the same preference endpoint.
 - `pairing.unavailable` splits into `manualOnly` (observed only in the trusted account host)
   and `guestWithoutPairing` (a guest path exists). Public exposure on a route does not grant
   a personal session access. `local` tools need no Kernel call. `separateHosts` identifies

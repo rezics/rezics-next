@@ -7,6 +7,10 @@ The separate Node entry `@rezics/auth-contract/dpop` signs and verifies [install
 
 [Device client IDs and scope validation](src/device.ts) distinguish Library from a
 [personal host](src/personal-agent.ts). A personal capability authorizes only named operations.
+Kernel selects the native actions for each operation. An owner check on a private manuscript
+requires both read and revision authority even for a preview. Command IDs still require write
+approval. Optional private filters consult only lists the user has approved. Collection
+editing excludes public endorsements. Inbox acknowledgements cover a single notice.
 The native admission port receives the verified client ID on every live check.
 
 ## Boundaries

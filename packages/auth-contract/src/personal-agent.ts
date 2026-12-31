@@ -201,6 +201,7 @@ allow(
   'library_operation.get',
   'library_operation.outcomes',
 );
+// Collection editing never authorizes a public endorsement on behalf of an issuer.
 allow('agent_collections:write', ['collection:create'], 'collection.create');
 allow(
   'agent_collections:write',
@@ -211,11 +212,6 @@ allow(
   'collection_member.update',
   'collection_member.move',
   'collection_member.transfer',
-);
-allow(
-  ['agent_collections:read', 'agent_collections:write'],
-  ['collection:read', 'collection:update'],
-  'collection_designation.put',
 );
 
 allow(
@@ -257,10 +253,19 @@ allow(
   'definitions.read_active',
   'definitions.read_release',
 );
-allow('agent_studio:read', ['account:read'], 'own_hosted_catalogues.list', 'own_hosted_catalogues.get');
+// The stored opening selects the authority. Even the owner inventory rechecks the private
+// opening. In a manuscript the owner guard requires both checks on reads and commands.
+const manuscriptOwner = ['manuscript:read', 'manuscript:revise'];
+const catalogueOwner = [...manuscriptOwner, 'post:revise', 'post:read', 'thread:read', 'realm:read'];
 allow(
   'agent_studio:read',
-  ['manuscript:revise'],
+  ['account:read', ...catalogueOwner],
+  'own_hosted_catalogues.list',
+  'own_hosted_catalogues.get',
+);
+allow(
+  'agent_studio:read',
+  manuscriptOwner,
   'manuscript.get_document',
   'manuscript.list_documents',
   'manuscript.list_revisions',
@@ -270,18 +275,18 @@ allow('agent_studio:read', ['manuscript:edit_title'], 'manuscript.get_title');
 allow('agent_studio:read', ['manuscript:reorder_chapters'], 'manuscript.get_order');
 allow(
   'agent_studio:read',
-  ['post:revise'],
+  catalogueOwner,
   'hosted_catalogue.history',
   'hosted_catalogue.outline',
   'hosted_catalogue.prepare_release_progress',
   'hosted_catalogue.prepare_release_comparison',
 );
-allow('agent_studio:write', ['manuscript:revise'], 'manuscript.create_document', 'manuscript.revise_document');
+allow('agent_studio:write', manuscriptOwner, 'manuscript.create_document', 'manuscript.revise_document');
 allow('agent_studio:write', ['manuscript:edit_title'], 'manuscript.edit_title');
 allow('agent_studio:write', ['manuscript:reorder_chapters'], 'manuscript.reorder_chapters');
 allow(
   'agent_studio:write',
-  ['post:revise'],
+  catalogueOwner,
   'hosted_catalogue.insert_draft_point',
   'hosted_catalogue.move_draft_point',
   'hosted_catalogue.update_draft_point',
@@ -327,7 +332,8 @@ allow(
 allow('agent_community:write', ['thread:watch'], 'thread.watch', 'thread.unwatch');
 allow('agent_community:write', ['follow:create'], 'follow.put');
 allow('agent_community:write', ['follow:delete'], 'follow.delete');
-allow('agent_community:write', ['account:read'], 'notifications.mark_one_seen', 'notifications.mark_seen');
+// The bulk frontier also covers older notifications outside the selected page.
+allow('agent_community:write', ['account:read'], 'notifications.mark_one_seen');
 
 allow('agent_feeds:read', ['account:read'], 'account.read_preferences');
 allow(['agent_feeds:read', 'agent_feeds:write'], ['account:update'], 'account.set_preferences');
@@ -362,13 +368,38 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
   )
     actions.add('collection:update');
   if (operation === 'account.read_preferences' && scopes.includes('agent_feeds:write')) actions.add('account:update');
-  if (operation.startsWith('progress_session.') && scopes.includes('agent_progress:write'))
+  if (
+    (operation.startsWith('progress_session.') || operation === 'library_reading_day.list') &&
+    scopes.includes('agent_progress:write')
+  )
     actions.add('progress_session:update');
   if (operation.startsWith('copy.') && scopes.includes('agent_library:write')) actions.add('copy:update');
-  if (operation === 'library_record.list' && scopes.includes('agent_collections:read')) actions.add('collection:read');
-  if (operation === 'subject.search' || operation === 'subject.facets') {
-    if (scopes.includes('agent_collections:read')) actions.add('collection:read');
-    if (scopes.includes('agent_library:read')) actions.add('library_entry:list');
+  // Managed Subject reads, Everything and the private reading marker each need a separate Collection read.
+  if (
+    scopes.includes('agent_collections:read') &&
+    [
+      'library_record.list',
+      'collection_member.update',
+      'subject.get',
+      'subject.members',
+      'subject.search',
+      'subject.facets',
+    ].includes(operation)
+  )
+    actions.add('collection:read');
+  if ((operation === 'subject.search' || operation === 'subject.facets') && scopes.includes('agent_library:read'))
+    actions.add('library_entry:list');
+  // Owner filters and report cohorts can consult independent lists. Neither implies permission to read scores.
+  if (operation === 'collection_member.list' || operation === 'library_reading_insights.report') {
+    if (scopes.includes('agent_library:read')) {
+      actions.add('library_entry:list');
+      actions.add('copy:list');
+    }
+    if (operation === 'collection_member.list' && scopes.includes('agent_progress:read'))
+      actions.add('progress_session:list');
   }
+  // An occurrence language page can select a private structure as well as a released chapter.
+  if (operation === 'hosted_catalogue.occurrence_languages' && scopes.includes('agent_studio:read'))
+    for (const action of catalogueOwner) actions.add(action);
   return [...actions].sort();
 }

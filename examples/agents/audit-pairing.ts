@@ -9,7 +9,7 @@ export type Scopes = readonly PersonalAgentScope[];
 type Branch = {
   selection: string;
   operations: string[];
-  action?: [string, string];
+  action?: [string, string, ...string[]];
 };
 type Operation = { operationId: string; action?: string | undefined; requiredActions?: string[] | undefined };
 type Grant = {
@@ -81,7 +81,7 @@ function recipes() {
   ];
 }
 
-function branches(name: string, links: string[]): Branch[] | undefined {
+function branches(name: string, links: string[], pairedLinks?: string[]): Branch[] | undefined {
   switch (name) {
     case 'reading_choices':
       return reading();
@@ -132,6 +132,31 @@ function branches(name: string, links: string[]): Branch[] | undefined {
     }
     case 'library_operation_get':
       return [branch('status', 'library_operation.get'), branch('review with destination', ...links)];
+    case 'collection_member_reading':
+      return [
+        { ...branch('private reading marker', ...links), action: ['collection_member.update', 'collection:read'] },
+      ];
+    case 'collection_member_list': {
+      const filter = (selection: string, action: string, ...more: string[]): Branch => ({
+        ...branch(selection, ...links),
+        action: ['collection_member.list', action, ...more],
+      });
+      return [
+        branch('without private filters', ...links),
+        filter('state or label', 'library_entry:list'),
+        filter('holding', 'copy:list'),
+        filter('session', 'progress_session:list'),
+        filter('presence', 'library_entry:list', 'copy:list', 'progress_session:list'),
+      ];
+    }
+    case 'studio_languages':
+      return [
+        branch('publication', ...links),
+        {
+          ...branch('private structure', ...links),
+          action: ['hosted_catalogue.occurrence_languages', 'manuscript:revise'],
+        },
+      ];
     case 'library_operation_preview':
     case 'library_operation_repreview':
     case 'library_operation_confirm':
@@ -170,6 +195,13 @@ function branches(name: string, links: string[]): Branch[] | undefined {
         branch('catalogue', ...links),
         { ...branch('Collection filter', ...links), action: ['subject.facets', 'collection:read'] },
       ];
+    case 'subject_candidates':
+    case 'subject_terms_review':
+    case 'subject_proposal_review':
+      // Review tools can omit editorial advice and still return the underlying evidence.
+      if (pairedLinks?.length && pairedLinks.length < links.length)
+        return [branch('available evidence', ...pairedLinks), branch('full editorial advice', ...links)];
+      return;
     case 'subject_proposal_status':
       return [branch('revision', 'subject.read_revision'), branch('current evidence', ...links)];
     case 'discussion_destination':
@@ -235,8 +267,9 @@ export function toolPairing(
   links: string[],
   grants: Map<string, Grant | null>,
   visible: (scopes: Scopes) => boolean,
+  pairedLinks?: string[],
 ) {
-  const selections = branches(name, links);
+  const selections = branches(name, links, pairedLinks);
   const plans = selections ?? [branch('host links', ...links)];
   const covered = new Set(plans.flatMap((row) => row.operations));
   if (covered.size !== links.length || links.some((id) => !covered.has(id)))
@@ -250,8 +283,12 @@ export function toolPairing(
     if (outside.length) return { ...plan, outside };
     const needed = new Set(operations.flatMap((id) => grants.get(id)!.scopes));
     if (action) {
-      const extra = minimum((grant) => personalAgentActions(grant, action[0])?.includes(action[1]) === true);
-      if (!extra) return { ...plan, missingAction: action[1] };
+      const [id, ...required] = action;
+      const extra = minimum((grant) => {
+        const available = personalAgentActions(grant, id);
+        return required.every((item) => available?.includes(item) === true);
+      });
+      if (!extra) return { ...plan, missingAction: required.join(', ') };
       for (const scope of extra) needed.add(scope);
     }
     const scopes = PERSONAL_AGENT_SCOPES.filter((scope) => needed.has(scope));

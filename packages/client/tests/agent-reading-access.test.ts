@@ -69,29 +69,44 @@ test('Everything needs the Collection read while a selected book and personal ca
   expect(full.sent.map(({ url }) => new URL(url).searchParams.get('scope'))).toEqual(['everything', 'everything']);
 });
 
-test('a Collection designation grant never crosses into catalogue decisions with the same target ID', async () => {
+test('personal Collection editing can inspect an endorsement but only a separate publisher can change it', async () => {
   const id = Bun.randomUUIDv7();
   const change = { targetRevision: 4, revision: null, purpose: 'series' };
   const input = { id, key: crypto.randomUUID(), confirmed: true, change };
-  const { agent, sent } = paired(['agent_collections:read', 'agent_collections:write'], (request) =>
+  const reply = (request: Request) =>
     json(200, {
       targetRevision: 4,
       revision: request.method === 'GET' ? null : Bun.randomUUIDv7(),
       designation: request.method === 'GET' ? null : { purpose: 'series', issuer: { kind: 'global' } },
       canManage: true,
       purposes: ['series'],
-    }),
-  );
-  expect(await agent.call('rezics_capabilities', { tool: 'collection_designation_put' })).toMatchObject({
-    operations: ['collection_designation.put'],
+    });
+  const { agent, sent } = paired(['agent_collections:read', 'agent_collections:write'], reply);
+  expect(await agent.call('rezics_capabilities', { tool: 'collection_designation_get' })).toMatchObject({
+    operations: ['collection_designation.get'],
   });
   await expect(agent.call('collection_designation_get', { source: 'subjects', id })).rejects.toThrow('grant');
-  await expect(agent.call('collection_designation_put', { ...input, source: 'subjects' })).rejects.toThrow('grant');
+  for (const source of ['collections', 'subjects'])
+    await expect(agent.call('collection_designation_put', { ...input, source })).rejects.toThrow('disabled');
   expect(sent).toHaveLength(0);
   expect(await agent.call('collection_designation_get', { id, source: 'collections' })).toMatchObject({
     revision: null,
   });
-  expect(await agent.call('collection_designation_put', { ...input, source: 'collections' })).toMatchObject({
+  expect(sent.map((request) => request.method)).toEqual(['GET']);
+  const publisher = rezicsAgent({
+    origin: 'https://kernel.test',
+    accountId: Bun.randomUUIDv7(),
+    token: 'test-only',
+    topics: ['library'],
+    access: 'publish',
+    host: { authorize: () => true },
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      sent.push(request);
+      return reply(request);
+    }) as typeof fetch,
+  });
+  expect(await publisher.call('collection_designation_put', { ...input, source: 'collections' })).toMatchObject({
     designation: { purpose: 'series' },
   });
   expect(sent.map((request) => request.method)).toEqual(['GET', 'PUT']);
