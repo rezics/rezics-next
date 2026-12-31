@@ -22,6 +22,9 @@ const count = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 export const version = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const position = t.Integer({ minimum: 1, maximum: 20 });
 export const picks = t.Array(position, { maxItems: 20, uniqueItems: true });
+export const reasons = t.Array(t.Object({ position, text: t.String({ maxLength: 160, pattern: '\\S' }) }, closed), {
+  maxItems: 20,
+});
 export const scope = t.Union([
   t.Object({ kind: t.Literal('shelf'), memoId: t.Optional(id) }, closed),
   t.Object({ kind: t.Literal('collection'), collectionId: id }, closed),
@@ -68,6 +71,7 @@ const preview = t.Object(
     end: t.Boolean(),
     gap: t.Boolean(),
     proposed: t.Union([picks, t.Null()]),
+    reasons: t.Optional(reasons),
   },
   closed,
 );
@@ -117,6 +121,7 @@ export const receipt = t.Object(
     items,
     selected: picks,
     gap: t.Boolean(),
+    shelfChange: t.Optional(t.Union([t.Literal('items'), t.Literal('end')])),
     link: t.Optional(
       t.Object(
         {
@@ -157,6 +162,19 @@ export function checkPicks(targets: Target[], selected: number[]) {
     throw new AgentError('Select distinct available positions in this preview.');
 }
 
+/** Only the open proposal holds private explanations. Never attach them to a receipt or pending command. */
+export function checkReasons(selected: number[], notes: Static<typeof reasons>) {
+  if (
+    !Value.Check(reasons, notes) ||
+    new Set(notes.map(({ position }) => position)).size !== notes.length ||
+    notes.some(
+      ({ position, text }) =>
+        !selected.includes(position) || !text.isWellFormed() || /[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(text),
+    )
+  )
+    throw new AgentError('Give at most one short, single-line reason for each suggested position.');
+}
+
 export function checkTask(value: unknown): asserts value is Task {
   if (!Value.Check(task, value)) unavailable();
   const { scope, bookmark, preview, pending } = value;
@@ -172,6 +190,8 @@ export function checkTask(value: unknown): asserts value is Task {
     unavailable();
   if (!preview) return;
   if (preview.proposed) checkPicks(preview.items, preview.proposed);
+  if (preview.reasons)
+    checkReasons(pending || value.state === 'cancelled' ? [] : (preview.proposed ?? []), preview.reasons);
   if (preview.items.some((item) => item.kind !== scope.kind)) unavailable();
   if (scope.kind === 'shelf') {
     let previous = bookmark;

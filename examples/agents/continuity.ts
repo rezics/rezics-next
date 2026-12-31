@@ -44,6 +44,7 @@ const help = `bun examples/agents/continuity.ts <command>
   revoke            Permanently cut off this checkpoint, even offline.
   purge             Erase up to 16 revoked or expired outcome pages. Repeat until done.
 
+For an interactive review of an existing task, run bun examples/agents/task-desk.ts.
 Use a private terminal and one dedicated REZICS_AGENT_CHECKPOINT in a 0700 directory.
 Revoke and purge need only the local path. For other actions choose REZICS_AGENT_TOPICS=continuity,
 one REZICS_AGENT_SESSION or a Kernel origin, account ID and token, and REZICS_AGENT_ACCESS=read
@@ -51,7 +52,7 @@ or draft. Only status and outcomes work with read access. Start prints the task 
 IDs. Keep them private. For an existing task set REZICS_AGENT_TASK_ID.
 See examples/agents/continuity.md for approvals, disclosure and recovery.`;
 
-async function connection(): Promise<AgentOptions> {
+export async function continuityConnection(): Promise<AgentOptions> {
   const {
     REZICS_AGENT_SESSION: path,
     REZICS_ACCOUNT_ID: accountId,
@@ -92,7 +93,13 @@ async function main() {
   };
   terminal.once('SIGINT', stop);
   const ask = async (prompt: string) => (await terminal.question(prompt + ' ', { signal: controller.signal })).trim();
-  const show = (data: unknown) => console.log(JSON.stringify(data, null, 2));
+  const show = (data: unknown) =>
+    console.log(
+      JSON.stringify(data, null, 2).replace(
+        /[\p{Bidi_Control}\u0080-\u009f\u2028\u2029]/gu,
+        (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
+      ),
+    );
   const cancel = () => console.log('No decision saved.');
   try {
     if (command === 'purge') return show(purgeContinuity(store));
@@ -109,7 +116,7 @@ async function main() {
     const start = command === 'start-shelf' || command === 'start-collection';
     const taskId = start ? crypto.randomUUID() : setting('REZICS_AGENT_TASK_ID');
     const assistantId = crypto.randomUUID();
-    const options = await connection();
+    const options = await continuityConnection();
     const host = createContinuityHost({ ...options, store, taskId, assistantId });
     if (start) {
       const memoId = process.env.REZICS_AGENT_MEMO_ID;
@@ -138,6 +145,7 @@ async function main() {
         const { preview, pending, memo } = view;
         if (!preview) return 'cancel';
         show(view);
+        if (preview.reasons?.length) console.log('Assistant reasons are unverified suggestions.');
         if (pending) {
           const target = preview.items[pending.position - 1];
           if (target?.kind !== 'shelf') return 'cancel';
@@ -147,6 +155,10 @@ async function main() {
           }
           show({ subjectId: target.subjectId, linkedNow: memo.linkedPositions.includes(pending.position) });
           console.log('The current link alone cannot prove an earlier write. A refusal can follow a lost success.');
+          if (view.stale) {
+            console.log('The shelf changed. Reconcile the original decision and review the current shelf again.');
+            return (await ask('Type reconcile to end retries or Enter to stop.')) === 'reconcile' ? 'reconcile' : 'cancel';
+          }
           const answer = await ask(
             'Type reconcile to record the displayed effect as is, retry for the same key and version, or Enter to stop.',
           );

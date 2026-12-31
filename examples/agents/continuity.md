@@ -4,7 +4,8 @@ A reader wants to shortlist books from Planned. An assistant suggests rows on th
 the reader changes one choice and a different assistant picks up tomorrow. The owner can
 finish alone, including after closing both assistants.
 
-The [owner terminal](continuity.ts) and [agent tools](../../apps/web/public/agents/skills/rezics-continuity/SKILL.md)
+The [interactive task desk](task-desk.md), [owner commands](continuity.ts) and
+[agent tools](../../apps/web/public/agents/skills/rezics-continuity/SKILL.md)
 use the [same SDK](../../packages/client/src/agent/continuity.ts) and one private local SQLite
 file per task. Nothing runs in the background. No hosted model or platform agent is needed.
 
@@ -39,6 +40,13 @@ Store the printed `REZICS_AGENT_TASK_ID` in the trusted owner and assistant conf
 Give only the selected assistant host the printed `REZICS_AGENT_ASSISTANT_ID`. Both hosts use
 the same local checkpoint. Never put these settings in model prompts or tool arguments.
 
+To compare suggestions, edit your selection and check saved results in one private terminal,
+open the [task desk](task-desk.md). The individual commands below also work on the same task.
+
+```sh
+bun --no-env-file examples/agents/task-desk.ts
+```
+
 ## Review a page and come back tomorrow
 
 1. Stage one page in the private terminal.
@@ -58,15 +66,20 @@ the same local checkpoint. Never put these settings in model prompts or tool arg
    identities independently before acting. A title alone proves no relation.
    A draft assistant can also stage a page with `continuity_step` or suggest positions with
    `continuity_propose`. For a paired connection, use an owner-approved
-   [host policy](README.md) in `REZICS_AGENT_POLICY_FILE` for these exact calls.
+   [host policy](approval.md) in `REZICS_AGENT_POLICY_FILE` for this task and assignment.
+   Include the exact arguments, including any optional reasons, when approving a write.
    The task version and preview ID protect against choosing positions from an older page.
    For example, if the first preview is still at version 2, use its actual preview ID
    in place of the example below.
 
    ```sh
-   echo '{"version":2,"previewId":"4b951a89-e53e-4239-a869-f79500bf14e7","selected":[2,4]}' |
+   echo '{"version":2,"previewId":"4b951a89-e53e-4239-a869-f79500bf14e7","selected":[2,4],"reasons":[{"position":4,"text":"Check this possible second edition."}]}' |
      bun examples/agents/cli.ts continuity_propose
    ```
+
+   Only the owner sees these explanations on the current preview. Treat them as unverified.
+   Give at most one single-line reason of up to 160 characters per selected position. A new
+   proposal replaces the previous reasons. Keep private quotations and credentials out of them.
 
 3. The owner reviews the page. For example, enter `2,4` to keep two available rows, or
    `none` to pass every available row. Press Enter to leave the page open. Confirm the
@@ -127,6 +140,11 @@ result. It cannot reconstruct missing changes. A failed or denied read leaves th
   replay. A link now present does not identify the writer. Use `reconcile` to retain the
   reported effect without sending another command. An unknown result stays visible in
   `uncertainLinks` and the individual outcome even after the page is complete.
+- Reconciliation checks both the shelf entries and the end of the page. If six entries
+  are unchanged but a seventh arrived, the saved page reports `shelfChange: "end"` and
+  the next step starts after the sixth. With changed entries (`"items"`), review from the
+  preceding position again. The earlier approval and reported effect stay on their own page.
+  Totals count reviewed rows across saved pages, so a repeated entry can count twice.
 - `cancel` stops later work and retries permanently. Saved pages remain readable. Use
   `takeover` to withdraw an assistant's access while keeping the record for yourself. A
   pending write can still commit. Review the actual memo before taking another action.
@@ -169,7 +187,12 @@ One [tracked read](../../services/kernel/src/library/cost-entries.md#book-shelf-
 six ordered entries. Ordinary 15-minute page cursors cannot carry an overnight review.
 `afterSubjectId` seeks strictly after the saved key even if that row was removed. This is a
 live walk. Changes behind the key belong to a later pass. The host keeps entry IDs, revisions,
-incarnations and availability. It fetches current titles for review and stores no title or memo text.
+incarnations and availability. It fetches current titles and memo content for review without
+copying those fields to the checkpoint. Optional assistant reasons are private free text.
+Only the active proposal retains them, up to 20 × 160 Unicode characters (12,800 UTF-8 bytes
+plus bounded field names and positions). They leave the checkpoint on replacement, submission,
+discard, cancellation or revocation. They stay out of saved pages, retry records and activity
+metadata. The assistant's original inputs and exact approval files can still contain them.
 
 The Collection reader returns at most 20 changes per step, preserving the upper bound and the
 next change number. Each saved page appends one row of at most 16 KiB and replaces a single
@@ -177,4 +200,5 @@ head of at most 64 KiB in one transaction. Storage grows with reviewed pages. Re
 an indexed page number. A review rechecks the selected source before and after the decision.
 A link adds two memo reads and one conditional write. The active assignment and task version
 fence concurrent saves. [Regression cases](continuity.test.ts) cover overnight continuation,
-takeover, lost replies, cancellation during transport, expiry and missing history.
+takeover, lost replies across a changing shelf, cancellation during transport, expiry, missing
+history, private reasons and the task desk's return from a declined link to a local choice.
