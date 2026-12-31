@@ -1,13 +1,14 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
 import type { RecoveryFailureKind } from './contract';
 import { RECOVERY_PREVIOUS_CURSORS, type RecoveryCursor } from './window';
 
 export type ReceivingReadAddress = { collectionId: string; cursor: RecoveryCursor };
-export type ReceivingReadTarget = ReceivingReadAddress & { direction: 'first' | 'next' | 'previous' };
+export type ReceivingReadTarget = ReceivingReadAddress & { direction: PageMove };
 
 /** Coordinates only: previous page bodies are never retained. */
 export type ReceivingReadWindow = {
   displayed: ReceivingReadAddress | null;
-  previous: RecoveryCursor[];
+  trail: PageTrail;
   requested: ReceivingReadTarget | null;
   loading: boolean;
   failure: RecoveryFailureKind | null;
@@ -19,7 +20,7 @@ export type ReceivingReadWindow = {
 export function emptyReceivingReadWindow(lifetime = 0): ReceivingReadWindow {
   return {
     displayed: null,
-    previous: [],
+    trail: startTrail(undefined),
     requested: null,
     loading: false,
     failure: null,
@@ -32,13 +33,13 @@ export function emptyReceivingReadWindow(lifetime = 0): ReceivingReadWindow {
 export function receivingReadTarget(
   window: ReceivingReadWindow,
   collectionId: string,
-  direction: 'first' | 'next' | 'previous' | 'retry',
+  direction: PageMove | 'retry',
   cursor?: string,
 ): ReceivingReadTarget | null {
   if (direction === 'retry') return window.failure ? window.requested : null;
   if (direction === 'previous') {
-    if (!window.previous.length) return null;
-    return { collectionId, cursor: window.previous.at(-1)!, direction };
+    if (cursor === undefined || !window.trail.prior.includes(cursor)) return null;
+    return { collectionId, cursor, direction };
   }
   if (direction === 'next') {
     if (cursor === undefined) return null;
@@ -48,15 +49,20 @@ export function receivingReadTarget(
 }
 
 export function commitReceivingRead(window: ReceivingReadWindow, target: ReceivingReadTarget): ReceivingReadWindow {
-  const previous =
-    target.direction === 'next' && window.displayed
-      ? [...window.previous, window.displayed.cursor].slice(-RECOVERY_PREVIOUS_CURSORS)
-      : target.direction === 'previous'
-        ? window.previous.slice(0, -1)
-        : [];
+  const cursor = target.cursor ?? undefined;
   return {
     displayed: { collectionId: target.collectionId, cursor: target.cursor },
-    previous,
+    trail: window.displayed
+      ? advanceTrail(
+          window.trail,
+          window.displayed.cursor ?? undefined,
+          cursor,
+          target.direction,
+          RECOVERY_PREVIOUS_CURSORS,
+        )
+      : cursor === undefined
+        ? startTrail(undefined)
+        : { page: null, prior: [] },
     requested: null,
     loading: false,
     failure: null,

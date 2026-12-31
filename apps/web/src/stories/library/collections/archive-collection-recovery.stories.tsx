@@ -32,6 +32,7 @@ import type {
 import { makeReviewBody, type OccurrenceSelection } from '../../../library/archive-collection-recovery/selection';
 import { RecoveryPresentationTypesContext } from '../../../library/archive-collection-recovery/presentation';
 import { useState } from 'react';
+import { advanceTrail, type PageTrail } from '../../../search/visited-pages';
 import { ArchiveReceivingCollection } from '../../../library/archive-collection-recovery/receiving';
 import type { ReceivingCollectionReadback } from '../../../library/archive-collection-recovery/readback';
 import {
@@ -42,9 +43,7 @@ import {
 } from '../../../library/archive-collection-recovery/receiving-window';
 
 const idleReceivingActions = {
-  onFirst: () => undefined,
-  onPrevious: () => undefined,
-  onNext: () => undefined,
+  onPage: () => undefined,
   onRetry: () => undefined,
 };
 
@@ -467,11 +466,8 @@ export const PartialResult: Story = {
         page={outcomes}
         receiving={null}
         busy={false}
-        canPrevious={false}
         onRead={() => undefined}
-        onFirst={() => undefined}
-        onPrevious={() => undefined}
-        onNext={() => undefined}
+        onPage={() => undefined}
         receivingWindow={emptyReceivingReadWindow()}
         receivingBusy={false}
         receivingActions={idleReceivingActions}
@@ -491,11 +487,8 @@ export const UnsupportedCollectionsRemainVisible: Story = {
           ],
         }}
         busy={false}
-        canPrevious={false}
         onChoose={() => undefined}
-        onFirst={() => undefined}
-        onPrevious={() => undefined}
-        onNext={() => undefined}
+        onPage={() => undefined}
       />
     </div>
   ),
@@ -519,28 +512,33 @@ const sparse: RecoveryOccurrencesPage = {
   occurrences: [],
   next: 'native-sparse-next',
 };
-export const SparseContinuation: Story = {
-  render: () => (
+function SparseOccurrencePages() {
+  const addresses = [undefined, 'A', 'B', 'C', 'D', 'E', 'F', sparse.next!];
+  const [trail, setTrail] = useState<PageTrail>({ page: 7, prior: addresses.slice(0, 6) });
+  const position = trail.page!;
+  const current = addresses[position - 1];
+  return (
     <div className="mx-auto max-w-4xl p-4">
       <ArchiveOccurrenceChooser
-        page={sparse}
+        page={{ ...sparse, next: addresses[position] ?? null }}
         selected={new Map()}
         busy={false}
-        canPrevious={true}
+        window={{ current: current ?? null, trail, revision: position }}
         onToggle={() => undefined}
         onTogglePage={() => undefined}
         onReview={() => undefined}
-        onPage={() => undefined}
-        onFirst={() => undefined}
-        onPrevious={() => undefined}
+        onPage={(target, move) => setTrail(advanceTrail(trail, current, target, move))}
         onCollections={() => undefined}
       />
     </div>
-  ),
+  );
+}
+export const SparseContinuation: Story = {
+  render: () => <SparseOccurrencePages />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.library_archive_recovery_empty_occurrences())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_archive_recovery_next_page() })).toBeEnabled();
+    await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
+    await expect(canvas.getByText('8', { selector: 'nav button' })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: m.library_archive_recovery_open_review() })).toBeDisabled();
   },
 };
@@ -582,7 +580,6 @@ export const CompletedResult: Story = {
         targets={new Map([[occurrenceRows[0]!.sourceSubjectId!, subject]])}
         sourceTitle={collection.title}
         busy={false}
-        canPrevious={false}
         receiving={{
           id: status.collectionId!,
           title: 'Recovered private reading list',
@@ -600,9 +597,7 @@ export const CompletedResult: Story = {
           next: null,
         }}
         onRead={() => undefined}
-        onFirst={() => undefined}
-        onPrevious={() => undefined}
-        onNext={() => undefined}
+        onPage={() => undefined}
         receivingWindow={{
           ...emptyReceivingReadWindow(),
           displayed: { collectionId: status.collectionId!, cursor: null },
@@ -677,13 +672,10 @@ function PresentationResultStory({ stale }: { stale: boolean }) {
         page={result}
         receiving={null}
         busy={false}
-        canPrevious={false}
         sourceTitle={collection.title}
         targets={new Map([[occurrenceRows[0]!.sourceSubjectId!, subject]])}
         onRead={() => undefined}
-        onFirst={() => undefined}
-        onPrevious={() => undefined}
-        onNext={() => undefined}
+        onPage={() => undefined}
         receivingWindow={emptyReceivingReadWindow()}
         receivingBusy={false}
         receivingActions={idleReceivingActions}
@@ -712,7 +704,7 @@ const receivingFirst: ReceivingCollectionReadback = {
   members: [
     { id: 'native-member-a', subjectId: subject.id, note: 'Current first-page note', addedAt: '2026-11-14T00:00:00Z' },
   ],
-  next: 'native/second+opaque==',
+  next: '',
 };
 const receivingSparse: ReceivingCollectionReadback = {
   ...receivingFirst,
@@ -780,9 +772,7 @@ function ReceivingCollectionStory({ initial }: { initial: ReceivingStoryState })
         window={window}
         busy={false}
         targets={new Map([[subject.id, subject]])}
-        onFirst={() => read('first')}
-        onPrevious={() => read('previous')}
-        onNext={(cursor) => read('next', cursor)}
+        onPage={(cursor, move) => read(move, cursor)}
         onRetry={() => read('retry')}
       />
     </div>
@@ -790,21 +780,21 @@ function ReceivingCollectionStory({ initial }: { initial: ReceivingStoryState })
 }
 
 export const ReceivingCollectionPages: Story = {
-  name: 'Receiving Collection · three observed pages, Back and First',
+  name: 'Receiving Collection · three observed pages',
   render: () => <ReceivingCollectionStory initial="first" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const next = () => canvas.getByRole('button', { name: m.library_archive_recovery_receiving_next() });
-    await userEvent.click(next());
-    await expect(canvas.getByText(m.library_archive_recovery_receiving_sparse())).toBeVisible();
-    await userEvent.click(next());
+    const page = (number: number) => canvas.getByText(String(number), { selector: 'nav button' });
+    await userEvent.click(page(2));
+    await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
+    await userEvent.click(page(3));
     await expect(canvas.getByText('Current last-page note')).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_receiving_next() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_window_previous() }));
-    await expect(canvas.getByText(m.library_archive_recovery_receiving_sparse())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_first_page() }));
+    await expect(canvas.queryByText('4', { selector: 'nav button' })).toBeNull();
+    await userEvent.click(page(2));
+    await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
+    await userEvent.click(page(1));
     await expect(canvas.getByText('Current first-page note')).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.library_window_previous() })).toBeNull();
+    await expect(canvas.getByText('1', { selector: 'nav [aria-current="page"]' })).toBeVisible();
   },
 };
 
@@ -816,7 +806,7 @@ export const ReceivingCollectionFailedPage: Story = {
     await expect(canvas.getByText('Current first-page note')).toBeVisible();
     await expect(canvas.getByText(m.library_archive_recovery_receiving_previous_displayed())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_receiving_retry() }));
-    await expect(canvas.getByText(m.library_archive_recovery_receiving_sparse())).toBeVisible();
+    await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_receiving_retry() })).toBeNull();
   },
 };

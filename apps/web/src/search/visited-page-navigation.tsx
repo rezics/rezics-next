@@ -88,6 +88,7 @@ export function VisitedPageNavigation({
   onSelect,
   busy,
   footer = false,
+  allowEmptyCursor = false,
   locale,
 }: {
   current: string | undefined;
@@ -96,12 +97,17 @@ export function VisitedPageNavigation({
   trail?: PageTrail | undefined;
   busy?: boolean;
   footer?: boolean;
+  /** Collection readback distinguishes the empty token from a missing address. */
+  allowEmptyCursor?: boolean;
   locale?: string;
 } & Destination) {
   const options = locale ? { locale: locale as never } : undefined;
   const { page, prior } = trail;
-  const next = offered && offered !== current && !prior.includes(offered) ? offered : undefined;
-  if (!current && !next) return null;
+  const next =
+    offered != null && (allowEmptyCursor || offered !== '') && offered !== current && !prior.includes(offered)
+      ? offered
+      : undefined;
+  if ((current === undefined || (!allowEmptyCursor && current === '')) && next === undefined) return null;
 
   const pageName = (number: number) => m.library_window_number({ page: number }, options);
   const labels = {
@@ -169,14 +175,14 @@ export function VisitedPageNavigation({
         <>
           {action(first)}
           {prior.length > 0 && action({ cursor: prior.at(-1), move: 'previous' })}
-          {next && action({ cursor: next, move: 'next' })}
+          {next !== undefined && action({ cursor: next, move: 'next' })}
         </>
       );
 
     // A clipped trail keeps a contiguous suffix. A separate reset cannot bridge a missing cursor.
     const earliest = page - prior.length;
     const from = earliest <= 2 ? 1 : earliest;
-    const to = next ? page + 1 : page;
+    const to = next === undefined ? page : page + 1;
     const destination = (number: number): Position => {
       if (number === 1) return first;
       if (number === page + 1) return { cursor: next, move: 'next' };
