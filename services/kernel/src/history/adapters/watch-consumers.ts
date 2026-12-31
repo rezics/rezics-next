@@ -99,6 +99,10 @@ export function registerPrivateFileHistoryConsumers(history: HistoryRegistry): v
     'com.rezics.access.trash.changed.v1',
     'trash-owner-association-unavailable',
   );
+  registerAccessPrivateFileConsumers(history);
+}
+
+export function registerAccessPrivateFileConsumers(history: HistoryRegistry): void {
   registerOwnerOnlyChange(
     history,
     ['access.private_file.change'],

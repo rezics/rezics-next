@@ -26,7 +26,13 @@ export async function minimizeHistoryOutbox(
   const key = decodeLocator('outbox-event/v1', locator);
   if (key.artifactType !== 'outbox-event/v1' || key.partitionNo !== job.partition_no)
     throw new TypeError('Outbox locator home mismatch');
-  const identityGap = await agentIdentityCopyRetentionGap(tx, job.partition_no, 'outbox-event/v1', locator);
+  const identityGap = await agentIdentityCopyRetentionGap(
+    tx,
+    job.partition_no,
+    'outbox-event/v1',
+    locator,
+    registry?.requiredFamilies.length === 1,
+  );
   if (identityGap) return identityGap;
   const associations = await tx.query(
     `SELECT account_route,account_id,roles,minimizer_version FROM core.history_locator

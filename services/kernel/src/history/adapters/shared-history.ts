@@ -313,12 +313,23 @@ export async function advanceSharedHistory(
                 selectedLocator.principalId === job.account_id;
             } else if (selectedLocator.artifactType === 'outbox-event/v1') {
               const event = (
-                await tx.query<{ type: string }>(
-                  'SELECT type FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3 FOR SHARE',
-                  [selectedLocator.partitionNo, selectedLocator.position.toString(), selectedLocator.eventSeq],
+                await tx.query<{ type: string; recovery: boolean }>(
+                  `SELECT o.type,o.type='com.rezics.access.account-updated.v1' AND (
+                       EXISTS (SELECT FROM editorial.write_basis b JOIN core.receipt r USING(partition_no,transaction_id)
+                          WHERE b.partition_no=o.partition_no AND b.position=o.position
+                            AND r.position=b.position AND r.command_kind='access.agent-identity.recover')
+                       OR EXISTS (SELECT FROM core.agent_identity_history_copy c WHERE c.partition_no=o.partition_no
+                             AND c.artifact_type='outbox-event/v1' AND c.locator=$4)) AS recovery
+                    FROM core.outbox o WHERE o.partition_no=$1 AND o.position=$2 AND o.event_seq=$3 FOR SHARE OF o`,
+                  [
+                    selectedLocator.partitionNo,
+                    selectedLocator.position.toString(),
+                    selectedLocator.eventSeq,
+                    first.locator,
+                  ],
                 )
               ).rows[0];
-              recoveryCandidate = event?.type === 'com.rezics.access.account-updated.v1';
+              recoveryCandidate = event?.recovery === true;
               ownerName = event?.type;
               resource = event?.type === RESOURCE_EVENT;
               localLink =
@@ -374,6 +385,10 @@ export async function advanceSharedHistory(
               );
               await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
               answer = result('more');
+            } else if ((recoveryCandidate || identity) && !deps.registry.requiredFamilies.includes('library')) {
+              const gap = 'platform-agent-identity-recovery-custody-pending';
+              await scannedArtifact(tx, job, first.artifact_type, first.locator, gap);
+              answer = result('more', gap);
             } else if (original && !identity) {
               const gap = isProgressRecord(selectedLocator)
                 ? PROGRESS_ORIGINAL_UNAVAILABLE
@@ -613,6 +628,8 @@ async function continueRecoveryReceiving(
   let searchObservation: AccountErasureSearchObservation | undefined;
   let recoveryReceivingReserved = false;
   if (selected.inspection.state === 'sealed') {
+    if (!deps.registry.requiredFamilies.includes('library'))
+      return result('pending', 'platform-agent-identity-recovery-custody-pending');
     const event = selected.inspection.recoveryEvent;
     if (event.locator.artifactType !== 'outbox-event/v1' || event.locator.eventSeq !== 0) {
       return result('pending', 'agent-identity-recovery-event-cut-unavailable');

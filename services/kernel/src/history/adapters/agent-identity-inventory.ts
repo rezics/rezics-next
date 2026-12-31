@@ -1,3 +1,4 @@
+import { platformHistory } from './store.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
@@ -708,6 +709,19 @@ export async function readAgentIdentityRecoveryArtifactInTransaction(
       : undefined);
   if (!resources) return pending('agent-identity-recovery-command-resources-unavailable');
   if (pool && pool !== resources.pool) throw new TypeError('Recovery artifact pool differs from its command');
+  // The Platform split excludes the Main-only recovery inventory, and the
+  // transfer refuses live recoveries. Never reinterpret a copied recovery as
+  // an ordinary update when either its receipt or association survived.
+  if (platformHistory(resources.pool)) {
+    if (artifact.locator.artifactType === 'command-receipt/v1' && artifact.locator.commandKindId === 7)
+      return pending('platform-agent-identity-recovery-custody-pending');
+    const copied = await tx.query(
+      `SELECT FROM core.agent_identity_history_copy WHERE partition_no=$1 AND artifact_type=$2 AND locator=$3
+       LIMIT 1 FOR SHARE`,
+      [artifact.partition, artifact.locator.artifactType, Buffer.from(encodeLocator(artifact.locator))],
+    );
+    return copied.rowCount ? pending('platform-agent-identity-recovery-custody-pending') : absent;
+  }
   try {
     await reserveIdentityHistoryWork(
       resources.pool,

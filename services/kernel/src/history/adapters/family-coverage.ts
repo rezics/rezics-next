@@ -199,7 +199,7 @@ async function segment(
   tx: CommandTransaction,
   barrier: HistoryBarrier,
   family: HistoryProducerFamily,
-  definition: { digest: string; sources: HistoryFamilySource[] },
+  definition: { digest: string; registry_digest: string; sources: HistoryFamilySource[] },
   job: Progress,
 ): Promise<HistoryFamilyProgress | ReceivingCommand> {
   const key = [family, barrier.accountRoute, barrier.accountId];
@@ -300,14 +300,33 @@ async function segment(
       const producerFamily = nativeHistoryProducerFamily(producer);
       if (producerFamily === family)
         return { state: 'pending', gap: `${family}:${row.artifact_type}:${producer}:historical-producer-missing` };
-      if (producerFamily !== undefined) continue;
+      // A namespace only identifies the expected owner. A different family can
+      // take custody solely under the same installed registry, barrier and home.
       const foreign = (
         await tx.query<{ family: string }>(
-          `SELECT family FROM core.history_family_definition WHERE family<>$1 AND sources @> $2::jsonb LIMIT 2 FOR SHARE`,
-          [family, JSON.stringify([{ artifactType: row.artifact_type, producer }])],
+          `SELECT d.family FROM core.history_family_definition d
+            JOIN core.history_family_enrollment e ON e.family=d.family AND e.definition_digest=d.digest
+            WHERE d.family<>$1 AND d.registry_digest=$2 AND e.account_route=$3 AND e.account_id=$4
+              AND e.partition_no=$5 AND e.partition_epoch=$6 AND e.barrier_version=$7 AND e.barrier_at=$8
+              AND e.artifact_type=$9 AND e.producer=$10
+              AND d.sources @> jsonb_build_array(jsonb_build_object('artifactType',e.artifact_type,
+                'producer',e.producer,'version',e.producer_version))
+            LIMIT 2 FOR SHARE OF d,e`,
+          [
+            family,
+            definition.registry_digest,
+            barrier.accountRoute,
+            barrier.accountId,
+            home.partition_no,
+            home.epoch,
+            barrier.version,
+            barrier.at,
+            row.artifact_type,
+            producer,
+          ],
         )
       ).rows;
-      if (foreign.length === 1) continue;
+      if (foreign.length === 1 && (!producerFamily || producerFamily === foreign[0]!.family)) continue;
       return { state: 'pending', gap: `${family}:${row.artifact_type}:native-producer-unresolved` };
     }
     applicable = true;
