@@ -1,3 +1,4 @@
+import { dispatchContentEffects } from './dispatch-content-effects.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -164,7 +165,7 @@ export async function createMembershipGrowthFixture() {
     );
     const reactionEffect = registered.find(({ name }) => name === 'content_reaction_count');
     if (!reactionEffect) throw new Error('Production reaction effect was not registered');
-    await runtime.effects.enqueue(selected);
+    await dispatchContentEffects(growth.pool, runtime.effects, selected);
     for (const envelope of selected) {
       for (const [index, event] of envelope.events.entries()) {
         for (const effect of registered.filter(({ types }) => types.includes(event.type)))

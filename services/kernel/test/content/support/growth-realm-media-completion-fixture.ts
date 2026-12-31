@@ -11,7 +11,7 @@ import {
   composeNativeCollectionRuntime,
   createMediaObjectStore,
   uploadedEvent,
-  imageWorkflowIds,
+  imageEffectId,
   type NativeCollectionRuntime,
 } from '../media-native-collection-fixture.ts';
 
@@ -284,40 +284,34 @@ export async function completionFixture() {
     if (prior.rows.length) {
       await runtime.relayThrough(partition, BigInt(prior.rows.at(-1)!.position));
       for (const row of prior.rows) {
-        const ids = imageWorkflowIds({
+        const effect = imageEffectId({
           partition,
           epoch: row.epoch,
           position: BigInt(row.position),
           eventSeq: row.event_seq,
           type: 'com.rezics.content.media.uploaded.v1',
         });
-        await runtime.client.retrieveWorkflow(ids.effect).getResult();
-        await runtime.client.retrieveWorkflow(ids.image).getResult();
+        await runtime.client.retrieveWorkflow(effect).getResult();
       }
     }
   }
   async function publish(selected: Selection) {
     if (!runtime) throw new Error('Registered publication runtime has not started');
     const source = await uploadedEvent(base.db.pool, selected.id);
-    const ids = imageWorkflowIds(source);
+    const effect = imageEffectId(source);
     await runtime.relayThrough(source.partition, source.position);
-    await runtime.client.retrieveWorkflow(ids.effect).getResult();
-    const image = await runtime.client.retrieveWorkflow(ids.image).getResult();
-    expect(image).toMatchObject({ mediaId: selected.id, state: 'available' });
+    await runtime.client.retrieveWorkflow(effect).getResult();
     const state = await snapshot(selected);
     expect(state.media.state).toBe('available');
     expect(state.media.variants).toBeGreaterThan(0);
     expect(state.media.variants).toBeLessThanOrEqual(12);
     expect(store.inspect(`m/${selected.id}/`).length).toBe(state.media.variants + 1);
-    const workflows = await Promise.all([
-      runtime.client.getWorkflow(ids.effect),
-      runtime.client.getWorkflow(ids.image),
-    ]);
-    expect(workflows.map((workflow) => workflow?.status)).toEqual(['SUCCESS', 'SUCCESS']);
+    const workflow = await runtime.client.getWorkflow(effect);
+    expect(workflow?.status).toBe('SUCCESS');
     const original = store.objects.get(`m/${selected.id}/original`);
     expect(original).toEqual(bytes);
     return {
-      workflows: workflows.filter((workflow) => workflow?.status === 'SUCCESS').length,
+      workflows: Number(workflow?.status === 'SUCCESS'),
       originals: original!.byteLength,
       variants: state.media.variants,
     };

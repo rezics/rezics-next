@@ -1,4 +1,4 @@
-import { recordDiscussionPost, seedDiscussionPlace } from './support/discussion-place-seed.ts';
+import { recordDiscussionPost, replayDiscussionEvents, seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -6,23 +6,24 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import pg from 'pg';
 import { runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { readBoardCandidates } from '../../src/content/board-projection.ts';
-import { contentEffects, createUrlImportEffect } from '../../src/content/relays.ts';
+import { coordinateContentEffect } from '../../src/content/effect-source.ts';
+import { contentEffects, createMediaEffects, createUrlImportEffect } from '../../src/content/relays.ts';
 import {
   CONTENT_QUEUES,
   CONTENT_WORKFLOWS,
+  MEDIA_WORK_EVENTS,
   contentWorkSource,
   contentWorkWorkflowId,
 } from '../../src/content/work-contract.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { registerEffects, relayEffects, type Effect } from '../../src/events/effects.ts';
 import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
-import { readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
+import { readBatch, readCommittedProjectionEnvelope, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { startWorker } from '../../src/worker.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
-import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -113,25 +114,6 @@ async function until(condition: () => Promise<boolean>) {
   }
 }
 
-async function seedMedia(data: ReturnType<typeof uploaded>, db = admin) {
-  await db.query(
-    `INSERT INTO content.media
-     (route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,
-      byte_count,actual_byte_count,sha256,state,key,transaction_id)
-     VALUES ($1,$2,$3,$4,$5,'post-image','image/jpeg',12,12,$6,'uploaded',$7,$8)`,
-    [
-      routeOf(data.mediaId),
-      data.mediaId,
-      data.containerId,
-      data.actorId,
-      crypto.randomUUID(),
-      'a'.repeat(64),
-      `m/${data.mediaId}/original`,
-      crypto.randomUUID(),
-    ],
-  );
-}
-
 async function appendMalformed(partition: number, type: string, data: unknown) {
   const advanced = await admin.query(
     'UPDATE core.partition SET position=position+1 WHERE partition_no=$1 RETURNING epoch,position',
@@ -145,61 +127,6 @@ async function appendMalformed(partition: number, type: string, data: unknown) {
     [partition, state.position, state.epoch, crypto.randomUUID(), type, crypto.randomUUID(), JSON.stringify(data)],
   );
 }
-
-test('native durable media uses actual event sequence and partitioned deterministic IDs without an executor', async () => {
-  const partition = freshPartition();
-  const first = uploaded(partition);
-  await seedMedia(first);
-  const second = uploaded(partition);
-  const erased = uploaded(partition);
-  const rejected = uploaded(partition);
-  const envelope = await append(partition, [
-    { type: 'com.rezics.subject.created.v1', data: { id: newId(16) } },
-    { type: 'com.rezics.content.media.uploaded.v1', data: first },
-    { type: 'com.rezics.content.media.uploaded.v1', data: second },
-    { type: 'com.rezics.content.media.erased.v1', data: { mediaId: erased.mediaId, containerId: erased.containerId } },
-    {
-      type: 'com.rezics.content.media.rejected.v1',
-      data: { mediaId: rejected.mediaId, containerId: rejected.containerId, decisionId: newId(16) },
-    },
-  ]);
-  expect(DBOS.isInitialized()).toBe(false);
-  for (const [index, kind, mediaId] of [
-    [1, 'image', first.mediaId],
-    [2, 'image', second.mediaId],
-    [3, 'purge', erased.mediaId],
-    [4, 'purge', rejected.mediaId],
-  ] as const) {
-    const event = envelope.events[index]!;
-    const effect = effectFor(event);
-    await effect.run(event);
-    await effect.run(event);
-    const id = contentWorkWorkflowId(envelope, index, kind, kind === 'image' ? undefined : mediaId);
-    expect(await row(id)).toMatchObject({
-      status: 'ENQUEUED',
-      name: CONTENT_WORKFLOWS[kind],
-      queue_name: CONTENT_QUEUES[kind],
-      inputs: JSON.stringify([{ mediaId, source: contentWorkSource(envelope, index) }]),
-      ...(kind === 'image' ? { queue_partition_key: String(partition) } : {}),
-    });
-    expect((await admin.query('SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=$1', [id])).rows).toHaveLength(1);
-  }
-  expect(
-    (
-      await admin.query('SELECT state FROM content.media WHERE route=$1 AND media_id=$2', [
-        routeOf(first.mediaId),
-        first.mediaId,
-      ])
-    ).rows,
-  ).toEqual([{ state: 'uploaded' }]);
-  expect(
-    (
-      await admin.query("SELECT 1 FROM core.consumer_checkpoint WHERE consumer LIKE 'content_%' AND partition_no=$1", [
-        partition,
-      ])
-    ).rows,
-  ).toEqual([]);
-});
 
 test('URL imports enter their own queue atomically and converge with legacy delivery in either order', async () => {
   const partition = freshPartition();
@@ -271,32 +198,23 @@ test('URL imports enter their own queue atomically and converge with legacy deli
   }
 });
 
-test('failed native enqueue retries with the same identity and no lost or duplicate work', async () => {
-  const partition = freshPartition();
-  const envelope = await append(partition, [
-    { type: 'com.rezics.content.media.uploaded.v1', data: uploaded(partition) },
-  ]);
-  const event = envelope.events[0]!;
-  const failing = await createWorkClient(url);
-  await failing.close();
-  const id = contentWorkWorkflowId(envelope, 0, 'image');
-  await expect(effectFor(event, pool, failing).run(event)).rejects.toThrow();
-  expect(await row(id)).toBeUndefined();
-  await effectFor(event).run(event);
-  await effectFor(event).run(event);
-  expect(await row(id)).toMatchObject({ status: 'ENQUEUED', queue_partition_key: String(partition) });
-  expect((await admin.query('SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=$1', [id])).rows).toHaveLength(1);
-});
-
 test('malformed, unanchored, wrong and unknown closed events are rejected without guessing a position or event index', async () => {
   const partition = freshPartition();
   const envelope = await append(partition, [
-    { type: 'com.rezics.content.media.uploaded.v1', data: uploaded(partition) },
+    { type: MEDIA_WORK_EVENTS.image, data: uploaded(partition) },
+    { type: MEDIA_WORK_EVENTS.image, data: uploaded(partition) },
   ]);
-  const event = envelope.events[0]!;
-  const effect = effectFor(event);
+  const [event, sibling] = envelope.events;
+  if (!event || !sibling) throw new Error('Missing uploaded media originals');
+  const received: string[] = [];
+  const record = async (mediaId: string) => {
+    received.push(mediaId);
+  };
+  const effect = createMediaEffects(pool, { image: record, purge: record }).find(({ types }) =>
+    types.includes(event.type),
+  )!;
   for (const change of [
-    { source: 'urn:rezics:log:02500.1' },
+    { source: `urn:rezics:log:0${partition}.${envelope.epoch}` },
     { source: `urn:rezics:log:${partition}.0` },
     { source: 'urn:rezics:log:4096.1' },
     { source: `urn:rezics:log:${partition}.2147483648` },
@@ -305,14 +223,18 @@ test('malformed, unanchored, wrong and unknown closed events are rejected withou
     { sequence: '9223372036854775808' },
     { id: 'invalid' },
     { id: crypto.randomUUID() },
-    { sequence: '0000000000000000002' },
+    { id: sibling.id },
+    { data: sibling.data },
+    { sequence: (envelope.position + 1n).toString().padStart(19, '0') },
     { source: `urn:rezics:log:${partition + 1}.1` },
     { type: 'com.rezics.content.unknown.v1' },
     { data: { ...(event.data as object), body: 'private authored bytes' } },
     { type: 'com.rezics.subject.created.v1', data: { id: newId(16) } },
   ])
     await expect(effect.run({ ...event, ...change } as CloudEvent)).rejects.toThrow();
-  expect(await row(contentWorkWorkflowId(envelope, 0, 'image'))).toBeUndefined();
+  expect(received).toEqual([]);
+  await effect.run(event);
+  expect(received).toEqual([(event.data as { mediaId: string }).mediaId]);
   for (const [type, data, reason] of [
     ['com.rezics.content.unknown.v1', {}, 'unknown_type'],
     ['com.rezics.content.media.uploaded.v1', { ...uploaded(partition), body: 'private' }, 'invalid_data'],
@@ -428,40 +350,50 @@ test(
     const databaseUrl = workerTemplateUrl!;
     const db = createPool(databaseUrl);
     const dbAdmin = new pg.Pool({ connectionString: databaseUrl });
-    const workClient = await createWorkClient(databaseUrl);
     const register = spyOn(DBOS, 'registerWorkflow');
+    const partition = 2700;
+    const first = uploaded(partition);
+    const second = uploaded(partition);
+    const erased = { mediaId: newId(partition * 16), containerId: newId(partition * 16) };
+    const rejected = { mediaId: newId(partition * 16), containerId: newId(partition * 16), decisionId: newId(16) };
+    const originals = [
+      { kind: 'purge', type: MEDIA_WORK_EVENTS.purge[0], data: erased },
+      { kind: 'image', type: MEDIA_WORK_EVENTS.image, data: first },
+      { kind: 'image', type: MEDIA_WORK_EVENTS.image, data: second },
+      { kind: 'purge', type: MEDIA_WORK_EVENTS.purge[1], data: rejected },
+    ] as const;
+    const attempts = new Map<string, { kind: string; mediaId: string; state: string | undefined }[]>();
+    async function deliver(kind: 'image' | 'purge', mediaId: string) {
+      const workflow = DBOS.workflowID;
+      if (!workflow) throw new Error('Media delivery requires a running effect');
+      const { rows } = await dbAdmin.query<{ state: string }>(
+        'SELECT state FROM core.history_event_consumer WHERE workflow_id=$1',
+        [workflow],
+      );
+      const calls = attempts.get(workflow) ?? [];
+      calls.push({ kind, mediaId, state: rows[0]?.state });
+      attempts.set(workflow, calls);
+      if (mediaId === first.mediaId && calls.length === 1) throw new Error('Interrupted image application');
+    }
     let additions = 0;
     let effects: Effect[] = [];
     const module: WorkModule = {
       name: 'content_effect_fixture',
       register(context) {
         expect(DBOS.isInitialized()).toBe(false);
-        effects = contentEffects(context.pool, context.client, readTestRealmSubjectIdentityMappings);
-        // The minimal fixture has no media executor. Stop further native queue
-        // dispatch only after this shared effect has started, leaving its retry
-        // active while the resulting media work remains durably queued.
-        const image = effects.find((effect) => effect.types.includes('com.rezics.content.media.uploaded.v1'))!;
-        const runImage = image.run;
-        image.run = async (event) => {
-          const queue = (await context.client.retrieveQueue(CONTENT_QUEUES.image))!;
-          await queue.setWorkerConcurrency(0);
-          // Native queue discovery refreshes database configuration once a second.
-          await Bun.sleep(1200);
-          await runImage(event);
-        };
+        const media = createMediaEffects(context.pool, {
+          image: (mediaId) => deliver('image', mediaId),
+          purge: (mediaId) => deliver('purge', mediaId),
+        });
+        effects = [...contentEffects(context.pool, context.client, readTestRealmSubjectIdentityMappings), ...media].map(
+          (effect) => coordinateContentEffect(context.pool, effect),
+        );
         context.addEffects(effects);
         additions++;
       },
     };
     let worker: Awaited<ReturnType<typeof startWorker>> | undefined;
     try {
-      // This sequence advances outside transaction rollback: the first real durable insert fails once.
-      await dbAdmin.query('CREATE SEQUENCE public.content_enqueue_attempt');
-      await dbAdmin.query(`CREATE FUNCTION public.fail_content_enqueue() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN IF NEW.name='content.image' AND nextval('public.content_enqueue_attempt')=1 THEN
-        RAISE EXCEPTION 'native content enqueue retry'; END IF; RETURN NEW; END $$`);
-      await dbAdmin.query(`CREATE TRIGGER content_enqueue_retry BEFORE INSERT ON dbos.workflow_status
-      FOR EACH ROW EXECUTE FUNCTION public.fail_content_enqueue()`);
       worker = await startWorker({ databaseUrl, poolSize: 10, executorId: 'content-effects-fixture' }, [module]);
       expect(additions).toBe(1);
       expect(register.mock.calls.filter((call) => call[1]?.name === 'effect')).toHaveLength(1);
@@ -516,107 +448,76 @@ test(
       const threadPartition = partitionOf(routeOf(threadId)!);
       expect(partitionOf(routeOf(place.policyId)!)).not.toBe(threadPartition);
       expect(report.partition).not.toBe(threadPartition);
-      const partition = 2700;
-      const envelope = await append(
-        partition,
-        [{ type: 'com.rezics.content.media.uploaded.v1', data: uploaded(partition) }],
-        db,
-      );
-      const event = envelope.events[0]!;
-      const enqueueEffect = effects.find((effect) => effect.types.includes(event.type))!;
-      const effectId = effectWorkflowId(envelope, 0, enqueueEffect.name);
-      await DBOS.retrieveWorkflow(effectId).getResult();
-      const id = contentWorkWorkflowId(envelope, 0, 'image');
-      expect(await row(id, dbAdmin)).toMatchObject({
-        status: 'ENQUEUED',
-        queue_name: 'media',
-        queue_partition_key: String(partition),
-        inputs: JSON.stringify([
-          { mediaId: (event.data as { mediaId: string }).mediaId, source: contentWorkSource(envelope, 0) },
-        ]),
-      });
-      expect((await dbAdmin.query('SELECT last_value FROM public.content_enqueue_attempt')).rows[0].last_value).toBe(
-        '2',
-      );
-      expect(
-        (await dbAdmin.query('SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=$1', [id])).rows,
-      ).toHaveLength(1);
       const before = await candidates();
       const beforeReports = await reports();
-      for (const effect of effects.slice(0, 2)) {
-        const { rows } = await dbAdmin.query(
-          `SELECT wi.inputs FROM dbos.workflow_status ws JOIN dbos.workflow_input wi USING (workflow_uuid)
-         WHERE ws.name=$1 AND wi.inputs::jsonb->'json'->>0=$2`,
-          ['effect', effect.name],
-        );
-        for (const stored of rows) await effect.run(JSON.parse(stored.inputs).json[1]);
-      }
+      await replayDiscussionEvents(db, routeOf(threadId)!, threadId);
+      const original = await readCommittedProjectionEnvelope(db, report, 1);
+      if (!original?.events[0]) throw new Error('Missing committed report');
+      await effects.find((effect) => effect.name === 'content_report_target')!.run(original.events[0]);
       expect((await candidates()).candidates).toEqual(before.candidates);
       expect((await reports()).entries).toEqual(beforeReports.entries);
+
+      // Both uploads have the same position and type. Only their consumer receipts distinguish them.
+      const envelope = await append(
+        partition,
+        originals.map(({ type, data }) => ({ type, data, subject: data.mediaId })),
+        db,
+      );
+      const ids = originals.map(({ kind }, index) => effectWorkflowId(envelope, index, `content_media_${kind}`));
+      await until(async () => {
+        const result = await dbAdmin.query(
+          "SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=ANY($1::text[]) AND status='SUCCESS'",
+          [ids],
+        );
+        return result.rowCount === ids.length;
+      });
+      const { rows } = await dbAdmin.query(
+        `SELECT c.partition_no,c.position::text,c.event_seq,c.consumer,c.state,c.coordinate_only,
+                w.workflow_uuid,w.name,w.queue_name,w.queue_partition_key,COALESCE(i.inputs,w.inputs)::jsonb->'json' AS inputs,
+                to_jsonb(w) AS status_copy,to_jsonb(i) AS input_copy,to_jsonb(o) AS output_copy,
+                (SELECT jsonb_agg(to_jsonb(s)) FROM dbos.operation_outputs s
+                 WHERE s.workflow_uuid=w.workflow_uuid) AS steps
+         FROM dbos.workflow_status w
+         LEFT JOIN dbos.workflow_input i USING (workflow_uuid)
+         LEFT JOIN dbos.workflow_output o USING (workflow_uuid)
+         LEFT JOIN core.history_event_consumer c ON c.workflow_id=w.workflow_uuid
+         WHERE w.workflow_uuid LIKE $1 OR w.name IN ('content.image','content.purge')
+         ORDER BY c.event_seq`,
+        [`fx:${envelope.epoch}:${partition}:${envelope.position}:%`],
+      );
+      expect(rows).toHaveLength(originals.length);
+      const persisted = JSON.stringify(rows);
+      for (const [index, { kind, type, data }] of originals.entries()) {
+        const consumer = `content_media_${kind}`;
+        const { id, source, sequence } = envelope.events[index]!;
+        const workflow = ids[index]!;
+        expect(rows[index]).toMatchObject({
+          partition_no: partition,
+          position: envelope.position.toString(),
+          event_seq: index,
+          consumer,
+          state: 'completed',
+          coordinate_only: true,
+          workflow_uuid: workflow,
+          name: 'effect',
+          queue_name: CONTENT_QUEUES[kind],
+          queue_partition_key: kind === 'image' ? `${consumer}:${partition}` : null,
+        });
+        expect(rows[index].inputs).toEqual([consumer, { source, sequence, type }]);
+        const call = { kind, mediaId: data.mediaId, state: 'open' };
+        expect(attempts.get(workflow)).toEqual(data.mediaId === first.mediaId ? [call, call] : [call]);
+        for (const value of [id, ...Object.values(data)]) expect(persisted).not.toContain(value);
+      }
       expect(
         (await dbAdmin.query("SELECT DISTINCT consumer FROM core.consumer_checkpoint WHERE consumer LIKE 'content_%'"))
           .rows,
       ).toEqual([]);
-      expect(await workClient.getWorkflow(effectId)).toMatchObject({
-        status: 'SUCCESS',
-        queueName: 'media',
-        queuePartitionKey: `content_media_image:${partition}`,
-      });
     } finally {
       register.mockRestore();
       await worker?.stop();
-      await workClient.close();
       await dbAdmin.end();
       await db.end();
     }
   },
   60_000,
 );
-
-test('checkGrowth measures actual deterministic native enqueue against same-partition media history and work', async () => {
-  const db = await openGrowthDatabase(url);
-  const work = await createWorkClient(url, db.openPool({ max: 2 }));
-  const partition = freshPartition();
-  const envelope = await append(
-    partition,
-    [{ type: 'com.rezics.content.media.uploaded.v1', data: uploaded(partition) }],
-    db.pool,
-  );
-  const event = envelope.events[0]!;
-  const effect = effectFor(event, db.pool, work);
-  try {
-    // Native table sizes are informative before the smallest measured scale.
-    // Checkpoints span many partitions/consumers without touching the target.
-    await db.admin.query(`INSERT INTO core.consumer_checkpoint (partition_no,consumer,epoch,position)
-      SELECT 3000 + n % 500, 'growth_' || (n / 500)::text, NULL, 0 FROM generate_series(0,999) AS n`);
-    for (let index = 0; index < 512; index++) {
-      const data = uploaded(partition + 1);
-      const source = await append(partition + 1, [{ type: event.type, data }], db.pool);
-      await effect.run(source.events[0]!);
-    }
-    const report = await checkGrowth(db, {
-      name: 'content native enqueue fixed source and changed set',
-      scales: [32, 256, 2048],
-      bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-      async grow(_database, scale, previous) {
-        for (let index = previous; index < scale; index++) {
-          const data = uploaded(partition);
-          await seedMedia(data, db.admin);
-          const source = await append(partition, [{ type: event.type, data }], db.pool);
-          await effect.run(source.events[0]!);
-        }
-      },
-      async operation() {
-        await effect.run(event);
-      },
-    });
-    expect(report.samples.map((sample) => sample.scale)).toEqual([32, 256, 2048]);
-    expect(report.samples.every((sample) => sample.cost.rows > 0 && sample.cost.statements > 0)).toBe(true);
-    expect(report.samples.at(-1)!.cost.relations?.['core.outbox']?.sequentialScans).toBe(0);
-    expect(await row(contentWorkWorkflowId(envelope, 0, 'image'))).toMatchObject({ status: 'ENQUEUED' });
-    console.info(JSON.stringify(report));
-  } finally {
-    await work.close();
-    await db.close();
-  }
-}, 90_000);

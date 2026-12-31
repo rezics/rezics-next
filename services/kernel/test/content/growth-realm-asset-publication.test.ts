@@ -1,7 +1,6 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import type { ImageJobOutcome } from '../../src/content/image-job.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import {
   assertGrowthAccessPaths,
@@ -11,7 +10,7 @@ import {
   type GrowthReport,
   type Population,
 } from '../support/growth.ts';
-import { imageWorkflowIds, uploadedEvent } from './media-native-collection-fixture.ts';
+import { imageEffectId, readNativeImage, uploadedEvent, type NativeImage } from './media-native-collection-fixture.ts';
 import { growthRealmAssetPublicationFixture } from './support/growth-realm-asset-publication-fixture.ts';
 
 setDefaultTimeout(600_000);
@@ -22,7 +21,7 @@ const sourcePixelsLimit = 40_000_000;
 
 type Fixture = Awaited<ReturnType<typeof growthRealmAssetPublicationFixture>>;
 type VariantShape = Pick<
-  ImageJobOutcome['variants'][number],
+  NativeImage['variants'][number],
   'format' | 'width' | 'height' | 'mediaType' | 'byteCount' | 'sha256'
 >;
 
@@ -30,7 +29,7 @@ function digest(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function variantShape(outcome: ImageJobOutcome): VariantShape[] {
+function variantShape(outcome: NativeImage): VariantShape[] {
   return outcome.variants
     .map(({ format, width, height, mediaType, byteCount, sha256 }) => ({
       format,
@@ -58,7 +57,7 @@ async function publishThroughNativeRealm(
   bytes: Uint8Array,
   sourceDigest: string,
   key: string,
-): Promise<ImageJobOutcome> {
+): Promise<NativeImage> {
   const body = {
     purpose: 'realm-icon',
     mediaType: 'image/png',
@@ -117,11 +116,11 @@ async function publishThroughNativeRealm(
     },
   ]);
 
-  const ids = imageWorkflowIds(source);
+  const effect = imageEffectId(source);
   await fixture.runtime.relayThrough(source.partition, source.position);
-  await fixture.runtime.client.retrieveWorkflow(ids.effect).getResult();
-  const outcome = (await fixture.runtime.client.retrieveWorkflow(ids.image).getResult()) as ImageJobOutcome;
-  expect((await fixture.runtime.client.getWorkflow(ids.image))?.status).toBe('SUCCESS');
+  await fixture.runtime.client.retrieveWorkflow(effect).getResult();
+  expect((await fixture.runtime.client.getWorkflow(effect))?.status).toBe('SUCCESS');
+  const outcome = await readNativeImage(fixture.native.db.admin, mediaId);
   expect(outcome).toMatchObject({ mediaId, state: 'available' });
   expect(outcome.variants.length).toBeGreaterThan(0);
   expect(outcome.variants.length).toBeLessThanOrEqual(12);
@@ -132,7 +131,8 @@ async function publishThroughNativeRealm(
   });
   expect(replay.media).toEqual(completed.media);
   await fixture.runtime.relayThrough(source.partition, source.position);
-  expect(await fixture.runtime.client.retrieveWorkflow(ids.image).getResult()).toEqual(outcome);
+  await fixture.runtime.client.retrieveWorkflow(effect).getResult();
+  expect(await readNativeImage(fixture.native.db.admin, mediaId)).toEqual(outcome);
 
   const mediaRows = await fixture.native.db.admin.query<{
     route: number;
@@ -166,36 +166,9 @@ async function publishThroughNativeRealm(
     },
   ]);
 
-  const variants = await fixture.native.db.admin.query<{
-    format: string;
-    width: number;
-    height: number;
-    media_type: string;
-    byte_count: string;
-    sha256: string;
-    key: string;
-  }>(
-    `SELECT format,width,height,media_type,byte_count::text,sha256,key
-       FROM content.media_variant WHERE route=$1 AND media_id=$2 ORDER BY format,width`,
-    [fixture.route, mediaId],
-  );
-  expect(variants.rows).toEqual(
-    [...outcome.variants]
-      .sort((left, right) => left.format.localeCompare(right.format) || left.width - right.width)
-      .map(({ format, width, height, mediaType, byteCount, sha256: variantDigest, key: objectKey }) => ({
-        format,
-        width,
-        height,
-        media_type: mediaType,
-        byte_count: String(byteCount),
-        sha256: variantDigest,
-        key: objectKey,
-      })),
-  );
-  expect(
-    new Set(variants.rows.map((row: { format: string; width: number }) => `${row.format}:${row.width}`)).size,
-  ).toBe(variants.rows.length);
-  expect(variants.rows.length).toBe(outcome.variants.length);
+  expect(new Set(outcome.variants.map(({ format, width }) => `${format}:${width}`)).size).toBe(outcome.variants.length);
+  for (const variant of outcome.variants)
+    expect(fixture.store.objects.get(variant.key)?.byteLength).toBe(variant.byteCount);
   expect(fixture.store.inspect(`m/${mediaId}/`)).toEqual(
     [
       { key: `m/${mediaId}/original`, sha256: sourceDigest },

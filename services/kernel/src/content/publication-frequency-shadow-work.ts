@@ -1,4 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerContentPage } from './scheduled-page.ts';
 import type { Pool } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -139,11 +140,13 @@ export async function prunePublicationShadowPage(pool: Pool, scheduledAt: Date, 
 }
 
 export async function registerPublicationFrequencyShadowWork(context: WorkContext, routeKey: Uint8Array) {
-  const settle = DBOS.registerStep(
-    async () => settlePublicationShadowDuePage(context.pool, routeKey, Date.now() + 25_000),
+  const settle = registerContentPage(
+    async () => {
+      await settlePublicationShadowDuePage(context.pool, routeKey, Date.now() + 25_000);
+    },
     { name: `${WORKFLOW}.settle`, retriesAllowed: true, maxAttempts: 3, intervalSeconds: 1 },
   );
-  const prune = DBOS.registerStep(
+  const prune = registerContentPage(
     async (scheduledAt: Date) => prunePublicationShadowPage(context.pool, scheduledAt, Date.now() + 25_000),
     { name: `${WORKFLOW}.prune`, retriesAllowed: true, maxAttempts: 3, intervalSeconds: 1 },
   );

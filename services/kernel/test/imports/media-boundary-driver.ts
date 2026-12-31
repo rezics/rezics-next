@@ -985,6 +985,7 @@ async function workerHost(): Promise<RpcHost> {
   const network: string[] = [];
   const drains = new Map<string, { id: string; jobs: number; maximum: number }>();
   const workflowDrains = new Map<string, string>();
+  const imageSources = new Map<string, string>();
   function beginDrain(mediaIds: readonly string[], maximum: number) {
     if (maximum !== 16 || mediaIds.length > 16) throw new Error('Unbounded media drain');
     const budget = { id: randomUUID(), jobs: 0, maximum };
@@ -1022,7 +1023,20 @@ async function workerHost(): Promise<RpcHost> {
             calls.push({ workflowId: DBOS.workflowID!, name, mediaId: args[0].mediaId });
             return Reflect.apply(fn, undefined, args);
           }
-        : fn,
+        : config?.name === 'effect.run'
+          ? async (...args: unknown[]) => {
+              if (args[0] === 'content_media_image') {
+                // Count the image operation under its real effect id. This is
+                // the only durable execution for a committed upload.
+                const workflowId = DBOS.workflowID!;
+                const mediaId = imageSources.get(workflowId);
+                if (!mediaId) throw new Error('Missing committed image source');
+                checkDrain(mediaId, true);
+                calls.push({ workflowId, name: 'content.image', mediaId });
+              }
+              return Reflect.apply(fn, undefined, args);
+            }
+          : fn,
       config,
     ]);
   }) as typeof DBOS.registerStep;
@@ -1179,12 +1193,7 @@ async function workerHost(): Promise<RpcHost> {
         if (method !== 'dispatch' && method !== 'measure') throw new Error('Unknown native worker operation');
         const envelope = input.envelope as Envelope;
         const mediaId = input.mediaId as string;
-        const dispatchImport = async () => {
-          checkDrain(mediaId);
-          const index = envelope.events.findIndex(
-            (event) => event.subject === mediaId && event.type === 'com.rezics.content.media.import-requested.v1',
-          );
-          if (index < 0) throw new Error('Missing native dispatch event');
+        const admitSource = async (envelope: Envelope) => {
           await withConnection(database.pool, async (tx) => {
             await tx.query('BEGIN');
             try {
@@ -1195,6 +1204,14 @@ async function workerHost(): Promise<RpcHost> {
               throw error;
             }
           });
+        };
+        const dispatchImport = async () => {
+          checkDrain(mediaId);
+          const index = envelope.events.findIndex(
+            (event) => event.subject === mediaId && event.type === 'com.rezics.content.media.import-requested.v1',
+          );
+          if (index < 0) throw new Error('Missing native dispatch event');
+          await admitSource(envelope);
           return contentWorkWorkflowId(envelope, index, 'importFromUrl', mediaId);
         };
         if (method === 'measure') {
@@ -1234,12 +1251,15 @@ async function workerHost(): Promise<RpcHost> {
               (event) => event.subject === mediaId && event.type === 'com.rezics.content.media.uploaded.v1',
             );
             if (index < 0) throw new Error('Missing native dispatch event');
-            await work!.effects.enqueue([uploaded]);
             const effectId = effectWorkflowId(uploaded, index, 'content_media_image');
-            await DBOS.retrieveWorkflow(effectId).getResult({ pollingIntervalMs: 1 });
-            await DBOS.retrieveWorkflow(contentWorkWorkflowId(uploaded, index, 'image')).getResult({
-              pollingIntervalMs: 1,
-            });
+            imageSources.set(effectId, mediaId);
+            try {
+              await admitSource(uploaded);
+              await work!.effects.enqueue([uploaded]);
+              await DBOS.retrieveWorkflow(effectId).getResult({ pollingIntervalMs: 1 });
+            } finally {
+              imageSources.delete(effectId);
+            }
           }
         }
         return null;

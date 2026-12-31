@@ -1,4 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerContentPage } from './scheduled-page.ts';
 import type { Pool } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -47,7 +48,7 @@ export async function prunePublicationFrequencyPage(pool: Pool, table: Table, cu
 
 export async function registerPublicationFrequencyRetention(context: WorkContext) {
   const workflowName = 'content.publication-frequency.retention';
-  const prune = DBOS.registerStep(
+  const prune = registerContentPage(
     async (cutoff: string) => {
       const deadline = Date.now() + 40_000;
       for (const table of TABLES) {

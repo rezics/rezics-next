@@ -86,8 +86,7 @@ WITH media AS MATERIALIZED (
   FROM source AS s CROSS JOIN LATERAL (VALUES
     ('reserved','outer','content_url_import','effects','effect','effect.run',NULL),
     ('reserved','inner','content_import_from_url_' || $2::text,'import','content.importFromUrl','content.import.step',NULL),
-    ('uploaded','outer','content_media_image','media','effect','effect.run','content_media_image:' || $6::text),
-    ('uploaded','inner','content_image','media','content.image','content.image.step',$6::text)
+    ('uploaded','outer','content_media_image','media','effect','effect.run','content_media_image:' || $6::text)
   ) AS expected(journal_state,stage,suffix,queue,name,step,partition_key)
   LEFT JOIN dbos.workflow_status AS w ON w.workflow_uuid=s.prefix || expected.suffix
   CROSS JOIN LATERAL (

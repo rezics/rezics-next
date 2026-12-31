@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { acknowledgeNotice } from '../../src/content/notice-inbox.ts';
-import { readDueContentRetention } from '../../src/content/retention-routes.ts';
+import { advanceRetentionPage, readDueContentRetention } from '../../src/content/retention-routes.ts';
 import {
   deleteAccountNoticePage,
   deleteAccountNoticeSeen,
@@ -138,8 +138,26 @@ test('the notice sweep elects each due owner through the exact time and route fr
   const next = await scan(structuredClone(found.frontier));
   expect(routes(next.work)).toEqual([second]);
   expect(next.complete).toBe(true);
-  for (const route of [...routes(found.work), second])
-    expect(await deleteExpiredNoticesPage(db.pool, route, new Date(cutoff))).toBeGreaterThan(0);
+  // An interrupted native page must keep its cutoff, including when a
+  // following schedule would include a newer notice. The first owner has
+  // more than eight rows tied at exactly the same (time, route).
+  const homes = new Set([...found.work, ...next.work].map(({ partition }) => partition));
+  const progress: number[] = [];
+  const turn = (at: Date) =>
+    advanceRetentionPage(db.pool, 'notice', at, homes, 1, async (work, pinned) => {
+      expect(pinned.toISOString()).toBe(new Date(cutoff).toISOString());
+      progress.push(...work.routes);
+      if (work.routes.includes(first) && progress.filter((route) => route === first).length === 1) return false;
+      for (const route of work.routes) await deleteExpiredNoticesPage(db.pool, route, pinned);
+      return true;
+    });
+  expect(await turn(new Date(cutoff))).toBe(false);
+  const laterCut = new Date('1901-01-01');
+  expect(await turn(laterCut)).toBe(false);
+  expect(await turn(laterCut)).toBe(true);
+  expect(progress.filter((route) => route === first)).toHaveLength(2);
+  expect(progress).toContain(second);
+  expect(progress).not.toContain(later);
   expect((await scan()).work).toEqual([]);
   await insert(first, old, 1);
   expect(routes((await scan()).work)).toEqual([first]);

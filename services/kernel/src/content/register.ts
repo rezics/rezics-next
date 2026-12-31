@@ -16,6 +16,7 @@ import type { AccessRealmRoleReader } from '../request/access.ts';
 import { createRealmMembership } from '../community/membership.ts';
 import { systemCommunityAmbient, type CommunityAmbient } from '../community/index.ts';
 import { contentEffects, contentNoticeEffects } from './relays.ts';
+import { coordinateContentEffect } from './effect-source.ts';
 import type { WorkModule } from '../work/registry.ts';
 import type { MediaStorage } from './media-storage.ts';
 import type { MediaImportFetchConfig } from './media-import.ts';
@@ -237,18 +238,20 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       await registerObjectWork(context, dependencies.config.storage, ambient.fetch);
       await registerPublicationFrequencyShadowWork(context, routeKey);
       const assessPublication = registerPublicationAssessmentWork(context, ambient.fetch, access, now);
-      context.addEffects([
-        createPublicationFrequencyEffect(context.pool, routeKey, assessPublication),
-        createPublicationFrequencyShadowEffect(context.pool, routeKey),
-        ...contentDeclaredEffects(
-          context.pool,
-          context.client,
-          access,
-          ambient.readIdentityMappings,
-          routeKey,
-          ambient.receiveCanonicalGeneration,
-        ),
-      ]);
+      context.addEffects(
+        [
+          createPublicationFrequencyEffect(context.pool, routeKey, assessPublication),
+          createPublicationFrequencyShadowEffect(context.pool, routeKey),
+          ...contentDeclaredEffects(
+            context.pool,
+            context.client,
+            access,
+            ambient.readIdentityMappings,
+            routeKey,
+            ambient.receiveCanonicalGeneration,
+          ),
+        ].map((effect) => coordinateContentEffect(context.pool, effect)),
+      );
       await registerFeedWork(context);
     },
   };

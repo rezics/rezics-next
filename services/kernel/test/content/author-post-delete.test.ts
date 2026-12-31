@@ -69,6 +69,58 @@ function request(path: string, method = 'GET', account: string | null = null, ke
     }),
   );
 }
+test('a terminal purge resumes only after acknowledged media and clears the native cursor on completion', async () => {
+  const { post } = await fixture(author, 105);
+  const key = [route, post];
+  await db.admin.query(
+    `UPDATE content.post SET availability='erased', deleted_at=statement_timestamp(), purge_started_at=statement_timestamp()
+     WHERE route=$1 AND post_id=$2`,
+    key,
+  );
+  const progress = async () =>
+    (
+      await db.admin.query(
+        `SELECT purge_completed, purge_after_revision_id, purge_after_at::text
+     FROM content.post WHERE route=$1 AND post_id=$2`,
+        key,
+      )
+    ).rows[0];
+  const input = { postId: post, accountErasure: true, collectPageSizes: false } as const;
+  let deliveries = 0;
+  const interrupt = (stopAt: number) =>
+    clearErasedPostRevisions(
+      db.pool,
+      input,
+      () => Date.now() + 20_000,
+      () => new Date(),
+      async (name, action) => {
+        if (name.includes(':media:') && ++deliveries === stopAt) throw new Error('Interrupted media cleanup');
+        return action();
+      },
+    );
+  await expect(interrupt(100)).rejects.toThrow('Interrupted media cleanup');
+  expect(await progress()).toEqual({ purge_completed: false, purge_after_revision_id: null, purge_after_at: null });
+  deliveries = 0;
+  await expect(interrupt(101)).rejects.toThrow('Interrupted media cleanup');
+  expect(await progress()).toEqual({
+    purge_completed: false,
+    purge_after_revision_id: expect.any(String),
+    purge_after_at: expect.any(String),
+  });
+  deliveries = 0;
+  expect(await interrupt(0)).toEqual({ pageSizes: [], clearedRevisions: 0 });
+  expect(deliveries).toBe(5);
+  expect(await progress()).toEqual({ purge_completed: true, purge_after_revision_id: null, purge_after_at: null });
+  expect(
+    (
+      await db.admin.query(
+        "SELECT revision_id FROM content.revision WHERE route=$1 AND post_id=$2 AND availability='erased'",
+        key,
+      )
+    ).rowCount,
+  ).toBe(105);
+});
+
 test('an author deletes their own post: removed slots preserve replies and neither removal nor late cleanup clears a revision', async () => {
   const f = await fixture(author, 205);
   const { post: reply } = await fixture(other, 1, f);

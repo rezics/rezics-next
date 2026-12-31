@@ -1,7 +1,9 @@
 import type { Pool } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { Effect } from '../events/effects.ts';
 import { withWritableNoticeRoute } from './notices.ts';
 import type { PublicationAssessment } from './publication-assessment.ts';
+import insertSignal from './publication-frequency-signal-insert.sql';
 import {
   PUBLICATION_EVENT,
   publicationFrequencyActorKey,
@@ -28,10 +30,6 @@ export type PublicationFrequencySignal = Readonly<{
   threshold: number;
   assessment?: PublicationAssessment;
 }>;
-
-export type PublicationFrequencyHook = (
-  signal: Pick<PublicationFrequencySignal, 'id' | 'boardId' | 'postId' | 'threadId' | 'revisionId'>,
-) => Promise<void>;
 
 export type PublicationFrequencyRow = {
   signal_id: string;
@@ -60,11 +58,7 @@ export function publicationFrequencySignal(boardId: string, row: PublicationFreq
 }
 
 /** The capped post set and the associated signal commit in the same board-local transaction. */
-export function createPublicationFrequencyEffect(
-  pool: Pool,
-  routeKey: Uint8Array,
-  onSignal?: PublicationFrequencyHook,
-): Effect {
+export function createPublicationFrequencyEffect(pool: Pool, routeKey: Uint8Array, assess = false): Effect {
   return {
     name: 'content_publication_frequency',
     types: [PUBLICATION_EVENT],
@@ -77,7 +71,7 @@ export function createPublicationFrequencyEffect(
       const startsAt = Math.floor(occurredAt / WINDOW_MS) * WINDOW_MS;
       const expiresAt = new Date(startsAt + WINDOW_MS + WINDOW_RETENTION_MS);
       const actorKey = publicationFrequencyActorKey(routeKey, boardId, actorId);
-      const signal = await withWritableNoticeRoute(
+      await withWritableNoticeRoute(
         pool,
         boardRoute,
         async (client) => {
@@ -92,46 +86,21 @@ export function createPublicationFrequencyEffect(
             [boardRoute, boardId, actorKey, new Date(startsAt), expiresAt, postId, PUBLICATION_FREQUENCY_THRESHOLD],
           );
           if (count.rows[0]?.count === PUBLICATION_FREQUENCY_THRESHOLD) {
-            await client.query(
-              `INSERT INTO content.publication_frequency_signal
-               (route,board_id,signal_id,post_id,thread_id,revision_id,detected_at,expires_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-              [
-                boardRoute,
-                boardId,
-                event.id,
-                postId,
-                threadId,
-                revisionId,
-                new Date(occurredAt),
-                new Date(occurredAt + SIGNAL_RETENTION_MS),
-              ],
-            );
+            await nativeSourceQuery(client, insertSignal, {
+              route: boardRoute,
+              board_id: boardId,
+              signal_id: event.id,
+              post_id: postId,
+              thread_id: threadId,
+              revision_id: revisionId,
+              detected_at: new Date(occurredAt).toISOString(),
+              expires_at: new Date(occurredAt + SIGNAL_RETENTION_MS).toISOString(),
+              enabled: assess,
+            });
           }
-          if (!onSignal) return null;
-          const { rows } = await client.query<{
-            signal_id: string;
-            post_id: string;
-            thread_id: string;
-            revision_id: string;
-          }>(
-            `SELECT signal_id,post_id,thread_id,revision_id FROM content.publication_frequency_signal
-           WHERE route=$1 AND board_id=$2 AND signal_id=$3 AND expires_at>transaction_timestamp()`,
-            [boardRoute, boardId, event.id],
-          );
-          return rows[0] ?? null;
         },
         deadline,
       );
-      // Retry durable enqueue independently; an exact delivery reopens the same stable signal.
-      if (signal && onSignal)
-        await onSignal({
-          id: signal.signal_id,
-          boardId,
-          postId: signal.post_id,
-          threadId: signal.thread_id,
-          revisionId: signal.revision_id,
-        });
     },
   };
 }

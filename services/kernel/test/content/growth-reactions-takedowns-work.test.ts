@@ -22,6 +22,7 @@ import type { WorkModule } from '../../src/work/registry.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { CONTENT_WORKFLOWS, contentWorkWorkflowId, type ContentWorkSource } from '../../src/content/work-contract.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -955,7 +956,7 @@ async function prepareImageWork(position: bigint, epoch: number): Promise<Workfl
   return {
     event,
     source: source(epoch, position),
-    workflowId: contentWorkWorkflowId({ epoch, partition: workPartition, position }, 0, 'image'),
+    workflowId: effectWorkflowId({ epoch, partition: workPartition, position }, 0, 'content_media_image'),
     mediaId,
   };
 }
@@ -1202,7 +1203,7 @@ function workHistoryPopulation(): Population {
   const name = `content-workflow-history-${crypto.randomUUID()}`;
   const historyPosition = nextHistoryPosition;
   nextHistoryPosition += 1_000_000_000;
-  const historyTypes = ['content.image', 'content.importFromUrl', 'content.authorErase'] as const;
+  const historyTypes = ['effect', 'content.importFromUrl', 'content.authorErase'] as const;
   return {
     name,
     hotPartition: workPartition,
@@ -1220,7 +1221,8 @@ function workHistoryPopulation(): Population {
         const digest = hash(idem);
         const historyWorkflowRows = historyTypes.map((workflowName, workflowIndex) => {
           const workflowId = `${name}:${ordinal}:${index}:${workflowIndex}`;
-          const queueName = workflowIndex === 1 ? 'import' : workflowIndex === 2 ? 'governance' : 'effects';
+          const queueName = workflowIndex === 1 ? 'import' : workflowIndex === 2 ? 'governance' : 'media';
+          const shard = String(hot ? workPartition : partition);
           return {
             'dbos.workflow_status': [
               {
@@ -1237,7 +1239,7 @@ function workHistoryPopulation(): Population {
                 updated_at: Date.parse('2025-01-01T00:00:00.000Z'),
                 recovery_attempts: 0,
                 inputs: '[]',
-                queue_partition_key: String(hot ? workPartition : partition),
+                queue_partition_key: workflowName === 'effect' ? `content_media_image:${shard}` : shard,
                 serialization: 'JSON',
               },
             ],
@@ -1247,7 +1249,7 @@ function workHistoryPopulation(): Population {
               {
                 workflow_uuid: workflowId,
                 function_id: 1,
-                function_name: `${workflowName}.step`,
+                function_name: workflowName === 'effect' ? 'effect.run' : `${workflowName}.step`,
                 output: 'null',
                 error: '',
               },
@@ -1478,37 +1480,54 @@ function workHistoryPopulation(): Population {
 async function enqueueWorkflowFixture(item: WorkflowFixture): Promise<void> {
   const { event, source } = item;
   const { type } = event;
-  if (type === 'com.rezics.content.media.import-requested.v1') {
+  const image = type === 'com.rezics.content.media.uploaded.v1';
+  const envelope = {
+    epoch: source.epoch,
+    partition: source.partition,
+    position: BigInt(source.position),
+    events: [event],
+  };
+  if (image || type === 'com.rezics.content.media.import-requested.v1') {
     await withConnection(fixture.db.pool, async (tx) => {
       await tx.query('BEGIN');
       try {
-        await workRuntime!.effects.admit!(tx, [
-          { epoch: source.epoch, partition: source.partition, position: BigInt(source.position), events: [event] },
-        ]);
+        await workRuntime!.effects.admit!(tx, [envelope]);
         await tx.query('COMMIT');
       } catch (error) {
         await tx.query('ROLLBACK');
         throw error;
       }
     });
+    if (image) await workRuntime!.effects.enqueue([envelope]);
   } else {
     await matchingEffect(type).run(event);
   }
   const status = await workClient!.getWorkflow(item.workflowId);
-  expect(status?.workflowName).toBe(
-    type === 'com.rezics.content.media.uploaded.v1'
-      ? CONTENT_WORKFLOWS.image
-      : type === 'com.rezics.content.media.import-requested.v1'
-        ? CONTENT_WORKFLOWS.importFromUrl
-        : CONTENT_WORKFLOWS.authorErase,
-  );
+  if (!status) throw new Error('Missing Content workflow after admission');
   const result = await DBOS.retrieveWorkflow(item.workflowId).getResult();
-  if (type === 'com.rezics.content.media.uploaded.v1')
-    expect(result).toMatchObject({ mediaId: item.mediaId, state: 'available' });
-  if (type === 'com.rezics.content.media.import-requested.v1')
+  if (image) {
+    expect(status).toMatchObject({
+      workflowName: 'effect',
+      queueName: 'media',
+      queuePartitionKey: `content_media_image:${source.partition}`,
+    });
+    expect(status.input).toEqual(['content_media_image', { source: event.source, sequence: event.sequence, type }]);
+    expect(result).toBeUndefined();
+    const { rows } = await fixture.db.pool.query(
+      `SELECT m.state, c.state AS delivery, c.coordinate_only
+       FROM content.media m JOIN core.history_event_consumer c ON c.workflow_id=$3
+       WHERE m.route=$1 AND m.media_id=$2`,
+      [workRoute, item.mediaId, item.workflowId],
+    );
+    expect(rows).toEqual([{ state: 'available', delivery: 'completed', coordinate_only: true }]);
+    expect(await workClient!.getWorkflow(contentWorkWorkflowId(envelope, 0, 'image'))).toBeUndefined();
+  } else if (type === 'com.rezics.content.media.import-requested.v1') {
+    expect(status.workflowName).toBe(CONTENT_WORKFLOWS.importFromUrl);
     expect(result).toMatchObject({ mediaId: item.mediaId, state: 'uploaded' });
-  if (type === 'com.rezics.content.author-erasure.requested.v1')
+  } else {
+    expect(status.workflowName).toBe(CONTENT_WORKFLOWS.authorErase);
     expect(result).toEqual({ processedPosts: item.pageSize, movedPosts: item.pageSize });
+  }
 }
 
 type WorkPass = {

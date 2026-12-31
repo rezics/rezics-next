@@ -41,6 +41,26 @@ roles and consent, evidence no older than 1,000 ms, and known-nonce/current-oper
 Image processing, URL imports, collection and purge retain their committed source, state, ownership and hold
 checks and existing queues, retention and page bounds. These mechanical jobs do not restore a person initiator.
 
+### Automatic delivery and maintenance
+
+[Automatic effects](effect-source.ts) send the consumer, source, padded position and event type to the shared worker.
+The consumer receipt selects the exact event within its committed envelope. The worker checks the original and
+its schema, releases the connection and completes the receipt only after the owner handler returns. Old deliveries
+keep their own evidence. Uploads use the media queue. Rejections and erased objects also have a governance
+delivery. Automatic processing does not enqueue a second image or purge workflow. Read the committed image
+state and variants from Content after the original receipt completes.
+
+The [scheduled steps](scheduled-page.ts) return only a continuation flag or no value. Retry classification happens
+before discarding query and storage details. Attempts use in-process backoff within the durable step. Exhaustion
+fails the workflow. A successful replay cannot prove any historical failure or unowned SDK record.
+
+The hourly [retention passes](retention-routes.ts) keep a fixed clock per family in Content. A full native page
+keeps the witness frontier open until all rows tied on time and route have drained. A version check prevents a
+late worker from replacing a newer cursor. Collection and notice deletion retain the eight-partition limit.
+Hosted publication cleanup retains its separate sixteen-segment budget and per-segment idempotency keys.
+After terminal account disposition the [post owner](erased-post-cleanup.ts) acknowledges a page of 100 revisions
+only after every media cleanup succeeds. Recovery repeats at most the unacknowledged revision page.
+
 Declared surfaces: `contentDeclaration()` ([`register.ts`](register.ts)) names Content's events (including locator events), operations,
 permissions, effects and worker factory. `contentHttpDeclaration()` ([`http.ts`](http.ts)) is that same value plus `mount`, so HTTP
 and the worker consume one declaration. `createKernel` and `startWorker` call `ensureContentApplication` /
