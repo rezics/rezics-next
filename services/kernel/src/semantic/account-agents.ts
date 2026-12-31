@@ -11,7 +11,7 @@ import {
   type CommandAuthorization,
   type CommandTransaction,
 } from '../command/command.ts';
-import { bindCommandHistoryEvidence } from '../history/application/index.ts';
+import { bindCommandHistoryEvidence, declareEventHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from './read.ts';
@@ -22,7 +22,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { itemFacts, resolveItem, type FactRow, type Item } from './item.ts';
 import { accountAgentId, accountAgentsForSubjects, type AccountAgentLink } from './agents.ts';
 import { AccountAgentScopeGrowthError, AccountAgentVerificationError } from './agents.ts';
-import { SUBJECT_REVISED } from './events.ts';
+import { SEMANTIC_ERASURE_CHECKPOINT, SUBJECT_REVISED } from './events.ts';
 import claimSubjects from './agent-claim-subjects.sql';
 import accountAgentSubject from './account-agent-subject.sql';
 import insertAccountAgentSubject from './account-agent-subject-insert.sql';
@@ -423,7 +423,7 @@ function accountAgentProducer(account: string, agentRoute: number, agentId: stri
         {
           accountRoute: routeOf(account)!,
           accountId: account,
-          roles: ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS.subject,
+          roles: ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS.subject,
         },
       ]);
       return 'execute';
@@ -460,6 +460,27 @@ export async function ensureAccountAgent(
           state.rows[0]?.state === 'deleted' || state.rows[0]?.fenced ? { ...options, name: null } : options;
         const result = await ensureInTransaction(tx, transactionId, effective);
         if (!result.changed) throw new NoAgentChange(result.value);
+        // An event-only projection has no command receipt. Bind that fact to
+        // its original Source, actor, epoch and actual outbox in this commit.
+        const original = await tx.query(
+          `INSERT INTO semantic.erasure_source_commit(partition_no,transaction_id,epoch,position,agent_event)
+           SELECT partition_no,$2,epoch,position+1,true FROM core.partition
+           WHERE partition_no=$1 AND write_state='active'`,
+          [partitionOf(agentRoute), transactionId],
+        );
+        if (!original.rowCount) throw new AccountAgentVerificationError();
+        if (state.rows[0]?.state === 'deleted') {
+          // Never publish a late projection for a deleted account. The
+          // tombstone drives Search and the sealed local pass discovers this
+          // label removal. A new agent or extra dependency must roll back.
+          if (result.value.created || result.events.length !== 1 || result.events[0]?.type !== SUBJECT_REVISED)
+            throw new AccountAgentVerificationError('Unexpected terminal account agent write');
+          return { value: result.value, events: [{ type: SEMANTIC_ERASURE_CHECKPOINT, data: {} }] };
+        }
+        await declareEventHistory(
+          tx,
+          result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
+        );
         return { value: result.value, events: result.events };
       },
     );

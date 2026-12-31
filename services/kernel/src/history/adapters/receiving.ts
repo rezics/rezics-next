@@ -1,3 +1,4 @@
+import { platformHistory } from './store.ts';
 import { effectWorkflowId } from '../../events/effect-workflow-id.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { accountHistoryWork, IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK } from './agent-identity-inventory-work.ts';
@@ -167,7 +168,21 @@ export async function observeZoneHistoryConsumerClosure(
   const own = artifact.accounts.find(
     (account) => account.accountId === barrier.accountId && account.accountRoute === barrier.accountRoute,
   );
-  const ownerRole = own !== undefined && (own.roles & ACCOUNT_ROLE_BITS.owner) !== 0;
+  if (artifact.locator.partitionNo !== artifact.partition) return pending('zone-history-native-home-unavailable');
+  // Proof recording supplies only the physical locator. Read the enrolled role
+  // even on that path, so removing the owner from the Zone cannot erase the
+  // requirement for a terminal-account disposition.
+  const locatorBytes = Buffer.from(encodeLocator(artifact.locator));
+  const role = (
+    await tx.query<{ roles: number }>(
+      `SELECT roles FROM core.history_locator
+       WHERE (partition_no,account_route,account_id,artifact_type,locator)=($1,$2,$3,$4,$5) FOR SHARE`,
+      [artifact.partition, barrier.accountRoute, barrier.accountId, artifact.locator.artifactType, locatorBytes],
+    )
+  ).rows[0];
+  if (!role || !role.roles || (artifact.accounts.length && own?.roles !== role.roles))
+    return pending('zone-history-source-inventory-unavailable');
+  const ownerRole = (role.roles & ACCOUNT_ROLE_BITS.owner) !== 0;
   if (binding) {
     if (
       binding.accountId !== barrier.accountId ||
@@ -180,7 +195,7 @@ export async function observeZoneHistoryConsumerClosure(
       partitionOf(binding.zoneRoute) !== binding.originalHome
     )
       return pending('zone-history-terminal-binding-changed');
-  } else if (ownerRole) return pending('zone-history-terminal-account-branch-required');
+  }
 
   // The lookup is deliberately non-locking: discover the parent first, then lock Zone before
   // its native copy/hold rows, matching the existing Zone consumer fence order.
@@ -204,15 +219,25 @@ export async function observeZoneHistoryConsumerClosure(
   const { lockZoneHead } = await import('../../zones/resource-store.ts');
   const zone = await lockZoneHead(tx, route, zoneId);
   if (!zone) return pending('zone-history-source-missing');
-  if (binding) {
+  if (zone.held) return pending('zone-history-receiving-hold-open');
+  if (zone.ownerId === null && (ownerRole || binding)) {
+    const { readTerminalZoneHistoryBinding } = await import('../../semantic/deletion/zone-history.ts');
+    const terminal = await readTerminalZoneHistoryBinding(tx, barrier, zoneId);
+    if (!terminal) return pending('zone-history-terminal-account-branch-required');
+    if (binding && !sameZoneBinding(binding, terminal)) return pending('zone-history-terminal-binding-changed');
+    binding = terminal;
+  } else if (binding) {
     if (
       zone.ownerId !== binding.ownerId ||
       zone.transactionId !== binding.ownerTransactionId ||
       zone.revision !== binding.zoneRevision ||
-      zone.lifecycleRevision !== binding.lifecycleRevision
+      zone.lifecycleRevision !== binding.lifecycleRevision ||
+      (zone.deletionGeneration ?? zone.transactionId) !== binding.deletionGeneration ||
+      zone.lifecycleRevision !== binding.protectionRevision
     )
       return pending('zone-history-current-owner-custody-changed');
-  } else if (zone.ownerId === barrier.accountId) return pending('zone-history-terminal-account-branch-required');
+  } else if (ownerRole || zone.ownerId === barrier.accountId)
+    return pending('zone-history-terminal-account-branch-required');
 
   const home = (
     await tx.query<{ epoch: number; write_state: string }>(
@@ -225,7 +250,6 @@ export async function observeZoneHistoryConsumerClosure(
   if (!(await lockHistoryBarrier(tx, barrier))) return pending('zone-history-terminal-barrier-unavailable');
 
   const sourceKey = JSON.stringify(['zone', zoneId]);
-  const locatorBytes = Buffer.from(encodeLocator(artifact.locator));
   const sourceRows = await zoneSource.run(tx, {
     partition: artifact.partition,
     source_key: sourceKey,
@@ -264,9 +288,11 @@ export async function observeZoneHistoryConsumerClosure(
     eventLocator = decoded;
   }
 
+  if (eventLocator.partitionNo !== artifact.partition || eventLocator.position.toString() !== source.originalPosition)
+    return pending('zone-history-source-position-unavailable');
   const event = (
-    await tx.query<{ type: string }>(
-      `SELECT type FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3 FOR SHARE`,
+    await tx.query<{ type: string; epoch: number }>(
+      `SELECT type,epoch FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3 FOR SHARE`,
       [artifact.partition, eventLocator.position.toString(), eventLocator.eventSeq],
     )
   ).rows[0];
@@ -288,6 +314,21 @@ export async function observeZoneHistoryConsumerClosure(
   ).rows[0];
   if (!delivery) return pending('zone-erasure-locator-consumer-unobserved');
   if (!delivery.complete) return pending('zone-erasure-locator-consumer-open');
+  const workflow = effectWorkflowId(
+    { partition: artifact.partition, epoch: event.epoch, position: eventLocator.position },
+    eventLocator.eventSeq,
+    'semantic_erasure_locator',
+  );
+  const accepted = await tx.query(
+    `SELECT 1 FROM core.history_event_consumer c
+     JOIN access.erasure_locator_work w ON w.workflow_id=c.workflow_id AND w.effect=c.consumer
+     JOIN core.consumer_checkpoint p ON p.partition_no=c.partition_no AND p.consumer='effects'
+     WHERE (c.partition_no,c.position,c.event_seq,c.workflow_id)=($1,$2,$3,$4)
+       AND c.consumer='semantic_erasure_locator' AND c.state='completed' AND c.coordinate_only
+       AND w.state='done' AND p.epoch=$5 AND p.position>=c.position FOR SHARE OF c,w,p`,
+    [artifact.partition, source.originalPosition, eventLocator.eventSeq, workflow, event.epoch],
+  );
+  if (accepted.rowCount !== 1) return pending('zone-erasure-locator-consumer-open');
 
   return {
     state: 'closed',
@@ -564,6 +605,7 @@ export async function historyReceivingGap(
     partition,
     locator.artifactType,
     Buffer.from(encodeLocator(locator)),
+    platformHistory(resources.pool),
   );
   if (identityGap) return identityGap;
   if (locator.artifactType === 'command-receipt/v1' || locator.artifactType === 'outbox-event/v1') {
@@ -629,7 +671,7 @@ export async function historyReceivingGap(
       // Only a birth companion can transfer to the same-position locator.
       // Check the receiving origin, the actual primary disposition and the
       // absence of a separately enqueued companion under the same locks.
-      await charge(6, 6, 1, 1024);
+      await charge(8, 8, 1, 1024);
       const parent = effectWorkflowId(
         { partition, epoch: consumer.epoch, position: locator.position },
         0,
@@ -638,15 +680,21 @@ export async function historyReceivingGap(
       const received = await tx.query(
         `SELECT 1 FROM core.history_event_consumer h
          JOIN core.outbox b USING(partition_no,position,event_seq)
-         JOIN semantic.erasure_delivery d ON (d.partition_no,d.original_epoch,d.source_position)=(b.partition_no,b.epoch,b.position)
-         JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
-           (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+         JOIN semantic.erasure_delivery d ON (d.partition_no,d.source_position)=(b.partition_no,b.position)
          WHERE h.partition_no=$1 AND h.position=$2 AND h.event_seq=0 AND h.consumer='semantic_erasure_locator'
            AND h.workflow_id=$3 AND h.state='completed' AND h.coordinate_only AND d.complete
            AND b.epoch=$4 AND b.type='com.rezics.subject.created.v1'
            AND NOT EXISTS (SELECT FROM access.erasure_locator_work WHERE workflow_id=$5)
-           AND NOT EXISTS (SELECT FROM access.erasure_locator_work WHERE workflow_id=$3 AND state<>'done')
-         FOR SHARE OF h,b,d,c`,
+           AND (EXISTS(SELECT FROM access.erasure_locator_work w
+                       WHERE w.workflow_id=$3 AND w.effect=h.consumer AND w.state='done' FOR SHARE)
+             OR (NOT EXISTS(SELECT FROM access.erasure_locator_work w WHERE w.workflow_id=$3)
+               AND d.original_epoch=b.epoch AND EXISTS(
+                 SELECT FROM semantic.erasure_source_commit c
+                 WHERE (c.partition_no,c.transaction_id,c.position,c.epoch)=
+                   (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+                 FOR SHARE
+               )))
+         FOR SHARE OF h,b,d`,
         [partition, locator.position.toString(), parent, consumer.epoch, consumer.workflow_id],
       );
       if (received.rowCount === 1) continue;

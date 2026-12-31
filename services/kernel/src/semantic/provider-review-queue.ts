@@ -1,3 +1,4 @@
+import { declareCopyHistory, semanticRolePrefix } from './account-erasure-roles.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createHash } from 'node:crypto';
 import { SourceSchema, type Source } from '@rezics/definitions/bulk';
@@ -190,6 +191,9 @@ async function publishKeys(pool: Pool, partition: number, through: bigint): Prom
       ).rows,
   );
   if (!keys.length) return 0;
+  const prefix = semanticRolePrefix(keys.map((row) => row.roles));
+  if (!prefix) throw new TypeError('A provider key exceeds the history account bound');
+  keys.length = prefix;
   await runCommand(pool, { partition: 0, ...projectionIdentity }, async (tx, { transactionId }) => {
     let changed = false;
     for (let index = 0; index < keys.length; index++) {
@@ -224,7 +228,10 @@ async function publishKeys(pool: Pool, partition: number, through: bigint): Prom
         transactionId,
       ]);
     }
-    return changed ? { value: null, events: [{ type: PROVIDER_REVIEW_PROJECTED, data: {} }] } : noEffect(null);
+    if (!changed) return noEffect(null);
+    const events = [{ type: PROVIDER_REVIEW_PROJECTED, data: {} }];
+    await declareCopyHistory(tx, events);
+    return { value: null, events };
   });
   await runCommand(pool, { maintenance: true, partition }, async (tx) => {
     await tx.query(

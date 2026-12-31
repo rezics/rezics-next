@@ -1,3 +1,4 @@
+import { declareCopyHistory, semanticRolePrefix } from './account-erasure-roles.ts';
 import { prepareSubjectBirth } from '../command/subject-installation.ts';
 import type { Pool } from 'pg';
 import {
@@ -216,6 +217,9 @@ export async function recordSemanticSourceCommit(tx: CommandTransaction, transac
   );
 }
 
+/** Thrown during source preparation, before any receiving transaction or page claim. */
+export class SemanticCopyScopeOverflow extends Error {}
+
 /** Fence newly received copies under their own transaction, leaving inherited origins intact. */
 export async function runSemanticCopyCommand<T>(
   pool: Pool,
@@ -239,7 +243,9 @@ export async function runSemanticCopyCommand<T>(
   ) => {
     if (claim && !(await claim.acquire(tx, transactionId))) return noEffect(claim.replay);
     await recordSemanticSourceCommit(tx, transactionId);
-    return body(tx, transactionId, roles);
+    const written = await body(tx, transactionId, roles);
+    await declareCopyHistory(tx, written.events);
+    return written;
   };
   if (!roleSources?.length) return runCommand(pool, commandOptions, (tx, context) => receive(tx, context, []));
   const sources = new Map<string, { index: number; route: number; subjectId: string; candidateId: string }>();
@@ -264,6 +270,7 @@ export async function runSemanticCopyCommand<T>(
          JOIN semantic.erasure_locator l
            ON l.partition_no=source.partition_no AND l.store='candidate' AND l.record_key=c.erasure_key
          WHERE (c.route,c.subject_id,c.candidate_id)=(source.route,source.subject_id,source.candidate_id)
+         ORDER BY l.account_id::text,l.role LIMIT 513
        ) AS roles`,
       [
         unique.map(({ route }) => partitionOf(route)),
@@ -272,8 +279,12 @@ export async function runSemanticCopyCommand<T>(
         unique.map(({ candidateId }) => candidateId),
       ],
     );
-    for (const { address, ...role } of result.rows) roles[address]!.push(role);
-    return addresses.map((address) => roles[address]!);
+    for (const { address, ...role } of result.rows) {
+      if (roles[address]!.push(role) > 512) throw new TypeError('Semantic key history role bound exceeded');
+    }
+    const ordered = addresses.map((address) => roles[address]!);
+    if (semanticRolePrefix(ordered) < ordered.length) throw new SemanticCopyScopeOverflow();
+    return ordered;
   };
   if (unique.length === 1) return runCommandWithPreparation(pool, commandOptions, readRoles, receive);
 

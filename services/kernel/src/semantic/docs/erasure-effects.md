@@ -87,13 +87,18 @@ names. Their normal effects relay
 opens and closes native locator-work rows. It pages exact committed source positions, emits one continuation
 with its checkpoint, and rechecks the account-home fence on replay. Source-role capture and the native record
 commit together; foreign effect delivery records the account-home inbox and any late item while holding that
-fence. The local payload commit precedes late resolution. Content's cleanup modules are not Semantic custody
-ports, and the shared-history encoders are not a shared minimizer or a receiving custody receipt.
+fence. The local payload commit precedes late resolution. After an ACK,
+each new late item also waits for the new generation's receiving evidence. The shared owner records the
+physical payload disposition and exact receiving proof. Each managed Semantic delivery receives
+log coordinates. Book cards, Context directory and tombstone handlers use the unique relay
+workflow receipt to reread the corresponding event sequence. Equal event types at one position
+can therefore address different subjects. The locator owns the whole position and verifies
+the committed delivery, including an exact parent handoff for Subject births.
 
-Copying an open-fence locator page into the account inbox commits one
-`com.rezics.semantic.erasure.locator-admitted.v1` event for the account when the transaction adds obligations.
-Replaying a fully received page reuses those rows. The receiver copies locator keys and leaves canonical Subject
-generations unchanged. Payload minimization continues to publish `com.rezics.semantic.erasure.progress.v1`.
+The inbox emits an empty `com.rezics.semantic.erasure.locator-admitted.v1` marker only when
+new obligations commit. Cleanup emits `com.rezics.semantic.erasure.checkpoint.v1`, with an
+optional opaque job ID as subject. The scheduler carries only that job ID. The independent
+identity Source protocol retains its own `com.rezics.semantic.erasure.progress.v1` contract.
 
 The dedicated Subject page reverse dependency command writes one membership tuple without an actor,
 retained copy, native role, deferred capture or callback. When it would emit only the dependency work

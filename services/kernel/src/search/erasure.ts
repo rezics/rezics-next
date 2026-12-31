@@ -752,7 +752,7 @@ async function advanceSearchErasure(
           [...keys, page.receipt.id],
         );
         turn.check();
-        return updated.rowCount === 1 ? subjectErasureSourceAdvanced(accountId) : noEffect(false);
+        return updated.rowCount === 1 ? subjectErasureSourceAdvanced() : noEffect(false);
       },
     );
     turn.check();
@@ -796,7 +796,7 @@ async function advanceSearchErasure(
         );
         turn.check();
         if (updated.rowCount !== 1) throw sourceChanged;
-        return subjectErasureSourceAdvanced(accountId);
+        return subjectErasureSourceAdvanced();
       },
     );
     turn.check();

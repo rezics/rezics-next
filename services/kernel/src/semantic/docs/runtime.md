@@ -63,8 +63,8 @@ in-flight work on service shutdown.
 The module registers `semantic_erasure` for native tombstones, `semantic_erasure_local` for bounded local
 continuation and `semantic_erasure_locator` for native source delivery. Tombstones synchronize the real agent
 and close the participant fence before discovery. Source-home role locators, payload minimization and permanent
-checkpoints use the same native worker lifecycle. Completed local work stays idle at `pending-shared-custody`;
-missing Accounts receipt/outbox/DBOS custody never authorizes a Semantic ACK. The outer worker relay owns effects
+checkpoints use the same native worker lifecycle. Completed local work enters `pending-shared-custody`.
+The durable owner verifies Source and shared receiving proofs before committing the Semantic ACK. The outer worker relay owns effects
 delivery and the actual locator open-work protocol.
 
 The service returns the actual relay stop handle. Work shutdown stops scheduling and drains in-flight projection

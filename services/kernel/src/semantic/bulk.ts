@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory, declareRevisionHistory } from './account-erasure-roles.ts';
 import { jsonArrayParameter } from '../database/json.ts';
 import { runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { beginSemanticRecordSourceSet, sealSemanticRecordSourceSet } from './record-source-set.ts';
@@ -50,7 +51,6 @@ import readClaim from './bulk-read-claim.sql';
 import readCompactCandidate from './bulk-read-compact-candidate.sql';
 import readProposedSource from './bulk-read-proposed-source.sql';
 import readSourceCandidate from './bulk-read-source-candidate.sql';
-import { declareCommandHistory } from '../history/application/index.ts';
 
 export type BulkValue =
   | { id: string; revision: number }
@@ -196,7 +196,7 @@ export async function batchCommand(
   ): Promise<CommandResult<Value>> => {
     try {
       const resolve = async (value: BulkValue) => {
-        await declareCommandHistory(tx, kind, {
+        await declareSemanticCommandHistory(tx, kind, {
           response: { artifactType: 'command-receipt/v1', accounts: [] },
           events: [],
         });
@@ -235,10 +235,7 @@ export async function batchCommand(
           if (isSourceClaimRace(error)) throw new SourceClaimRaceError();
           throw error;
         }
-        await declareCommandHistory(tx, kind, {
-          response: { artifactType: 'command-receipt/v1', accounts: [] },
-          events: written.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-        });
+        await declareRevisionHistory(tx, kind, written.events);
         return { value: { status: 201, value: { id: written.value.id, revision: 1 } }, events: written.events };
       }
       const subject = await visibleSubject(tx, route, command.subject);
@@ -335,10 +332,7 @@ export async function batchCommand(
           throw error;
         }
         await insertSourceCandidate.run(tx, { ...key, candidate_id: written.value.candidate });
-        await declareCommandHistory(tx, kind, {
-          response: { artifactType: 'command-receipt/v1', accounts: [] },
-          events: written.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-        });
+        await declareRevisionHistory(tx, kind, written.events);
         return { value: { status: 201, value: written.value }, events: written.events };
       }
       const proposed = await readProposedSource.run(tx, {
@@ -450,10 +444,7 @@ export async function batchCommand(
           data: { candidate: command.candidate, revision },
         },
       ];
-      await declareCommandHistory(tx, kind, {
-        response: { artifactType: 'command-receipt/v1', accounts: [] },
-        events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-      });
+      await declareRevisionHistory(tx, kind, events);
       return { value: { status: 200, value: { revision } }, events };
     } catch (error) {
       if (error instanceof SourceClaimRaceError) throw error;

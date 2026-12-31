@@ -1,3 +1,4 @@
+import { bindDirectSemanticAuthority, declareAuthoredHistory } from './account-erasure-roles.ts';
 import { jsonParameter } from '../database/json.ts';
 import { publicationLimits, releaseAdmission, releaseDigest, validateRelease, type Release } from '@rezics/definitions';
 import type { Pool } from 'pg';
@@ -85,6 +86,7 @@ export function commandOptions(
         denied: () => new DefinitionAccessDeniedError(),
         async authorize(tx, attempt) {
           if (!(await options.authorize(tx, attempt.time))) throw new DefinitionAccessDeniedError();
+          bindDirectSemanticAuthority(tx, attempt, options.actor.accountId);
           return 'execute';
         },
       } satisfies CommandAuthorization),
@@ -153,6 +155,7 @@ export async function publishRelease(pool: Pool, options: WriteOptions & { relea
         body: jsonParameter(release),
         transaction_id: transactionId,
       });
+      await declareAuthoredHistory(tx, 'definitions.publish', 1);
       return {
         value: { digest, created: rows !== null },
         events: [
@@ -195,6 +198,7 @@ export async function activateRelease(
       });
       if (!activated) throw new StaleEditorialHeadError();
       const { head } = activated;
+      await declareAuthoredHistory(tx, 'definitions.activate', 1);
       return {
         value: { digest, head },
         events: [

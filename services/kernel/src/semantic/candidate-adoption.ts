@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory } from './account-erasure-roles.ts';
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import {
@@ -39,7 +40,6 @@ import {
   slotView,
   type Adoption,
 } from './slots.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
 import { appendEditorialRevision, retryEditorialUniqueness } from './candidate-command.ts';
 import { EditorialConflictError, SubjectNotFoundError } from './contract/subject-errors.ts';
 
@@ -282,7 +282,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           );
         }
         await sealSemanticRecordSourceSet(tx, sourceSet);
-        await declareCommandHistory(tx, 'subject.adopt', {
+        await declareSemanticCommandHistory(tx, 'subject.adopt', {
           response: { artifactType: 'command-receipt/v1', accounts: [] },
           events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
         });

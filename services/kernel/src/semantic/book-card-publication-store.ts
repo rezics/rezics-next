@@ -1,6 +1,7 @@
+import { semanticBookCardTypes, subjectCreated } from './effect-types.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
-import type { CloudEvent } from '../events/log.ts';
+import { coordinateSemanticEffect, type SemanticWake } from './effect-source.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import type { AccessClient } from '../request/access.ts';
@@ -11,7 +12,7 @@ import {
   type BookCardPublicationBundle,
 } from './book-card-publication.ts';
 import type { CopyWorkListPresentationDependencies, CopyWorkSearchEvidencePort } from './copy-work-reader-port.ts';
-import { SUBJECT_ADOPTED, SUBJECT_MERGED, SUBJECT_REVISED } from './events.ts';
+import { SUBJECT_ADOPTED, SUBJECT_REVISED } from './events.ts';
 import { bookListPublicationOwners, type BookListPublicationBasis } from './list-presentation.ts';
 import { summaryKeys } from './book-summary-publication-basis.ts';
 import {
@@ -24,15 +25,12 @@ import {
 } from './book-summary-publication-inputs.ts';
 
 const maxPublicationBytes = 512_000;
-const created = 'com.rezics.subject.created.v1';
-const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
-const statementVisibilityChanged = 'com.rezics.subject.statement_visibility_changed.v1';
 type Wake = { original: string; route: number; epoch: number; position: string };
 type PublicationRuntime = Pick<CopyWorkListPresentationDependencies, 'pool' | 'access' | 'routeKey'>;
 type PublicationMode = 'event' | 'sweep';
 class BookCardInputsChanged extends Error {}
 
-function publicationWake(event: CloudEvent): Wake | undefined {
+function publicationWake(event: SemanticWake): Wake | undefined {
   const original = event.type === SUBJECT_ADOPTED ? event.subject : (event.data as { id?: unknown } | null)?.id;
   const origin = /^urn:rezics:log:(\d+)\.(\d+)$/.exec(event.source);
   if (typeof original !== 'string' || !origin || !/^\d{1,19}$/.test(event.sequence)) return;
@@ -279,15 +277,12 @@ async function publishAtWake(
   }
 }
 
-/** The managed delivery passes only the original event. Native bodies stay in Semantic. */
+/** The warmer covers absent cards at birth. All invalidations read their own event slot. */
 export function createBookCardPublicationEffect(runtime: PublicationRuntime, evidence: CopyWorkSearchEvidencePort) {
-  return {
+  return coordinateSemanticEffect(runtime.pool, {
     name: 'semantic_book_card_publication',
-    types: [created, SUBJECT_REVISED, SUBJECT_ADOPTED, SUBJECT_MERGED, visibilityChanged, statementVisibilityChanged],
-    // There is no prior rendition to invalidate at birth. The native warmer
-    // covers absent cards and a cold read resolves the authoritative sources.
-    isNoop: (event: Readonly<CloudEvent>) => event.type === created,
-    async run(event: CloudEvent) {
+    types: semanticBookCardTypes(),
+    async run(event: SemanticWake) {
       if (event.type === SUBJECT_REVISED) {
         const kind = (event.data as { kind?: string } | null)?.kind;
         if (kind === 'propose' || kind === 'reject') return;
@@ -295,7 +290,7 @@ export function createBookCardPublicationEffect(runtime: PublicationRuntime, evi
       const wake = publicationWake(event);
       if (wake) await publishAtWake(runtime, evidence, wake, deadlineFor(15_000), 'event');
     },
-  };
+  }, subjectCreated);
 }
 
 const sweepStart = { route: -1, original: '00000000-0000-0000-0000-000000000000' };

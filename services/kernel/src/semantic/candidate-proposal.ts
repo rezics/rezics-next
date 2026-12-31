@@ -29,7 +29,7 @@ import insertCandidate from './candidates-insert-candidate.sql';
 import insertProposalRevision from './candidates-insert-proposal-revision.sql';
 import readSubjectRevision from './candidates-read-subject-revision.sql';
 import updateSubjectRelease from './update-subject-release.sql';
-import { declareCommandHistory } from '../history/application/index.ts';
+import { declareRevisionHistory } from './account-erasure-roles.ts';
 import { asUniqueContention, PROPOSAL_UNIQUE_CONTENTION_CONSTRAINTS } from './candidate-command.ts';
 import { expandSlot } from './slots.ts';
 import { contentLifecycleOf } from './adapters/ports.ts';
@@ -102,10 +102,7 @@ export async function proposeStatement(pool: Pool, options: ProposalStatementOpt
     },
     async (tx, { transactionId }) => {
       const result = await writeProposal(tx, transactionId, { ...options, statement });
-      await declareCommandHistory(tx, 'subject.propose', {
-        response: { artifactType: 'command-receipt/v1', accounts: [] },
-        events: result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-      });
+      await declareRevisionHistory(tx, 'subject.propose', result.events);
       return result;
     },
   );

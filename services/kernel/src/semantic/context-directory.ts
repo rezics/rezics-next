@@ -1,3 +1,4 @@
+import { semanticDirectoryTypes } from './effect-types.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createHash } from 'node:crypto';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -20,6 +21,7 @@ import {
 } from './context-access-port.ts';
 import type { WorkContext } from '../work/registry.ts';
 import type { Effect } from '../events/effects.ts';
+import { coordinateSemanticEffect } from './effect-source.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -423,20 +425,16 @@ export async function stepContextDirectory(
 
 /** Existing effect delivery bridges changes; retained maintenance frontiers populate old native Contexts. */
 export function contextDirectoryEffect(pool: Pool, clock?: () => Date, accessPort?: ContextAccessPort): Effect {
-  return {
+  return coordinateSemanticEffect(pool, {
     name: 'semantic_context_directory',
-    types: [
-      'com.rezics.semantic.context.created.v1',
-      'com.rezics.semantic.record.deleted.v1',
-      'com.rezics.semantic.record.restored.v1',
-    ],
+    types: semanticDirectoryTypes(),
     async run(event) {
       const data = event.data as { id?: string; kind?: string };
       if (typeof data?.id !== 'string' || (data.kind !== undefined && data.kind !== 'context')) return;
       const route = routeOf(data.id);
       if (route !== null) await stepContextDirectory(pool, partitionOf(route), clock, accessPort);
     },
-  };
+  });
 }
 
 export async function registerContextDirectoryWork(context: WorkContext, accessPort?: ContextAccessPort) {

@@ -28,12 +28,13 @@ another queue dispatch for every home.
 They share the normal WorkContext, queues, ordering, retries, relays, startup, shutdown and drain. Identity
 publication remains a separate protocol. No cleanup operation restores the deleted account's authority.
 
-Only after the final local purge AND required shared minimization have committed may the real worker call
-`acknowledgeErasure({ pool }, { accountId, participant: 'semantic', outcome: 'erased' | 'none' })`. This API creates
-its own account-home command transaction. Never call it inside a purge transaction or restore the deleted
-initiator. Exact replay is immutable/no-effect; a conflicting outcome is refused. No test wrapper may fabricate
-an ACK. Observe the real record with `readErasureStatus(client, accountId)`, not an invented HTTP route; the value
-is `participants.semantic = { outcome: 'pending', retained: [] }` until actual acknowledgement.
+After the final local purge and shared minimization the worker calls
+`acknowledgeErasure({ pool, verify }, { accountId, participant: 'semantic', outcome })` in a separate
+account-home command. The callback binds the exact Source and History proofs and commits local closure
+under the same fence as the immutable ACK. Replay preserves the original outcome and rejects conflicts.
+Observe the actual record with `readErasureStatus(client, accountId)`. Until this command commits,
+`participants.semantic` reports `{ outcome: 'pending', retained: [] }`. A new late role has its own
+resolution and cannot overwrite this ACK.
 
 A direct account-authored Subject original can finish local enrollment in its own serializable commit.
 The first eligible deferred native capture checks the sealed Source set. It binds the executor's actual

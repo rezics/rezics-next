@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory } from './account-erasure-roles.ts';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
@@ -25,7 +26,7 @@ import {
   prepareRecordPurgeAuthority,
   readRecordPurgeAuthoritySource,
 } from './record-purge-authority.ts';
-import { declareCommandHistory, declareCommandRecordSources } from '../history/application/index.ts';
+import { declareCommandRecordSources } from '../history/application/index.ts';
 import {
   ACCOUNT_ROLE_BITS,
   type AccountReference,
@@ -455,6 +456,22 @@ export async function enrollResourceRecordSources(
         ])
       ).rows[0]?.owner_id;
       if (owner) accounts.push({ accountRoute: routeOf(owner)!, accountId: owner, roles: ACCOUNT_ROLE_BITS.owner });
+    } else if (options.kind === 'context.create') {
+      // The admitted creator is the original author. Ownership follows the native grant installed
+      // in this very transaction and does not transfer to a later writer of this Context.
+      const creator = currentCommand(tx).basis?.actorAccountId;
+      if (!creator) throw new TypeError('Missing Context author');
+      const grant = await tx.query(
+        `SELECT 1 FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2
+          AND subject_kind='identity' AND subject_id=$3 AND subject_role='' AND grant_role='semantic.context.owner'
+          AND xmin::text=pg_current_xact_id()::text LIMIT 1`,
+        [route, id, creator],
+      );
+      accounts.push({
+        accountRoute: routeOf(creator)!,
+        accountId: creator,
+        roles: ACCOUNT_ROLE_BITS.author | (grant.rowCount ? ACCOUNT_ROLE_BITS.owner : 0),
+      });
     }
     const command = currentCommand(tx),
       key = recordHistorySourceKey(ref);
@@ -482,11 +499,11 @@ export async function enrollResourceRecordSources(
     );
   }
   // Identity roles come only from the actual Access admission, separately from resource ownership.
-  await declareCommandHistory(tx, options.kind, {
+  await declareSemanticCommandHistory(tx, options.kind, {
     response: { artifactType: 'command-receipt/v1', accounts },
     events: Array.from({ length: options.events ?? 1 }, () => ({
       artifactType: 'outbox-event/v1' as const,
-      accounts: [],
+      accounts,
     })),
   });
 }

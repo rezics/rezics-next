@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { SEMANTIC_ERASURE_PROGRESS } from '../../../src/semantic/events.ts';
+import { SEMANTIC_ERASURE_CHECKPOINT } from '../../../src/semantic/events.ts';
 import { PARTITIONS, routeOf } from '../../../src/route/route.ts';
 import { erasureWorkTurn, semanticErasureWorkKey } from '../../../src/semantic/account-erasure-owner.ts';
 import { WORK_APPLICATION, type WorkClient } from '../../../src/work/client.ts';
@@ -34,11 +34,17 @@ export async function pendingSemanticErasure(
     !input ||
     typeof input !== 'object' ||
     Object.keys(input).length !== 1 ||
-    !('accountId' in input) ||
-    typeof input.accountId !== 'string'
+    !('jobId' in input) ||
+    typeof input.jobId !== 'string'
   )
     return;
-  const accountId = input.accountId;
+  const { jobId } = input;
+  const accountId = (
+    await pool.query<{ account_id: string }>('SELECT account_id FROM semantic.erasure_progress WHERE job_id=$1', [
+      jobId,
+    ])
+  ).rows[0]?.account_id;
+  if (!accountId) return;
   const at = deletions.get(accountId);
   const route = routeOf(accountId);
   if (!at || route === null || workflow.queuePartitionKey !== semanticErasureWorkKey(route)) return;
@@ -49,12 +55,11 @@ export async function pendingSemanticErasure(
     acknowledged: boolean;
     active: boolean;
     delayed: boolean;
-    at: string;
   }>(
     `SELECT CASE WHEN p.state='local' AND p.partition_no<$7 THEN 'local-cleanup'
                  WHEN p.state='pending-shared-custody' AND p.partition_no=$7 THEN p.state
             END AS cause,
-            p.at::text, w.status='PENDING' AND w.started_at_epoch_ms IS NOT NULL AS active,
+            w.status='PENDING' AND w.started_at_epoch_ms IS NOT NULL AS active,
             w.status='DELAYED' AND w.delay_until_epoch_ms IS NOT NULL AND w.started_at_epoch_ms IS NULL AS delayed,
             EXISTS (SELECT FROM access.erasure_acknowledgement a
                     WHERE (a.route,a.account_id,a.participant)=(e.route,e.account_id,'community')) AS acknowledged
@@ -62,17 +67,17 @@ export async function pendingSemanticErasure(
      JOIN semantic.erasure_progress p USING (route,account_id,at)
      JOIN semantic.erasure_fence f USING (route,account_id,at)
      JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
-     WHERE e.route=$1 AND e.account_id=$2 AND e.version=1
+     WHERE e.route=$1 AND e.account_id=$2 AND e.version=1 AND p.job_id=$8
        AND date_trunc('milliseconds', e.at)=$3::timestamptz AND e.completed_at IS NULL
        AND NOT EXISTS (SELECT FROM access.erasure_acknowledgement a
                        WHERE (a.route,a.account_id,a.participant)=(e.route,e.account_id,'semantic'))
        AND w.workflow_uuid=$4 AND w.name='semantic.erasure.local' AND w.application_name=$5
        AND w.queue_name='effects' AND w.queue_partition_key=$6 AND w.status IN ('PENDING','ENQUEUED','DELAYED')
        AND w.completed_at IS NULL AND w.workflow_deadline_epoch_ms IS NULL AND w.workflow_timeout_ms IS NULL`,
-    [route, accountId, at, workflow.workflowID, WORK_APPLICATION, workflow.queuePartitionKey, PARTITIONS],
+    [route, accountId, at, workflow.workflowID, WORK_APPLICATION, workflow.queuePartitionKey, PARTITIONS, jobId],
   );
   if (rows.length !== 1 || !rows[0]?.cause) return;
-  const turn = erasureWorkTurn(accountId, rows[0].at, workflow.workflowID);
+  const turn = erasureWorkTurn(jobId, workflow.workflowID);
   if (turn === undefined) return;
   if (workflow.status === 'DELAYED') {
     if (!turn || !rows[0].delayed) return;
@@ -105,7 +110,7 @@ export async function erasureRelayCut(pool: Pool, requests: ReadonlyMap<string, 
       `WITH gaps AS MATERIALIZED (${lag}),
       entry AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS i(partition_no integer,epoch integer,position bigint)),
       owners AS MATERIALIZED (
-        SELECT p.account_id::text AS subject FROM jsonb_to_recordset($2::jsonb) r(route integer,id uuid,at timestamptz)
+        SELECT p.job_id::text AS subject FROM jsonb_to_recordset($2::jsonb) r(route integer,id uuid,at timestamptz)
         JOIN access.erasure e ON (e.route,e.account_id)=(r.route,r.id)
         JOIN semantic.erasure_progress p ON (p.route,p.account_id,p.at)=(e.route,e.account_id,e.at)
         JOIN semantic.erasure_fence f ON (f.route,f.account_id,f.at)=(e.route,e.account_id,e.at)
@@ -123,10 +128,10 @@ export async function erasureRelayCut(pool: Pool, requests: ReadonlyMap<string, 
           AND o.position<=LEAST(g.position,g.paid+$5::bigint) AND o.event_seq=0 AND o.event_count=1
         JOIN editorial.write_basis b ON (b.partition_no,b.epoch,b.position)=(o.partition_no,o.epoch,o.position)
         JOIN owners x ON x.subject=o.subject
-        WHERE o.type=$4 AND o.data=jsonb_build_object('accountId',x.subject)
+        WHERE o.type=$4 AND o.data='{}'::jsonb
           AND b.client_id IN ('internal-semantic-erasure','internal-semantic-erasure-source')
       ) AS ready FROM required`,
-      [JSON.stringify(initial.rows), JSON.stringify(accounts), owners, SEMANTIC_ERASURE_PROGRESS, relayLimit],
+      [JSON.stringify(initial.rows), JSON.stringify(accounts), owners, SEMANTIC_ERASURE_CHECKPOINT, relayLimit],
     );
     return rows[0]?.ready === true;
   };

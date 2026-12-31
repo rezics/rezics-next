@@ -1,3 +1,4 @@
+import { recordRevisionAuthor } from './account-erasure-roles.ts';
 import { recordSemanticDocumentSource } from './record-source-set.ts';
 import type { Release } from '@rezics/definitions';
 import { currentCommand, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
@@ -33,6 +34,7 @@ function authoredInstall(tx: CommandTransaction, subject: string, events: Author
       revision,
       ...content,
     });
+    recordRevisionAuthor(tx);
     await recordSemanticDocumentSource(tx, {
       kind: 'contribution',
       subjectId: subject,

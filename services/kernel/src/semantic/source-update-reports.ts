@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory } from './account-erasure-roles.ts';
 import type { Pool } from 'pg';
 import {
   principalCommandIdentity,
@@ -6,7 +7,6 @@ import {
   type CommandAuthorization,
   type CommandTransaction,
 } from '../command/command.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { AccessCheck, AccountActor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
@@ -93,7 +93,7 @@ export async function reportSourceUpdate(
       },
     },
     async (tx, { transactionId, time }) => {
-      await declareCommandHistory(tx, REPORT_SOURCE_UPDATE, {
+      await declareSemanticCommandHistory(tx, REPORT_SOURCE_UPDATE, {
         response: { artifactType: 'command-receipt/v1', accounts: [] },
         events: [{ artifactType: 'outbox-event/v1', accounts: [] }],
       });

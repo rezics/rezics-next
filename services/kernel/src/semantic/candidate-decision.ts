@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory } from './account-erasure-roles.ts';
 import {
   beginSemanticRecordSourceSet,
   collectSemanticCandidateSource,
@@ -27,7 +28,6 @@ import {
   stagedFollowsReservationEnabled,
 } from './selected-follows-adoption-reservation.ts';
 import { expandSlot, insertAcceptance, latestAdoption, slotView } from './slots.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
 import { appendEditorialRevision, retryEditorialUniqueness } from './candidate-command.ts';
 import { EditorialConflictError, SubjectNotFoundError } from './contract/subject-errors.ts';
 
@@ -226,7 +226,7 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
             data: { candidate: options.candidate, context: options.context, revision, head },
           },
         ];
-        await declareCommandHistory(tx, 'subject.decide', {
+        await declareSemanticCommandHistory(tx, 'subject.decide', {
           response: { artifactType: 'command-receipt/v1', accounts: [] },
           events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
         });
