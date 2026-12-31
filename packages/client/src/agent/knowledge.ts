@@ -1,31 +1,31 @@
-import { memoTools } from './knowledge-memos.ts';
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import { knowledgeContent, prepareKnowledgeContent, sha256, unpackKnowledge } from './knowledge-document.ts';
+import { lifecycleTools } from './knowledge-lifecycle.ts';
+import { memoTools } from './knowledge-memos.ts';
+import { outlineTools } from './knowledge-outline.ts';
+import { nullableId, owned, readTools, uncertain, unsharedDestination } from './knowledge-read.ts';
+import { referenceTools } from './knowledge-references.ts';
+import { created, destination, transferTools } from './knowledge-transfer.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 
-const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
-const nullableId = t.Union([id, t.Null()]);
-const address = { documentId: id, revisionId: t.Optional(id) };
 const review = { documentId: id, revisionId: id, expectedHeadRevisionId: id, expectedPublicationId: nullableId };
-const destination = { key: id, notebookId: id, expectedStructureRevisionId: id, parentPlacementId: nullableId };
-const copyReceipt = t.Object(
-  { notebookId: id, documentId: id, revisionId: id, placementId: id, structureRevisionId: id },
-  closed,
-);
 
 export function knowledgeTools(context: AgentContext) {
-  const notebooks = () => context.kernel().accounts({ accountId: context.account() }).knowledge.notebooks;
-  const owned = (notebookId: string, documentId: string) => notebooks()({ notebookId }).documents({ documentId });
   const document = (documentId: string) => context.kernel().knowledge.documents({ id: documentId });
   return [
     ...memoTools(context),
+    ...readTools(context),
+    ...outlineTools(context),
+    ...referenceTools(context),
+    ...lifecycleTools(context),
+    ...transferTools(context),
     tool(
       'knowledge_prepare',
-      'Render Markdown and typed citations as a native document locally. Check the labels and links before sending the same content to knowledge_create or knowledge_revise.',
+      'Render Markdown and typed citations or validate a complete native body and references locally. Check all anchors and links before sending the reviewed content to knowledge_create or knowledge_revise.',
       t.Object({ content: knowledgeContent }, closed),
       ({ content }) => ({ document: prepareKnowledgeContent(content) }),
-      'local',
+      { access: 'local', operations: [] },
     ),
     tool(
       'knowledge_discover',
@@ -41,84 +41,25 @@ export function knowledgeTools(context: AgentContext) {
       { access: 'read', operations: ['knowledge_document.discover'] },
     ),
     tool(
-      'knowledge_get',
-      'Read the live public document or supply revisionId for a specific revision. For an exact discovery result also supply its publicationId and sha256 together. Use document.sourceSha256 for revision citations and document.projectionSha256 for a reviewed copy.',
-      t.Object({ ...address, publicationId: t.Optional(id), sha256: t.Optional(sha256) }, closed),
-      async ({ documentId, revisionId, publicationId, sha256: sourceSha256 }) => {
-        if ((publicationId || sourceSha256) && !(revisionId && publicationId && sourceSha256))
-          throw new AgentError('Include revisionId, publicationId and sha256 together for a discovery result.', {
-            code: 'invalid_arguments',
-            next: 'inspect_schema',
-          });
-        const query = revisionId ? { revisionId } : {};
-        const { document: selected } = result(await document(documentId).get({ query }));
-        if (publicationId && (selected.publicationId !== publicationId || selected.sourceSha256 !== sourceSha256))
-          throw new AgentError('The selected Knowledge publication or source digest changed. Review discovery again.', {
-            code: 'selection_changed',
-            next: 'restart_selection',
-          });
-        if (
-          !Value.Check(id, selected.revisionId) ||
-          !Value.Check(id, selected.publicationId) ||
-          !Value.Check(sha256, selected.sourceSha256) ||
-          !Value.Check(sha256, selected.projectionSha256)
-        )
-          throw new AgentError('Invalid public Knowledge selection.');
-        return { document: await unpackKnowledge(selected, documentId, revisionId) };
-      },
-      { access: 'read', operations: ['knowledge_document.public_read'] },
-    ),
-    tool(
-      'knowledge_notebooks',
-      'List the configured account’s private notebooks, optionally filtered by Subject. Use the chosen notebookId and structureRevisionId for document creation.',
-      t.Object({ subjectId: t.Optional(id), cursor }, closed),
-      async (query) => result(await notebooks().get({ query: { limit: 20, ...query } })),
-      'private',
-    ),
-    tool(
-      'knowledge_outline',
-      'List a private notebook’s immediate children and current structureRevisionId. Omit parentPlacementId for the root. Follow next as cursor with the same filters.',
-      t.Object({ notebookId: id, parentPlacementId: t.Optional(id), appliedSubjectId: t.Optional(id), cursor }, closed),
-      async ({ notebookId, ...query }) =>
-        result(await notebooks()({ notebookId }).outline.get({ query: { limit: 20, ...query } })),
-      'private',
-    ),
-    tool(
-      'knowledge_draft',
-      'Read an owned private Knowledge document. Omit revisionId to observe the current head and publicationId before editing or reviewing a selection.',
-      t.Object({ notebookId: id, ...address }, closed),
-      async ({ notebookId, documentId, revisionId }) => {
-        const response = result(await owned(notebookId, documentId).get({ query: revisionId ? { revisionId } : {} }));
-        if (response.document.notebookId !== notebookId) throw new AgentError('Unexpected Knowledge notebook.');
-        return { document: await unpackKnowledge(response.document, documentId, revisionId) };
-      },
-      'private',
-    ),
-    tool(
-      'knowledge_create_notebook',
-      'Create a private notebook on an existing public Subject. Check knowledge_notebooks first. Retry an uncertain write only with the same key and payload.',
-      t.Object({ key: id, subjectId: id, title: t.String({ pattern: '\\S', minLength: 1, maxLength: 256 }) }, closed),
-      async ({ key, ...input }) => result(await context.kernel().knowledge.notebooks.post(input, command(key))),
-      'draft',
-    ),
-    tool(
       'knowledge_create',
-      'Save a private Markdown document with its citations. Use the latest notebook structureRevisionId as expectedStructureRevisionId. Use null for a root placement.',
-      t.Object({ ...destination, content: knowledgeContent }, closed),
-      async ({ key, notebookId, content, ...placement }) =>
-        result(
-          await context
-            .kernel()
-            .knowledge.notebooks({ id: notebookId })
-            .documents.post(
-              {
-                ...placement,
-                ...prepareKnowledgeContent(content),
-              },
-              command(key),
-            ),
-        ),
-      'draft',
+      'Save one private document with Markdown citations or a complete native Research draft. Always requires an unshared notebook. Review knowledge_notebook and the current structureRevisionId. Use null for root. Retry with the identical content, placement and key.',
+      t.Object({ ...destination, content: knowledgeContent, requireUnshared: t.Optional(t.Literal(true)) }, closed),
+      async ({ key, notebookId, content, parentPlacementId, expectedStructureRevisionId }) => {
+        const response = await context
+          .kernel()
+          .knowledge.notebooks({ id: notebookId })
+          .documents.post(
+            {
+              expectedStructureRevisionId,
+              parentPlacementId,
+              requireUnshared: true,
+              ...prepareKnowledgeContent(content),
+            },
+            command(key),
+          );
+        return created('Creation', response.status, result(response), notebookId, expectedStructureRevisionId);
+      },
+      { access: 'draft', operations: ['knowledge_document.create'] },
     ),
     tool(
       'knowledge_copy',
@@ -149,47 +90,40 @@ export function knowledgeTools(context: AgentContext) {
           .kernel()
           .knowledge.notebooks({ id: notebookId })
           .documents.$copy.post({ source, expectedStructureRevisionId, parentPlacementId }, command(key));
-        const receipt = result(response);
-        if (
-          response.status !== 201 ||
-          !Value.Check(copyReceipt, receipt) ||
-          receipt.notebookId !== notebookId ||
-          receipt.documentId === source.documentId ||
-          receipt.revisionId === source.revisionId ||
-          receipt.structureRevisionId === expectedStructureRevisionId
-        )
-          throw new AgentError('Copy receipt uncertain. Retry only with the original key and input.', {
-            code: 'invalid_receipt',
-            next: 'reconcile',
-          });
-        return receipt;
+        return created('Copy', response.status, result(response), notebookId, expectedStructureRevisionId, source);
       },
       { access: 'draft', operations: ['knowledge_document.copy'] },
     ),
     tool(
       'knowledge_revise',
-      'Save a complete replacement as a new private revision. Review the head first. Supply all text, Subjects and citations, including those retained. The public selection is unchanged.',
+      'Save a complete replacement as a new private revision. Review the current draft and supply its head, notebook and placement with the metadataRevisionId from knowledge_notebook. Keep all desired metadata, native blocks and references. The Kernel checks the unshared destination at save. Public selection stays unchanged.',
       t.Object(
         {
           key: id,
           documentId: id,
           expectedHeadRevisionId: id,
+          unsharedDestination,
           content: knowledgeContent,
           replaceConfirmed: t.Literal(true),
         },
         closed,
       ),
-      async ({ key, documentId, expectedHeadRevisionId, content }) =>
-        result(
+      async ({ key, documentId, expectedHeadRevisionId, unsharedDestination, content }) => {
+        const receipt = result(
           await document(documentId).revisions.$revise.post(
-            {
-              expectedHeadRevisionId,
-              ...prepareKnowledgeContent(content),
-            },
+            { expectedHeadRevisionId, unsharedDestination, ...prepareKnowledgeContent(content) },
             command(key),
           ),
-        ),
-      'draft',
+        );
+        if (
+          receipt.documentId !== documentId ||
+          !Value.Check(id, receipt.revisionId) ||
+          receipt.revisionId === expectedHeadRevisionId
+        )
+          uncertain('Revision');
+        return receipt;
+      },
+      { access: 'draft', operations: ['knowledge_document.revise'] },
       'replace',
     ),
     tool(
@@ -198,18 +132,20 @@ export function knowledgeTools(context: AgentContext) {
       t.Object({ notebookId: id, ...review }, closed),
       async ({ notebookId, documentId, expectedHeadRevisionId, expectedPublicationId, revisionId }) => {
         const preview = result(
-          await owned(notebookId, documentId)['publication-preview'].get({
+          await owned(context, notebookId, documentId)['publication-preview'].get({
             query: { expectedHeadRevisionId, ...(expectedPublicationId ? { expectedPublicationId } : {}), revisionId },
           }),
         );
         if (
           preview.expectedHeadRevisionId !== expectedHeadRevisionId ||
-          preview.expectedPublicationId !== expectedPublicationId
+          preview.expectedPublicationId !== expectedPublicationId ||
+          !Value.Check(sha256, preview.previewSha256) ||
+          !Value.Check(sha256, preview.document.sourceSha256)
         )
           throw new AgentError('Knowledge preview differs from the requested review. Read the private head again.');
         return { ...preview, document: await unpackKnowledge(preview.document, documentId, revisionId) };
       },
-      'private',
+      { access: 'private', operations: ['knowledge_document.publication_preview'] },
     ),
     tool(
       'knowledge_publish',
@@ -227,13 +163,17 @@ export function knowledgeTools(context: AgentContext) {
             command(key),
           ),
         );
-        if (receipt.documentId !== documentId || receipt.revisionId !== revisionId || !receipt.publicationId)
+        if (
+          receipt.documentId !== documentId ||
+          receipt.revisionId !== revisionId ||
+          !Value.Check(id, receipt.publicationId)
+        )
           throw new AgentError(
             'Publication receipt uncertain. Reconcile the private head before retrying the same command.',
           );
         return receipt;
       },
-      'publish',
+      { access: 'publish', operations: ['knowledge_document.select_publication'] },
     ),
     tool(
       'knowledge_withdraw',
@@ -265,7 +205,7 @@ export function knowledgeTools(context: AgentContext) {
           );
         return receipt;
       },
-      'publish',
+      { access: 'publish', operations: ['knowledge_document.select_publication'] },
     ),
   ];
 }
