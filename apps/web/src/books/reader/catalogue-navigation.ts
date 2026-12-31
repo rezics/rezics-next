@@ -78,7 +78,8 @@ export function createBookCatalogueNavigation() {
       const index = view.pages.findIndex((page) => page.cursor === cursor);
       if (!admitted) {
         // An unsuccessful address is retryable but has no newly admitted number.
-        const back = index > 0 ? view.pages[index - 1] : view.staged?.cursor === cursor ? view.staged.from : null;
+        const forward = view.staged?.movement === 'next' && view.staged.cursor === cursor;
+        const back = index > 0 ? view.pages[index - 1] : forward ? view.staged?.from : null;
         return { page: null, prior: back?.cursor && back.cursor !== cursor ? [back.cursor] : [] };
       }
       if (index < 0) return startTrail(cursor ?? undefined);

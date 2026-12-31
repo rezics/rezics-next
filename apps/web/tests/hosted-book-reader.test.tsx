@@ -2910,6 +2910,16 @@ test('chooser coordinates bound exact predecessors, preserve pending traversal, 
     prior: clipped.slice(0, -1).map(({ cursor }) => cursor),
   });
   expect(coordinates.trailForVisit('subject/en/viewer-a', clipped[0]!.cursor, true)).toEqual({ page: 6, prior: [] });
+  coordinates.stage('unread', 'next');
+  expect(coordinates.trailForVisit('subject/en/viewer-a', 'unread', false)).toEqual({
+    page: null,
+    prior: [clipped.at(-1)!.cursor],
+  });
+  coordinates.stage(clipped[0]!.cursor, 'exact');
+  expect(coordinates.trailForVisit('subject/en/viewer-a', clipped[0]!.cursor, false)).toEqual({
+    page: null,
+    prior: [],
+  });
   coordinates.stage(null, 'first');
   coordinates.observe(null);
   expect(coordinates.getSnapshot().pages).toEqual([{ cursor: null }]);
