@@ -1,9 +1,14 @@
 import * as v from 'valibot';
 import { hostedId, hostedRoute, type HostedOwnedBook } from './hosted-contract';
 
+const deviceScope = ({ item, viewer }: HostedOwnedBook) =>
+  JSON.stringify([viewer.accountId, viewer.authnEpoch, item.catalogueId]);
+const comparisonKey = (owner: HostedOwnedBook) => `rezics.studio.comparison.v1:${deviceScope(owner)}`;
+
 /** One private navigation hint per admitted viewer and Book. Only native progress can establish readiness. */
-export function sealedStageLocator({ item, viewer }: HostedOwnedBook) {
-  const key = `rezics.studio.sealed-stage.v1:${JSON.stringify([viewer.accountId, viewer.authnEpoch, item.catalogueId])}`;
+export function sealedStageLocator(owner: HostedOwnedBook) {
+  const { item } = owner;
+  const key = `rezics.studio.sealed-stage.v1:${deviceScope(owner)}`;
   const valid = (stageId: string | null): stageId is string =>
     v.is(hostedId, stageId) && hostedRoute(stageId) === hostedRoute(item.catalogueId);
   return {
@@ -25,6 +30,9 @@ export function sealedStageLocator({ item, viewer }: HostedOwnedBook) {
     forget(stageId: string) {
       try {
         if (window.localStorage.getItem(key) === stageId) window.localStorage.removeItem(key);
+        const comparison = comparisonKey(owner);
+        const saved: unknown = JSON.parse(window.localStorage.getItem(comparison) ?? 'null');
+        if (Array.isArray(saved) && saved[0] === stageId) window.localStorage.removeItem(comparison);
       } catch {
         // Storage failures cannot affect a native acknowledgment.
       }
@@ -32,29 +40,29 @@ export function sealedStageLocator({ item, viewer }: HostedOwnedBook) {
   };
 }
 
-/** Keep only an opaque seek in this tab. The server owns selection, expiry and disclosure. */
+/** The device remembers only the latest selection and opaque seek. Read once
+ * per visit so another tab cannot move an open review past a changed row. */
 export function comparisonLocator(
-  { item, viewer }: HostedOwnedBook,
+  owner: HostedOwnedBook,
   review: Pick<
     import('./hosted-release-activation').ActivationReview,
     'stageId' | 'candidateGenerationId' | 'sourceRevisionId' | 'expectedPublicationId'
   >,
 ) {
-  const key = `rezics.studio.comparison:${JSON.stringify([viewer.accountId, viewer.authnEpoch, item.catalogueId])}`;
-  const binding = JSON.stringify([
-    review.stageId,
-    review.candidateGenerationId,
-    review.sourceRevisionId,
-    review.expectedPublicationId,
-  ]);
+  const key = comparisonKey(owner);
+  const binding = [review.stageId, review.candidateGenerationId, review.sourceRevisionId, review.expectedPublicationId];
+  let observed: string | null = null;
+  let matches = false;
   return {
     read(): string | null {
       try {
-        const stored = window.sessionStorage.getItem(key);
-        if (!stored) return null;
-        const value: unknown = JSON.parse(stored);
-        if (!Array.isArray(value) || value[0] !== binding) return null;
-        const cursor: unknown = value[1];
+        observed = window.localStorage.getItem(key);
+        if (!observed) return null;
+        const value: unknown = JSON.parse(observed);
+        if (!Array.isArray(value) || value.length !== binding.length + 1 || !binding.every((id, i) => value[i] === id))
+          return null;
+        matches = true;
+        const cursor: unknown = value[binding.length];
         return typeof cursor === 'string' && cursor.length && cursor.length <= 2048 ? cursor : null;
       } catch {
         return null;
@@ -62,10 +70,20 @@ export function comparisonLocator(
     },
     remember(cursor: string | null) {
       try {
-        if (cursor) window.sessionStorage.setItem(key, JSON.stringify([binding, cursor]));
-        else if (this.read()) window.sessionStorage.removeItem(key);
+        // Leave an observed update from another tab alone.
+        if (window.localStorage.getItem(key) !== observed) return;
+        if (cursor) {
+          const stored = JSON.stringify([...binding, cursor]);
+          window.localStorage.setItem(key, stored);
+          observed = stored;
+          matches = true;
+        } else if (matches) {
+          window.localStorage.removeItem(key);
+          observed = null;
+          matches = false;
+        }
       } catch {
-        // The in-memory visit can continue even if tab storage is unavailable.
+        // The in-memory visit can continue even if device storage is unavailable.
       }
     },
   };

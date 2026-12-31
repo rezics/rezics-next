@@ -179,10 +179,17 @@ order. A details-only change requires matching source kind, source IDs, revision
 Show the change, language, titles and default or alternative role first. Technical details provide the exact
 occurrence, source IDs, revisions and digests for both sides. Unavailable entries carry no language or body
 metadata. Once the author requests changes, Studio advances through unchanged pages until
-there is a change or the review ends. Pause after a step or reopen the stage in this tab to continue.
-Only the opaque comparison checkpoint and selection identifiers persist in tab storage. A page
-with changes reopens at its start. No title, text or permission travels with the checkpoint.
-If tab storage is unavailable the position lasts for this visit.
+there is a change or the review ends. Pause after a step or reopen the sealed preparation on this
+device, including after closing the tab. Choose **Continue comparison** to resume or **Return to
+the first page** to start over. A page with changes reopens at its start until the author requests
+another page. Each open review keeps its own current position.
+
+Studio saves one opaque checkpoint per account, authentication epoch and Book in local storage.
+It requires the same stage, candidate generation, source revision and previous publication.
+No title, chapter text or permission travels with it. The server rechecks the selection and access
+on each read. A rejected position clears the hint and offers the first page. A changed selection
+requires reopening preparation. Temporary read failures allow retry at the same position.
+If device storage is unavailable the position lasts for this visit.
 Comparison reads never advance the authority pass or send an activation command. If the opening is private,
 the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
 A Book started from a Post keeps the article publication flow.
@@ -194,7 +201,7 @@ admission can offer the shared reader link. The sealed candidate supplies nonemp
 generation. Readback retry does not resend activation or discard its receipt. A changed current release, private
 opening, absent public admission or empty candidate offers no link. Session, credential, source, catalogue, stage,
 candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
-The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
+The private URL carries the stage locator. The activation command, key and receipt stay in memory.
 
 Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-preparation.md#release-candidate-disposition-and-acceptance)
 and the producer mounted by `hosted-chapters-routes.ts`. The generated stage at
