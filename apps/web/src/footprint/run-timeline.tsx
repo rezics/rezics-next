@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -73,7 +75,9 @@ export function RunTimeline({
         closeLabel={m.library_destination_close()}
         finalFocus={() => trigger.current ?? false}
       >
-        {open && <Records viewer={viewer} csrfToken={csrfToken} targetId={targetId} />}
+        {open && (
+          <Records key={JSON.stringify([viewer, targetId])} viewer={viewer} csrfToken={csrfToken} targetId={targetId} />
+        )}
       </ResponsiveDialog>
     </>
   );
@@ -81,7 +85,7 @@ export function RunTimeline({
 
 function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) {
   const client = useQueryClient();
-  const [query, load] = useState<{ cursor?: string }>({});
+  const [pages, load] = useState(() => firstCursorPage());
   const [page, set] = useState<Ready['page'] | null>();
   const peers = useMemo(() => page?.entries.map((entry) => entry.id) ?? [], [page]);
   const panel = useRef<HTMLDivElement>(null);
@@ -92,7 +96,11 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
       set(null);
       return;
     }
-    void readFootprints({ data: { runTimeline: true, targetId, ...query }, signal: request.signal })
+    const cursor = pages.at(-1)?.cursor;
+    void readFootprints({
+      data: { runTimeline: true, targetId, ...(cursor ? { cursor } : {}) },
+      signal: request.signal,
+    })
       .catch(() => null)
       .then((result) => {
         if (request.signal.aborted) return;
@@ -107,10 +115,11 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
         );
       });
     return () => request.abort();
-  }, [client, viewer, csrfToken, targetId, query]);
-  function turn(cursor?: string) {
+  }, [client, viewer, csrfToken, targetId, pages]);
+  function turn(target: CursorPage[]) {
+    if (!sameReader(client, { viewer, csrfToken })) return;
     set(undefined);
-    load(cursor ? { cursor } : {});
+    load(target);
     panel.current?.focus();
     panel.current?.scrollIntoView({ block: 'nearest' });
   }
@@ -132,7 +141,7 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
       ) : !page ? (
         <>
           <p role="alert">{m.footprint_unavailable()}</p>
-          <Button type="button" className="ui-control" onClick={() => turn(query.cursor)}>
+          <Button type="button" className="ui-control" onClick={() => turn([...pages])}>
             {m.footprint_run_refresh()}
           </Button>
         </>
@@ -188,23 +197,7 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
               );
             })}
           </ul>
-          <div className="flex flex-wrap gap-2">
-            {query.cursor && (
-              <Button type="button" variant="outline" className="ui-control" onClick={() => turn()}>
-                {m.footprint_first()}
-              </Button>
-            )}
-            {page.next && (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={() => turn(page.next ?? undefined)}
-              >
-                {m.footprint_next()}
-              </Button>
-            )}
-          </div>
+          <VisitedPageNavigation {...cursorPageNavigation(pages, page.next, turn)} section={m.footprint_timeline()} />
         </>
       )}
     </div>
