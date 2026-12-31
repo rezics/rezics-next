@@ -225,6 +225,10 @@ decision with claims, Wiki adoption and publication. A retained [shared image](m
 keeps its objects. The account loses its Wiki contribution credit even if adoption or upload delivery arrived
 late. For an import, the locator repair effect resolves the uploader from the exact native media ID.
 
+A publication can retain its text and live images after its author has moved another claimed
+image to Trash. Terminal account disposal ends that image's recovery window before considering
+publication retention. Its physical usage stays in staging until the purge succeeds.
+
 Each erased image requires an idempotent prefix delete. A confirmed purge sets `storage_purged` in a
 maintenance command. If collection already removed the native row, the provider must independently
 confirm an empty prefix. Failed or unavailable evidence leaves the upload pending. Collection uses its
