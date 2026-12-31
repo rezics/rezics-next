@@ -108,8 +108,11 @@ progress update with its acknowledgement. Delivery can report `none` only after 
 Content can report `none` only if all native phases and the verified history also found no applicable data.
 [Original report targets](reports-contract.md) and [other recipients' notice references](inbox-contract.md)
 count as applicable even when only the account tombstone remains. The recipient's notice follows its
-ordinary retention period. A matching staff assignment, triage role or report resolver keeps the proof
-pending until its native disposition is established.
+ordinary retention period. [Report staff cleanup](account-erasure-report-staff.ts) shares the 50-key budget
+with reporter cleanup. Five account-leading index ranges identify assignments, resolvers, note authors,
+assignees and invitees. Each contributes at most the remaining page budget before deduplication.
+A matching role keeps the proof pending until the [native disposition](moderation-contract.md#report-assignments-priority-and-internal-notes)
+commits. A delayed relay locks the recipient against account deletion before publishing a task.
 
 Recent moderation statements move to `content.account_erasure_statement` expiry keys. The Content
 acknowledgement records the statement exception with its complaint purpose and exact latest expiry.

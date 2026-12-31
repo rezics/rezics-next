@@ -10,6 +10,8 @@ import type { RequestContext } from './model.ts';
 import { reportModeratorAuthorization, ReportResolvedError } from './report-outcomes.ts';
 import { readModerationReportReference, ReportUnavailableError, type ReportDependencies } from './reports.ts';
 import { TriageCommandSchema, type TriageCommand } from './report-triage-schemas.ts';
+import { declareReportTransitionHistory } from './erasure-history.ts';
+import { reportStaffDeleted } from './account-erasure-report-staff.ts';
 import lock from './lock-pending-report.sql';
 import head from './report-triage-head.sql';
 import append from './append-report-triage.sql';
@@ -99,6 +101,14 @@ export async function triageReport(
           note = input.text.trim();
           break;
       }
+      const owners = [current?.assignee_id ?? null, assignee];
+      const invites = [current?.offered_to ?? null, offeredTo];
+      // A concurrent deletion invalidates a handoff, including an offer read
+      // before the recipient's account was closed. Lock all participants in order.
+      for (const participant of [...new Set([actor.accountId, ...owners, ...invites])].sort()) {
+        if (participant && await reportStaffDeleted(tx, participant)) throw new ReportResolvedError();
+      }
+      await declareReportTransitionHistory(tx, kind, actor.accountId, { owners, invites });
       const revision = input.revision + 1;
       const added = await append.run(tx, {
         ...key,

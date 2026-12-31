@@ -8,6 +8,8 @@ import { REPORT_EVENTS } from './report-events.ts';
 import { moderationReadSnapshot } from './moderation-read-connection.ts';
 import recipients from './report-triage-recipients.sql';
 import outcome from './read-report-outcome.sql';
+import { reportStaffDeleted } from './account-erasure-report-staff.ts';
+import { erasureEvent } from './account-erasure-event.ts';
 import project from './project-report-assignment.sql';
 
 const changed = 'com.rezics.content.report.triaged.v1';
@@ -55,6 +57,8 @@ export function createReportAssignmentEffect(pool: Pool): Effect {
         const active =
           revision !== undefined && (current.assignee_id === accountId || current.offered_to === accountId);
         await runCommand(pool, { maintenance: true, partition: partitionOf(accountRoute), deadline }, async (tx) => {
+          // A delayed transition may have selected the assignee before deletion.
+          if (await reportStaffDeleted(tx, accountId)) return noEffect(null);
           const updated = await project.run(tx, {
             route: accountRoute,
             account_id: accountId,
@@ -63,12 +67,7 @@ export function createReportAssignmentEffect(pool: Pool): Effect {
             active,
           });
           if (!updated) return noEffect(null);
-          return {
-            value: null,
-            events: [
-              { type: 'com.rezics.content.report-assignment.projected.v1', subject: accountId, data: { reportId } },
-            ],
-          };
+          return { value: null, events: [erasureEvent()] };
         });
       }
     },

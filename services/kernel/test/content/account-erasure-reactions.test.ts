@@ -6,6 +6,7 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { eraseAccountReactionsPage, type ReactionErasureCursor } from '../../src/content/account-erasure-reactions.ts';
 import { createReactionCountEffect } from '../../src/content/reaction-projection.ts';
+import { createReportAssignmentEffect } from '../../src/content/report-assignment-effect.ts';
 import { createReportLocatorEffect } from '../../src/content/report-locator.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
@@ -14,7 +15,7 @@ import { setupContent } from '../../src/content/setup.ts';
 import { projectBatch } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { grantNativeCreationAuthority, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { grantAccountActions, grantNativeCreationAuthority, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
@@ -27,6 +28,7 @@ let auth: Awaited<ReturnType<typeof nativeFixture>>;
 let kernel: TestKernel;
 let people: Awaited<ReturnType<typeof createPersonas>>;
 let reporter: Persona;
+let reviewer: Persona;
 let growthActor: Persona;
 let subjectId: string;
 let placeId: string;
@@ -83,6 +85,7 @@ beforeAll(async () => {
     return { accountId: account.accountId, bearer: (await token.json()).access_token };
   }
   reporter = await ordinary();
+  reviewer = await ordinary();
   growthActor = await ordinary();
   // Keep native community setup independent of the full product catalogue.
   const release: Release = {
@@ -153,6 +156,7 @@ async function settle() {
     createModerationDecisionEffect(db.pool),
     createReportOutcomeEffect(db.pool),
     createReportLocatorEffect(db.pool),
+    createReportAssignmentEffect(db.pool),
   ];
   for (let pass = 0; pass < 20; pass++) {
     let advanced = false;
@@ -359,6 +363,77 @@ test("account erasure removes the account's report evidence text and reporter id
       ])
     ).rows,
   ).toHaveLength(0);
+}, 180000);
+
+test('report staff erasure preserves a successor, an unrelated note and a closed outcome across replay', async () => {
+  const cases: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const target = await thread();
+    await grantAccountActions(kernel, people.staff, { route: routeOf(target.id)!, id: target.id },
+      reviewer.accountId, ['moderation:takedown', 'moderation:read_reports'], 'http://kernel.test');
+    cases.push((await call('POST', '/v1/reports', people.bob, {
+      target: { kind: 'thread', id: target.id }, reason: 'other', evidence: 'Reporter evidence',
+    }, 201)).reportId);
+  }
+  const pending = cases[0]!;
+  const accepted = cases[1]!;
+  const dismissed = cases[2]!;
+  async function act(id: string, person: Persona, revision: number, command: object) {
+    const result = await call('POST', `/v1/reports/${id}:triage`, person, { revision, ...command });
+    expect(result.revision).toBe(revision + 1);
+  }
+  await act(pending, reviewer, 0, { action: 'claim' });
+  await act(pending, reviewer, 1, { action: 'note', text: 'Private note to clear' });
+  await act(pending, reviewer, 2, { action: 'offer', accountId: people.staff.accountId });
+  await act(pending, people.staff, 3, { action: 'note', text: 'Independent note' });
+  await act(accepted, reviewer, 0, { action: 'claim' });
+  await act(accepted, reviewer, 1, { action: 'offer', accountId: people.staff.accountId });
+  await act(accepted, people.staff, 2, { action: 'claim' });
+  await act(dismissed, people.staff, 0, { action: 'claim' });
+  await act(dismissed, people.staff, 1, { action: 'offer', accountId: reviewer.accountId });
+  await call('POST', `/v1/reports/${dismissed}:dismiss`, reviewer);
+  await settle();
+  const assignment = async (id: string, person: Persona) => (await db.admin.query(
+    'SELECT revision::int,active FROM content.report_assignment WHERE route=$1 AND account_id=$2 AND report_id=$3',
+    [routeOf(person.accountId), person.accountId, id],
+  )).rows;
+  expect(await assignment(pending, people.staff)).toEqual([{ revision: 4, active: true }]);
+  expect(await assignment(accepted, people.staff)).toEqual([{ revision: 3, active: true }]);
+  expect(await assignment(dismissed, reviewer)).toEqual([{ revision: 3, active: false }]);
+  const relay = createReportAssignmentEffect(db.pool);
+  const source = await db.admin.query(
+    `SELECT *,to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+     FROM core.outbox WHERE subject=ANY($1::text[]) AND type=ANY($2::text[]) ORDER BY position DESC`,
+    [cases, relay.types],
+  );
+  expect(source.rows).toHaveLength(10);
+  expect(await erase(reviewer)).toBeGreaterThan(0);
+  for (const row of source.rows)
+    await relay.run({
+      specversion: '1.0', id: row.id, source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
+      sequence: String(row.position).padStart(19, '0'), type: row.type, subject: row.subject,
+      time: row.at, datacontenttype: 'application/json', data: row.data,
+    });
+  for (const id of cases) expect(await assignment(id, reviewer)).toEqual([]);
+  expect(await assignment(pending, people.staff)).toEqual([{ revision: 4, active: false }]);
+  expect(await assignment(accepted, people.staff)).toEqual([{ revision: 3, active: true }]);
+  const inspection = await call('GET', `/v1/reports/${pending}`, people.staff);
+  expect(inspection.report).toMatchObject({
+    reporterId: people.bob.accountId, evidence: 'Reporter evidence',
+    triage: { revision: 4, assigneeId: null, offeredTo: null },
+  });
+  expect(inspection.inspection.notes).toMatchObject([{ actorId: people.staff.accountId, text: 'Independent note' }]);
+  expect((await db.admin.query(
+    'SELECT outcome,resolved_by,resolver_erased FROM content.report WHERE route=$1 AND report_id=$2',
+    [routeOf(dismissed), dismissed],
+  )).rows).toEqual([{ outcome: 'dismissed', resolved_by: null, resolver_erased: true }]);
+  expect((await db.admin.query(
+    `SELECT 1 FROM content.report_triage WHERE report_id=ANY($1::uuid[])
+     AND ($2::uuid IN (actor_id,assignee_id,offered_to) OR note='Private note to clear')`,
+    [cases, reviewer.accountId],
+  )).rows).toEqual([]);
+  expect(await eraseAccountReactionsPage(db, reviewer.accountId, { phase: 'reports', after: null }))
+    .toEqual({ next: null, found: 0 });
 }, 180000);
 
 test("an account reaction and report erasure page stays within its bound as other accounts' reactions and reports grow", async () => {
