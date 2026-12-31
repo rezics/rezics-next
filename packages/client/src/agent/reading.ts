@@ -90,7 +90,28 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
           throw error;
         }
       },
-      accountBound ? 'private' : 'read',
+      {
+        access: accountBound ? 'private' : 'read',
+        // These are possible calls across the enabled sources. The guest path rejects personal selections.
+        operations: [
+          'subject.search',
+          'subject.get',
+          'subject.links',
+          'subject.relations',
+          'collection_member.list',
+          'reading_signals.summary',
+          ...(accountBound
+            ? [
+                'library_continue.list',
+                'library_record.list',
+                'collection.list',
+                'copy.list',
+                'progress_session.discovery',
+                'progress_session.list',
+              ]
+            : []),
+        ],
+      },
     ),
     tool(
       'reading_taste',
@@ -131,7 +152,7 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
           throw error;
         }
       },
-      'private',
+      { access: 'private', operations: ['library_reading_insights.report'] },
     ),
   ];
 }

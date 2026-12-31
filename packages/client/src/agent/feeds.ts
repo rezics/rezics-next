@@ -290,7 +290,7 @@ export function feedTools(context: AgentContext, personal: boolean) {
         });
         return readPage(result(response), query, personal, limit);
       },
-      personal ? 'private' : 'read',
+      { access: personal ? 'private' : 'read', operations: ['feed_item.list'] },
     ),
   ];
 }

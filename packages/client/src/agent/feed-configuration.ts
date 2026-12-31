@@ -279,7 +279,7 @@ export function feedConfigurationTools(context: AgentContext) {
           },
         };
       },
-      'private',
+      { access: 'private', operations: ['account.read_preferences'] },
     ),
     tool(
       'feed_configuration_preview',
@@ -296,7 +296,7 @@ export function feedConfigurationTools(context: AgentContext) {
           proposed: Object.fromEntries(changed.map((key) => [key, settings[key] ?? null])),
         };
       },
-      'private',
+      { access: 'private', operations: ['account.read_preferences'] },
     ),
     tool(
       'feed_configuration_save',
@@ -315,7 +315,7 @@ export function feedConfigurationTools(context: AgentContext) {
         if (!Value.Equal(confirmed.settings, settings)) throw conflict();
         return { status: 'confirmed', version: confirmed.version, changed };
       },
-      'draft',
+      { access: 'draft', operations: ['account.read_preferences', 'account.set_preferences'] },
       'replace',
     ),
   ];

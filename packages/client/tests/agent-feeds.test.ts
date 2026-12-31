@@ -363,6 +363,13 @@ test('a private tuning patch preserves advanced controls, pins and other records
   const view = await agent.call('feed_configuration_read', {});
   expect(view).toMatchObject({ editable: true, version: 5, configuration: { searchFeeds: current.searchFeeds } });
   expect(JSON.stringify(view)).not.toMatch(/private-notifications|editor-data|link:Map/);
+  expect(await agent.call('rezics_capabilities', { tool: 'feed_configuration_preview' })).toMatchObject({
+    operations: ['account.read_preferences'],
+  });
+  expect(await agent.call('rezics_capabilities', { tool: 'feed_configuration_save' })).toMatchObject({
+    operations: ['account.read_preferences', 'account.set_preferences'],
+    annotations: { destructiveHint: true },
+  });
   expect(await agent.call('feed_configuration_preview', { expectedVersion: 5, changes })).toMatchObject({
     changed: ['feedTuning'],
     proposed: { feedTuning: expected.feedTuning },

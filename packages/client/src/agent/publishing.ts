@@ -32,7 +32,7 @@ export function publishingTools(context: AgentContext, selected: PublishingAs) {
       'Read the active author, place, actions, optional Thread restriction and expiry selected by this host.',
       t.Object({}, closed),
       scope,
-      'private',
+      { access: 'private', operations: ['publishing_grant.get'] },
     ),
     tool(
       'discussion_publish',
@@ -86,7 +86,7 @@ export function publishingTools(context: AgentContext, selected: PublishingAs) {
           throw new AgentError('Could not confirm the published author or destination. Check REZICS before retrying.');
         return { authorId, threadId: post.threadId, postId: post.id, publishedByDelegate: true };
       },
-      'publish',
+      { access: 'publish', operations: ['publishing_grant.get', 'thread.create', 'post.create'] },
     ),
   ];
 }
