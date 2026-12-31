@@ -1,7 +1,9 @@
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { base64url } from 'jose';
 import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { AgentError, closed, id, type AgentContext } from './runtime.ts';
+import { hostedId } from './studio-contract.ts';
 import { reviewDigest } from './subject-preview.ts';
 
 const scope = t.Union([
@@ -9,6 +11,22 @@ const scope = t.Union([
   t.Object({ kind: t.Literal('progress'), sessionId: id }, closed),
   t.Object({ kind: t.Literal('collection'), collectionId: id }, closed),
   t.Object({ kind: t.Literal('subject'), subjectId: id }, closed),
+  t.Object(
+    {
+      kind: t.Literal('publication'),
+      catalogueId: hostedId,
+      chapter: t.Optional(
+        t.Object(
+          {
+            occurrenceId: hostedId,
+            bodyLanguage: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH })),
+          },
+          closed,
+        ),
+      ),
+    },
+    closed,
+  ),
   t.Object({ kind: t.Literal('manuscript'), catalogueId: id, documentId: id }, closed),
   t.Object({ kind: t.Literal('knowledge'), notebookId: id, documentId: id }, closed),
   t.Object({ kind: t.Literal('memo_reference'), sourceMemoId: id, targetMemoId: id }, closed),

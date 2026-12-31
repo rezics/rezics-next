@@ -238,6 +238,74 @@ test('a paired digest withholds earlier evidence on pause, isolates denied reads
     await expect(host().acknowledge('citations', current.view.receipt, 'review')).rejects.toThrow();
   }));
 
+test('a published head watch needs no chapter grant and cannot accept a withdrawn or superseded review', () =>
+  review(async (f) => {
+    const routed = () => {
+      const id = Bun.randomUUIDv7();
+      return id.slice(0, 24) + 'b00c' + id.slice(28);
+    };
+    const catalogueId = routed();
+    const scope = { kind: 'publication', catalogueId } as const;
+    const release = () => ({ ...scope, revisionId: routed(), sourceRevisionId: routed(), title: 'Published Book' });
+    const first = release();
+    let current = first;
+    let withdrawn = false;
+    const reads: (string | null)[] = [];
+    const personalSession: PersonalAgentSession = {
+      origin,
+      accountId,
+      sessionId: uuid(),
+      clientId: 'test',
+      scopes: ['agent_progress:read'],
+      expiresAt: Date.now() + 100_000,
+      isActive: () => true,
+      allows: (id) => id === 'hosted_catalogue.get',
+      fetch: (async (input, init) => {
+        const url = new URL(new Request(input, init).url);
+        const revision = url.searchParams.get('revisionId');
+        reads.push(revision);
+        if (revision === first.revisionId) return Response.json(first);
+        if (withdrawn) return Response.json({}, { status: 404 });
+        return Response.json(current);
+      }) as typeof fetch,
+    };
+    const connection = { personalSession };
+    const host = () => f.host(connection, 'releases');
+    await expect(
+      f.add(connection, 'chapter', { scope: { ...scope, chapter: { occurrenceId: routed() } } }),
+    ).rejects.toThrow();
+    const added = await f.add(connection, 'releases', { scope });
+    expect(added.publicationHead).toEqual({ publicationRevisionId: first.revisionId });
+    f.reopen();
+    expect(firstPage(await host().digest())).toMatchObject({ state: 'unchanged', coverage: 'head' });
+    expect(reads).toEqual([null, null]);
+
+    current = release();
+    const displayed = firstPage(await host().digest());
+    expect(displayed).toMatchObject({
+      next: 'review',
+      publicationHead: { publicationRevisionId: current.revisionId },
+      items: [{ evidence: { operation: 'release_changed', priorPublicationRevisionId: first.revisionId } }],
+    });
+    expect(reads.slice(2)).toEqual([null, first.revisionId, null]);
+    expect(JSON.stringify(displayed)).not.toContain(first.sourceRevisionId);
+    withdrawn = true;
+    await expect(host().acknowledge('releases', displayed.receipt, 'review')).rejects.toThrow();
+    const blocked = (await host().digest()).entries[0];
+    if (blocked?.state !== 'unavailable') throw new Error('Expected a withheld publication.');
+    expect(JSON.stringify(blocked)).not.toContain(catalogueId);
+    withdrawn = false;
+    current = release();
+    await expect(host().acknowledge('releases', displayed.receipt, 'review')).rejects.toThrow('changed');
+    f.reopen();
+    expect(inspectWatch(f.file('releases')).version).toBe(added.version);
+    const retried = firstPage(await host().digest(blocked.retry));
+    expect(retried).toMatchObject({ publicationHead: { publicationRevisionId: current.revisionId } });
+    await host().acknowledge('releases', retried.receipt, 'review');
+    f.reopen();
+    expect(firstPage(await host().digest())).toMatchObject({ state: 'unchanged', items: [] });
+  }));
+
 test('sparse Following pages survive restart and a busy inbox can advance only through the exact displayed post', () =>
   review(async (f) => {
     const source = {
@@ -357,10 +425,14 @@ test('a reopened Subject watch resumes after a fully acknowledged page and keeps
       }) as typeof fetch,
     };
     const host = () => f.host(connection, 'edits');
-    await f.add(connection, 'edits', source);
+    const approval = await f.add(connection, 'edits', source);
+    expect(approval.subjectHead).toEqual({ through: 40, window: 'baseline' });
     head = 83;
     const start = firstPage(await host().digest());
     expect(start.end).toBe(false);
+    const pending = { afterRevision: 40, through: 83, window: 'in_progress' };
+    expect(start).toMatchObject({ subjectHead: pending });
+    expect(start).not.toHaveProperty('checkpoint');
     expect(start.items).toHaveLength(20);
     await expect(
       host().acknowledge('edits', { ...start.receipt, checkedAt: Date.now() - 600_001 }, 'acknowledge'),
@@ -390,6 +462,7 @@ test('a reopened Subject watch resumes after a fully acknowledged page and keeps
     expect(inspectWatch(f.file('edits'))).toEqual(interrupted);
     denied = false;
     const middle = firstPage(await host().digest());
+    expect(middle).toMatchObject({ subjectHead: pending });
     expect(middle.items).toHaveLength(20);
     expect(middle.items[0]).toMatchObject({ evidence: { revision: 63 } });
     expect(middle.items.at(-1)).toMatchObject({ evidence: { revision: 44 } });
@@ -405,17 +478,21 @@ test('a reopened Subject watch resumes after a fully acknowledged page and keeps
     expect(queries.slice(3)).toEqual(Array(5).fill({ beforeRevision: '64', limit: '20' }));
     f.reopen();
 
-    const last = firstPage(await host().digest());
+    const { view: last } = await host().openPage('edits');
     expect(queries.at(-1)).toEqual({ beforeRevision: '44', limit: '3' });
     expect(last).toMatchObject({
       end: true,
+      subjectHead: { afterRevision: 40, through: 83, window: 'complete' },
       items: [43, 42, 41].map((revision) => ({ evidence: { revision } })),
     });
+    expect(last).not.toHaveProperty('checkpoint');
+    expect(inspectWatch(f.file('edits'))).toMatchObject({ version: last.receipt.version, continuing: true });
     await host().acknowledge('edits', last.receipt, 'acknowledge');
     f.reopen();
     const later = firstPage(await host().digest());
     expect(later).toMatchObject({
       end: true,
+      subjectHead: { afterRevision: 83, through: 86, window: 'complete' },
       items: [86, 85, 84].map((revision) => ({ evidence: { revision } })),
     });
     expect(later.items).toHaveLength(3);

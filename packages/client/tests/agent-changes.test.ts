@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { personalAgentAllows } from '@rezics/auth-contract';
 import { checkChanges, rezicsAgent } from '../src/agent/index.ts';
 
 const uuid = () => crypto.randomUUID();
@@ -166,22 +167,30 @@ test('a new Subject reader resumes two accepted ranges after a denial and leaves
     subjectRows(floor + 3, 3),
     subjectRows(floor + 44, 20),
   );
-  const { checkpoint } = await checkChanges(agent(), { scope });
+  const { checkpoint, subjectHead } = await checkChanges(agent(), { scope });
+  expect(subjectHead).toEqual({ through: floor, window: 'baseline' });
   const first = await checkChanges(agent(), { scope, checkpoint });
   expect(first.end).toBe(false);
+  expect(first.subjectHead).toEqual({ afterRevision: floor, through: floor + 43, window: 'in_progress' });
   const resume = { scope, checkpoint: first.checkpoint };
   await expect(checkChanges(agent(), resume)).rejects.toThrow('403');
   const middle = await checkChanges(agent(), resume);
   expect(middle.end).toBe(false);
+  expect(middle.subjectHead).toEqual(first.subjectHead);
   expect(query(2)).toEqual({ beforeRevision: String(floor + 24), limit: '20' });
   expect(query(3)).toEqual(query(2));
   const last = await checkChanges(agent(), { scope, checkpoint: middle.checkpoint });
   expect(query(4)).toEqual({ beforeRevision: String(floor + 4), limit: '3' });
-  expect(last).toMatchObject({ end: true, coverage: 'history' });
+  expect(last).toMatchObject({
+    end: true,
+    coverage: 'history',
+    subjectHead: { afterRevision: floor, through: floor + 43, window: 'complete' },
+  });
   expect([...first.items, ...middle.items, ...last.items]).toEqual(
     descending(floor + 43, 43).map((revision) => ({ kind: 'subject', operation: 'record', revision })),
   );
   const later = await checkChanges(agent(), { scope, checkpoint: last.checkpoint });
+  expect(later.subjectHead).toEqual({ afterRevision: floor + 43, through: floor + 44, window: 'complete' });
   expect(later.items).toEqual([{ kind: 'subject', operation: 'record', revision: floor + 44 }]);
   expect(sent).toHaveLength(6);
 });
@@ -204,6 +213,7 @@ test('a repeated Subject boundary fails closed and a missing revision requires r
   expect(await checkChanges(agent(), input)).toMatchObject({
     state: 'review',
     reason: 'history_gap',
+    subjectHead: { afterRevision: 10, through: 31, window: 'gap' },
     coverage: 'head',
     end: true,
     items: [],
@@ -258,6 +268,198 @@ test('Library remembers earlier holes across a pause and never claims completion
   expect(await checkChanges(agent(), input)).toMatchObject({ ...incomplete, items: [] });
   await expect(checkChanges(agent(), input)).rejects.toThrow('verified');
   expect(await checkChanges(agent(), input)).toMatchObject({ state: 'review', reason: 'entry_identity', items: [] });
+});
+
+function bookFixture() {
+  const routed = () => {
+    const id = Bun.randomUUIDv7();
+    return id.slice(0, 24) + 'b00c' + id.slice(28);
+  };
+  const catalogueId = routed();
+  const occurrenceId = routed();
+  const scope = { kind: 'publication', catalogueId, chapter: { occurrenceId, bodyLanguage: 'fr' } } as const;
+  const release = () => ({
+    catalogueId,
+    kind: 'publication',
+    revisionId: routed(),
+    sourceRevisionId: routed(),
+    title: 'Public opening',
+  });
+  const target = { catalogueId, documentId: routed(), revisionId: routed(), sha256: 'a'.repeat(64) };
+  function point(head: ReturnType<typeof release>, selected = target, selectedLanguage = 'fr') {
+    const { title, ...revision } = head;
+    return {
+      ...revision,
+      occurrence: {
+        occurrenceId,
+        parentId: null,
+        position: 2,
+        kind: 'chapter',
+        availability: 'available',
+        title: 'Placement title',
+        target: selected,
+        selectedLanguage,
+      },
+    };
+  }
+  return { scope, routed, release, target, point };
+}
+
+test('a spent single request can disclose its published head but cannot authorize another read or survive revocation', async () => {
+  const { scope, release } = bookFixture();
+  const current = release();
+  const scopes = ['agent_progress:read'];
+  const sent: Request[] = [];
+  function once(revoke = false) {
+    let spent = false;
+    return rezicsAgent({
+      topics: options.topics,
+      personalSession: {
+        origin: options.origin,
+        accountId: options.accountId,
+        sessionId: uuid(),
+        clientId: 'test',
+        scopes,
+        expiresAt: Date.now() + 60_000,
+        isActive: () => !spent || !revoke,
+        allows: (id) => !spent && personalAgentAllows(scopes, id),
+        fetch: (async (input, init) => {
+          if (spent) throw new Error('The single request was sent.');
+          spent = true;
+          sent.push(new Request(input, init));
+          return Response.json(current);
+        }) as typeof fetch,
+      },
+    });
+  }
+  const selected = { kind: scope.kind, catalogueId: scope.catalogueId } as const;
+  const host = once();
+  const baseline = await checkChanges(host, { scope: selected });
+  expect(baseline.publicationHead).toEqual({ publicationRevisionId: current.revisionId });
+  await expect(checkChanges(host, { scope: selected, checkpoint: baseline.checkpoint })).rejects.toThrow();
+  await expect(checkChanges(once(true), { scope: selected })).rejects.toThrow();
+  await expect(checkChanges(once(), { scope })).rejects.toThrow();
+  expect(sent).toHaveLength(3);
+  for (const request of sent) {
+    const url = new URL(request.url);
+    expect(url.pathname).toBe('/v1/hostedCatalogues/' + scope.catalogueId);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ kind: 'publication', includeTitle: '1' });
+  }
+});
+
+test('the same occurrence can retain, revise or replace its source across publications without proving a new chapter', async () => {
+  const { scope, routed, release, target, point } = bookFixture();
+  const first = release();
+  const before = point(first);
+  const start = transport(first, before, first);
+  const { checkpoint, publicationHead } = await checkChanges(start.agent(), { scope });
+  const { occurrenceId, bodyLanguage } = scope.chapter;
+  expect(publicationHead?.source).toEqual({
+    catalogueId: scope.catalogueId,
+    publicationRevisionId: first.revisionId,
+    occurrenceId,
+    bodyLanguage,
+    targetDocumentId: target.documentId,
+    targetRevisionId: target.revisionId,
+    targetSha256: target.sha256,
+  });
+  expect(start.query(1)).toEqual({ kind: 'publication', revisionId: first.revisionId, language: 'fr' });
+  for (const [change, next] of [
+    ['same_target', target],
+    ['revision_changed', { ...target, revisionId: routed() }],
+    ['body_changed', { ...target, revisionId: routed(), sha256: 'b'.repeat(64) }],
+    ['source_changed', { ...target, documentId: routed(), revisionId: routed() }],
+  ] as const) {
+    const latest = release();
+    const { agent, query, sent } = transport(latest, before, point(latest, next), latest);
+    const result = await checkChanges(agent(), {
+      checkpoint,
+      scope: { ...scope, chapter: { bodyLanguage, occurrenceId } },
+    });
+    expect(result).toMatchObject({
+      state: 'review',
+      reason: 'head_changed',
+      coverage: 'head',
+      end: true,
+      items: [
+        {
+          kind: 'publication',
+          operation: 'release_changed',
+          priorPublicationRevisionId: first.revisionId,
+          publicationRevisionId: latest.revisionId,
+          chapter: { change, earlier: publicationHead?.source, current: { targetRevisionId: next.revisionId } },
+        },
+      ],
+    });
+    const path = '/v1/hostedCatalogues/' + scope.catalogueId;
+    const metadata = path + '/occurrences/' + occurrenceId + '/metadata';
+    expect(sent.map((request) => new URL(request.url).pathname)).toEqual([path, metadata, metadata, path]);
+    expect(query(1)).toEqual({
+      ...start.query(1),
+      targetDocumentId: target.documentId,
+      targetRevisionId: target.revisionId,
+      targetSha256: target.sha256,
+    });
+    expect(query(2)).toEqual({ kind: 'publication', revisionId: latest.revisionId, language: 'fr' });
+    expect(query(3)).toEqual({ kind: 'publication', includeTitle: '1' });
+    expect(JSON.stringify(result)).not.toMatch(/"title"|"sourceRevisionId"|"firstPublished"/);
+  }
+});
+
+test('an unpinned language follows the canonical chapter without promoting the old default to a preference', async () => {
+  const { scope, release, point, routed } = bookFixture();
+  const first = release();
+  const latest = release();
+  const selected = { ...scope, chapter: { occurrenceId: scope.chapter.occurrenceId } };
+  const earlier = point(first);
+  const post = { threadId: routed(), postId: routed(), revisionId: routed(), sha256: 'a'.repeat(64) };
+  const before = { ...earlier, occurrence: { ...earlier.occurrence, target: post } };
+  const current = point(latest);
+  const after = { ...current, occurrence: { ...current.occurrence, target: post, selectedLanguage: 'en' } };
+  const { agent, query } = transport(first, before, first, latest, before, after, latest);
+  const { checkpoint } = await checkChanges(agent(), { scope: selected });
+  const changed = await checkChanges(agent(), { scope: selected, checkpoint });
+  expect(query(4)).toEqual({
+    kind: 'publication',
+    revisionId: first.revisionId,
+    targetPostId: post.postId,
+    targetRevisionId: post.revisionId,
+    targetSha256: post.sha256,
+  });
+  expect(query(5)).toEqual({ kind: 'publication', revisionId: latest.revisionId });
+  expect(changed.items).toMatchObject([{ chapter: { change: 'language_changed', current: { bodyLanguage: 'en' } } }]);
+});
+
+test('a private opening, language fallback, withheld pin or changed publication never replaces an accepted chapter', async () => {
+  const { scope, release, point, target } = bookFixture();
+  const original = release();
+  const earlier = point(original);
+  const latest = release();
+  const current = point(latest);
+  const start = transport(original, earlier, original);
+  const { checkpoint } = await checkChanges(start.agent(), { scope });
+  await expect(
+    checkChanges(start.agent(), {
+      scope: { ...scope, chapter: { ...scope.chapter, bodyLanguage: 'de' } },
+      checkpoint,
+    }),
+  ).rejects.toThrow('checkpoint');
+  expect(start.sent).toHaveLength(3);
+  for (const replies of [
+    [{ ...latest, title: undefined }],
+    [{ ...latest, kind: 'structure' }],
+    [original, { ...earlier, occurrence: { ...earlier.occurrence, availability: 'unavailable' } }],
+    [latest, Response.json({}, { status: 403 })],
+    [latest, earlier, point(latest, target, 'en')],
+    [latest, earlier, { ...current, sourceRevisionId: original.sourceRevisionId }],
+    [latest, earlier, current, Response.json({}, { status: 404 })],
+    [latest, earlier, current, release()],
+    [latest, earlier, point(latest, { ...target, sha256: 'b'.repeat(64) }), latest],
+  ]) {
+    const { agent, sent } = transport(...replies);
+    await expect(checkChanges(agent(), { scope, checkpoint })).rejects.toThrow();
+    expect(sent).toHaveLength(replies.length);
+  }
 });
 
 test('Studio uses the authorized current head even when the first revision row is withheld', async () => {
