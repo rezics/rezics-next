@@ -121,8 +121,8 @@ test('verified governor manages direct grants and lifecycle through Account, los
     ).toBe(400);
     // An independently granted product changes the revision even when the requested gate is still closed.
     const before = await review(accountId);
-    const change = async (operation: 'grant' | 'revoke', product: keyof AdminAccount['grants']) =>
-      expect((await admin({ ...(await review(accountId)), operation, product })).status).toBe(200);
+    const change = async (operation: 'grant' | 'revoke', product: keyof AdminAccount['grants'], target = accountId) =>
+      expect((await admin({ ...(await review(target)), operation, product })).status).toBe(200);
     await change('grant', 'realm_discussion_classification');
     expect((await admin({ ...before, operation: 'grant', product: 'realm_book_labels' })).status).toBe(409);
     expect((await lookup(accountId)).grants).toMatchObject({
@@ -145,6 +145,13 @@ test('verified governor manages direct grants and lifecycle through Account, los
     await change('revoke', 'platform_agent');
     await change('grant', 'platform_agent');
     expect((await admin({ ...staleRemoval, operation: 'revoke', product: 'platform_agent' })).status).toBe(409);
+    // My account uses the same reviewed gate administration, including for products outside the profile's scopes.
+    await change('grant', 'economy', viewerId);
+    await change('grant', 'platform_agent', viewerId);
+    await change('revoke', 'platform_agent', viewerId);
+    expect((await lookup(viewerId)).grants).toMatchObject({ economy: true, platform_agent: false });
+    await change('revoke', 'economy', viewerId);
+    expect((await lookup(viewerId)).grants.economy).toBe(false);
     expect((await lookup(accountId)).grants).toMatchObject({ economy: true, platform_agent: true });
     await change('revoke', 'platform_agent');
     expect((await lookup(accountId)).grants).toMatchObject({ economy: true, platform_agent: false });
