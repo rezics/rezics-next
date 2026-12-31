@@ -223272,6 +223272,158 @@
         ]
       }
     },
+    "/v1/libraryEntryStates": {
+      "post": {
+        "description": "Read available shelf choices for up to 50 exact Books and Editions. An omitted result is unknown.",
+        "operationId": "library_entry.states",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "subjectIds": {
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "subjectIds"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "entry": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "state": {
+                                    "const": "absent",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "entryState": {
+                                    "type": "string"
+                                  },
+                                  "state": {
+                                    "const": "present",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state",
+                                  "entryState"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "subjectId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "type": {
+                            "enum": [
+                              "schema:Book",
+                              "bf:Instance"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "subjectId",
+                          "type",
+                          "entry"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 50,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_8afe895393b9bb3b"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_9de0e0c468e940e9"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "library_entry:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "schema:Book",
+          "bf:Instance"
+        ],
+        "x-exposure": "gate:personal_library",
+        "x-private-response": true,
+        "x-read-only": true,
+        "x-required-actions": [
+          "library_entry:read",
+          "library_entry:update"
+        ]
+      }
+    },
     "/v1/libraryExports": {
       "post": {
         "operationId": "library_export.create",
@@ -423679,12 +423831,133 @@
                                 ],
                                 "type": "object"
                               },
+                              "bookTags": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "kind": {
+                                      "const": "item",
+                                      "type": "string"
+                                    },
+                                    "labels": {
+                                      "patternProperties": {
+                                        "^[\\s\\S]*$": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "id",
+                                    "labels"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 3,
+                                "minItems": 1,
+                                "type": "array"
+                              },
                               "descriptions": {
                                 "patternProperties": {
                                   "^.*$": {
                                     "type": "string"
                                   }
                                 },
+                                "type": "object"
+                              },
+                              "editionDetails": {
+                                "additionalProperties": false,
+                                "minProperties": 1,
+                                "properties": {
+                                  "schema:publisher": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "item",
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "patternProperties": {
+                                          "^[\\s\\S]*$": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "labels"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "schema:translator": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "item",
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "patternProperties": {
+                                          "^[\\s\\S]*$": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "labels"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "wdt:P437": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "item",
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "patternProperties": {
+                                          "^[\\s\\S]*$": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "labels"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [],
                                 "type": "object"
                               },
                               "facts": {
@@ -424883,6 +425156,38 @@
                                     },
                                     "type": "object"
                                   },
+                                  "bookTags": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "id": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        },
+                                        "kind": {
+                                          "const": "item",
+                                          "type": "string"
+                                        },
+                                        "labels": {
+                                          "patternProperties": {
+                                            "^[\\s\\S]*$": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "object"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "id",
+                                        "labels"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 3,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  },
                                   "contexts": {
                                     "additionalProperties": false,
                                     "properties": {
@@ -425071,6 +425376,95 @@
                                         "type": "string"
                                       }
                                     },
+                                    "type": "object"
+                                  },
+                                  "editionDetails": {
+                                    "additionalProperties": false,
+                                    "minProperties": 1,
+                                    "properties": {
+                                      "schema:publisher": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "kind": {
+                                            "const": "item",
+                                            "type": "string"
+                                          },
+                                          "labels": {
+                                            "patternProperties": {
+                                              "^[\\s\\S]*$": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "labels"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "schema:translator": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "kind": {
+                                            "const": "item",
+                                            "type": "string"
+                                          },
+                                          "labels": {
+                                            "patternProperties": {
+                                              "^[\\s\\S]*$": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "labels"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "wdt:P437": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "kind": {
+                                            "const": "item",
+                                            "type": "string"
+                                          },
+                                          "labels": {
+                                            "patternProperties": {
+                                              "^[\\s\\S]*$": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "labels"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [],
                                     "type": "object"
                                   },
                                   "facts": {
@@ -431799,12 +432193,133 @@
                                           ],
                                           "type": "object"
                                         },
+                                        "bookTags": {
+                                          "items": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "maxItems": 3,
+                                          "minItems": 1,
+                                          "type": "array"
+                                        },
                                         "descriptions": {
                                           "patternProperties": {
                                             "^.*$": {
                                               "type": "string"
                                             }
                                           },
+                                          "type": "object"
+                                        },
+                                        "editionDetails": {
+                                          "additionalProperties": false,
+                                          "minProperties": 1,
+                                          "properties": {
+                                            "schema:publisher": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "id": {
+                                                  "format": "uuid",
+                                                  "type": "string"
+                                                },
+                                                "kind": {
+                                                  "const": "item",
+                                                  "type": "string"
+                                                },
+                                                "labels": {
+                                                  "patternProperties": {
+                                                    "^[\\s\\S]*$": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "id",
+                                                "labels"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "schema:translator": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "id": {
+                                                  "format": "uuid",
+                                                  "type": "string"
+                                                },
+                                                "kind": {
+                                                  "const": "item",
+                                                  "type": "string"
+                                                },
+                                                "labels": {
+                                                  "patternProperties": {
+                                                    "^[\\s\\S]*$": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "id",
+                                                "labels"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "wdt:P437": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "id": {
+                                                  "format": "uuid",
+                                                  "type": "string"
+                                                },
+                                                "kind": {
+                                                  "const": "item",
+                                                  "type": "string"
+                                                },
+                                                "labels": {
+                                                  "patternProperties": {
+                                                    "^[\\s\\S]*$": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "id",
+                                                "labels"
+                                              ],
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [],
                                           "type": "object"
                                         },
                                         "facts": {
@@ -432571,12 +433086,133 @@
                                         ],
                                         "type": "object"
                                       },
+                                      "bookTags": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "id": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            },
+                                            "kind": {
+                                              "const": "item",
+                                              "type": "string"
+                                            },
+                                            "labels": {
+                                              "patternProperties": {
+                                                "^[\\s\\S]*$": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "labels"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 3,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
                                       "descriptions": {
                                         "patternProperties": {
                                           "^.*$": {
                                             "type": "string"
                                           }
                                         },
+                                        "type": "object"
+                                      },
+                                      "editionDetails": {
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "properties": {
+                                          "schema:publisher": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "schema:translator": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "wdt:P437": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [],
                                         "type": "object"
                                       },
                                       "facts": {
@@ -433360,12 +433996,133 @@
                                         ],
                                         "type": "object"
                                       },
+                                      "bookTags": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "id": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            },
+                                            "kind": {
+                                              "const": "item",
+                                              "type": "string"
+                                            },
+                                            "labels": {
+                                              "patternProperties": {
+                                                "^[\\s\\S]*$": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "labels"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 3,
+                                        "minItems": 1,
+                                        "type": "array"
+                                      },
                                       "descriptions": {
                                         "patternProperties": {
                                           "^.*$": {
                                             "type": "string"
                                           }
                                         },
+                                        "type": "object"
+                                      },
+                                      "editionDetails": {
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "properties": {
+                                          "schema:publisher": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "schema:translator": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "wdt:P437": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "kind": {
+                                                "const": "item",
+                                                "type": "string"
+                                              },
+                                              "labels": {
+                                                "patternProperties": {
+                                                  "^[\\s\\S]*$": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "id",
+                                              "labels"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [],
                                         "type": "object"
                                       },
                                       "facts": {
@@ -434182,12 +434939,133 @@
                                 ],
                                 "type": "object"
                               },
+                              "bookTags": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "kind": {
+                                      "const": "item",
+                                      "type": "string"
+                                    },
+                                    "labels": {
+                                      "patternProperties": {
+                                        "^[\\s\\S]*$": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "id",
+                                    "labels"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 3,
+                                "minItems": 1,
+                                "type": "array"
+                              },
                               "descriptions": {
                                 "patternProperties": {
                                   "^.*$": {
                                     "type": "string"
                                   }
                                 },
+                                "type": "object"
+                              },
+                              "editionDetails": {
+                                "additionalProperties": false,
+                                "minProperties": 1,
+                                "properties": {
+                                  "schema:publisher": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "item",
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "patternProperties": {
+                                          "^[\\s\\S]*$": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "labels"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "schema:translator": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "item",
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "patternProperties": {
+                                          "^[\\s\\S]*$": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "labels"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "wdt:P437": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "item",
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "patternProperties": {
+                                          "^[\\s\\S]*$": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "id",
+                                      "labels"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [],
                                 "type": "object"
                               },
                               "facts": {
