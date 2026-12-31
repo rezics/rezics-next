@@ -5,12 +5,17 @@ import { hostedCursorBinding, writeHostedCursor } from '../../src/content/hosted
 import { HostedPageSchema, HostedReviseSchema } from '../../src/content/hosted-chapters-schemas.ts';
 import {
   listHostedAuthorOutline,
+  listHostedChapterWindow,
   listHostedChildren,
   navigateHostedChapters,
   resolveHostedOccurrence,
   resolveHostedOccurrenceMetadata,
 } from '../../src/content/hosted-chapters-reads.ts';
-import type { HostedChildrenInput, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import type {
+  HostedChapterWindowInput,
+  HostedChildrenInput,
+  HostedPlacement,
+} from '../../src/content/hosted-chapters-model.ts';
 import readChain from '../../src/content/read-chain.sql';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -130,6 +135,21 @@ test('pinned drafts retain raw slots, exact links and authority across ordered r
       position: 512,
       target: f.target(source),
     });
+    const chapters = async (input: Omit<HostedChapterWindowInput, 'revisionId'>) =>
+      (await listHostedChapterWindow(deps, f.catalogueId, { revisionId: pinned, ...input }, context)).value;
+    const tailChapters = await chapters({ around: appended[1]! });
+    expect(tailChapters).toMatchObject({ firstChapter: 494, lastChapter: 513, chapterCount: 513 });
+    expect(tailChapters.items.map((item) => item.occurrenceId)).toEqual([...ids.slice(494), appended[1]!]);
+    expect(tailChapters.items.at(-1)?.number).toBe(513);
+    const before = await chapters({ throughChapter: tailChapters.firstChapter - 1 });
+    expect(before.items.map((item) => item.occurrenceId)).toEqual(ids.slice(474, 494));
+    expect(await chapters({ fromChapter: before.lastChapter + 1 })).toEqual(tailChapters);
+    const sparse = await chapters({ search: 'APPEND' });
+    expect(sparse).toMatchObject({ firstChapter: 1, lastChapter: 80, items: [] });
+    expect((await chapters({ search: 'Append', fromChapter: 512 })).items).toEqual(tailChapters.items.slice(-1));
+    const reverse = await chapters({ search: 'base', throughChapter: 201 });
+    expect(reverse.firstChapter).toBe(182);
+    expect(reverse.items.map((row) => row.occurrenceId)).toEqual(ids.slice(182, 202));
     const reads = observer.records.slice(start);
     expect(
       reads.filter(
