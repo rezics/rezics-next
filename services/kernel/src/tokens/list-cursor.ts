@@ -15,7 +15,7 @@ export type ListCursorPosition = {
   after: readonly (string | number)[];
 };
 export type ListCursorResult = CursorResult;
-export type ListCursorProfile = 'default' | 'search';
+export type ListCursorProfile = 'default' | 'search' | 'arrivals';
 
 export const LIST_CURSOR_BOUNDS = Object.freeze({
   default: Object.freeze({
@@ -34,6 +34,21 @@ export const LIST_CURSOR_BOUNDS = Object.freeze({
     maxTokenLength: 4_864,
   }),
 });
+
+// Only the completed receiver position survives idle intervals and compares equal on owner review.
+// Pending pages keep the ordinary timed Search profile.
+function timedCursor(profile: ListCursorProfile, binding: ListCursorBinding) {
+  if (profile === 'arrivals') {
+    if (binding.route !== 'subject.links.arrivals' || !binding.viewer)
+      throw new TypeError('Arrival positions require a viewer and the receiver selection');
+    return false;
+  }
+  return profile === 'search' || binding.viewer !== null;
+}
+
+function boundsFor(profile: ListCursorProfile) {
+  return profile === 'search' ? LIST_CURSOR_BOUNDS.search : LIST_CURSOR_BOUNDS.default;
+}
 
 const VERSION = 1;
 const SALT_BYTES = 16;
@@ -117,13 +132,13 @@ function associatedData(kid: number, binding: ListCursorBinding, profile: ListCu
       viewer === null ? 'anonymous' : 'account',
       viewer,
       query,
-      ...(profile === 'search' ? ['search'] : []),
+      ...(profile === 'default' ? [] : [profile]),
     ]),
   );
 }
 
 function validAfter(after: unknown, profile: ListCursorProfile): after is CursorKey[] {
-  const bounds = LIST_CURSOR_BOUNDS[profile];
+  const bounds = boundsFor(profile);
   let totalBytes = 0;
   return (
     Array.isArray(after) &&
@@ -161,14 +176,14 @@ export async function encodeListCursor(
   )
     throw new TypeError('Invalid list cursor position');
   const data = associatedData(kid, binding, profile);
-  const timed = profile === 'search' || binding.viewer !== null;
+  const timed = timedCursor(profile, binding);
 
   const plaintext = encoder.encode(
     JSON.stringify(
       timed ? { e: position.epoch, a: position.after, t: issuedAt } : { e: position.epoch, a: position.after },
     ),
   );
-  if (profile === 'search' && plaintext.byteLength > LIST_CURSOR_BOUNDS[profile].maxPlaintextBytes)
+  if (profile === 'search' && plaintext.byteLength > boundsFor(profile).maxPlaintextBytes)
     throw new TypeError('The list cursor position is too long');
   const salt = timed ? crypto.getRandomValues(new Uint8Array(SALT_BYTES)) : await syntheticSalt(key, data, plaintext);
   const { aes, iv } = await perTokenKey(key, salt);
@@ -180,7 +195,7 @@ export async function encodeListCursor(
     ),
   );
   const token = Buffer.concat([Buffer.from([VERSION, kid]), salt, sealed]).toString('base64url');
-  if (token.length > LIST_CURSOR_BOUNDS[profile].maxTokenLength) throw new TypeError('The list cursor is too long');
+  if (token.length > boundsFor(profile).maxTokenLength) throw new TypeError('The list cursor is too long');
   return token;
 }
 
@@ -195,7 +210,7 @@ export async function decodeListCursor(
     const profile = options.profile ?? 'default';
     if (
       typeof token !== 'string' ||
-      token.length > LIST_CURSOR_BOUNDS[profile].maxTokenLength ||
+      token.length > boundsFor(profile).maxTokenLength ||
       !BASE64URL.test(token)
     )
       return invalid();
@@ -218,12 +233,12 @@ export async function decodeListCursor(
         bytes.subarray(HEADER_BYTES),
       ),
     );
-    if (profile === 'search' && plaintext.byteLength > LIST_CURSOR_BOUNDS[profile].maxPlaintextBytes) return invalid();
+    if (profile === 'search' && plaintext.byteLength > boundsFor(profile).maxPlaintextBytes) return invalid();
     const payload: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plaintext));
     if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return invalid();
     const value = payload as Record<string, unknown>;
     if (!Number.isSafeInteger(value.e) || (value.e as number) < 1 || !validAfter(value.a, profile)) return invalid();
-    if (profile !== 'search' && binding.viewer === null) {
+    if (!timedCursor(profile, binding)) {
       if (!timingSafeEqual(salt, await syntheticSalt(key, data, plaintext))) return invalid();
     } else {
       if (!Number.isSafeInteger(value.t)) return invalid();

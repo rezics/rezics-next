@@ -72,6 +72,7 @@ import { readAuthorizedSubjectIdentity } from './eligibility.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { linkCursor } from './link-cursor.ts';
+import { readLinkArrivals } from './link-arrivals.ts';
 import { linkScanLimit, linkWindow, outboundKey, type LinkKey } from './link-window.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { SessionComponent } from '../tokens/session.ts';
@@ -2293,6 +2294,7 @@ export type SubjectLink = {
 };
 export type SubjectLinksPage = {
   links: SubjectLink[];
+  arrivalCheckpoint?: string;
   workReleaseCards?: WorkReleaseCards;
   count?: { value: number; exact: boolean };
   partial?: boolean;
@@ -2324,6 +2326,7 @@ export async function listSubjectLinks(
     property: string | null;
     collection?: { type: string; revision: number };
     inverse?: Parameters<typeof takePublicInverseSet>[0];
+    arrivals?: string;
     limit: number;
     filter?: string;
     qualifier?: { property: string; value: string };
@@ -2351,6 +2354,21 @@ export async function listSubjectLinks(
   const deadline = options.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const context = options.context ?? GLOBAL_CONTEXT;
   const range = { route, subject: options.subject, inbound: true, property: options.property };
+  if (
+    options.arrivals !== undefined &&
+    (context !== GLOBAL_CONTEXT ||
+      options.limit > 20 ||
+      options.filter !== undefined ||
+      options.type !== undefined ||
+      options.qualifier ||
+      options.collection ||
+      options.inverse ||
+      options.cursor !== undefined ||
+      options.start ||
+      !options.releasePin ||
+      !options.authorizeSummary)
+  )
+    throw new PageCursorError('invalid');
   const languages = options.languages ?? languageRanges(null, options.language);
   const binding = linkPageBinding(
     'in',
@@ -2400,7 +2418,8 @@ export async function listSubjectLinks(
         )
           throw new PageCursorError('stale');
         if (assertReady) await assertReady();
-        const cursor = linkCursor(ring, binding, await statementAudience(client), identity.epoch);
+        const audience = await statementAudience(client);
+        const cursor = linkCursor(ring, binding, audience, identity.epoch);
         const after =
           options.cursor === undefined ? positionBoundary(options.start) : await cursor.read(client, options.cursor);
         const caughtUp =
@@ -2450,8 +2469,25 @@ export async function listSubjectLinks(
           row.subject,
           row.statement,
         ];
+        const arrivals =
+          options.arrivals === undefined
+            ? undefined
+            : await readLinkArrivals(
+                client,
+                ring,
+                binding,
+                audience,
+                identity,
+                route,
+                options.subject,
+                options.property,
+                options.limit,
+                options.arrivals,
+              );
         let rows: InverseRow[];
-        if (emptyLead) {
+        if (arrivals) {
+          rows = arrivals.rows;
+        } else if (emptyLead) {
           rows = [];
         } else if (options.property === null) {
           rows = (await listInboundLinks.run(client, {
@@ -2498,7 +2534,7 @@ export async function listSubjectLinks(
         }
         if (group && context === GLOBAL_CONTEXT)
           for (const property of await emptyLayer(GLOBAL_CONTEXT, group.peers)) emptyPeers.add(property);
-        const privateRows = options.qualifier
+        const privateRows = options.qualifier || arrivals
           ? []
           : (
               await privateLinks(client, {
@@ -2517,7 +2553,9 @@ export async function listSubjectLinks(
               order_key: row.order_key,
               suppressed: row.suppressed,
             }));
-        const window = linkWindow<InverseRow>(rows, privateRows, keyOf, rawLimit, scanLimit);
+        const window = arrivals
+          ? { rows, next: undefined, capped: false }
+          : linkWindow<InverseRow>(rows, privateRows, keyOf, rawLimit, scanLimit);
         const scanned = window.rows;
         const scannedMembers = [...new Set(scanned.map((row) => row.subject))];
         const links: Omit<SubjectLink, 'label'>[] = [];
@@ -2580,7 +2618,8 @@ export async function listSubjectLinks(
               caught_up: caughtUp,
             },
             ...(options.qualifier && window.capped && !hasCurrentOverflow ? { partial: true } : {}),
-            next: next ? await cursor.write(keyOf(next), next.locator) : null,
+            ...(arrivals && { arrivalCheckpoint: arrivals.checkpoint }),
+            next: arrivals ? arrivals.next : next ? await cursor.write(keyOf(next), next.locator) : null,
             component: { partition: identity.partitionNo, epoch: identity.epoch, position: BigInt(identity.position) },
           },
           scannedMembers,
@@ -2657,6 +2696,11 @@ export async function listSubjectLinks(
     closed = await closePage(snapshot.page.freshness.caught_up);
   }
   const page = snapshot.page;
+  if (options.arrivals !== undefined && !page.freshness.caught_up) {
+    delete page.arrivalCheckpoint;
+    page.next = null;
+    page.partial = true;
+  }
   const { statements, related } = closed;
   const summaryRelease = needRelease
     ? (options.release ?? (await activeRelease(pool, undefined, deadline))?.release)
@@ -2707,7 +2751,7 @@ export async function listSubjectLinks(
                 },
               }
             : {}),
-          ...(options.authorizeSummary && relationDateEligible(summaryRelease, options.property, context)
+          ...(options.arrivals === undefined && options.authorizeSummary && relationDateEligible(summaryRelease, options.property, context)
             ? { publicationDateFor: new Set(page.links.map(({ subject }) => survivors.get(subject) ?? subject)) }
             : {}),
         },
@@ -2739,6 +2783,13 @@ export async function listSubjectLinks(
     const date = dates.get(displayId);
     if (options.authorizeSummary && !summary) return [];
     const type = summary?.type ?? link.type;
+    if (
+      options.arrivals !== undefined &&
+      (displayId !== link.subject ||
+        current.value.content !== options.subject ||
+        type !== (options.property === 'schema:exampleOfWork' ? 'bf:Instance' : 'schema:Book'))
+    )
+      return [];
     if (options.type && !matches(type ?? '')) return [];
     if (!includeLabels) return [{ subject: link.subject, property: link.property, statement: link.statement }];
     const assertion = options.authorizeSummary ? disclosedRelationStatement(current, summaries) : current;
@@ -2791,7 +2842,7 @@ export async function listSubjectLinks(
     if (new TextEncoder().encode(JSON.stringify(body)).byteLength <= 1024 * 1024) return { ...page, links: enriched };
   }
   const workReleaseCards =
-    options.property === 'schema:exampleOfWork'
+    options.arrivals === undefined && options.property === 'schema:exampleOfWork'
       ? options.limit <= workReleaseCardLimit && summaryRelease
         ? await readWorkReleaseCards({
             pool,

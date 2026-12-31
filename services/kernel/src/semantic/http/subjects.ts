@@ -3126,6 +3126,7 @@ function subjectRoutes(
         query: t.Object({
           context: t.Optional(EditorialBodyContext),
           ...pageQuery,
+          arrivals: t.Optional(t.String({ pattern: '^(?:start|[ap]_[A-Za-z0-9_-]+)$', maxLength: 4866 })),
           ...relationPosition,
           property: t.Optional(t.String({ minLength: 1 })),
           filter: t.Optional(t.String({ format: 'uuid' })),
@@ -3170,6 +3171,7 @@ function subjectRoutes(
                   ),
                 ),
                 workReleaseCards: t.Optional(WorkReleaseCardsSchema()),
+                arrivalCheckpoint: t.Optional(t.String()),
                 count: t.Optional(t.Object({ value: t.Integer({ minimum: 0 }), exact: t.Boolean() })),
                 freshness: t.Object(
                   {
@@ -3184,10 +3186,12 @@ function subjectRoutes(
               },
               { additionalProperties: false },
             ),
-            cacheControl,
+            { 'cache-control': t.Union([t.Literal('no-cache'), t.Literal('private, no-store')]) },
           ),
           308: withHeaders(redirectResponse, { location: t.String() }),
           ...listingErrors(),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          409: problemSchema('stale_cursor'),
         },
         detail: {
           operationId: 'subject.links',
@@ -3207,6 +3211,21 @@ function subjectRoutes(
           throw new ProblemError('invalid_request');
         const property = query.property === undefined ? undefined : active.release.properties[query.property];
         const relation = property?.relation;
+        if (query.arrivals !== undefined) {
+          if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+          if (
+            (query.property !== 'schema:author' && query.property !== 'schema:exampleOfWork') ||
+            !relation ||
+            (query.context ?? GLOBAL_CONTEXT) !== GLOBAL_CONTEXT ||
+            query.cursor !== undefined ||
+            query.position !== undefined ||
+            query.filter !== undefined ||
+            query.qualifier !== undefined ||
+            query.type !== undefined ||
+            (query.limit ?? 20) > 20
+          )
+            throw new ProblemError('invalid_request');
+        }
         const slotQualifier =
           query.qualifier === 'wdt:P453' &&
           isCastCreditProperty(query.property) &&
@@ -3226,6 +3245,7 @@ function subjectRoutes(
         const start = relationStart(query, relation?.order === 'position' && !slotQualifier);
         const inverse =
           pendingDetails &&
+          query.arrivals === undefined &&
           query.property !== undefined &&
           query.cursor === undefined &&
           query.position === undefined &&
@@ -3257,6 +3277,7 @@ function subjectRoutes(
             readStatementAs(pool, access(), actor, job.deadline, () =>
               listSubjectLinks(pool, tokens, {
                 ...(inverse ? { inverse } : {}),
+                ...(query.arrivals === undefined ? {} : { arrivals: query.arrivals }),
                 ...start,
                 routeKey,
                 context: query.context ?? GLOBAL_CONTEXT,
@@ -3283,12 +3304,17 @@ function subjectRoutes(
             ),
           );
           session.record(component);
-          set.headers['cache-control'] = 'no-cache';
+          set.headers['cache-control'] = query.arrivals === undefined ? 'no-cache' : 'private, no-store';
           const links = result.links.flatMap(({ summary, ...link }) =>
             summary ? [{ ...link, type: summary.type, label: summary.label?.value ?? '', summary }] : [],
           );
           return { ...result, links };
         } catch (error) {
+          if (query.arrivals !== undefined) {
+            if (error instanceof SubjectRedirectError) throw new ProblemError('stale_cursor');
+            if (error instanceof PageCursorError)
+              throw new ProblemError(error.reason === 'invalid' ? 'invalid_cursor' : 'stale_cursor');
+          }
           if (error instanceof SubjectRedirectError) {
             set.status = 308;
             set.headers.location = `/v1/subjects/${error.to}/links${new URL(request.url).search}`;

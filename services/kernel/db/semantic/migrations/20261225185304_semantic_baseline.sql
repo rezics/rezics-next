@@ -11809,6 +11809,9 @@ CREATE TABLE semantic.inbound_link (
     source_key_revision integer DEFAULT 0 NOT NULL,
     outbound_order text,
     source_date_version bigint DEFAULT '-1'::bigint NOT NULL,
+    arrival_epoch integer,
+    arrival_position bigint,
+    CONSTRAINT inbound_link_arrival_check CHECK ((arrival_epoch IS NULL) = (arrival_position IS NULL)),
     CONSTRAINT inbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT inbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT inbound_link_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -13494,6 +13497,10 @@ CREATE INDEX inbound_link_key_reemit ON semantic.inbound_link (route, subject_id
 CREATE INDEX inbound_link_ordered_reemit ON semantic.inbound_link (route, subject_id, outbound_order, property, source_subject_id, statement_id, filter_value, context_id) WHERE present AND outbound_order IN ('name','date');
 
 CREATE INDEX inbound_link_present ON semantic.inbound_link (route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id) INCLUDE (source_type, suppressed) WHERE present;
+
+CREATE INDEX inbound_link_arrivals ON semantic.inbound_link (route, subject_id, property, arrival_epoch, arrival_position, source_subject_id, statement_id)
+WHERE present AND NOT suppressed AND arrival_position IS NOT NULL
+  AND context_id = '00000000-0000-8000-8000-000000000000' AND filter_value = '00000000-0000-0000-0000-000000000000';
 
 CREATE INDEX inbound_link_source_rows ON semantic.inbound_link (source_subject_id, statement_id, erasure_key, route);
 
