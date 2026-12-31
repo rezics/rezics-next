@@ -6,7 +6,7 @@ import { noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
-import { partitionOf } from '../route/route.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import {
   dependencyPageLimit,
   REALM_DISCOVERY_DEPENDENCY_IDENTITY as serviceIdentity,
@@ -56,6 +56,13 @@ export function realmDiscoveryObligation(invalidation: RealmDiscoveryInvalidatio
   return createHash('sha256').update(canonicalize(invalidation)!).digest('hex');
 }
 
+function directRealmWake(event: Readonly<CloudEvent>, realmId: string): boolean {
+  const route = routeOf(realmId);
+  return (
+    route !== null && event.subject === realmId && event.source.startsWith(`urn:rezics:log:${partitionOf(route)}.`)
+  );
+}
+
 export function createRealmDiscoveryFrontierEffect(
   pool: Pool,
   enqueue: (key: RealmDiscoveryFrontier) => Promise<void>,
@@ -68,7 +75,8 @@ export function createRealmDiscoveryFrontierEffect(
     isNoop: (event) =>
       event.type === REALM_DISCOVERY_INVALIDATED &&
       Value.Check(RealmDiscoveryInvalidation, event.data) &&
-      event.data.target.kind === 'realm',
+      event.data.target.kind === 'realm' &&
+      directRealmWake(event, event.data.target.id),
     async run(event) {
       const key = await openRealmDiscoveryFrontier(pool, event);
       if (key) await enqueue(key);
@@ -83,7 +91,12 @@ export async function openRealmDiscoveryFrontier(
   if (event.type !== REALM_DISCOVERY_INVALIDATED) throw new TypeError('Expected native Realm invalidation');
   if (!Value.Check(RealmDiscoveryInvalidation, event.data)) throw new TypeError('Invalid Realm scope obligation');
   const invalidation = event.data;
-  if (invalidation.target.kind === 'realm') return null;
+  if (invalidation.target.kind === 'realm') {
+    if (!directRealmWake(event, invalidation.target.id)) throw new TypeError('Invalid Realm wake origin');
+    return null;
+  }
+  if (!event.source.startsWith(`urn:rezics:log:${invalidation.origin.partition}.`))
+    throw new TypeError('Invalid Realm scope origin');
   const key = { partition: invalidation.origin.partition, obligation: realmDiscoveryObligation(invalidation) };
   await runCommand(pool, { partition: key.partition, ...serviceIdentity }, async (tx) => {
     await tx.query(
@@ -248,20 +261,4 @@ export async function drainRealmDiscoveryFrontier(
     return noEffect(row.state);
   });
   return result.value;
-}
-
-/** Startup/periodic recovery uses the pending-work index. Only locators cross
- * workflow boundaries; native cursors and deduplication never live in DBOS.
- */
-export function pendingRealmDiscoveryFrontiers(pool: Pool): Promise<readonly RealmDiscoveryFrontier[]> {
-  return withConnection(
-    pool,
-    async (client) =>
-      (
-        await client.query<RealmDiscoveryFrontier>(
-          `SELECT partition_no AS partition,obligation FROM community.realm_discovery_frontier
-       WHERE state IN ('preparing','draining') ORDER BY partition_no,obligation LIMIT 50`,
-        )
-      ).rows,
-  );
 }

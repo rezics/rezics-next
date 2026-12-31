@@ -1,35 +1,14 @@
 import type { CommunityAmbient } from './ambient.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { registerDiscoveryWork } from './discovery-register.ts';
-import {
-  publishNativeRealmDiscoveryWitness,
-  registerNativeRealmDiscoveryTupleProducer,
-} from './realm-discovery-publisher.ts';
-import {
-  initializeRealmDiscoveryDependencies,
-  nextRealmDiscoveryDependencyInstall,
-} from './realm-discovery-dependencies.ts';
-import {
-  nextRealmDiscoveryTupleWitnessWork,
-  repairRealmDiscoveryTupleWitness,
-} from './realm-discovery-source-fences.ts';
-import {
-  drainRealmDiscoveryFrontier,
-  createRealmDiscoveryFrontierEffect,
-  pendingRealmDiscoveryFrontiers,
-  type RealmDiscoveryFrontier,
-} from './realm-discovery-frontier.ts';
-import { maintainRealmMemberCounts, nextRealmMemberCountHome } from './member-count.ts';
-import { PARTITIONS, partitionOf } from '../route/route.ts';
+import { registerNativeRealmDiscoveryTupleProducer } from './realm-discovery-publisher.ts';
 import { registerCommunityAccountErasureWork } from './account-erasure.ts';
-import { communityDeclaredEffects } from './adapters/effects.ts';
 import { createHash } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { MembershipWorkInput, MembershipWorkResult } from '@rezics/auth-contract';
 import { enqueueMembership, AuthenticationError, createFollowCommands } from './domain-ports.ts';
 import type { Access } from '../request/access.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
-import type { Effect } from '../events/effects.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
 import { REALM_JOIN_WORKFLOW, REALM_LEAVE_WORKFLOW, type RealmMembershipWorkInput } from './join.ts';
 
@@ -117,188 +96,18 @@ export function createCommunityWorkModule(ambient: CommunityAmbient): WorkModule
   return {
     name: 'community',
     async register(context) {
-      context.addEffects(
-        communityDeclaredEffects({
-          pool: context.pool,
-          clock: context.clock,
-          client: context.client,
-        }) as Effect[],
-      );
-      await registerRealmDiscoveryDependencies(context);
-      registerCommunityWork(context);
-      // Use the existing maintenance queue and native command segments. DBOS
-      // retains partition locators/continuation only; source progress stays native.
-      const countSegment = DBOS.registerStep(
-        async (start: number): Promise<number | boolean> => {
-          const home = await nextRealmMemberCountHome(context.pool, start);
-          if (home === PARTITIONS) return home;
-          return (await maintainRealmMemberCounts(context.pool, home)) ? home : home + 1;
-        },
-        {
-          name: 'community.member-count.segment',
-          ...COMMAND_STEP_RETRIES,
-        },
-      );
-      const continueCount = DBOS.registerStep(
-        async (partition: number) => {
-          await context.client.enqueue(
-            {
-              workflowName: 'community.member-count.continue',
-              queueName: 'maintenance',
-              workflowID: `community:member-count:${createHash('sha256').update(`${DBOS.workflowID}:${partition}`).digest('hex')}`,
-              workflowIDReusePolicy: 'return-existing',
-            },
-            partition,
-          );
-        },
-        { name: 'community.member-count.enqueue', ...COMMAND_STEP_RETRIES },
-      );
-      const countBatch = async (start: number) => {
-        let partition = start;
-        // Bound workflow history as well as each native segment. Only the home
-        // locator crosses the continuation; the source frontier stays native.
-        for (let segment = 0; segment < 50 && partition < PARTITIONS; segment++) {
-          const next = await countSegment(partition);
-          // DBOS can replay a boolean written by a worker before indexed discovery.
-          if (typeof next === 'number') partition = next;
-          else if (!next) partition++;
+      // Search can choose a physical population as soon as registration completes.
+      if (!context.drainOriginals) {
+        try {
+          await registerNativeRealmDiscoveryTupleProducer(context.pool);
+        } catch (error) {
+          if (!(error instanceof CommandUnavailableError)) throw error;
+          // The bounded dependency worker retries a fenced or busy producer.
         }
-        if (partition < PARTITIONS) await continueCount(partition);
-      };
-      DBOS.registerWorkflow(countBatch, { name: 'community.member-count.continue' });
-      DBOS.registerWorkflow(
-        async () => {
-          await countBatch(0);
-        },
-        { name: 'community.member-count.upkeep' },
-      );
-      await context.client.applySchedules([
-        {
-          scheduleName: 'community.member-count.every-10-minutes',
-          workflowName: 'community.member-count.upkeep',
-          schedule: '*/10 * * * *',
-          queueName: 'maintenance',
-          cronTimezone: 'UTC',
-          automaticBackfill: false,
-        },
-      ]);
+      }
+      registerCommunityWork(context);
       registerCommunityAccountErasureWork(context, ambient);
       await registerDiscoveryWork(context, ambient);
     },
   };
-}
-
-const REALM_DEPENDENCY_UPKEEP = 'community.realm-dependencies.upkeep';
-
-/** A workflow performs at most twenty native pages. Continuations and periodic
- * recovery carry locators only; the durable owner frontier decides completion.
- */
-async function registerRealmDiscoveryDependencies(context: WorkContext): Promise<void> {
-  // Register authored provenance before Search starts choosing its physical population.
-  // Native upkeep still owns the installation census, tuple repairs and recovery.
-  if (!context.drainOriginals) {
-    try {
-      await registerNativeRealmDiscoveryTupleProducer(context.pool);
-    } catch (error) {
-      if (!(error instanceof CommandUnavailableError)) throw error;
-      // A fenced or busy native command can be retried by the existing upkeep.
-    }
-  }
-  const drain = DBOS.registerStep((key: RealmDiscoveryFrontier) => drainRealmDiscoveryFrontier(context.pool, key), {
-    name: 'community.realm-dependencies.drain',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const enqueueFrontier = async (key: RealmDiscoveryFrontier) => {
-    await context.client.enqueue(
-      {
-        workflowName: 'community.realm-dependencies.continue',
-        queueName: 'maintenance',
-        workflowID: `realm-dependencies:${createHash('sha256').update(`${DBOS.workflowID}:${key.obligation}`).digest('hex')}`,
-        workflowIDReusePolicy: 'return-existing',
-      },
-      key,
-    );
-  };
-  const enqueue = DBOS.registerStep(enqueueFrontier, {
-    name: 'community.realm-dependencies.enqueue',
-    ...COMMAND_STEP_RETRIES,
-  });
-  DBOS.registerWorkflow(
-    async (key: RealmDiscoveryFrontier) => {
-      for (let page = 0; page < 20; page++) {
-        if ((await drain(key)) !== 'draining') return;
-      }
-      await enqueue(key);
-    },
-    { name: 'community.realm-dependencies.continue' },
-  );
-  context.addEffects([createRealmDiscoveryFrontierEffect(context.pool, enqueueFrontier)]);
-  const initialize = DBOS.registerStep(
-    async () => {
-      const partition = await nextRealmDiscoveryDependencyInstall(context.pool);
-      if (partition === null) return false;
-      await initializeRealmDiscoveryDependencies(context.pool, partition);
-      return true;
-    },
-    { name: 'community.realm-dependencies.initialize', ...COMMAND_STEP_RETRIES },
-  );
-  const repairTupleWitness = DBOS.registerStep(
-    async () => {
-      const locator = await nextRealmDiscoveryTupleWitnessWork(context.pool);
-      if (!locator) return false;
-      await repairRealmDiscoveryTupleWitness(context.pool, partitionOf(locator.route), locator.realmId);
-      return true;
-    },
-    { name: 'community.realm-dependencies.tuple-witness', ...COMMAND_STEP_RETRIES },
-  );
-  const recover = DBOS.registerStep(() => pendingRealmDiscoveryFrontiers(context.pool), {
-    name: 'community.realm-dependencies.recover',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const publishNativeWitness = DBOS.registerStep(() => publishNativeRealmDiscoveryWitness(context.pool), {
-    name: 'community.realm-dependencies.publish-native-witness',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const continueInitialization = DBOS.registerStep(
-    async () => {
-      await context.client.enqueue({
-        workflowName: REALM_DEPENDENCY_UPKEEP,
-        queueName: 'maintenance',
-        workflowID: `realm-dependencies:init:${createHash('sha256').update(DBOS.workflowID!).digest('hex')}`,
-        workflowIDReusePolicy: 'return-existing',
-      });
-    },
-    { name: 'community.realm-dependencies.initialize-next', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      for (let page = 0; page < 20; page++) {
-        if (await repairTupleWitness()) continue;
-        if (!(await initialize())) {
-          if (await publishNativeWitness()) continue;
-          for (const key of await recover()) await enqueue(key);
-          return;
-        }
-      }
-      await continueInitialization();
-    },
-    { name: REALM_DEPENDENCY_UPKEEP },
-  );
-  await context.client.applySchedules([
-    {
-      scheduleName: 'community.realm-dependencies.every-minute',
-      workflowName: REALM_DEPENDENCY_UPKEEP,
-      schedule: '* * * * *',
-      queueName: 'maintenance',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-    },
-  ]);
-  // Provision the first upkeep during registration. Every executor converges on the same durable launch.
-  await context.client.enqueue({
-    workflowName: REALM_DEPENDENCY_UPKEEP,
-    queueName: 'maintenance',
-    workflowID: `${REALM_DEPENDENCY_UPKEEP}:bootstrap`,
-    workflowIDReusePolicy: 'return-existing',
-  });
 }

@@ -19,7 +19,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { systemClock } from '../../src/clock.ts';
-import { registerEffects, type Effect } from '../../src/events/effects.ts';
+import { registerEffects, type Effect, type NativeEffect } from '../../src/events/effects.ts';
 import { DBOS_SCHEMA, WORK_APPLICATION, createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
@@ -203,7 +203,7 @@ beforeAll(async () => {
     executorID: 'realm-growth-check',
   });
   for (const [name, parameters] of Object.entries(WORK_QUEUES)) await work.registerQueue(name, parameters);
-  const effects: Effect[] = [];
+  const effects: (Effect | NativeEffect)[] = [];
   const starters: Array<() => WorkService | Promise<WorkService>> = [];
   const context: WorkContext = Object.freeze({
     pool: db.pool,
@@ -213,6 +213,9 @@ beforeAll(async () => {
     clock: systemClock,
     getAuthorization() {
       throw new Error('Realm growth fixture supplies its membership adapter directly');
+    },
+    addNativeEffects(items) {
+      effects.push(...items);
     },
     addEffects(items) {
       effects.push(...items);

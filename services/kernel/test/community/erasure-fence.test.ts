@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { CloudEvent } from '../../src/events/log.ts';
+import { registerEffects, relayEffects } from '../../src/events/effects.ts';
+import { nativeCommunityEffect } from '../../src/community/effect-source.ts';
+import { advanceCommunityWork } from '../../src/community/worker-pages.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { closeErasureFence, lockErasureFence } from '../../src/community/erasure-fence.ts';
@@ -171,6 +174,29 @@ test('a community party locator effect that runs after the fence closes writes n
   const erased = await erase(person);
   await closeFence(person.accountId);
   const effect = createPartyLocatorEffect(system.database.pool, () => new Date());
+  const pool = system.database.pool;
+  const partition = partitionOf(routeOf(realmId)!);
+  const registered = registerEffects([nativeCommunityEffect(effect)], pool);
+  const worker = {
+    pool,
+    effects: new Map([[effect.name, effect]]),
+    clock: () => new Date(),
+    deadlineNow: Date.now,
+    drain: true,
+  };
+  expect((await relayEffects(pool, registered, partition)).status).toBe('read');
+  const delivery = async () =>
+    (
+      await pool.query(
+        `SELECT c.state, c.coordinate_only, l.state AS barrier
+     FROM core.outbox o JOIN core.history_event_consumer c USING(partition_no,position,event_seq)
+     JOIN access.erasure_locator_work l ON l.workflow_id=c.workflow_id AND l.effect=c.consumer
+     WHERE o.partition_no=$1 AND o.position=$2 AND o.id=$3 AND c.consumer=$4`,
+        [partition, event.sequence, event.id, effect.name],
+      )
+    ).rows;
+  const pending = [{ state: 'open', coordinate_only: false, barrier: 'open' }];
+  expect(await delivery()).toEqual(pending);
   // Lose only the resolution reply. The source mutation committed on its own
   // partition, so the replay can no longer recover the issuer from the ban.
   await system.database.pool.query(`CREATE FUNCTION public.interrupt_late_resolution() RETURNS trigger
@@ -178,12 +204,20 @@ test('a community party locator effect that runs after the fence closes writes n
     CREATE TRIGGER interrupt_late_resolution BEFORE UPDATE OF resolved_at ON access.erasure_late_item
       FOR EACH ROW WHEN (OLD.participant='community') EXECUTE FUNCTION public.interrupt_late_resolution()`);
   try {
-    await expect(effect.run(event)).rejects.toThrow('interrupted late resolution');
+    await expect(advanceCommunityWork(worker)).rejects.toThrow('Community worker page failed');
+    expect(await delivery()).toEqual(pending);
   } finally {
     await system.database.pool.query(`DROP TRIGGER interrupt_late_resolution ON access.erasure_late_item;
       DROP FUNCTION public.interrupt_late_resolution()`);
   }
-  await effect.run(event);
+  const retry = await pool.query(
+    `UPDATE community.worker_page SET due_at=statement_timestamp()
+     WHERE task='effect' AND partition_no=$1 AND locator=$2 AND attempt=1 AND lease IS NULL`,
+    [partition, effect.name],
+  );
+  expect(retry.rowCount).toBe(1);
+  expect(await advanceCommunityWork(worker)).toBe(true);
+  expect(await delivery()).toEqual([{ state: 'completed', coordinate_only: true, barrier: 'done' }]);
 
   expect(
     (

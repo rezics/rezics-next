@@ -112,8 +112,8 @@ Original board buckets remain separate from board publication, so restoring a bo
 Original qualification establishes the published-board baseline until a committed board fact overrides it. Derived
 settlement uses the exact caught-up native head, including initial settlement and epoch changes without gate records.
 The consumer never resolves or clears source fences. It serves only an exact applied-generation match to a settled
-native source head. The shared Community worker registers wake-driven catch-up and minute-scheduled due work;
-continuations are durable and each history remains bounded. Old thread/bucket caches expire by exact indexed keys;
+native source head. The [Community worker](composition.md#background-work) coalesces committed wakes by Realm and runs
+one catch-up page per turn. Expiry handles one page per UTC minute. Old thread/bucket caches expire by exact indexed keys;
 old-epoch board gates have separate bounded cleanup. Current-epoch board gates remain available without rescanning
 threads. An overdue aggregate is suppressed until its indexed rollover runs.
 
@@ -136,10 +136,14 @@ only after its Realm wakes commit. Search owns generation, result hydration and 
 The dependency consumer validates direct Realm wakes and completes its own history receipt in
 [effect admission](../../events/README.md#effect-owner-admission). A direct wake already identifies the Realm,
 so it creates no dependency frontier or DBOS job for that subscriber. The wake remains in the native log for
-Search and every other consumer. Existing deliveries still run their original handler. Context, media, exposure
-and source-fence scopes retain their durable workflow and exact frontier. Malformed data cannot qualify.
-`test/community/realm-discovery-frontier-effects.test.ts` checks two direct relay pages, a mixed replay, an
-interrupted admission and an already queued delivery.
+Search and every other consumer. Only a fresh, matching slot can complete at admission. Previously queued
+generic deliveries retain their original handler and evidence requirements. Context, media, exposure and
+source-fence scopes open an exact native obligation and wake its worker before the slot completes.
+The worker advances at most 50 raw keys per turn. An indexed recovery page of up to 50 pending obligations
+moves past already queued keys, so a waiting prefix cannot hide another home. An incomplete dependency
+waits for the next minute. A draining frontier continues immediately.
+[Frontier delivery tests](../../../test/community/realm-discovery-frontier-effects.test.ts) cover direct relay
+pages, replay after a lost checkpoint, siblings at one log position and a previously queued delivery.
 
 ## Public Realm discovery source
 

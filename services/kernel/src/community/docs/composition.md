@@ -40,3 +40,30 @@ precedence at Access's decision time. Claim approval and Realm read eligibility 
 entry. The default worker shares the same ambient, and Kernel construction reuses receipt keys already installed
 on its command pool. Realm creation uses `preparePage` for platform authority. A supplied catalogue choice
 adds `context:read` on the same trusted attempt.
+
+## Background work
+
+The [Community worker](../discovery-register.ts) reserves new deliveries in the committing relay transaction.
+Each [reservation](../effect-admit.sql) matches the exact original event and consumer receipt. It stores the
+consumer, home, numeric log position and event sequence. The open History receipt retains the payload.
+The first pending slot for each consumer and home runs in log order. Its handler reads the original again,
+releases the checkout and runs the native command with its existing authorization and source checks.
+For Community party locators, the relay opens the Access erasure barrier with the reservation. The worker
+[closes the barrier and receipt together](../effect-source.ts) after the native work commits. A pending
+membership or retained record releases the worker for five seconds or ten minutes respectively.
+
+The [page service](../worker-pages.ts) claims one due key from the ordered index. The one-minute lease
+allows recovery after a crash. Only the current lease can release its key. A wake during the final empty
+read requests another turn. Native command failures use the shared bounded retry policy. Event deliveries
+retain ten attempts with exponential backoff. After exhaustion the durable key remains due for recovery.
+Neither the event payload nor an exception is serialized to an SDK workflow.
+
+Dependency installation starts at registration. Dependency upkeep and expiry resume every UTC minute
+and [member counts](members.md#current-native-realm-member-count) every ten minutes. Each turn reads one
+bounded page. A restart preserves the current position and does not generate jobs for skipped ticks.
+A drain worker serves outstanding deliveries, Realm projections and frontiers without opening recurring work
+or changing schedules. Normal registration retires the three exact obsolete schedules after checking ownership.
+
+Earlier receipts and SDK copies retain their own evidence requirements. Explicit Realm join and leave
+commands still use the authorized Accounts membership workflow and its result. Their inputs and results
+cannot be classified as technical scheduling data.

@@ -141,8 +141,8 @@ export async function realmDiscoveryInvalidation(event: CloudEvent): Promise<Rea
   };
 }
 
-/** Generic effects retain the original event and retry after a crash. A command receipt coalesces
- * repeat delivery; after receipt retention, another invalidation is safe because consumers reread truth.
+/** An open relay receipt retains the original event across a crash. A command receipt coalesces
+ * repeat delivery. After receipt retention, another invalidation is safe because consumers reread truth.
  * Dependency targets represent one durable scope obligation, never a census in a mutation/effect.
  */
 export function createRealmDiscoveryEffect(pool: Pool): Effect {

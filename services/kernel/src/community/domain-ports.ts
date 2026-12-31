@@ -24,6 +24,8 @@ export type CommunityDomainPorts = Readonly<{
   captureDurableInitiator: typeof import('../access/durable-initiator-capture.ts').captureDurableInitiator;
   durableInitiatorCommitment: typeof import('../access/durable-initiator-capture.ts').durableInitiatorCommitment;
   DurableInitiatorUnavailableError: typeof import('../access/durable-initiator.ts').DurableInitiatorUnavailableError;
+  openLocatorWork: typeof import('../access/erasure.ts').openLocatorWork;
+  completeLocatorWork: typeof import('../access/erasure.ts').completeLocatorWork;
   readErasureStatus: typeof import('../access/erasure.ts').readErasureStatus;
   acknowledgeErasure: typeof import('../access/erasure.ts').acknowledgeErasure;
   resolveRetention: typeof import('../access/erasure.ts').resolveRetention;
@@ -112,6 +114,8 @@ export let commandAccessContext: CommunityDomainPorts['commandAccessContext'];
 export let captureDurableInitiator: CommunityDomainPorts['captureDurableInitiator'];
 export let durableInitiatorCommitment: CommunityDomainPorts['durableInitiatorCommitment'];
 export let DurableInitiatorUnavailableError: CommunityDomainPorts['DurableInitiatorUnavailableError'];
+export let openLocatorWork: CommunityDomainPorts['openLocatorWork'];
+export let completeLocatorWork: CommunityDomainPorts['completeLocatorWork'];
 export let readErasureStatus: CommunityDomainPorts['readErasureStatus'];
 export let acknowledgeErasure: CommunityDomainPorts['acknowledgeErasure'];
 export let resolveRetention: CommunityDomainPorts['resolveRetention'];
@@ -202,6 +206,8 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     captureDurableInitiator,
     durableInitiatorCommitment,
     DurableInitiatorUnavailableError,
+    openLocatorWork,
+    completeLocatorWork,
     readErasureStatus,
     acknowledgeErasure,
     resolveRetention,

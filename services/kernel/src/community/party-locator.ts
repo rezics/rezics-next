@@ -1,6 +1,6 @@
 import { erasureEvent } from './erasure-event.ts';
 import type { Pool } from 'pg';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { waitForCommunitySource } from './effect-wait.ts';
 import { Value } from 'typebox/value';
 import { noEffect, runCommand } from '../command/command.ts';
 import { resolveLateErasureItem, readErasureStatus } from './domain-ports.ts';
@@ -130,7 +130,7 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
               true,
             );
             if (!disposition.pending) break;
-            await DBOS.sleep(600_000);
+            await waitForCommunitySource(600);
           }
           await resolveLateErasureItem({ pool }, { accountId: row.account_id, participant: 'community', locator });
         }

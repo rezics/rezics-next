@@ -58,18 +58,19 @@ metadata on existing membership rows; Realm progress stores only numeric positio
 source row erases its position too, with no new account locator/custody inventory.
 
 The forward migration adds a nullable source position without rewriting old membership history. Default community
-work uses the existing maintenance queue and native commands, redriving durable outstanding controls every ten
-minutes. A finite deployment Realm frontier is enumerated fifty raw Realm keys per segment. New Realm creation
+work [resumes native commands](composition.md#background-work) for outstanding controls every ten minutes.
+A finite deployment Realm frontier is enumerated fifty raw Realm keys per segment. New Realm creation
 and the first actual source write install their own controls. Legacy open rows receive positions fifty raw current
 keys per segment through the indexed unkeyed source path; closed histories remain untouched. Only after that
 installation completes under the source lock is a finite numeric cut captured. Seeding reads fifty raw open source
 keys per segment before deriving contributions. It never counts a Realm on request or mistakes filtered EOF for
 completion. During installation writers advance the source version but coverage stays unknown. During seeding,
 changes to visited or post-cut keys apply once; unvisited cut keys are read in their actual current state later.
-No seed can overwrite a live delta, clear pending work or reset the source version. All progress is native and
-restartable; DBOS retains partition locators and continuation only, and each segment releases its home connection.
-Each upkeep workflow runs at most fifty native segments before enqueueing its partition locator on the same
-maintenance queue, bounding durable workflow history independently of the size of the source.
+No seed can overwrite a live delta, clear pending work or reset the source version. Each turn advances one segment
+and releases the home connection. The worker saves only the next home in the recurring task. It seeks the
+next incomplete installation or uninitialized Realm, continuing immediately until both indexes reach the end.
+New work behind that cursor joins the next ten-minute pass. A crash before acknowledgement repeats the seek
+against committed source progress, including any concurrent join or leave.
 
 Native open SQL creates an immediate open-ended interval at its injected command T. Close SQL writes the actual
 end at its command T (or deletes the same-T row); it does not schedule a future transition. The read horizon is at
