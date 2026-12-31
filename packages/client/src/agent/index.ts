@@ -10,10 +10,28 @@ import { feedTools } from './feeds.ts';
 import { subjectTools } from './subjects.ts';
 import { knowledgeTools } from './knowledge.ts';
 import { libraryTools } from './library.ts';
+import { viewTools } from './views.ts';
+import { handoffTools } from './handoff.ts';
+import { studioTools } from './studio.ts';
+import { collectionsTools } from './collections.ts';
+import { communityTools, type CommunitySelection } from './community.ts';
+import { changesTools } from './changes.ts';
+import { rulesTools, type RuleSelection } from './rules.ts';
+import { continuityTools, type ContinuitySelection } from './continuity.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
 export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
 export { reviewAgentProposal } from './runtime.ts';
+export { checkChanges, type ChangeScope, type ChangeCheck } from './changes.ts';
+export { previewRule, type RulePreview, type PersonalRule, type RuleRequest } from './rules.ts';
+export {
+  createContinuityHost,
+  revokeContinuity,
+  purgeContinuity,
+  type ContinuityStore,
+  type ContinuityScope,
+} from './continuity.ts';
+export type { CommunitySelection, RuleSelection, ContinuitySelection };
 export type {
   AgentAccess,
   AgentActivity,
@@ -34,6 +52,13 @@ export const agentTopics = [
   'library',
   'feeds',
   'publishing',
+  'studio',
+  'collections',
+  'community',
+  'handoff',
+  'changes',
+  'rules',
+  'continuity',
 ] as const;
 
 export interface Guide {
@@ -44,13 +69,19 @@ export interface Guide {
   read: () => Promise<string>;
 }
 export interface RezicsAgentOptions extends AgentOptions {
+  /** A site selected by the host. Relative Web paths work without one. */
+  webOrigin?: string;
   /** Host-selected author and grant. A model cannot select or issue a grant. */
   publishingAs?: PublishingAs;
   /** One reviewed private change. Only an explicit openings topic can use it. */
   openingSelection?: OpeningSelection;
+  /** Host-reviewed personal changes and the current local task assignment. */
+  communitySelection?: CommunitySelection;
+  ruleSelection?: RuleSelection;
+  continuity?: ContinuitySelection;
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
-  /** Reading, Library and Openings require explicit selection. Local guides remain available. */
+  /** Select a journey explicitly to add private reading, handoffs or ongoing tasks. */
   topics?: readonly (typeof agentTopics)[number][];
   /** Permit the selected Library host to receive a private export under a write grant. */
   allowLibraryExport?: boolean;
@@ -64,8 +95,17 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
   const options = paired
     ? { ...settings, origin: settings.origin ?? paired.origin, accountId: settings.accountId ?? paired.accountId }
     : settings;
-  if (paired && (options.publishingAs || options.openingSelection || options.allowLibraryExport))
+  if (
+    paired &&
+    (options.publishingAs || options.communitySelection || options.openingSelection || options.allowLibraryExport)
+  )
     throw new AgentError('Connect a personal client separately from publishing grants, venue access and export.');
+  if (
+    (options.ruleSelection && !options.topics?.includes('rules')) ||
+    (options.continuity && !options.topics?.includes('continuity')) ||
+    (options.communitySelection && (!options.topics?.includes('community') || options.publishingAs))
+  )
+    throw new AgentError('Choose the matching topic for the selected personal workflow.');
   const personal = !!(options.token || options.accountId || paired);
   const guides = options.guides ?? [];
   const summaries = guides.map(({ topic, name, description, href }) => ({ topic, name, description, href }));
@@ -139,7 +179,7 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
         ),
       );
     if (enabled('publishing') && options.publishingAs) tools.push(...publishingTools(context, options.publishingAs));
-    if (enabled('api')) tools.push(...catalogueTools(context));
+    if (enabled('api')) tools.push(...catalogueTools(context), ...viewTools(options.webOrigin));
     if (options.topics?.includes('reading')) tools.push(...readingTools(context, personal));
     if (enabled('subjects')) {
       // A token provider may refresh credentials for one fixed reader. Never sample it to identify a visit.
@@ -157,6 +197,16 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
     if (options.topics?.includes('library')) tools.push(...libraryTools(context, options.allowLibraryExport === true));
     // A token alone would still personalize Home. Require the full private grant for any account configuration.
     if (enabled('feeds')) tools.push(...feedTools(context, personal));
+    if (options.topics?.includes('studio')) tools.push(...studioTools(context));
+    if (options.topics?.includes('collections')) tools.push(...collectionsTools(context));
+    if (options.topics?.includes('community'))
+      tools.push(...communityTools(context, options.origin, options.communitySelection, personal));
+    if (options.topics?.includes('handoff')) tools.push(...handoffTools(context));
+    if (options.topics?.includes('changes')) tools.push(...changesTools(context));
+    if (options.topics?.includes('rules'))
+      tools.push(...rulesTools(context, options.origin, options.ruleSelection, paired?.sessionId));
+    if (options.topics?.includes('continuity') && options.continuity)
+      tools.push(...continuityTools(context, options, options.continuity));
     return tools;
   });
   return agent;

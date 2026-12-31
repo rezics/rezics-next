@@ -36,6 +36,9 @@ export function session(agent: Agent, host: Host) {
   }));
   let phase: 'new' | 'initializing' | 'ready' = 'new';
   let structured = false;
+  let inventory = '';
+  const positions = new Map<string, number>();
+  const cursors = new Map<number, string>();
   return async (line: Buffer) => {
     let request;
     try {
@@ -74,7 +77,33 @@ export function session(agent: Agent, host: Host) {
       });
     }
     if (phase !== 'ready') return failure(id, -32002, 'Initialize the session first');
-    if (method === 'tools/list') return reply({ tools: agent.tools });
+    if (method === 'tools/list') {
+      const available = agent.tools;
+      const names = JSON.stringify(available.map(({ name }) => name));
+      if (inventory !== names) {
+        inventory = names;
+        positions.clear();
+        cursors.clear();
+      }
+      // Tokens are stable for retries within this live inventory. They confer no call rights.
+      const cursor = params?.cursor;
+      const offset = cursor === undefined ? 0 : typeof cursor === 'string' ? positions.get(cursor) : undefined;
+      if (offset === undefined) return failure(id, -32602, 'Unknown cursor. Restart tools/list.');
+      const tools: typeof available = [];
+      let bytes = 0;
+      for (let i = offset; i < available.length && tools.length < 32; ++i) {
+        const item = available[i]!;
+        bytes += Buffer.byteLength(JSON.stringify(item));
+        if (tools.length && bytes > 256 * 1024) break;
+        tools.push(item);
+      }
+      const next = offset + tools.length;
+      if (next === available.length) return reply({ tools });
+      const nextCursor = cursors.get(next) ?? crypto.randomUUID();
+      cursors.set(next, nextCursor);
+      positions.set(nextCursor, next);
+      return reply({ tools, nextCursor });
+    }
     if (resources.length && method === 'resources/list')
       return reply({ resources: resources.map(({ resource }) => resource) });
     if (resources.length && method === 'resources/templates/list') return reply({ resourceTemplates: [] });

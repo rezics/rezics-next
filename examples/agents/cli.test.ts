@@ -26,7 +26,13 @@ test('one host serves the installed guides offline and denies a direct call outs
   });
   expect(welcome.result.capabilities).toEqual({ tools: {}, resources: {} });
   await handle(Buffer.from(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })));
-  const names = (await rpc('tools/list')).result.tools.map(({ name }: { name: string }) => name);
+  const names: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = (await rpc('tools/list', { cursor })).result;
+    names.push(...page.tools.map(({ name }: { name: string }) => name));
+    cursor = page.nextCursor;
+  } while (cursor);
   expect(names).toContain('knowledge_publish');
   expect(names).not.toContain('subject_create');
   expect((await rpc('tools/call', { name: 'subject_create', arguments: {} })).error.code).toBe(-32602);
@@ -64,4 +70,58 @@ test('one host serves the installed guides offline and denies a direct call outs
   }
   expect((await rpc('resources/read', { uri: 'file:///unlisted.md' })).error.code).toBe(-32002);
   expect(requests).toEqual([]);
+});
+
+test('tool pages belong to one connected inventory and expire on withdrawal', async () => {
+  let active = true;
+  const connect = async () => {
+    const handle = mcpSession({
+      origin: 'https://kernel.test',
+      token: 'test',
+      accountId: crypto.randomUUID(),
+      access: 'publish',
+      topics: ['subjects', 'knowledge', 'library', 'feeds'],
+      host: { isCurrent: () => active },
+    });
+    await handle(
+      Buffer.from(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            capabilities: {},
+            clientInfo: { name: 'fixture', version: '1' },
+            protocolVersion: '2025-11-25',
+          },
+        }),
+      ),
+    );
+    await handle(Buffer.from(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })));
+    return async (cursor?: string) =>
+      JSON.parse(
+        JSON.stringify(
+          await handle(
+            Buffer.from(
+              JSON.stringify({
+                jsonrpc: '2.0',
+                id: 2,
+                method: 'tools/list',
+                params: { cursor },
+              }),
+            ),
+          ),
+        ),
+      );
+  };
+  const first = await connect();
+  const second = await connect();
+  const { nextCursor } = (await first()).result;
+  expect(typeof nextCursor).toBe('string');
+  expect((await first()).result.nextCursor).toBe(nextCursor);
+  expect((await first(nextCursor)).result.tools.length).toBeGreaterThan(0);
+  expect((await second(nextCursor)).error.code).toBe(-32602);
+  active = false;
+  expect((await first(nextCursor)).error.code).toBe(-32602);
+  expect((await first()).result.tools).toEqual([]);
 });
