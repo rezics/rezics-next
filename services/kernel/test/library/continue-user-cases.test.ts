@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { LibraryProfile } from '@rezics/definitions';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   createReleasedDiscoveryFixture,
   discoveryKey,
@@ -163,6 +164,104 @@ function problem(response: HttpResponse, expected: number, code: string) {
 async function noEntry(f: World, subject: CreatedSubject) {
   problem(await f.request('alice', 'GET', `/v1/libraryEntries/${subject.id}`), 404, 'not_found');
 }
+
+function completionPath(checkpoint?: string) {
+  return '/v1/libraryCompletions?limit=1' + (checkpoint ? '&checkpoint=' + checkpoint : '');
+}
+
+async function completions(f: World, checkpoint?: string) {
+  const response = await f.request('alice', 'GET', completionPath(checkpoint));
+  status(response, 200, 'Read owner completion range');
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const result = response.body as {
+    completions: { kind: string; subjectId: string; subjectType: string; position: string }[];
+    unavailable: number;
+    end: boolean;
+    checkpoint: string;
+    replay: string;
+  };
+  for (const token of [result.checkpoint, result.replay]) expect(token).toMatch(/^[A-Za-z0-9_-]{1,1024}$/);
+  expect(result.replay).not.toBe(result.checkpoint);
+  return result;
+}
+
+test(
+  'A completion visit skips old history, keeps an exact replay through later writes and detects corrected sources',
+  () =>
+    world(async (f) => {
+      const type = 'schema:Book';
+      const completed = stateChoice(f, type, 'completed');
+      const early = await f.createSubject(type, 'Started before this visit');
+      const old = await f.createSubject(type, 'Already finished');
+      const hidden = await f.createSubject(type, 'Withheld completion');
+      const later = await f.createSubject(type, 'Next visit only');
+      const session = await start(f, early, type);
+      const prior = await put(f, old, completed);
+      f.clock.freeze();
+      const baseline = await completions(f);
+      expect(baseline).toMatchObject({ completions: [], unavailable: 0, end: true });
+      f.clock.advanceBy(24 * 60 * 60_000);
+      const again = await f.request(
+        'alice',
+        'PUT',
+        `/v1/libraryEntries/${old.id}`,
+        { state: completed, revision: prior.revision, incarnationId: prior.incarnationId },
+        discoveryKey(),
+      );
+      status(again, 200, 'Save the same completed state');
+      await put(f, old, completed, 'bob');
+      expect(await completions(f, baseline.checkpoint)).toEqual(baseline);
+      const finished = await transition(f, session, 'complete');
+      await put(f, hidden, completed);
+      await put(f, early, completed);
+      await f.grant('acceptor', ['gate:subject_identity', 'moderation:hide'], GLOBAL_CONTEXT);
+      status(
+        await f.request('acceptor', 'POST', `/v1/subjects/${hidden.id}:hide`, { reason: 'Withhold' }, discoveryKey()),
+        200,
+        'Withhold an exact original',
+      );
+      expect(await completions(f, baseline.replay)).toEqual(baseline);
+      const first = await completions(f, baseline.checkpoint);
+      expect(first.end).toBe(false);
+      expect(first.completions).toEqual([
+        { kind: 'session', subjectId: early.id, subjectType: type, position: expect.stringMatching(/^[1-9]\d*$/) },
+      ]);
+      const limited = await f.scoped('alice', ['library_entry:list', 'progress_session:list']);
+      expect((await limited.request('GET', completionPath(first.replay))).body).toEqual(first);
+      problem(await f.request('bob', 'GET', completionPath(first.replay)), 400, 'invalid_cursor');
+      problem(
+        await f.request('alice', 'GET', '/v1/libraryCompletions?checkpoint=' + first.replay),
+        400,
+        'invalid_cursor',
+      );
+      await put(f, later, completed);
+      expect(await completions(f, first.replay)).toEqual(first);
+      const second = await completions(f, first.checkpoint);
+      expect(second).toMatchObject({ completions: [], unavailable: 1, end: false });
+      expect(JSON.stringify(second)).not.toContain(hidden.id);
+      expect(await completions(f, second.replay)).toEqual(second);
+      const last = await completions(f, second.checkpoint);
+      expect(last).toMatchObject({ completions: [{ kind: 'entry', subjectId: early.id }], end: true });
+      const next = await completions(f, last.checkpoint);
+      expect(next.completions).toMatchObject([{ kind: 'entry', subjectId: later.id, subjectType: type }]);
+      expect(BigInt(next.completions[0]!.position)).toBeGreaterThan(BigInt(first.completions[0]!.position));
+      const reopen = await f.request(
+        'alice',
+        'POST',
+        `/v1/progressSessions/${session.id}:reopen`,
+        { revision: finished.revision },
+        discoveryKey(),
+      );
+      status(reopen, 200, 'Correct a finished occurrence');
+      problem(await f.request('alice', 'GET', completionPath(first.replay)), 409, 'conflict');
+      await transition(f, reopen.body.progressSession as BasicSession, 'complete');
+      const corrected = await completions(f, next.checkpoint);
+      expect(corrected.completions).toMatchObject([{ kind: 'session', subjectId: early.id }]);
+      expect(BigInt(corrected.completions[0]!.position)).toBeGreaterThan(BigInt(next.completions[0]!.position));
+      expect(await completions(f, next.replay)).toEqual(next);
+    }),
+  180_000,
+);
 
 test(
   'Continue uses actual accepted active profile roles and session activity across released Library subjects without requiring an entry or coupling independent facts',

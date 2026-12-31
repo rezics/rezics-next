@@ -6,6 +6,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf } from '../route/route.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { readLibraryProfileSourceObservation, sameLibraryProfileAnchor } from './profile-source.ts';
+import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { createShelfHeads } from './shelf-heads.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import read from './trash-session-read.sql';
@@ -54,7 +55,10 @@ export const sessionTrash: TrashAdapter = {
           },
         },
         async (tx, command, subjectId) => {
-          await createShelfHeads().ensure({ client: tx, route: item.route, accountId: item.ownerId }, subjectId);
+          // Restoring a completed occurrence can take the shared completion counter after the session row.
+          const write = { client: tx, route: item.route, accountId: item.ownerId };
+          await enterShelfWrite(write);
+          await createShelfHeads().ensure(write, subjectId);
           if (!(await consumeTrash(tx, item))) throw new ProblemError('not_found');
           const session = await restore.run(tx, {
             ...locator(item),

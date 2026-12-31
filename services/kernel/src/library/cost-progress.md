@@ -4,6 +4,28 @@
 
 Price the private session independently of its hosted reader, current presentation and optional public log.
 
+## Newly completed readings
+
+The [private completion page](../../../../docs/capabilities/library/records.md#newly-completed-readings)
+reads one owner partition, account and counter by key. A baseline or unchanged head stops there.
+For `k` between 1 and 20, `completion-page.sql` seeks two partial indexes by route, owner and
+`completion_seq` in the fixed range. Each arm returns at most `k + 1` rows before the merge,
+at most 42 candidates together. Only `k` raw rows can enter Subject disclosure, including
+unavailable originals. One closing owner snapshot repeats the bounded probe through the page's
+last position. No connection is held across the current Subject summary and visibility reads,
+which check at most `k` distinct originals and their one-hop terminals.
+
+An interrupted visit retains at most three sequence values in the sealed position. Both cursor
+forms use the owner's current credentials on every request. A complete visit costs indexed seeks
+per page plus work for the newly reached live completions. Deleted rows leave the partial indexes.
+An idle return has no entry or session history walk. The next-volume rule takes one source per
+step, with a bounded series membership lookup, up to five inverse ties and an exact private queue
+lookup per distinct candidate. Its explicit all-history mode still visits the selected history.
+
+A [completion transition](owner-write-sequence.md#live-completion-order) adds a single owner
+counter upsert and one partial index insertion on the live row. Leaving completion removes that
+index entry. No event log or background preparation grows with visits.
+
 ## Reading feedback
 
 A [reader's answer](../../../../docs/capabilities/library/reading-signals.md) costs one indexed owner
