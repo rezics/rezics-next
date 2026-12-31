@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ListToolbar } from '@rezics/ui/toolbar';
@@ -22,7 +23,7 @@ import { identify, matchesSaved, recordDetails, type Summary, type RecordItem } 
 import { useConversations } from './conversation-services';
 import { formats } from './bundle';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Check, Pager, Warnings, toggle } from './controls';
+import { Check, Warnings, toggle } from './controls';
 import { Comparison, Review, type ReviewStart } from './review';
 import { WebLinks } from './providers';
 
@@ -687,13 +688,15 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
               ))}
               {!filtered.length && <p>No matching titles or sources.</p>}
             </div>
-            <Pager
-              start={start}
-              set={(next) => {
+            <OffsetPageNavigation
+              label="Conversations"
+              size={25}
+              offset={start}
+              onOffsetChange={(next) => {
                 setPosition(next);
                 setReturnId(filtered[next]!.id);
               }}
-              count={filtered.length}
+              total={filtered.length}
             />
           </>
         )}

@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import type { Instance } from '@rezics/launcher-contract';
 import { usesProfileCollection } from '../plugins/thunderstore/workflow';
 import type { DesktopApi } from '../shared/desktop';
@@ -5,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { manualJobPageSize, type ManualModApi, type PortableModApi } from '../shared/manual-mods';
-import { Failure, Pager, Pending, useRemote } from './actions';
+import { Failure, Pending, useRemote } from './actions';
 import { PortableModList } from './portable-mod-list';
 import { ManualModCollection } from './manual-mod-collection';
 
@@ -156,10 +157,13 @@ export function ManualModJobs({
               </li>
             ))}
           </ul>
-          <Pager
-            cursor={offset ? String(offset) : undefined}
-            previous={() => setOffset(offset - manualJobPageSize)}
-            next={offset + manualJobPageSize < total ? () => setOffset(offset + manualJobPageSize) : undefined}
+          <OffsetPageNavigation
+            label="Mod collections"
+            total={total}
+            offset={offset}
+            size={manualJobPageSize}
+            onOffsetChange={setOffset}
+            disabled={read.pending}
           />
         </>
       )}

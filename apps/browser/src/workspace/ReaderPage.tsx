@@ -1,5 +1,6 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useId, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -108,34 +109,14 @@ export function ReaderPage({
                   ? start + 1 + '–' + Math.min(start + step, matches.length) + ' of ' + matches.length
                   : 'No matching pages.'}
               </small>
-              {matches.length > step && (
-                <div className="actions">
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="outline"
-                    className="ui-touch-target"
-                    aria-label="Previous pages"
-                    disabled={!start}
-                    focusableWhenDisabled
-                    onClick={() => move(start - step)}
-                  >
-                    <ChevronLeft />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="outline"
-                    className="ui-touch-target"
-                    aria-label="Next pages"
-                    disabled={start + step >= matches.length}
-                    focusableWhenDisabled
-                    onClick={() => move(start + step)}
-                  >
-                    <ChevronRight />
-                  </Button>
-                </div>
-              )}
+              <OffsetPageNavigation
+                label="Matching pages"
+                offset={start}
+                size={step}
+                total={matches.length}
+                onOffsetChange={move}
+                showRange={false}
+              />
             </div>
             <div className="source-links grid min-w-0 grid-cols-1 gap-1 px-1" key={start + ':' + query}>
               {matches.slice(start, start + step).map((page) => (

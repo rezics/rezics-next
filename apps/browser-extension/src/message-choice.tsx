@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { documentText } from '@rezics/document';
@@ -7,7 +8,6 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Pager } from './controls';
 
 export function speaker(record: Conversation, message: ConversationMessage) {
   return record.participants.find((p) => p.id === message.participantId)!.displayName;
@@ -77,7 +77,7 @@ function Messages(props: Props & { start: number }) {
           move(0);
         }}
       />
-      <Pager count={count} step={step} start={start} set={move} />
+      <OffsetPageNavigation label="Messages" total={count} size={step} offset={start} onOffsetChange={move} />
       {!count && (
         <p className="text-sm text-muted-foreground" role="status">
           No matching messages.

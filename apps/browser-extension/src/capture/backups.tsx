@@ -1,8 +1,9 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileInput, HardDrive } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Check, Pager } from '../controls';
+import { Check } from '../controls';
 import { useConversations } from '../conversation-services';
 import { useCapture } from './services';
 import { createBackup, planRestore, readBackup, type Backup, type Restore } from './backup';
@@ -166,7 +167,7 @@ function Inventory({ review, ordered }: { review: Review; ordered: boolean }) {
           )}
         </div>
       )}
-      <Pager start={start} set={page} count={items.length} step={step} />
+      <OffsetPageNavigation label="Backups" offset={start} onOffsetChange={page} total={items.length} size={step} />
       <div key={view + start}>
         {items.slice(start, start + step).map(({ index, group }) => {
           if (!group) return <ClipDetail key={index} index={index} review={review} />;

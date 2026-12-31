@@ -87,6 +87,7 @@ export type IndexedPageNavigationProps = Destination & {
   locale?: string;
   className?: string;
   continuation?: ReactNode;
+  pageKeys?: boolean;
 };
 
 // Keep both ends, the current page and its neighbours. Never hide just one page behind a gap.
@@ -309,6 +310,19 @@ export function IndexedPageNavigation(owner: IndexedPageNavigationProps) {
     <PageNavigation
       ref={navigation}
       aria-label={labels.navigation}
+      onKeyDown={(event) => {
+        if (
+          !owner.pageKeys ||
+          disabled ||
+          event.defaultPrevented ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
+        const target = event.key === 'PageDown' ? page + 1 : event.key === 'PageUp' ? page - 1 : undefined;
+        if (!target || target > pages) return;
+        event.preventDefault();
+        choose(target);
+      }}
       aria-busy={disabled || undefined}
       className={cn('gap-0', className)}
     >
@@ -341,6 +355,7 @@ export function OffsetPageNavigation({
   onOffsetChange,
   disabled = false,
   showRange = true,
+  pageKeys = false,
   locale,
 }: {
   label: string;
@@ -350,6 +365,7 @@ export function OffsetPageNavigation({
   onOffsetChange: (offset: number) => void;
   disabled?: boolean;
   showRange?: boolean;
+  pageKeys?: boolean;
   locale?: string;
 }) {
   if (total <= size) return null;
@@ -364,6 +380,7 @@ export function OffsetPageNavigation({
         className="mx-0 w-auto py-0"
         labels={{ navigation: label }}
         {...(locale ? { locale } : {})}
+        pageKeys={pageKeys}
         page={1 + Math.floor(offset / size)}
         pages={Math.ceil(total / size)}
         onPageChange={(target) => onOffsetChange((target - 1) * size)}

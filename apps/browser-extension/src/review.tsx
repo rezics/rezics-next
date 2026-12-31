@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Menu } from '@rezics/ui/menu';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { GoogleDocs } from './google';
@@ -22,7 +23,7 @@ import {
 import type { ConversationMessage } from '@rezics/document/conversation';
 import { documentText } from '@rezics/document';
 import { writeConversation, type ConversationImport, type ConversationFormat } from '@rezics/conversation-export';
-import { Check, Pager, Warnings, toggle } from './controls';
+import { Check, Warnings, toggle } from './controls';
 import { formats, safeName } from './bundle';
 import { useConversations } from './conversation-services';
 import { Compare, Context, KnowledgeCopy } from './research';
@@ -304,13 +305,15 @@ export function Review({
             ))}
             {!matches.length && <p>No matching messages.</p>}
           </div>
-          <Pager
-            start={page}
-            set={(next) => {
+          <OffsetPageNavigation
+            label="Messages"
+            size={25}
+            offset={page}
+            onOffsetChange={(next) => {
               move(next);
               if (transcript.current) transcript.current.scrollTop = 0;
             }}
-            count={matches.length}
+            total={matches.length}
           />
         </section>
         <div className="stack review-copy">
@@ -483,13 +486,15 @@ function Preview({
           </article>
         ))}
       </div>
-      <Pager
-        start={offset}
-        set={(next) => {
+      <OffsetPageNavigation
+        label="Messages"
+        size={25}
+        offset={offset}
+        onOffsetChange={(next) => {
           move(next);
           if (transcript.current) transcript.current.scrollTop = 0;
         }}
-        count={c.messages.length}
+        total={c.messages.length}
       />
       <NativeDisclosure label="Inspect all fields sent to Studio">
         <pre className="raw">{json}</pre>

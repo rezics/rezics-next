@@ -217,7 +217,14 @@ function SectionDialog({ editor, labels, isCurrent, onFinish, draft }: Props & {
                 {labels.cancel}
               </Button>
             ) : null}
-            <MovePages page={page} total={matches.length} previous={labels.previous} next={labels.next} go={go} />
+            <MovePages
+              label={labels.arrange}
+              page={page}
+              total={matches.length}
+              previous={labels.previous}
+              next={labels.next}
+              go={go}
+            />
           </div>
         ) : null}
       </div>

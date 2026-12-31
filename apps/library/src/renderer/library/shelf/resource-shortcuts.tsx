@@ -1,9 +1,8 @@
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
 import type { LibraryReader, LibraryRef } from '@rezics/library-contract';
 import type { WorkspaceKey } from '@rezics/launcher-contract';
 import { LibraryRailItem } from '@rezics/ui/library-rail';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useRemote } from '../../actions';
 import { resourceNames } from '../../resources/shared';
@@ -46,31 +45,12 @@ export function ResourceShortcuts({
       {visible.map(({ key, ref }) => (
         <ResourceShortcut {...props} key={key} itemKey={key} reference={ref} source={resourceSource(ref, scopes)} />
       ))}
-      {pages > 1 && (
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Previous workspace resources"
-            disabled={!current}
-            onClick={() => setPage(current - 1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <span>
-            {current + 1} / {pages}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Next workspace resources"
-            disabled={current + 1 === pages}
-            onClick={() => setPage(current + 1)}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      )}
+      <IndexedPageNavigation
+        labels={{ navigation: 'Workspace resources' }}
+        page={current + 1}
+        pages={pages}
+        onPageChange={(target) => setPage(target - 1)}
+      />
     </section>
   );
 }
