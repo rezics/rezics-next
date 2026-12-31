@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { PAGE_GLOBAL_CONTEXT as global } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import type { CommunitySelection } from '../src/agent/community.ts';
@@ -22,6 +23,46 @@ function transport(...responses: Response[]) {
   }) as typeof fetch;
   return { fetch: fetcher, sent };
 }
+
+test('a paired sidebar editor can inspect delivery preferences without receiving a notification write', async () => {
+  const scopes = ['agent_feeds:read', 'agent_feeds:write', 'agent_community:read', 'agent_community:write'];
+  const { sent, fetch } = transport(
+    json(200, {
+      version: 2,
+      page: { version: 2, kinds: [{ kind: 'reply', enabled: true, optional: true, default: true }] },
+      viewerState: 'current',
+      allowedActions: { read: { allowed: true }, update: { allowed: true } },
+    }),
+  );
+  const paired = rezicsAgent({
+    topics: ['community', 'feeds'],
+    access: 'draft',
+    host: { authorize: () => true },
+    personalSession: {
+      origin,
+      accountId,
+      clientId: PERSONAL_AGENT_CLIENT_ID,
+      sessionId: id(),
+      expiresAt: Date.now() + 60_000,
+      scopes,
+      isActive: () => true,
+      allows: (operation) => personalAgentAllows(scopes, operation),
+      fetch,
+    },
+  });
+  expect(await paired.call('notification_preferences', {})).toMatchObject({
+    editable: false,
+    kinds: [{ kind: 'reply', enabled: true }],
+  });
+  const update = 'notification_preference_set';
+  expect(rezicsAgent(draft).tools.some(({ name }) => name === update)).toBe(true);
+  expect(paired.tools.some(({ name }) => name === 'feed_configuration_save')).toBe(true);
+  expect(paired.tools.some(({ name }) => name === update)).toBe(false);
+  await expect(paired.call(update, { kind: 'reply', enabled: false, expectedVersion: 2, key: id() })).rejects.toThrow(
+    'disabled',
+  );
+  expect(sent.map(({ method }) => method)).toEqual(['GET']);
+});
 
 function reading() {
   const threadId = id();

@@ -48,6 +48,27 @@ test('a paired catalogue read needs no shelf grant and refuses private additions
   expect(new URL(sent[0]!.url).pathname).toBe('/v1/subjects:search');
 });
 
+test('Everything needs the Collection read while a selected book and personal catalogue facts do not', async () => {
+  const scopes = ['agent_library:read', 'agent_progress:read', 'agent_subjects:read'];
+  const { agent, sent } = paired(scopes, () => json(200, { subjects: [], next: null }));
+  const input = { language: 'en', plan: emptyReadingPlan() };
+  for (const kind of ['shelf', 'owned', 'planned'])
+    await expect(agent.call('reading_choices', { ...input, source: { kind } })).rejects.toThrow('host grant');
+  await expect(agent.call('library_book_candidates', { language: 'en' })).rejects.toThrow('disabled');
+  await expect(agent.call('library_books', { language: 'en' })).rejects.toThrow('subjectId');
+  expect(sent).toHaveLength(0);
+  expect(
+    await agent.call('reading_choices', { ...input, source: { kind: 'catalogue' }, includeLibrary: true }),
+  ).toMatchObject({ matches: [] });
+  expect(sent).toHaveLength(1);
+  const full = paired([...scopes, 'agent_collections:read'], () => json(200, { records: [], next: null }));
+  expect(await full.agent.call('library_book_candidates', { language: 'en' })).toMatchObject({ books: [] });
+  expect(await full.agent.call('reading_choices', { ...input, source: { kind: 'shelf' } })).toMatchObject({
+    matches: [],
+  });
+  expect(full.sent.map(({ url }) => new URL(url).searchParams.get('scope'))).toEqual(['everything', 'everything']);
+});
+
 test('a Collection designation grant never crosses into catalogue decisions with the same target ID', async () => {
   const id = Bun.randomUUIDv7();
   const change = { targetRevision: 4, revision: null, purpose: 'series' };

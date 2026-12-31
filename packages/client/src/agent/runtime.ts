@@ -1,3 +1,4 @@
+import { personalAgentActions } from '@rezics/auth-contract';
 import { decodeJwt } from 'jose';
 import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
@@ -141,10 +142,12 @@ export interface AgentOptions {
 }
 
 export interface AgentContext {
+  readonly paired: boolean;
   kernel(): KernelClient;
   account(): string;
   origin(): string;
   allows(operationId: string): boolean;
+  canUseAction(operationId: string, action: string): boolean;
   canAccess(level: Access): boolean;
   describe(name: string): AgentTool['spec'] & { access: Access; operations?: readonly string[] };
   toolsFor(operationId: string): readonly string[];
@@ -311,6 +314,7 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     return entry;
   }
   const context: AgentContext = {
+    paired: !!paired,
     kernel() {
       if (!client) throw new AgentError('Configure the Kernel origin first.');
       return client;
@@ -325,6 +329,12 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     },
     allows(operationId) {
       return !paired || paired.allows(operationId);
+    },
+    canUseAction(operationId, action) {
+      return (
+        !paired ||
+        (paired.allows(operationId) && personalAgentActions(paired.scopes, operationId)?.includes(action) === true)
+      );
     },
     canAccess(level) {
       return authority.current() && enabled(level);

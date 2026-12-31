@@ -99,7 +99,8 @@ async function preferences(context: AgentContext) {
     throw invalid();
   return {
     version,
-    editable: allowedActions.update.allowed,
+    // The paired preference write is restricted to the feed sidebar, even for an editable account.
+    editable: !context.paired && allowedActions.update.allowed,
     kinds: page.kinds
       .filter((entry) => supported(entry.kind))
       .map(({ kind, enabled, optional, default: fallback }) => ({ kind, enabled, optional, default: fallback })),
@@ -107,7 +108,7 @@ async function preferences(context: AgentContext) {
 }
 
 export function notificationTools(context: AgentContext) {
-  return [
+  const tools = [
     tool(
       'notification_list',
       'Read one private in-app notice page without marking anything. Keep selection and kind with nextCursor, including after empty pages. Destinations require current access.',
@@ -189,6 +190,10 @@ export function notificationTools(context: AgentContext) {
       () => preferences(context),
       { access: 'private', operations: ['account.read_preferences'] },
     ),
+  ];
+  if (context.paired) return tools;
+  return [
+    ...tools,
     tool(
       'notification_preference_set',
       'Change one reviewed optional in-app delivery setting at its current version. Leave watches and other settings untouched. Read preferences again to confirm.',

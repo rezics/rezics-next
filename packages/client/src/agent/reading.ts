@@ -14,6 +14,7 @@ import { ReadNextError } from '../read-next.ts';
 import { ReadingReportError } from '../reading-report.ts';
 import { ReadingSignalsError } from '../reading-signals.ts';
 import { readReadingTastePage } from '../reading-taste.ts';
+import { canReadEverything } from './reading-shelf.ts';
 import { AgentError, closed, tool, type AgentContext } from './runtime.ts';
 
 // A page can contain editions that need a forward work-link check. Private facts also
@@ -36,8 +37,13 @@ const sourceReads = {
   continuations: ['subject.links', ...libraryReads],
 } satisfies Record<ReadingSelection['source']['kind'], string[]>;
 
-function canRead(context: AgentContext, source: string[], includeLibrary = false) {
-  return [...identityReads, ...source, ...(includeLibrary ? libraryReads : [])].every((id) => context.allows(id));
+type Source = ReadingSelection['source']['kind'];
+
+function canRead(context: AgentContext, kind: Source, includeLibrary = false) {
+  if ((kind === 'shelf' || kind === 'owned' || kind === 'planned') && !canReadEverything(context)) return false;
+  return [...identityReads, ...sourceReads[kind], ...(includeLibrary ? libraryReads : [])].every((id) =>
+    context.allows(id),
+  );
 }
 
 function evidence(row: ChoiceEvidence) {
@@ -58,7 +64,7 @@ function evidence(row: ChoiceEvidence) {
 export async function readChoiceWindow(context: AgentContext, selection: ReadingSelection, accountBound: boolean) {
   if (
     (!accountBound && usesPersonalLibrary(selection)) ||
-    !canRead(context, sourceReads[selection.source.kind], selection.includeLibrary)
+    !canRead(context, selection.source.kind, selection.includeLibrary)
   )
     throw new AgentError('Check the host grant for this source and any requested personal facts.', {
       code: 'access_required',
@@ -108,7 +114,8 @@ export async function readChoiceWindow(context: AgentContext, selection: Reading
 // A reader's model can plan, rank and explain locally. No callable model tool can authorize platform spending.
 export function readingTools(context: AgentContext, accountBound: boolean) {
   // Each branch starts with its source read. Advertise only branches with all their supporting reads.
-  const branches = Object.values(accountBound ? sourceReads : publicSources).filter((reads) => canRead(context, reads));
+  const sources = Object.keys(accountBound ? sourceReads : publicSources) as Source[];
+  const branches = sources.filter((kind) => canRead(context, kind)).map((kind) => sourceReads[kind]);
   return [
     tool(
       'reading_plan',
