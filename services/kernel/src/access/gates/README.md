@@ -252,10 +252,11 @@ to request a price. It approves no disclosure or payment.
 Use [Platform administration](../../../../../apps/auth/home.md#platform-administration) for
 one account. Review Economy separately because it also admits other installed financial
 products. Withdraw Platform Agent to stop new requests and keep Wallet history available.
-The [reservation check](platform-agent-share.sql) shares locks on the one account and two
+The [admission check](platform-agent-share.sql) shares locks on one account and two
 exact temporal grant keys, then checks their common validity after any wait. Quote, first
-dispatch decision and replay all use this check. A later revocation cannot reverse a
-committed dispatch. Settlement and staff reconciliation retain their own authority.
+dispatch decision, replay and answer delivery all use this check. If either grant is missing
+at delivery, Kernel withholds the answer. The committed dispatch still settles and the caller
+keeps the receipt. Staff reconciliation retains its own authority.
 
 ## Hosted Vault
 

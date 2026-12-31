@@ -59,5 +59,7 @@ export interface InferenceMeter extends InferenceLimits {
   ): Promise<{ dispatch: boolean; receipt: InferenceReceipt }>;
   /** Trusted provider adapter only. A timeout is uncertain until independently verified. */
   settle(input: Owner & { quoteId: string; outcome: InferenceOutcome }): Promise<InferenceReceipt>;
+  /** Recheck the original reader after settlement, without storing or receiving model text. */
+  canReturnAnswer(input: Owner & { authnEpoch: number }): Promise<boolean>;
   history(input: Owner & InferencePageRequest): Promise<InferencePage>;
 }
