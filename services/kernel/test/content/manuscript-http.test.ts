@@ -265,6 +265,17 @@ test('inventory and history seek bounded metadata and recheck current ownership 
     match: JSON.stringify(first.revisionId),
   });
   await problem(path + '?revisionId=' + second.revisionId, 404, 'not_found');
+  const review = path + '?view=review&revisionId=' + changed.value.revisionId;
+  const pair = review + '&compareRevisionId=' + first.revisionId;
+  for (const invalid of [
+    path + '?view=review',
+    path + '?revisionId=' + first.revisionId + '&compareRevisionId=' + changed.value.revisionId,
+    pair + '&view=review',
+    pair + '&compareRevisionId=' + first.revisionId,
+  ])
+    await problem(invalid, 400, 'invalid_request');
+  await problem(review + '&compareRevisionId=' + second.revisionId, 404, 'not_found');
+
   const observer = observeSql(system.database.pool);
   async function page(address: string, cursor?: string) {
     const start = observer.records.length;
@@ -283,6 +294,20 @@ test('inventory and history seek bounded metadata and recheck current ownership 
     return value;
   }
   try {
+    const evidence = await request<{ items: Omit<ManuscriptView, 'body'>[] }>(pair, 200);
+    expect(evidence.headers.has('etag')).toBe(false);
+    expect(evidence.value.items).toMatchObject([
+      { ...changed.value, title: 'Revised chapter' },
+      { revisionId: first.revisionId, sha256: first.sha256, headRevisionId: changed.value.revisionId },
+    ]);
+    for (const item of evidence.value.items) expect(item).not.toHaveProperty('body');
+    const reads = observer.records.filter(({ statement }) => statement.includes('content.manuscript_revision'));
+    expect(reads.some(({ statement }) => /\br\.body\b|WITH candidates AS MATERIALIZED/i.test(statement))).toBe(false);
+    const points = reads.filter(({ parameters }) =>
+      parameters.some((arg) => Array.isArray(arg) && arg.includes(first.revisionId)),
+    );
+    expect(points).toHaveLength(1);
+    expect(points[0]!.parameters).toContainEqual([changed.value.revisionId, first.revisionId]);
     const inventory = await page(documents);
     expect(inventory).not.toHaveProperty('headRevisionId');
     expect(inventory.nextCursor).toBeTruthy();
@@ -316,7 +341,7 @@ test('inventory and history seek bounded metadata and recheck current ownership 
     ])
       await problem(address + '&cursor=' + token, 400, 'invalid_cursor');
     const continuation = history + '?limit=1&cursor=' + token;
-    for (const address of [documents, continuation, path + '?revisionId=' + first.revisionId]) {
+    for (const address of [documents, continuation, pair, path + '?revisionId=' + first.revisionId]) {
       await problem(address, 401, 'authentication_required', { bearer: null });
       await problem(address, 404, 'not_found', { bearer: system.actors.other.bearer });
     }
@@ -350,6 +375,7 @@ test('inventory and history seek bounded metadata and recheck current ownership 
     // With the original role still present, a current exact denial must conceal every continuation.
     await seedResourceDenial(system.database.pool, route, catalogueId, authorId, ['manuscript:read']);
     await problem(continuation, 404, 'not_found');
+    await problem(pair, 404, 'not_found');
     await problem(path, 404, 'not_found');
     await problem(documents + '?limit=1&cursor=' + encodeURIComponent(inventory.nextCursor!), 404, 'not_found');
   } finally {

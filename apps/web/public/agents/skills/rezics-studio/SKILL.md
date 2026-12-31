@@ -50,17 +50,38 @@ this setting. Only the author can change it in Studio under **Share opening** â†
 1. With the Book's `catalogueId`, use `studio_book` directly. Only when the author wants to
    browse private works, call `studio_books` with `browseConfirmed: true`. Distinguish same-title
    works by ID. Follow each non-null `nextCursor` as `cursor` with the same selection, even on
-   empty pages. This applies to every Studio list and comparison.
+   empty pages. This applies to Studio lists that return a cursor.
 2. The opening has `documentId` equal to `catalogueId`. Its working revision is the Book's
    `documentRevisionId`. Use `studio_documents` for saved chapters including unplaced drafts,
    or go straight to the chosen `documentId`. Use `studio_revisions` for that document's history.
 3. Call `studio_document` with both IDs. Omit `revisionId` for the current save. For a specific
-   version use its `revisionId` and `sha256` together. Keep that pin and pass `nextBlock` as
-   `fromBlock` until null. Indices start at zero. A full read with `full: true` returns the
-   complete native `body` instead of a window. The body digest covers neither title nor licence.
-4. Compare two selected saves with `studio_diff`, both IDs, `beforeRevisionId` and
-   `afterRevisionId`. Check both sets of metadata even when the body is unchanged. Follow
-   `nextOffset` as `offset`. Read the indicated blocks for full text and formatting.
+   version use its `revisionId` and `sha256` together. The body digest covers neither title nor
+   licence. Use `full: true` alone with the selection for one complete native `body`.
+4. Compare two saves with `studio_diff`, both IDs, `beforeRevisionId` and `afterRevisionId`.
+   Check both sets of metadata even when the body is unchanged.
+
+### Continue a long review
+
+Keep one MCP connection or SDK agent instance for the review. Each page holds up to 20
+blocks or changes. Indices start at zero. Keep the returned `visit` private.
+
+- For `studio_document`, repeat both IDs, the returned `revisionId`, `sha256` and `visit`.
+  Pass `nextBlock` as `fromBlock` until null.
+- For `studio_diff`, repeat both IDs and the same ordered pair of revision IDs. Send the
+  returned `visit` and pass `nextOffset` as `offset` until null. To inspect a change, pass
+  that same `visit` to `studio_document` with the chosen side's IDs and digest. Use its
+  block `index` as `fromBlock`. Resume the comparison with the original pair and visit.
+
+A new windowed review replaces the previous one. A visit expires after 15 idle minutes
+or when the host closes. Every page checks access to its exact saves again. Use the
+fresh title, byline and current head from that page. Stop on denial or a changed digest.
+For a retryable failure, repeat the same visit and position after any requested delay.
+
+A single CLI call can read a full snapshot or one chosen window. A CLI window returns
+`visit: null`.
+To select a later window once, or recover an expired visit, use the original exact save
+or pair with `visit: "start"` and the desired `fromBlock` or `offset`. This loads the selected
+bodies again. Use the new visit in the same MCP or SDK session for subsequent pages.
 
 ## Save privately
 

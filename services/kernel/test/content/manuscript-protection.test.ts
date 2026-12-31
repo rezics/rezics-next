@@ -263,6 +263,9 @@ test('report admission, late report outcomes and reversal bind the exact release
   const key = crypto.randomUUID();
   const receipt = await call<{ reportId: string }>('other', '/v1/reports', 201, report, { key });
   expect(Object.keys(receipt)).toEqual(['reportId']);
+  const review = api(chapter) + '?view=review&revisionId=' + saved.revisionId;
+  const pair = review + '&compareRevisionId=' + chapter.revisionId;
+  await call('author', pair, 200);
   const restrict = mod(chapter.documentId) + ':restrictRevision';
   await call('moderator', restrict, 404, { reason, revisionId: opening.revisionId, mode: 'hard' });
   const restricted = await call<{ securityRevision: string }>('moderator', restrict, 200, {
@@ -272,6 +275,9 @@ test('report admission, late report outcomes and reversal bind the exact release
   });
   await call('other', '/v1/reports', 404, report, { key });
   await call('author', api(chapter) + '?revisionId=' + chapter.revisionId, 404);
+  // The live head remains readable. Its evidence alone cannot authorize the old side of the comparison.
+  expect(await call('author', review, 200)).toMatchObject({ items: [saved] });
+  expect(await call('author', pair, 404)).not.toHaveProperty('items');
   expect(await call('author', api(chapter), 200)).toMatchObject({ revisionId: saved.revisionId });
   const withheld = await call('anonymous', address, 200);
   expect(withheld).toMatchObject({ occurrence: { availability: 'unavailable' }, document: null });
