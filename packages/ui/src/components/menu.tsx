@@ -48,6 +48,8 @@ export interface MenuProps {
   title: string;
   /** Context for an opener obscured by the phone sheet. */
   sheetDescription?: ReactNode;
+  /** A short resource name can replace the generic menu heading on a phone. */
+  sheetIdentity?: string | undefined;
   backLabel?: string;
   sheetSide?: 'left' | 'bottom';
   /** Close after a link or an explicitly admitted contextual selection. */
@@ -136,6 +138,7 @@ export function Menu({
   trigger,
   title,
   sheetDescription,
+  sheetIdentity,
   backLabel,
   sheetSide = 'bottom',
   closeOnNavigation = false,
@@ -306,27 +309,30 @@ export function Menu({
   };
   const navigationHandlers = useRef({ dismissNavigation, closeAfterNavigation });
   navigationHandlers.current = { dismissNavigation, closeAfterNavigation };
-  const physicalNavigationHost = useCallback((node: HTMLElement | null) => {
-    if (!node) return;
-    const selection = (event: Event) => {
-      // A retired route/reader can invalidate an already closed Menu's queued return.
-      cancelReturnFocus();
-      if (navigationHandlers.current.dismissNavigation()) event.preventDefault();
-    };
-    const link = (event: globalThis.MouseEvent) => navigationHandlers.current.closeAfterNavigation(event);
-    // Route-owned portals and the sheet can delegate their clicks to different React roots.
-    const afterLink = (event: globalThis.MouseEvent) => {
-      if (event.composedPath().includes(node)) link(event);
-    };
-    node.addEventListener(navigationSelection, selection);
-    node.addEventListener('click', link, true);
-    if (routedSheet) node.ownerDocument.addEventListener('click', afterLink);
-    return () => {
-      node.removeEventListener(navigationSelection, selection);
-      node.removeEventListener('click', link, true);
-      node.ownerDocument.removeEventListener('click', afterLink);
-    };
-  }, [routedSheet]);
+  const physicalNavigationHost = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node) return;
+      const selection = (event: Event) => {
+        // A retired route/reader can invalidate an already closed Menu's queued return.
+        cancelReturnFocus();
+        if (navigationHandlers.current.dismissNavigation()) event.preventDefault();
+      };
+      const link = (event: globalThis.MouseEvent) => navigationHandlers.current.closeAfterNavigation(event);
+      // Route-owned portals and the sheet can delegate their clicks to different React roots.
+      const afterLink = (event: globalThis.MouseEvent) => {
+        if (event.composedPath().includes(node)) link(event);
+      };
+      node.addEventListener(navigationSelection, selection);
+      node.addEventListener('click', link, true);
+      if (routedSheet) node.ownerDocument.addEventListener('click', afterLink);
+      return () => {
+        node.removeEventListener(navigationSelection, selection);
+        node.removeEventListener('click', link, true);
+        node.ownerDocument.removeEventListener('click', afterLink);
+      };
+    },
+    [routedSheet],
+  );
   const ignoreOpeningDismiss = (reason: string | undefined) =>
     openingRef.current && (reason === 'outside-press' || reason === 'trigger-press');
   useEffect(() => {
@@ -479,6 +485,7 @@ export function Menu({
           }}
           title={title}
           description={sheetDescription}
+          identity={sheetIdentity}
           page={page}
           resolvedBackLabel={resolvedBackLabel}
           goBack={() => {

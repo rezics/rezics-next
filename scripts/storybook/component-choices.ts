@@ -354,15 +354,15 @@ export const decisions: Decision[] = [
     choices: [
       {
         name: 'ContentItem',
-        caller: 'apps/web/src/features/feed/feed-results.tsx',
-        use: 'Link a feed title and keep row actions independent.',
+        caller: 'apps/web/src/library/continue/continue.tsx',
+        use: 'Link an item with a separate reading position, progress or editing controls.',
         example: 'data-display-content-item--composed',
       },
       {
-        name: 'SearchResultRow',
+        name: 'FeedCard',
         caller: 'apps/web/src/search/results.tsx',
-        use: 'Show why a search result matched, including credits.',
-        example: 'data-display-search-result--with-match-and-credit',
+        use: 'Present a Feed item or the same result in Search and catalogues. Keep credits, match evidence and commands independent.',
+        example: 'data-display-feed-card--with-match-and-credit',
       },
     ],
   },

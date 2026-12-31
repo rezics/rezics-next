@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ArrowLeft, ChevronUp, ScanBarcode } from 'lucide-react';
+import { ArrowLeft, ChevronUp, ScanBarcode, X } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { LiteraryRow } from './model';
 import type { Locale } from '../../../paraglide/runtime.js';
@@ -41,6 +41,7 @@ type EditionChoiceProps = EditionScope & {
   children: ReactNode;
   title: string;
   searchEditions: boolean;
+  previews: [Map<string, CoverSummary>, Dispatch<SetStateAction<Map<string, CoverSummary>>>];
   picks: EditionPick[];
   setPicks(picks: EditionPick[]): void;
   remember(event?: MouseEvent, returnTo?: string): void;
@@ -60,6 +61,7 @@ export function EditionChoice({
   returnToFor,
   node,
   picks,
+  previews: [covers, preview],
   setPicks,
   remember,
   children,
@@ -73,8 +75,6 @@ export function EditionChoice({
   const [visit, setVisit] = useState<EditionVisit>();
   const [replacement, replace] = useState<EditionPick>();
   const [verification, verify] = useState<Verification>();
-  // Thumbnails live only in the mounted visit. Never put presentations in a bookmark or a URL.
-  const [covers, preview] = useState(new Map<string, CoverSummary>());
   const region = useRef<HTMLDivElement>(null);
   const manage = useRef<HTMLButtonElement>(null);
   const compare = useRef<HTMLButtonElement>(null);
@@ -196,53 +196,75 @@ export function EditionChoice({
               region.current?.focus({ preventScroll: true });
             }}
             label={() => (
-              <Button
-                type="button"
-                variant="ghost"
-                ref={manage}
-                aria-label={selection}
-                aria-haspopup="dialog"
-                className="ui-control max-w-full min-w-0 justify-start gap-1.5 rounded-md px-1 text-start whitespace-normal"
-                onClick={() => {
-                  verify(undefined);
-                  opener.current = manage.current;
-                  show('manage');
-                }}
-              >
-                <span className="hidden -space-x-1.5 @min-[22rem]:flex">
-                  {chosen.map(({ id, type, source }) => {
+              <span className="flex min-w-0 items-center gap-0.5">
+                <span className="hidden shrink-0 @min-[22rem]:flex">
+                  {chosen.map(({ id, type, source }, index) => {
                     const cover = source?.cover ?? covers.get(id);
-                    if (!cover || (cover.withheld && scope.reader.suitability !== 'show')) return null;
+                    const name = m.literary_edition_remove_position({ number: index + 1 }, o);
                     return (
-                      <Cover
+                      <button
                         key={id}
-                        subject={{ id, title: source?.label.text ?? title, types: [type] }}
-                        size="xs"
-                        cover={cover}
-                        suitability={scope.reader.suitability}
-                        src={coverSrc}
-                        className="max-w-5 rounded-sm ring-1 ring-background"
-                        decorative
-                      />
+                        type="button"
+                        aria-label={name}
+                        title={name}
+                        className="ui-touch-target relative flex size-11 items-center justify-center rounded-md outline-offset-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                        onClick={() => {
+                          remove(id, region.current);
+                          if (chosen.length > 1) manage.current?.focus({ preventScroll: true });
+                        }}
+                      >
+                        {cover && (!cover.withheld || scope.reader.suitability === 'show') ? (
+                          <Cover
+                            subject={{ id, title: source?.label.text ?? title, types: [type] }}
+                            size="xs"
+                            cover={cover}
+                            suitability={scope.reader.suitability}
+                            src={coverSrc}
+                            className="pointer-events-none max-w-5 rounded-sm"
+                            decorative
+                          />
+                        ) : (
+                          <span className="grid h-7 w-5 place-items-center rounded-sm bg-muted text-xs" aria-hidden>
+                            {index + 1}
+                          </span>
+                        )}
+                        <span className="absolute end-0 top-0.5 rounded-full border bg-background p-0.5">
+                          <X className="size-2.5" aria-hidden />
+                        </span>
+                      </button>
                     );
                   })}
                 </span>
-                <span className="hidden @min-[22rem]:inline">{selection}</span>
-                <span className="whitespace-nowrap @min-[22rem]:hidden">
-                  {chosen.length}/{comparisonLimit}
-                </span>
-                <ChevronUp aria-hidden />
-                {!canCompare && (
-                  <span className="ms-2 hidden font-normal text-muted-foreground md:inline">
-                    {m.literary_edition_pick_one_more({}, o)}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  ref={manage}
+                  aria-label={selection}
+                  aria-haspopup="dialog"
+                  className="ui-control max-w-full min-w-0 justify-start gap-1.5 rounded-md px-1 text-start whitespace-normal"
+                  onClick={() => {
+                    verify(undefined);
+                    opener.current = manage.current;
+                    show('manage');
+                  }}
+                >
+                  <span className="hidden whitespace-nowrap @min-[22rem]:inline">{selection}</span>
+                  <span className="whitespace-nowrap @min-[22rem]:hidden">
+                    {chosen.length}/{comparisonLimit}
                   </span>
-                )}
-              </Button>
+                  <ChevronUp aria-hidden />
+                  {!canCompare && (
+                    <span className="ms-2 hidden font-normal text-muted-foreground md:inline">
+                      {m.literary_edition_pick_one_more({}, o)}
+                    </span>
+                  )}
+                </Button>
+              </span>
             )}
             primaryAction={
               <Button
                 ref={compare}
-                className="ui-control max-w-full whitespace-normal"
+                className="ui-control max-w-full rounded-md px-2.5 whitespace-normal"
                 type="button"
                 disabled={!canCompare}
                 aria-haspopup="dialog"

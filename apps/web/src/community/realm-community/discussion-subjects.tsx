@@ -2,7 +2,7 @@ import { useLocation } from '@tanstack/react-router';
 import { classificationDestination, classificationHref } from './managed-address';
 import { useClassificationVisit, type PrivateSelection } from './classification-visit';
 import type { LinkedDiscussionPage } from './linked-subject-address';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -122,7 +122,7 @@ function LinkedDiscussions({
               {positions
                 .map((index) => matches[index]!)
                 .map((discussion) => (
-                  <ContentItem
+                  <FeedCard
                     key={discussion.id}
                     headingLevel={3}
                     title={title(discussion)}

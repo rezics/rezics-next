@@ -42,16 +42,19 @@ checkbox operable while scripts load with [NativeCheckbox](https://storybook.rez
 ### Catalogue filters
 
 Use [FilterPanel](src/components/filter-panel.tsx) for labelled groups of visible choices.
-Place each group once. A short row can sit above the results while names or tags stay in a
-[side panel](https://storybook.rezics.com/ui/?path=/story/forms-filter-panel--catalogue-sidebar).
+Compose one `FilterLayout`. Keep short options over results and long names or tags in the right
+[FilterRail](https://storybook.rezics.com/ui/?path=/story/forms-filter-panel--catalogue-sidebar).
+Share `useFilterRail` between it and `FilterTrigger` so keyboard focus follows collapse and reopening.
+Use `FilterSummary` only for values whose control is hidden. It measures the localized chips and Clear
+action, then opens the same editor for the rest. Keep selected values in visible groups.
 Use `layout="list"` for long names. Keep a group action beside its heading with
 `labelAction` so the label remains a separate accessible name. On a phone bring the
 groups together in one sheet.
 See the [Books catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--catalogue-filters).
 
-Use FilterLink for a result address and FilterOption for a local change. Set `selected` on the
+Use `FilterLink` for a result address and `FilterOption` for a local change. Set `selected` on the
 current choice, including **Any** when nothing restricts the group. Mark **Any** with
-`unrestricted` so the tinted check identifies only real selections. FilterChip removes one
+`unrestricted` so the tinted check identifies only real selections. `FilterChip` removes one
 criterion. Supply its localized removal label and either a destination or a local action.
 Use `activeFilterClass` for a selected menu trigger or native choice with its own indicator.
 The caller owns selection, labels, admission, paging and when to commit a draft.
@@ -80,11 +83,11 @@ Use Dialog when the editor needs a centered overlay at both widths.
 
 Choose the bar by what a command affects. Run `bun run guide toolbar` for imports and working examples.
 
-| Scope | Component | Example |
-| --- | --- | --- |
-| A result set | [ListToolbar](src/components/toolbar.tsx) places the heading or range, filters, order, view and actions in that order. | [Reorder a reading list](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--organize-books) |
-| One work or document | [ActionBar](src/components/toolbar.tsx) keeps the identity and current state beside secondary actions and one primary command. | [Preview and save a chapter](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--chapter-actions) |
-| Selected records | [SelectionBar](src/components/selection-bar.tsx) keeps the count, primary command and exit mounted. More holds secondary commands on phones. | [Review selected entries](https://storybook.rezics.com/?path=/story/pages-library-entries--member-selected) |
+| Scope                | Component                                                                                                                                    | Example                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| A result set         | [ListToolbar](src/components/toolbar.tsx) places the heading or range, filters, order, view and actions in that order.                       | [Reorder a reading list](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--organize-books)      |
+| One work or document | [ActionBar](src/components/toolbar.tsx) keeps the identity and current state beside secondary actions and one primary command.               | [Preview and save a chapter](https://storybook.rezics.com/ui/?path=/story/actions-toolbars--chapter-actions) |
+| Selected records     | [SelectionBar](src/components/selection-bar.tsx) keeps the count, primary command and exit mounted. More holds secondary commands on phones. | [Review selected entries](https://storybook.rezics.com/?path=/story/pages-library-entries--member-selected)  |
 
 Use `ToolbarButton` from `@rezics/ui/toolbar` for a labelled command or disclosure. Pass an icon and
 `compact` to hide the text and chevron when the viewport or the bar is under 40 rem. Keep the active
@@ -120,7 +123,9 @@ owns selection.
 ### Content items
 
 [ContentItem](src/components/content-item.md) keeps controls independent of the primary destination.
-[SearchResultRow](src/components/search-result.tsx) carries match highlights and credits.
+Use [FeedCard](src/components/feed-card.tsx) for the same item in Home, Search and release lists.
+It composes one heading, optional linked byline, upper-right menu, full-width summary and lower actions.
+Supply marked text with `titleContent`, a plain title and any precise accessible name from the result owner.
 [Compare titles](https://storybook.rezics.com/?path=/story/pages-discovery-search--same-title)
 in [Search](../../apps/web/src/search/results.tsx).
 
@@ -133,7 +138,7 @@ before supplying private details.
 
 ### Page through results
 
-[Pagination](src/shadcn/pagination.tsx) supplies the markup. Use
+[PageNavigation](src/components/page-navigation.tsx) supplies native page links, commands and a text position. Use
 [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for known positions
 and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for visited cursors.
 [Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or

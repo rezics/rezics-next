@@ -523,6 +523,7 @@ Missing or stale cards leave memberships readable. [Games and software](games.md
 evidence, dedicated comparisons and inspection returns.
 
 On literary rows, the resource menu offers comparison and inspection of the original statement when
-available. The first choice reveals direct row actions and one floating bar. Retain exact choices through
+available. The command stays in place and toggles membership. Mark chosen printings and
+show a single floating comparison bar. Retain exact choices through
 filtering and paging. Compare two or three distinct printings, rechecking each membership before showing
 its facts, reading status or chapters. A missing membership affects only its own column.

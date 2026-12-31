@@ -1,6 +1,5 @@
 import { useContext, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { SortSelector, SortOption } from '@rezics/ui/sort-selector';
 import { cn } from '@rezics/ui/utils';
@@ -11,7 +10,7 @@ import { websiteSignInHref } from '../../session/return-target';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { threadLocation } from '../../threads/thread-href';
 import { FeedRows } from '../feed/feed-results';
-import { FeedCardHeader } from '../feed/thread-card-menu';
+import { FeedCard, FeedCardHeader } from '@rezics/ui/feed-card';
 import { reviewFilterNavigation } from './followed-reviews';
 import { linkClass, linkColor, type LinkProps } from './shared';
 import type { CommunityEntry } from './subject-community';
@@ -524,25 +523,28 @@ export function CommunityFeed({
                       />
                     </li>
                   ) : (
-                    <ContentItem
+                    <FeedCard
                       key={key}
                       data-row-key={key}
                       headingLevel={rowHeadingLevel}
                       title={thread.title || m.threads_untitled({}, options)}
                       href={threadHref}
                       railPlacement="below"
-                      context={
-                        <FeedCardHeader menu={menu}>
-                          <CommunityByline
-                            author={authors?.[thread.authorId]}
-                            peers={authors}
-                            licence={thread.licence}
-                            createdAt={thread.publishedAt ?? thread.createdAt}
-                            now={now}
-                            locale={locale}
-                          />
-                        </FeedCardHeader>
-                      }
+                      context={(heading) => (
+                        <>
+                          <FeedCardHeader menu={menu}>
+                            <CommunityByline
+                              author={authors?.[thread.authorId]}
+                              peers={authors}
+                              licence={thread.licence}
+                              createdAt={thread.publishedAt ?? thread.createdAt}
+                              now={now}
+                              locale={locale}
+                            />
+                          </FeedCardHeader>
+                          <div className="mt-1">{heading}</div>
+                        </>
+                      )}
                       preview={
                         <div className="min-w-0 space-y-3">
                           <CommunityPostPreview

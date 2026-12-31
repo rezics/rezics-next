@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FeedCardHeader } from './thread-card-menu';
+import { FeedCardHeader } from '@rezics/ui/feed-card';
 import { cn } from '@rezics/ui/utils';
 import { bookReadLink } from '../../books/reader/book-link';
 import { continueProgress } from '../../library/continue/continue-source';
@@ -117,59 +117,47 @@ export function homeFeedItemPresentation(
         : {}),
     linkPreview,
     ...(titleLang && { titleLang }),
-    railPlacement: 'below',
-    density: 'compact',
+    menu,
+    visual,
+    byline: subject && !!summary.authors?.length && <WorkByline item={item} locale={locale} />,
     className: cn(
-      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere [--action-fill:transparent]',
-      '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=preview]]:mt-1.5 [&_[data-content-item-slot=metadata]]:mt-1',
-      '[&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:text-foreground [&_[data-content-item-slot=title]]:font-medium',
-      '[&_:has(>[data-content-item-slot=actions])]:mt-1.5 @max-[22rem]/content-item:[&_[data-slot=feed-action-bar]>[data-slot=action-bar]]:gap-x-1',
       !hasIdentity && '[&_[data-content-item-slot=preview]]:mt-0',
+      !named && '[&_[data-content-item-slot=title]]:sr-only',
     ),
-    context: (heading) => {
-      const hidden = <div className="sr-only">{heading}</div>;
-      if (!hasIdentity) return hidden;
-      return (
-        <>
-          <FeedCardHeader menu={menu}>
-            <div className="flex min-w-0 items-center gap-2">
-              {conversation ? (
-                <FeedCardByline item={item} locale={locale} now={now} />
-              ) : (
+    context:
+      conversation || !hasIdentity
+        ? (heading) => {
+            const hidden = <div className="sr-only">{heading}</div>;
+            if (!hasIdentity)
+              return (
                 <>
-                  {visual && (
-                    <div data-content-item-slot="visual" className="shrink-0">
-                      {visual}
+                  {hidden}
+                  {menu && (
+                    <div className="float-end ms-2" data-slot="feed-card-menu">
+                      {menu}
                     </div>
                   )}
-                  {named ? (
-                    <div className="min-w-0 [&_[data-content-item-slot=title]]:truncate">{heading}</div>
-                  ) : (
-                    hidden
-                  )}
-                  {subject && <WorkByline item={item} locale={locale} />}
                 </>
-              )}
-            </div>
-          </FeedCardHeader>
-          {conversation && (showHeadline ? <div className="mt-1">{heading}</div> : hidden)}
-        </>
-      );
-    },
+              );
+            return (
+              <>
+                <FeedCardHeader menu={menu}>
+                  <FeedCardByline item={item} locale={locale} now={now} />
+                </FeedCardHeader>
+                {showHeadline ? <div className="mt-1">{heading}</div> : hidden}
+              </>
+            );
+          }
+        : undefined,
     actions:
       !hasIdentity && href ? (
-        <>
-          <a
-            href={href}
-            data-slot="feed-open-subject"
-            className="ui-touch-target ms-auto rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.inbox_notice_open_subject({}, options)}
-          </a>
-          <div className="contents" data-slot="feed-card-menu">
-            {menu}
-          </div>
-        </>
+        <a
+          href={href}
+          data-slot="feed-open-subject"
+          className="ui-touch-target ms-auto rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.inbox_notice_open_subject({}, options)}
+        </a>
       ) : null,
     metadata: (
       <>

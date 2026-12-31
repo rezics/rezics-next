@@ -1,8 +1,8 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 
-/** The first choice lives in the row menu. Subsequent choices are direct row actions. */
-export async function chooseEdition(canvasElement: HTMLElement, id: string) {
+/** Every edition keeps one menu, even after the first choice. */
+export async function openEditionMenu(canvasElement: HTMLElement, id: string) {
   const row = await waitFor(() => {
     const link = canvasElement.querySelector<HTMLElement>(
       `[data-slot="edition-list"] [data-slot="edition-row"] a[href*="/subjects/${id}/"]`,
@@ -11,16 +11,14 @@ export async function chooseEdition(canvasElement: HTMLElement, id: string) {
     return link!.closest<HTMLElement>('[data-slot="edition-row"]')!;
   });
   const item = within(row);
-  const action = item.queryByRole('button', { name: m.literary_edition_keep() });
-  if (action) await userEvent.click(action);
-  else {
-    await userEvent.click(item.getByRole('button', { name: (name) => name.includes(m.report_more()) }));
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await body.findByText(m.literary_edition_keep()));
-  }
-  await waitFor(() =>
-    expect(item.getByRole('button', { name: m.literary_edition_remove() })).toHaveAttribute('aria-pressed', 'true'),
-  );
+  await userEvent.click(item.getByRole('button', { name: (name) => name.includes(m.report_more()) }));
+  return { item, menu: within(canvasElement.ownerDocument.body) };
+}
+
+export async function chooseEdition(canvasElement: HTMLElement, id: string) {
+  const { item, menu } = await openEditionMenu(canvasElement, id);
+  await userEvent.click(await menu.findByText(m.literary_edition_keep()));
+  await waitFor(() => expect(item.getByText(m.literary_edition_added())).toBeVisible());
 }
 
 export async function compareEditions(canvasElement: HTMLElement, ids: string[]) {

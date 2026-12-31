@@ -1,5 +1,6 @@
 import { RecordedVote } from '../../threads/recorded-vote';
 import type { ReactNode } from 'react';
+import { FeedCardVisual } from '@rezics/ui/feed-card';
 import { Cover, usableCoverVariants } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { coverSrc } from '../../media/cover-src';
@@ -90,7 +91,7 @@ export function feedCardVisual(item: FeedItem, title: string): ReactNode {
     const video = item.destination.kind === 'subject' && summary.type === 'rezics:VideoWork' && !cover;
     if (!video && (!cover || !usableCoverVariants(cover.variants).length)) return;
     return (
-      <div className="pointer-events-none w-6 shrink-0 [&_button]:pointer-events-auto">
+      <FeedCardVisual>
         <Cover
           subject={coverSubject(summary.id, title, summary)}
           cover={cover}
@@ -100,12 +101,12 @@ export function feedCardVisual(item: FeedItem, title: string): ReactNode {
           frameClassName="rounded-sm"
           decorative
         />
-      </div>
+      </FeedCardVisual>
     );
   } else if ('avatar' in summary) {
     if (!summary.avatar) return;
     return (
-      <div className="pointer-events-none w-8 shrink-0 overflow-hidden rounded-full [&_button]:pointer-events-auto">
+      <FeedCardVisual shape="square" className="overflow-hidden rounded-full">
         <Cover
           subject={{ id: summary.id, title, types: [] }}
           cover={{ ...summary.avatar, variants: [...summary.avatar.variants] }}
@@ -114,7 +115,7 @@ export function feedCardVisual(item: FeedItem, title: string): ReactNode {
           src={coverSrc}
           decorative
         />
-      </div>
+      </FeedCardVisual>
     );
   } else {
     // Discovery supplies a full card; a Following row can supply an admitted owner or member cover.

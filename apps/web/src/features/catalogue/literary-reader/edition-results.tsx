@@ -19,6 +19,7 @@ export type EditionListing = {
   row: Pick<LiteraryRow, 'key' | 'id' | 'type' | 'label' | 'cover' | 'description'> &
     Partial<Pick<LiteraryRow, 'statement'>>;
   notes: string[];
+  publishers: string[];
   duplicate: boolean;
   ordinal?: number | undefined;
   nextKey: string | undefined;
@@ -116,6 +117,7 @@ export function EditionResults({
             const text = pageText(descriptions, locale);
             const caption = summary.description ?? { value: text.text, language: text.lang ?? locale };
             const notes: string[] = [];
+            const publishers: string[] = [];
             for (const property of WORK_EDITION_FACTS) {
               for (const fact of facts?.[property] ?? []) {
                 const value =
@@ -126,12 +128,15 @@ export function EditionResults({
                       : fact.kind === 'time'
                         ? String(fact.year)
                         : undefined;
-                if (value) notes.push(value);
+                if (value) {
+                  notes.push(value);
+                  if (property === 'schema:publisher') publishers.push(value);
+                }
               }
             }
             const duplicate = occurrences.get(label.text)! > 1;
             return (
-              <li key={id} className="min-w-0 scroll-my-20 py-4">
+              <li key={id} className="min-w-0 scroll-my-20">
                 {renderEdition({
                   row: { key: id, id, type, label, description: caption, ...(cover && { cover }) },
                   titleId: instance + '-' + id,
@@ -140,6 +145,7 @@ export function EditionResults({
                   ordinal: duplicate && !caption.value ? index + 1 : undefined,
                   nextKey: hits[index + 1]?.key.id,
                   notes,
+                  publishers,
                 })}
               </li>
             );

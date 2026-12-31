@@ -63,10 +63,12 @@ export function useBookmark(
   {
     source,
     batch,
+    readState = true,
     triggerRef,
   }: {
     source?: string | undefined;
     batch?: BookmarkBatch | undefined;
+    readState?: boolean | undefined;
     triggerRef: RefObject<HTMLButtonElement | null>;
   },
 ) {
@@ -75,7 +77,7 @@ export function useBookmark(
   const list = useFavoriteAdmission('list') === 'available';
   const save = useFavoriteAdmission('save') === 'available';
   const remove = useFavoriteAdmission('remove') === 'available';
-  const query = useFavoriteState(reader, target, read && !batch);
+  const query = useFavoriteState(reader, target, readState && read && !batch);
   const result = query.data;
   const favorite = batch
     ? batch.favorite

@@ -1,5 +1,6 @@
 import {
   useId,
+  type ComponentPropsWithRef,
   type ComponentType,
   type HTMLAttributes,
   type MouseEvent,
@@ -88,9 +89,17 @@ type ContentItemElement =
   | (Omit<HTMLAttributes<HTMLLIElement>, 'title' | 'children'> & { as?: 'li' })
   | (Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children'> & { as: 'div' });
 
+export type PrimaryLinkProps = Omit<ComponentPropsWithRef<'a'>, 'children' | 'href'> & {
+  [key: `data-${string}`]: string | number | boolean | undefined;
+};
+
 export type ContentItemProps = ContentItemElement & {
   title: string;
+  /** Render matching terms in the heading, retaining an unmarked link name. */
+  titleContent?: ReactNode;
   href?: string;
+  /** Native link behavior belongs to the destination owner, including return focus. */
+  primaryLinkProps?: PrimaryLinkProps | undefined;
   /** Additional information for the existing primary link on hover or keyboard focus. */
   linkPreview?: ResourcePreviewData | undefined;
   /** Optional exact accessible name for the primary link when its supplied summary needs more context. */
@@ -127,7 +136,9 @@ function hasSlot(value: ReactNode): boolean {
 /** A semantic content-list item built on the shared hover, focus and press behavior. */
 export function ContentItem({
   title,
+  titleContent,
   href,
+  primaryLinkProps,
   linkPreview,
   primaryLinkLabel,
   primaryLinkDataSlot,
@@ -153,6 +164,7 @@ export function ContentItem({
     <ContentItemHeading
       level={headingLevel}
       id={titleId}
+      dir="auto"
       lang={titleLang}
       data-slot={titleDataSlot}
       className={cn(
@@ -160,7 +172,7 @@ export function ContentItem({
         density === 'compact' ? 'text-sm' : 'text-[17px] sm:text-lg md:text-xl',
       )}
     >
-      {title}
+      {titleContent ?? title}
     </ContentItemHeading>
   );
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
@@ -178,19 +190,21 @@ export function ContentItem({
       {preview}
     </div>
   );
-  const hasPrimaryLinkLabel = primaryLinkLabel !== undefined && primaryLinkLabel.trim() !== '';
+  const linkName =
+    primaryLinkLabel?.trim() || primaryLinkProps?.['aria-label'] || (titleContent != null ? title : undefined);
 
   // Keep the preview trigger over positioned artwork but below independent controls.
   const link = href !== undefined && (
     <ListRowLink
+      {...primaryLinkProps}
       href={href}
-      className={linkPreview ? 'z-[2]' : undefined}
+      className={cn(linkPreview && 'z-[2]', primaryLinkProps?.className)}
       data-content-item-link={primaryLinkDataSlot}
-      lang={titleLang}
-      aria-label={hasPrimaryLinkLabel ? primaryLinkLabel : undefined}
-      aria-labelledby={hasPrimaryLinkLabel ? undefined : titleId}
+      lang={primaryLinkProps?.lang ?? titleLang}
+      aria-label={linkName}
+      aria-labelledby={linkName ? undefined : (primaryLinkProps?.['aria-labelledby'] ?? titleId)}
     >
-      {title}
+      {typeof context === 'function' ? null : title}
     </ListRowLink>
   );
 
