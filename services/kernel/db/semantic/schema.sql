@@ -14540,6 +14540,9 @@ CREATE TABLE semantic.inbound_link (
     source_key_revision integer DEFAULT 0 NOT NULL,
     outbound_order text,
     source_date_version bigint DEFAULT '-1'::bigint NOT NULL,
+    arrival_epoch integer,
+    arrival_position bigint,
+    CONSTRAINT inbound_link_arrival_check CHECK (((arrival_epoch IS NULL) = (arrival_position IS NULL))),
     CONSTRAINT inbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT inbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT inbound_link_route_check CHECK (((route >= 0) AND (route <= 65535))),
@@ -19886,6 +19889,13 @@ CREATE INDEX identity_terminal_successor_allocation ON semantic.identity_epoch_m
 --
 
 CREATE INDEX inbound_link_all_present ON semantic.inbound_link USING btree (route, subject_id, context_id, property, source_subject_id, statement_id) INCLUDE (source_type, suppressed) WHERE (present AND (filter_value = '00000000-0000-0000-0000-000000000000'::uuid));
+
+
+--
+-- Name: inbound_link_arrivals; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX inbound_link_arrivals ON semantic.inbound_link USING btree (route, subject_id, property, arrival_epoch, arrival_position, source_subject_id, statement_id) WHERE (present AND (NOT suppressed) AND (arrival_position IS NOT NULL) AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid) AND (filter_value = '00000000-0000-0000-0000-000000000000'::uuid));
 
 
 --

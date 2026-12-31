@@ -389622,6 +389622,16 @@
           },
           {
             "in": "query",
+            "name": "arrivals",
+            "required": false,
+            "schema": {
+              "maxLength": 4866,
+              "pattern": "^(?:start|[ap]_[A-Za-z0-9_-]+)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "position",
             "required": false,
             "schema": {
@@ -389701,6 +389711,9 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "arrivalCheckpoint": {
+                      "type": "string"
+                    },
                     "count": {
                       "properties": {
                         "exact": {
@@ -399031,7 +399044,10 @@
             "headers": {
               "cache-control": {
                 "schema": {
-                  "const": "no-cache",
+                  "enum": [
+                    "no-cache",
+                    "private, no-store"
+                  ],
                   "type": "string"
                 }
               }
@@ -399079,13 +399095,16 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
           },
           "404": {
             "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_4a732541d9827e6d"
           },
           "500": {
             "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
