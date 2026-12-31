@@ -49,7 +49,7 @@ test('work services start after launch and stop before shutdown, in reverse orde
   expect(output).toContain('services-ok');
 }, 30_000);
 
-test('an accepted Search step drains, a pending original recovers, and new queue admission waits', async () => {
+test('a native page and accepted step drain, a pending original recovers, and new queue admission waits', async () => {
   const prefix = crypto.randomUUID();
   for (const phase of ['drain', 'recover']) {
     const child = Bun.spawn([process.execPath, `${import.meta.dir}/support/service-drain.ts`, phase, prefix], {
@@ -64,7 +64,7 @@ test('an accepted Search step drains, a pending original recovers, and new queue
         new Response(child.stderr).text(),
       ]);
       expect(status, output + errors).toBe(0);
-      expect(output).toContain('Search service ' + phase + ' verified');
+      expect(output).toContain('Work service ' + phase + ' verified');
     } finally {
       child.kill();
     }

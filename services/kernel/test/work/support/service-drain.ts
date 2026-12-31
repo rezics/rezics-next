@@ -1,11 +1,9 @@
-// Run in separate native SDK processes so the original pending step really has to recover.
+// Separate SDK processes force recovery of the original pending step.
 import assert from 'node:assert/strict';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
-import { createSearchServiceGate, registerPublicPreparationWork } from '../../../src/search/work.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { registerSubjectPagePublicationWork } from '../../../src/semantic/publication-work.ts';
-import type { WorkModule } from '../../../src/work/registry.ts';
+import { startPageService, type WorkModule } from '../../../src/work/registry.ts';
 import { readWorkerConfig, startWorker } from '../../../src/worker.ts';
 
 const [phase, prefix] = process.argv.slice(2);
@@ -14,48 +12,41 @@ assert(prefix && /^[0-9a-f-]{36}$/.test(prefix));
 const databaseUrl = process.env.DATABASE_URL!;
 const pool = new pg.Pool({ connectionString: databaseUrl });
 const client = await createWorkClient(databaseUrl, pool);
-const ids = ['short', 'interrupted', 'queued'].map((kind) => prefix + ':' + kind);
-const [short, interrupted, queued] = ids as [string, string, string];
+const short = prefix + ':short';
+const interrupted = prefix + ':interrupted';
+const observed = prefix + ':observed';
+const queued = prefix + ':queued';
+const ids = [short, interrupted, observed, queued];
 const table = 'public.drain_' + prefix.replaceAll('-', '');
 const entered = new Set<string>();
-let latestPublication: string | undefined;
-const admitted = Promise.withResolvers<void>();
+const ready = Promise.withResolvers<void>();
 const sealed = Promise.withResolvers<void>();
+let released = false;
+let observerFinished = false;
 const enqueue = (id: string) =>
-  client.enqueue(
-    { workflowID: id, workflowName: 'search.publicPreparation', queueName: 'maintenance' },
-    {
-      id,
-      revision: '1',
-      notBefore: 0,
-    },
-  );
+  client.enqueue({ workflowID: id, workflowName: 'fixture.drain', queueName: 'maintenance' }, id);
 
 const module: WorkModule = {
-  name: 'search-drain-fixture',
+  name: 'drain-fixture',
   register(context) {
-    const gate = createSearchServiceGate<{ run(id: string, revision: string): Promise<void> }>(
-      () => new Error('Search preparation service is not running'),
+    const run = DBOS.registerStep(
+      async (id: string) => {
+        assert.equal(DBOS.workflowID, id);
+        if (phase === 'drain') {
+          entered.add(id);
+          await sealed.promise;
+        }
+        // Recovery can start before the worker offers its service.
+        await ready.promise;
+        assert(!released);
+        if (id === interrupted && phase === 'drain') await new Promise<void>(() => {});
+        await context.pool.query('INSERT INTO ' + table + ' VALUES ($1)', [id]);
+      },
+      { name: 'fixture.drain.step' },
     );
-    registerPublicPreparationWork(async () => {
-      if (phase === 'drain') {
-        entered.add(DBOS.workflowID!);
-        if (entered.size === 2) admitted.resolve();
-        await sealed.promise;
-      }
-      return gate.ready();
-    }, context.client);
+    DBOS.registerWorkflow(async (id: string) => run(id), { name: 'fixture.drain' });
     context.addService(() => {
-      gate.offer({
-        async run(id, revision) {
-          assert.equal(revision, '1');
-          if (id === interrupted && phase === 'drain') {
-            // Hold this original installed step past the process grace period.
-            await new Promise<void>(() => {});
-          }
-          await context.pool.query('INSERT INTO ' + table + ' VALUES ($1)', [id]);
-        },
-      });
+      ready.resolve();
       return {
         async stopAdmission() {
           if (phase === 'drain') {
@@ -64,27 +55,21 @@ const module: WorkModule = {
           }
         },
         async stop() {
-          gate.stop();
-          sealed.resolve();
+          released = true;
         },
       };
     });
-    const publicationClient = Object.create(context.client) as typeof context.client;
-    publicationClient.enqueue = (...args) => {
-      latestPublication = args[0].workflowID;
-      return context.client.enqueue(...args);
-    };
-    registerSubjectPagePublicationWork(
-      { ...context, client: publicationClient },
-      {
-        async requestRebuild() {
-          throw new Error('No rebuild was requested');
-        },
-        async step() {
-          return { processed: 0, next: null, done: true };
-        },
-      },
-    );
+    if (phase === 'drain')
+      context.addService(() =>
+        startPageService(context.pool, { consumer: 'drain_observer', activeMs: 60_000, idleMs: 25 }, async () => {
+          if (!entered.has(short) || !entered.has(interrupted)) return false;
+          // The two busy maintenance slots leave this original queued. The native
+          // page must finish its bounded wait before the worker releases services.
+          await enqueue(observed);
+          observerFinished = (await DBOS.getResult(observed, { timeoutSeconds: 1 })) === null;
+          return true;
+        }),
+      );
   },
 };
 
@@ -95,23 +80,18 @@ const worker = await startWorker({ ...readWorkerConfig(process.env), executorId:
 try {
   if (phase === 'drain') {
     await Promise.all([enqueue(short), enqueue(interrupted)]);
-    await admitted.promise;
-    // Both native maintenance slots are held. The Semantic timer is waiting on a
-    // real queued original that this worker cannot dequeue after sealing admission.
     const deadline = Date.now() + 15_000;
-    let queuedPublication: string | undefined;
-    while (!queuedPublication) {
-      const candidate = latestPublication;
-      if (candidate && (await client.getWorkflow(candidate))?.status === 'ENQUEUED') queuedPublication = candidate;
-      assert(Date.now() < deadline, 'Semantic observer has no queued original');
-      if (!queuedPublication) await Bun.sleep(25);
+    while ((await client.getWorkflow(observed))?.status !== 'ENQUEUED') {
+      assert(Date.now() < deadline, 'Native observer has no queued original');
+      await Bun.sleep(25);
     }
     const started = performance.now();
     process.kill(process.pid, 'SIGTERM');
     await sealed.promise;
     await worker.stop();
     assert(performance.now() - started < 20_000);
-    assert.equal((await client.getWorkflow(queuedPublication))?.status, 'ENQUEUED');
+    assert(observerFinished && released);
+    assert.equal((await client.getWorkflow(observed))?.status, 'ENQUEUED');
     assert.equal((await client.getWorkflow(short))?.status, 'SUCCESS');
     assert.equal((await client.getWorkflow(interrupted))?.status, 'PENDING');
     assert.equal((await client.getWorkflow(queued))?.status, 'ENQUEUED');
@@ -120,13 +100,13 @@ try {
     const limit = Date.now() + 15_000;
     for (const id of ids) {
       while ((await client.getWorkflow(id))?.status !== 'SUCCESS') {
-        assert(Date.now() < limit, 'Original Search preparation has not recovered');
+        assert(Date.now() < limit, 'Original work has not recovered');
         await Bun.sleep(25);
       }
       const steps = await client.listWorkflowSteps(id);
       assert.deepEqual(
         steps?.map((entry) => [entry.functionID, entry.name, entry.error]),
-        [[0, 'search.publicPreparationStep', null]],
+        [[0, 'fixture.drain.step', null]],
       );
     }
     assert.deepEqual(
@@ -135,7 +115,7 @@ try {
     );
     await pool.query('DROP TABLE ' + table);
   }
-  console.log('Search service ' + phase + ' verified');
+  console.log('Work service ' + phase + ' verified');
 } finally {
   await worker.stop();
   await client.close();

@@ -3,7 +3,7 @@ import { workerTestEnv } from '../../support/worker-env.ts';
 
 export const TERMINAL_ERASURE_BARRIER_TABLE = 'access.terminal_erasure_test_barrier';
 
-/** Starts the complete production worker with a test gate at each real DBOS step boundary. */
+/** Gate original DBOS steps, native service pages and history polls in the production worker. */
 export async function startTerminalErasureWorker(databaseUrl: string) {
   let output = '';
   let ready!: () => void;

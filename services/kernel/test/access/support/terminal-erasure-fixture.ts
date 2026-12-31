@@ -22,6 +22,7 @@ import {
   type NativeEditionRequest,
 } from '../../commerce/support/native-edition-fixture.ts';
 import { drainEffects, readLiveAccountHandle } from '../../support/account-deletion.ts';
+import { personActivationRead } from '../../support/account-agent-activation.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
 import { createPersonas, type Persona } from '../../support/personas.ts';
 import { testKernel } from '../../support/test-kernel.ts';
@@ -307,22 +308,9 @@ export async function createTerminalErasureFixture() {
         const deadline = Date.now() + 45_000;
         try {
           await drainEffects(pool!, partition, { deadlineMs: 45_000 });
-          // The relay checkpoint proves enqueue, not completion of the native account-agent effect.
+          const activation = personActivationRead(actor.accountId);
           for (;;) {
-            const pending = await readOnly<{ workflow_id: string }>(
-              `SELECT consumer.workflow_id
-               FROM core.history_event_consumer consumer
-               JOIN core.outbox event USING(partition_no,position,event_seq)
-               WHERE consumer.partition_no=$1 AND consumer.consumer='account_agent'
-                 AND event.subject=$2 AND consumer.state='open'`,
-              [partition, actor.accountId],
-            );
-            if (pending.length === 0) return;
-            for (const row of pending) {
-              const status = await work!.getWorkflow(row.workflow_id);
-              if (status?.status === 'ERROR' || status?.status === 'CANCELLED')
-                await work!.retrieveWorkflow(row.workflow_id).getResult();
-            }
+            if ((await readOnly(activation.text, activation.values)).length === 1) return;
             if (Date.now() >= deadline)
               throw new Error(`Account agent effects did not complete within 45000ms: ${actor.accountId}`);
             await Bun.sleep(15);

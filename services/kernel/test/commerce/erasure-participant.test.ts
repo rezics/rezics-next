@@ -1,3 +1,4 @@
+import { finishCheckout } from './support/checkout-jobs.ts';
 import { refreshCheckout } from './support/checkout-refresh.ts';
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
@@ -217,7 +218,7 @@ describe('native genuine-order retention', () => {
     return `stripe:${eventId}`;
   }
   async function finish(id: string) {
-    await finishWorkflow(id, () => client.retrieveWorkflow(id).getResult());
+    await finishWorkflow(id, () => finishCheckout(pool, id));
   }
   async function entitlementRows(accountId: string) {
     return (
@@ -300,7 +301,7 @@ describe('native genuine-order retention', () => {
         cursorNow: () => Date.now(),
         readConsent,
       },
-      commerce: { stripe, ...urls, webhookSecrets: [provider.fake.webhookSecret], work: createCommerceWork(client) },
+      commerce: { stripe, ...urls, webhookSecrets: [provider.fake.webhookSecret], work: createCommerceWork(pool) },
       workClient: client,
     });
     const ordinary = {

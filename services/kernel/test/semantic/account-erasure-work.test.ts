@@ -3,6 +3,7 @@ import { synchronizeAccountAgent } from '../../src/access/account-agent-effect.t
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { SEMANTIC_ERASURE_SCHEDULED } from '../../src/semantic/account-erasure.ts';
 import { advanceSemanticErasureCustody } from '../../src/semantic/account-erasure-custody.ts';
+import { personActivationRead } from '../support/account-agent-activation.ts';
 import { accountErasureFixture } from './support/account-erasure-fixture.ts';
 import { erasureWorkId } from '../../src/semantic/account-erasure-owner.ts';
 import { accountErasureWorker } from './support/account-erasure-worker.ts';
@@ -215,10 +216,7 @@ test('eight pending custody homes release ordinary effects and a late owner reop
       const through = Math.min(owner.turn - 1, next + 7);
       const ids: string[] = [];
       for (let turn = next; turn <= through; turn++) {
-        ids.push(
-          erasureWorkId(observed.job_id, turn),
-          erasureWorkId(observed.job_id, turn, 'ready'),
-        );
+        ids.push(erasureWorkId(observed.job_id, turn), erasureWorkId(observed.job_id, turn, 'ready'));
       }
       const { rows } = await f.db.admin.query<{
         workflow_uuid: string;
@@ -272,23 +270,11 @@ test('eight pending custody homes release ordinary effects and a late owner reop
       },
       600_000,
     );
-    // Require a real, unrelated effect that arrived after all active sleeps
-    // would have exhausted the executor's ordinary queue.
+    // The fresh native slot must settle and actually publish the new person's
+    // graph identity while the eight erasure chains are still waiting.
     const fresh = await f.person();
-    await until(
-      'ordinary account activation effect',
-      async () => {
-        const { rows } = await f.db.admin.query(
-          `SELECT 1 FROM core.outbox o JOIN dbos.workflow_status w
-           ON w.workflow_uuid='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':account_agent'
-         WHERE o.partition_no=$1 AND o.subject=$2 AND o.type='com.rezics.access.actor-activated.v1'
-           AND w.name='effect' AND w.queue_name='effects' AND w.status='SUCCESS' LIMIT 1`,
-          [partitionOf(routeOf(fresh.accountId)!), fresh.accountId],
-        );
-        return rows[0];
-      },
-      30_000,
-    );
+    const activation = personActivationRead(fresh.accountId);
+    await until('ordinary account activation effect', async () => (await f.db.admin.query(activation)).rows[0], 30_000);
     for (const accountId of accounts) {
       const status = await f.status(accountId);
       expect(status?.participants.semantic).toEqual({ outcome: 'pending', retained: [] });
