@@ -1,10 +1,12 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail, PageMove } from '../search/visited-pages';
 import { LoanCounter } from './loan-counter';
 import { loanCounterCopy } from './loan-counter-copy';
 import { LoanCalendar } from './loan-calendar';
 import { LoanPlan } from './loan-plan';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -29,6 +31,7 @@ export type { LoansOrigin } from './loan-intent';
 type Selection = { item: LoanItem; expanded: boolean; trigger: HTMLButtonElement };
 
 export function LoansPage({
+  pages,
   page,
   address,
   originating,
@@ -40,7 +43,9 @@ export function LoansPage({
   originating: LoansOrigin;
   onRefresh: () => void;
   refreshing?: boolean;
+  pages?: { trail: PageTrail; stage: (target: string | undefined, move: PageMove) => string | undefined };
 }) {
+  const router = useRouter();
   const navigate = useNavigate();
   const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -188,6 +193,10 @@ export function LoansPage({
     originating.isCurrent('copy.get') &&
     originating.isCurrent('copy.create');
   const firstSearch = loansFirstSearch(address);
+  const pageLocation = (target: string | undefined) => ({
+    to: '/library/loans' as const,
+    search: target === undefined ? firstSearch : { ...firstSearch, cursor: target },
+  });
   const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
   const peers = loanPeers(page.items);
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
@@ -428,7 +437,7 @@ export function LoansPage({
         </ul>
       ) : null}
       {!page.inventoryState && !reviewingReceipt && (page.next || address.cursor) ? (
-        <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_more()}>
+        <div className="flex flex-wrap gap-3">
           {receipts.size && page.next && !address.cursor ? (
             <Button
               type="button"
@@ -440,31 +449,21 @@ export function LoansPage({
               {m.library_loans_refresh()}
             </Button>
           ) : null}
-          {address.cursor ? (
-            <Link
-              to="/library/loans"
-              search={firstSearch}
-              className={loanQuiet}
-              onClick={(event) => {
-                if (!originating.isCurrent('copy.list')) event.preventDefault();
-              }}
-            >
-              {m.library_collections_first_page()}
-            </Link>
-          ) : null}
-          {page.next && !receipts.size ? (
-            <Link
-              to="/library/loans"
-              search={{ ...firstSearch, cursor: page.next }}
-              className={loanQuiet}
-              onClick={(event) => {
-                if (!originating.isCurrent('copy.list')) event.preventDefault();
-              }}
-            >
-              {m.library_loans_more()}
-            </Link>
-          ) : null}
-        </nav>
+          <VisitedPageNavigation
+            section={m.library_loans_heading()}
+            current={address.cursor ?? undefined}
+            offered={!receipts.size ? page.next : null}
+            trail={pages?.trail}
+            busy={locked || refreshing}
+            locale={address.locale}
+            href={(target) => router.buildLocation(pageLocation(target)).publicHref}
+            onMove={(_, target, move) => {
+              if (!originating.isCurrent('copy.list')) return;
+              const loanVisit = pages?.stage(target, move);
+              void navigate({ ...pageLocation(target), state: (previous) => ({ ...previous, loanVisit }) });
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );
