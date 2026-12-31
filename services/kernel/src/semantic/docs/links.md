@@ -76,6 +76,12 @@ The baseline contains no historical matches. Supply the returned opaque `arrival
 as `arrivals` on the next call. With a non-null `next` the checkpoint is that same pending position.
 Advance even through a sparse empty page. After a terminal page, save the completed position.
 
+For work inside one page, pass its `arrivalReplay` as `arrivals` to reread the same lower
+bound and visit ceiling with current disclosure. This can return different links if some
+were withdrawn. A nonempty receiver range supplies a fresh replay on each read, including
+on the last page. Keep the newest replay while checking that page. Only its
+`arrivalCheckpoint` advances the range. An incomplete page supplies neither position.
+
 Both the [ordinary receiver](../upsert-inbound-links.sql) and the
 [identity mapper](../identity-epoch-mapping-inbound.sql) assign the exact home epoch and
 next commit position to a newly positive, unsuppressed, unfiltered Global membership.
@@ -97,8 +103,9 @@ before a page is read. A partial or lagging page has no usable checkpoint. The t
 freshness target describes session convergence. It cannot establish global publication time.
 
 The [confidential positions](../../tokens/list-cursor.ts) bind audience, target and security
-revision, property, release, language, limit and receiver epoch. A pending page expires after
-15 minutes. Restart from the last completed position and expect repeats. An idle completed
+revision, property, release, language, limit and receiver epoch. Each pending or replay
+position expires after 15 minutes. On expiry restart from the last completed position and
+expect repeats. An idle completed
 position is stable across unrelated home traffic. Recheck access on every request. If its key
 retires, its binding changes or the target redirects, review the missing interval and take a
 fresh baseline on the approved target. The private watch host separately enforces approval,

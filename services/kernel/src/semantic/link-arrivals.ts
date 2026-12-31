@@ -53,7 +53,7 @@ export async function readLinkArrivals(
   }
   // All ties in the receiver transaction at enrollment are already on the old side of the boundary.
   if (token === 'start')
-    return { rows: [], next: null, checkpoint: await complete(identity.position, maximum, maximum) };
+    return { rows: [], next: null, checkpoint: await complete(identity.position, maximum, maximum), replay: undefined };
   const pending = token.startsWith('p_');
   if (!pending && !token.startsWith('a_')) throw new PageCursorError('invalid');
   const saved = await decodeListCursor(ring, binding, token.slice(2), now, {
@@ -83,16 +83,23 @@ export async function readLinkArrivals(
     after_statement: statement,
     page_limit: limit + 1,
   });
-  if (rows.length > limit) {
-    const last = rows[limit - 1]!;
-    const next = 'p_' + await encodeListCursor(
+  async function resume(from: string, holder: string, candidate: string) {
+    const sealed = await encodeListCursor(
       ring,
       binding,
-      { epoch, after: [last.position, last.subject, last.statement, through] },
+      { epoch, after: [from, holder, candidate, through] },
       now,
       { profile: 'search' },
     );
-    return { rows: rows.slice(0, limit), next, checkpoint: next };
+    return 'p_' + sealed;
+  }
+  // A holder may require several translator pages. Renew the same range, including its original
+  // upper bound, without consuming any of it or treating a later delivery as part of this visit.
+  const replay = rows.length ? await resume(after, source, statement) : undefined;
+  if (rows.length > limit) {
+    const last = rows[limit - 1]!;
+    const next = await resume(last.position, last.subject, last.statement);
+    return { rows: rows.slice(0, limit), next, checkpoint: next, replay };
   }
   // Deliveries after this snapshot always have a larger position. Keeping the last examined key
   // makes unrelated activity on the home invisible to repeated reads and owner acknowledgement.
@@ -102,5 +109,5 @@ export async function readLinkArrivals(
     : pending
       ? await complete(after, source, statement)
       : token;
-  return { rows, next: null, checkpoint };
+  return { rows, next: null, checkpoint, replay };
 }
