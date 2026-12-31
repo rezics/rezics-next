@@ -185,13 +185,37 @@ export const ProtectedPlay: Story = {
   },
 };
 
+function onlineImport() {
+  const close = withDesktop('empty')();
+  window.localStorage.setItem('rezics.library.mode', 'web');
+  return close;
+}
+
+export const VisualNovelGameLink: Story = {
+  name: 'Link any game in the visual novel importer',
+  beforeEach: onlineImport,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const desktop = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Import a game' }));
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Game type' }));
+    await userEvent.click(await desktop.findByRole('option', { name: 'Visual novel' }));
+    const input = await canvas.findByRole('combobox', { name: 'REZICS game (optional)' });
+    await userEvent.type(input, 'Harbor Pilot');
+    await canvas.findByText(/Nothing matches .*Harbor Pilot/);
+    await userEvent.clear(input);
+    await userEvent.type(input, '018943aa-abcd-4abc-9abc-0123456789ab');
+    await userEvent.click(await canvas.findByRole('option', { name: 'Harbor Pilot Video game' }));
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Night Train');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Next page' }));
+    await canvas.findByRole('option', { name: /Night Train 2018 · North Pier Video game/ });
+    await expect(canvas.getByText('Harbor Pilot')).toBeVisible();
+  },
+};
+
 export const CatalogueNamesakes: Story = {
   name: 'Choose a game beyond the first eight matches',
-  beforeEach: () => {
-    const close = withDesktop('empty')();
-    window.localStorage.setItem('rezics.library.mode', 'web');
-    return close;
-  },
+  beforeEach: onlineImport,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Import a game' }));
     const input = await canvas.findByRole('searchbox', { name: 'REZICS game (optional)' });

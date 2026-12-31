@@ -6,7 +6,7 @@ import type { Release } from '../subject/definitions';
 import { assetScope } from './asset-scope';
 import { bookCriteriaType, bookFields, bookKeywords } from './book-criteria-model';
 import {
-  bookCatalogueSearchRequest,
+  publicCatalogueSearchRequest,
   isFilteredBookSearch,
   realmSearchRequest,
   type SearchPageRequest,
@@ -203,7 +203,7 @@ async function readSearch(
 
   const type = data.type;
   const languages = data.languages ?? adapters.requestLanguages(data.locale);
-  const bookRequest = bookCatalogueSearchRequest(queryState, languages);
+  const catalogueRequest = publicCatalogueSearchRequest(queryState, languages);
   const hasSearch =
     hasResultSearchIntent(queryState) ||
     queryState.resourceScope !== undefined ||
@@ -222,7 +222,7 @@ async function readSearch(
     });
 
   let refinementRequests: ReturnType<typeof scopedRefinementRequests> | undefined;
-  if (bookRequest === null) {
+  if (!catalogueRequest) {
     try {
       refinementRequests = scopedRefinementRequests(queryState, adapters.requestLanguages(data.locale), []);
     } catch {
@@ -242,7 +242,7 @@ async function readSearch(
     if (recovery) return { ...searchUnavailablePage(queryState), recovery };
     if (!hasSearch || queryState.cursor) return searchUnavailablePage(queryState);
     const request =
-      bookRequest ??
+      catalogueRequest ??
       (data.resourceScope || collectionOrRealmRating(queryState) || data.geo
         ? realmSearchRequest(queryState, languages)
         : body);
@@ -253,7 +253,7 @@ async function readSearch(
     if (outcome.discovery) page.discovery = outcome.discovery;
     return searchPageForRecovery(panelPage(page, 3));
   }
-  const earlyRequest = bookRequest ?? (data.deferBookFacets === true ? filteredBookRequest : undefined);
+  const earlyRequest = catalogueRequest ?? (data.deferBookFacets === true ? filteredBookRequest : undefined);
   let definitionsSettled = false;
   const definitions = (async () => {
     try {
@@ -274,7 +274,7 @@ async function readSearch(
     languages,
     hasSearch,
     body,
-    bookRequest,
+    catalogueRequest,
     filteredBookRequest,
     kernel,
     sendSearch,
@@ -327,7 +327,7 @@ async function assemblePage(
     languages,
     hasSearch,
     body,
-    bookRequest,
+    catalogueRequest,
     filteredBookRequest,
     kernel,
     sendSearch,
@@ -339,7 +339,7 @@ async function assemblePage(
     languages: string[];
     hasSearch: boolean;
     body: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
-    bookRequest: ReturnType<typeof bookCatalogueSearchRequest>;
+    catalogueRequest: ReturnType<typeof publicCatalogueSearchRequest>;
     filteredBookRequest?: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
     kernel: () => KernelClient;
     sendSearch: Parameters<typeof readSearchOutcome>[1];
@@ -356,11 +356,14 @@ async function assemblePage(
   const selectedSemanticKinds =
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
   // A multi-Type refinement should carry the same bounded card facts as the single-Type entrance.
-  const selectedTypes = bookRequest
-    ? 'type' in bookRequest.filter && bookRequest.filter.type
-      ? bookRequest.filter.type.in
-      : ['schema:Book']
-    : data.facetValues.type;
+  const filter = catalogueRequest?.filter;
+  const genre = filter && 'saved' in filter;
+  const selectedTypes =
+    filter && 'type' in filter && filter.type
+      ? filter.type.in
+      : filter && 'and' in filter
+        ? ['schema:Book']
+        : data.facetValues.type;
   const refinedTypes =
     release && selectedTypes?.length
       ? selectedTypes.filter((kind) => allowedType(release, kind))
@@ -383,7 +386,7 @@ async function assemblePage(
     properties.push(bookKeywords);
   const refinementTypes = knownType ?? refinedTypes;
   const roster =
-    release && !data.geo
+    release && !data.geo && !genre
       ? orderAssetFilters(refinementProperties(release, refinementTypes), data.facetValues['rezics:assetKind'])
       : [];
   // Keep the protocol's language and type slots, then give active filters first claim on the bounded label preview.
@@ -454,14 +457,14 @@ async function assemblePage(
   const discovery = outcome && 'discovery' in outcome ? outcome.discovery : undefined;
   // A successful exact catalogue read is Subject-only. Expose its released fields for on-demand
   // refinement without an extra read on entry or inferring coverage for mixed discovery.
-  const bookCatalogue = Boolean(
-    bookRequest && result && selectedTypes?.length && refinedTypes?.length === selectedTypes.length,
+  const exactCatalogue = Boolean(
+    catalogueRequest && result && (genre || (selectedTypes?.length && refinedTypes?.length === selectedTypes.length)),
   );
-  const executedFilter = bookRequest?.filter ?? body?.filter;
+  const executedFilter = filter ?? body?.filter;
   const applicability =
     discovery?.status === 'ready'
       ? discovery.page.applicability
-      : ((bookCatalogue || nativeCatalogue) && outcome?.recovery.status === 'ready') ||
+      : ((exactCatalogue || nativeCatalogue) && outcome?.recovery.status === 'ready') ||
           (queryState.resourceScope?.kind === 'collection' &&
             (outcome?.recovery.status === 'collection-order-unsupported' || outcome?.recovery.status === 'invalid'))
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)

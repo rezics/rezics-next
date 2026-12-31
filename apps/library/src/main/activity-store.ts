@@ -1,3 +1,4 @@
+import { acceptsProfileDecimal } from '@rezics/progress';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { lstat, opendir, readFile } from 'node:fs/promises';
@@ -9,6 +10,8 @@ import {
   type ActivityView,
   type Delivery,
   type EntryState,
+  type GameProgressUnit,
+  type GameProgressUnits,
   type Run,
 } from '../shared/activity-cloud';
 
@@ -28,13 +31,19 @@ export function revision(value: unknown): value is number {
 export function rating(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 20;
 }
-function validAmount(value: string, unit: string) {
+function validUnits(units: unknown): units is GameProgressUnits {
   return (
-    typeof value === 'string' &&
-    /^(0|[1-9]\d{0,8})(\.\d{1,3})?$/.test(value) &&
-    (unit === 'minute' || (unit === 'percent' && Number(value) <= 100))
+    Array.isArray(units) &&
+    ((units.length === 1 && (units[0] === 'minute' || units[0] === 'percent')) ||
+      (units.length === 2 && units[0] === 'minute' && units[1] === 'percent'))
   );
 }
+
+function validAmount(value: string, unit: GameProgressUnit, total: string | null = null) {
+  if (unit === 'percent') return total === null && acceptsProfileDecimal({ maximum: '100', precision: 2 }, value);
+  return unit === 'minute' && acceptsProfileDecimal(total === null ? {} : { maximum: total }, value);
+}
+
 function validRun(row: Run, target: string) {
   if (
     !row ||
@@ -105,8 +114,8 @@ type Change =
   | { kind: 'upload'; run: Run }
   | { kind: 'retire'; id: string; revision: number; when: string | null }
   | { kind: 'library'; state: EntryState; revision: number | null; incarnationId: string | null }
-  | { kind: 'start'; unit: 'minute' | 'percent' }
-  | { kind: 'record'; sessionId: string; startedAt: string; amount: string; unit: string; revision: number }
+  | { kind: 'start'; units: GameProgressUnits }
+  | { kind: 'record'; sessionId: string; startedAt: string; amount: string; unit: GameProgressUnit; revision: number }
   | { kind: 'complete' | 'abandon'; sessionId: string; startedAt: string; revision: number }
   | { kind: 'rating'; units: number | null; revision: number | null };
 
@@ -143,19 +152,24 @@ export function selectChange(view: ActivityView, choice: ActivityChoice): Change
     return { kind: 'rating', units: choice.units, revision: view.vote?.revision ?? null };
   }
   if (view.kind === 'progress') {
-    if (choice.kind === 'start') return { kind: 'start', unit: choice.unit };
+    if (choice.kind === 'start') {
+      requireActivity(validUnits(choice.units));
+      return { kind: 'start', units: choice.units };
+    }
     if (choice.kind === 'record' || choice.kind === 'complete' || choice.kind === 'abandon') {
       const session = view.sessions.find((row) => row.id === choice.sessionId);
       requireActivity(session?.state === 'active');
       const base = { sessionId: session.id, startedAt: session.startedAt, revision: session.revision };
       if (choice.kind !== 'record') return { kind: choice.kind, ...base };
+      const measure = session.measures.find(({ unit }) => unit === choice.unit);
+      requireActivity(session.mode === 'scalar_amount' && measure);
       requireActivity(
-        session.mode === 'scalar_amount' &&
-          validAmount(choice.amount, session.unit) &&
-          (session.total === null || Number(choice.amount) <= Number(session.total)),
-        'Enter an amount within the session range, with up to three decimal places.',
+        validAmount(choice.amount, choice.unit, measure.total),
+        choice.unit === 'percent'
+          ? 'Enter a percentage from 0 to 100 with up to two decimal places.'
+          : 'Enter minutes within the session range, with up to six decimal places.',
       );
-      return { kind: 'record', ...base, amount: choice.amount, unit: session.unit };
+      return { kind: 'record', ...base, amount: choice.amount, unit: choice.unit };
     }
   }
   throw new ActivityError('Choose an action from the current review.');
@@ -205,8 +219,10 @@ export function describe(item: Pending): ActivityItem {
         (change.revision ? ' · revision ' + change.revision : ' · new vote');
       break;
     case 'start':
-      requireActivity(change.unit === 'minute' || change.unit === 'percent');
-      summary = 'Start progress session · ' + change.unit;
+      requireActivity(validUnits(change.units));
+      summary =
+        'Start progress session · ' +
+        change.units.map((unit) => (unit === 'minute' ? 'minutes' : 'percent')).join(' and ');
       break;
     case 'record':
     case 'abandon':
@@ -220,7 +236,7 @@ export function describe(item: Pending): ActivityItem {
       if (change.kind === 'record') requireActivity(validAmount(change.amount, change.unit));
       summary =
         (change.kind === 'record'
-          ? 'Record ' + change.amount + ' ' + change.unit
+          ? 'Record ' + change.amount + (change.unit === 'percent' ? '%' : ' min')
           : change.kind === 'complete'
             ? 'Complete'
             : 'Abandon') +

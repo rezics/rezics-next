@@ -272,7 +272,7 @@ function SampleCataloguePage({
     label: 'Sort',
     value: result.sort,
     options: [
-      { value: '', label: 'Default order' },
+      { value: '', label: 'Original order' },
       { value: 'title', label: 'Title' },
     ],
   });

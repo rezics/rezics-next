@@ -173,7 +173,7 @@ async function expand(
 
 async function populated(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const recentHeading = canvas.getByRole('heading', { name: m.header_search_recent() });
+  const recentHeading = await canvas.findByRole('heading', { name: m.header_search_recent() });
   await expect(recentHeading).toBeVisible();
   await expect(canvas.getByRole('button', { name: 'The Little Prince' })).toBeVisible();
   await expect(await canvas.findByRole('button', { name: 'Dune' })).toBeVisible();

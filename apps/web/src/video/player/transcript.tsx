@@ -1,7 +1,16 @@
 import { Menu } from '@base-ui/react/menu';
 import { videoLanguageKey, type VideoPlayback } from '@rezics/definitions/video';
 import { Check, ChevronDown, Copy, Download, LocateFixed, LocateOff, Search, X } from 'lucide-react';
-import { type CSSProperties, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { m } from '../../paraglide/messages.js';
 import { videoTime } from '../links';
 import { chapterAt } from '../chapters';
@@ -348,9 +357,25 @@ function TranscriptLines({ video, lines, chapters, term, language, follow, detac
   useLayoutEffect(() => {
     if (follow) show({ index: Math.max(0, current) });
   }, [follow, current]);
+  // A paused cue has no timeupdate to reveal it after the panel moves or the lines wrap.
+  const resized = useEffectEvent(() => {
+    const view = list.current;
+    if (!view?.clientHeight) return;
+    if (follow) show({ index: Math.max(0, current) });
+    else if (!view.scrollTop) view.scrollTop = scrollTop.current;
+  });
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => resized());
+    observer.observe(list.current!);
+    return () => observer.disconnect();
+  }, []);
   function scroll() {
     const view = list.current!;
-    if (Math.abs(view.scrollTop - scrollTop.current) > 1 && follow) detach();
+    if (!view.clientHeight) return;
+    // The browser clamps the old position before delivering a resize to the observer.
+    const expected = Math.min(scrollTop.current, view.scrollHeight - view.clientHeight);
+    if (follow && Math.abs(view.scrollTop - expected) > 1) detach();
+    scrollTop.current = view.scrollTop;
     if (lines.length <= windowSize) return;
     const top = view.scrollTop;
     const bottom = top + view.clientHeight;

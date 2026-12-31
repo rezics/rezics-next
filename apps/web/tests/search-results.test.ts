@@ -23,6 +23,38 @@ const kokoro: ResultHit = {
 };
 const otherId = '00000000-0000-4000-8000-000000000112';
 
+test('digital releases with the same title use their own dates and distinguish ties by ID', () => {
+  const type = 'wd:Q20631656';
+  const hit = (id: string, day: number): ResultHit => ({
+    id,
+    type,
+    labels: { en: 'Letters · Digital edition' },
+    facts: { [published]: [{ kind: 'time', year: 2025, month: 6, day }] },
+  });
+  const hits = [hit(kokoro.id, 11), hit(otherId, 12), hit('00000000-0000-4000-8000-000000000113', 12)];
+  const document = renderedDocument(
+    renderToStaticMarkup(
+      createElement(ResultList, {
+        hits,
+        locale: 'en',
+        hitTypes: { [type]: { en: 'Game release' } },
+        yearProperties: [],
+      }),
+    ),
+  );
+  const choices = hits.map(({ id }) =>
+    document
+      .querySelector(`a[href^="/en/subjects/${id}/"]`)!
+      .closest('li')!
+      .querySelector('h2 a')!
+      .getAttribute('aria-label'),
+  );
+  expect(choices[0]).toContain('June 11, 2025');
+  expect(choices[1]).toContain('June 12, 2025');
+  expect(choices[2]).toContain('June 12, 2025');
+  expect(choices[1]).not.toBe(choices[2]);
+});
+
 test('same-title results keep their own Subject route and only the disclosed description', () => {
   const document = renderedDocument(
     renderToStaticMarkup(

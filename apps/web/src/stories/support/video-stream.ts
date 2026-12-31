@@ -1,4 +1,4 @@
-import type { VideoClient, VideoSource } from '@rezics/definitions/video';
+import { videoPartName, type VideoClient, type VideoSource } from '@rezics/definitions/video';
 
 const base = '/media/video/play/storybook/';
 
@@ -27,18 +27,34 @@ export function sampleStream(subjectId: string) {
       { id: 7, kind: 'subtitle', language: 'zh-Hant', label: '繁體中文' },
     ],
   };
+  return storyStream(base, source);
+}
+
+export function storyStream(baseUrl: string, source: VideoSource) {
   const begin: VideoClient['begin'] = async ({ reference, publicationId, revision }) => {
-    if (reference.subjectId !== subjectId || publicationId !== source.publicationId || revision !== source.revision)
+    if (
+      reference.subjectId !== source.subjectId ||
+      publicationId !== source.publicationId ||
+      revision !== source.revision
+    )
       throw new Error('Unknown test stream');
     return {
       ...source,
-      manifestUrl: base + 'master.m3u8',
+      manifestUrl: baseUrl + 'master.m3u8',
       expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      subtitles: [
-        { url: base + 't5-1.vtt', language: 'en', label: 'English', captions: true },
-        { url: base + 't7-1.vtt', language: 'zh-Hant', label: '繁體中文', captions: false },
-      ],
-      previews: [],
+      subtitles: source.tracks.flatMap(({ id, kind, language, label, captions }) =>
+        kind === 'subtitle' && language
+          ? [
+              {
+                url: baseUrl + videoPartName({ trackId: id, kind, index: 1 }),
+                language,
+                label: label ?? language,
+                captions: captions ?? false,
+              },
+            ]
+          : [],
+      ),
+      previews: source.chapterPreview ? [source.chapterPreview] : [],
     };
   };
   return { source, begin };

@@ -20,6 +20,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
   const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
   const { gameProfileFixture, gameId } = await import('../src/kernel/fake/catalogue-game-profile');
   const { pickText } = await import('@rezics/composition');
+  const { visualNovelGenre } = await import('../src/kernel/fixtures/game-genres');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { within, waitFor } = await import('@testing-library/dom');
@@ -106,9 +107,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
     const typeChoice = canvas().getByRole('combobox', { name: m.catalogue_create_type() }) as HTMLButtonElement;
     expect(typeChoice.disabled).toBe(false);
-    expect((canvas().getByRole('button', { name: m.rw_catalogue_review() }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect((canvas().getByRole('button', { name: m.rw_catalogue_review() }) as HTMLButtonElement).disabled).toBe(true);
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
 
     authority = { state: 'unknown', reason: 'unavailable' };
@@ -178,6 +177,75 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     expect(created.aliases).toEqual({ ja: ['ランタン'] });
     expect(created.statements['schema:inLanguage']![0]!.rank).toBe('normal');
     expect(created.statements['schema:inLanguage']![0]!.references).toHaveLength(2);
+
+    const novel = gameProfileFixture();
+    const novelForm = (
+      <GameProfile
+        creation="visual-novel"
+        locale="en"
+        session="signed-in"
+        transport={novel.transport}
+        search={async () => []}
+        onNavigate={() => {}}
+      />
+    );
+    await render(novelForm);
+    const selected = await canvas().findByRole('button', { name: m.game_visual_novel_selected() });
+    await act(async () => user.click(selected));
+    const genre = pickText(novel.release.properties['schema:genre']!.labels, 'en').text;
+    const picker = canvas().getByRole('combobox', { name: genre }) as HTMLInputElement;
+    expect(picker.value).toBe(visualNovelGenre.labels.en!);
+    expect(window.document.activeElement).toBe(picker);
+    const guide = canvas().getByRole('link', {
+      name: (name) => name.startsWith(m.guide_field_help()),
+    }) as HTMLAnchorElement;
+    expect(new URL(guide.href, 'https://site.test').searchParams.get('returnTo')).toBe(
+      '/en/catalogue/game?genre=visual-novel',
+    );
+    const source = canvas().getByRole('textbox', { name: m.correction_url() }) as HTMLInputElement;
+    expect(source.value).toBe('');
+    await act(async () => {
+      await user.type(source, 'https://example.org/genres');
+      await user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Lantern');
+    });
+    const existing = canvas().getByRole('link', { name: new RegExp(m.catalogue_create_search()) });
+    expect(existing.getAttribute('href')).toBe('/en/search?q=Lantern');
+    await confirm();
+    await waitFor(() => expect(novel.calls.filter((call) => call.method === 'POST')).toHaveLength(1));
+    expect(novel.calls.find((call) => call.method === 'POST')!.body).toMatchObject({
+      type: 'schema:VideoGame',
+      statements: {
+        'schema:genre': [
+          {
+            value: { type: 'value', content: visualNovelGenre.id },
+            references: [
+              {
+                parts: [
+                  { property: { id: 'schema:url' }, value: { type: 'value', content: 'https://example.org/genres' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(novel.calls.filter((call) => call.path === '/v1/subjects/game-genres')).toHaveLength(1);
+
+    novel.setScenario('genre-unavailable');
+    await render(novelForm);
+    await canvas().findByText(m.game_visual_novel_unavailable());
+    expect(host.querySelector('[data-slot="game-initial-fact"]')).toBeNull();
+    novel.setScenario('ready');
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    const addGenre = await canvas().findByRole('button', { name: m.game_visual_novel_add() });
+    expect(host.querySelector('[data-slot="game-initial-fact"]')).toBeNull();
+    await act(async () => user.click(addGenre));
+    expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(1);
+    for (let step = 0; step < 2; ++step)
+      await act(async () => user.click(canvas().getByRole('button', { name: m.recipe_remove_field() })));
+    await choose('wd:Q20631656');
+    await choose('schema:VideoGame');
+    expect(host.querySelector('[data-slot="game-initial-fact"]')).toBeNull();
 
     const switched = gameProfileFixture();
     await render(

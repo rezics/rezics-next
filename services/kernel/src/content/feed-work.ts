@@ -57,6 +57,7 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
   let object: FeedActivityObject;
   let occurredAt: string;
   if (isContent) {
+    if (data.comment === true) return [];
     const threadId = data.threadId as string;
     const itemId = data.itemId as string;
     const threadRoute = feedRoute(threadId);

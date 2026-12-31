@@ -35,11 +35,13 @@ export function ReadingCommunity({
   community,
   queryKey,
   hasReviewSection = false,
+  linksOnly = false,
   ...navigation
 }: ViewNavigation & {
   community?: SubjectCommunity | undefined;
   queryKey?: readonly unknown[] | undefined;
   hasReviewSection?: boolean;
+  linksOnly?: boolean;
 }) {
   const { tabs, labels, locale } = navigation;
   const router = useRouter({ warn: false });
@@ -65,7 +67,7 @@ export function ReadingCommunity({
           ? communityWindowCount(threads.length, region.next, region.reviewTotal)
           : undefined
         : tab.count;
-    const preview = threads.find((thread) => thread.title?.trim());
+    const preview = linksOnly ? undefined : threads.find((thread) => thread.title?.trim());
     return [
       {
         ...destination,

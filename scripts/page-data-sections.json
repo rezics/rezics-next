@@ -98,7 +98,7 @@
     {
       "id": "vn",
       "path": "/en/subjects/{subject}",
-      "seedIdentity": { "provider": "vndb", "sourceKey": "v2002", "nativeType": "wd:Q689445" },
+      "seedIdentity": { "provider": "vndb", "sourceKey": "v2002", "nativeType": "schema:VideoGame" },
       "sections": [
         {
           "id": "related-editions",

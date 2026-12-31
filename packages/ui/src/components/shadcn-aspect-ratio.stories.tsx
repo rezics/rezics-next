@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { storyImage } from '../../../../scripts/storybook/media.ts';
+import { artwork } from '../../../../fixtures/storybook/artwork.ts';
 import { expect, within } from 'storybook/test';
 import { AspectRatio } from '@rezics/ui/shadcn/aspect-ratio';
 import { withSurface } from '../stories/support.tsx';
@@ -18,8 +18,8 @@ const ratioOf = (element: HTMLElement) =>
   element.getBoundingClientRect().width / element.getBoundingClientRect().height;
 
 export const Cover: Story = {
-  render: (args, { globals }) => {
-    const image = storyImage('wave', globals.media);
+  render: (args) => {
+    const image = artwork.wave;
     return (
       <div className="w-40">
         <AspectRatio {...args} className="overflow-hidden rounded-xl bg-muted">
@@ -28,9 +28,9 @@ export const Cover: Story = {
       </div>
     );
   },
-  async play({ canvasElement, globals }) {
+  async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('img', { name: storyImage('wave', globals.media).alt })).toBeVisible();
+    await expect(canvas.getByRole('img', { name: artwork.wave.alt })).toBeVisible();
     const box = canvasElement.querySelector<HTMLElement>('[data-slot="aspect-ratio"]')!;
     await expect(ratioOf(box)).toBeCloseTo(2 / 3, 2);
   },

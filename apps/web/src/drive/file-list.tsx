@@ -304,7 +304,8 @@ export function FileList({
         <ListToolbar
           label={m.library_column_actions()}
           className="border-y py-1 max-md:justify-between max-md:gap-x-0 md:py-2 lg:gap-x-2"
-          filters={
+          scopeClassName="contents"
+          scope={
             <>
               {newEntries.length > 0 && (
                 <>

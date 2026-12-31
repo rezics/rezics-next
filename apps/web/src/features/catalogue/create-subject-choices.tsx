@@ -20,7 +20,9 @@ export function CreateSubjectChoices({
 }) {
   const o = { locale: locale as never };
   const address = { locale };
-  const assets = [
+  const softwareAndAssets = [
+    ['schema:SoftwareApplication', m.rw_catalogue_software_application({}, o)],
+    ['rezics:SoftwareRelease', m.rw_catalogue_software_release({}, o)],
     ['rezics:CreativeAsset', m.rw_catalogue_asset({}, o)],
     ['rezics:AssetVersion', m.rw_catalogue_asset_version({}, o)],
     ['rezics:GameElement', m.rw_catalogue_element({}, o)],
@@ -28,7 +30,7 @@ export function CreateSubjectChoices({
     ['rezics:PackageRelease', m.rw_catalogue_package_release({}, o)],
   ] as const;
   const typeGroups = [
-    { title: m.rw_catalogue_assets({}, o), icon: Boxes, choices: assets },
+    { title: m.rw_catalogue_software_assets({}, o), icon: Boxes, choices: softwareAndAssets },
     {
       title: m.rw_catalogue_models_benchmarks({}, o),
       icon: BrainCircuit,
@@ -58,7 +60,9 @@ export function CreateSubjectChoices({
       links: [
         [catalogueEntries.screen(address), m.rw_catalogue_screen({}, o)],
         [catalogueEntries.gameProfile(address), m.rw_catalogue_game({}, o)],
+        [catalogueEntries.visualNovel(address), m.rw_catalogue_visual_novel({}, o)],
         [catalogueEntries.addon(address), m.rw_catalogue_addon({}, o)],
+        [catalogueEntries.gameProfile({ ...address, type: 'wd:Q20631656' }), m.rw_catalogue_game_release({}, o)],
       ],
     },
     {

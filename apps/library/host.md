@@ -79,7 +79,8 @@ session to the scoped CLI and `agent-mcp` server. Players approve each write pla
 The Library query file takes `kind` as `visual-novels` or `video-games`, an optional `cursor`, and
 an optional `installedOnly` boolean. An optional `installPlatform` such as `steam`, `standalone` or `unknown`
 requires a linked installation from that source. Both filters run locally. Kernel must expose Personal
-Library and Reading Progress for the caller.
+Library and Reading Progress for the caller. Both shelves read games. The `visual-novels` shelf
+resolves the public genre ID without credentials, then requests games with that visible genre.
 `read-library-device` displays an issuer URL and a short code on standard error. Open that address in a browser,
 sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
 The account needs a platform grant for Library device authorization. The command keeps its short-lived access token
@@ -95,8 +96,9 @@ locally. Continue with `next` even when a filtered page is empty. An unavailable
 `installations-unavailable` for an Installed read. For an unfiltered read, the same failure keeps the authorized
 page and sets `installationsUnavailable: true`. In that case, empty `installations` arrays mean the local matches
 could not be read.
-When Kernel reports `semantic_not_ready` for the full shelf view, the command retries that page in the basic
-view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
+When Kernel reports `semantic_not_ready` for `video-games`, the command retries that page in basic view.
+The response keeps the IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
+The `visual-novels` shelf returns `unavailable` if the genre or filtered view cannot be resolved.
 Both commands keep credentials in their own process memory.
 [REZICS account clients and consent](../../docs/capabilities/accounts/clients.md#library-device-authorization)
 

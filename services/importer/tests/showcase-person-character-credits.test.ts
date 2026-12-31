@@ -157,7 +157,7 @@ function workCredits(id: string, person: string, property: string, cited: string
   return {
     subject: {
       id,
-      type: id === angelBeats ? 'schema:TVSeries' : 'wd:Q689445',
+      type: id === angelBeats ? 'schema:TVSeries' : 'schema:VideoGame',
       statements: {
         [property]: [
           {

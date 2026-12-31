@@ -1,6 +1,6 @@
 import { parseDiscoveryFilter, walkDiscoveryFilter } from '@rezics/filter';
 import { parseText, type TextNode } from '../../../../packages/search-text/src/index.ts';
-import { isBookCatalogueSearch } from './search-request';
+import { publicCatalogueFilter } from './search-request';
 import { usesQueryTextOperators } from './query-text-operators';
 import type { SearchLoaderDeps } from './search-params';
 
@@ -34,16 +34,16 @@ function advancedText(state: SearchLoaderDeps): boolean {
   }
 }
 
-/** Only basic native Books results bypass the Search gates. A shareable predicate can still
- * require an account grant. Kinds and property facets always use the observed session. */
+/** Basic Book, Game, application and reviewed genre lists use the public catalogue reader.
+ * Kinds, private resources and property facets use the observed session. */
 export function searchUsesSession(state: SearchLoaderDeps): boolean {
-  return !isBookCatalogueSearch(state) || advancedText(state);
+  return !publicCatalogueFilter(state) || advancedText(state);
 }
 
 /** A closed optional facet must not retire a basic search. A closed grant for a mandatory
  * predicate invalidates the page as well as its continuation. Kernel decides admission. */
 export function searchNeedsAdvanced(state: SearchLoaderDeps): boolean {
-  if (isBookCatalogueSearch(state)) return advancedText(state);
+  if (publicCatalogueFilter(state)) return advancedText(state);
   if (
     state.resourceScope ||
     state.geo ||

@@ -13,6 +13,8 @@ types:
   schema:Country: 'pays'
   schema:Event: 'événement'
 properties:
+  rezics:spinOffOf: 'Dérivé de'
+  wdt:P361: partie de
   rezics:aboutPost: 'Publication de présentation'
   rezics:background: 'Contexte'
   rezics:history: 'Histoire'
@@ -124,6 +126,8 @@ properties:
   schema:startDate: 'date de début'
   schema:endDate: 'date de fin'
 inverseProperties:
+  rezics:spinOffOf: 'Œuvres dérivées'
+  wdt:P361: 'Parties'
   wdt:P840: 'Œuvres situées ici'
   wdt:P166: 'Lauréats'
   schema:citation: 'Cité par'
@@ -173,6 +177,8 @@ typeDescriptions:
   schema:Country: 'Un pays nommé représenté comme une zone administrative.'
   schema:Event: 'Un événement délimité doté de sa propre identité, distinct de son lieu et de ses participants.'
 propertyDescriptions:
+  rezics:spinOffOf: 'L’œuvre d’origine dont dérive cette œuvre secondaire.'
+  wdt:P361: 'L’œuvre plus vaste contenant celle-ci, par exemple un récit principal ou une compilation.'
   rezics:aboutPost: 'La présentation détaillée peut inclure des médias. Collez le lien vers la version publique souhaitée d’une publication associée à cette fiche et choisissez sa langue.'
   rezics:background: 'Présentez les origines ou la création du sujet en citant vos sources.'
   rezics:history: 'Retracez son évolution dans le temps en citant vos sources.'
@@ -234,7 +240,7 @@ propertyDescriptions:
   wdt:P648: 'Un identifiant Open Library, comme OL45804W, OL7353617M ou OL23919A ; pas l’URL de la fiche.'
   wdt:P5732: 'L’identifiant numérique d’un titre Bangumi, par exemple 123 ; distinct des identifiants de personnes et de personnages.'
   wdt:P6298: 'L’identifiant numérique d’une personne sur Bangumi, distinct de ceux des titres et personnages.'
-  wdt:P3180: 'Un identifiant VNDB avec son préfixe d’entité, comme v17, r123, p1 ou s1 ; pas une URL.'
+  wdt:P3180: 'Saisissez l’identifiant VNDB complet, par exemple v17 pour un jeu ou r123 pour une édition. Conservez le préfixe pour les autres entrées, comme p1 ou s1.'
   schema:illustrator: 'Une personne ou organisation créditée pour les illustrations de cette œuvre ou publication.'
   schema:director: 'Une personne ou organisation créditée pour la réalisation de cette œuvre ou publication.'
   schema:musicBy: 'Une personne ou organisation créditée pour la composition musicale.'

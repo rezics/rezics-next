@@ -120,6 +120,28 @@
 .list .marker {
   order: 1;
 }
+.list[data-slot='chapter-list']:not([data-overlay]) {
+  & .marker {
+    order: 0;
+    padding: 0;
+    background: none;
+    font-size: 13px;
+  }
+  & .entry[data-current] {
+    color: var(--active);
+  }
+  & .thumbnail {
+    width: min(34%, 7.5rem);
+  }
+  @container watch (width < 47rem) {
+    & .entry {
+      padding: 5px 8px;
+    }
+    & .thumbnail {
+      width: clamp(4.75rem, 28%, 7rem);
+    }
+  }
+}
 .entry[data-current] .marker,
 .strip .entry[data-current] {
   color: var(--active);

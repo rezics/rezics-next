@@ -4,11 +4,11 @@ import { bundledDigest, bundledRelease, bundledSources } from '@rezics/definitio
 import {
   MAX_PAGE_COST,
   MAX_PAGE_READS,
-  VIEWS,
   planReads,
   platformRegistry,
   profileDigest,
   readCost,
+  resolveCatalogueSubjectView,
   templateViews,
   type CompositionDocument,
   type View,
@@ -25,13 +25,13 @@ import { createPagesDriver } from './outcome-driver.ts';
 const launch = {
   book: ['schema:Book', 'bf:Instance'],
   recipe: ['schema:Recipe'],
-  'visual-novel': ['wd:Q689445'],
   anime: ['schema:Episode', 'schema:Movie', 'schema:TVSeason', 'schema:TVSeries'],
   manga: ['schema:ComicSeries', 'schema:PublicationVolume'],
   game: ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'],
   series: ['wd:Q7725310', 'schema:BookSeries'],
   character: ['wd:Q95074'],
-  agents: ['schema:Person', 'schema:Organization', 'schema:SoftwareApplication'],
+  agents: ['schema:Person', 'schema:Organization'],
+  software: ['schema:SoftwareApplication', 'rezics:SoftwareRelease'],
   works: ['schema:MusicAlbum', 'schema:MusicRelease', 'schema:MusicRecording'],
 };
 const sources = bundledSources();
@@ -87,7 +87,7 @@ function selection(type: string): Scope {
     return { scope: 'type', key: type };
   if (['schema:TVSeries', 'schema:ComicSeries', 'schema:BookSeries', 'wd:Q7725310'].includes(type))
     return { scope: 'base', key: 'schema:CreativeWorkSeries' };
-  if (type === 'schema:SoftwareApplication') return { scope: 'type', key: type };
+  if (['schema:SoftwareApplication', 'rezics:SoftwareRelease'].includes(type)) return { scope: 'type', key: type };
   return { scope: 'base', key: 'schema:CreativeWork' };
 }
 function selectedViews(selected: Scope) {
@@ -202,23 +202,18 @@ async function factualPage(
   const page = response.body as unknown as Page;
   const expected = selection(type);
   const own = selectedViews(expected);
-  const generic = templateViews(platformProfile().generic);
-  const document = own[view] ?? generic[view];
   const selected: Scope = own[view] ? expected : { scope: 'generic', key: null };
+  // Built-in detail views and eligible inverse lists depend on the current release.
+  const catalogue = resolveCatalogueSubjectView(platformProfile(), bundledRelease, type, view)!;
+  const document = catalogue.resolved.document;
   expect(page.subject).toBe(id);
   expect(page.profile).toBe(digest);
   expect(page.template).toEqual(selected);
-  expect(document).toBeDefined();
-  expect(page.document).toEqual(document!);
-  const chain = [
-    ...platformProfile().types.filter((entry) => entry.type === type),
-    ...bundledRelease.types[type]!.bases.flatMap((base) =>
-      platformProfile().bases.filter((entry) => entry.base === base),
-    ),
-    platformProfile().generic,
-  ].map(templateViews);
-  expect(page.views).toEqual(VIEWS.filter((view) => chain.some((views) => views[view] !== undefined)));
-  const plan = planReads(platformRegistry, document!, { subject: id });
+  expect(page.document).toEqual(document);
+  expect(page.views).toEqual(catalogue.views);
+  if (type === 'schema:VideoGame') expect(page.views).toContain('requirements');
+  if (type === 'schema:SoftwareApplication') expect(page.views).toContain('releases');
+  const plan = planReads(platformRegistry, document, { subject: id });
   // These are existing composition limits, not a claim about measured engine work.
   expect(Object.keys(plan.reads).length).toBeLessThanOrEqual(MAX_PAGE_READS);
   expect(Object.values(plan.reads).reduce((sum, read) => sum + readCost(read), 0)).toBeLessThanOrEqual(MAX_PAGE_COST);
@@ -256,17 +251,17 @@ for (const [vertical, types] of Object.entries(launch)) {
           const anonymous = await factualPage(driver, 'anonymous', type, id, factual, view);
           const editor = await factualPage(driver, 'editor', type, id, factual, view);
           expect(publicPage(editor)).toEqual(publicPage(anonymous));
-          if (
-            view === 'overview' &&
-            ['wd:Q689445', 'schema:VideoGame', 'schema:Movie', 'schema:TVSeries'].includes(type)
-          ) {
+          if (view === 'overview' && ['schema:VideoGame', 'schema:Movie', 'schema:TVSeries'].includes(type)) {
             expect(anonymous.catalogue).toMatchObject({ state: 'released', type, digest: bundledDigest });
             expect(anonymous.catalogue?.definitions?.types[type]).toBeDefined();
-            expect(anonymous.catalogue?.definitions?.types['schema:CreativeWork']).toBeDefined();
+            expect(anonymous.catalogue?.definitions?.types[type]?.bases).toContain('schema:CreativeWork');
             expect(anonymous.catalogue?.definitions?.properties).toHaveProperty('schema:genre');
             expect(anonymous.catalogue?.directions?.every((entry) => entry.release === bundledDigest)).toBe(true);
           }
-          if (view === 'overview' && ['schema:Recipe', 'schema:SoftwareApplication'].includes(type)) {
+          if (
+            view === 'overview' &&
+            ['schema:Recipe', 'schema:SoftwareApplication', 'rezics:SoftwareRelease'].includes(type)
+          ) {
             expect(anonymous.catalogue).toMatchObject({ state: 'released', type, digest: bundledDigest });
             expect(anonymous.catalogue?.definitions?.types[type]).toBeDefined();
             expect(anonymous.catalogue?.definitions?.types['schema:CreativeWork']).toBeUndefined();

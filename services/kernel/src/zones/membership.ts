@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import type { FilterDocument } from '@rezics/filter';
+import { readGameGenreFilter, type FilterDocument, type GameGenreFilter } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem.ts';
@@ -31,6 +31,8 @@ import type {
   ScopeNameSortTuple,
   ScopeCollectionsSortTuple,
 } from '../search/scope-source.ts';
+import { resolvedGameGenreFilter } from '../search/game-genre.ts';
+import { gameScopeBatch, gameScopeKind, gameScopeKinds, gameScopeType, openGameScope } from './game-scope.ts';
 
 // Native observations contain bigint positions. Preserve their exact decimal value in commitments.
 export const zoneDigest = (value: unknown) =>
@@ -70,6 +72,8 @@ export type ZoneStream = {
   basis: unknown;
   prefix(after: ZoneKey | null, quota: number): Promise<ZonePrefix>;
   member(id: string, pending?: ZonePending): Promise<ZoneVerdict>;
+  /** One request-local batch. A closing batch is independent of every earlier verdict. */
+  observe?(ids: readonly string[], closing: boolean): Promise<ZoneStream['member']>;
 };
 
 /** Bytewise native order. UTF-8 comparison agrees with the engine's scalar order, including astral text. */
@@ -183,6 +187,16 @@ class ZoneWorkLedger {
     actual?: (result: T) => Partial<WorkDimensions>,
   ): Promise<T> {
     return this.host.bounded(this.allowance(), cost, operation, actual, (receipt) => this.take(receipt));
+  }
+  /** Linked genre evidence is structural work, shared by all lists in this request. */
+  async structural<T>(operation: () => Promise<T>): Promise<T> {
+    const saved = this.selected;
+    this.select('game-genre', 'id', 1);
+    try {
+      return await operation();
+    } finally {
+      this.selected = saved;
+    }
   }
   orderedAvailable(): boolean {
     return (this.reads.get(this.selected)?.engine ?? 0) <= 4;
@@ -436,18 +450,73 @@ export async function createZoneMembership(
       },
     };
   }
-  const catalogue =
-    input.filter &&
-    (bookListScopeFilter(input.sources.scopes, input.filter) ??
-      assetListScopeFilter(input.sources.scopes, input.filter));
+  const selected = input.filter && readGameGenreFilter(input.filter);
+  const clauses = input.filter ? ('and' in input.filter ? input.filter.and : [input.filter]) : [];
+  const kinds = gameScopeKinds(input.sources.scopes, selected).filter((kind) => {
+    const type = gameScopeType(kind);
+    return clauses.every((clause) => !('type' in clause) || clause.type.in.includes(type));
+  });
+  const ordinary = input.sources.scopes.filter((saved) => !gameScopeKind(saved));
+  const game = kinds.length || selected ? await openGameScope(deps, input) : undefined;
+  const list = selected && game?.genreId ? resolvedGameGenreFilter(selected, game.genreId) : input.filter;
+  function gameStream(
+    terms: readonly GameGenreFilter[],
+    prepared?: PreparedSearchScope,
+    restriction: 'genre' | 'predicate' | 'mount' = 'genre',
+  ): ZoneStream {
+    const native = prepared && scopeStream(prepared);
+    const observe: NonNullable<ZoneStream['observe']> = async (ids, closing) => {
+      const matches = await game!.matches(ids, terms, closing);
+      if (prepared && restriction !== 'mount' && closing)
+        await work.run((allowance) => search().confirmPublic(prepared, allowance));
+      return async (id, pending) => {
+        if (!matches.has(id)) return { value: false };
+        return restriction !== 'genre' && native ? native.member(id, pending) : { value: true };
+      };
+    };
+    return {
+      basis: {
+        release: input.sources.releaseDigest,
+        native: native?.basis ?? null,
+        genre: game!.genreId ?? null,
+        terms,
+      },
+      async prefix(after, quota) {
+        // Reserve the linked evidence and its closing reread under the existing structural root.
+        return native
+          ? native.prefix(after, Math.min(gameScopeBatch, quota))
+          : { rows: [], covered: after, exhausted: true };
+      },
+      observe,
+      async member(id, pending) {
+        return (await observe([id], true))(id, pending);
+      },
+    };
+  }
+  if (game && !game.genreId) {
+    // A missing reviewed binding cannot widen the predicate to every Game or Release.
+    streams.push(gameStream(kinds));
+  } else if (game && kinds.length) {
+    const candidates = kinds.map((kind) => resolvedGameGenreFilter(kind, game.genreId!));
+    const candidate = candidates.length === 1 ? candidates[0]! : { or: candidates };
+    const additional = !selected && clauses.some((clause) => !('type' in clause));
+    const filter = additional ? { and: [...clauses, candidate] } : candidate;
+    streams.push(
+      gameStream(kinds, await prepareScope(filter, input.sources.releaseDigest), additional ? 'predicate' : 'genre'),
+    );
+  }
+  const catalogue = list && (bookListScopeFilter(ordinary, list) ?? assetListScopeFilter(ordinary, list));
   if (catalogue) streams.push(scopeStream(await prepareScope(catalogue, input.sources.releaseDigest)));
   else
-    for (const saved of input.sources.scopes) {
-      const filter: FilterDocument = input.filter ? { and: [{ saved }, input.filter] } : { saved };
-      streams.push(scopeStream(await prepareScope(filter, input.sources.releaseDigest)));
+    for (const saved of ordinary) {
+      if (selected && !game?.genreId) continue;
+      const filter: FilterDocument = list ? { and: [{ saved }, list] } : { saved };
+      const prepared = await prepareScope(filter, input.sources.releaseDigest);
+      streams.push(selected ? gameStream([selected], prepared, 'predicate') : scopeStream(prepared));
     }
   const mounted = input.collection ? [input.collection] : input.sources.mounts;
   for (const id of mounted) {
+    if (selected && !game?.genreId) continue;
     let prepared: PreparedCollectionSource;
     try {
       prepared = (await work.run((allowance) => collections.prepare({ ...context, collectionId: id, allowance })))
@@ -457,11 +526,12 @@ export async function createZoneMembership(
       if (error instanceof ProblemError && error.code === 'not_found') continue;
       throw error;
     }
-    if (order !== 'id' || input.filter) {
+    if (order !== 'id' || list) {
       // A Collection is the native population, not an owner predicate or a public Search result page.
       // The shared compiler admits the TypeList conjunct together with population and actual output order.
-      if (!input.filter) return zoneUnavailable();
-      streams.push(scopeStream(await prepareScope(input.filter, undefined, prepared)));
+      if (!list) return zoneUnavailable();
+      const mountedScope = await prepareScope(list, selected ? input.sources.releaseDigest : undefined, prepared);
+      streams.push(selected ? gameStream([selected], mountedScope, 'mount') : scopeStream(mountedScope));
       continue;
     }
     const ref = { route: routeOf(id)!, collectionId: id, deadline: input.deadline };
@@ -522,26 +592,39 @@ export async function createZoneMembership(
     basis,
     order,
     prefixAvailable: () => order === 'id' || work.orderedAvailable(),
-    /** Unknown sources can be bypassed only by an actual current true source. No cached truth vector. */
-    async contains(id: string, pending?: ZonePending, preferred?: number): Promise<ZoneVerdict> {
-      let unresolved: ZonePending | undefined;
-      let unknown = false;
-      const indices = streams.map((_, index) => index);
-      if (preferred !== undefined && preferred >= 0 && preferred < indices.length)
-        (indices.splice(indices.indexOf(preferred), 1), indices.unshift(preferred));
-      for (const index of indices) {
-        const result = await streams[index]!.member(
-          id,
-          pending?.source === index && pending.subject === id ? pending : undefined,
-        );
-        if (result.value === true) return { value: true, source: index };
-        if (result.value === 'not_proven') {
-          unknown = true;
-          if (!unresolved && result.pending) unresolved = { ...result.pending, source: index };
-        }
-      }
-      return { value: unknown ? 'not_proven' : false, ...(unresolved ? { pending: unresolved } : {}) };
-    },
+    contains: unionMembers(streams.map((stream) => stream.member)),
   };
 }
 export type ZoneMembership = Awaited<ReturnType<typeof createZoneMembership>>;
+
+/** A native batch only lives for this union step. Neither its result nor its authority enters a continuation. */
+export async function observeZoneMembers(membership: ZoneMembership, ids: readonly string[], closing: boolean) {
+  if (!membership.streams.some((stream) => stream.observe)) return membership.contains;
+  const members: ZoneStream['member'][] = [];
+  for (const stream of membership.streams)
+    members.push(stream.observe ? await stream.observe(ids, closing) : stream.member);
+  return unionMembers(members);
+}
+
+/** Unknown sources can be bypassed only by an actual current true source. */
+function unionMembers(members: ZoneStream['member'][]) {
+  return async (id: string, pending?: ZonePending, preferred?: number): Promise<ZoneVerdict> => {
+    let unresolved: ZonePending | undefined;
+    let unknown = false;
+    const indices = members.map((_, index) => index);
+    if (preferred !== undefined && preferred >= 0 && preferred < indices.length)
+      (indices.splice(indices.indexOf(preferred), 1), indices.unshift(preferred));
+    for (const index of indices) {
+      const result = await members[index]!(
+        id,
+        pending?.source === index && pending.subject === id ? pending : undefined,
+      );
+      if (result.value === true) return { value: true, source: index };
+      if (result.value === 'not_proven') {
+        unknown = true;
+        if (!unresolved && result.pending) unresolved = { ...result.pending, source: index };
+      }
+    }
+    return { value: unknown ? 'not_proven' : false, ...(unresolved ? { pending: unresolved } : {}) };
+  };
+}

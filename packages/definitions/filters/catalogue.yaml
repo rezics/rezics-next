@@ -63,6 +63,32 @@ software:
   filter:
     type:
       in: ['schema:SoftwareApplication', 'rezics:SoftwareRelease']
+applications:
+  labels:
+    en: Software applications
+    zh-Hant: 應用軟體
+    zh-Hans: 应用软件
+    ja: アプリケーション
+    ko: 응용 소프트웨어
+    de: Anwendungen
+    fr: Applications
+    es: Aplicaciones
+  filter:
+    type:
+      in: ['schema:SoftwareApplication']
+applications-and-games:
+  labels:
+    en: Applications and video games
+    zh-Hant: 應用軟體與電子遊戲
+    zh-Hans: 应用软件和电子游戏
+    ja: アプリケーションとゲーム
+    ko: 응용 소프트웨어와 비디오 게임
+    de: Anwendungen und Videospiele
+    fr: Applications et jeux vidéo
+    es: Aplicaciones y videojuegos
+  filter:
+    type:
+      in: ['schema:SoftwareApplication', 'schema:VideoGame']
 music:
   labels:
     en: Albums, compositions, recordings and music releases

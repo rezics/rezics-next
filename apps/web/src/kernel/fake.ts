@@ -14,6 +14,8 @@ import {
   type PresentationProfile,
 } from '@rezics/composition';
 import platformProfileJson from '@rezics/composition/profiles/platform.json' with { type: 'json' };
+import { readGameGenreFilter } from '@rezics/filter';
+import { visualNovelSubjects } from './fake/game-genre-selector';
 import type { Related, Subject, Summary } from '../subject/read-contract';
 import { demoAgentAccounts, demoAgentSubjects } from './agent-fixtures';
 import { fakeAdmitted } from './fake-admissions';
@@ -862,64 +864,31 @@ function searchHit(fixtures: Fixtures, subject: FixtureSubject) {
   };
 }
 
-/** Subjects with a statement of that property naming one of the filter's subjects. */
+/** Only the configured type, relation and reviewed selectors can be answered by this demo. */
 function searchRead(fixtures: Fixtures, read: Extract<PageRead, { kind: 'search' }>) {
   const filter = read.body.filter;
-  // This fixture has no native evaluator or cursor producer for configured FilterDocuments.
-  if (
-    ('cursor' in read && read.cursor) ||
-    (!('type' in filter) && !('statement' in filter && 'in' in filter.statement))
-  )
-    return undefined;
-  if (fixtures.searchWithoutTotal) {
-    const named = 'statement' in filter && 'in' in filter.statement ? filter.statement : undefined;
-    const ids = new Set(named?.in ?? []);
-    const matched = fixtures.subjects.filter((subject) =>
-      'type' in filter
-        ? filter.type.in.includes(subject.type)
-        : !!named &&
-          !!subject.statements[named.property]?.some(
-            (statement) =>
-              statement.value.type === 'value' &&
-              typeof statement.value.content === 'string' &&
-              ids.has(statement.value.content),
-          ),
-    );
-    matched.sort(byEnglishLabel);
-    return {
-      subjects: matched.slice(0, read.body.limit).map((subject) => searchHit(fixtures, subject)),
-      next: null,
-      as_of: '2026-10-26T00:00:00.000Z',
-    };
-  }
-  if ('type' in filter) {
-    const types = new Set(filter.type.in);
-    const matched = fixtures.subjects.filter((subject) => types.has(subject.type)).sort(byEnglishLabel);
-    const subjects = matched.slice(0, read.body.limit).map((subject) => searchHit(fixtures, subject));
-    return {
-      subjects,
-      total: { value: matched.length, relation: 'exact' as const },
-      next: null,
-      as_of: '2026-10-26T00:00:00.000Z',
-    };
-  }
+  if ('cursor' in read && read.cursor) return undefined;
+  const byType = 'type' in filter ? filter.type.in : undefined;
   const named = 'statement' in filter && 'in' in filter.statement ? filter.statement : undefined;
   const ids = new Set(named?.in ?? []);
-  const matched = named
-    ? fixtures.subjects.filter((subject) =>
-        subject.statements[named.property]?.some(
-          (statement) =>
-            statement.value.type === 'value' &&
-            typeof statement.value.content === 'string' &&
-            ids.has(statement.value.content),
-        ),
-      )
-    : [];
+  const genre = readGameGenreFilter(filter);
+  const matched = genre
+    ? visualNovelSubjects(fixtures, genre)
+    : byType
+      ? fixtures.subjects.filter((subject) => byType.includes(subject.type))
+      : named
+        ? fixtures.subjects.filter((subject) =>
+            subject.statements[named.property]?.some(
+              ({ value }) => value.type === 'value' && typeof value.content === 'string' && ids.has(value.content),
+            ),
+          )
+        : undefined;
+  // Other configured FilterDocuments need a native evaluator.
+  if (!matched) return undefined;
   matched.sort(byEnglishLabel);
-  const subjects = matched.slice(0, read.body.limit).map((subject) => searchHit(fixtures, subject));
   return {
-    subjects,
-    total: { value: matched.length, relation: 'exact' as const },
+    subjects: matched.slice(0, read.body.limit).map((subject) => searchHit(fixtures, subject)),
+    ...(!fixtures.searchWithoutTotal && { total: { value: matched.length, relation: 'exact' as const } }),
     next: null,
     as_of: '2026-10-26T00:00:00.000Z',
   };

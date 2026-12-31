@@ -92,7 +92,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One Sort menu changes the field and direction. View changes the cover size or switches to a list or table. Show changes the visible table columns. The same commands open in sheets on touch screens.',
+          'Sort opens beside the current order on desktop and touch screens. View changes the cover size or switches to a list or table. Show changes the visible table columns.',
       },
     },
   },
@@ -147,11 +147,9 @@ export const MenuOpen: Story = {
     const canvas = within(canvasElement);
     const { sort, descending } = args.labels;
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(sort) }));
-    const touch = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
-    const panel = await settled(await screen.findByRole(touch ? 'dialog' : 'menu', { name: new RegExp(sort) }));
-    const role = touch ? 'radio' : 'menuitemradio';
+    const panel = await settled(await screen.findByRole('menu', { name: new RegExp(sort) }));
     const current = args.sorts.find((option) => option.value === args.sort)!;
-    await expect(within(panel).getByRole(role, { name: current.label })).toBeChecked();
-    await expect(within(panel).getByRole(role, { name: descending })).toBeChecked();
+    await expect(within(panel).getByRole('menuitemradio', { name: current.label })).toBeChecked();
+    await expect(within(panel).getByRole('menuitemradio', { name: descending })).toBeChecked();
   },
 };

@@ -195,12 +195,11 @@ actions bring the linked Account overview to 15 reads and 83 slots within the sh
 Both templates define the `posts`, `reviews` and `collections` views with the same components, `paged` and at
 their largest limits (20, 20 and 24). Route `/` is the site home template: its `Heading`, then the `personal`
 slot, then one `TypeList` per vertical: Books (`schema:Book`), Films and series (`schema:TVSeries` and
-`schema:Movie`), Visual novels (`wd:Q689445`) and Recipes (`schema:Recipe`), sorted by
-`collections` with limit 12 and titled with the vertical's name. The home has no `LinkGrid`: a
-grid of category links would repeat the `TypeList` headings below it. The centered site header supplies the sole Home search entry. The website renders each
-`TypeList` as a row of covers with the read's total count and a See all link to
-`/search?type=` plus the list's first type CURIE, percent-encoded. Every text is written in the
-eight UI locales. Resolution is route,
+`schema:Movie`), Visual novels (`schema:VideoGame` with the saved `visual-novel/all` filter)
+and Recipes (`schema:Recipe`). Each section requests up to 12 works. Visual novels are sorted by
+name and the other sections by collections. The centered site header supplies the sole Home search entry.
+See all links use the page address and node ID at `/search/list`, so the server reapplies each list's
+complete selector, including its genre filter. Every text is written in the eight UI locales. Resolution is route,
 then type, then base, then generic, so `/` uses the home template, a person, organisation,
 concept or fictional character uses its type template, a series uses
 `schema:CreativeWorkSeries`, another bundled work uses `schema:CreativeWork`, and every other

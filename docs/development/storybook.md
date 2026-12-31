@@ -71,9 +71,9 @@ page matters. A sparse page with a cursor and an exhausted page answer different
 actual continuation and return control. Keep hundreds of rows for a specific scale requirement such as
 virtualization, a distant cursor or compressed pagination. Generate those windows on demand in that scenario.
 
-All catalogues may use [external media](../../fixtures/storybook/README.md), including images, audio,
-video, animation and 3D models. Mix in original or generated work. Explore random sources and pin
-reviewed examples. Fit the frame to the task. Preserve missing, broken and restricted states.
+Use [online images](../../fixtures/storybook/README.md) throughout. Use R2 for specific images
+and a public image service for generic ones. Preserve missing, broken and restricted states.
+Stories can also use audio, video, animation and 3D models.
 
 Use pagination or virtualization to bound rendered rows. Check the amount of data fetched and retained separately
 from the number of mounted rows. A server cursor bounds a response. The consumer still decides whether each

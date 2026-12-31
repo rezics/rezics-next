@@ -9,7 +9,7 @@ import {
 } from '../../src/presentation/catalogue-page-metadata/index.ts';
 
 test('released CreativeWork descendants carry only their current bounded tag and relation definitions', () => {
-  for (const type of ['wd:Q689445', 'schema:VideoGame', 'schema:Movie', 'schema:TVSeries']) {
+  for (const type of ['schema:VideoGame', 'schema:Movie', 'schema:TVSeries']) {
     const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);
     expect(page).toMatchObject({ state: 'released', type, digest: bundledDigest });
     expect(page?.definitions?.types[type]).toBeDefined();
@@ -30,7 +30,13 @@ test('released CreativeWork descendants carry only their current bounded tag and
 });
 
 test('standalone catalogue readers receive their released fields without CreativeWork ancestry', () => {
-  for (const type of ['schema:Recipe', 'schema:SoftwareApplication', 'rezics:Benchmark', 'rezics:AIModelRelease']) {
+  for (const type of [
+    'schema:Recipe',
+    'schema:SoftwareApplication',
+    'rezics:SoftwareRelease',
+    'rezics:Benchmark',
+    'rezics:AIModelRelease',
+  ]) {
     const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);
     expect(page).toMatchObject({ state: 'released', type, digest: bundledDigest });
     expect(page?.definitions?.types[type]).toBeDefined();
@@ -54,8 +60,9 @@ test('application pages describe only the admitted current release scalars witho
   const page = cataloguePageMetadata(bundledRelease, bundledDigest, type);
   for (const id of ['schema:softwareVersion', 'schema:datePublished']) {
     expect(page?.definitions?.properties[id]).toEqual(bundledRelease.properties[id]);
-    expect(page?.definitions?.types[type]?.properties).not.toContain(id);
   }
+  expect(page?.definitions?.types[type]?.properties).toContain('schema:datePublished');
+  expect(page?.definitions?.types[type]?.properties).not.toContain('schema:softwareVersion');
   expect(page?.definitions?.properties['rezics:releaseNotes']).toBeUndefined();
   const changed = structuredClone(bundledRelease);
   const fields = changed.types[release]!.properties;

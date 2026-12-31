@@ -36,7 +36,10 @@ account, Access and native transport boundary as ordinary operation. Use the mat
 each account command body and header. Provision separate Global grants for batch write and proposal.
 Configure receipt keys on every command pool before setup. Identity-only cases keep the minimum
 scopes. The catalogue run needs base and VNDB scopes, `subject:read`, `context:accept` and
-`context:adopt`. Only [the reviewed merge](graph.md#verify-a-reviewed-person-merge) adds `subject:merge`.
+`context:adopt`. [The reviewed Person merge](graph.md#verify-a-reviewed-person-merge) and
+[reviewed game binding](graph.md#bind-two-reviewed-game-identifiers) require `subject:merge`.
+The full showcase shares one game for Bangumi 3154 and VNDB v2002, then publishes the independently
+reviewed visual-novel genre for v2002 and v4. Check `gameGenres` for each public selection.
 
 Serialize Auth hosts sharing the process runtime. Shut down the Auth executor before launching an
 isolated media worker. Install synchronous SQL compilation, then native History composition before

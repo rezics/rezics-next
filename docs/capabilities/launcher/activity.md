@@ -19,8 +19,14 @@ Subject if the match is wrong. The queue remains accessible even when an install
 | View | Review and effect |
 | --- | --- |
 | Library status | Read the current entry. Pick a status to create it or change the reviewed revision and incarnation. |
-| Progress | Choose a specific playthrough or start a new one. Games use minutes and visual novels use percent. After a new session is acknowledged, reopen Progress to select it. Enter the amount reached. Completion and abandonment each require their own decision. |
+| Progress | Review a playthrough or start a new one. All games, including visual novels, can track minutes, percent or both. Completion and abandonment each require their own decision. |
 | Global rating | Read your vote on the standard work question. Choose 0–10 in half steps or remove an existing vote. A zero is a real vote. Votes contribute to the public aggregate. |
+
+For a new game session, choose **Minutes**, **Percent** or **Minutes and percent**. Send the queued
+session, then reopen **Progress**. To record 120 minutes and 35% in the same playthrough, queue and
+send 120 minutes, reopen the session at its new revision, then queue and send 35 percent. Each
+[measure](../library/progress-measures.md#playing-a-game) retains its own value. Changing the game's
+genre preserves the link and both values. A game release can support different measures.
 
 Each choice is queued independently. Elapsed time never sets a status, progress amount, completion or
 rating. Activity does not read a local journal, route checklist, note, screenshot, save or executable.

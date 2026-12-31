@@ -1,3 +1,4 @@
+import { isBangumiVideoGame } from '@rezics/conversion/bangumi';
 import { bangumiCharacterKind } from '@rezics/conversion/cross-media-entities';
 import { importCommandPages } from '../../../api/import-client.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -86,7 +87,7 @@ function selectedNeed(plan: CrossMediaPlan, workTypes: readonly SupportedWorkTyp
         (record) =>
           record.payload &&
           typeof record.payload === 'object' &&
-          (record.payload.type === 2 || record.payload.type === 4) &&
+          (record.payload.type === 2 || isBangumiVideoGame(record.payload)) &&
           selectedTypes.has(record.payload.type),
       )
       .map((record) => record.key),

@@ -75,7 +75,7 @@ export function RecentPanel({
           aria-label={m.header_search_recent({}, options)}
           className="space-y-2"
         >
-          <h2 className="ps-3 font-semibold wrap-anywhere">
+          <h2 className="ms-3 font-semibold wrap-anywhere">
             <a
               href={`/${locales.find((locale) => locale === language) ?? 'en'}/search/history`}
               className="ui-touch-target inline-flex items-center gap-1 hover:underline"

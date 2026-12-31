@@ -1,12 +1,14 @@
+import { artworkUrl } from '../../../../../fixtures/storybook/images';
 import { Compass, FlaskConical, Gamepad2, Puzzle, Sprout, Timer } from 'lucide-react';
-import glasshouse from './art/glasshouse.webp?url';
-import harbour from './art/harbour.webp?url';
-import lanterns from './art/lanterns.webp?url';
-import post from './art/post.webp?url';
-import signal from './art/signal.webp?url';
-import station from './art/station.webp?url';
 import { gameFixtureStudios, gameFixtures } from './game-fixtures';
 import { sampleEntries, type SampleList, type SampleWork } from './sample-page';
+
+const glasshouse = artworkUrl('glasshouse');
+const harbour = artworkUrl('harbour');
+const lanterns = artworkUrl('lanterns');
+const post = artworkUrl('post');
+const signal = artworkUrl('signal');
+const station = artworkUrl('station');
 
 export const games = {
   harbour: {

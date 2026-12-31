@@ -4,7 +4,6 @@ export function ratingTargetGrain(type: string | undefined): 'work' | 'release' 
   switch (type) {
     case 'schema:Book':
     case 'schema:VideoGame':
-    case 'wd:Q689445':
     case 'wd:Q209163':
     case 'schema:TVSeries':
     case 'schema:TVSeason':

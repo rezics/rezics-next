@@ -29,7 +29,7 @@ export function videoGalleryPurpose(
   holderType: string | undefined,
   role: string | undefined,
 ): VideoGalleryPurpose | null {
-  if (holderType !== 'schema:VideoGame' && holderType !== 'wd:Q689445') return null;
+  if (holderType !== 'schema:VideoGame') return null;
   switch (role) {
     case 'trailer':
     case 'teaser':

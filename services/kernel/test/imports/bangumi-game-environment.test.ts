@@ -27,6 +27,7 @@ function authoredGame() {
   return {
     id: Number(externalId),
     type: 4,
+    platform: 4001,
     name: 'CLANNAD',
     name_cn: '中文题名',
     infobox: `{{Infobox Game
@@ -175,7 +176,7 @@ test('imported Game platform and engine Concepts are independently adopted, curr
     async function* dump() {
       yield new TextEncoder().encode(`${JSON.stringify(authoredGame())}\n`);
     }
-    expect(converter_revision).toBe('bangumi@17');
+    expect(converter_revision).toBe('bangumi@18');
     expect((await importer.runDump(createSourceRegistration('bangumi'), dump())).status).toBe('committed');
     const claim = importer.session.bindings.claim({ source: 'bangumi', external_id: externalId });
     expect(claim?.state).toBe('bound');

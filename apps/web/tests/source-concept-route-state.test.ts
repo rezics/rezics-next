@@ -27,10 +27,10 @@ const visit: ConceptVisitDescriptor = {
   works: {
     property: 'rezics:conceptTag',
     scheme: '00000000-0000-4000-8000-000000000003',
-    type: 'rezics:VisualNovel',
+    type: 'schema:VideoGame',
     includeChildren: true,
     spoilerThreshold: 2,
-    conditionText: JSON.stringify({ kind: { in: ['rezics:VisualNovel'] } }),
+    conditionText: JSON.stringify({ kind: { in: ['schema:VideoGame'] } }),
     tagQualifiersText: JSON.stringify([{ property: 'rezics:tagWeight', gte: '1' }]),
   },
 };

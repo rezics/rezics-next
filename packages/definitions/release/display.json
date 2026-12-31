@@ -71,12 +71,12 @@
         "series"
       ]
     },
-    "schema:VideoGame": {
+    "wd:Q209163": {
       "property": "rezics:gamePart",
       "direction": "forward",
       "capabilities": []
     },
-    "wd:Q209163": {
+    "schema:VideoGame": {
       "property": "rezics:gamePart",
       "direction": "forward",
       "capabilities": []
@@ -179,11 +179,6 @@
     },
     "rezics:SoftwareRelease": {
       "property": "rezics:softwarePart",
-      "direction": "forward",
-      "capabilities": []
-    },
-    "wd:Q689445": {
-      "property": "rezics:gamePart",
       "direction": "forward",
       "capabilities": []
     },
@@ -535,16 +530,6 @@
       "zh-Hans": "作品中有名称且按顺序排列的一段集数或章节范围，以首尾编号界定。",
       "zh-Hant": "作品內具有名稱且依序排列的一段集數或章節，以起訖編號界定範圍。"
     },
-    "schema:VideoGame": {
-      "de": "Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.",
-      "en": "A video game work with its aggregate platform information; distinct from a specific software release or personal copy.",
-      "es": "Un videojuego como obra con información conjunta de plataformas; distinto de un lanzamiento de software o una copia personal.",
-      "fr": "Un jeu vidéo en tant qu’œuvre avec ses plateformes agrégées ; distinct d’une édition logicielle donnée ou d’un exemplaire personnel.",
-      "ja": "対応機種の集約情報を持つゲーム作品。特定のソフトウェアリリースや個人の所蔵物とは区別します。",
-      "ko": "여러 플랫폼 정보를 모아 기록하는 게임 작품입니다. 특정 소프트웨어 출시판이나 개인 소장본과 구별합니다.",
-      "zh-Hans": "汇总平台信息的电子游戏作品，与具体软件发行版及个人副本分开。",
-      "zh-Hant": "彙整平台資訊的電子遊戲作品，與特定軟體發行版及個人副本分開。"
-    },
     "wd:Q209163": {
       "de": "Ein eigenständig benennbares Zusatzwerk zu einem Spiel, einschließlich Erweiterungen und DLC; Patch, Download oder gebündelte Datei allein begründen kein Werk.",
       "en": "An independently referable game add-on work, including expansions and DLC; a patch, download file or bundled asset without work identity is not enough.",
@@ -565,15 +550,25 @@
       "zh-Hans": "玩家可以反复访问的多人游戏服务器。地址或游戏版本变化后仍沿用同一条目。",
       "zh-Hant": "玩家可重複造訪的多人遊戲伺服器。位址或遊戲版本變更後仍沿用同一筆紀錄。"
     },
+    "schema:VideoGame": {
+      "de": "Ein Spiel, auch eine Visual Novel. Einem Werk können mehrere Genres zugeordnet werden.",
+      "en": "A game, including a visual novel. Add all supported genres to the same work.",
+      "es": "Un videojuego, incluida una novela visual. Una obra puede tener varios géneros.",
+      "fr": "Un jeu vidéo, y compris un roman visuel. Une œuvre peut relever de plusieurs genres.",
+      "ja": "ビジュアルノベルを含むゲーム作品。一つの作品に複数のジャンルを指定できます。",
+      "ko": "비주얼 노벨을 포함한 게임 작품입니다. 한 작품에 여러 장르를 지정할 수 있습니다.",
+      "zh-Hans": "电子游戏作品，包括视觉小说。一部作品可以同时属于多个游戏类型。",
+      "zh-Hant": "電子遊戲作品，包含視覺小說。同一部作品可歸入多種遊戲類型。"
+    },
     "wd:Q20631656": {
-      "de": "Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.",
-      "en": "An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.",
-      "es": "Un lanzamiento de software identificado de forma independiente que representa una o varias obras; las listas de plataformas e idiomas no crean lanzamientos por sí solas.",
-      "fr": "Une édition logicielle identifiée séparément représentant une ou plusieurs œuvres ; les listes de langues et de plateformes ne créent pas seules de nouvelles éditions.",
-      "ja": "一つ以上の作品を収録する、独立して識別されたソフトウェアリリース。機種や言語の一覧だけで別のリリースを作りません。",
-      "ko": "하나 이상의 작품을 담은 독립적으로 식별되는 소프트웨어 출시판입니다. 플랫폼과 언어 목록만으로 새 출시판을 만들지 않습니다.",
-      "zh-Hans": "体现一部或多部作品、可独立识别的软件发行版；平台和语言列表本身不会产生多个发行版。",
-      "zh-Hant": "體現一部或多部作品、可獨立識別的軟體發行版；平台和語言清單本身不會產生多個發行版。"
+      "de": "Eine Veröffentlichung mit einem oder mehreren Spielen oder Erweiterungen. Prüfe die Angaben zur Veröffentlichung, bevor du Sprach- oder Plattformvarianten anlegst.",
+      "en": "A distribution of one or more games or add-ons. Identify the actual release before recording a platform or language variant.",
+      "es": "Un lanzamiento de uno o varios juegos o expansiones. Confirma los datos del lanzamiento antes de distinguir versiones por plataforma o idioma.",
+      "fr": "Une publication regroupant un ou plusieurs jeux ou extensions. Vérifiez les informations de sortie avant de distinguer les versions par plateforme ou langue.",
+      "ja": "一つ以上のゲームや追加コンテンツを収録したリリース。機種別や言語別の版を登録する前に、実際の発売情報を確認してください。",
+      "ko": "하나 이상의 게임이나 추가 콘텐츠를 담은 출시판입니다. 플랫폼이나 언어에 따라 구분하기 전에 실제 출시 정보를 확인하세요.",
+      "zh-Hans": "一款或多款游戏或扩展内容的具体发行版。请先确认发行信息，再区分平台和语言。",
+      "zh-Hant": "一款或多款遊戲或追加內容的特定發行版。請先確認發行資料，再區分平台與語言。"
     },
     "schema:PublicationVolume": {
       "de": "Ein eigenständig benennbarer veröffentlichter Band eines Manga-Werks; Reihe verknüpfen und Bandnummer als Position angeben.",
@@ -785,15 +780,15 @@
       "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
       "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
     },
-    "wd:Q689445": {
-      "de": "Eine Visual Novel als Werk, unabhängig von Sprach- oder Plattformveröffentlichungen; Figuren und Mitwirkende sind über Aussagen am Werk verknüpft.",
-      "en": "A visual novel work, independent of its language or platform releases; its characters and staff are linked through work statements.",
-      "es": "Una novela visual como obra, independiente de sus lanzamientos por idioma o plataforma; personajes y equipo se enlazan mediante declaraciones de la obra.",
-      "fr": "Un roman visuel en tant qu’œuvre, indépendant de ses éditions par langue ou plateforme ; personnages et équipe sont liés par les énoncés de l’œuvre.",
-      "ja": "言語や機種ごとのリリースから独立したビジュアルノベル作品。キャラクターやスタッフは作品上の文で関連付けます。",
-      "ko": "언어나 플랫폼별 출시판과 독립된 비주얼 노벨 작품입니다. 캐릭터와 제작진은 작품의 진술로 연결합니다.",
-      "zh-Hans": "独立于各语言或平台发行版的视觉小说作品，角色与工作人员通过作品上的陈述关联。",
-      "zh-Hant": "獨立於各語言或平台發行版的視覺小說作品，角色與工作人員透過作品上的陳述連結。"
+    "rezics:SoftwareRelease": {
+      "de": "Eine vom Entwickler veröffentlichte Version einer Anwendung. Verknüpfen Sie die Anwendung und erfassen Sie Pakete mit eigener Versionsnummer separat.",
+      "en": "A version published by the application developer. Link it to the application and record packages with their own version numbers separately.",
+      "es": "Una versión publicada por quien desarrolla la aplicación. Vincula la aplicación y registra por separado los paquetes que tengan su propia numeración de versiones.",
+      "fr": "Une version publiée par l’équipe de développement de l’application. Reliez-la à l’application et enregistrez séparément les paquets qui ont leur propre numéro de version.",
+      "ja": "開発元が公開したアプリケーションのバージョンです。対象のアプリと関連付け、独自のバージョン番号を持つ配布パッケージは別に記録します。",
+      "ko": "개발자가 배포한 애플리케이션 버전입니다. 해당 애플리케이션에 연결하고 자체 버전 번호가 있는 배포 패키지는 별도로 기록하세요.",
+      "zh-Hans": "由开发者发布的应用版本。请关联对应的应用，有独立版本号的分发包应另行记录。",
+      "zh-Hant": "由開發者發布的應用程式版本。請連結對應的應用程式，有獨立版本號的發行套件應另外記錄。"
     },
     "schema:MusicAlbum": {
       "de": "Ein Musikalbum als Werk mit zusammengehörigen Titeln, unabhängig von einem bestimmten Exemplar oder einer vertriebenen Ausgabe.",
@@ -1159,7 +1154,7 @@
         "zh-Hant": "放棄"
       }
     },
-    "schema:VideoGame": {
+    "wd:Q209163": {
       "planned": {
         "en": "Want to play",
         "de": "Möchte spielen",
@@ -1211,7 +1206,7 @@
         "zh-Hant": "放棄"
       }
     },
-    "wd:Q209163": {
+    "schema:VideoGame": {
       "planned": {
         "en": "Want to play",
         "de": "Möchte spielen",
@@ -1397,58 +1392,6 @@
         "ko": "만들어 봄",
         "zh-Hans": "做过",
         "zh-Hant": "做過"
-      },
-      "paused": {
-        "en": "Paused",
-        "de": "Pausiert",
-        "es": "En pausa",
-        "fr": "En pause",
-        "ja": "中断",
-        "ko": "일시 중지",
-        "zh-Hans": "暂停",
-        "zh-Hant": "暫停"
-      },
-      "dropped": {
-        "en": "Dropped",
-        "de": "Abgebrochen",
-        "es": "Abandonado",
-        "fr": "Abandonné",
-        "ja": "断念",
-        "ko": "중단",
-        "zh-Hans": "放弃",
-        "zh-Hant": "放棄"
-      }
-    },
-    "wd:Q689445": {
-      "planned": {
-        "en": "Want to read",
-        "de": "Möchte lesen",
-        "es": "Quiero leer",
-        "fr": "Envie de lire",
-        "ja": "読みたい",
-        "ko": "읽고 싶음",
-        "zh-Hans": "想读",
-        "zh-Hant": "想讀"
-      },
-      "in_progress": {
-        "en": "Currently reading",
-        "de": "Lese gerade",
-        "es": "Estoy leyendo",
-        "fr": "Lecture en cours",
-        "ja": "読書中",
-        "ko": "읽는 중",
-        "zh-Hans": "正在读",
-        "zh-Hant": "正在讀"
-      },
-      "completed": {
-        "en": "Read",
-        "de": "Gelesen",
-        "es": "Leído",
-        "fr": "Lu",
-        "ja": "読了",
-        "ko": "읽음",
-        "zh-Hans": "已读",
-        "zh-Hant": "已讀"
       },
       "paused": {
         "en": "Paused",

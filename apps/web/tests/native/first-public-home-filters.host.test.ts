@@ -263,12 +263,10 @@ nativeTest(
       const discover = home.getByRole('region', { name: 'Discover', exact: true });
       const positiveCard = discover.getByRole('link', { name: eligibleTitle, exact: true });
       const negativeCard = discover.getByRole('link', { name: controlTitle, exact: true });
-      const openFilters = home.getByRole('button', { name: 'Filters', exact: true });
+      const openFilters = home.getByRole('button', { name: /^(Filters|Feed options)$/ });
       await openFilters.click();
-      const filters = home.getByRole('dialog', { name: 'Filters', exact: true });
+      const filters = home.getByRole('dialog', { name: /^(Filters|Feed options)$/ });
       const type = filters.getByRole('region', { name: 'Type', exact: true });
-      await type.getByRole('button', { name: 'Load types', exact: true }).click();
-      await type.getByRole('button', { name: 'More types', exact: true }).waitFor({ state: 'visible' });
       await selectOption(page, type.getByRole('combobox', { name: 'Type', exact: true }), kindLabel);
 
       const realmFilter = filters.getByRole('region', { name: 'Realm address or URL', exact: true });
@@ -290,8 +288,6 @@ nativeTest(
       );
 
       const question = filters.getByRole('region', { name: 'Rating question', exact: true });
-      await question.getByRole('button', { name: 'Load questions', exact: true }).click();
-      await question.getByRole('button', { name: 'Next questions', exact: true }).waitFor({ state: 'visible' });
       const questionPicker = question.getByRole('combobox', { name: 'Rating question', exact: true });
 
       const expected = { stream: 'home', kind, realmId, ratingQuestionId: STANDARD_QUESTION_ID, limit: '20' };
@@ -327,7 +323,7 @@ nativeTest(
       });
       await selectOption(page, questionPicker, questionLabel);
       await home.locator('[data-feed-empty-state="deadline"]').waitFor({ state: 'visible' });
-      await filters.getByRole('button', { name: 'Close filters', exact: true }).click();
+      await filters.getByRole('button', { name: 'View results', exact: true }).click();
       await discover.getByRole('button', { name: 'Try again', exact: true }).click();
       await positiveCard.waitFor({ state: 'visible' });
 

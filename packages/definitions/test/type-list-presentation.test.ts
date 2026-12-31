@@ -8,6 +8,10 @@ test('released list hints pair each frame with that type’s key facts', () => {
     imageAspect: 'portrait',
     keyFacts: ['schema:author', 'schema:datePublished', 'schema:wordCount'],
   });
+  expect(hint('schema:VideoGame')).toEqual({
+    imageAspect: 'portrait',
+    keyFacts: ['wdt:P178', 'schema:datePublished', 'schema:genre'],
+  });
   expect(hint('schema:Movie')).toEqual({
     imageAspect: 'portrait',
     keyFacts: ['schema:director', 'schema:datePublished', 'schema:duration'],

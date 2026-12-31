@@ -17,6 +17,7 @@ const privateMarker = 'PRIVATE_SCOPE_USER_CONTENT';
 const record = (type: unknown) => ({
   id: 81,
   type,
+  ...(type === 4 ? { platform: 4001 } : {}),
   name: 'Original title',
   name_cn: '中文标题',
   summary: 'Complete summary.\nFinal sentence.',
@@ -174,5 +175,49 @@ test('identity/type dispatch is pure and never visits unknown or private subtree
     expect(attempts).toEqual([]);
   } finally {
     for (const spy of spies.reverse()) spy.mockRestore();
+  }
+});
+
+test('type 4 uses the pinned category and withholds game-only facts from tools and add-ons', () => {
+  const source = (platform?: number | string) => ({
+    external_id: '81',
+    record_revision: 'native:7',
+    record: {
+      id: 81,
+      type: 4,
+      ...(platform === undefined ? {} : { platform }),
+      name: 'Same name',
+      infobox: '{{Infobox Game\n|发行日期=2024-01-02\n|游玩人数=1-3人\n|游戏类型=AVG\n}}',
+    },
+  });
+  for (const [type, categories] of [
+    ['schema:VideoGame', [4001, '4001', 'games', '游戏']],
+    ['schema:SoftwareApplication', [4002, '4002', 'software', '软件']],
+    ['wd:Q209163', [4003, '4003', 'dlc', '扩展包']],
+  ] as const) {
+    for (const category of categories) {
+      const bootstrap = convertBangumi(source(category));
+      expect(bootstrap.proposals[0]).toMatchObject({ op: 'create', subject: { type } });
+      const resolved = convertBangumi(source(category), { subjectId });
+      const properties = resolved.proposals.flatMap((p) => (p.op === 'propose' ? [p.statement.property.id] : []));
+      expect(properties).toContain('wdt:P5732');
+      expect(properties).toContain('schema:datePublished');
+      expect(properties.includes('schema:numberOfPlayers')).toBe(type === 'schema:VideoGame');
+    }
+  }
+  for (const [code, categories] of [
+    ['unsupported_tabletop', [4005, 'tabletop', '桌游']],
+    ['trial_requires_work', [4004, 'demo', '试玩版']],
+    ['unknown_game_category', [undefined, 0, 'PC', 'other', 9999]],
+  ] as const) {
+    for (const platform of categories) {
+      for (const context of [{}, { subjectId }])
+        expect(convertBangumi(source(platform), context)).toMatchObject({
+          outcome: 'ignored',
+          diagnostics: [{ pointer: '/platform', code }],
+          proposals: [],
+          coverAssets: [],
+        });
+    }
   }
 });

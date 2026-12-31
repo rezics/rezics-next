@@ -4,14 +4,15 @@ import { searchContentSubjects } from '../../threads/content-subject-search';
 import { replyLabel } from '../../threads/discussion-activity';
 import type { CommunityVisitApplication } from '../contract/visit';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { cn } from '@rezics/ui/utils';
-import { SlidersHorizontal } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
 import { choiceIds, managedHref, type ManagedFilters } from './managed-address';
 import {
   canFilterEmpty,
@@ -58,24 +59,26 @@ export function ClassificationFilter(props: FilterProps) {
   const [open, setOpen] = useState(false);
   const [episode, restart] = useState(0);
   const id = useId();
+  const { query } = props;
+  const count =
+    choiceIds(query.filters).length +
+    [query.subjectId, query.emptyFieldId, query.questionsOnly, query.replyStatus, query.answerStatus].filter(Boolean)
+      .length;
   return (
     <>
-      <Button
+      <FilterButton
         ref={trigger}
-        type="button"
-        variant="outline"
-        className="ui-control shrink-0"
+        label={m.collection_filters()}
+        count={count ? count.toLocaleString(getLocale()) : undefined}
         aria-haspopup="dialog"
+        aria-expanded={open}
         aria-controls={open ? id : undefined}
         data-history-return-key="filter"
         onClick={() => {
           restart(episode + 1);
           setOpen(true);
         }}
-      >
-        <SlidersHorizontal className="size-4" aria-hidden />
-        {m.collection_filters()}
-      </Button>
+      />
       <ResponsiveDialog
         id={id}
         open={open}

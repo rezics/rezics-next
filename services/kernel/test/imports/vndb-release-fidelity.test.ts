@@ -309,7 +309,7 @@ test('production operator imports authored VNDB release dates, states and work c
       };
     };
     const workView = await read(workId!);
-    expect(workView.subject.type).toBe('wd:Q689445');
+    expect(workView.subject.type).toBe('schema:VideoGame');
     expect(workView.subject.statements['schema:keywords']?.map((item) => item.value.content)).toEqual([statusId]);
     const exactView = await read(exactId!);
     expect(exactView.subject.type).toBe('wd:Q20631656');

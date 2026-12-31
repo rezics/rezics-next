@@ -4,9 +4,8 @@ import type { SubjectPageData } from '../../pages/page-model';
 import type { subjectBody } from '../../pages/subject-read';
 import { publicPublicationStatements } from '../../pages/publication-statements';
 import { bestRank, fieldLabel, pageText, webUrl, type Stmt } from '../../pages/shared';
-import { typeExtends } from '@rezics/definitions/contract';
 import { timePresentation } from '../../../subject/time-presentation';
-import { projectSoftwareFacts, softwareApplicationType } from '../software-releases/model';
+import { projectSoftwareFacts, softwareApplicationType, softwareReadingKind } from '../software-releases/model';
 import { projectSubjectGallery } from '../subject-gallery/model';
 import { canonicalMediaId } from '../subject-artwork/read';
 
@@ -45,15 +44,11 @@ export function softwareOverviewReading(
   const catalogue = page.catalogue?.type === subject.type ? page.catalogue : undefined;
   const definitions = catalogue?.state === 'released' ? catalogue.definitions : undefined;
   const type = definitions?.types[subject.type];
-  if (subject.type !== softwareApplicationType) {
-    if (!definitions || !type || !typeExtends(definitions, subject.type, softwareApplicationType)) return;
-    if (
-      ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163'].some((base) =>
-        typeExtends(definitions, subject.type, base),
-      )
-    )
-      return;
-  }
+  if (
+    subject.type !== softwareApplicationType &&
+    (!definitions || !type || softwareReadingKind(definitions, subject.type) !== 'application')
+  )
+    return;
 
   const original = originalLanguage(subject);
   const label = (property: string) =>

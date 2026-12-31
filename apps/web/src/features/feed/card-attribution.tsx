@@ -114,7 +114,7 @@ export function FeedCardByline({ item, locale, now }: { item: FeedItem; locale: 
     </span>
   );
   return (
-    <>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
       <span className="inline-flex min-w-0 max-w-full shrink" data-feed-card-author>
         {href ? (
           <AccountPreview id={null} name={name} href={href} handle={author!.handle!} avatar={authorAvatar}>
@@ -130,7 +130,7 @@ export function FeedCardByline({ item, locale, now }: { item: FeedItem; locale: 
       {time ? (
         <ActivityTime data-feed-card-time="created" value={time.value} now={now} locale={locale} inspect />
       ) : null}
-    </>
+    </div>
   );
 }
 

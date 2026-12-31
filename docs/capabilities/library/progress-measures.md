@@ -47,6 +47,16 @@ can propose changes only on the selected edition and a matching supported measur
 Web parses one local file with a 64 KiB bound. Preview and cancellation need no provider call or
 additional session read. Saving uses at most two existing record commands per reviewed attempt.
 
+## Playing a game
+
+The [game profile](../../../packages/definitions/catalogue/game.yaml) admits minutes and percent on the
+same work, including visual novels. Choose percent directly, or select minutes and **Also track percent
+separately** to record both in one session. Percent is independent
+of elapsed minutes and has the same bounds and total policy as Book percent. The Subject's compact control
+defaults to minutes and resumes an existing percent-only session with its own input rules. An exact
+refresh keeps the reviewed unit. Adding or removing a genre never alters the entry, profile pin, session
+or recorded values. A particular game release keeps its own profile.
+
 ## Native API contract
 
 Existing single-measure calls keep their request and response shape. The `measures` result property is omitted for

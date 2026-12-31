@@ -1,6 +1,7 @@
 import { FeedCard } from '@rezics/ui/feed-card';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowDownWideNarrow, ChevronRightIcon } from 'lucide-react';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { ChevronRightIcon } from 'lucide-react';
 import { useId, useRef, type ReactNode } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
@@ -10,7 +11,10 @@ import type { PageChoice, ReplyFilter as Filter } from './frontier';
 import { useOpeningNavigation } from './opening-navigation';
 import { status, useConversationFilters } from './publication-dates';
 
+export type ConversationFilters = { fields: ReactNode; count: number; clear: () => void };
+
 type Props = {
+  toolbar: (filters?: ConversationFilters) => ReactNode;
   page: Observation;
   owner: string;
   current: () => boolean;
@@ -19,12 +23,13 @@ type Props = {
 };
 
 export function ConversationRows(props: Props) {
-  const { page, owner, pages, retained } = props;
+  const { page, owner, pages, retained, toolbar } = props;
   const { locale, kind, order, cursor } = page.selection;
   if (!page.items.length && !retained) {
     if (!pages) return null;
     return (
       <>
+        {toolbar()}
         <p role="status" data-writing-empty tabIndex={-1} className="border-t py-6 text-muted-foreground">
           {cursor || page.next
             ? m.rwcreatorreply_sparse()
@@ -45,19 +50,20 @@ function lastActivity(item: Conversation) {
     : null;
 }
 
-function PageRows({ page, owner, current, pages, retained }: Props) {
+function PageRows({ page, owner, current, pages, retained, toolbar }: Props) {
   const { locale } = page.selection;
   const options = { locale };
   const heading = useId();
   const results = useId();
   const activityHelp = useId();
-  const all = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLHeadingElement>(null);
   const selection = useConversationFilters(page, owner, current, results, retained);
   const navigation = useOpeningNavigation(owner, current, selection.remember);
   const { reply: filter, recent, query } = selection.filters;
   if (!page.items.length)
     return (
       <>
+        {toolbar()}
         <p
           role="status"
           data-writing-empty
@@ -108,75 +114,73 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
     return m.rwreplies_count({ count: kind === 'exact' ? count : m.rw_insights_at_least({ count }, options) }, options);
   }
 
-  return (
+  const fields = (
     <>
-      <div ref={navigation.root} className="@container min-w-0 wrap-anywhere">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
-          <h2
-            id={heading}
-            tabIndex={-1}
-            data-history-return-heading
-            className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <span aria-live="polite">
-              {query && (
-                <span className="sr-only">
-                  {m.rwcreatorreply_find({}, options)} · <bdi>{query}</bdi> ·{' '}
-                </span>
-              )}
-              {rows.length === seen.size
-                ? m.sort_page({}, options)
-                : m.rwcreatorreply_matches(
-                    { shown: numbers.format(rows.length), total: numbers.format(seen.size) },
-                    options,
-                  )}
-            </span>
-          </h2>
+      {selection.control}
+      <div role="group" aria-label={m.rwreplies_scope({}, options)} className="grid min-w-0 border-y">
+        {choices.map(([key, label]) => (
           <Button
+            key={key}
             type="button"
-            variant={recent ? 'default' : 'outline'}
-            aria-pressed={recent}
-            aria-describedby={activityHelp}
+            variant="ghost"
+            className="h-auto min-h-11 min-w-0 justify-between gap-2 rounded-none border-0 border-b-2 border-transparent px-2 py-2 text-start whitespace-normal text-muted-foreground aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-foreground"
+            aria-pressed={filter === key}
             aria-controls={results}
-            className="ui-control px-3"
             onClick={() => {
-              if (current()) selection.toggleRecent();
+              if (current()) selection.select(key);
             }}
           >
-            <ArrowDownWideNarrow aria-hidden className="size-4" />
-            {m.rwcreatorreply_activity({}, options)}
+            <span className="min-w-0 wrap-anywhere">{label}</span>
+            <span className="shrink-0 text-base font-semibold text-foreground tabular-nums">
+              {numbers.format(counts[key])}
+            </span>
           </Button>
-        </div>
-        <p id={activityHelp} className="text-sm text-muted-foreground mb-2">
-          {m.rwcreatorreply_activity_help({}, options)}
-        </p>
+        ))}
+      </div>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 pt-1 text-sm font-medium">
+        <Checkbox
+          checked={recent}
+          aria-describedby={activityHelp}
+          aria-controls={results}
+          onCheckedChange={() => {
+            if (current()) selection.toggleRecent();
+          }}
+        />
+        {m.rwcreatorreply_activity({}, options)}
+      </label>
+      <p id={activityHelp} className="text-xs text-muted-foreground">
+        {m.rwcreatorreply_activity_help({}, options)}
+      </p>
+    </>
+  );
+
+  return (
+    <>
+      <div ref={navigation.root} className="min-w-0 wrap-anywhere">
+        {toolbar({
+          fields,
+          count: Number(filter !== 'all') + Number(selection.filters.date !== 'all') + Number(recent),
+          clear: () => {
+            if (current()) selection.clearFilters();
+          },
+        })}
         {selection.find}
-        {selection.control}
-        <div
-          role="group"
-          aria-label={m.rwreplies_scope({}, options)}
-          className="grid grid-cols-2 gap-x-2 border-b @2xl:grid-cols-4"
+        <h2
+          id={heading}
+          ref={summary}
+          tabIndex={-1}
+          data-history-return-heading
+          className="sr-only scroll-mt-24 text-sm font-semibold focus:not-sr-only focus-visible:outline-2 focus-visible:outline-ring"
+          aria-live="polite"
         >
-          {choices.map(([key, label]) => (
-            <Button
-              key={key}
-              ref={key === 'all' ? all : undefined}
-              type="button"
-              variant="ghost"
-              className="h-auto min-h-11 min-w-0 justify-between gap-2 rounded-none border-0 border-b-2 border-transparent px-2 py-2 text-start whitespace-normal text-muted-foreground aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-foreground"
-              aria-pressed={filter === key}
-              aria-controls={results}
-              onClick={() => {
-                if (current()) selection.select(key);
-              }}
-            >
-              <span className="min-w-0 wrap-anywhere">{label}</span>
-              <span className="shrink-0 text-base font-semibold text-foreground tabular-nums">
-                {numbers.format(counts[key])}
-              </span>
-            </Button>
-          ))}
-        </div>
+          {query && (
+            <>
+              {m.rwcreatorreply_find({}, options)} · <bdi>{query}</bdi> ·{' '}
+            </>
+          )}
+          {m.rwcreatorreply_matches({ shown: numbers.format(rows.length), total: numbers.format(seen.size) }, options)}
+        </h2>
         <div id={results}>
           {rows.length ? (
             <FeedRows
@@ -254,7 +258,7 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
                 onClick={() => {
                   if (!current()) return;
                   selection.reset();
-                  all.current?.focus();
+                  summary.current?.focus();
                 }}
               >
                 {m.rwreplies_reset({}, options)}

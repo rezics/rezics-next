@@ -1,6 +1,7 @@
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
-import { game, gameRelated, gameReleases, gameId, gameSummary } from '../fixtures/game-showcase';
+import { game, gameRelated, gameReleases, gameId, gameSummary, visualNovel } from '../fixtures/game-showcase';
+import { visualNovelGenre } from '../fixtures/game-genres';
 import { emptyProgressJournal } from './empty-progress-journal';
 import { progressListSession, recordedProgressPresentation } from './library-progress-labels';
 
@@ -45,9 +46,11 @@ function population() {
     ...releases,
     gameSummary(game.id),
     ...gameRelated.slice(0, 2).map((item) => gameSummary(item.id)),
+    gameSummary(visualNovel.id),
     ...other,
   ].map((subject, index) => {
-    const state = ['paused', 'in_progress', 'planned', 'in_progress', 'planned', 'completed'][index] ?? 'completed';
+    const state =
+      ['paused', 'in_progress', 'planned', 'in_progress', 'planned', 'completed', 'in_progress'][index] ?? 'completed';
     return {
       subject,
       subjectId: subject.id,
@@ -81,8 +84,8 @@ function playlog(backlog = false) {
         versionSubjectId: version?.id ?? null,
         state: state === 'completed' ? 'completed' : 'active',
         mode: 'scalar_amount',
-        unit: 'minute',
-        amount: ['185', '25', '0', '0', '0', '480'][index] ?? ('90' as string | null),
+        unit: subjectId === visualNovel.id ? 'percent' : 'minute',
+        amount: ['185', '25', '0', '0', '0', '480', '42.5'][index] ?? ('90' as string | null),
         total: null,
         position: null,
         locator: null,
@@ -112,8 +115,24 @@ function playlog(backlog = false) {
 }
 let current: ReturnType<typeof playlog> | undefined;
 
-export function preparePlaylog(backlog = false) {
+export function preparePlaylog(backlog = false, sparse = false) {
   current = playlog(backlog);
+  if (sparse) {
+    const entry = current.entries.find(({ subjectId }) => subjectId === game.id)!;
+    current.entries.unshift(
+      ...Array.from({ length: 20 }, (_, index) => {
+        const subjectId = gameId(9800 + index);
+        return {
+          ...entry,
+          subjectId,
+          subject: { ...entry.subject, id: subjectId, label: { language: 'en', value: `Island puzzle ${index + 1}` } },
+          state: 'planned',
+          incarnationId: gameId(9850 + index),
+          lastActivityAt: date(index - 20),
+        };
+      }),
+    );
+  }
   return () => {
     current = undefined;
   };
@@ -130,9 +149,15 @@ function read(request: Request) {
     ...session,
     presentation: recordedProgressPresentation(
       'scalar_amount',
-      'minute',
+      session.unit,
       request,
-      { state: 'supported', inputRules: { min: '0', step: '1', total: 'optional' } },
+      {
+        state: 'supported',
+        inputRules:
+          session.unit === 'percent'
+            ? { min: '0', max: '100', step: '0.01', total: 'forbidden' }
+            : { min: '0', step: '1', total: 'optional' },
+      },
       profile(session.subject.type),
     ),
   }));
@@ -169,10 +194,19 @@ function read(request: Request) {
     const pages = Math.ceil(selected.length / limit);
     return {
       status: 200,
-      libraryEntries: selected.slice((page - 1) * limit, page * limit).map((entry) => ({
-        ...entry,
-        activeProgressSession: presented.find((s) => s.subjectId === entry.subjectId && s.state === 'active') ?? null,
-      })),
+      libraryEntries: selected
+        .slice((page - 1) * limit, page * limit)
+        .filter(
+          ({ subjectId }) =>
+            !q.has('genre') || (q.get('genre') === visualNovelGenre.id && subjectId === visualNovel.id),
+        )
+        .map((entry) => ({
+          ...entry,
+          ...(entry.subjectId === visualNovel.id && {
+            facts: { 'schema:genre': [{ kind: 'item', id: visualNovelGenre.id, labels: visualNovelGenre.labels }] },
+          }),
+          activeProgressSession: presented.find((s) => s.subjectId === entry.subjectId && s.state === 'active') ?? null,
+        })),
       ...(q.has('page') && { navigation: { page, pages, through: pages, sparse: false } }),
       next: page < pages ? String(page + 1) : null,
     };

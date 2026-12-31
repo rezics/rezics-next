@@ -65,7 +65,7 @@ the name when available. Closing the list returns to the group. Omit an unavaila
   Group [reading](books.md#read-a-literary-work), the Library state selector and progress shortcut together.
   Give Collections and personal rating separate rows at both widths. Keep edition and relation links with
   the bibliography.
-- **[Video](screen.md#watch-a-video).** Lead with playback and discussion. Feature ratings on standalone works.
+- **[Video](screen.md#watch-a-video).** Lead with playback and Post comments. Feature ratings on standalone works.
 - **Film, television and animation.** Show credits, release, synopsis and media. Keep cast and the
   [episode list](screen.md#watch-an-episode-and-choose-another) easy to scan.
 - **Games and visual novels.** Put the Summary under the title. Keep the cover, studio, score, Description, tags

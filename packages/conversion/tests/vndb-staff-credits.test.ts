@@ -39,7 +39,7 @@ test('two aliases keep one person identity, exact roles, credited spelling and v
         {
           kind: 'staff',
           path: '/vn_staff/10/scenario',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(3, 'schema:Person'),
           holderCode: 's4',
           roleCode: 'scenario',
@@ -48,7 +48,7 @@ test('two aliases keep one person identity, exact roles, credited spelling and v
         {
           kind: 'staff',
           path: '/vn_staff/20/chardesign',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(3, 'schema:Person'),
           holderCode: 's4',
           roleCode: 'chardesign',
@@ -57,7 +57,7 @@ test('two aliases keep one person identity, exact roles, credited spelling and v
         {
           kind: 'voice-credit',
           path: '/vn_seiyuu/10/c3',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           performer: native(3, 'schema:Person'),
           performerCode: 's4',
           character: native(5, 'wd:Q95074'),
@@ -110,7 +110,7 @@ test('missing alias, organization staff, unknown role, withdrawn concept and inv
         {
           kind: 'staff',
           path: '/vn_staff/11/scenario',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holderCode: 's9',
           roleCode: 'scenario',
           creditedAs: 'Missing person',
@@ -118,7 +118,7 @@ test('missing alias, organization staff, unknown role, withdrawn concept and inv
         {
           kind: 'staff',
           path: '/vn_staff/12/scenario',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(8, 'schema:Organization'),
           holderCode: 'p9',
           roleCode: 'scenario',
@@ -127,7 +127,7 @@ test('missing alias, organization staff, unknown role, withdrawn concept and inv
         {
           kind: 'staff',
           path: '/vn_staff/13/unknown',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(3, 'schema:Person'),
           holderCode: 's4',
           roleCode: 'unknown',
@@ -135,7 +135,7 @@ test('missing alias, organization staff, unknown role, withdrawn concept and inv
         {
           kind: 'staff',
           path: '/vn_staff/14/songs',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(3, 'schema:Person'),
           holderCode: 's4',
           roleCode: 'songs',
@@ -143,7 +143,7 @@ test('missing alias, organization staff, unknown role, withdrawn concept and inv
         {
           kind: 'staff',
           path: '/vn_staff/15/scenario',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(3, 'schema:Person'),
           holderCode: 's4',
           roleCode: 'scenario',
@@ -152,7 +152,7 @@ test('missing alias, organization staff, unknown role, withdrawn concept and inv
         {
           kind: 'voice-credit',
           path: '/vn_seiyuu/10/c9',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           performer: native(3, 'schema:Person'),
           performerCode: 's4',
           characterCode: 'c9',

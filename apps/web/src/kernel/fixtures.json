@@ -463,70 +463,6 @@
       }
     },
     {
-      "id": "0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e20",
-      "type": "wd:Q689445",
-      "labels": {
-        "en": "Clannad",
-        "ja": "クラナド",
-        "zh-Hans": "CLANNAD"
-      },
-      "descriptions": {
-        "en": "Visual novel."
-      },
-      "aliases": {},
-      "statements": {},
-      "cover": {
-        "media": "0192f3a0-6c1e-7b2a-9d4e-9a2b3c4d5e09",
-        "width": 600,
-        "height": 800,
-        "placeholder": {
-          "thumbhash": "",
-          "color": "#2f3d5d"
-        },
-        "variants": [
-          {
-            "format": "avif",
-            "width": 160
-          },
-          {
-            "format": "webp",
-            "width": 160
-          },
-          {
-            "format": "avif",
-            "width": 320
-          },
-          {
-            "format": "webp",
-            "width": 320
-          }
-        ],
-        "focalPoint": null,
-        "credit": {
-          "rightsHolder": "Rezics fixture art",
-          "via": {
-            "name": "Rezics",
-            "url": "https://rezics.com"
-          },
-          "license": "CC0-1.0"
-        }
-      }
-    },
-    {
-      "id": "0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10",
-      "type": "wd:Q689445",
-      "labels": {
-        "en": "Steins;Gate",
-        "ja": "シュタインズ・ゲート",
-        "zh-Hans": "命运石之门"
-      },
-      "descriptions": {
-        "en": "Visual novel."
-      },
-      "aliases": {},
-      "statements": {}
-    },
-    {
       "id": "0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11",
       "type": "schema:Recipe",
       "labels": {
@@ -959,13 +895,15 @@
     },
     {
       "id": "01a1773a-f700-7074-b1ee-5e05671d3be3",
-      "type": "wd:Q689445",
+      "type": "schema:VideoGame",
       "labels": {
         "en": "Clannad",
         "ja": "クラナド",
         "zh-Hans": "CLANNAD"
       },
-      "descriptions": {},
+      "descriptions": {
+        "en": "Visual novel."
+      },
       "aliases": {},
       "statements": {
         "schema:inLanguage": [
@@ -983,19 +921,39 @@
             "qualifiers": [],
             "references": []
           }
+        ],
+        "schema:genre": [
+          {
+            "id": "01a1773a-f700-7074-b1ee-5e05671d3be3:story-genre",
+            "rank": "normal",
+            "property": {
+              "id": "schema:genre",
+              "data_type": "wikibase-item"
+            },
+            "value": {
+              "type": "value",
+              "content": "01a1773a-f700-7078-84bf-098123850309"
+            },
+            "qualifiers": [],
+            "references": []
+          }
         ]
       }
     },
     {
       "id": "01a1773a-f700-7075-8008-6f06740bee6d",
-      "type": "wd:Q689445",
+      "type": "schema:VideoGame",
       "labels": {
         "en": "Steins Gate",
         "ja": "シュタインズ・ゲート",
         "zh-Hans": "命运石之门"
       },
-      "descriptions": {},
-      "aliases": {},
+      "descriptions": {
+        "en": "Visual novel."
+      },
+      "aliases": {
+        "en": ["Steins;Gate"]
+      },
       "statements": {
         "schema:inLanguage": [
           {
@@ -1008,6 +966,22 @@
             "value": {
               "type": "value",
               "content": "ja"
+            },
+            "qualifiers": [],
+            "references": []
+          }
+        ],
+        "schema:genre": [
+          {
+            "id": "01a1773a-f700-7075-8008-6f06740bee6d:story-genre",
+            "rank": "normal",
+            "property": {
+              "id": "schema:genre",
+              "data_type": "wikibase-item"
+            },
+            "value": {
+              "type": "value",
+              "content": "01a1773a-f700-7078-84bf-098123850309"
             },
             "qualifiers": [],
             "references": []
@@ -1135,6 +1109,23 @@
           }
         ]
       }
+    },
+    {
+      "id": "01a1773a-f700-7078-84bf-098123850309",
+      "type": "skos:Concept",
+      "labels": {
+        "en": "Visual novel",
+        "de": "Visual Novel",
+        "es": "Novela visual",
+        "fr": "Visual novel",
+        "ja": "ビジュアルノベル",
+        "ko": "비주얼 노벨",
+        "zh-Hans": "视觉小说",
+        "zh-Hant": "視覺小說"
+      },
+      "descriptions": {},
+      "aliases": {},
+      "statements": {}
     }
   ],
   "properties": [
@@ -1269,11 +1260,14 @@
     "schema:Movie": {
       "bases": ["schema:CreativeWork", "schema:Thing"]
     },
-    "wd:Q689445": {
+    "schema:VideoGame": {
       "bases": ["schema:CreativeWork", "schema:Thing"]
     },
     "schema:Recipe": {
       "bases": ["schema:CreativeWork", "schema:Thing"]
+    },
+    "skos:Concept": {
+      "bases": ["schema:Thing"]
     }
   },
   "linksWithoutCount": [

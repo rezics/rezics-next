@@ -2,12 +2,16 @@ import {
   planReads,
   platformRegistry,
   profileDigest,
+  resolveCatalogueSubjectView,
+  type View,
   type CompositionDocument,
   type PresentationProfile,
 } from '@rezics/composition';
 import platformProfileJson from '@rezics/composition/profiles/platform.json' with { type: 'json' };
 import type { ZonePageResponse, ZonePublic } from '../../../zones/appearance';
 import starterJson from '@rezics/definitions/presentation/game/zone.json' with { type: 'json' };
+import { gameDefinitions, gameSubjectMap, gameSummary, visualNovel } from '../../fixtures/game-showcase';
+import { gameShowcasePage } from '../game-showcase';
 import { copyStarterIntro } from './starter-document';
 
 type Starter = {
@@ -49,14 +53,14 @@ export const videoGameWorks: readonly VideoGameWork[] = [
     description: 'A fictional puzzle game made for this development preview.',
   },
   {
-    id: '0193c100-0004-7000-8000-000000000003',
-    label: 'Clockwork Tide',
-    description: 'A fictional strategy game made for this development preview.',
+    id: visualNovel.id,
+    label: visualNovel.labels.en!,
+    description: visualNovel.descriptions.en!,
   },
 ];
 
 const routeCopy: Record<string, string> = {
-  '': 'Development preview, deferred: this configured VideoGame list uses fictional examples. It does not describe an official site or a public release catalogue.',
+  '': 'These fictional games include a visual novel.',
   'add-ons':
     'Static development-preview page for independently referable add-ons. This starter defines no add-on list here.',
   releases:
@@ -108,15 +112,17 @@ function publicZone(id: string): ZonePublic {
   };
 }
 
-function searchBody(state: VideoGameReadState) {
+function searchBody(state: VideoGameReadState, locale: string) {
   const works = state === 'admitted-preview' ? videoGameWorks : state === 'sparse' ? videoGameWorks.slice(0, 1) : [];
   return {
-    subjects: works.map(({ id, label }) => ({
-      id,
-      type: 'schema:VideoGame',
-      labels: { en: label },
-      summary: null,
-    })),
+    subjects: works
+      .toSorted((a, b) => a.label.localeCompare(b.label, 'en'))
+      .map(({ id, label }) => ({
+        id,
+        type: 'schema:VideoGame',
+        labels: id === visualNovel.id ? visualNovel.labels : { en: label },
+        summary: id === visualNovel.id ? gameSummary(id, locale) : null,
+      })),
     next: null,
   };
 }
@@ -125,6 +131,7 @@ export function videoGameZonePageResponse(
   zoneId: string,
   route: string,
   state: VideoGameReadState,
+  locale = 'en',
 ): ZonePageResponse | undefined {
   const document = videoGameCandidate.documents[route];
   if (!document) return undefined;
@@ -132,7 +139,7 @@ export function videoGameZonePageResponse(
     profile: videoGameCandidate.profile,
     template: { scope: 'route', key: route },
     document,
-    reads: route === '' ? { [homeReadKey]: { status: 200, body: searchBody(state) } } : {},
+    reads: route === '' ? { [homeReadKey]: { status: 200, body: searchBody(state, locale) } } : {},
     zone: publicZone(zoneId),
   };
 }
@@ -140,6 +147,7 @@ export function videoGameZonePageResponse(
 export type VideoGameSubjectResponse = Omit<ZonePageResponse, 'zone'> & { subject: string };
 
 export function videoGameSubjectResponse(subjectId: string): VideoGameSubjectResponse | undefined {
+  if (subjectId === visualNovel.id) return { ...gameShowcasePage(subjectId), subject: subjectId };
   const work = videoGameWorks.find(({ id }) => id === subjectId);
   if (!work) return undefined;
   return {
@@ -157,7 +165,36 @@ export function videoGameSubjectResponse(subjectId: string): VideoGameSubjectRes
   };
 }
 
-export function videoGameZoneSubjectResponse(zoneId: string, subjectId: string): ZonePageResponse | undefined {
+// The shared Game reader owns the subject projection. Zone responses carry only the admitted page fields.
+export function gameZoneMemberPage(
+  zone: ZonePublic,
+  subjectId: string,
+  view: View = 'overview',
+  locale = 'en',
+): ZonePageResponse | undefined {
+  const item = gameSubjectMap.get(subjectId);
+  if (
+    !item ||
+    !resolveCatalogueSubjectView(platformProfileJson as PresentationProfile, gameDefinitions, item.type, view)
+  )
+    return;
+  const { profile, template, document, reads, views } = gameShowcasePage(subjectId, view, { locale });
+  return { zone, subject: subjectId, profile, template, document, reads, ...(views && { views }) };
+}
+
+export function videoGameZoneSubjectResponse(
+  zoneId: string,
+  subjectId: string,
+  view: View = 'overview',
+  locale = 'en',
+): ZonePageResponse | undefined {
+  if (
+    zoneId === videoGameZoneIds.readyEmpty ||
+    (zoneId === videoGameZoneIds.sparse && subjectId !== videoGameWorks[0]!.id)
+  )
+    return;
+  if (subjectId === visualNovel.id) return gameZoneMemberPage(publicZone(zoneId), subjectId, view, locale);
+  if (view !== 'overview') return;
   const subject = videoGameSubjectResponse(subjectId);
   return subject ? { ...subject, zone: publicZone(zoneId) } : undefined;
 }

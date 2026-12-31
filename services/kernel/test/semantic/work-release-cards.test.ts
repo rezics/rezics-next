@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 
 test('native comparison composes exact public work membership, current release evidence and current work advice', async () => {
-  const work = await fixture.createSubject('wd:Q689445', 'Native VN work');
+  const work = await fixture.createSubject('schema:VideoGame', 'Native VN work');
   const release = await fixture.createSubject('wd:Q20631656', 'Japanese Windows release');
   const sparse = await fixture.createSubject('wd:Q20631656', 'Sparse actual release');
   const platform = await fixture.createSubject('skos:Concept', 'Windows');
@@ -183,7 +183,7 @@ test('native comparison composes exact public work membership, current release e
 
 test('withholding a multi-developer field leaves only independently disclosed card summaries', async () => {
   const driver = fixture;
-  const work = await driver.createSubject('wd:Q689445', 'Shared development');
+  const work = await driver.createSubject('schema:VideoGame', 'Shared development');
   const first = await driver.createSubject('schema:Organization', 'River studio');
   const second = await driver.createSubject('schema:Organization', 'Hill studio');
   const publisher = await driver.createSubject('schema:Organization', 'Third party publisher');

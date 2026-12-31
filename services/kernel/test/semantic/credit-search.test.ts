@@ -150,7 +150,7 @@ test('installed adapter and Search receiver match VN aliases and anime homonyms'
     await ok(
       '/v1/subjects',
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         labels: { en: 'Fate Extra CCC' },
         statements: {
           'schema:author': [
@@ -263,7 +263,7 @@ test('an unready native selection reports preparing, resumes and then returns co
     await ok(
       '/v1/subjects',
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         labels: { en: 'Selection continuation' },
         statements: { 'schema:author': [statement('schema:author', author.id)] },
       },
@@ -1081,7 +1081,7 @@ test('credit, name, concealment, merge and release changes invalidate the origin
     await ok(
       '/v1/subjects',
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         labels: { en: 'Mutable credits' },
         statements: {
           'schema:author': [statement('schema:author', author.id), statement('schema:author', extra.id)],
@@ -1200,7 +1200,7 @@ test('fourth-page and name-coverage cases stay incomplete without dropping readi
     await ok(
       '/v1/subjects',
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         labels: { en: 'Name overflow' },
         statements: { 'schema:author': [statement('schema:author', crowded.id)] },
       },
@@ -1216,7 +1216,7 @@ test('fourth-page and name-coverage cases stay incomplete without dropping readi
     await ok(
       '/v1/subjects',
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         labels: { en: 'Four page credits' },
         statements: { 'schema:author': [statement('schema:author', writer.id)] },
       },
@@ -1305,7 +1305,7 @@ test('qualifier and release changes after a page read invalidate the selected wi
     await ok(
       '/v1/subjects',
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         labels: { en: 'Revised credit' },
         statements: {
           'schema:author': [

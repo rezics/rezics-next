@@ -12,10 +12,11 @@ import {
   type SubjectPlan,
 } from '@rezics/operations/subject-choice';
 import { ChoiceField } from '@rezics/ui/choice-field';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ArrowLeft, ArrowRight, ListFilter, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Search, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ModelExchange } from '../ai/model-exchange';
 import { m } from '../paraglide/messages.js';
@@ -251,16 +252,11 @@ export function ChoicesPage({
           </label>
           <div className="flex flex-wrap items-center gap-1">
             {!unresolved && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
+              <FilterButton
+                label={m.collection_filters()}
                 aria-expanded={visible}
                 onClick={() => setExpanded(!expanded)}
-              >
-                <ListFilter />
-                {m.collection_filters()}
-              </Button>
+              />
             )}
             {advanced && (
               <Button

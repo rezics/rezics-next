@@ -6,7 +6,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useCriteriaQuery } from '../../search/header-search/criteria-query';
@@ -237,13 +238,7 @@ export function AssetFilterTrigger({ scope }: { scope: AssetScope }) {
     <ZoneDrawer
       side="right"
       label={m.search_filters()}
-      trigger={
-        <Button variant="outline" className="ui-touch-target">
-          <SlidersHorizontal aria-hidden />
-          {m.search_filters()}
-          {n > 0 && <span className="tabular-nums">{n}</span>}
-        </Button>
-      }
+      trigger={<FilterButton label={m.search_filters()} count={n ? n.toLocaleString(scope.locale) : undefined} />}
     >
       {(close) => <AssetFilters scope={scope} close={close} />}
     </ZoneDrawer>

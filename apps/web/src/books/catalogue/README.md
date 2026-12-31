@@ -191,7 +191,7 @@ Each opened work uses the shared Book overview. Returning restores the query, fi
 [Books Zone stories](../../stories/zones/discovery/books.stories.tsx)
 
 The isolated `a-collection-review.ts` fake transport supplies eight invented Books, separate Series and Edition
-identities, descriptions, original local covers and supplied native facts. Missing creator, date and cover remain
+identities, descriptions, covers on R2 and supplied native facts. Missing creator, date and cover remain
 absent. Search predicates and rating order execute in that transport; consumers retain the admitted filters and
 opaque frontier. The same Subject envelopes serve every item destination. Public fixtures are illustrative,
 separate from recordings and native evidence; the private shelf retains its installed recorded Library transport.

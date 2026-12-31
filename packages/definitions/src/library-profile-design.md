@@ -71,7 +71,7 @@ Library owns the [condition vocabulary and field semantics](../../../docs/capabi
 Use bounded ASCII data identifiers for profile/state-set/state/unit/dimension/copy-kind/status/source/mapping-version
 and record-kind IDs: 1–64 characters, first `[a-z]`, remaining `[a-z0-9_.-]`. Match the entire string, including rejecting
 a trailing newline (`^[a-z][a-z0-9_.-]{0,63}$` with an explicit entire-input check). This accommodates
-`in_progress`, `visual-novel.reading`, `seed-tray.v2` and `v1.0`. Unit IDs and import record-kind
+`in_progress`, `game.playing`, `seed-tray.v2` and `v1.0`. Unit IDs and import record-kind
 IDs are data, not backend enums or declarations that a provider/adapter exists. Import consumers still require an
 implemented mapping for their supported record kinds; a new identifier alone enables nothing. There is no new
 length cap or profile identifier grammar imposed on `acceptingType`, which is an existing real type identifier.
@@ -194,11 +194,13 @@ accepted fact attached to its original digest.
 
 ## Launch data and release cost
 
-These twelve profiles support tracking. Keep work and edition or release distinct. Unrelated agent and concept
+These eleven profiles support tracking. Keep work and edition or release distinct. Unrelated agent and concept
 types remain absent. Each normal profile uses `libraryProfile` in the fixture helper: the five states and roles declared by the catalogue,
 a primary scalar unit with minimum `0`, optional total, absent precision and no identity or structure.
-The primary percent unit has a maximum of `100`. Both book profiles also support
-[elapsed seconds and percent](../../../docs/capabilities/library/progress-measures.md#listening-and-percent).
+Both book profiles also support [elapsed seconds and percent](../../../docs/capabilities/library/progress-measures.md#listening-and-percent).
+The game work profile supports minutes and percent independently. A session can report both
+120 minutes and 35%. Percent accepts 0 through 100 with up to two decimal places and no total.
+A genre correction or a different default display unit leaves the session and its measures intact.
 Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions, and imports empty.
 
 | Source            | Class            | Accepting type   | Profile ID           | Primary |
@@ -213,7 +215,6 @@ Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions
 | game.yaml         | VideoGame        | schema:VideoGame | game.playing         | minute  |
 | game.yaml         | VideoGameRelease | wd:Q20631656     | game.release         | minute  |
 | game.yaml         | GameAddOn        | wd:Q209163       | game.addon           | minute  |
-| visual-novel.yaml | VisualNovel      | wd:Q689445       | visual-novel.reading | percent |
 | recipe.yaml       | Recipe           | schema:Recipe    | recipe.cooking       | minute  |
 
 For copy-only types, `catalogue.copies` provides the shared physical and digital choices.

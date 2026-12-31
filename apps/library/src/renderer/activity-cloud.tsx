@@ -1,5 +1,6 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { GameProgress } from './game-progress';
 import { Identifier } from './identifier';
 import { editionNames } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -34,73 +35,6 @@ const delivery = {
 };
 
 type Add = (choice: ActivityChoice) => void;
-type Session = Extract<ActivityView, { kind: 'progress' }>['sessions'][number];
-
-function SessionEditor({ session, add, peers }: { session: Session; add: Add; peers: readonly string[] | undefined }) {
-  const [amount, setAmount] = useState('');
-  const { id: sessionId, unit, state } = session;
-  const scalar = session.mode === 'scalar_amount' && (unit === 'minute' || unit === 'percent');
-  return (
-    <li className="grid min-w-0 gap-2 border-t py-3">
-      <strong>
-        {state} · {session.startedAt} {peers && <Identifier value={sessionId} peers={peers} label="Session" />}
-      </strong>
-      <NativeDisclosure label="Session details">
-        <p>
-          Revision {session.revision} · <Identifier value={sessionId} full label="Session" />
-        </p>
-        {session.versionSubjectId && (
-          <p>
-            Version <Identifier value={session.versionSubjectId} full label="Version" />
-          </p>
-        )}
-      </NativeDisclosure>
-      <p>
-        {scalar
-          ? (session.amount ?? 'No amount') + (session.total === null ? '' : ' / ' + session.total) + ' ' + unit
-          : session.mode + ' · ' + unit}
-      </p>
-      {state === 'active' && (
-        <div className="actions">
-          {scalar && (
-            <>
-              <Input
-                className="max-w-40"
-                type="number"
-                min={0}
-                step="0.001"
-                value={amount}
-                aria-label={
-                  'New ' +
-                  unit +
-                  ' amount for session ' +
-                  session.startedAt +
-                  (peers ? ' ' + shortenIdentifier(sessionId, peers) : '')
-                }
-                placeholder={unit === 'percent' ? 'Percent' : 'Total minutes'}
-                onChange={(event) => setAmount(event.currentTarget.value)}
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!amount}
-                onClick={() => add({ kind: 'record', sessionId, amount })}
-              >
-                Queue amount
-              </Button>
-            </>
-          )}
-          <Button size="sm" variant="outline" onClick={() => add({ kind: 'complete', sessionId })}>
-            Queue completion
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => add({ kind: 'abandon', sessionId })}>
-            Queue abandonment
-          </Button>
-        </div>
-      )}
-    </li>
-  );
-}
 
 function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: ActivityItem[] }) {
   const [score, setScore] = useState('');
@@ -214,34 +148,8 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
           </div>
         </>
       );
-    case 'progress': {
-      const sessions = identityPeers(
-        view.sessions,
-        (row) => row.id,
-        (row) => [row.state, row.startedAt, row.mode, row.unit, row.amount, row.total],
-      );
-      return (
-        <>
-          <p className="muted">
-            Each session tracks one playthrough. Enter the total reached so far. Completion is a separate action.
-          </p>
-          {!view.sessions.length && <p>No progress sessions found.</p>}
-          <ul>
-            {view.sessions.map((session) => (
-              <SessionEditor key={session.id} peers={sessions.get(session.id)} session={session} add={add} />
-            ))}
-          </ul>
-          <div className="actions">
-            <Button size="sm" variant="outline" onClick={() => add({ kind: 'start', unit: 'minute' })}>
-              Queue new game session (minutes)
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => add({ kind: 'start', unit: 'percent' })}>
-              Queue new novel session (%)
-            </Button>
-          </div>
-        </>
-      );
-    }
+    case 'progress':
+      return <GameProgress sessions={view.sessions} add={add} items={items} />;
     case 'rating': {
       const units = Number(score) * 2;
       return (

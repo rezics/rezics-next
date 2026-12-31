@@ -327,10 +327,10 @@ test('unchanged work-link reopen replays the sealed proposal and does not retrac
       digest: plan.workLinkSnapshot!.digest,
       complete: true,
     };
-    const deliver = () =>
-      graph.deliver({
-        claim: ({ external_id }) => ({ state: 'bound', subject: native(external_id) }),
-        nativeType: (key) => (key === 'v411' ? 'wd:Q689445' : 'schema:TVSeries'),
+    const deliver = (selected = graph, sameWork = false) =>
+      selected.deliver({
+        claim: ({ external_id }) => ({ state: 'bound', subject: native(sameWork ? 'v411' : external_id) }),
+        nativeType: (key) => (key === 'v411' ? 'schema:VideoGame' : 'schema:TVSeries'),
         currentRelationEndpoint: async () => 'current',
         fence: async () => ({ fenced: false, securityRevision: null }),
         batch: async ({ commands }) => {
@@ -345,6 +345,17 @@ test('unchanged work-link reopen replays the sealed proposal and does not retrac
         },
         relationSnapshots: [snapshot],
       });
+    const sharedStore = new Database(':memory:');
+    try {
+      const shared = new CrossMediaGraph(sharedStore);
+      shared.remember([draft]);
+      await deliver(shared, true);
+      expect(shared.evidence([draft])[0]?.status).toBe('same-work');
+      expect(shared.planned()).toHaveLength(0);
+      expect(sends).toHaveLength(0);
+    } finally {
+      sharedStore.close();
+    }
     const first = await deliver();
     expect(first.proposed).toEqual([
       expect.objectContaining({ holder: 'v411', target: '100', property: 'rezics:crossMediaCounterpart' }),

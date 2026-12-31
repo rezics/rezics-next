@@ -18,7 +18,7 @@ revisions of the same resource still occupies one binding.
 | Select a profile image | Account | Profile |
 | Claim a Realm icon or banner | Realm | Realm |
 | Claim a Zone avatar or header | Zone | Zone |
-| Select a Game or Visual Novel image in Global | The eligible Subject | Native image |
+| Select a game work image in Global | The eligible Subject | Native image |
 | Adopt a Wiki image for any other Subject in Global | Platform | Subject |
 
 The [native projection](../../db/content/schema.sql) updates each image binding, resource total and owner
@@ -33,7 +33,7 @@ A proposal protects a claimed native image against collection. Only an accepted 
 establish shared custody. A citation, a local Context selection, an uploader or a studio role grants no
 Subject capacity. The media must be available, claimed and bound to that exact Subject and route.
 
-For the exact types `schema:VideoGame` and `wd:Q689445`, the current Global `schema:image` and
+On a `schema:VideoGame` work, the current Global `schema:image` and
 `rezics:galleryImage` entries share the holder's display allowance with approved video. These properties
 charge the cover and screenshot limits respectively. One image counts once across crops, statements and
 slots. Cover takes precedence and adding a cover use must satisfy the cover limits. The Subject command

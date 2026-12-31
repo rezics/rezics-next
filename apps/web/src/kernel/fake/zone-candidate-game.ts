@@ -1,3 +1,5 @@
+import { isView } from '@rezics/composition';
+import type { ZonePageTarget } from '../../zones/appearance';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 import {
@@ -33,11 +35,13 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-function routeTarget(value: unknown): { route: string } | { subject: string } | undefined {
-  if (!isRecord(value) || Object.keys(value).length !== 1) return undefined;
-  if (typeof value.route === 'string') return { route: value.route };
-  if (typeof value.subject === 'string') return { subject: value.subject };
-  return undefined;
+function routeTarget(value: unknown): ZonePageTarget | undefined {
+  if (!isRecord(value)) return;
+  if (typeof value.route === 'string' && Object.keys(value).length === 1) return { route: value.route };
+  if (typeof value.subject !== 'string' || Object.keys(value).some((key) => key !== 'subject' && key !== 'view'))
+    return;
+  if (value.view !== undefined && !isView(value.view)) return;
+  return { subject: value.subject, ...(value.view && { view: value.view }) };
 }
 
 function storyZoneRoute(zoneId: string, state: StoryState): FakeRoute {
@@ -52,12 +56,16 @@ function storyZoneRoute(zoneId: string, state: StoryState): FakeRoute {
       if (state === 'platform-closed') return { status: 403, code: 'platform_closed' };
       if (state === 'semantic-not-ready')
         return { status: 503, code: 'semantic_not_ready', headers: { 'Retry-After': '1' } };
+      const locale =
+        isRecord(body) && Array.isArray(body.languages) && typeof body.languages[0] === 'string'
+          ? body.languages[0]
+          : 'en';
       if ('route' in target) {
         if (!videoGameCandidate.routes.includes(target.route)) return { status: 404, code: 'not_found' };
-        const page = videoGameZonePageResponse(zoneId, target.route, state);
+        const page = videoGameZonePageResponse(zoneId, target.route, state, locale);
         return page ? ({ status: 200, ...page } satisfies KernelRecording) : undefined;
       }
-      const page = videoGameZoneSubjectResponse(zoneId, target.subject);
+      const page = videoGameZoneSubjectResponse(zoneId, target.subject, target.view, locale);
       return page ? ({ status: 200, ...page } satisfies KernelRecording) : { status: 404, code: 'not_found' };
     },
   };

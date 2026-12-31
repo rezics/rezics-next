@@ -54,7 +54,7 @@ share, less one allowance. Existing items keep their rule until an explicit reca
 **Restore default** lets you compare the rules before removing the override.
 
 Select **Subject** under **Storage owner** and choose a result by name or identifier. An ineligible subject has no media allowance
-or policy editor. Eligible games and visual novels have a [shared media limit](subject-storage.tsx).
+or policy editor. Each game has one [shared media limit](subject-storage.tsx) across all its genres, including visual novels.
 Covers, screenshots, trailers and gameplay each have a byte limit, a file count and a maximum size per file.
 Subject sizes use decimal MB and GB to match Studio. Ordinary account totals use binary MiB and GiB.
 Pending gallery offers reserve the submitting account's staging allowance. An approved video uses

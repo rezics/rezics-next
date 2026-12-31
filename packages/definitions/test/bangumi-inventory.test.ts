@@ -457,6 +457,7 @@ const primaryTerms: Record<string, string[]> = {
   'schema:Person': ['wd:Q5'],
   'schema:TVSeries': ['wd:Q5398426'],
   'schema:VideoGame': ['wd:Q7889'],
+  'schema:SoftwareApplication': ['wd:Q166142'],
   'schema:abstract': ['wd:Q333291'],
   'schema:alternateName': ['wd:P2561'],
   'schema:author': ['wd:P50'],
@@ -707,7 +708,11 @@ test('every inventoried Bangumi term is bundled, proposed by the vocabulary rule
   expect(game.fields.find(({ id }) => id === '游戏引擎')!.mapping.term).toBe('wdt:P408');
   expect(game.fields.find(({ id }) => id === '平台')!.mapping.term).toBe('schema:gamePlatform');
   expect(group('platform.game').find((entry) => entry.id === 4001)!.mapping.profile?.term).toBe('schema:VideoGame');
-  for (const id of [4002, 4005]) {
+  expect(group('platform.game').find((entry) => entry.id === 4002)!.mapping.profile?.term).toBe(
+    'schema:SoftwareApplication',
+  );
+  expect(group('platform.game').find((entry) => entry.id === 4003)!.mapping.profile?.term).toBe('wd:Q209163');
+  for (const id of [4004, 4005]) {
     const profile = group('platform.game').find((entry) => entry.id === id)!.mapping.profile;
     expect(profile?.status).toBe('omitted');
     expect(profile?.reason?.trim().length).toBeGreaterThan(15);

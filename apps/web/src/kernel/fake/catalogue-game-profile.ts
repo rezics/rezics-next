@@ -1,3 +1,5 @@
+import { readVisualNovelGenre } from '../../subject/game-genre';
+import { visualNovelGenre } from '../fixtures/game-genres';
 import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
@@ -21,11 +23,13 @@ import definitions from '../recorded/definitions-release.json';
 export const gameId = '00000000-0000-4000-8000-00000000f101';
 export const gameCreatorId = '00000000-0000-4000-8000-00000000f102';
 export const gamePlatformId = '00000000-0000-4000-8000-00000000f103';
-export const gameWorkId = '00000000-0000-4000-8000-00000000f104';
+export const gameWorkId = '01939240-28a1-7c61-870c-00000000f104';
+export const gameAddonId = '01939240-28a1-7c61-870c-00000000f106';
 export type GameScenario =
   | 'ready'
   | 'loading'
   | 'empty'
+  | 'genre-unavailable'
   | 'denied'
   | 'invalid'
   | 'stale'
@@ -54,9 +58,9 @@ export function gameExample(type = 'schema:VideoGame'): GameItem {
   platform.qualifiers = [{ property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'ja' } }];
   const statements: GameItem['statements'] = {
     'schema:author': [gameStatement('schema:author', gameCreatorId)],
+    'schema:gamePlatform': [platform],
     'schema:inLanguage': [gameStatement('schema:inLanguage', 'ja'), gameStatement('schema:inLanguage', 'en')],
   };
-  if (type !== 'wd:Q689445') statements['schema:gamePlatform'] = [platform];
   if (type === 'wd:Q20631656') statements['schema:exampleOfWork'] = [gameStatement('schema:exampleOfWork', gameWorkId)];
   if (type === 'wd:Q209163') statements['wdt:P8646'] = [gameStatement('wdt:P8646', gameWorkId)];
   return { type, labels: { en: 'The Lantern Game', ja: '灯りのゲーム' }, descriptions: {}, aliases: {}, statements };
@@ -70,7 +74,7 @@ export function gameProfileFixture(
 ) {
   const release = structuredClone(definitions.release) as Release;
   if (scenario === 'empty')
-    for (const id of ['schema:VideoGame', 'wd:Q689445', 'wd:Q209163', 'wd:Q20631656']) delete release.types[id];
+    for (const id of ['schema:VideoGame', 'wd:Q209163', 'wd:Q20631656']) delete release.types[id];
   let active = scenario;
   let lost = false;
   const candidates = new Map<string, Candidate>();
@@ -94,9 +98,11 @@ export function gameProfileFixture(
     account: null,
     summary: null,
     related: {
+      [visualNovelGenre.id]: { type: 'skos:Concept', labels: visualNovelGenre.labels },
       [gameCreatorId]: { type: 'schema:Person', labels: { en: 'Example writer' } },
       [gamePlatformId]: { type: 'skos:Concept', labels: { en: 'Example platform' } },
       [gameWorkId]: { type: 'schema:VideoGame', labels: { en: 'The Lantern Work' } },
+      [gameAddonId]: { type: 'wd:Q209163', labels: { en: 'Harbor: Northern lights' } },
     },
   };
   function selected(input: StatementInput): SubjectRead['subject']['statements'][string][number] {
@@ -131,8 +137,15 @@ export function gameProfileFixture(
       const key = request.headers.get('idempotency-key');
       calls.push({ method: request.method, path, body, key, authorization: request.headers.get('authorization') });
       if (url.pathname === '/v1/viewerActions') {
-        return relationActions(request, body, [gameId, gameCreatorId, gamePlatformId, gameWorkId], active !== 'denied');
+        return relationActions(
+          request,
+          body,
+          [gameId, gameCreatorId, gamePlatformId, gameWorkId, gameAddonId],
+          active !== 'denied',
+        );
       }
+      if (path === '/v1/subjects/game-genres')
+        return json({ items: active === 'genre-unavailable' ? [] : [visualNovelGenre] });
       if (path === '/v1/definitions/active') {
         if (active === 'loading') return new Promise<Response>(() => {});
         if (active === 'unavailable') return json({ code: 'semantic_not_ready' }, 503);
@@ -224,6 +237,7 @@ export function gameProfileFixture(
     propose: (command: Parameters<typeof proposeFact>[2]) => proposeFact(client, 'Bearer fixture', command),
   };
   const transport: GameProfileTransport = {
+    genre: () => readVisualNovelGenre(client),
     load: () => readGameProfile(client, correction ? gameId : undefined),
     create: (command) =>
       createGameProfile(

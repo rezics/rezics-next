@@ -59,6 +59,21 @@ integer index path. Current Search compares decimal ranges against exact point e
 Saved filter IDs use the form `namespace/name`, with lowercase letters, digits and single hyphens in each part, and
 are at most 96 characters. Parsing retains saved filters as leaves; admission expands them using the supplied release.
 
+### Reviewed game genres
+
+[Game genre selectors](src/game-genre.ts) carry portable vocabulary names in the
+[released templates](../definitions/filters/visual-novel.yaml). Use the exact saved ID in a
+request. A TypeList may add its matching Type constraint. The template passes authoring
+validation only with its corresponding reserved name and complete shape. A changed property,
+extra operand or relaxed date must never silently reuse the specialized execution plan.
+
+Only the native reader can bind the reviewed genre to the current public Concept ID.
+For a release the marker on `schema:exampleOfWork` means that a linked game must match the
+genre. Stored release links target actual games or add-ons. A bare marker is never a
+Subject ID. Ordinary statement admission still requires local identifiers. Shared counts,
+generic Boolean expansion and collection rules grant no special meaning to this marker.
+[Find a visual novel](../../docs/capabilities/catalogue/games.md#find-a-visual-novel)
+
 ### Book length choices
 
 [Book character bands](src/book-character-bands.ts) describe reported characters on one Book.

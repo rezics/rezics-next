@@ -57,6 +57,8 @@ export function SearchPreview({
           hitTypes={page.hitTypes}
           yearProperties={page.yearProperties}
         />
+      ) : page?.result?.next ? (
+        <p role="status">{m.search_recovery_sparse({}, { locale: locale as never })}</p>
       ) : (
         <ResultEmptyState locale={locale} />
       )}

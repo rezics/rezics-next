@@ -1900,11 +1900,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/zones/manage/starters.ts",
-          "edge": "value import \"../../../../../../packages/definitions/presentation/visual-novel/zone.json\" #1 => packages/definitions/presentation/visual-novel/zone.json"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/zones/zone-shell.tsx",
           "edge": "value import \"../features/pages/subject-frame\" #1 => apps/web/src/features/pages/subject-frame.tsx"
         },

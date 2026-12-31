@@ -16,7 +16,14 @@ import { isRedirect, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests, requestForStory } from '../../../../.storybook/react-start';
-import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
+import {
+  prepareRoutedReadingFixture,
+  readingFixture,
+  readingPageFixture,
+} from '../../../kernel/fake/settings-preferences-reading';
+import { selectHomeFeedStory } from '../../../kernel/fake/home-feed-stories';
+import { defaults } from '../../../feeds/tuning';
+import { defaultSidebar } from '../../../shell/sidebar-model';
 import { syncTopics } from '../../../account-sync/selection';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import settingsPreferencesRecording from '../../../kernel/recorded/settings-preferences.json';
@@ -27,9 +34,10 @@ import { setFakeVerificationState } from '../../../kernel/fake/verification';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { requirePrivatePageAccess } from '../../../session/guard';
+import { sessionQuery } from '../../../session/query';
 import { PageHeading } from '../../../shell/page-heading';
 import { AppShell } from '../../../shell/shell';
-import { PageStory, pageReady, PatternStory } from '../../page';
+import { PageStory, pageReady, PatternStory, type PageStoryContext } from '../../page';
 import { selectSettingsCategory, settingsNavigation } from './category-navigation';
 
 const meta = {
@@ -574,6 +582,104 @@ export const SavedVisibility: Story = {
     await within(firstRow).findByText(m.settings_privacy_unlisted_text());
   },
   render: () => <PageStory visitor="Signed In" path="/settings#privacy" />,
+};
+
+const eveningMix = '0193ca00-0000-7000-8000-000000000106';
+const eveningTitle = 'Evening reads';
+let feedVisit: PageStoryContext | undefined;
+
+function prepareRecommendations() {
+  const releaseRequests = prepareStoryServerRequests();
+  selectHomeFeedStory('reading');
+  const releasePreferences = prepareRoutedReadingFixture(
+    storyViewerId,
+    readingFixture('default', {
+      sidebar: {
+        ...defaultSidebar,
+        feedTabs: ['home', 'following'],
+        feedMixes: [{ id: eveningMix, title: eveningTitle, stream: 'home' }],
+        feeds: [
+          {
+            id: '0193ca00-0000-7000-8000-000000000109',
+            title: eveningTitle,
+            sources: ['books'],
+            events: ['releases'],
+            pinned: false,
+          },
+        ],
+        feedTuning: [{ ...defaults(eveningMix), more: ['fiction'] }],
+      },
+    }),
+  );
+  return () => {
+    releasePreferences();
+    releaseRequests();
+    selectHomeFeedStory('mixed', false);
+  };
+}
+
+export const FeedRecommendations: Story = {
+  name: 'Recommendation preferences',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/settings#feeds"
+      accountId={storyViewerId}
+      prepareSessionOnEntry
+      prepareFixture={prepareRecommendations}
+      onReady={(visit) => {
+        feedVisit = visit;
+        return () => {
+          if (feedVisit === visit) feedVisit = undefined;
+        };
+      }}
+    />
+  ),
+};
+
+export const TryRecommendations: Story = {
+  name: 'Try a hidden Home feed from Settings, then return to its row',
+  tags: ['!dev', 'interaction'],
+  render: FeedRecommendations.render!,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const name = eveningTitle + ' · 1';
+    const target = (status: string) => canvas.findByRole('button', { name: name + ' ' + status });
+    (await target(m.feeds_tune_active())).focus();
+    await userEvent.keyboard('{Enter}');
+    const field = await body.findByRole('textbox', { name: m.feeds_tune_more() });
+    await expect(field).toHaveValue('fiction');
+    await userEvent.type(field, ', translation');
+    await userEvent.click(body.getByRole('button', { name: m.feeds_tune_once() }));
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    feedVisit!.router.history.back();
+    const row = await target(m.feeds_tune_temporary());
+    await waitFor(() => expect(row).toHaveFocus());
+    await expect(readingPageFixture()!.calls).toHaveLength(0);
+    feedVisit!.router.history.forward();
+    await canvas.findByRole('button', { name, pressed: true });
+    await expect(body.queryByRole('dialog')).toBeNull();
+  },
+};
+
+export const RetiredRecommendation: Story = {
+  name: 'Signing out closes a private recommendation preview',
+  tags: ['!dev', 'interaction'],
+  render: FeedRecommendations.render!,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const name = eveningTitle + ' · 1 ' + m.feeds_tune_active();
+    await userEvent.click(await canvas.findByRole('button', { name }));
+    const field = await body.findByRole('textbox', { name: m.feeds_tune_more() });
+    await userEvent.type(field, ', drafts');
+    const { queryClient } = feedVisit!;
+    queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+    await waitFor(() => {
+      expect(body.queryByRole('dialog')).toBeNull();
+      expect(body.queryByDisplayValue('fiction, drafts')).toBeNull();
+    });
+    await expect(readingPageFixture()!.calls).toHaveLength(0);
+  },
 };
 
 export const Display: Story = {

@@ -341,7 +341,7 @@ function semantics(
   // A shipped filter names types, facets, years and amounts. Subject ids differ per deployment.
   for (const [key, saved] of Object.entries(release.filters ?? {})) {
     const filterPointer = at(at('/filters', key), 'filter');
-    for (const error of filters.validateFilter(saved.filter, { saved: false }))
+    for (const error of filters.validateFilter(saved.filter, { saved: false, catalogueTemplate: key }))
       add(`${filterPointer}${error.pointer}`, savedFilterCode(error));
     visitSubjectIds(saved.filter, filterPointer, (pointer) => add(pointer));
   }

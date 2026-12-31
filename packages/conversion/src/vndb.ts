@@ -18,7 +18,7 @@ import {
   type ConversionContext,
 } from './support.ts';
 
-export const converter_revision = 'vndb@9';
+export const converter_revision = 'vndb@10';
 export const vndbLimits = Object.freeze({
   maxTitles: 64,
   maxTitleCandidates: 64,
@@ -368,7 +368,7 @@ export function convertVndb(
               source,
               key: key('create', 'bootstrap'),
               subject: {
-                type: 'wd:Q689445',
+                type: 'schema:VideoGame',
                 labels,
                 descriptions: {},
                 ...(Object.keys(aliases).length ? { aliases } : {}),

@@ -1,3 +1,4 @@
+import { coverSrc } from '../../../media/cover-src';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -249,7 +250,7 @@ export const CheckBeforeRemoval: Story = {
       await expect(row.querySelector('img')).toBeNull();
       await userEvent.click(file.getByRole('button', { name: m.own_media_preview_image() }));
       const image = await file.findByRole('img', { name: (name) => name.includes(shortenIdentifier(id)) });
-      await expect(image).toHaveAttribute('src', '/media/' + id + '/webp-320');
+      await expect(image).toHaveAttribute('src', coverSrc(id, 'webp', 320));
     };
     const first = uploads.getAllByRole('listitem')[0]!;
     await userEvent.click(within(first).getByRole('button'));

@@ -4,6 +4,10 @@ Use the [provider CLI](../src/cli.ts) for a controlled capture of Bangumi, VNDB,
 Wikidata records. For one authored statement use [on-demand contribution](contribution.md).
 Check [recovery](recovery.md) before starting a replacement if this alias already has pending work.
 
+For a second source identifying an existing game, prepare
+[reviewed bindings](graph.md#bind-two-reviewed-game-identifiers) before capture.
+Only that mode requests the additional identity scope.
+
 ## Preview the input
 
 Run from the repository root. `preview` converts locally. An optional `--baseline` takes a retained

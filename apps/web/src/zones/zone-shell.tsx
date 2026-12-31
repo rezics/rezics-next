@@ -10,7 +10,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
-import { corroborateZoneSubject } from '../features/pages/asset-detail';
+import { corroborateZoneSubject } from './subject-vocabulary';
 import { subjectFrame } from '../features/pages/subject-frame-model';
 import { subjectDetailIdentity } from '../features/pages/subject-read';
 import { ZoneGeoClusterContext } from '../features/pages/type-list-context';
@@ -1125,13 +1125,16 @@ function ZoneSubjectPage({
     };
   }, [subjectId, locale, view, subjectType, currentPersonalTarget, sessionObservation, personalTransport]);
 
-  if (!zone || !subjectId || !common) return <ErrorPage />;
+  const overview = common?.overview;
+  const page = useMemo(() => {
+    const localPage = {
+      ...outcome.page,
+      document: zonePageDocument(outcome.page.zone.appearance, outcome.page.document as CompositionDocument),
+    } as unknown as SubjectPageData;
+    return overview ? corroborateZoneSubject(localPage, overview) : localPage;
+  }, [outcome.page, overview]);
 
-  const localPage = {
-    ...outcome.page,
-    document: zonePageDocument(zone.appearance, outcome.page.document as CompositionDocument),
-  } as unknown as SubjectPageData;
-  const page = common.overview ? corroborateZoneSubject(localPage, common.overview) : localPage;
+  if (!zone || !subjectId || !common) return <ErrorPage />;
   const type = common.type ?? {};
   const tabs = common.tabs ?? [];
   const relations = common.relations ?? {};

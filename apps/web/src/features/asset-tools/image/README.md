@@ -39,7 +39,7 @@ The browser decodes JPEG and AVIF before dimension checks. Zoom and tiling repai
 tool cancels animation, releases image resources and discards pending results.
 
 In [Games · Works](../../../stories/subjects/games/game-showcase.stories.tsx), **Loop six cells and
-inspect the spare artwork** opens a local beacon under a separate moth record. Choose Play to see
+inspect the spare artwork** opens a beacon sheet from R2 under a separate moth record. Choose Play to see
 the yellow beam pulse over six cells. The red and green stills remain available on the slider.
 
 ## Compare in grayscale

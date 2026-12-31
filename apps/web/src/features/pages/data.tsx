@@ -219,15 +219,16 @@ export function PublicationOverlayView({
             </dt>
             <dd className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
               {field.statements.map((statement) => (
-                <CandidateValue
-                  key={statement.id}
-                  snak={statement}
-                  related={related}
-                  locale={locale}
-                  subject={subject.id}
-                  {...(documents !== undefined ? { documents } : {})}
-                  {...(link ? { link } : {})}
-                />
+                <div key={statement.id}>
+                  <CandidateValue
+                    snak={statement}
+                    related={related}
+                    locale={locale}
+                    subject={subject.id}
+                    {...(documents !== undefined ? { documents } : {})}
+                    {...(link ? { link } : {})}
+                  />
+                </div>
               ))}
             </dd>
           </div>

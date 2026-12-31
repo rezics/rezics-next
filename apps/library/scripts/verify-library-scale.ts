@@ -240,7 +240,7 @@ async function verify(output: string, sandbox: string) {
       await page.keyboard.press('Enter');
       await lastDetails();
       await back.click();
-      await main.getByRole('button', { name: 'Clear filters', exact: true }).click();
+      await main.getByRole('button', { name: 'Clear search', exact: true }).click();
       await firstPage(page, 'grid');
     });
 

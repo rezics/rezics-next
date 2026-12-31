@@ -187,10 +187,7 @@ function TopicPageReader({
             </>
           )}
         </div>
-        <div className="flex items-center gap-1">
-          <TopicAction topic={feed} source={source} edit={feed} />
-          {reading.refresh}
-        </div>
+        <TopicAction topic={feed} source={source} edit={feed} />
       </div>
       {reading.notice}
       {page?.state !== 'ready' && (

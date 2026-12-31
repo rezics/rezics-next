@@ -1,6 +1,7 @@
 import {
   COLLECTION_TYPE,
   effectiveRelationTargets,
+  isGameReleaseWorkLink,
   MAX_SLOT_SELECTION,
   statementRelationSlot,
   type PropertyDefinition,
@@ -404,6 +405,14 @@ export function checkSubjectRelease(
       for (const error of errors) for (const field of issuePointers(error)) add(pointer + field.pointer, field.code);
       return;
     }
+    // The shared VNDB property also appears on staff, producers and characters.
+    if (primary && id === 'wdt:P3180' && typeof content === 'string') {
+      if (
+        (input.type === 'schema:VideoGame' && content[0] !== 'v') ||
+        (input.type === 'wd:Q20631656' && content[0] !== 'r')
+      )
+        add(pointer, 'invalid_format');
+    }
     if (
       (['rezics:purchaseUrl', 'schema:contentUrl', 'schema:license', 'schema:acquireLicensePage'].includes(id) ||
         isGameDestinationProperty(id)) &&
@@ -515,11 +524,16 @@ export function checkSubjectRelease(
     if (!Array.isArray(list)) continue;
     const property = release.properties[id]!;
     const watch = id === 'rezics:watchUrl';
+    const gameWorks = list.length > 1 && isGameReleaseWorkLink(input.type, id) ? new Set<string>() : undefined;
     list.forEach((statement, index) => {
       if (!record(statement) || propertyId(statement) !== id) return;
       const pointer = at(path, index);
       if (statement.rank === 'deprecated') add(`${pointer}/rank`, 'unsupported');
-      if (!property.multivalued && index > 0) add(pointer, 'out_of_range');
+      if (gameWorks) {
+        const target = statementRelationSlot(id, property.relation, statement, routedTarget)?.target;
+        if (!target || gameWorks.has(target)) add(pointer, 'out_of_range');
+        else gameWorks.add(target);
+      } else if (!property.multivalued && index > 0) add(pointer, 'out_of_range');
       checkValue(statement, property, id, pointer, true);
       if (isPostPlacement(id) && !aboutPostStatement(statement)) {
         const content = record(statement.value) && statement.value.content;

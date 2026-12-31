@@ -1,9 +1,11 @@
 types:
   schema:GameServer: "게임 서버"
   schema:VideoGame: 비디오 게임
-  wd:Q20631656: '릴리스'
+  wd:Q20631656: '게임 출시판'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  wdt:P1889: 다음과 다름
+  wdt:P144: 다음에 기반을 두었음
   schema:game: "지원 게임"
   rezics:serverAddress: "서버 주소"
   rezics:serverRegion: "서버 지역"
@@ -31,6 +33,7 @@ properties:
   schema:minValue: 최솟값
   wdt:P8646: 다음의 확장팩임
 inverseProperties:
+  wdt:P144: '각색 작품'
   schema:game: "이 게임의 서버"
   schema:gamePlatform: '이 플랫폼의 게임'
   wdt:P31: '이 유형의 출시판'
@@ -41,8 +44,8 @@ inverseProperties:
   wdt:P8646: '확장 작품'
 typeDescriptions:
   schema:GameServer: "주소나 게임 버전이 바뀌어도 같은 서버로 식별할 수 있는 멀티플레이어 게임 서버입니다."
-  schema:VideoGame: '여러 플랫폼 정보를 모아 기록하는 게임 작품입니다. 특정 소프트웨어 출시판이나 개인 소장본과 구별합니다.'
-  wd:Q20631656: '하나 이상의 작품을 담은 독립적으로 식별되는 소프트웨어 출시판입니다. 플랫폼과 언어 목록만으로 새 출시판을 만들지 않습니다.'
+  schema:VideoGame: '비주얼 노벨을 포함한 게임 작품입니다. 한 작품에 여러 장르를 지정할 수 있습니다.'
+  wd:Q20631656: '하나 이상의 게임이나 추가 콘텐츠를 담은 출시판입니다. 플랫폼이나 언어에 따라 구분하기 전에 실제 출시 정보를 확인하세요.'
   wd:Q209163: '확장팩과 DLC를 포함해 독립적으로 참조할 수 있는 게임의 추가 작품입니다. 작품 정체성이 없는 패치, 다운로드 파일, 동봉 자산은 해당하지 않습니다.'
 libraryProfiles:
   game.playing:
@@ -58,6 +61,7 @@ libraryProfiles:
           label: '분'
           countForms:
             other: '분'
+        percent: '퍼센트'
     copyKinds:
       physical: '실물'
       digital: '디지털'
@@ -112,6 +116,8 @@ libraryProfiles:
       digital:
         owned: '소장'
 propertyDescriptions:
+  wdt:P1889: '같은 세계관이나 배경에서 다른 이야기를 다루는 별개의 게임 작품입니다.'
+  wdt:P144: '이 게임의 원작입니다.'
   schema:game: "이 서버에서 플레이하는 게임입니다."
   rezics:serverAddress: "공개 호스트 이름이나 주소에 포트 번호를 추가할 수 있습니다. IPv6 주소는 대괄호로 묶으세요. 사설 주소, 초대 링크, 로그인 정보는 입력하지 마세요."
   rezics:serverRegion: "운영자가 공개한 서버 지역입니다."
@@ -124,9 +130,9 @@ propertyDescriptions:
   wdt:P2899: '출시판 등급에 따른 최소 연령입니다. 년(wd:Q577) 단위의 0 이상 정수 수량입니다.'
   wdt:P31: '완전판, 부분판, 체험판 같은 출시 유형 개념입니다. 대상의 목록 유형과는 다릅니다.'
   wdt:P155: '이 작품이나 출시판에 앞서는 작품 또는 출시판입니다.'
-  rezics:releaseSupersedes: '연대순 관계와 별개로 이 출시판이 대체하는 특정 소프트웨어 출시판입니다.'
+  rezics:releaseSupersedes: '이 출시판이 대체하는 게임 출시판입니다. 출시일이 더 늦다는 사실만으로는 대체 관계를 알 수 없습니다.'
   wdt:P437: '광디스크처럼 출시판의 유통 형식이나 물리 매체를 나타내는 개념입니다.'
   wdt:P408: '게임이 사용한 소프트웨어 엔진을 나타내는 개념입니다.'
   schema:numberOfPlayers: '지원하는 최대 플레이어 수를 단위 없는 정수로 기록합니다. 명시된 범위는 상한을 값으로 삼고 하한을 별도로 한정합니다.'
   schema:minValue: '명시된 플레이어 수 범위의 하한입니다. 플레이어 수의 단위 없는 정수 한정자이며 단일 수치에서 추정하지 않습니다.'
-  wdt:P8646: '이 독립적인 추가 작품이 확장하는 기본 게임입니다. 소프트웨어 출시판이 구현한 작품을 뜻하지 않습니다.'
+  wdt:P8646: '이 추가 콘텐츠가 확장하는 기본 게임입니다. 각 출시판에 수록된 작품은 별도로 연결하세요.'

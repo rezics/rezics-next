@@ -82591,6 +82591,10 @@
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
                           },
+                          "comment": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "conversationActivity": {
                             "anyOf": [
                               {
@@ -126139,9 +126143,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -126165,7 +126169,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -126489,9 +126492,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -126515,7 +126518,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -126653,9 +126655,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -126679,7 +126681,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -127463,9 +127464,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -127489,7 +127490,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -127814,9 +127814,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -127840,7 +127840,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -128335,9 +128334,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -128361,7 +128360,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -129547,9 +129545,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -129573,7 +129571,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -130044,9 +130041,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -130070,7 +130067,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -131089,9 +131085,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -131115,7 +131111,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -131537,9 +131532,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -131563,7 +131558,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -131990,9 +131984,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -132016,7 +132010,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -132439,9 +132432,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -132465,7 +132458,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -141850,10 +141842,8 @@
                           "type": "string"
                         },
                         "subjectType": {
-                          "enum": [
-                            "schema:VideoGame",
-                            "wd:Q689445"
-                          ]
+                          "const": "schema:VideoGame",
+                          "type": "string"
                         },
                         "usedBytes": {
                           "maximum": 9007199254740991,
@@ -142031,10 +142021,8 @@
                     ]
                   },
                   "subjectType": {
-                    "enum": [
-                      "schema:VideoGame",
-                      "wd:Q689445"
-                    ]
+                    "const": "schema:VideoGame",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -142145,10 +142133,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "subjectType": {
-                    "enum": [
-                      "schema:VideoGame",
-                      "wd:Q689445"
-                    ]
+                    "const": "schema:VideoGame",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -143311,10 +143297,8 @@
                           "type": "string"
                         },
                         "subjectType": {
-                          "enum": [
-                            "schema:VideoGame",
-                            "wd:Q689445"
-                          ]
+                          "const": "schema:VideoGame",
+                          "type": "string"
                         },
                         "usedBytes": {
                           "maximum": 9007199254740991,
@@ -160076,9 +160060,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -160102,7 +160086,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -160824,9 +160807,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -160850,7 +160833,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -161046,9 +161028,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -161072,7 +161054,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -193289,9 +193270,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -193315,7 +193296,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -194290,9 +194270,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -194316,7 +194296,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -195279,9 +195258,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -195305,7 +195284,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -196300,9 +196278,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -196326,7 +196304,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -197428,9 +197405,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -197454,7 +197431,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -198689,9 +198665,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -198715,7 +198691,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -199968,9 +199943,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -199994,7 +199969,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -201214,9 +201188,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -201240,7 +201214,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -201458,9 +201431,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -201484,7 +201457,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -201674,9 +201646,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -201700,7 +201672,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -201880,9 +201851,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -201906,7 +201877,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -202097,9 +202067,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -202123,7 +202093,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -202988,9 +202957,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -203014,7 +202983,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -203252,9 +203220,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -203278,7 +203246,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -203466,9 +203433,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -203492,7 +203459,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -204090,9 +204056,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -204116,7 +204082,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -204243,9 +204208,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -204269,7 +204234,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -204576,9 +204540,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -204602,7 +204566,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -205530,9 +205493,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -205556,7 +205519,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -206673,9 +206635,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -206699,7 +206661,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -207731,9 +207692,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -207757,7 +207718,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -207967,9 +207927,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -207993,7 +207953,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -208596,9 +208555,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -208622,7 +208581,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -209427,9 +209385,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -209453,7 +209411,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -209637,9 +209594,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -209663,7 +209620,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -209800,9 +209756,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -209826,7 +209782,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -209956,9 +209911,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -209982,7 +209937,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -210605,6 +210559,15 @@
             "name": "type",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -212101,9 +212064,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -212127,7 +212090,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -212279,9 +212241,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -212305,7 +212267,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -212703,9 +212664,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -212729,7 +212690,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -212996,9 +212956,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -213022,7 +212982,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -213614,9 +213573,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -213640,7 +213599,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -213755,9 +213713,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -213781,7 +213739,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -213938,9 +213895,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -213964,7 +213921,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -214397,9 +214353,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -214423,7 +214379,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -215161,9 +215116,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -215187,7 +215142,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -215789,9 +215743,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -215815,7 +215769,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -216109,9 +216062,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -216135,7 +216088,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -216405,9 +216357,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -216431,7 +216383,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -216891,9 +216842,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -216917,7 +216868,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -217363,9 +217313,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -217389,7 +217339,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -217989,9 +217938,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -218015,7 +217964,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -218403,9 +218351,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -218429,7 +218377,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -218751,9 +218698,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -218777,7 +218724,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -219437,9 +219383,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -219463,7 +219409,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -219761,9 +219706,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -219787,7 +219732,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -220096,9 +220040,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -220122,7 +220066,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -220420,9 +220363,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -220446,7 +220389,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -222801,9 +222743,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -222827,7 +222769,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -223273,9 +223214,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -223299,7 +223240,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -223704,9 +223644,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -223730,7 +223670,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -223858,9 +223797,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -223884,7 +223823,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -224286,9 +224224,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -224312,7 +224250,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -224734,9 +224671,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -224760,7 +224697,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -225295,9 +225231,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -225321,7 +225257,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -225802,9 +225737,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -225828,7 +225763,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -226308,9 +226242,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -226334,7 +226268,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -226806,9 +226739,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -226832,7 +226765,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -226985,9 +226917,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -227011,7 +226943,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -231105,9 +231036,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -231131,7 +231062,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -231412,9 +231342,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -231438,7 +231368,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -232012,9 +231941,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -232038,7 +231967,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -233487,9 +233415,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -233513,7 +233441,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -233844,9 +233771,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -233870,7 +233797,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -234127,9 +234053,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -234153,7 +234079,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -234377,9 +234302,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -234403,7 +234328,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -234556,9 +234480,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -234582,7 +234506,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -236577,9 +236500,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -236603,7 +236526,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -236946,9 +236868,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -236972,7 +236894,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -237139,9 +237060,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -237165,7 +237086,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -237327,9 +237247,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -237353,7 +237273,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -237487,9 +237406,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -237513,7 +237432,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -238267,9 +238185,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -238293,7 +238211,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -239732,9 +239649,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -239758,7 +239675,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -240172,9 +240088,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -240198,7 +240114,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -240530,9 +240445,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -240556,7 +240471,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -240801,9 +240715,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -240827,7 +240741,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -241051,9 +240964,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -241077,7 +240990,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -241217,9 +241129,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -241243,7 +241155,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -241901,9 +241812,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -241927,7 +241838,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -242360,9 +242270,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -242386,7 +242296,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -242552,9 +242461,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -242578,7 +242487,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -242729,9 +242637,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -242755,7 +242663,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -243513,9 +243420,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -243539,7 +243446,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -243853,9 +243759,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -243879,7 +243785,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -244035,9 +243940,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -244061,7 +243966,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -244195,9 +244099,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -244221,7 +244125,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -247079,9 +246982,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -247105,7 +247008,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -247593,9 +247495,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -247619,7 +247521,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -247768,9 +247669,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -247794,7 +247695,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -248089,9 +247989,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -248115,7 +248015,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -248292,9 +248191,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -248318,7 +248217,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -248543,9 +248441,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -248569,7 +248467,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -248739,9 +248636,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -248765,7 +248662,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -250217,9 +250113,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -250243,7 +250139,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -250607,9 +250502,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -250633,7 +250528,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -250752,9 +250646,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -250778,7 +250672,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -250921,9 +250814,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -250947,7 +250840,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -251091,9 +250983,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -251117,7 +251009,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -252718,9 +252609,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -252744,7 +252635,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -253034,9 +252924,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -253060,7 +252950,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -253629,9 +253518,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -253655,7 +253544,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -254182,9 +254070,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -254208,7 +254096,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -254539,9 +254426,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -254565,7 +254452,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -254727,9 +254613,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -254753,7 +254639,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -254997,9 +254882,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -255023,7 +254908,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -256474,9 +256358,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -256500,7 +256384,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -256612,9 +256495,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -256638,7 +256521,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -257143,9 +257025,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -257169,7 +257051,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -257389,9 +257270,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -257415,7 +257296,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -257555,9 +257435,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -257581,7 +257461,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -258537,9 +258416,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -258563,7 +258442,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -258725,9 +258603,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -258751,7 +258629,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -258955,9 +258832,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -258981,7 +258858,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -259809,9 +259685,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -259835,7 +259711,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -260001,9 +259876,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -260027,7 +259902,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -260182,9 +260056,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -260208,7 +260082,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -260358,9 +260231,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -260384,7 +260257,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -260554,9 +260426,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -260580,7 +260452,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -260809,9 +260680,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -260835,7 +260706,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -261096,9 +260966,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -261122,7 +260992,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -261298,9 +261167,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -261324,7 +261193,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -261583,9 +261451,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -261609,7 +261477,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -261931,9 +261798,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -261957,7 +261824,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -262129,9 +261995,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -262155,7 +262021,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -262333,9 +262198,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -262359,7 +262224,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -262624,9 +262488,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -262650,7 +262514,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -262996,9 +262859,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -263022,7 +262885,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -263194,9 +263056,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -263220,7 +263082,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -264028,9 +263889,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -264054,7 +263915,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -264479,9 +264339,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -264505,7 +264365,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -264840,9 +264699,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -264866,7 +264725,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -265316,9 +265174,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -265342,7 +265200,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -265796,9 +265653,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -265822,7 +265679,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -266124,9 +265980,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -266150,7 +266006,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -266446,9 +266301,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -266472,7 +266327,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -266641,9 +266495,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -266667,7 +266521,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -266819,9 +266672,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -266845,7 +266698,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -267170,9 +267022,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -267196,7 +267048,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -267551,9 +267402,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -267577,7 +267428,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -267963,9 +267813,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -267989,7 +267839,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -269930,9 +269779,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -269956,7 +269805,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -270143,9 +269991,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -270169,7 +270017,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -270301,9 +270148,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -270327,7 +270174,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -270578,9 +270424,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -270604,7 +270450,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -270889,9 +270734,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -270915,7 +270760,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -272851,9 +272695,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -272877,7 +272721,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -273161,9 +273004,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -273187,7 +273030,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -273573,9 +273415,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -273599,7 +273441,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -274390,9 +274231,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -274416,7 +274257,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -274876,9 +274716,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -274902,7 +274742,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -275256,9 +275095,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -275282,7 +275121,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -275410,9 +275248,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -275436,7 +275274,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -275685,9 +275522,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -275711,7 +275548,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -275839,9 +275675,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -275865,7 +275701,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -276012,9 +275847,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -276038,7 +275873,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -276663,9 +276497,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -276689,7 +276523,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -276986,9 +276819,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -277012,7 +276845,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -326647,9 +326479,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -326673,7 +326505,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -327698,9 +327529,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -327724,7 +327555,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -329631,9 +329461,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -329657,7 +329487,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -329815,9 +329644,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -329841,7 +329670,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -330038,9 +329866,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -330064,7 +329892,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -330274,9 +330101,9 @@
           "rezics:Platform",
           "rezics:ReleaseGroup",
           "wd:Q2620972",
-          "schema:VideoGame",
           "wd:Q209163",
           "schema:GameServer",
+          "schema:VideoGame",
           "wd:Q20631656",
           "schema:PublicationVolume",
           "schema:ComicSeries",
@@ -330300,7 +330127,6 @@
           "wd:Q7725310",
           "schema:SoftwareApplication",
           "rezics:SoftwareRelease",
-          "wd:Q689445",
           "schema:MusicAlbum",
           "schema:MusicComposition",
           "schema:MusicRecording",
@@ -336796,6 +336622,10 @@
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
                           },
+                          "comment": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "format": "date-time",
                             "type": "string"
@@ -338486,6 +338316,10 @@
                           "boardId": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
+                          },
+                          "comment": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "createdAt": {
                             "format": "date-time",
@@ -352799,6 +352633,10 @@
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
                                       },
+                                      "comment": {
+                                        "const": true,
+                                        "type": "boolean"
+                                      },
                                       "createdAt": {
                                         "format": "date-time",
                                         "type": "string"
@@ -366502,6 +366340,10 @@
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
                         },
+                        "comment": {
+                          "const": true,
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "format": "date-time",
                           "type": "string"
@@ -377724,6 +377566,80 @@
         "x-exposure": "public"
       }
     },
+    "/v1/subjects/game-genres": {
+      "get": {
+        "operationId": "subject.game_genres",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "labels": {
+                            "patternProperties": {
+                              "^.*$": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "member": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "member",
+                          "labels"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_02a023e21f4a2c2b"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "subject:read",
+        "x-exposure": "public"
+      }
+    },
     "/v1/subjects/isbn": {
       "get": {
         "operationId": "subject.lookup_isbn",
@@ -386218,6 +386134,10 @@
                                       "currentness"
                                     ],
                                     "type": "object"
+                                  },
+                                  "comment": {
+                                    "const": true,
+                                    "type": "boolean"
                                   },
                                   "createdAt": {
                                     "format": "date-time",
@@ -409684,6 +409604,7 @@
     },
     "/v1/subjects/{id}/threads": {
       "get": {
+        "description": "Read Subject openings in one place. Use kind=discussion and comments=1 for video comments only. Comment order defaults to newest and accepts oldest.",
         "operationId": "subject_threads.list",
         "parameters": [
           {
@@ -409712,6 +409633,15 @@
                 "discussion",
                 "review"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "comments",
+            "required": false,
+            "schema": {
+              "const": "1",
               "type": "string"
             }
           },
@@ -412203,6 +412133,10 @@
                             ],
                             "type": "object"
                           },
+                          "comment": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "format": "date-time",
                             "type": "string"
@@ -414462,6 +414396,31 @@
                             "op": {
                               "const": "create",
                               "type": "string"
+                            },
+                            "reviewedGame": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bangumiId": {
+                                  "maxLength": 16,
+                                  "pattern": "^[1-9][0-9]*$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "vndbId": {
+                                  "maxLength": 32,
+                                  "pattern": "^v[1-9][0-9]*$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "subjectId",
+                                "bangumiId",
+                                "vndbId"
+                              ],
+                              "type": "object"
                             },
                             "source": {
                               "properties": {
@@ -417090,7 +417049,7 @@
     },
     "/v1/subjects:search": {
       "post": {
-        "description": "Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants.",
+        "description": "Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants. Use filter.saved visual-novel/all for Games with the reviewed genre, visual-novel/releases for Game Releases linked to those Games or visual-novel/before-2000 for linked releases published before 2000. A release list can request properties containing only schema:datePublished. These selectors can return short or empty windows. Follow next until it is null.",
         "operationId": "subject.search",
         "parameters": [
           {
@@ -433970,7 +433929,7 @@
     },
     "/v1/threads": {
       "post": {
-        "description": "Create a thread and opening post. Publishing as another account requires a grant and a public discussion. For a reviewed personal discussion, precondition binds the author and Realm head (null in Global). A stale review fails with 412 on a fresh command.",
+        "description": "Create a thread and opening post. For one video comment, send comment: true, title: null, the Video work subjectId and published visibility. Publishing as another account requires a grant and a public discussion without a Subject. For a reviewed personal discussion, precondition binds the author and Realm head (null in Global). A stale review fails with 412 on a fresh command.",
         "operationId": "thread.create",
         "parameters": [
           {
@@ -433986,171 +433945,90 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "body": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/components/schemas/text_Document"
-                      },
-                      {
-                        "$ref": "#/components/schemas/blocks_Document"
-                      }
-                    ]
-                  },
-                  "classification": {
+                "anyOf": [
+                  {
                     "additionalProperties": false,
                     "properties": {
-                      "choices": {
-                        "items": {
-                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                          "type": "string"
-                        },
-                        "maxItems": 32,
-                        "type": "array",
-                        "uniqueItems": true
+                      "body": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/text_Document"
+                          },
+                          {
+                            "$ref": "#/components/schemas/blocks_Document"
+                          }
+                        ]
                       },
-                      "policyRevision": {
-                        "maximum": 2147483647,
-                        "minimum": 0,
-                        "type": "integer"
-                      }
-                    },
-                    "required": [
-                      "policyRevision",
-                      "choices"
-                    ],
-                    "type": "object"
-                  },
-                  "externalContribution": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "provider": {
-                        "const": "telegram",
-                        "type": "string"
-                      },
-                      "userId": {
-                        "pattern": "^[1-9][0-9]{0,15}$",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "provider",
-                      "userId"
-                    ],
-                    "type": "object"
-                  },
-                  "fic": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "parentRevisionId": {
-                        "maxLength": 36,
-                        "minLength": 36,
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      },
-                      "realmId": {
-                        "maxLength": 36,
-                        "minLength": 36,
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      },
-                      "realmRevisionId": {
-                        "maxLength": 36,
-                        "minLength": 36,
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      },
-                      "remark": {
+                      "classification": {
                         "additionalProperties": false,
                         "properties": {
-                          "after": {
-                            "maximum": 1000000,
-                            "minimum": 1,
-                            "type": "integer"
+                          "choices": {
+                            "items": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "maxItems": 32,
+                            "type": "array",
+                            "uniqueItems": true
                           },
-                          "text": {
-                            "maxLength": 1000,
-                            "minLength": 1,
-                            "pattern": "\\S",
+                          "policyRevision": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "policyRevision",
+                          "choices"
+                        ],
+                        "type": "object"
+                      },
+                      "externalContribution": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "provider": {
+                            "const": "telegram",
+                            "type": "string"
+                          },
+                          "userId": {
+                            "pattern": "^[1-9][0-9]{0,15}$",
                             "type": "string"
                           }
                         },
                         "required": [
-                          "after",
-                          "text"
+                          "provider",
+                          "userId"
                         ],
                         "type": "object"
                       },
-                      "waiting": {
+                      "fic": {
                         "additionalProperties": false,
                         "properties": {
-                          "chapter": {
-                            "maximum": 1000000,
-                            "minimum": 0,
-                            "type": "integer"
-                          },
-                          "subjectId": {
+                          "parentRevisionId": {
                             "maxLength": 36,
                             "minLength": 36,
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
                           },
-                          "unit": {
-                            "enum": [
-                              "chapter",
-                              "episode",
-                              "volume",
-                              "route"
-                            ],
+                          "realmId": {
+                            "maxLength": 36,
+                            "minLength": 36,
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
                           },
-                          "version": {
-                            "maxLength": 160,
-                            "minLength": 1,
-                            "pattern": "\\S",
+                          "realmRevisionId": {
+                            "maxLength": 36,
+                            "minLength": 36,
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
-                          }
-                        },
-                        "required": [
-                          "version",
-                          "unit",
-                          "chapter"
-                        ],
-                        "type": "object"
-                      },
-                      "words": {
-                        "anyOf": [
-                          {
+                          },
+                          "remark": {
                             "additionalProperties": false,
                             "properties": {
-                              "characterIds": {
-                                "items": {
-                                  "maxLength": 36,
-                                  "minLength": 36,
-                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                  "type": "string"
-                                },
-                                "maxItems": 4,
-                                "minItems": 1,
-                                "type": "array",
-                                "uniqueItems": true
-                              },
-                              "fandom": {
-                                "maxLength": 160,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
-                              },
-                              "kind": {
-                                "const": "request",
-                                "type": "string"
-                              },
-                              "mention": {
-                                "maxLength": 36,
-                                "minLength": 36,
-                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                "type": "string"
+                              "after": {
+                                "maximum": 1000000,
+                                "minimum": 1,
+                                "type": "integer"
                               },
                               "text": {
                                 "maxLength": 1000,
@@ -434160,88 +434038,18 @@
                               }
                             },
                             "required": [
-                              "text",
-                              "kind"
+                              "after",
+                              "text"
                             ],
                             "type": "object"
                           },
-                          {
+                          "waiting": {
                             "additionalProperties": false,
                             "properties": {
-                              "characterIds": {
-                                "items": {
-                                  "maxLength": 36,
-                                  "minLength": 36,
-                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                  "type": "string"
-                                },
-                                "maxItems": 4,
-                                "minItems": 1,
-                                "type": "array",
-                                "uniqueItems": true
-                              },
-                              "completion": {
-                                "enum": [
-                                  "ongoing",
-                                  "complete"
-                                ],
-                                "type": "string"
-                              },
-                              "fandom": {
-                                "maxLength": 160,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
-                              },
-                              "kind": {
-                                "const": "recommendation",
-                                "type": "string"
-                              },
-                              "language": {
-                                "maxLength": 64,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
-                              },
-                              "mention": {
-                                "maxLength": 36,
-                                "minLength": 36,
-                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                "type": "string"
-                              },
-                              "relationship": {
-                                "maxLength": 160,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
-                              },
-                              "source": {
-                                "maxLength": 2048,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
-                              },
-                              "sourceNotice": {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "postId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  },
-                                  "revisionId": {
-                                    "maxLength": 36,
-                                    "minLength": 36,
-                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "postId",
-                                  "revisionId"
-                                ],
-                                "type": "object"
+                              "chapter": {
+                                "maximum": 1000000,
+                                "minimum": 0,
+                                "type": "integer"
                               },
                               "subjectId": {
                                 "maxLength": 36,
@@ -434249,299 +434057,561 @@
                                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                 "type": "string"
                               },
-                              "text": {
-                                "maxLength": 1000,
-                                "minLength": 1,
-                                "pattern": "\\S",
+                              "unit": {
+                                "enum": [
+                                  "chapter",
+                                  "episode",
+                                  "volume",
+                                  "route"
+                                ],
                                 "type": "string"
                               },
-                              "title": {
+                              "version": {
                                 "maxLength": 160,
                                 "minLength": 1,
                                 "pattern": "\\S",
                                 "type": "string"
-                              },
-                              "warnings": {
-                                "maxLength": 300,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
                               }
                             },
                             "required": [
-                              "text",
-                              "kind",
-                              "title"
+                              "version",
+                              "unit",
+                              "chapter"
                             ],
                             "type": "object"
                           },
-                          {
-                            "additionalProperties": false,
-                            "properties": {
-                              "kind": {
-                                "const": "reply",
-                                "type": "string"
+                          "words": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "characterIds": {
+                                    "items": {
+                                      "maxLength": 36,
+                                      "minLength": 36,
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "maxItems": 4,
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "uniqueItems": true
+                                  },
+                                  "fandom": {
+                                    "maxLength": 160,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "request",
+                                    "type": "string"
+                                  },
+                                  "mention": {
+                                    "maxLength": 36,
+                                    "minLength": 36,
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "text": {
+                                    "maxLength": 1000,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "kind"
+                                ],
+                                "type": "object"
                               },
-                              "mention": {
-                                "maxLength": 36,
-                                "minLength": 36,
-                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                                "type": "string"
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "characterIds": {
+                                    "items": {
+                                      "maxLength": 36,
+                                      "minLength": 36,
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "maxItems": 4,
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "uniqueItems": true
+                                  },
+                                  "completion": {
+                                    "enum": [
+                                      "ongoing",
+                                      "complete"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "fandom": {
+                                    "maxLength": 160,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "recommendation",
+                                    "type": "string"
+                                  },
+                                  "language": {
+                                    "maxLength": 64,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "mention": {
+                                    "maxLength": 36,
+                                    "minLength": 36,
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "relationship": {
+                                    "maxLength": 160,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "maxLength": 2048,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "sourceNotice": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "postId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "revisionId": {
+                                        "maxLength": 36,
+                                        "minLength": 36,
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "postId",
+                                      "revisionId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "subjectId": {
+                                    "maxLength": 36,
+                                    "minLength": 36,
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "text": {
+                                    "maxLength": 1000,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "maxLength": 160,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "maxLength": 300,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "kind",
+                                  "title"
+                                ],
+                                "type": "object"
                               },
-                              "text": {
-                                "maxLength": 1000,
-                                "minLength": 1,
-                                "pattern": "\\S",
-                                "type": "string"
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "reply",
+                                    "type": "string"
+                                  },
+                                  "mention": {
+                                    "maxLength": 36,
+                                    "minLength": 36,
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "text": {
+                                    "maxLength": 1000,
+                                    "minLength": 1,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "kind"
+                                ],
+                                "type": "object"
                               }
-                            },
-                            "required": [
-                              "text",
-                              "kind"
-                            ],
-                            "type": "object"
+                            ]
                           }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "realmId",
-                      "realmRevisionId",
-                      "words"
-                    ],
-                    "type": "object"
-                  },
-                  "kind": {
-                    "enum": [
-                      "discussion",
-                      "review"
-                    ],
-                    "type": "string"
-                  },
-                  "licence": {
-                    "maxLength": 128,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "mediaIds": {
-                    "items": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "maxItems": 32,
-                    "type": "array",
-                    "uniqueItems": true
-                  },
-                  "placeId": {
-                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                    "type": "string"
-                  },
-                  "poll": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "closesAt": {
-                        "format": "date-time",
+                        },
+                        "required": [
+                          "realmId",
+                          "realmRevisionId",
+                          "words"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": {
+                        "enum": [
+                          "discussion",
+                          "review"
+                        ],
                         "type": "string"
                       },
-                      "options": {
-                        "items": {
-                          "anyOf": [
-                            {
-                              "additionalProperties": false,
-                              "properties": {
-                                "kind": {
-                                  "const": "text",
-                                  "type": "string"
-                                },
-                                "label": {
-                                  "maxLength": 200,
-                                  "minLength": 1,
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "label"
-                              ],
-                              "type": "object"
-                            },
-                            {
-                              "additionalProperties": false,
-                              "properties": {
-                                "kind": {
-                                  "const": "subject",
-                                  "type": "string"
-                                },
-                                "subjectId": {
-                                  "format": "uuid",
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "subjectId"
-                              ],
-                              "type": "object"
-                            }
-                          ]
-                        },
-                        "maxItems": 16,
-                        "minItems": 2,
-                        "type": "array"
-                      },
-                      "question": {
-                        "maxLength": 500,
+                      "licence": {
+                        "maxLength": 128,
                         "minLength": 1,
                         "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question",
-                      "options"
-                    ],
-                    "type": "object"
-                  },
-                  "precondition": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "authorId": {
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
                       },
-                      "realmHeadRevisionId": {
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "authorId",
-                      "realmHeadRevisionId"
-                    ],
-                    "type": "object"
-                  },
-                  "publishingAs": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "accountId": {
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      },
-                      "grantId": {
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "accountId",
-                      "grantId"
-                    ],
-                    "type": "object"
-                  },
-                  "question": {
-                    "const": true,
-                    "type": "boolean"
-                  },
-                  "reviewTagIds": {
-                    "items": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "maxItems": 5,
-                    "type": "array",
-                    "uniqueItems": true
-                  },
-                  "subjectId": {
-                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                    "type": "string"
-                  },
-                  "subjectIds": {
-                    "items": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "maxItems": 128,
-                    "type": "array",
-                    "uniqueItems": true
-                  },
-                  "title": {
-                    "maxLength": 1024,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "visibility": {
-                    "enum": [
-                      "published",
-                      "draft",
-                      "protected"
-                    ],
-                    "type": "string"
-                  },
-                  "voteCitation": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "questionId": {
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      },
-                      "revision": {
-                        "maximum": 2147483647,
-                        "minimum": 1,
-                        "type": "integer"
-                      },
-                      "units": {
-                        "maximum": 4096,
-                        "minimum": 0,
-                        "type": "integer"
-                      }
-                    },
-                    "required": [
-                      "questionId",
-                      "units",
-                      "revision"
-                    ],
-                    "type": "object"
-                  },
-                  "voteCitations": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "questionId": {
+                      "mediaIds": {
+                        "items": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
                         },
-                        "revision": {
-                          "maximum": 2147483647,
-                          "minimum": 1,
-                          "type": "integer"
-                        },
-                        "units": {
-                          "maximum": 4096,
-                          "minimum": 0,
-                          "type": "integer"
-                        }
+                        "maxItems": 32,
+                        "type": "array",
+                        "uniqueItems": true
                       },
-                      "required": [
-                        "questionId",
-                        "units",
-                        "revision"
-                      ],
-                      "type": "object"
+                      "placeId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "poll": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "closesAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "kind": {
+                                      "const": "text",
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "label"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "kind": {
+                                      "const": "subject",
+                                      "type": "string"
+                                    },
+                                    "subjectId": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "subjectId"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "maxItems": 16,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "question": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "question",
+                          "options"
+                        ],
+                        "type": "object"
+                      },
+                      "precondition": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "authorId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "realmHeadRevisionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "authorId",
+                          "realmHeadRevisionId"
+                        ],
+                        "type": "object"
+                      },
+                      "publishingAs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "grantId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "grantId"
+                        ],
+                        "type": "object"
+                      },
+                      "question": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "reviewTagIds": {
+                        "items": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "maxItems": 5,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "subjectIds": {
+                        "items": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "maxItems": 128,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "title": {
+                        "maxLength": 1024,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "published",
+                          "draft",
+                          "protected"
+                        ],
+                        "type": "string"
+                      },
+                      "voteCitation": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "questionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "units": {
+                            "maximum": 4096,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "questionId",
+                          "units",
+                          "revision"
+                        ],
+                        "type": "object"
+                      },
+                      "voteCitations": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "questionId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "revision": {
+                              "maximum": 2147483647,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "units": {
+                              "maximum": 4096,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "questionId",
+                            "units",
+                            "revision"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 5,
+                        "type": "array"
+                      }
                     },
-                    "maxItems": 5,
-                    "type": "array"
+                    "required": [
+                      "placeId",
+                      "body",
+                      "licence",
+                      "title",
+                      "visibility"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "body": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/text_Document"
+                          },
+                          {
+                            "$ref": "#/components/schemas/blocks_Document"
+                          }
+                        ]
+                      },
+                      "classification": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "choices": {
+                            "items": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "maxItems": 32,
+                            "type": "array",
+                            "uniqueItems": true
+                          },
+                          "policyRevision": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "policyRevision",
+                          "choices"
+                        ],
+                        "type": "object"
+                      },
+                      "comment": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "discussion",
+                        "type": "string"
+                      },
+                      "licence": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mediaIds": {
+                        "items": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "maxItems": 32,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "placeId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "precondition": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "authorId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "realmHeadRevisionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "authorId",
+                          "realmHeadRevisionId"
+                        ],
+                        "type": "object"
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "null"
+                      },
+                      "visibility": {
+                        "const": "published",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "placeId",
+                      "body",
+                      "licence",
+                      "comment",
+                      "subjectId",
+                      "title",
+                      "visibility"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "placeId",
-                  "title",
-                  "body",
-                  "licence",
-                  "visibility"
-                ],
-                "type": "object"
+                ]
               }
             }
           },
@@ -434652,6 +434722,10 @@
                         "boardId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
+                        },
+                        "comment": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "format": "date-time",
@@ -436559,6 +436633,10 @@
                         "boardId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
+                        },
+                        "comment": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "format": "date-time",
@@ -446498,6 +446576,10 @@
                         "boardId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
+                        },
+                        "comment": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "format": "date-time",

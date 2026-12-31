@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from '@rezics/ui/shadcn/button';
 import { act, useRef, useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
-import { storyCover } from '../../../../scripts/storybook/media.ts';
-import { coverSrc } from '../stories/media-fixtures.ts';
+import { storyCover, coverSrc } from '../../../../scripts/storybook/media.ts';
 import { settled, withSurface } from '../stories/support.tsx';
 import { focusForTyping } from '../test/focus.ts';
 import {

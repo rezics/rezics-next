@@ -11,7 +11,6 @@ export const SUMMARY_CHOICE_ENTRY_CAP = 512;
 
 const workTypes = new Set([
   'schema:VideoGame',
-  'wd:Q689445',
   'schema:Movie',
   'rezics:VideoWork',
   'schema:TVSeries',

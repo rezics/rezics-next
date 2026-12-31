@@ -15,6 +15,7 @@ import { readSearchFeedQuery } from '../../../feeds/search-query';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, type PageStoryContext } from '../../page';
+import { openStoryFilters } from '../../discover/search/search-results-story';
 import {
   almanacCatalogue,
   almanacQuery,
@@ -161,7 +162,11 @@ export const SavedAlmanac: StoryObj<typeof meta> = {
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const page = within(canvasElement.ownerDocument.body);
     const name = 'Night reading';
-    const options = () => canvas.findByText(m.search_context_about(), { selector: 'summary' });
+    const openOptions = async () => {
+      const label = { name: m.search_context_about() };
+      await userEvent.click(await canvas.findByRole('button', label));
+      return page.findByRole('dialog', label);
+    };
     const empty = () => canvas.findByRole('heading', { name: m.search_no_results() });
     const check = async (element: HTMLElement) => {
       await waitFor(() => {
@@ -173,19 +178,14 @@ export const SavedAlmanac: StoryObj<typeof meta> = {
     };
     await step('Discard 102 chapters before saving the empty search', async () => {
       await empty();
-      await userEvent.click(
-        await canvas.findByRole('button', { name: (label) => label.includes(m.search_book_length_tags()) }),
-      );
-      await userEvent.click(
-        await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
-      );
+      await openStoryFilters(canvasElement);
       const min = await page.findByRole('textbox', { name: m.search_book_chapters() + ' · ' + m.search_book_min() });
       await userEvent.clear(min);
       await userEvent.type(min, '102');
       await userEvent.click(page.getByRole('button', { name: m.search_filter_revert_action() }));
       await userEvent.keyboard('{Escape}');
-      await userEvent.click(await options());
-      await userEvent.click(await canvas.findByRole('button', { name: m.feeds_search_save() }));
+      const options = within(await openOptions());
+      await userEvent.click(await options.findByRole('button', { name: m.feeds_search_save() }));
       const dialog = await page.findByRole('dialog', { name: m.feeds_search_save() });
       await check(dialog);
       const input = within(dialog).getByRole('textbox', { name: m.library_label_name() });
@@ -216,22 +216,18 @@ export const SavedAlmanac: StoryObj<typeof meta> = {
       selectBookListReview({ catalogue: updated });
       await userEvent.click(within(canvas.getByRole('main')).getByRole('link', { name }));
       await canvas.findByRole('heading', { name });
-      const summary = await options();
-      await userEvent.click(summary);
-      await check(summary.closest('details')!);
-      await userEvent.click(summary);
+      await check(await openOptions());
+      await userEvent.keyboard('{Escape}');
     });
 
     await step('Compare public namesakes and inspect an unavailable label without changing the search', async () => {
-      const summary = await options();
-      const changeLabels = async (label: string) => {
+      const changeLabels = (label: string) => {
         selectBookListReview({
           catalogue: updated.map((book) =>
             book === siege ? { ...siege, keywords: [stargazing, { ...warfare, label }] } : book,
           ),
         });
-        await userEvent.click(summary);
-        return summary.closest('details')!;
+        return openOptions();
       };
       const both = await changeLabels(stargazing.label);
       await waitFor(() => {
@@ -242,7 +238,7 @@ export const SavedAlmanac: StoryObj<typeof meta> = {
           m.search_book_tag_excluded({ tag: stargazing.label + ' · ' + shortenIdentifier(warfare.id) }),
         );
       });
-      await userEvent.click(summary);
+      await userEvent.keyboard('{Escape}');
       const missing = await changeLabels('');
       await waitFor(() => {
         expect(missing).toHaveTextContent(m.search_book_tag_required({ tag: 'Stargazing · Almanac themes' }));
@@ -250,7 +246,7 @@ export const SavedAlmanac: StoryObj<typeof meta> = {
           m.search_book_tag_excluded({ tag: shortenIdentifier(warfare.id) + ' · Almanac themes' }),
         );
       });
-      await userEvent.click(summary);
+      await userEvent.keyboard('{Escape}');
       selectBookListReview({ catalogue: updated });
     });
 

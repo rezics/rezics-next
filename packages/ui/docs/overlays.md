@@ -62,7 +62,9 @@ Use `Menu` from `@rezics/ui/menu` for package menus. It takes one ordered entry 
 submenu pages, separators and destructive actions. Below the `md` breakpoint, or with a coarse primary pointer, the
 menu defaults to a bottom sheet with a title and rows at least 44 px high. Sidebar navigation uses
 `sheetSide="left"` for a full-height drawer with horizontal dismissal. On wider fine-pointer screens it opens as
-a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
+a dropdown anchored to its trigger. [Immediate sort choices](lists.md#order-and-view) use `anchored`
+to keep that dropdown on phones too, with touch targets at least 44 px high.
+Both triggers are available on first render. Keyboard focus or pointer down starts loading the
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
 locale messages. A submenu becomes a sheet page. Browser Back returns to the previous page and then closes the sheet.
 Closing a nested sheet leaves the outer drawer and its draft open. If a command removes or disables its own

@@ -255,13 +255,13 @@ export const decisions: Decision[] = [
     choices: [
       {
         name: 'SortMenu',
-        use: 'Apply a field immediately. Offer a direction or grouping only when the result supports it.',
+        use: 'Anchor immediate choices to the current value at every width. Offer direction or grouping only where supported.',
         caller: 'apps/web/src/library/shelf/entries-current.tsx',
         example: 'actions-toolbars--sort-and-group',
       },
       {
         name: 'SortSelector',
-        use: 'Keep direct links or independently scoped presets such as a supplied order and a page-only order.',
+        use: 'Keep route links and presets in one anchored menu. Show the current choice and a chevron.',
         caller: 'apps/web/src/threads/discussion-sort.tsx',
         example: 'data-display-sort-selector--comments',
       },

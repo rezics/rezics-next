@@ -119,7 +119,7 @@ export function releaseVisitExample(context = selectedContext, type = 'wd:Q20631
         const related = {
           [target]: { type, labels: concealed ? {} : labels },
           [work]: {
-            type: type === 'bf:Instance' ? 'schema:Book' : 'wd:Q689445',
+            type: type === 'bf:Instance' ? 'schema:Book' : 'schema:VideoGame',
             labels: { en: varied ? 'Lantern Bay' : 'Original work 原作' },
           },
         };

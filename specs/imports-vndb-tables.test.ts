@@ -114,7 +114,7 @@ function converted(d: VndbTablesDriver, row: Awaited<ReturnType<VndbTablesDriver
     converter_revision: d.converter.converter_revision,
   });
   expect(accepted.source.digest).toMatch(/^[0-9a-f]{64}$/);
-  expect(accepted.subject.type).toBe('wd:Q689445');
+  expect(accepted.subject.type).toBe('schema:VideoGame');
   expect(Object.keys(accepted.subject.labels).length).toBeGreaterThan(0);
   expect(accepted.subject).not.toHaveProperty('statements');
   expect(

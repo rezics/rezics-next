@@ -4,6 +4,7 @@ import { admitFilter, FilterError, parseFilter, walkFilter, type FilterDocument 
 import { verifiedBaseReleaseBody } from '../semantic/definition-release-read.ts';
 import { readCompleteBookWindow } from '../search/service-scope.ts';
 import { evaluateZoneCatalogue } from '../search/zone-catalogue-membership.ts';
+import { gameScopeKind, gameScopeKinds, openGameScope } from './game-scope.ts';
 import type { ZoneReplayPosition } from './union.ts';
 import {
   bookListScopeFilter,
@@ -50,12 +51,22 @@ export function cataloguePoint(
   input: Base,
 ): Pick<ZoneMembership, 'basis' | 'contains'> | undefined {
   const { sources } = input;
-  if (sources.mounts.length || !sources.scopes.length || sources.scopes.length > 16 || !dependencies.search) return;
-  const scopes = sources.scopes.map((saved) => ({ saved }));
-  const filter: FilterDocument = scopes.length === 1 ? scopes[0]! : { or: scopes };
+  if (sources.mounts.length || !sources.scopes.length || sources.scopes.length > 16) return;
+  const scopes = sources.scopes.filter((saved) => !gameScopeKind(saved)).map((saved) => ({ saved }));
+  if (scopes.length && !dependencies.search) return;
+  const kinds = gameScopeKinds(sources.scopes);
+  let binding: Awaited<ReturnType<typeof openGameScope>> | undefined;
+  const filter: FilterDocument | null = scopes.length > 1 ? { or: scopes } : (scopes[0] ?? null);
   return {
-    basis: zoneDigest({ sources, filter }),
+    basis: zoneDigest({ sources, filter, kinds }),
     async contains(id): Promise<ZoneVerdict> {
+      if (kinds.length) {
+        const closing = binding !== undefined;
+        binding ??= await openGameScope(dependencies, input);
+        const admitted = (await binding.matches([id], kinds, closing)).has(id);
+        if (admitted) return { value: true };
+      }
+      if (!filter) return { value: false };
       const result = await match(dependencies, input, filter, [id]);
       if (result.values.length !== 1) return zoneUnavailable();
       return { value: result.values[0]! };
@@ -112,8 +123,10 @@ export async function prepareCompleteBookWindow(
   // Scope reader handle ranges and direct literary forms across the entire source.
   for (const clause of walkFilter(input.selected))
     if ('statement' in clause && (!('in' in clause.statement) || !clause.statement.concept)) return;
-  const source = bookListScopeFilter(sources.scopes, input.source);
-  const selected = bookListScopeFilter(sources.scopes, input.selected);
+  // Game works and releases are disjoint from an explicit Book population.
+  const ordinary = sources.scopes.filter((saved) => !gameScopeKind(saved));
+  const source = bookListScopeFilter(ordinary, input.source);
+  const selected = bookListScopeFilter(ordinary, input.selected);
   if (!source || !selected || pageSize < 1 || pageSize > 99) return;
   const window = await work.run((allowance) =>
     readCompleteBookWindow(
@@ -223,7 +236,8 @@ export function coversEditionList(sources: Base['sources'], filter: FilterDocume
   const release =
     verifiedBaseReleaseBody(releaseDigest) ?? (releaseDigest === bundledDigest ? bundledRelease : undefined);
   if (!release) return false;
-  const scopes = sources.scopes.map((saved) => ({ saved }));
+  const scopes = sources.scopes.filter((saved) => !gameScopeKind(saved)).map((saved) => ({ saved }));
+  if (!scopes.length) return false;
   try {
     const union = admitFilter(parseFilter(scopes.length === 1 ? scopes[0]! : { or: scopes }), release);
     return ('or' in union ? union.or : [union]).some((term) => isDeepStrictEqual(term, filter));

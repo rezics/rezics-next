@@ -60,6 +60,17 @@ export const defaultNavigation = createNavigation([
     icon: LayoutGrid,
   },
   {
+    // Guests already have the site's configured Books shortcut in the navigation rail.
+    id: 'shell.books',
+    kind: 'navigation',
+    signedIn: true,
+    group: 'primary',
+    order: 11,
+    href: '/books',
+    label: ({ locale }) => m.rw_home_books({}, { locale }),
+    icon: BookOpen,
+  },
+  {
     id: 'templates.gallery',
     kind: 'navigation',
     group: 'primary',

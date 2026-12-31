@@ -147,7 +147,7 @@ test('a reviewed Person pair merges once through the native contract and both or
         citation: () => 'https://bgm.tv/subject/1851#/subject-persons/1851/1916/position',
       },
       {
-        type: 'wd:Q689445',
+        type: 'schema:VideoGame',
         externalId: 'v4',
         label: 'CLANNAD',
         roles: [

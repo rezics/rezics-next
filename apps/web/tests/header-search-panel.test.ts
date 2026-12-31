@@ -457,9 +457,7 @@ test('global empty search loads one Realm section and requests only explicit pag
   expect(
     visible.querySelector(`section[aria-label="${m.header_search_trending_searches({}, options)}"]`),
   ).not.toBeNull();
-  const filters = [...visible.querySelectorAll('button')].find((button) =>
-    button.textContent?.includes(m.search_filters({}, options)),
-  );
+  const filters = visible.querySelector<HTMLButtonElement>(`button[aria-label="${m.search_filters({}, options)}"]`);
   expect(filters?.disabled).toBe(false);
   for (const hidden of [
     initialHeaderSearchState(),

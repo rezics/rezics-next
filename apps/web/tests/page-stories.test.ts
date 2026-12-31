@@ -521,7 +521,7 @@ test(
         await input.press('Escape');
         await edit.and(page.locator(':focus')).waitFor();
         await results.locator('button[data-search-order]').click();
-        const order = page.locator('[role="menu"], [role="dialog"]').locator('a[href*="sort=rating"]');
+        const order = page.getByRole('menu').locator('a[href*="sort=rating"]');
         expect(await order.getAttribute('href')).toBe(rating);
         await atRoute(page, 'Signed Out', relevance);
         await order.click();

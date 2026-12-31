@@ -20,7 +20,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const portrait = storyImage('square').src;
+const portrait = storyImage('mira-okafor').src;
 
 export const Default: Story = {
   render: () => (

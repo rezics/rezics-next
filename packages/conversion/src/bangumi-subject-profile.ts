@@ -39,12 +39,41 @@ export function isBangumiGameTemplateHead(line: string): boolean {
   return line.trim() === bangumiGameTemplateHead;
 }
 
-/** Existing 1/2/4 class bindings. Type 1 defers to book grain when series/platform evidence exists. Type 2 stays TVSeries even when the platform names a film. */
-export const bangumiLaunchTypes = {
-  1: 'schema:Book',
-  2: 'schema:TVSeries',
-  4: 'schema:VideoGame',
-} as const;
+/** Type 4 is a navigation group. The platform column identifies the record inside it.
+ * Archive ids and published labels come from Bangumi's pinned subject_platforms.yml. */
+export function bangumiGameType(platform: unknown) {
+  const category = typeof platform === 'string' ? platform.trim() : platform;
+  switch (category) {
+    case 4001:
+    case '4001':
+    case 'games':
+    case '游戏':
+      return 'schema:VideoGame';
+    case 4002:
+    case '4002':
+    case 'software':
+    case '软件':
+      return 'schema:SoftwareApplication';
+    case 4003:
+    case '4003':
+    case 'dlc':
+    case '扩展包':
+      return 'wd:Q209163';
+    default:
+      return undefined;
+  }
+}
+
+export function isBangumiVideoGame(record: unknown): record is { type: 4; platform: string | number } {
+  return (
+    !!record &&
+    typeof record === 'object' &&
+    'type' in record &&
+    record.type === 4 &&
+    'platform' in record &&
+    bangumiGameType(record.platform) === 'schema:VideoGame'
+  );
+}
 
 /** Pinned subject_platforms.yml / platform.go.json ids, type, type_cn and alias. */
 const TV_PLATFORMS = new Set([
@@ -90,7 +119,13 @@ export function isAdmittedBangumiType(type: unknown): type is 1 | 2 | 3 | 4 | 6 
 
 export type ProfileSelection =
   | { readonly outcome: 'selected'; readonly type: string }
-  | { readonly outcome: 'unknown_live_action_platform' };
+  | {
+      readonly outcome:
+        | 'unknown_live_action_platform'
+        | 'unknown_game_category'
+        | 'unsupported_tabletop'
+        | 'trial_requires_work';
+    };
 
 /** Pinned Bangumi platform/template grain. Music has no admitted release/track type. */
 export function selectBangumiProfile(input: {
@@ -106,7 +141,15 @@ export function selectBangumiProfile(input: {
       ...(input.series === undefined ? {} : { series: input.series }),
       ...(input.infobox === undefined ? {} : { infobox: input.infobox }),
     });
-  if (input.type === 2 || input.type === 4) return { outcome: 'selected', type: bangumiLaunchTypes[input.type] };
+  if (input.type === 2) return { outcome: 'selected', type: 'schema:TVSeries' };
+  if (input.type === 4) {
+    const type = bangumiGameType(input.platform);
+    if (type) return { outcome: 'selected', type };
+    const category = input.platform?.trim() ?? '';
+    if (['4004', 'demo', '试玩版'].includes(category)) return { outcome: 'trial_requires_work' };
+    if (['4005', 'tabletop', '桌游'].includes(category)) return { outcome: 'unsupported_tabletop' };
+    return { outcome: 'unknown_game_category' };
+  }
   if (input.type === 3) return { outcome: 'selected', type: 'schema:MusicAlbum' };
   const live = liveActionWorkType(input.platform);
   if (live) return { outcome: 'selected', type: live };

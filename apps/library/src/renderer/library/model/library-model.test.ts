@@ -4,6 +4,7 @@ import type { GameLibrary, Instance, VisualNovelJournalSummary } from '@rezics/l
 import {
   emptyLibrary,
   shelfOrder,
+  gameFilterCount,
   hasFilter,
   indexLibrary,
   installationLabels,
@@ -152,6 +153,7 @@ test('facets match any choice inside a group and require all groups, including n
       ),
     ),
   ).toEqual([second]);
+  expect(gameFilterCount({ query: 'A', favorite: false, setup: ['installed', 'unprepared'], kinds: [] })).toBe(3);
   expect(hasFilter({ favorite: false })).toBe(true);
   expect(hasFilter({ query: '  ', history: [], kinds: undefined })).toBe(false);
   expect(

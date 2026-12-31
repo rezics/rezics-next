@@ -1151,9 +1151,11 @@ function accountLibraryRoutes(
     deadline: number,
     languages: readonly string[] | undefined,
     revalidate: () => Promise<void>,
+    genre?: string,
   ) {
     return attachCollectionListFacts({ ...config(), actor, deadline }, rows, {
       ...(languages === undefined ? {} : { languages }),
+      ...(genre === undefined ? {} : { genre }),
       revalidate,
     });
   }
@@ -1507,6 +1509,8 @@ function accountLibraryRoutes(
         const languages = languageRanges(request.headers.get('accept-language'));
         if (query.page !== undefined && (!query.orderBy || query.cursor !== undefined))
           throw new ProblemError('invalid_request');
+        if (query.genre !== undefined && (query.view !== 'FULL' || query.orderBy === undefined))
+          throw new ProblemError('invalid_request');
         const match = shelfTitleMatch(query);
         if (match === null) throw new ProblemError('invalid_request');
         if (query.orderBy !== undefined) {
@@ -1533,7 +1537,7 @@ function accountLibraryRoutes(
           const entries = result.entries.map(shelfEntryView);
           const full =
             query.view === 'FULL'
-              ? await attachLibraryListFacts(actor, entries, job.deadline, languages, revalidate)
+              ? await attachLibraryListFacts(actor, entries, job.deadline, languages, revalidate, query.genre)
               : undefined;
           if (match && full) {
             const corresponds =

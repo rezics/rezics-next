@@ -83,7 +83,7 @@ accounts invalidates the review. [Host coverage](../../../apps/library/src/main/
 
 In **Find a game → Games I own**, search for Steam, then choose **Owned on Steam**.
 Use **Change platform** to read a different inventory. The list uses
-your private Library records even when no game is installed. It includes games, visual novels, game
+your private Library records even when no game is installed. It includes games of every genre, game
 releases and add-ons. Public availability on a store and local installations never create ownership.
 
 Use **Installed only** to keep games linked to any installation on this device. Leave **Any source**
@@ -149,8 +149,9 @@ headers, in groups of four. Opening a Collection rechecks its header and request
   access to all its source results.
 - **Preparing** means the dynamic result is pending. Retry later. A stale cursor requires restarting
   at the first page. Neither response supplies evidence of an empty Collection.
-- Titles use the desktop app’s language preferences. A full read reporting `semantic_not_ready` retries in
-  basic view. When labels are unavailable, Subject IDs still identify local matches.
+- Titles use the desktop app’s language preferences. Collections and **Video games** can retry
+  `semantic_not_ready` in basic view. The [Visual novels](rezics-shelf.md) shelf requires
+  `view=FULL` with the genre filter. When labels are unavailable, Subject IDs still identify local matches.
 
 The [main process](../../../apps/library/src/main/library-cloud.ts) holds the account review, active
 directory page and one continuation per directory and result page. The renderer receives single-use

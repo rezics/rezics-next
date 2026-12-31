@@ -7,8 +7,9 @@ payer by setting a free-form owner ID on an upload.
 
 ## Display allowances
 
-A catalogue entry gets a shared allowance only if its current type has a supported display profile.
-Games (`schema:VideoGame`) and visual novels (`wd:Q689445`) start with **1,000,000,000 bytes each**.
+Each game work (`schema:VideoGame`) starts with **1,000,000,000 bytes**. A game listed as both a visual
+novel and a tactical RPG uses one balance keyed by its Subject ID. Changing a genre leaves the balance
+and any per-game override intact. Applications, releases and genre Concepts have no display allowance.
 This is a ceiling on eligible material. Creating an entry allocates no storage and creates no balance.
 The following initial purpose ceilings overlap within that total. Zero closes a limit to new growth.
 

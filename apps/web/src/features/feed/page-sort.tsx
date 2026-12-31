@@ -4,68 +4,63 @@ import { getLocale, type Locale } from '../../paraglide/runtime.js';
 
 export type PageOrder = 'best' | 'new' | 'oldest';
 
-export function PageSort<T extends PageOrder | 'title' | 'default'>({
+export type FeedOrder = 'default' | 'new' | 'oldest' | 'title';
+
+function orderLabels(locale: Locale) {
+  const options = { locale };
+  return {
+    best: m.sort_best({}, options),
+    title: m.rw_collections_title({}, options),
+    new: m.collection_discovery_order_recent({}, options),
+    oldest: m.board_sort_oldest({}, options),
+  };
+}
+
+/** Native activity is chronological. A manual date choice is distinct only when native order is ranked. */
+export function feedSort(
+  order: FeedOrder,
+  onValueChange: (order: FeedOrder) => void,
+  chronological: boolean,
+  dated = true,
+  locale = getLocale(),
+) {
+  const labels = orderLabels(locale);
+  const options: { value: FeedOrder; label: string }[] = [
+    { value: 'default', label: chronological ? labels.new : m.feeds_sort_best({}, { locale }) },
+  ];
+  if (dated && !chronological) options.push({ value: 'new', label: labels.new });
+  if (dated) options.push({ value: 'oldest', label: labels.oldest });
+  options.push({ value: 'title', label: labels.title });
+  return {
+    label: m.feeds_sort({}, { locale }),
+    value: chronological && order === 'new' ? ('default' as const) : order,
+    options,
+    onValueChange,
+  };
+}
+
+export function PageSort<T extends PageOrder>({
   order,
   orders,
   onChange,
   onOpen,
   scope,
-  compact = false,
-  locale = getLocale(),
 }: {
   order: T;
   orders: readonly T[];
   onChange: (order: T) => void;
   onOpen?: (() => void) | undefined;
   scope?: string;
-  compact?: boolean;
-  locale?: Locale;
 }) {
-  const options = { locale };
-  const labels = {
-    default: m.sort_default({}, options),
-    best: m.sort_best({}, options),
-    title: m.rw_collections_title({}, options),
-    new: m.collection_discovery_order_recent({}, options),
-    oldest: m.board_sort_oldest({}, options),
-  };
-  const label = scope ?? m.sort_page({}, options);
-  // A date is a separate field only when readers can also choose a different field.
-  // Standalone reply orders remain the short Best, Newest and Oldest list.
-  const newest = orders.find((value) => value === 'new');
-  const oldest = orders.find((value) => value === 'oldest');
-  const date = newest && oldest && orders.some((value) => value === 'title') ? { newest, oldest } : null;
-  const byDate = date && (order === date.newest || order === date.oldest) ? date : null;
-  const fields = orders
-    .filter((value) => value !== date?.oldest)
-    .map((value) => ({
-      value,
-      label: value === date?.newest ? m.correction_date({}, options) : labels[value],
-    }));
+  const labels = orderLabels(getLocale());
   return (
-    <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-      <span aria-hidden className={compact ? 'hidden sm:inline' : undefined}>
-        {label}
-      </span>
-      <SortMenu
-        label={label}
-        value={byDate?.newest ?? order}
-        options={fields}
-        onValueChange={onChange}
-        onOpen={onOpen}
-        direction={
-          byDate
-            ? {
-                label: m.library_sort_direction({}, options),
-                value: order === byDate.newest ? 'desc' : 'asc',
-                ascending: labels.oldest,
-                descending: labels.new,
-                onValueChange: (direction) => onChange(direction === 'asc' ? byDate.oldest : byDate.newest),
-              }
-            : undefined
-        }
-      />
-    </div>
+    <SortMenu
+      label={scope ?? m.feeds_sort()}
+      value={order}
+      options={orders.map((value) => ({ value, label: labels[value] }))}
+      onValueChange={onChange}
+      onOpen={onOpen}
+    />
   );
 }
 

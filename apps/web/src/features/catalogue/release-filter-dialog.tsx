@@ -1,36 +1,8 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ToolbarButton } from '@rezics/ui/toolbar';
-import { SlidersHorizontal } from 'lucide-react';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-
-export function ReleaseFilterTrigger({
-  ref,
-  locale,
-  open,
-  onOpen,
-}: {
-  ref: Ref<HTMLButtonElement>;
-  locale: string;
-  open: boolean;
-  onOpen(): void;
-}) {
-  const o = { locale: locale as Locale };
-  return (
-    <ToolbarButton
-      ref={ref}
-      label={m.search_filter_short({}, o)}
-      icon={<SlidersHorizontal className="size-4" />}
-      className="ui-touch-target shrink-0 gap-1 px-1.5 text-[0.8125rem] sm:gap-1.5 sm:px-2 sm:text-sm"
-      aria-label={m.search_filters({}, o)}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onClick={onOpen}
-    />
-  );
-}
 
 /** Both finders stage changes here. Only Apply commits them to the owner's list. */
 export function ReleaseFilterDialog({

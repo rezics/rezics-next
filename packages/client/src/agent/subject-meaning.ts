@@ -8,6 +8,7 @@ import {
 import {
   createReleasedRelationDirectionResolver,
   effectiveRelationTargets,
+  isProjectedRelation,
   relationHasTargetSlot,
   type PropertyDefinition,
   type Release,
@@ -37,6 +38,15 @@ export function subjectRole(type: string) {
       return { kind: 'work', editions: { property: 'schema:exampleOfWork', direction: 'inverse' } };
     case 'bf:Instance':
       return { kind: 'edition', work: { property: 'schema:exampleOfWork', direction: 'forward' } };
+    case 'schema:VideoGame':
+    case 'wd:Q209163':
+      return { kind: 'work', releases: { property: 'schema:exampleOfWork', direction: 'inverse' } };
+    case 'wd:Q20631656':
+      return { kind: 'release', works: { property: 'schema:exampleOfWork', direction: 'forward' } };
+    case 'schema:SoftwareApplication':
+      return { kind: 'application', releases: { property: 'rezics:releaseOfSoftware', direction: 'inverse' } };
+    case 'rezics:SoftwareRelease':
+      return { kind: 'release', application: { property: 'rezics:releaseOfSoftware', direction: 'forward' } };
     case 'schema:Chapter':
       return { kind: 'chapter', placements: { property: 'rezics:chapter', direction: 'inverse' } };
     default:
@@ -177,7 +187,7 @@ export function subjectMeaningTools(context: AgentContext) {
         const field = definitions.properties[resolved.property]!;
         const forward = direction === 'forward';
         const reader = forward
-          ? relationHasTargetSlot(resolved.property, field.relation)
+          ? isProjectedRelation(resolved.property, field.relation)
             ? { tool: 'subject_inspect', relation: resolved.property }
             : { tool: 'subject_inspect', propertyId: resolved.property }
           : !viaQualifier

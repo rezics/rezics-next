@@ -16,6 +16,7 @@ import { dynamicCollectionTitle } from '../collections/reader/dynamic-collection
 
 export type LibraryDestination =
   | 'tracked'
+  | 'visual-novels'
   | 'continue'
   | 'collections'
   | 'resources'
@@ -81,6 +82,12 @@ export function libraryNavigationEntries(
       label: m.library_books_books(),
       href: `/${locale}/library/books`,
       current: false,
+    },
+    {
+      id: 'visual-novels',
+      label: m.library_playlog_visual_novels(),
+      href: `/${locale}/library/visual-novels`,
+      current: current === 'visual-novels',
     },
     {
       id: 'continue',

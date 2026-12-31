@@ -304,14 +304,10 @@ async function verify(output: string, sandbox: string) {
     await byButton('Add to Cozy weekend').waitFor();
     await click('Library');
     await capture('library');
-    await click('Game types and grouping');
+    await click('Game filters');
     await page.getByRole('radio', { name: 'Game type', exact: true }).click();
     await capture('library-grouping');
-    await page.keyboard.press('Escape');
-    await click('Game types and grouping');
     await page.getByRole('radio', { name: 'Collection', exact: true }).click();
-    await page.keyboard.press('Escape');
-    await click('Game filters');
     await check('Needs installation');
     await capture('library-filters');
     await click('Save dynamic collection');

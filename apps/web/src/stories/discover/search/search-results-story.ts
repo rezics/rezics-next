@@ -18,7 +18,7 @@ export async function openStoryOrder(canvasElement: HTMLElement) {
   await userEvent.click(trigger);
   const body = within(canvasElement.ownerDocument.body);
   const name = m.search_sort_label();
-  return waitFor(() => body.queryByRole('menu', { name }) ?? body.getByRole('dialog', { name }));
+  return body.findByRole('menu', { name });
 }
 
 export async function openStoryRatingPopulation(canvasElement: HTMLElement) {

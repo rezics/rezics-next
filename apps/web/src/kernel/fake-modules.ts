@@ -135,6 +135,16 @@ function assemble(
           descriptions: {},
           aliases: {},
           statements: {
+            ...('genres' in subject && {
+              'schema:genre': subject.genres.map((id) => ({
+                id: `${subject.id}:story-genre:${id}`,
+                rank: 'normal',
+                property: { id: 'schema:genre', data_type: 'wikibase-item' },
+                value: { type: 'value', content: id },
+                qualifiers: [],
+                references: [],
+              })),
+            }),
             'schema:inLanguage': [
               {
                 id: `${subject.id}:story-language`,

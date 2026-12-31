@@ -3,7 +3,7 @@ import { bundledRelease } from '../src/bundled.ts';
 import { readInventory } from './support/inventory.ts';
 
 const character = 'wd:Q95074';
-const works = ['schema:TVSeries', 'schema:VideoGame', 'wd:Q689445'];
+const works = ['schema:TVSeries', 'schema:VideoGame'];
 const characterProperties = [
   'schema:abstract',
   'schema:alternateName',

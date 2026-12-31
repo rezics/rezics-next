@@ -83,7 +83,14 @@ function setup() {
       act(async () =>
         root.render(
           <RouterContextProvider router={router}>
-            {observation && <ConversationRows page={observation} owner={owner} current={() => live} />}
+            {observation && (
+              <ConversationRows
+                page={observation}
+                owner={owner}
+                current={() => live}
+                toolbar={(filters) => filters?.fields}
+              />
+            )}
           </RouterContextProvider>,
         ),
       ),
@@ -141,7 +148,7 @@ test('empty filters reset to All with focus, and a new selection starts unfilter
     await view.select(m.rwreplies_with());
     expect(view.ui.getByRole('status').textContent).toBe(m.rwreplies_empty());
     await view.select(m.rwreplies_reset());
-    expect(document.activeElement).toBe(view.button(m.rwreplies_all()));
+    expect(document.activeElement).toBe(view.host.querySelector('[data-history-return-heading]'));
     expect(view.ids()).toEqual([zero.id]);
     await view.select(m.rwreplies_unknown());
     await view.render({ ...page, selection: { locale, kind: 'discussion', order: 'newest', cursor: null } });

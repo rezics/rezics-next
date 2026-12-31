@@ -16,7 +16,7 @@ const encoder = new TextEncoder();
 const rows = [
   { id: 91001, type: 1, name: 'Checkpoint book' },
   { id: 91002, type: 2, name: 'Checkpoint anime' },
-  { id: 91004, type: 4, name: 'Checkpoint game' },
+  { id: 91004, type: 4, platform: 4001, name: 'Checkpoint game' },
   { id: 91003, type: 3, name: 'Checkpoint soundtrack', date: '2024-04-01' },
   { id: 91006, type: 6, name: 'Checkpoint film', platform: 6002, date: '2024-05' },
 ] as const;

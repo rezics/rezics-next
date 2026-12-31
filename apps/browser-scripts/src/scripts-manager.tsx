@@ -405,7 +405,7 @@ function App({ mark }: { mark: string }) {
                   }
                   scopeClassName="basis-full justify-between"
                   className="gap-y-2"
-                  filters={
+                  fields={
                     !emptyInstalled && (
                       <>
                         <Input

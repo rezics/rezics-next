@@ -486,6 +486,7 @@ export { admitShelfRead } from './shelf-admission.ts';
 
 export type ShelfListQuery = {
   state?: EntryState;
+  genre?: string;
   titleContains?: string;
   titlePrefix?: string;
   orderBy?: ShelfOrder;

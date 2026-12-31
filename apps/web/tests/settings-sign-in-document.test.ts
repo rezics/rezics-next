@@ -25,7 +25,7 @@ test('a cold Settings document preserves only a known browser anchor in the ordi
   expect(html).toContain(`<noscript><meta http-equiv="refresh" content="0;url=${websiteSignInHref(settings)}"/>`);
   expect(html).toContain(`href="${websiteSignInHref(settings)}"`);
   const challenge = '#publishing?bot=0199a010-0000-7000-8000-000000000003&pairing=' + 'A'.repeat(43);
-  const sections = ['#notifications', '#profile', '#search', '#contribution-progress', '#muted-discussions'];
+  const sections = ['#feeds', '#notifications', '#profile', '#search', '#contribution-progress', '#muted-discussions'];
   const rejected = [
     '#constructor',
     '#%6eotifications',

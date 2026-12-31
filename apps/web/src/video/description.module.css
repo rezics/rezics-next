@@ -2,48 +2,8 @@
   min-width: 0;
   --excerpt-width: 38em;
 }
-.chapters {
-  margin-block-start: 1rem;
-}
-.heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-.heading h2 {
-  font-size: 18px;
-  font-weight: 600;
-}
-.heading button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--destination);
-  scroll-margin-block: 5rem;
-}
-.heading button:hover {
-  text-decoration: underline;
-}
-.heading svg {
-  width: 16px;
-}
-.description .transcript {
-  margin-block-start: 16px;
-  background: transparent;
-  color: var(--destination);
-  border-radius: 999px;
-  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
-  box-shadow: none;
-  min-height: 40px;
-  padding-inline: 16px;
-  scroll-margin-block: 5rem;
-}
-.description .transcript:hover {
-  background: var(--muted);
+.description [data-slot='watch-tools'] {
+  margin-block-start: 0.75rem;
 }
 .facts {
   display: flex;

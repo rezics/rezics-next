@@ -1,4 +1,4 @@
-# Publish cross-media relations and Person identities
+# Publish cross-media relations and reviewed identities
 
 Selected edges connect existing native Subjects. Use [the endpoint classifier](../src/dev-fixtures/seed/cross-media-current-identity.ts)
 for non-Person identities and [the Person observer](../src/dev-fixtures/showcase/showcase-person-identity.ts)
@@ -18,7 +18,7 @@ are distinct failures.
 | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Bangumi Work                 | Exact `wdt:P5732`. BookSeries and Organization instead require the original tuple and bound Subject ID. |
 | Bangumi Character or Episode | Original Subject with `wdt:P6296` or the exact episode `schema:url` respectively                        |
-| VNDB Work                    | Its own `wdt:P3180=vN` on `wd:Q689445`                                                                  |
+| VNDB Work                    | Its own `wdt:P3180=vN` on `schema:VideoGame`                                                                  |
 | VNDB Release                 | Original Subject with `wdt:P3180=rN` on `wd:Q20631656`                                                  |
 
 [Typed VNDB relations](../src/dev-fixtures/showcase/vndb/showcase-vndb-relations.ts) map `side`
@@ -29,9 +29,65 @@ overflow and unselected endpoints remain explicit gaps.
 
 [Reviewed work links](../src/dev-fixtures/showcase/showcase-work-links.ts) can propose
 `rezics:crossMediaCounterpart` for a cited VNDB website link to a separately bound Bangumi record.
-Both identities must be independently adopted and current. Keep the URL. Never assert a Bangumi
-identifier on the VNDB Work. Bangumi relation code 1 is a neutral counterpart. Preserve the mapped
-direction for sequel and side-story rows.
+Both identities must be independently adopted and current. Keep the URL. A website link cannot
+assert another provider's identifier. Suppress self-links when the claims already share a work.
+Bangumi relation code 1 is a neutral counterpart. Preserve the mapped direction for sequel and
+side-story rows.
+
+## Bind two reviewed game identifiers
+
+Use one `schema:VideoGame` for records that identify the same creative work. Keep releases,
+expansions, adaptations, tools and remakes with independent identities separate. A shared title,
+developer, URL, genre, franchise or source record number cannot select the target. Review the
+specific records before the second source imports that work.
+
+1. Import one record normally. Record its native Subject UUID and its direct source claim.
+   Pair `bangumi` with `vndb`, or `bangumi_cross_media` with `vndb_cross_media`.
+   Review the same editions and distinguish remakes and adaptations before proceeding.
+2. Both work identifiers must be public and current on that game in Global context
+   `00000000-0000-0000-0000-000000000000`. Submit missing statements through
+   `POST /v1/subjects/{id}/candidates` or the source converter's exact bound
+   `propose` command. Use `wdt:P5732` for the Bangumi number and `wdt:P3180` for the
+   VNDB `vN` key, with a `schema:url` reference to the matching provider record on each.
+   Read `GET /v1/subjects/{id}/candidates` by property and context. Inspect current heads,
+   provenance and competing values. Use `POST /v1/subjects/{id}/candidates/{candidate}:accept`
+   and `POST /v1/subjects/{id}:adopt` with the observed heads and fresh idempotency keys.
+   Verify both exact cited values on the public Subject. A pending proposal cannot bind a work.
+3. Save an operator-owned JSON array in a private file. Replace the sample UUID with the
+   actual existing game's UUID. A file can hold 1–1,024 unambiguous triples up to 256 KiB.
+   Never populate this file from a dump or name matching.
+
+```json
+[{"subjectId":"00000000-0000-4000-8000-000000000001","bangumiId":"3154","vndbId":"v2002"}]
+```
+
+4. Submit the other provider's [ordinary capture](providers.md#authorize-and-submit).
+   For example, with a verified plain VNDB COPY archive and a Bangumi primary claim, use
+
+```sh
+bun services/importer/src/cli.ts --source vndb --source-alias vndb --acquisition-mode selected \
+  --dump "$DUMP" --compression none --state "$STATE" --api "$API" --auth "$AUTH" \
+  --account "$ACCOUNT" --client "$CLIENT" --account-key "$ACCOUNT_KEY" \
+  --reviewed-game-bindings-file "$REVIEWED_BINDINGS"
+```
+
+The file supplies a `reviewedGame` object on the corresponding `create` command at
+`POST /v1/subjects:batchWrite`. Explicit review requires the identity gate and
+`subject:merge` in addition to batch authority. Other records still require ordinary grants.
+Kernel checks the primary claim, the public game, the two independent identifiers, citations,
+current identity, source fences and native partition coverage. The first approved request
+persists the other source key and returns 200 with the original UUID. It creates no second
+Subject, capacity owner or play target. A conflicting, missing or withdrawn match fails closed.
+Existing separate claims require identity review and cannot be overwritten by a binding file.
+Subsequent imports can resolve the recorded key without supplying the file. New operations
+still recheck the evidence. Exact command replays only recover their original receipt.
+
+The [native cases](../../kernel/test/imports/reviewed-game-identity.test.ts) exercise both
+source orders, a concurrent claim and withdrawal. [Bangumi 3154](https://bgm.tv/subject/3154)
+links the original STEINS;GATE to [VNDB v2002](https://vndb.org/v2002).
+[Bangumi 13](https://bgm.tv/subject/13) links the original CLANNAD to
+[VNDB v4](https://vndb.org/v4). The latter pair exercises the reverse order in the fixture
+without adding a Bangumi record to the development selection.
 
 ## Check a finite franchise
 
@@ -39,8 +95,16 @@ direction for sequel and side-story rows.
 `workRelations` result. The development sample expands roots 10380, 84148 and v2002 by four observed
 keys (3154, 129807, 247445 and v17102). The persona's five collection roots stay unchanged.
 There is no transitive work selection. Bangumi 84148 has series grain.
-The v2002–3154 journey needs an independently reviewed handoff between the two identities.
-A Bangumi infobox link alone cannot supply it.
+The [showcase reviewer](../src/dev-fixtures/showcase/showcase-games.ts) selects the two
+cited identifiers for 3154 and v2002 before VNDB capture, reusing the exact converter candidates.
+No other pair is automatically reviewed. The public-scope demo lacks identity authority and skips
+only the optional expansion to 3154. It retains the anime, sequel and book relations. Explicitly
+requesting both keys without review authority is an error.
+
+The separately reviewed [STEINS;GATE](https://store.steampowered.com/app/412830/STEINSGATE/)
+and [CLANNAD](https://store.steampowered.com/app/324160/CLANNAD/) publisher listings support
+the showcase's selected `schema:genre` references to the current `visual-novel` Concept from
+`GET /v1/subjects/game-genres`. VNDB membership, raw tags and free text never select that genre.
 
 Retain at most three families of 256 works, 32 links per owner and a 64 KiB website projection.
 With W selected works and L links per owner, selected joins and candidates cost O(W × L).

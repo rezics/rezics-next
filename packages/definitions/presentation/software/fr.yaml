@@ -10,3 +10,4 @@ inverseProperties:
   rezics:releaseOfSoftware: 'Historique des versions'
 typeDescriptions:
   schema:SoftwareApplication: 'Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.'
+  rezics:SoftwareRelease: 'Une version publiée par l’équipe de développement de l’application. Reliez-la à l’application et enregistrez séparément les paquets qui ont leur propre numéro de version.'

@@ -30,6 +30,7 @@ import { accessCheck } from '../request/access-check.ts';
 import type { Access, Actor, AccountActor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { newId, routeOf } from '../route/route.ts';
+import { EditorialConflictError } from '../semantic/contract/subject-errors.ts';
 import { readImportedSubjectClaim } from '../semantic/references.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -707,10 +708,17 @@ export function createBangumiImport(deps: Dependencies) {
           sourceChanged = true;
         }
         if (!sourceChanged && plan.target?.claim) {
-          const currentClaim = await readImportedSubjectClaim(pool, {
-            route: plan.target.claim.route,
-            source: 'bangumi',
-            externalId: plan.target.claim.externalId,
+          const expected = plan.target.claim;
+          const currentClaim = await withReadTransaction(pool, (tx) =>
+            readImportedSubjectClaim(tx, {
+              route: expected.route,
+              source: 'bangumi',
+              externalId: expected.externalId,
+              routeKey: deps.routeKey,
+            }),
+          ).catch((error) => {
+            if (error instanceof EditorialConflictError) throw new LibraryConflictError();
+            throw error;
           });
           sourceChanged = (currentClaim?.subjectId ?? null) !== plan.target.claim.subjectId;
         }
@@ -765,11 +773,14 @@ export function createBangumiImport(deps: Dependencies) {
       try {
         const externalId = String(e.source.subject_id),
           claimRoute = tupleRoute(deps.routeKey, 'bangumi', externalId);
-        const claim = await readImportedSubjectClaim(pool, {
-          route: claimRoute,
-          source: 'bangumi',
-          externalId,
-        });
+        const claim = await withReadTransaction(pool, (tx) =>
+          readImportedSubjectClaim(tx, {
+            route: claimRoute,
+            source: 'bangumi',
+            externalId,
+            routeKey: deps.routeKey,
+          }),
+        );
         claimGuard = { route: claimRoute, externalId, subjectId: claim?.subjectId ?? null };
         if (claim) {
           const observed = await observation(actor, claim.subjectId);

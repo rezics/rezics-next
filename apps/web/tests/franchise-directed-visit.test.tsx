@@ -59,7 +59,7 @@ const forward = (n = 10, target = id(2)) => ({
   label: '海の物語與跨媒體作品',
   related: {},
 });
-function pageFor(subject = id(1), type = 'wd:Q689445') {
+function pageFor(subject = id(1), type = 'schema:VideoGame') {
   const page = qualifiedRelationsPage();
   const reading = subjectBody(page)!;
   page.subject = subject;
@@ -349,7 +349,10 @@ test('mounted VN to anime to book uses one immediate window opener, inverse mean
   async function mount(
     subject: string,
     returnTo?: string,
-    page = pageFor(subject, subject === id(1) ? 'wd:Q689445' : subject === id(2) ? 'schema:TVSeries' : 'schema:Book'),
+    page = pageFor(
+      subject,
+      subject === id(1) ? 'schema:VideoGame' : subject === id(2) ? 'schema:TVSeries' : 'schema:Book',
+    ),
   ) {
     const value = {
       subject,

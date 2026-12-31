@@ -8,6 +8,9 @@ import {
 import {
   BATCH_LIMIT,
   BatchStatementSchema,
+  gameWorkPair,
+  isReviewedGameBinding,
+  type ReviewedGameBinding,
   FIELD_GROUPS,
   type BatchCommand,
   type BatchStatement,
@@ -62,6 +65,7 @@ export type AcquisitionMode = 'complete' | 'selected';
 export type SourceProjection = {
   sourceKind: SourceId;
   normalizedRecord: unknown;
+  reviewedGame?: ReviewedGameBinding;
   sourceVocabulary?: SourceVocabularyRequest;
   /** Reviewed descriptor snapshot, separate from semantic revisions and envelopes. */
   sourceRecordMetadata?: ImportSourceRecord;
@@ -1107,7 +1111,10 @@ export class RunStore<Projection = BatchStatement[]> {
     );
     return row ? { ordinal, recordKey: row.record_key, digest: row.digest, memberIndex: row.member_index } : null;
   }
-  stagedIdentity(run: Run, recordKey: string): { digest: string; projection: string } | null {
+  stagedIdentity(
+    run: Run,
+    recordKey: string,
+  ): { digest: string; projection: string; reviewedGame?: ReviewedGameBinding } | null {
     validateRun(run);
     keyId(recordKey);
     const row = this.get<{ row_json: string; projection_json: string }>(
@@ -1119,7 +1126,13 @@ export class RunStore<Projection = BatchStatement[]> {
     if (!row) return null;
     const parsed = JSON.parse(row.row_json) as { digest?: string };
     if (typeof parsed.digest !== 'string') fail();
-    return { digest: parsed.digest, projection: row.projection_json };
+    // Keep the optional review first in the serialized projection. Ordinary prefix recovery
+    // checks a fixed header without parsing each record's complete normalized payload.
+    const projection = row.projection_json;
+    if (!projection.startsWith('{"reviewedGame":')) return { digest: parsed.digest, projection };
+    const { reviewedGame } = JSON.parse(projection) as SourceProjection;
+    if (!isReviewedGameBinding(reviewedGame)) fail();
+    return { digest: parsed.digest, projection, reviewedGame };
   }
   stagingQuarantineDigest(run: Run, recordKey: string): string | null {
     validateRun(run);
@@ -1379,11 +1392,25 @@ export class RunStore<Projection = BatchStatement[]> {
       exact(
         sourceProjection,
         ['sourceKind', 'normalizedRecord'],
-        ['sourceRecordMetadata', 'sourceClassification', 'sourceVocabulary', 'sourceStatistic', 'sourceStatisticClear'],
+        [
+          'sourceRecordMetadata',
+          'sourceClassification',
+          'sourceVocabulary',
+          'sourceStatistic',
+          'sourceStatisticClear',
+          'reviewedGame',
+        ],
       );
       if (!['bangumi', 'vndb', 'openlibrary', 'wikidata'].includes(sourceProjection.sourceKind as string)) fail();
       // Only the caller's sanitized converter input is retained; row metadata stays separate.
       const normalizedRecord = boundedJson(sourceProjection.normalizedRecord, MAX_DUMP_RECORD_BYTES);
+      const game = sourceProjection.reviewedGame;
+      let binding = '';
+      if (game !== undefined) {
+        const pair = gameWorkPair(record.row.source);
+        if (!pair || !isReviewedGameBinding(game) || game[pair.key] !== record.row.recordKey) fail();
+        binding = `"reviewedGame":${boundedJson(game, 256)},`;
+      }
       const metadata =
         sourceProjection.sourceRecordMetadata === undefined
           ? ''
@@ -1406,7 +1433,7 @@ export class RunStore<Projection = BatchStatement[]> {
             : `,${JSON.stringify(field)}:${boundedJson(sourceProjection[field], 8192)}`,
         )
         .join('');
-      projection = `{"sourceKind":${JSON.stringify(sourceProjection.sourceKind)},"normalizedRecord":${normalizedRecord}${metadata}${classification}${sourceVocabulary}${statistics}}`;
+      projection = `{${binding}"sourceKind":${JSON.stringify(sourceProjection.sourceKind)},"normalizedRecord":${normalizedRecord}${metadata}${classification}${sourceVocabulary}${statistics}}`;
     } else {
       if (!Array.isArray(record.projection)) fail();
       projection = boundedJson(record.projection);
@@ -1527,6 +1554,7 @@ export class RunStore<Projection = BatchStatement[]> {
       return JSON.stringify([
         projection.sourceKind,
         projection.normalizedRecord,
+        projection.reviewedGame ?? null,
         projection.sourceClassification ?? null,
         projection.sourceVocabulary ?? null,
         projection.sourceStatistic ?? null,

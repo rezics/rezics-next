@@ -1,5 +1,7 @@
+import { coverSrc } from '../../../media/cover-src';
 import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
+import { chooseSortOption } from '../../support/sort-option';
 import { installProfileAccessFixture } from '../../account/profile/profile-access-fixture';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -150,9 +152,13 @@ async function bookRowFactsReady(context: { canvasElement: HTMLElement }, bookSh
     await expect(details).toHaveAttribute('data-context-state', 'supplied');
     await expect(details!.textContent).toBe(expected.join(' · '));
     const image = row.querySelector('img');
-    if (member.subject.cover)
-      await expect(image).toHaveAttribute('src', expect.stringContaining(member.subject.cover.media));
-    else await expect(image).toBeNull();
+    const cover = member.subject.cover;
+    if (cover) {
+      const sources = cover.variants.flatMap(({ format, width }) =>
+        format === 'webp' || format === 'avif' ? [coverSrc(cover.media, format, width)] : [],
+      );
+      await expect(sources).toContain(image?.getAttribute('src'));
+    } else await expect(image).toBeNull();
   }
 }
 
@@ -367,12 +373,7 @@ export const PageOrderAndReturn: Story = {
     const params = new URL(continuation, 'https://rezics.invalid').searchParams;
     await expect(params.get('cursor')).toBe('next-page');
     await expect(params.get('returnTo')).toBe(`/${getLocale()}/library/collections?cursor=reading-club&layout=rows`);
-    const choose = async (label: string) => {
-      await userEvent.click(await order());
-      const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
-      await userEvent.click(await within(context.canvasElement.ownerDocument.body).findByRole(role, { name: label }));
-    };
-    await choose(m.library_column_title());
+    await chooseSortOption(await order(), m.library_column_title());
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     await expect(rows()[0]).toHaveTextContent(m.library_collection_position_on_page({ position: 4 }));
     await expect(next()).toHaveAttribute('href', continuation);
@@ -404,7 +405,7 @@ export const PageOrderAndReturn: Story = {
     await expect(
       context.canvasElement.querySelector('[data-slot="collection-toolbar"] button:not(:disabled)'),
     ).toHaveFocus();
-    await choose(m.rw_collections_original());
+    await chooseSortOption(await order(), m.rw_collections_original());
     await expect(rows().map((row) => row.id)).toEqual(original);
     await expect(next()).toHaveAttribute('href', continuation);
   },
@@ -958,7 +959,7 @@ export const PublicVisitor: Story = {
     await expect(identity!.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', defaultCoverRatio);
     await expect(identity!.querySelector('img')).toHaveAttribute(
       'src',
-      `/media/${subjectRecording.summary.cover.media}/webp-320`,
+      coverSrc(subjectRecording.summary.cover.media, 'webp', 320),
     );
     const { credit } = subjectRecording.summary.cover;
     const article = identity!.closest('article')!;

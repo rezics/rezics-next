@@ -31,7 +31,8 @@ and releases. Game releases use [`wd:Q20631656`](../../../../packages/definition
 | Concept or Character | 24 via `schema:genre` or `schema:character`, respectively                                             |
 
 Route `/` defines a level-one heading, the host-filled `personal` slot and four `TypeList` sections.
-Books, Films and series, Visual novels and Recipes each request up to 12 results ordered by `collections`.
+Each section requests up to 12 results. Books, Films and series, and Recipes use `collections` order.
+The Visual novels section uses `name` order and the saved `visual-novel/all` filter.
 Home plans four Search reads and no Subject read, using 48 of the 128 output slots. The host supplies
 signed-in personal content independently.
 
@@ -42,8 +43,9 @@ Each shipped `TypeList` lowers its concrete selectors into the same closed
 public filter grammar used by Search. Profile admission checks those selectors
 against the effective release; an unknown Type remains an invalid profile and
 is never converted into an empty catalogue read. The Home's four selectors are
-`schema:Book`, `schema:TVSeries` plus `schema:Movie`, `wd:Q689445`, and
-`schema:Recipe`.
+`schema:Book`, `schema:TVSeries` plus `schema:Movie`, `schema:VideoGame` with the reviewed visual
+novel genre, and `schema:Recipe`. The visual novel selector stays scoped if the reviewed binding is
+missing. It never requests all games.
 
 ## Release scope and evidence
 

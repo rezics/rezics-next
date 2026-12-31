@@ -16,7 +16,10 @@ export type CompilerFilterIssue = {
 
 /** One construction over a release snapshot. Filter owns parse/admit; this is the compiler port. */
 export type CompilerFilterConstruction = {
-  validateFilter(input: unknown, options?: { saved?: boolean }): readonly CompilerFilterIssue[];
+  validateFilter(
+    input: unknown,
+    options?: { saved?: boolean; catalogueTemplate?: string },
+  ): readonly CompilerFilterIssue[];
   qualifiers(property: string): ReadonlySet<string>;
 };
 

@@ -64,12 +64,9 @@ export function unitData(
 /** Source contains no labels; precision absence preserves the existing decimal parser. */
 export function libraryProfile(id = 'fixture.reading', unit = 'page'): ProfileData {
   const units = [unitData(unit)];
-  if (id === 'book.reading' || id === 'book.edition') {
-    units.push(
-      { ...unitData('second'), dimension: 'elapsed_seconds', precision: 0 },
-      { ...unitData('percent'), precision: 2, totalPolicy: 'forbidden' },
-    );
-  }
+  const book = id === 'book.reading' || id === 'book.edition';
+  if (book) units.push({ ...unitData('second'), dimension: 'elapsed_seconds', precision: 0 });
+  if (book || id === 'game.playing') units.push({ ...unitData('percent'), precision: 2, totalPolicy: 'forbidden' });
   return {
     id,
     entryStateSet: {
@@ -282,7 +279,6 @@ export const launchProfiles = [
   ['game', 'VideoGame', 'schema:VideoGame', 'game.playing', 'minute'],
   ['game', 'VideoGameRelease', 'wd:Q20631656', 'game.release', 'minute'],
   ['game', 'GameAddOn', 'wd:Q209163', 'game.addon', 'minute'],
-  ['visual-novel', 'VisualNovel', 'wd:Q689445', 'visual-novel.reading', 'percent'],
   ['recipe', 'Recipe', 'schema:Recipe', 'recipe.cooking', 'minute'],
 ] as const;
 

@@ -1,16 +1,16 @@
 import { expect, test } from 'bun:test';
-import { gameDraft, gameFields, gameType } from '../src/features/catalogue/game-profile';
+import { gameDraft, gameFields, gameTarget, gameType } from '../src/features/catalogue/game-profile';
 import { statementInput } from '../src/features/catalogue/statement-editor';
 import {
   gameExample,
   gameId,
-  gamePlatformId,
+  gameAddonId,
   gameProfileFixture,
   gameStatement,
 } from '../src/kernel/fake/catalogue-game-profile';
 
-test('Game and visual-novel work editor uses actual released metadata native writes and current reader without fabricated grain or authority', async () => {
-  for (const type of ['schema:VideoGame', 'wd:Q689445', 'wd:Q209163', 'wd:Q20631656']) {
+test('Game creation uses the same native write and reader across works, releases and add-ons', async () => {
+  for (const type of ['schema:VideoGame', 'wd:Q209163', 'wd:Q20631656']) {
     const fixture = gameProfileFixture();
     const item = gameExample(type);
     const draft = gameDraft(fixture.release, item, Object.values(item.statements).flat());
@@ -34,16 +34,14 @@ test('Game and visual-novel work editor uses actual released metadata native wri
     expect(fixture.publicRead.subject.type).toBe(type);
     expect(fixture.publicRead.subject.sourceRecords).toEqual([]);
     expect(fixture.calls.filter((call) => call.path === '/v1/subjects' && call.method === 'POST')).toHaveLength(1);
-    if (type === 'wd:Q689445') {
-      expect(gameFields(fixture.release, type)).not.toContain('schema:gamePlatform');
-      expect(
-        gameDraft(fixture.release, item, [gameStatement('schema:gamePlatform', gamePlatformId)]).errors.length,
-      ).toBeGreaterThan(0);
-    } else {
-      expect(fixture.publicRead.subject.statements['schema:gamePlatform']![0]!.qualifiers).toMatchObject([
-        { property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'ja' } },
-      ]);
+    if (type === 'schema:VideoGame') {
+      expect(gameFields(fixture.release, type)).toEqual(
+        expect.arrayContaining(['schema:genre', 'schema:gamePlatform', 'wdt:P178', 'wdt:P5732', 'wdt:P3180']),
+      );
     }
+    expect(fixture.publicRead.subject.statements['schema:gamePlatform']![0]!.qualifiers).toMatchObject([
+      { property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'ja' } },
+    ]);
     expect(gameFields(fixture.release, type)).not.toContain('schema:name');
     const baseline = structuredClone(fixture.publicRead.subject);
     const correction = statementInput(baseline.statements['schema:inLanguage']![0]!);
@@ -61,6 +59,20 @@ test('Game and visual-novel work editor uses actual released metadata native wri
     });
     expect(fixture.calls.some((call) => call.path.endsWith(gameId) && call.authorization === null)).toBe(true);
   }
+});
+
+test('A game release offers games and add-ons as separate works and keeps each citation', () => {
+  const { release } = gameProfileFixture();
+  const item = gameExample('wd:Q20631656');
+  const property = 'schema:exampleOfWork';
+  expect(gameTarget(release, property, 'schema:VideoGame', item.type)).toBe(true);
+  expect(gameTarget(release, property, 'wd:Q209163', item.type)).toBe(true);
+  expect(gameTarget(release, property, 'schema:SoftwareApplication', item.type)).toBe(false);
+  const first = item.statements[property]![0]!;
+  const other = gameStatement(property, gameAddonId);
+  const result = gameDraft(release, item, [first, other]);
+  expect(result.errors).toEqual([]);
+  expect(result.item.statements[property]).toEqual([first, other]);
 });
 
 test('Uncertain creation retains the exact command; platform correction preserves statement-level language and evidence', async () => {

@@ -1,4 +1,5 @@
 import { Menu } from '@rezics/ui/menu';
+import { FilterButton } from '@rezics/ui/filter-panel';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -118,6 +119,7 @@ export function Rankings({
     change({ ...filters, ...update });
   };
   const active = !!(source || cost || time || efficient);
+  const limits = [cost, time].filter(Boolean).length;
   const arena = detail.mode === 'arena';
   const score = detail.metric ?? m.benchmark_score();
   return (
@@ -127,7 +129,7 @@ export function Rankings({
           <ListToolbar
             label={m.benchmark_rankings()}
             className="items-end gap-3"
-            filters={
+            fields={
               <div className="min-w-36 flex-1">
                 <Select
                   label={m.candidate_source()}
@@ -159,42 +161,10 @@ export function Rankings({
                 ]}
               />
             }
-            actions={
-              active && (
-                <Button variant="ghost" size="sm" onClick={() => apply(defaults)}>
-                  {m.refinement_clear()}
-                </Button>
-              )
-            }
-          />
-          <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <div className={row + ' grow gap-x-3'}>
-              {detail.rankings.some((item) => item.costUsd !== null) && (
-                <Button
-                  size="sm"
-                  variant={efficient ? 'default' : 'outline'}
-                  aria-pressed={efficient}
-                  onClick={() => apply({ efficient: !efficient })}
-                >
-                  {m.benchmark_value()}
-                </Button>
-              )}
+            filters={
               <Menu
                 title={m.search_filters()}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="ui-control-sm h-auto max-w-full flex-wrap whitespace-normal"
-                  >
-                    {[m.search_filters(), filterLabel({ ...filters, source: '', efficient: false })]
-                      .filter(Boolean)
-                      .join(' · ')}{' '}
-                    <span className={help + ' ms-1 tabular-nums'} role="status">
-                      · {m.search_results()} {filtered.length}
-                    </span>
-                  </Button>
-                }
+                trigger={<FilterButton label={m.search_filters()} count={limits ? number(limits) : undefined} />}
                 content={
                   <div className="grid min-w-0 gap-3">
                     <Text
@@ -216,6 +186,31 @@ export function Rankings({
                   </div>
                 }
               />
+            }
+            actions={
+              active && (
+                <Button variant="ghost" size="sm" onClick={() => apply(defaults)}>
+                  {m.refinement_clear()}
+                </Button>
+              )
+            }
+          />
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <div className={row + ' grow gap-x-3'}>
+              {detail.rankings.some((item) => item.costUsd !== null) && (
+                <Button
+                  size="sm"
+                  variant={efficient ? 'default' : 'outline'}
+                  aria-pressed={efficient}
+                  onClick={() => apply({ efficient: !efficient })}
+                >
+                  {m.benchmark_value()}
+                </Button>
+              )}
+              <span className={help + ' tabular-nums'} role="status">
+                {limits > 0 && filterLabel({ ...filters, source: '', efficient: false }) + ' · '}
+                {m.search_results()} {number(filtered.length)}
+              </span>
             </div>
             <p className={help}>
               {ascending ? m.benchmark_lower() : m.benchmark_higher()}

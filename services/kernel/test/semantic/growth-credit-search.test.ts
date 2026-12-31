@@ -62,7 +62,7 @@ beforeAll(async () => {
     aliases: { en: ['Pen name'], ja: ['著者'] },
   });
   const actor = await create('schema:Person', 'Anchored voice');
-  const vn = await create('wd:Q689445', 'Anchored visual novel', {
+  const vn = await create('schema:VideoGame', 'Anchored visual novel', {
     statements: {
       'schema:author': [{ property: { id: 'schema:author' }, value: { type: 'value', content: author } }],
     },

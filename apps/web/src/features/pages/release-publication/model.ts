@@ -20,7 +20,7 @@ export type ReleasePublicationReading = {
 
 const RELEASE_PROPERTY_SET = new Set<string>(RELEASE_PUBLICATION_PROPERTIES);
 
-/** Project platform, date and language from the current software-release page. */
+/** Project platform, date and language from the current game release page. */
 export function releasePublicationReading(
   subject: Subject,
   definitions: PublicationDefinitions | undefined,

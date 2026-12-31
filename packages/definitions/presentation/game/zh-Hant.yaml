@@ -1,9 +1,11 @@
 types:
   schema:GameServer: "遊戲伺服器"
   schema:VideoGame: 電子遊戲
-  wd:Q20631656: '版本'
+  wd:Q20631656: '遊戲發行版'
   wd:Q209163: '追加內容'
 properties:
+  wdt:P1889: 相異物
+  wdt:P144: 改編自
   schema:game: "運行的遊戲"
   rezics:serverAddress: "伺服器位址"
   rezics:serverRegion: "伺服器地區"
@@ -31,6 +33,7 @@ properties:
   schema:minValue: 最小值
   wdt:P8646: 資料片原作
 inverseProperties:
+  wdt:P144: '衍生作品'
   schema:game: "這款遊戲的伺服器"
   schema:gamePlatform: '此平台的遊戲'
   wdt:P31: '此類型的發行版本'
@@ -41,8 +44,8 @@ inverseProperties:
   wdt:P8646: '擴充作品'
 typeDescriptions:
   schema:GameServer: "玩家可重複造訪的多人遊戲伺服器。位址或遊戲版本變更後仍沿用同一筆紀錄。"
-  schema:VideoGame: '彙整平台資訊的電子遊戲作品，與特定軟體發行版及個人副本分開。'
-  wd:Q20631656: '體現一部或多部作品、可獨立識別的軟體發行版；平台和語言清單本身不會產生多個發行版。'
+  schema:VideoGame: '電子遊戲作品，包含視覺小說。同一部作品可歸入多種遊戲類型。'
+  wd:Q20631656: '一款或多款遊戲或追加內容的特定發行版。請先確認發行資料，再區分平台與語言。'
   wd:Q209163: '可獨立參照的遊戲追加作品，包括資料片和 DLC；沒有獨立作品身分的修補程式、下載檔案或附帶素材不算。'
 libraryProfiles:
   game.playing:
@@ -58,6 +61,7 @@ libraryProfiles:
           label: '分鐘'
           countForms:
             other: '分鐘'
+        percent: '百分比'
     copyKinds:
       physical: '實體'
       digital: '數位'
@@ -112,6 +116,8 @@ libraryProfiles:
       digital:
         owned: '擁有'
 propertyDescriptions:
+  wdt:P1889: '在相同世界觀或故事背景下，另有故事發展的獨立遊戲作品。'
+  wdt:P144: '這款遊戲改編自哪部作品。'
   schema:game: "玩家在這台伺服器上遊玩的遊戲。"
   rezics:serverAddress: "公開的主機名稱或位址，可附上連接埠。IPv6 位址請以方括號括住。請勿填寫內網位址、邀請連結或登入憑證。"
   rezics:serverRegion: "營運方公布的伺服器所在地區。"
@@ -124,9 +130,9 @@ propertyDescriptions:
   wdt:P2899: '此發行版分級所對應的最低年齡，以年（wd:Q577）為單位的非負整數數量記錄。'
   wdt:P31: '完整版、部分版或試用版等發行類型概念，不是對象在目錄中的類型。'
   wdt:P155: '此作品或發行版所接續的前一部作品或前一發行版。'
-  rezics:releaseSupersedes: '此發行版所取代的確切軟體發行版，與時間順序無關。'
+  rezics:releaseSupersedes: '這次發行所取代的遊戲發行版。發行時間較晚並不代表取代了舊版。'
   wdt:P437: '此發行版的散布格式或實體媒介概念，例如光碟。'
   wdt:P408: '指明遊戲所用軟體引擎的概念。'
   schema:numberOfPlayers: '支援的最多玩家數，以無單位整數記錄；來源若提供範圍，值為上限，下限另以限定詞保留。'
   schema:minValue: '來源明示的玩家數範圍下限，作為玩家數的無單位整數限定詞；不從單一數字推定。'
-  wdt:P8646: '此獨立追加作品所擴充的基礎遊戲，不是軟體發行版體現的作品。'
+  wdt:P8646: '這項追加內容所擴充的遊戲本體。發行版收錄了哪些作品，請另外關聯。'

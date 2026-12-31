@@ -105,7 +105,7 @@ function readingFor(thread: ReadingPage['thread']) {
     source: { threadId: thread.id, postId: opening.id, revisionId: opening.revisionId },
     target: {
       state: 'available',
-      subject: { id: subjectId, kind: 'visualNovel', label: { value: 'Reviewed work', language: 'en' } },
+      subject: { id: subjectId, kind: 'schema:VideoGame', label: { value: 'Reviewed work', language: 'en' } },
     },
     citations: {
       state: 'current',

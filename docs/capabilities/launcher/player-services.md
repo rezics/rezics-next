@@ -1,7 +1,7 @@
 # Playing games from other publishers
 
-A Game or Visual Novel can point to an external place to play or download it. REZICS does not mirror the
-build. Show the destination host before leaving, keep the work and each exact software release distinct
+A game, including a visual novel, can link to its publisher’s play or download page. REZICS does
+not mirror the build. Show the host before leaving, distinguish the work from each game release
 and preserve the return to the selected edition. Use only a currently disclosed link with the right meaning.
 A homepage, a catalogue ID and a release are not proof of a safe executable, ownership or an account grant.
 Use the [game reader](../../../apps/web/src/features/catalogue/game-reader/README.md#playing-and-getting-a-game)

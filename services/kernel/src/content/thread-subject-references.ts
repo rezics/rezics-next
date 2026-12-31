@@ -14,6 +14,7 @@ export async function prepareThreadSubjectReferences(
   ids: readonly string[],
   deadline: number,
   attempt: CommandAttempt,
+  requiredType?: string,
 ) {
   const context = commandAccessContext({ pool: deps.pool, deadline }, attempt);
   const subjects = await Promise.all(
@@ -35,7 +36,12 @@ export async function prepareThreadSubjectReferences(
     for (const entry of subjects) {
       if (!entry) return false;
       const current = await readSubjectVisibilityPoint(client, entry.params);
-      if (current?.visibility !== 'visible' || (await readSubjectRedirectHead(client, entry.params))) return false;
+      if (
+        current?.visibility !== 'visible' ||
+        (requiredType && current.type !== requiredType) ||
+        (await readSubjectRedirectHead(client, entry.params))
+      )
+        return false;
       if (!(await entry.read(client, time))) return false;
     }
     return true;

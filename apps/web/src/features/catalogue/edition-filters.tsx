@@ -1,8 +1,15 @@
 import { useId, useMemo, useState, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import type { WorkReleaseCardField } from '@rezics/client';
-import { FilterChip, FilterGroup, FilterOption, FilterPanel, FilterSummary } from '@rezics/ui/filter-panel';
-import { ReleaseFilterDialog, ReleaseFilterTrigger } from './release-filter-dialog';
+import {
+  FilterButton,
+  FilterChip,
+  FilterGroup,
+  FilterOption,
+  FilterPanel,
+  FilterSummary,
+} from '@rezics/ui/filter-panel';
+import { ReleaseFilterDialog } from './release-filter-dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -442,11 +449,13 @@ function EditionControls({
             )}
           </InputGroup>
           {selectors.length > 0 && (
-            <ReleaseFilterTrigger
+            <FilterButton
               ref={trigger}
-              locale={locale}
-              open={!!draft}
-              onOpen={() => {
+              label={m.search_filters({}, o)}
+              count={selected.length ? selected.length.toLocaleString(locale) : undefined}
+              aria-haspopup="dialog"
+              aria-expanded={!!draft}
+              onClick={() => {
                 more.current = null;
                 edit(filters);
               }}

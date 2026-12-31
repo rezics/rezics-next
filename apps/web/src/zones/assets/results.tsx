@@ -1,4 +1,4 @@
-import { ChoiceField } from '@rezics/ui/choice-field';
+import { SortMenu } from '@rezics/ui/sort-selector';
 import { useRouter } from '@tanstack/react-router';
 import { ChevronRight, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -119,11 +119,11 @@ export function AssetResults({
               <ActiveCriteria scope={scope} clear={tiles.length > 0} />
             </div>
             <div className="ms-auto flex max-w-full flex-wrap items-center gap-2">
-              <ChoiceField
-                aria-label={m.search_sort_label()}
+              <SortMenu
+                label={m.search_sort_label()}
                 value={sort.active}
-                items={sort.items}
-                className="w-auto max-w-full"
+                options={sort.items}
+                closeOnNavigation
                 onValueChange={(value) => {
                   const next = sort.items.find((item) => item.value === value);
                   if (next) void router.navigate({ href: next.href });

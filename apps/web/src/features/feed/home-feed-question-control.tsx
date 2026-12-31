@@ -27,7 +27,6 @@ export function HomeFeedQuestionControl({
 }) {
   const id = useId();
   const field = useRef<HTMLButtonElement>(null);
-  const directory = useRef<HTMLButtonElement>(null);
   const messageId = selectionMessage ? `${id}-status` : undefined;
   const dialog = useContext(HomeFilterDialogContext);
   const options = { locale: locale as Locale };
@@ -49,7 +48,6 @@ export function HomeFeedQuestionControl({
       selection?.id === question.id ? selection : { id: question.id, label: question.label, question },
     ),
   ];
-  const showAll = snapshot.status !== 'idle' || !!selection;
   const messages = {
     loading: m.home_questions_loading,
     unavailable: m.home_questions_unavailable,
@@ -72,27 +70,30 @@ export function HomeFeedQuestionControl({
   const number = new Intl.NumberFormat(locale);
   async function load(button: HTMLButtonElement, cursor?: string) {
     const focused = button.matches(':focus');
-    const first = button !== directory.current;
     await choices.load(cursor);
-    // Next can become disabled and First can disappear. Keep focus unless the reader moved on.
+    // A page change can remove the activated button. Keep focus unless the reader moved on.
     const { page } = choices.snapshot();
     const active = button.ownerDocument.activeElement;
-    if (focused && (first || (page && !page.next)) && (active === button || active === button.ownerDocument.body))
-      (page ? field : directory).current?.focus();
+    if (focused && page && (!cursor || !page.next) && (active === button || active === button.ownerDocument.body))
+      field.current?.focus();
   }
   return (
     <section
-      className="space-y-3"
+      className="space-y-2"
       aria-label={m.home_question_label({}, options)}
       aria-busy={snapshot.status === 'loading' || snapshot.selection === 'loading'}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Label htmlFor={id}>{m.home_question_label({}, options)}</Label>
+        <Label className="me-auto" htmlFor={id}>
+          {m.home_question_label({}, options)}
+        </Label>
         <SharedSelect.Select
           value={selection?.id ?? null}
-          disabled={!snapshot.page && !selection}
+          onOpenChange={(open) => {
+            if (open && choices.snapshot().status === 'idle') void choices.load();
+          }}
           items={[
-            ...(showAll ? [{ value: null, label: m.home_question_all({}, options) }] : []),
+            { value: null, label: m.home_question_all({}, options) },
             ...visibleQuestions.map((choice) => ({ value: choice.id, label: choice.label })),
           ]}
           onValueChange={(value) => {
@@ -104,17 +105,23 @@ export function HomeFeedQuestionControl({
             if (question) void choices.select(question);
           }}
         >
-          <SharedSelect.SelectTrigger ref={field} id={id} aria-describedby={messageId} className="min-w-0 max-w-full">
+          <SharedSelect.SelectTrigger
+            ref={field}
+            id={id}
+            aria-describedby={messageId}
+            className="min-w-0 max-w-full sm:max-w-[75%]"
+          >
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
           <SharedSelect.SelectContent
             portalContainer={dialog}
             className="[&_[data-slot=select-item]>span:first-child]:min-w-0 [&_[data-slot=select-item]>span:first-child]:whitespace-normal [&_[data-slot=select-item]>span:first-child]:wrap-anywhere"
           >
+            {snapshot.status === 'loading' && (
+              <p className="px-3 py-2 text-sm text-muted-foreground">{m.home_questions_loading({}, options)}</p>
+            )}
             <SharedSelect.SelectGroup>
-              {showAll ? (
-                <SharedSelect.SelectItem value={null}>{m.home_question_all({}, options)}</SharedSelect.SelectItem>
-              ) : null}
+              <SharedSelect.SelectItem value={null}>{m.home_question_all({}, options)}</SharedSelect.SelectItem>
               {visibleQuestions.map((choice) => (
                 <SharedSelect.SelectItem key={choice.id} value={choice.id}>
                   {choice.label}
@@ -148,7 +155,7 @@ export function HomeFeedQuestionControl({
               className="ui-control"
               variant="outline"
               onClick={() => {
-                (snapshot.page ? field : directory).current?.focus();
+                field.current?.focus();
                 void choices.select(undefined);
               }}
             >
@@ -167,25 +174,24 @@ export function HomeFeedQuestionControl({
             {m.library_collections_first_page({}, options)}
           </Button>
         )}
-        <Button
-          ref={directory}
-          className="ui-control"
-          variant={selection ? 'ghost' : 'outline'}
-          aria-describedby={failure ? `${id}-directory` : undefined}
-          focusableWhenDisabled={snapshot.status === 'loading'}
-          disabled={snapshot.status === 'loading' || (snapshot.status === 'ready' && !snapshot.page?.next)}
-          onClick={(event) =>
-            void load(event.currentTarget, failure ? choices.retryCursor() : (snapshot.page?.next ?? undefined))
-          }
-        >
-          {snapshot.status === 'restart' || snapshot.status === 'invalid'
-            ? m.home_questions_restart_action({}, options)
-            : failure
-              ? m.home_questions_retry({}, options)
-              : snapshot.page
-                ? m.home_questions_next({}, options)
-                : m.home_questions_load({}, options)}
-        </Button>
+        {(failure || snapshot.page?.next) && (
+          <Button
+            className="ui-control"
+            variant={selection ? 'ghost' : 'outline'}
+            aria-describedby={failure ? id + '-directory' : undefined}
+            focusableWhenDisabled={snapshot.status === 'loading'}
+            disabled={snapshot.status === 'loading'}
+            onClick={(event) =>
+              void load(event.currentTarget, failure ? choices.retryCursor() : (snapshot.page?.next ?? undefined))
+            }
+          >
+            {snapshot.status === 'restart' || snapshot.status === 'invalid'
+              ? m.home_questions_restart_action({}, options)
+              : failure
+                ? m.home_questions_retry({}, options)
+                : m.home_questions_next({}, options)}
+          </Button>
+        )}
       </div>
       {snapshot.status !== 'idle' && snapshot.status !== 'ready' ? (
         <p id={`${id}-directory`} role={failure ? 'alert' : 'status'} className="text-sm text-muted-foreground">
@@ -197,7 +203,7 @@ export function HomeFeedQuestionControl({
           {m.home_questions_empty({}, options)}
         </p>
       ) : null}
-      <p className="text-sm text-muted-foreground">{m.home_question_help({}, options)}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">{m.home_question_help({}, options)}</p>
       {selected ? (
         <details className="text-sm text-muted-foreground">
           <DisclosureSummary className="cursor-pointer">

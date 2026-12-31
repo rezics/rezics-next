@@ -1,8 +1,10 @@
+import { pickText } from '@rezics/composition';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { visualNovel } from '../../../kernel/fixtures/game-showcase';
 import { videoGameZoneIds, videoGameWorks } from '../../../kernel/fake/zone-candidates/game';
 import { gamesPreview } from '../../../zones/previews/games';
 import { PageStory, pageReady } from '../../page';
@@ -186,7 +188,7 @@ export const AdmittedPreview: Story = {
     await pageReady({ canvasElement });
     const main = within(within(canvasElement).getByRole('main'));
     await expect(await main.findByRole('heading', { name: 'Video games', level: 2 })).toBeVisible();
-    await expect(main.getByText(/Development preview, deferred/)).toBeVisible();
+    await expect(main.getByText(/These fictional games include a visual novel/)).toBeVisible();
   },
 };
 
@@ -201,7 +203,7 @@ export const GatedSourceJourney: Story = {
     const heading = (name: string) =>
       waitFor(() => expect(main().getByRole('heading', { name, level: 2 })).toBeVisible());
     await heading('Video games');
-    await waitFor(() => expect(main().getByText(/Development preview, deferred/)).toBeVisible());
+    await waitFor(() => expect(main().getByText(/These fictional games include a visual novel/)).toBeVisible());
 
     await followZoneMenu(canvasElement, 'Add Ons', openGamePage('add-ons'));
     await heading('Add-ons');
@@ -210,13 +212,15 @@ export const GatedSourceJourney: Story = {
     await followZoneHome(canvasElement, openGamePage());
     await heading('Video games');
 
-    await followZoneMenu(canvasElement, 'Releases', openGamePage('releases'));
+    await followZoneMenu(canvasElement, m.subject_releases(), openGamePage('releases'));
     await heading('Releases');
     expect(mainElement().querySelector('[data-slot="type-list"]')).toBeNull();
 
     await followZoneHome(canvasElement, openGamePage());
     await heading('Video games');
 
+    const genreWork = await main().findByRole('link', { name: pickText(visualNovel.labels, getLocale()).text });
+    expect(genreWork.getAttribute('href')).toContain(`${previewPath}/subjects/${visualNovel.id}`);
     const firstWork = videoGameWorks[0]!;
     const subjectLink = () => main().getByRole('link', { name: new RegExp('^' + RegExp.escape(firstWork.label)) });
     await waitFor(() => expect(subjectLink()).toBeVisible());

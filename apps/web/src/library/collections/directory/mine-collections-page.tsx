@@ -615,7 +615,7 @@ export function MineCollectionsPageView({
               </Link>
             </PageHeading>
           }
-          filters={
+          fields={
             loaded && page.collections.length ? (
               <Exposure operation="library_label.list">
                 <Link to="/library/labels" className={buttonVariants({ variant: 'ghost' })}>

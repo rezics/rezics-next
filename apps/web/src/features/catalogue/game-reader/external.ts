@@ -10,7 +10,7 @@ const versionProperty = 'schema:softwareVersion';
 /** Only properties declared on this holder can be promoted to actions. */
 export function gameDestinationFields(definitions: Pick<Release, 'types' | 'properties'>, type: string) {
   const fields = definitions.types[type]?.properties;
-  if (!fields || !['schema:VideoGame', 'wd:Q689445', gameReleaseType].includes(type)) return [];
+  if (!fields || !['schema:VideoGame', gameReleaseType].includes(type)) return [];
   const available = (id: string, datatype: string) =>
     fields.includes(id) && definitions.properties[id]?.datatype === datatype && !definitions.properties[id]?.relation;
   const keys: string[] = gameDestinationProperties.filter((id) => available(id, 'url'));

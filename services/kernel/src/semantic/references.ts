@@ -9,7 +9,7 @@ import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { subjectReadEligibility } from './eligibility.ts';
 import { withReadTransaction } from './read.ts';
 import { redirectOf } from './subject-redirect.ts';
-import readClaim from './bulk-read-claim.sql';
+import { importedSubjectId } from './reviewed-game-claim.ts';
 import readReference from './read-subject-reference.sql';
 import readVisibility from './read-visibility.sql';
 import type { SubjectComponent } from './subject.ts';
@@ -19,14 +19,15 @@ import type { SubjectComponent } from './subject.ts';
  */
 export async function readImportedSubjectClaim(
   client: Pick<PoolClient, 'query'>,
-  input: Readonly<{ route: number; source: string; externalId: string }>,
+  input: Readonly<{ route: number; source: string; externalId: string; routeKey?: Uint8Array; lock?: boolean }>,
 ) {
-  const claim = await readClaim.run(client, {
-    route: input.route,
-    source: input.source,
-    external_id: input.externalId,
-  });
-  return claim ? { subjectId: claim.subject_id } : null;
+  const subjectId = await importedSubjectId(
+    client,
+    { route: input.route, source: input.source, external_id: input.externalId },
+    input.routeKey,
+    input.lock,
+  );
+  return subjectId ? { subjectId } : null;
 }
 
 /** Existence of the exact visible source is one part of an anchor. The owner still checks access

@@ -20,8 +20,6 @@ import { workTargetKind, type DirectedWorkRelation } from './model';
 export function kindLabel(kind: DirectedWorkRelation['kind'], locale: string) {
   const o = { locale: locale as never };
   switch (kind) {
-    case 'visual-novel':
-      return m.work_franchise_kind_visual_novel({}, o);
     case 'game':
       return m.work_franchise_kind_game({}, o);
     case 'screen':

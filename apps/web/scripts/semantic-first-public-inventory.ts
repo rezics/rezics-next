@@ -89,8 +89,8 @@ export const FIRST_PUBLIC_JOURNEYS: readonly FirstPublicJourney[] = [
     id: 'game-and-visual-novel-editing',
     name: 'Game and visual-novel editing',
     path: '/{locale}/catalogue/game',
-    native: 'POST schema:VideoGame and wd:Q689445 as distinct identities',
-    browser: '/en/catalogue/game',
+    native: 'Read reviewed genres and POST one schema:VideoGame with cited classifications',
+    browser: '/en/catalogue/game?genre=visual-novel',
     type: 'schema:VideoGame',
   },
   {

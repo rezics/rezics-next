@@ -120,7 +120,6 @@ export function WorkspaceShelf({
           items.length > 1 && (
             <SortMenu<GameSort['field'], GameSort['group']>
               label={'Sort ' + noun}
-              compact
               options={sortOptions}
               value={sort.field}
               onValueChange={(field) => changeOrder({ field, direction: field === 'recent' ? 'desc' : 'asc' })}

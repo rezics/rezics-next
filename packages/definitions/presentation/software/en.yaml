@@ -10,3 +10,4 @@ inverseProperties:
   rezics:releaseOfSoftware: 'Release history'
 typeDescriptions:
   schema:SoftwareApplication: 'An identified software application, such as a reading tool; game works and their releases have separate Types.'
+  rezics:SoftwareRelease: 'A version published by the application developer. Link it to the application and record packages with their own version numbers separately.'

@@ -31,6 +31,7 @@ type IndexEventData = Readonly<{
   activityAt: string;
   threadPublishedAt?: string;
   question?: true;
+  comment?: true;
 }>;
 
 type Change = Readonly<{
@@ -132,7 +133,7 @@ async function applyChange(pool: Pool, event: CloudEvent, change: Change): Promi
       thread_route: change.threadRoute,
       thread_id: change.data.threadId,
       place_id: change.data.placeId,
-      kind: change.data.kind,
+      kind: change.data.comment ? 'comment' : change.data.kind,
       published_at: change.data.threadPublishedAt ?? null,
       question: change.data.question === true,
       subject_ids: group.current.filter((id) => requiredRoute(id) === route),

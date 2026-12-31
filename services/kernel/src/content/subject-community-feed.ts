@@ -137,6 +137,7 @@ function admits(
 ) {
   const currentKind = kindOf(thread);
   return (
+    !thread.comment &&
     thread.placeId === candidate.placeId &&
     thread.publishedAt !== undefined &&
     thread.publishedAt === candidate.publishedAt &&

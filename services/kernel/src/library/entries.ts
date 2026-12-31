@@ -52,6 +52,8 @@ import entryPage from './entry-store-entry-page.sql';
 import { createFollowCommands } from './follows.ts';
 import { followAccountKind } from './follow-contribution.ts';
 import { resolveSubject } from './subject-anchor.ts';
+import { readImportedSubjectClaim } from '../semantic/references.ts';
+import { EditorialConflictError } from '../semantic/contract/subject-errors.ts';
 import { readLibraryProfileSourceObservation } from './profile-source.ts';
 import { hasEntryState } from './profile.ts';
 import { allocateOwnerWriteSeq } from './owner-write-sequence.ts';
@@ -80,6 +82,7 @@ import { ENTRY_STATE_HISTORY_PAGE_LIMIT, entryOperationPlan, withEntryOperation 
 
 type Dependencies = {
   pool: Pool;
+  routeKey?: Uint8Array;
   access: Access;
   tokens: KeyRing;
   clock?: KernelClock;
@@ -625,14 +628,19 @@ export function createEntryCommands(config: Dependencies) {
             );
             if (!admitted.rows.length) throw new LibraryConflictError();
           }
-          if (reviewGuard?.claim) {
-            const claim = reviewGuard.claim;
-            const current = await tx.query<{ subject_id: string }>(
-              `SELECT subject_id::text FROM semantic.external_claim
-               WHERE route=$1 AND source='bangumi' AND external_id=$2 FOR KEY SHARE`,
-              [claim.route, claim.externalId],
-            );
-            if ((current.rows[0]?.subject_id ?? null) !== claim.subjectId) throw new LibraryConflictError();
+          if (reviewGuard?.claim || vndbReview?.claim) {
+            const claim = reviewGuard?.claim ?? vndbReview!.claim!;
+            const current = await readImportedSubjectClaim(tx, {
+              route: claim.route,
+              source: reviewGuard ? 'bangumi' : 'vndb',
+              externalId: claim.externalId,
+              ...(config.routeKey ? { routeKey: config.routeKey } : {}),
+              lock: true,
+            }).catch((error) => {
+              if (error instanceof EditorialConflictError) throw new LibraryConflictError();
+              throw error;
+            });
+            if ((current?.subjectId ?? null) !== claim.subjectId) throw new LibraryConflictError();
           }
           // A privacy edit preserves the accepted state, history, activity and follow decision.
           // Owners can withdraw even if the Subject or its profile is no longer available.
@@ -791,7 +799,9 @@ export function createEntryCommands(config: Dependencies) {
     )
       throw new LibraryEntryInvalidError('Supply an exclusive revision and incarnation together without a cursor');
     const seek =
-      beforeRevision === undefined ? null : { before: revision(beforeRevision), id: incarnationId(expectedIncarnationId) };
+      beforeRevision === undefined
+        ? null
+        : { before: revision(beforeRevision), id: incarnationId(expectedIncarnationId) };
     const limit = options.limit ?? DEFAULT_PAGE_SIZE;
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_STATE_HISTORY_PAGE_SIZE())
       throw new RangeError(`History page limit must be an integer from 1 to ${MAX_STATE_HISTORY_PAGE_SIZE()}`);

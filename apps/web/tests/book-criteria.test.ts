@@ -6,7 +6,7 @@ import { bookConditions, bookFields, plainBookSearch } from '../src/search/book-
 import { conditionMetadata } from '../src/search/condition-editor-model';
 import { changeCharacterScale, rangeFromDraft } from '../src/search/refinement/range-draft';
 import { searchLoaderDeps } from '../src/search/search-params';
-import { bookCatalogueSearchRequest, discoveryRequest } from '../src/search/search-request';
+import { publicCatalogueSearchRequest, discoveryRequest } from '../src/search/search-request';
 
 const tag = {
   id: '018f0000-0000-7000-8000-000000000021',
@@ -98,7 +98,7 @@ test('only a complete Book and a precise set of bands can use the public catalog
   ]) {
     expect(searchUsesSession(state)).toBe(false);
     expect(searchNeedsAdvanced(state)).toBe(false);
-    expect(bookCatalogueSearchRequest(state, ['fr'])).toEqual({
+    expect(publicCatalogueSearchRequest(state, ['fr'])).toEqual({
       text: base.query,
       languages: ['en'],
       filter,
@@ -118,7 +118,7 @@ test('only a complete Book and a precise set of bands can use the public catalog
       ranges: { 'rezics:characterCount': { type: 'quantity' as const, unit: '1', gte: '100000', lte: '200000' } },
     },
   ])
-    expect(bookCatalogueSearchRequest(state, ['fr'])).toBeNull();
+    expect(publicCatalogueSearchRequest(state, ['fr'])).toBeNull();
 });
 
 test('only the selected record’s own released unit-1 counts appear in the length controls', () => {

@@ -40,10 +40,18 @@ all entries are hidden. Cancel leaves the list and trial intact.
 
 ## Feed browsing
 
-[Home tabs](../../feeds/navigation.tsx) keep the selected feed and its number visible when
-names repeat. All tabs shows full titles and opens the same destinations as the strip. A
-switch leaves preferences unchanged. Keep its Back target separate from the story opened
-inside the feed so each return restores the corresponding control.
+Use the shared [reading controls](../../../../../docs/design/lists.md#reading-controls). Keep
+[Home tabs](../../feeds/navigation.tsx) on one 44 px row directly under the shell. The strip
+scrolls independently and reveals the selected or focused tab. **Add feed** shows available feeds
+and **All tabs** with full names, including suffixes for duplicates. Selecting an existing tab
+keeps preferences unchanged. Adding a feed opens it after the sidebar save succeeds. **Edit Home
+tabs** changes visibility, order and the initial feed without changing pins. Keep its Back target
+separate from the story opened inside the feed.
+
+Open [Recommendation preferences](../../feeds/recommendation-preferences.tsx) in Settings → Feeds.
+A deliberate choice opens one editor on the matching Home or Activity visit, including a hidden mix.
+Returning to Settings restores the selected row. Keep trials within the reader session. Ordinary returns,
+reloads and other feeds must never reopen that editor from an earlier choice.
 
 Home and Following share [one browser preference](browsing.ts) with other activity feeds. Choose
 **Continuous scrolling** (the default) or **Pagination** under Settings → Display. The account menu
@@ -94,7 +102,10 @@ head without a continuation. Compare membership, discard the reply and offer **S
 without shifting the list. On a deep visit without a known head, the first check establishes the
 comparison. Dismiss acknowledges those items. A transient failure is silent. After an unavailable
 response double the delay up to five minutes. Preparing sources keep the one-minute interval.
-Refusal retires the reading. Refresh and the announcement both request a fresh head. **Back to my place**
+Refusal retires the reading. [Pull to refresh](pull-to-refresh.tsx), reselecting the
+current tab and accepting a new-items notice all request a fresh head. A touch must start at
+the document top and cross the threshold before release. Nested scrollers and horizontal gestures
+retain their own input. A keyboard command appears on focus when there is no repeatable tab. **Back to my place**
 returns to one previous reading at a time, newest first. Show the remaining count when several places are
 available. Dismiss skips one place. Dismissing a new-items notice leaves every saved place intact.
 
@@ -177,15 +188,11 @@ The [native feed contract](../../../../../services/kernel/src/content/feed-publi
 
 ## Card and filter composition
 
-Home's Default keeps the [mixed source order](../../../../../services/kernel/src/content/feed-delivery.md#page-positions-and-cost).
-Date starts with Newest. Readers can switch to Oldest from the same menu. Both directions compare
-occurrence times within each response and keep undated discoveries last.
-Omit time choices when all mounted items are undated. The native mix can put older items first.
-
-Following starts with Newest first. Keep the supplied order across pages, including ties. Older activity
-continues from the examined position even on a sparse page. Group Oldest and Title under This page for a single response and
-Per batch for multiple responses. Show that scope for the Home sort and for local Following choices. Selecting Newest first restores native order here. To return to the
-first page with the same filters, select Following again.
+**Best** keeps the [mixed source order](../../../../../services/kernel/src/content/feed-delivery.md#page-positions-and-cost)
+and any active recommendation rules. An untuned Following feed starts with **Newest**. Selecting it
+restores native order, including ties. A manual date or title choice orders the items within each
+response. Preserve the supplied continuation and the reader's anchor between responses. Keep the menu
+flat, omit time choices for undated rows and leave undated discoveries last in both directions.
 
 Offer the selector beside Filters when two or more rows are present. Title uses the current locale. Keep
 ties in supplied order and match the outline to the displayed rows. Remember each stream's choice separately
@@ -207,18 +214,16 @@ does not imply a current chapter, completion or a total. A conversation keeps
 its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle` and `homeFeedDestination` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
 
 The [2026-12-12 desktop review](../../../../../ref/web/reference-structure.md#outside-references) found that LINUX DO
-keeps directory choices distinct from its latest conversations. Home uses that separation for Books, Collections
-and Discussions alongside Browse by type. Following uses this space for Manage follows and Feeds, including on an empty page.
-On phones those links share one wrapping row above the results. On wide screens they sit beside the stream, above
-a short index of the mounted page. The index skips the first row, offers up to five more admitted destinations in
+keeps directory choices distinct from its latest conversations. Keep Browse by type, Books, public
+Collections and Discussions in global navigation. Keep follow management in Library and Feeds. On a
+wide screen the stream can have a short index of the mounted page. The index skips the first row, offers up to five more admitted destinations in
 order and disappears when fewer than two remain. Choosing one focuses its primary link and scrolls the row into
 view. It changes neither the address nor history. Replacing the page or retiring its reader replaces the index.
 
 [Browse by type](../../discovery/browse.tsx) pairs Works with Explore before People, Creators and Assets.
 Read each group across rows in keyboard order. Keep each directory and its All link on the same row.
 Use localized links so a direct visit works independently of Home. From a thread, Back restores the current
-list's matching discussion and vertical position. Further Back steps focus Discussions in Browse and
-the visible shortcut on Home. Keep these openers in memory for the current
+list's matching discussion and vertical position. The next Back step focuses Discussions in Browse before returning to Home. Keep these openers in memory for the current
 router and history entry. A fresh visit starts without an opener.
 
 Douban's book page shows how a reader can evaluate a conversation before leaving a work. Home keeps a review's
@@ -233,7 +238,9 @@ or mismatched header leaves the public owner link usable and the follow state un
 
 Home and Following share a compact toolbar. Kind, exact-address Realm and question share the existing
 [selection surface](README.md#home-selection-context) and one mounted selector tree. Selected labels survive
-closing the dialog. Keep a single interactive selection list in the open dialog or below the closed toolbar.
+closing the dialog. The closed trigger carries the applied count. Expose individual removals and
+clear-all in the filter panel. Only unresolved selections needing an explanation or recovery appear
+outside it. Open the type or question field to request its first directory page.
 The [type directory](../pages/home-feed-kinds.ts) replaces one page per request. **First page** returns
 from any later page without changing the selection. Repeated types or cursors require a fresh start.
 The phone sheet makes the background inert. Closing returns focus to the opener in the toolbar or the sparse result. If

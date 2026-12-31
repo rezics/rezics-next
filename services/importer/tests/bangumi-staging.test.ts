@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { Importer } from '../src/runtime/importer.ts';
+import { parseReviewedGameBindings, reviewedGameLookup } from '../src/runtime/reviewed-game-bindings.ts';
 import { ImportSession, importOwnerIsBusy, readImportProcessIdentity } from '../src/runtime/import-session.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import {
@@ -21,7 +22,7 @@ import { observedSource } from './support/staging.ts';
 const types = [
   { id: 11, type: 1, name: 'Book one' },
   { id: 12, type: 2, name: 'Anime two' },
-  { id: 14, type: 4, name: 'Game four' },
+  { id: 14, type: 4, platform: 4001, name: 'Game four' },
   { id: 13, type: 3, name: 'Soundtrack', date: '2024-04-01' },
   { id: 16, type: 6, name: 'Live film', platform: 6002, date: '2024-05' },
 ] as const;
@@ -345,5 +346,67 @@ test('CLI interrupt names the Bangumi generation and resume finishes without imp
     expect(bodies.join('\n')).not.toContain('score_details');
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a category change cannot rebind an existing game or apply tool metadata to it', async () => {
+  const { transport, requests } = stagingTransport();
+  const importer = new Importer({ path: ':memory:', transport });
+  const source = createSourceRegistration('bangumi');
+  const run = (platform: number) =>
+    importer.runDump(source, bytes(JSON.stringify({ id: 14, type: 4, platform, name: 'Same title' }) + '\n'), {
+      acquisitionMode: 'selected',
+    });
+  try {
+    expect((await run(4001)).status).toBe('committed');
+    const writes = requests.length;
+    expect((await run(4002)).status).toBe('bulk-failed');
+    expect(requests).toHaveLength(writes);
+  } finally {
+    await importer.close();
+  }
+});
+
+test('approved game bindings are bounded, bijective work pairs and do not leak into other aliases', () => {
+  const binding = { subjectId: '00000000-0000-4000-8000-000000000001', bangumiId: '3154', vndbId: 'v2002' };
+  const lookup = reviewedGameLookup([binding])!;
+  expect(lookup('vndb', 'v2002')).toEqual(binding);
+  expect(lookup('bangumi', '3154')).toEqual(binding);
+  expect(lookup('vndb', 'r2002')).toBeUndefined();
+  expect(lookup('bangumi', '2002')).toBeUndefined();
+  expect(() => lookup('custom', '3154')).toThrow();
+  const other = { subjectId: '00000000-0000-4000-8000-000000000002', bangumiId: '13', vndbId: 'v4' };
+  for (const key of ['subjectId', 'bangumiId', 'vndbId'] as const)
+    expect(() => parseReviewedGameBindings([binding, { ...other, [key]: binding[key] }])).toThrow();
+  for (const row of [
+    { ...binding, vndbId: 'r2002' },
+    { ...binding, bangumiId: '03154' },
+    { ...binding, bangumiId: '9999999999999999' },
+    { ...binding, title: 'implicit' },
+  ])
+    expect(() => parseReviewedGameBindings([row])).toThrow();
+});
+
+test('checkpoint resume refuses a changed operator binding on an already sealed prefix', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'bangumi-game-binding-'));
+  const input = dump();
+  const { transport, requests } = stagingTransport();
+  const path = join(directory, 'state.sqlite');
+  const { importer, interrupted } = await interruptAfter(path, input, 3, transport);
+  await importer.close();
+  const resumed = new Importer({
+    path,
+    transport,
+    reviewedGameBindings: [{ subjectId: '00000000-0000-4000-8000-000000000014', bangumiId: '14', vndbId: 'v14' }],
+  });
+  try {
+    const result = await resumed.runDump(createSourceRegistration('bangumi'), bytes(input), {
+      checkpoint: { action: 'resume', generation: interrupted.runId!, identity: identityOf(input) },
+    });
+    expect(result.status).toBe('invalid-dump');
+    expect(requests).toHaveLength(0);
+  } finally {
+    await resumed.close();
+    rmSync(directory, { recursive: true });
   }
 });

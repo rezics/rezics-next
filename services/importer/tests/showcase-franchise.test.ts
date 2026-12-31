@@ -34,7 +34,7 @@ const roots = { bangumi: [10380, 84148, 51], vndb: ['v2002', 'v4'], includeRelea
 const subjects = [
   { id: 10380, type: 2, name: 'STEINS;GATE' },
   { id: 84148, type: 1, name: 'STEINS;GATE' },
-  { id: 3154, type: 4, name: 'STEINS;GATE' },
+  { id: 3154, type: 4, platform: 4001, name: 'STEINS;GATE' },
   { id: 129807, type: 2, name: 'STEINS;GATE 0' },
   { id: 247445, type: 1, name: 'STEINS;GATE side story' },
   { id: 51, type: 2, name: 'CLANNAD' },
@@ -86,6 +86,11 @@ test('finite observed members use existing mapper semantics and ignore unrelated
   const large = await planCrossMediaSeed(tables([...relations].reverse(), 1000), { selection });
   expect(roots.bangumi).toEqual([10380, 84148, 51]);
   expect(showcaseFranchiseSelection(selection)).toEqual(selection);
+  const restricted = showcaseFranchiseSelection(roots, { reviewGameIdentity: false });
+  expect(restricted.bangumi).not.toContain(3154);
+  expect(restricted.bangumi).toContain(129807);
+  expect(restricted.vndb).toContain('v2002');
+  expect(() => showcaseFranchiseSelection(selection, { reviewGameIdentity: false })).toThrow('permission');
   expect(showcaseFranchiseSelection({ bangumi: [51], vndb: ['v4'] })).toEqual({ bangumi: [51], vndb: ['v4'] });
   expect(large.edges.map(graphEdgeKey)).toEqual(small.edges.map(graphEdgeKey));
   expect(small.edges.filter((edge) => edge.table === 'subject-relations')).toHaveLength(4);
@@ -146,7 +151,7 @@ test('finite observed members use existing mapper semantics and ignore unrelated
     route: `/subjects/${subjectId}/work`,
     selection: 'selected' as const,
     subject: {
-      subject: { id: subjectId, type: 'wd:Q689445', statements: {} },
+      subject: { id: subjectId, type: 'schema:VideoGame', statements: {} },
     } as unknown as ReviewedSubjectRead,
   }));
   const sideManifest = buildShowcaseManifest({
@@ -354,15 +359,15 @@ test('work-relation endpoints certify VNDB work and Bangumi identities separatel
   // Production relation reads must accept a visual novel by its wdt:P3180 identity, not a Bangumi property.
   expect(
     currentWorkRelationEndpoint(
-      readWith(id(2002), 'wd:Q689445', { 'wdt:P3180': 'v2002' }),
+      readWith(id(2002), 'schema:VideoGame', { 'wdt:P3180': 'v2002' }),
       'v2002',
       id(2002),
-      'wd:Q689445',
+      'schema:VideoGame',
     ),
   ).toBe('current');
   expect(
     currentWorkRelationEndpoint(
-      readWith(id(2002), 'wd:Q689445', {
+      readWith(id(2002), 'schema:VideoGame', {
         'wdt:P3180': [
           { rank: 'deprecated', value: { type: 'value', content: 'v2002' } },
           { rank: 'preferred', value: { type: 'value', content: 'v2002' } },
@@ -370,40 +375,53 @@ test('work-relation endpoints certify VNDB work and Bangumi identities separatel
       }),
       'v2002',
       id(2002),
-      'wd:Q689445',
+      'schema:VideoGame',
     ),
   ).toBe('current');
   expect(
     currentWorkRelationEndpoint(
-      readWith(id(2002), 'wd:Q689445', {
+      readWith(id(2002), 'schema:VideoGame', {
         'wdt:P3180': [{ rank: 'deprecated', value: { type: 'value', content: 'v2002' } }],
       }),
       'v2002',
       id(2002),
-      'wd:Q689445',
+      'schema:VideoGame',
     ),
   ).toBe('identity_mismatch');
   expect(
     currentWorkRelationEndpoint(
-      readWith(id(2002), 'wd:Q689445', { 'wdt:P3180': 'v3' }),
+      readWith(id(2002), 'schema:VideoGame', { 'wdt:P3180': 'v3' }),
       'v2002',
       id(2002),
-      'wd:Q689445',
+      'schema:VideoGame',
     ),
   ).toBe('identity_mismatch');
   expect(
     currentWorkRelationEndpoint(
-      readWith(id(2002), 'wd:Q689445', { 'wdt:P3180': 'v2002' }),
+      readWith(id(2002), 'schema:VideoGame', { 'wdt:P3180': 'v2002' }),
       'v2002',
       id(2002),
       'wd:Q20631656',
     ),
   ).toBe('wrong_type');
-  expect(currentWorkRelationEndpoint(null, 'v2002', id(2002), 'wd:Q689445')).toBe('unavailable');
+  expect(currentWorkRelationEndpoint(null, 'v2002', id(2002), 'schema:VideoGame')).toBe('unavailable');
   for (const [key, type, property] of [
-    ['v2002', 'wd:Q689445', 'wdt:P3180'],
+    ['v2002', 'schema:VideoGame', 'wdt:P3180'],
     ['3154', 'schema:VideoGame', 'wdt:P5732'],
   ] as const) {
+    expect(
+      currentWorkRelationEndpoint(
+        readWith(id(2002), type, {
+          [property]: [
+            { rank: 'preferred', value: { type: 'value', content: key } },
+            { rank: 'normal', value: { type: 'value', content: 'unrelated' } },
+          ],
+        }),
+        key,
+        id(2002),
+        type,
+      ),
+    ).toBe('identity_mismatch');
     // Native read redirects may change the reading identity, while original proposal endpoints stay sealed.
     expect(currentWorkRelationEndpoint(readWith(id(999), type, { [property]: key }), key, id(2002), type)).toBe(
       'current',
@@ -479,7 +497,7 @@ test('current graph identities recover after reopen while current siblings keep 
     const nativeId = (key: string) => id(Number(key.replace(/^v/u, '')));
     const nativeType = (key: string) =>
       key.startsWith('v')
-        ? 'wd:Q689445'
+        ? 'schema:VideoGame'
         : key === '3154'
           ? 'schema:VideoGame'
           : ['84148', '247445'].includes(key)
@@ -578,7 +596,7 @@ test('complete source snapshots exclude unsent old edges and retire sealed Bangu
         },
         nativeType: (key) =>
           draft.source === 'vndb'
-            ? 'wd:Q689445'
+            ? 'schema:VideoGame'
             : key === '3154'
               ? 'schema:VideoGame'
               : ['84148', '247445'].includes(key)

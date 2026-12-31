@@ -17,7 +17,6 @@ const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/vn-realm-walk');
 const launchLocales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'fr', 'de', 'es'] as const;
 const opening = 'This original note opens public discussion in the visual-novel Realm.';
-const visualNovelType = 'wd:Q689445';
 const selectedVndbWorks = ['v2002', 'v4'] as const;
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -77,17 +76,51 @@ async function developerIdentity(stack: Origins) {
   return walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password });
 }
 
-function selectedWorks(seed: CrossMediaSeedResult): Work[] {
-  return selectedVndbWorks.map((externalId) => {
-    const reading = seed.readings.find(
-      (row) => row.source === 'vndb' && row.selection === 'selected' && row.externalId === externalId,
-    );
-    assert(
-      reading && reading.subject.subject.type === visualNovelType,
-      `Missing imported VNDB reading for ${externalId}`,
-    );
-    return { id: asId(reading.subject.subject.id, externalId), source: 'vndb', externalId };
-  });
+// Subject detail can omit a selected relation outside its preview. Inspect only the genre page for this game.
+async function hasGenre(stack: Origins, id: string, genre: string): Promise<boolean> {
+  const { relations } = requireOk(
+    await kernel(stack, 'GET', `/v1/subjects/${id}/relations`, { query: { property: 'schema:genre', limit: '100' } }),
+    'Game genres',
+  );
+  return (
+    Array.isArray(relations) &&
+    relations.some(({ target, statement }) => target === genre && statement.rank !== 'deprecated')
+  );
+}
+
+async function selectedWorks(stack: Origins, seed: CrossMediaSeedResult): Promise<Work[]> {
+  const { items } = requireOk(await kernel(stack, 'GET', '/v1/subjects/game-genres'), 'Reviewed game genres');
+  assert(Array.isArray(items), 'Missing game genre directory');
+  const genre = asId(items.find((item) => item.member === 'visual-novel')?.id, 'Visual novel');
+  return Promise.all(
+    selectedVndbWorks.map(async (externalId): Promise<Work> => {
+      const reading = seed.readings.find(
+        (row) => row.source === 'vndb' && row.selection === 'selected' && row.externalId === externalId,
+      );
+      assert(
+        reading && reading.subject.subject.type === 'schema:VideoGame',
+        `Missing imported VNDB reading for ${externalId}`,
+      );
+      const id = asId(reading.subject.subject.id, externalId);
+      const { subject } = requireOk(await kernel(stack, 'GET', `/v1/subjects/${id}`), externalId) as {
+        subject: {
+          id: string;
+          type: string;
+          statements: Record<string, { value: { type: string; content?: unknown }; rank: string }[]>;
+        };
+      };
+      assert(
+        subject.id === id &&
+          subject.type === 'schema:VideoGame' &&
+          (subject.statements['schema:genre']?.some(
+            ({ rank, value }) => rank !== 'deprecated' && value.type === 'value' && value.content === genre,
+          ) ||
+            (await hasGenre(stack, id, genre))),
+        `Missing selected visual novel genre on ${externalId}`,
+      );
+      return { id, source: 'vndb', externalId };
+    }),
+  );
 }
 
 async function provisionRealm(
@@ -359,7 +392,7 @@ const community = seed.developmentShowcase.community;
 assert(community.state === 'published', 'Seeded Global discussion is missing');
 evidence.sequence.push('persona', 'seed');
 evidence.seed.showcasePlaceId = community.placeId;
-const works = selectedWorks(seed);
+const works = await selectedWorks(stack, seed);
 evidence.seed.workCount = works.length;
 evidence.native.push({
   seedExit: 0,

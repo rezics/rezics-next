@@ -25,6 +25,8 @@ and [the cost of a complete visit](../../../../docs/capabilities/search/filtered
    [current disclosure and query privacy](docs/disclosure.md), including excluded and ordered candidates.
    A missing witness cannot justify a negative condition.
 4. Return a full page, or establish exhaustion, or [resume bounded preparation](docs/recovery.md).
+   [Game genre lists](docs/requests.md#game-genre-lists) check a complete candidate window and can have
+   a continuation even when the linked Game check removes every hit.
    A cursor binds one request and observation. Keep unsafe totals off the response.
 
 ## Choose the representation

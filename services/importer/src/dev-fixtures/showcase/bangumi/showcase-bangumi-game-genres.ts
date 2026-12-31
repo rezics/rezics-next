@@ -4,6 +4,7 @@ import {
   bangumiGameSourceGenreReference,
   bangumiGameSourceGenreScheme,
   bangumiGameSourceGenres,
+  isBangumiVideoGame,
 } from '@rezics/conversion/bangumi';
 import type { Owner, RecordBindings } from '../../../runtime/record-bindings.ts';
 import { ImportTransportError, type ReviewedSubjectRead } from '../../../api/import-client.ts';
@@ -358,7 +359,7 @@ export function createShowcaseBangumiGameGenreLookup(
       const run = runFor(signal);
       if (owner.source !== sourceAlias || conversion.source !== 'bangumi') return {};
       const record = conversion.normalized as { type?: unknown; infobox?: unknown };
-      if (record.type !== 4 || typeof record.infobox !== 'string') return {};
+      if (!isBangumiVideoGame(record) || typeof record.infobox !== 'string') return {};
       const mapping = bangumiGameSourceGenres({ type: 4, infobox: record.infobox });
       for (const item of mapping.diagnostics)
         run.diagnostics.set(
@@ -451,8 +452,7 @@ export async function prepareShowcaseBangumiGameGenres(input: {
   lookupDiagnostics: readonly BangumiGameGenreDiagnostic[];
 }): Promise<BangumiGameGenrePublication> {
   const gameRecords = input.records.filter((row) => {
-    const type = row.payload.type;
-    return type === 4 && typeof row.payload.infobox === 'string';
+    return isBangumiVideoGame(row.payload) && typeof row.payload.infobox === 'string';
   });
   const ownerKeys = gameRecords.map((row) => row.key);
   const diagnostics = new Map(

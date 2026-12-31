@@ -63,7 +63,7 @@ import { resourceKey, workspaceResources } from './workspace-model';
 import { ResourceShortcuts, resourceSource } from './library/shelf/resource-shortcuts';
 import { useLibraryHome } from './library-home';
 import { useResourceVisit } from './resources';
-import { ShelfFilters, ResourceMatches } from './library/sidebar/shelf-filters';
+import { itemFilters, ResourceMatches } from './library/sidebar/shelf-filters';
 import { GamePicker } from './library/unified';
 import { activeGameLabel, launchGame } from './library/shelf/game-launch';
 import { DropdownMenuItem } from '@rezics/ui/shadcn/dropdown-menu';
@@ -476,7 +476,8 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
       content.current?.scrollTo(0, position);
       return;
     }
-    if (document.activeElement?.id === 'library-search') {
+    // A choice may own focus in a listbox portal outside the filter panel.
+    if (document.activeElement?.id === 'library-search' || (home && document.getElementById('library-filters'))) {
       content.current?.scrollTo(0, 0);
       return;
     }
@@ -515,7 +516,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
     />
   );
 
-  const filters = home && !selected && !library.current && <ShelfFilters library={library} saved={saved} />;
+  const filters = home && !selected && !library.current ? itemFilters(library, saved) : undefined;
   const matching =
     apps.term && home && (results.saved.length || results.tools.length) ? (
       <>

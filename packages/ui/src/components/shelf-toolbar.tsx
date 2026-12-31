@@ -4,7 +4,8 @@ import { Button } from '../shadcn/button.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
 import { Menu } from './menu.tsx';
 import { ViewMenu, shelfViewOptions } from './view-menu.tsx';
-import { ListChecksIcon, ListFilterIcon, XIcon } from 'lucide-react';
+import { ListChecksIcon, XIcon } from 'lucide-react';
+import { FilterButton } from './filter-panel.tsx';
 import { ListToolbar, ToolbarButton } from './toolbar.tsx';
 import { SortMenu } from './sort-selector.tsx';
 
@@ -147,7 +148,7 @@ export function ShelfToolbar(p: Props) {
         filters={
           <Menu
             title={l.filter}
-            trigger={<ToolbarButton icon={<ListFilterIcon />} label={l.filter} compact disclosure />}
+            trigger={<FilterButton label={l.filter} count={active ? String(p.active.length) : undefined} />}
             content={<div className="grid min-w-0 gap-3">{p.filters}</div>}
           />
         }

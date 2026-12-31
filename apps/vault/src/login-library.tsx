@@ -311,7 +311,7 @@ export function LoginLibrary({
           <ListToolbar
             label="Login list controls"
             className="gap-2"
-            filters={
+            fields={
               <>
                 <div className="min-w-0 flex-[1_1_17rem]">
                   {list.input('Search logins', 'Site, username, vault or folder')}

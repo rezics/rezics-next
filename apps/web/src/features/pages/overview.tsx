@@ -1588,10 +1588,22 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   const data = useSubjectCommunity(kind, node);
   const subject = state?.value.subject;
   const section = state?.section;
-  const fallbackBody = section?.ok ? section.body : undefined;
+  const fallbackRead =
+    !data &&
+    section?.ok &&
+    section.read.kind === 'subjectThreads' &&
+    section.read.threadKind === kind &&
+    section.read.id === subject
+      ? section.read
+      : undefined;
+  const fallbackBody = fallbackRead && section?.ok ? section.body : undefined;
   const fallbackRegion = useMemo(
-    () => composedCommunityRegion(fallbackBody !== undefined ? { status: 200, body: fallbackBody } : undefined),
-    [fallbackBody],
+    () =>
+      composedCommunityRegion(
+        fallbackBody !== undefined ? { status: 200, body: fallbackBody } : undefined,
+        fallbackRead,
+      ),
+    [fallbackBody, fallbackRead],
   );
   const standaloneNow = useRef<string | undefined>(undefined);
   standaloneNow.current ??= new Date().toISOString();

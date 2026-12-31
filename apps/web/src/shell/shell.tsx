@@ -53,7 +53,7 @@ import { downloadLocalBlob } from './local-download';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
 import { HeaderSearchPresetProvider } from '../search/header-search/preset';
 import { isRealmDirectoryReturnEntry } from '../search/realm-directory-return';
-import { beginHistoryReturnFocus } from './history-return-focus';
+import { beginHistoryReturnFocus, rememberHistoryReturnFocus, restoreHistoryReturnFocus } from './history-return-focus';
 import { createInboxShellPort, hasArrivedInboxReturn, InboxShellProvider } from '../inbox';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
 import {
@@ -155,6 +155,7 @@ function GlobalNavigationLinks({
   session: ShellSession;
   surface: 'desktop' | 'phone' | 'script-free';
 }) {
+  const router = useRouter();
   const scriptFree = surface === 'script-free';
   const links = (placement: 'global-sidebar' | 'utilities') => (
     <NavigationEntries context={visit} session={session} placement={placement} desktop={surface !== 'phone'}>
@@ -167,7 +168,15 @@ function GlobalNavigationLinks({
   );
   return (
     <>
-      <SidebarMenu data-shell-primary-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
+      <SidebarMenu
+        data-shell-primary-links
+        className={scriptFree ? 'flex-row flex-wrap' : undefined}
+        onClickCapture={(event) => {
+          if (scriptFree || !navigationPathMatches(visit, '/', 'exact')) return;
+          const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+          if (link) rememberHistoryReturnFocus(router, 'home-navigation', event, undefined, { link, key: link.href });
+        }}
+      >
         {links('global-sidebar')}
       </SidebarMenu>
       <details
@@ -738,6 +747,20 @@ function ShellContent({
     const resolved = router.subscribe('onResolved', () => {
       const current = router.state.location;
       const main = document.getElementById('main-content');
+      // The phone drawer closes on navigation. Return to its opener when the rail is hidden.
+      restoreHistoryReturnFocus(
+        router,
+        'home-navigation',
+        document.body,
+        undefined,
+        (href) =>
+          [...document.querySelectorAll<HTMLAnchorElement>('[data-shell-primary-links] a[href]')].find(
+            (link) => link.href === href && link.getClientRects().length,
+          ) ??
+          [...document.querySelectorAll<HTMLElement>('[data-open-navigation], [data-shell-rail-toggle]')].find(
+            (button) => button.getClientRects().length,
+          ),
+      );
       const keepReturnFocus = historyReturn?.preservesFocus(current);
       // Query and fragment changes keep the initiating control's focus.
       if (current.pathname !== previous && !current.hash && !hasArrivedInboxReturn(router)) {
@@ -860,7 +883,10 @@ function ShellContent({
               <SidebarInset
                 id="main-content"
                 tabIndex={-1}
-                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 pt-4 pb-[calc(max(var(--bottom-nav-height),env(safe-area-inset-bottom,0px))+1rem)] outline-none md:p-6"
+                className={cn(
+                  'min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 pb-[calc(max(var(--bottom-nav-height),env(safe-area-inset-bottom,0px))+1rem)] outline-none md:px-6 md:pb-6',
+                  path !== '/' && !/^\/feeds\/[^/]+\/?$/.test(path) && 'pt-4 md:pt-6',
+                )}
               >
                 <div
                   data-shell-page

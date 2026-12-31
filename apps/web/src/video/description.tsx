@@ -1,11 +1,8 @@
 import type { VideoSource } from '@rezics/definitions/video';
 import { ExpandableContent } from '@rezics/ui/expandable-content';
-import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronRight } from 'lucide-react';
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { languageName } from '../subject/language';
-import { Chapters } from './chapters';
 import { videoTime } from './links';
 import { NavigationContext } from './watch-navigation';
 import styles from './description.module.css';
@@ -55,16 +52,15 @@ function videoFacts(source: VideoSource | undefined, locale: string) {
 export function VideoDescription({ text, language, locale, metadata, summary, details }: Props) {
   const o = { locale: locale as never };
   const navigation = useContext(NavigationContext);
-  const { chapters, panel, media } = navigation ?? {};
   const [body, setBody] = useState('');
-  const facts = useMemo(() => videoFacts(media?.source, locale), [media?.source, locale]);
+  const facts = useMemo(() => videoFacts(navigation?.source, locale), [navigation?.source, locale]);
   const short = text.trim();
   const opening = body.trim();
   const lead = opening.startsWith(short) ? '' : short;
   const preview = [lead, lead.startsWith(opening) ? '' : opening, ...facts.map((row) => row.join(' '))]
     .filter(Boolean)
     .join('\n');
-  if (!preview && !summary && !details)
+  if (!preview && !summary && !details && !navigation?.actions)
     return metadata ? <div className="text-sm text-muted-foreground">{metadata}</div> : null;
   return (
     <div data-slot="video-description" className={styles.description}>
@@ -76,51 +72,8 @@ export function VideoDescription({ text, language, locale, metadata, summary, de
         fallback={!preview && metadata}
         moreLabel={preview ? m.home_card_expand({}, o) : m.subject_details({}, o)}
         lessLabel={m.disclosure_show_less({}, o)}
-        toggleRef={navigation?.toggle}
       >
         {summary && <ExcerptContext value={setBody}>{summary}</ExcerptContext>}
-        {navigation && !!chapters?.length && (
-          <section className={styles.chapters}>
-            <div className={styles.heading}>
-              <h2>{m.video_player_chapters({}, o)}</h2>
-              <button
-                className="ui-control"
-                type="button"
-                aria-expanded={panel?.tab === 'chapters'}
-                aria-controls={panel?.tab && panel.id}
-                onClick={(event) => navigation.panel.show('chapters', event.currentTarget)}
-              >
-                {m.home_see_all({}, o)}
-                <ChevronRight aria-hidden className="rtl:rotate-180" />
-              </button>
-            </div>
-            <Chapters
-              locale={locale}
-              strip
-              chapters={chapters}
-              video={navigation.media.video}
-              sheet={navigation.sheet}
-              seek={(seconds) => {
-                navigation.seek(seconds);
-                navigation.toggle.current
-                  ?.closest('[data-slot="video-activation"]')
-                  ?.scrollIntoView({ block: 'start' });
-              }}
-            />
-          </section>
-        )}
-        {navigation?.transcript && (
-          <Button
-            type="button"
-            variant="outline"
-            className={styles.transcript}
-            aria-expanded={panel?.tab === 'transcript'}
-            aria-controls={panel?.tab && panel.id}
-            onClick={(event) => navigation.panel.show('transcript', event.currentTarget)}
-          >
-            {m.video_transcript_show({}, o)}
-          </Button>
-        )}
         {(facts.length > 0 || (metadata && preview)) && (
           <div className={styles.facts}>
             {metadata}
@@ -131,6 +84,7 @@ export function VideoDescription({ text, language, locale, metadata, summary, de
             ))}
           </div>
         )}
+        {navigation?.actions}
         {details}
       </ExpandableContent>
     </div>

@@ -58,14 +58,7 @@ test('a credit is a role statement qualified by credited-as, order and detailed 
   expect(properties['wdt:P1932']).toMatchObject({ datatype: 'string' });
   expect(properties['wdt:P3831']).toMatchObject({ datatype: 'wikibase-item', targets: ['skos:Concept'] });
   expect(properties['schema:position']).toMatchObject({ datatype: 'string', mappings: ['wd:P1545'] });
-  for (const key of [
-    'schema:Book',
-    'bf:Instance',
-    'schema:MusicAlbum',
-    'schema:TVSeries',
-    'schema:VideoGame',
-    'wd:Q689445',
-  ])
+  for (const key of ['schema:Book', 'bf:Instance', 'schema:MusicAlbum', 'schema:TVSeries', 'schema:VideoGame'])
     expect(types[key]!.properties).toContain('schema:contributor');
 });
 
@@ -118,14 +111,7 @@ test('genres, tags and detailed roles are SKOS concepts and a concept focuses on
       targets: ['skos:Concept'],
     });
     expect(property.qualifiers).toContain('rezics:spoilerLevel');
-    for (const type of [
-      'schema:Book',
-      'bf:Instance',
-      'schema:TVSeries',
-      'schema:MusicAlbum',
-      'schema:VideoGame',
-      'wd:Q689445',
-    ])
+    for (const type of ['schema:Book', 'bf:Instance', 'schema:TVSeries', 'schema:MusicAlbum', 'schema:VideoGame'])
       expect(types[type]!.properties).toContain(key);
   }
   expect(properties['schema:genre']!.mappings).toContain('wd:P136');
@@ -152,7 +138,6 @@ test('a new vertical inherits contributor and ordered series membership without 
     'schema:TVSeries',
     'schema:MusicAlbum',
     'schema:VideoGame',
-    'wd:Q689445',
     'ex:Work',
   ])
     expect(release.types[type]!.properties).toContain('wdt:P179');

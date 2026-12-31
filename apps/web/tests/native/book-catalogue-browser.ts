@@ -44,7 +44,7 @@ export async function assertAppliedSearch(page: Page, query: string, type: BookC
   // Ordering resubmits the executed type even when the Filters draft has changed.
   const sort = page.locator('button[data-search-order]');
   await sort.click();
-  const ranked = page.locator('[role="menu"], [role="dialog"]').locator('a[href*="sort=rating"]');
+  const ranked = page.getByRole('menu').locator('a[href*="sort=rating"]');
   await browserExpect(ranked).toBeVisible();
   const target = new URL((await ranked.getAttribute('href'))!, page.url()).searchParams;
   expect(target.get('type')).toBe(type);

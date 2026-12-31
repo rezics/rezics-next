@@ -103,8 +103,10 @@ The existing 16-read, 128-slot and native request bounds still apply.
 
 ## Mounted cross-media visits
 
-Home mounts the native `/` page's four existing TypeLists alongside the existing Home feed. Books, Films and series,
-Visual novels and Recipes retain Search's admission, ordering, 12-hit preview and explicit list continuation.
+Home mounts four native TypeLists alongside the Home feed. Each preview returns up to 12 results. Books,
+Films and series, and Recipes use collection order. The Visual novels section lists games with the reviewed
+visual novel genre in name order. Its See all link resolves the same scoped list, so a game that also belongs to other
+genres keeps one Subject and a single destination across those visits.
 The anime and visual-novel Realm pages retain their delivered native Space page and independently authorized
 publication shelf. Native publication membership, not a Realm title or a source record, admits a work to that shelf. Neither
 page reads an Imports manifest, invents a featured seed card, or performs a per-hit detail fetch. The authentic

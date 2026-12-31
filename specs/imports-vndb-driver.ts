@@ -32,8 +32,8 @@
  * Paths
  * are relative to the actual command proposal, never a synthesized shadow tree.
  * Every fact must be reported, including descriptions, covers and user content.
- * kind/language/type value may normalize production definition terms (type value
- * 'visual-novel' means the real definition mapped to Wikidata Q689445); all other
+ * kind/language/type may normalize production terms (a VNDB work uses
+ * schema:VideoGame). All other
  * values are literal source values. Never manufacture facts or rights. Reference
  * URL is the exact record revision, not the current mutable source page.
  */

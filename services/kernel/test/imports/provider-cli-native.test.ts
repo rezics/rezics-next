@@ -295,7 +295,7 @@ test('Bangumi account-key CLI imports refreshes reopens and safely stops the nat
   const { images: _images, ...subject } = structuredClone(bangumi);
   const { images: _apiImages, ...book } = api[0]!;
   book.type = 1;
-  const game = { ...api[1], type: 4 };
+  const game = { ...api[1], type: 4, platform: 4001 };
   const records = [subject, book, game, { id: 3, type: 3 }, { id: 6, type: 6 }];
   const changed = structuredClone(records);
   changed[0]!.name = 'The Clockwork Observatory revised';

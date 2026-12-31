@@ -145,6 +145,7 @@ export function useConversationFilters(
     remember,
     includes: (row: Conversation) => matches(row, date) && matchesTitle(row, filters.query),
     reset: () => choose({ ...unfiltered, until }),
+    clearFilters: () => choose({ ...unfiltered, query: filters.query, until }),
     select: (reply: ReplyFilter) => choose({ ...filters, date, reply }),
     control: (dated || date !== 'all') && (
       <div role="group" aria-controls={results} className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">

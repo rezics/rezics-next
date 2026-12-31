@@ -278,7 +278,7 @@ BEGIN
     END IF;
     edited := true;
   END IF;
-  IF opening.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid
+  IF opening.video_comment OR opening.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid
      OR (opening.published_at IS NULL AND opening.visibility = 'draft') THEN
     RETURN NULL;
   END IF;
@@ -301,7 +301,7 @@ DECLARE
   item record;
 BEGIN
   IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
-  IF item.kind <> 'discussion' OR item.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid THEN
+  IF item.video_comment OR item.kind <> 'discussion' OR item.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid THEN
     RETURN NULL;
   END IF;
   IF TG_OP = 'UPDATE' AND
@@ -5568,7 +5568,7 @@ CREATE TABLE content.subject_thread (
     published_at timestamp with time zone,
     question boolean DEFAULT false NOT NULL,
     CONSTRAINT subject_thread_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
-    CONSTRAINT subject_thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
+    CONSTRAINT subject_thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text, 'comment'::text]))),
     CONSTRAINT subject_thread_last_activity_finite CHECK (isfinite(last_activity_at)),
     CONSTRAINT subject_thread_publication_finite CHECK (isfinite(published_at)),
     CONSTRAINT subject_thread_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -5609,6 +5609,7 @@ CREATE TABLE content.thread (
     discussion_subject_id uuid,
     publication_place_id uuid NOT NULL,
     question boolean DEFAULT false NOT NULL,
+    video_comment boolean DEFAULT false NOT NULL,
     published_at timestamp with time zone,
     classification_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     classification_revision integer DEFAULT 0 NOT NULL,
@@ -5635,6 +5636,10 @@ CREATE TABLE content.thread (
     CONSTRAINT thread_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT thread_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT thread_title_size CHECK (((title IS NULL) OR (char_length(title) BETWEEN 1 AND 1024))),
+    CONSTRAINT thread_video_comment_check CHECK (NOT video_comment OR (
+      kind = 'discussion' AND NOT question AND title IS NULL AND discussion_subject_id IS NOT NULL
+      AND visibility IN ('published', 'taken_down')
+    )),
     CONSTRAINT thread_visibility_check CHECK ((visibility = ANY (ARRAY['published'::text, 'draft'::text, 'protected'::text, 'taken_down'::text]))),
     CONSTRAINT thread_pkey PRIMARY KEY (route, thread_id)
 );
@@ -6529,7 +6534,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread
     FOR EACH ROW EXECUTE FUNCTION content.guard_subject_thread();
 
 CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread
-    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question');
+    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'video_comment');
 
 CREATE TRIGGER thread_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, availability, board_id, first_post_id ON content.thread
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();

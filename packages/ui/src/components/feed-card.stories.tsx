@@ -29,7 +29,7 @@ export const WithMatchAndCredit: Story = {
         }
         visual={
           <FeedCardVisual>
-            <Cover subject={subject} {...storyCover('bay')} size="fill" frameClassName="rounded-sm" decorative />
+            <Cover subject={subject} {...storyCover(subject.id)} size="fill" frameClassName="rounded-sm" decorative />
           </FeedCardVisual>
         }
         byline={

@@ -1,9 +1,19 @@
+import { effectiveRelationTargets, typeExtends, type Release } from '@rezics/definitions/contract';
 import { validCoverCrop } from '../../media/cover-crop';
 import type { SubjectRead, WorkReleaseCard, WorkReleaseCardField, WorkReleaseCards } from '@rezics/client';
 import { encodedBytes } from './release-fidelity/encoding';
 
 export const editionProperty = 'schema:exampleOfWork';
 export const gameReleaseType = 'wd:Q20631656';
+
+/** Only a holder's own range can admit a game release for a work. Other editions share this property. */
+export function gameReleaseTarget(definitions: Pick<Release, 'types' | 'properties'>, type: string): boolean {
+  const targets = definitions.properties[editionProperty]?.targets ?? [];
+  return effectiveRelationTargets(gameReleaseType, editionProperty, targets).some((base) =>
+    typeExtends(definitions, type, base),
+  );
+}
+
 const releaseCardLimit = 20;
 const statementId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Statement = SubjectRead['subject']['statements'][string][number];

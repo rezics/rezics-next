@@ -217,12 +217,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
                   </Button>
                 }
                 sort={ready && <span className="text-muted-foreground">{sort}</span>}
-                actions={
-                  <>
-                    {coverage}
-                    {reading.refresh}
-                  </>
-                }
+                actions={coverage}
               />
               {ready && pages()}
               {reading.notice}

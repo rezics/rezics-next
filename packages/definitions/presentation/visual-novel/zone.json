@@ -25,21 +25,6 @@
               "gap": "md",
               "children": [
                 {
-                  "type": "Heading",
-                  "props": {
-                    "id": "title",
-                    "text": "Visual novels",
-                    "level": 2
-                  }
-                },
-                {
-                  "type": "Text",
-                  "props": {
-                    "id": "intro",
-                    "text": "A starting page for visual novel works. Releases have their own page."
-                  }
-                },
-                {
                   "type": "TypeList",
                   "props": {
                     "id": "works",
@@ -53,7 +38,10 @@
                       "fr": "Tous les visual novels",
                       "es": "Todas las novelas visuales"
                     },
-                    "types": ["wd:Q689445"],
+                    "types": ["schema:VideoGame"],
+                    "filter": {
+                      "saved": "visual-novel/all"
+                    },
                     "sort": "name",
                     "limit": 24
                   }
@@ -111,18 +99,25 @@
               "gap": "md",
               "children": [
                 {
-                  "type": "Heading",
+                  "type": "TypeList",
                   "props": {
-                    "id": "title",
-                    "text": "Releases",
-                    "level": 2
-                  }
-                },
-                {
-                  "type": "Text",
-                  "props": {
-                    "id": "intro",
-                    "text": "Releases of visual novels by platform, language and publication date."
+                    "id": "releases",
+                    "title": {
+                      "en": "All visual novel releases",
+                      "zh-Hant": "全部視覺小說發行",
+                      "zh-Hans": "所有视觉小说发行版",
+                      "ja": "すべてのビジュアルノベルのリリース",
+                      "ko": "모든 비주얼 노벨 출시 버전",
+                      "de": "Alle Visual-Novel-Veröffentlichungen",
+                      "fr": "Toutes les parutions de visual novels",
+                      "es": "Todas las publicaciones de novelas visuales"
+                    },
+                    "types": ["wd:Q20631656"],
+                    "filter": {
+                      "saved": "visual-novel/releases"
+                    },
+                    "sort": "name",
+                    "limit": 24
                   }
                 },
                 {

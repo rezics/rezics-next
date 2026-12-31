@@ -1,4 +1,5 @@
 import type { PropertyDefinition } from '@rezics/definitions';
+import { effectiveRelationTargets, isGameReleaseWorkLink } from '@rezics/definitions/contract';
 import type { GuideFailure, GuideRelease } from './definition-guide';
 
 export const guideCompareValue = 'current';
@@ -76,12 +77,23 @@ function qualifiersDiffer(
   return pinned.qualifiers.some((id) => shapesDiffer(qualifierNative(left, id), qualifierNative(right, id)));
 }
 
-export function comparisonField(release: GuideRelease, typeId: string, property: string) {
+/** Explain a relation on the selected holder without changing the shared property or the release. */
+export function guideField(
+  release: GuideRelease,
+  typeId: string,
+  property: string,
+): {
+  admitted: boolean;
+  field?: PropertyDefinition;
+} {
+  if (!release.types[typeId]?.properties.includes(property)) return { admitted: false };
   const field = Object.hasOwn(release.properties, property) ? release.properties[property] : undefined;
-  return {
-    admitted: Boolean(release.types[typeId]?.properties.includes(property) && field),
-    ...(field ? { field } : {}),
-  };
+  if (!field) return { admitted: false };
+  if (field.targets && isGameReleaseWorkLink(typeId, property)) {
+    const targets = [...effectiveRelationTargets(typeId, property, field.targets)];
+    return { admitted: true, field: { ...field, targets, multivalued: true } };
+  }
+  return { admitted: true, field };
 }
 
 export function comparisonDigestsMatch(comparison: GuideComparison) {

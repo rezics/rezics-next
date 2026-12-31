@@ -7,22 +7,28 @@ identities. Keep file metadata, possession of a private copy and permission to d
 
 ## Add an edition or release
 
-The work's Editions view and a work header that supports Editions offer
-`/{locale}/catalogue/publication?work={id}`. The editor requires the exact readable existing work; missing or hidden
-work is concealed, and a merged identity is not silently substituted. Discovery opens the existing search page
-before creation. A separate confirmation identifies an independent publication: a file, language/format combination,
-personal Library Copy or distribution event alone does not establish this grain.
+From a supported work, open **Editions** or `/{locale}/catalogue/publication?work={id}`.
+Check existing results first. The editor needs the exact, readable work. It conceals missing
+or hidden records and asks you to resolve a merged ID. Confirm that the publication can be
+identified independently. A file, format, language, Library copy, distribution event, shared
+title or matching ISBN alone cannot establish a new publication.
+
 Publication independence uses a native checkbox button so validation links focus the visible control.
 Explicit keyboard Retry or definitions Refresh preserves a surviving meaningful opener (still inside the
 visible article, not an old error boundary's hidden button) or focuses the current form/review heading,
 unsupported-profile state or failed-read recovery; pointer, automatic, moved-focus and retired recovery
 intent stays quiet.
 
-Only emitted profiles and effective fields are offered: Book editions use `bf:Instance`, video works use
-`rezics:AnimeRelease`, and software/game works use `wd:Q20631656` where the released work target permits it.
-`schema:exampleOfWork` identifies the work; the released AnimeRelease `bf:hasPart` means an included work instead.
-These are separate native relations, not an invented anthology Type. Definition labels follow the interface locale;
-the entered name's data language is independent. Optional ISBN, identifier, date, publisher, language and page facts
+Choose the profile and relationship the current definitions allow.
+
+| Parent | Create | Relationship |
+| --- | --- | --- |
+| Book | `bf:Instance` | `schema:exampleOfWork` |
+| Movie, TV series, season or episode | `rezics:AnimeRelease` | `schema:exampleOfWork` for the represented work, `bf:hasPart` for an included work |
+| Game or add-on | `wd:Q20631656` | `schema:exampleOfWork` for each represented work, with distinct targets for a compilation |
+| Application | [Software release](../../../packages/definitions/docs/software.md#application-and-game-releases) at `/{locale}/catalogue/new?type=rezics%3ASoftwareRelease` | `rezics:releaseOfSoftware` for one application |
+
+Definition labels follow the interface locale. The entered name's data language is independent. Optional ISBN, identifier, date, publisher, language and page facts
 use their released schema. ISBN text is retained without guessed normalization, date precision and quantity units
 are explicit, and publisher selection uses existing discovery summaries and real subject IDs. An entered citation
 supports the work link and entered facts. Work credits, word count and progress are never copied.
@@ -47,20 +53,11 @@ The private editor is noindex and does not infer ownership or media permissions.
 
 ## Independently identified publications
 
-`/{locale}/catalogue/publication?work={id}` starts from an exact readable work. Book works use the released
-`bf:Instance` grain, screen works `rezics:AnimeRelease`, and software or game works `wd:Q20631656`, only when
-those Types and the allowed work-linking relations are emitted. These are publication grains, never new work
-identities, recordings, personal copies or Library entries. ISBN or title equality never infers an edition, and
-the work's credits, labels, evidence and provider identity are not copied. The independent-identification
-confirmation stays explicit. Creation eligibility is the current Global Context `subject.create` observation,
-independent of this work, an accepted relationship suggestion, or the chosen work relation. Guest, confirmed
-refusal and unavailable observation stay distinct from session availability; admitted public work reading remains
-when creation is unavailable. Fresh creation still re-reads current eligibility, and the native create command
-remains final. Independently identified publication creation eligibility is the current Global Context
-`subject.create` viewer-action observation; a disclosed work cannot grant it, and guest is session-derived.
-
-A dirty independent publication visit uses the same window beforeunload protection as recipe composition;
-in-app leave still uses the router blocker.
+The current Global Context `subject.create` observation determines eligibility. Show guests,
+confirmed refusals and unavailable observations separately. A visible work or accepted relationship
+suggestion gives no creation permission. Keep the public work readable, recheck eligibility for
+fresh creation and let the native command decide. The publication gets its own ID, labels, evidence
+and provider identifiers. Protect unfinished changes on browser exit and in-app navigation.
 
 The Books complete-zero ISBN handoff enters `/{locale}/catalogue/publication?isbn={isbn13}`. The contributor
 chooses an existing Book explicitly. The receiver rereads that exact public Work and its current released profile.

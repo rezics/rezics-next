@@ -210,7 +210,7 @@ test('production operator imports authored VNDB character traits and appearances
     const side = await read(sideId!);
     expect(side.subject.statements['schema:keywords'] ?? []).toEqual([]);
     const work = await read(workId!);
-    expect(work.subject.type).toBe('wd:Q689445');
+    expect(work.subject.type).toBe('schema:VideoGame');
     expect(work.subject.statements['schema:character']?.map((item) => item.value.content)).toEqual([heroineId]);
     expect(work.subject.statements['schema:character']?.[0]?.qualifiers).toEqual(
       expect.arrayContaining([

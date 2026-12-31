@@ -116,7 +116,7 @@ test('empty, unsupported and unavailable facet readings stay distinct', () => {
   expect(unavailable?.state).toBe('unavailable');
 });
 
-test.each(['wd:Q689445', 'schema:Movie', 'schema:TVSeries'])(
+test.each(['schema:VideoGame', 'schema:Movie', 'schema:TVSeries'])(
   'released %s metadata displays its supplied Concept tag',
   (type) => {
     const targetId = id(9000);

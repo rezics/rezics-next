@@ -243,13 +243,14 @@ filter expansion. Keep `schema:sameAs` external identity and exact mapping disti
 
 [The seed inventory](../src/reviewed-vocabulary.json) carries citations and metadata
 rights. The [public vocabulary entry](../src/reviewed-vocabulary.ts) exports immutable
-`reviewed-vocabulary@2` through `@rezics/definitions/reviewed-vocabulary`. Importer
+`reviewed-vocabulary@3` through `@rezics/definitions/reviewed-vocabulary`. Importer
 consumes that entry through its vocabulary port. A seed supplies neither a native ID
 nor permission to publish.
 
 | Scheme | Reviewed members |
 | --- | --- |
 | `https://rezics.com/schemes/bangumi/public-tags` and `https://rezics.com/schemes/media-genres` | Source and canonical harem Concepts, kept distinct |
+| `https://rezics.com/schemes/game-genre` | `visual-novel`, a canonical genre for [games](software.md#game-and-application-identity) |
 | `https://vndb.org/development-status` | Codes 0, 1 and 2 |
 | `https://rezics.com/schemes/vndb/release-types` | Complete, partial and trial. The importer publishes no scheme URI for `releases_vn.rtype`, so this platform URI is the reversible binding for native adoption. |
 | `https://rezics.com/schemes/bangumi/episode-types` | Codes 0–6 |

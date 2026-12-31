@@ -9,6 +9,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { VideoPositionControls } from '../library/video-positions';
 import { CopyLink } from '../media/copy-link';
 import { m } from '../paraglide/messages.js';
+import { imageUrl } from '../media/cover-src';
 import { connectStream, playbackBase, type Controls, type PlaybackFault } from './engine';
 import { momentReference, videoHref, videoParameters, videoTime } from './links';
 import { usePictureInPicture } from './pip';
@@ -286,7 +287,7 @@ export function Stream(props: Props) {
           playsInline
           preload="metadata"
           aria-label={title}
-          poster={playback.posterUrl}
+          poster={playback.posterUrl && imageUrl(playback.posterUrl)}
           onPlay={(event) => {
             if (range && event.currentTarget.currentTime * 1000 >= range.endMs)
               event.currentTarget.currentTime = range.startMs / 1000;

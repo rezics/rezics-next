@@ -14,7 +14,7 @@ export function useGallery(occurrence: VideoOccurrence | undefined, intakeWork?:
   const read = useRead(key, async (signal) => {
     if (!occurrence) throw new Error('Missing gallery entry');
     const [[game], eligibility] = await Promise.all([
-      searchWorks(occurrence.subjectId, signal, ['schema:VideoGame', 'wd:Q689445'], current),
+      searchWorks(occurrence.subjectId, signal, ['schema:VideoGame'], current),
       intakeWork ? client.eligibility({ subjectId: intakeWork, occurrence }, { signal }) : undefined,
     ]);
     if (!game?.title || game.id !== occurrence.subjectId) throw new Error('Unavailable game');

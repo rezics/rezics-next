@@ -50,7 +50,10 @@ export function resultPreview(
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
   // A public catalogue page can arrive before its display definitions. Keep the date in
   // the same place in both cases, independent of whether it belongs in the scanning view.
-  const dateProperties = literary && !yearProperties.length ? ['schema:datePublished'] : yearProperties;
+  const dateProperties =
+    (literary && !yearProperties.length) || hit.type === 'wd:Q20631656' || hit.type === 'rezics:SoftwareRelease'
+      ? ['schema:datePublished']
+      : yearProperties;
   const dateFact = resultDateFact(hit.facts, dateProperties);
   const keys = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
   const cue =

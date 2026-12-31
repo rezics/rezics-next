@@ -357,7 +357,7 @@ function CatalogueReview({
               {m.moderation_reports_heading()}
             </h1>
           }
-          filters={
+          fields={
             onSelectKind && !exact ? (
               <div role="group" aria-label={m.moderation_scope_label()} className="flex min-w-0 flex-wrap gap-2">
                 {(['subject', 'account', 'manuscript'] as const).map((kind) => (

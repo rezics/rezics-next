@@ -28,11 +28,17 @@ a manual popover in the document’s top layer and keeps the page’s place when
 F asks Video.js for platform fullscreen. On return, keep the previous view. Exercise W → F → F → Escape
 in a standalone canvas, since the browser view ends at an iframe boundary.
 
-The chapter name and **See all** open the same [watch panel](../watch-navigation.tsx).
-The [layout](../watch-layout.module.css) puts it next to the picture, next to the title in theater
-or below the picture on narrow screens. Keep both views mounted after opening **Show transcript**.
-Changing modes or folding the [description](../description.tsx) preserves the selected tab, query and
-scroll position. Changing sources releases them. See [Watch a cut](../../../../../docs/capabilities/creation/video.md#watch-a-cut).
+The chapter name and the watch tools open the same [reader](../watch-navigation.tsx).
+The [layout](../watch-layout.tsx) keeps the picture and recommendations mounted. The reader moves
+above the recommendations on desktop, alongside the title in theater or below the picture on
+narrow screens. The activated transcript stays mounted while reading chapters. Keep search, scroll
+and playback state on tab changes and resizes. Close the reader with × or Escape and return focus
+to its control. The [description](../description.tsx) expands and folds independently.
+
+The current watch binding supplies the admitted cut's clock to
+[Post comments](../comments.tsx). Selecting a matching moment, chapter or transcript line changes
+time while preserving pause. Source replacement retires the previous binding and the reader.
+See [Watch a cut](../../../../../docs/capabilities/creation/video.md#watch-a-cut).
 
 The [player panel](watch-panel.tsx) owns saved screenshots, gallery chapters and fullscreen reading.
 Keep all controls inside fullscreen. Open captures from the preview or settings. Compare

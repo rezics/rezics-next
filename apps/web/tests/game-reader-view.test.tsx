@@ -439,7 +439,9 @@ test('authority, source and locale replacement retire pending data, cursors, des
 test('unsupported fields keep generic reading/correction and spoiler-qualified editions hide their whole destination', async () => {
   const mounted = await ui();
   try {
-    const fixture = gameExample('visual-novel');
+    const fixture = gameExample();
+    const game = fixture.release.types[fixture.address.type]!;
+    game.properties = game.properties.filter((property) => property !== 'schema:gamePlatform');
     fixture.first.links[0]!.assertion!.qualifiers.push({
       property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
       value: { type: 'value', content: { amount: '2', unit: '1' } },

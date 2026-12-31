@@ -1,8 +1,8 @@
 import type { SidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { Bookmark, ChevronRight, RefreshCw } from 'lucide-react';
-import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { Bookmark, ChevronRight } from 'lucide-react';
+import { useContext, useLayoutEffect, useReducer, useRef, type MouseEvent } from 'react';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -11,6 +11,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { SidebarContext } from '../shell/sidebar-controls';
 import { nextIssue, type Scan, type Issue } from './next-issue';
 import type { PlaceControls } from './place-change';
+import { PullToRefresh } from '../features/feed/pull-to-refresh';
 import { Retry, useUpdateRead } from './update-read';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
@@ -37,6 +38,8 @@ export function IssueInbox(props: Props) {
   const { subscriptions, position, move, authors, choose } = props;
   const { busy } = useContext(SidebarContext);
   const root = useRef<HTMLDivElement>(null);
+  // A directory refresh would discard either author's in-flight scan.
+  const [pending, adjustPending] = useReducer((count: number, delta: 1 | -1) => count + delta, 0);
   const offset = Math.min(position.offset, Math.floor((subscriptions.length - 1) / groupSize) * groupSize);
   const end = Math.min(offset + groupSize, subscriptions.length);
   const current = subscriptions.slice(offset, end);
@@ -55,17 +58,8 @@ export function IssueInbox(props: Props) {
         <Button className="ui-control ms-auto" variant="outline" disabled={busy} onClick={() => choose('queue')}>
           {m.feeds_queue_title()}
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ui-touch-target"
-          aria-label={m.library_progress_index_refresh()}
-          disabled={busy}
-          onClick={props.refresh}
-        >
-          <RefreshCw aria-hidden />
-        </Button>
       </div>
+      <PullToRefresh key={offset} root={root} busy={busy || pending > 0} onRefresh={props.refresh} />
       <ol className="divide-y border-y">
         {current.map((subscription) => {
           const { accountId } = subscription;
@@ -92,7 +86,7 @@ export function IssueInbox(props: Props) {
                   <ChevronRight aria-hidden className="rtl:rotate-180" />
                 </Button>
               </h2>
-              {author && <NextOpening {...props} subscription={subscription} />}
+              {author && <NextOpening {...props} subscription={subscription} adjustPending={adjustPending} />}
             </li>
           );
         })}
@@ -121,7 +115,8 @@ function NextOpening({
   move,
   returnTo,
   remember,
-}: Props & { subscription: Subscription }) {
+  adjustPending,
+}: Props & { subscription: Subscription; adjustPending: (delta: 1 | -1) => void }) {
   const router = useRouter();
   const locale = getLocale();
   const { busy, save } = useContext(SidebarContext);
@@ -139,6 +134,12 @@ function NextOpening({
     );
   });
   const result = query.isError ? undefined : query.data;
+  const checking = query.isFetching || query.isPaused;
+  useLayoutEffect(() => {
+    if (!checking) return;
+    adjustPending(1);
+    return () => adjustPending(-1);
+  }, [checking, adjustPending]);
   const next = result?.state === 'ready' ? result.next : undefined;
   const place = result && 'place' in result ? result.place : undefined;
 

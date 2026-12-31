@@ -145,7 +145,7 @@ export function assetWindow(visit: AssetVisit, saved: ReadonlySet<string>) {
   const rank: AssetSort = {
     active: sort,
     items: [
-      { value: 'picks', label: zh ? '默认排序' : 'Default order' },
+      { value: 'picks', label: m.rw_collections_original() },
       { value: 'new', label: zh ? '最新发布' : 'New releases' },
       { value: 'updated', label: m.zone_asset_recent() },
       { value: 'name', label: m.zone_asset_order_name() },

@@ -531,6 +531,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.statement.proposed.v1': nonPersonal,
   'com.rezics.statement.rejected.v1': nonPersonal,
   'com.rezics.statement.retracted.v1': nonPersonal,
+  'com.rezics.subject.import-bound.v1': nonPersonal,
   'com.rezics.subject.adopted.v1': nonPersonal,
   'com.rezics.subject.created.v1': nonPersonal,
   'com.rezics.subject.merged.v1': nonPersonal,

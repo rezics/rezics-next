@@ -13,7 +13,7 @@ import type { GuideRelease } from '../definition-guide';
 import { selectedStatements } from '../release-fidelity/model';
 import { gameDestinationFields } from './external';
 import { encodedBytes } from '../release-fidelity/encoding';
-import { admitWorkReleaseCards, editionProperty, gameReleaseType } from '../work-release-cards';
+import { admitWorkReleaseCards, editionProperty, gameReleaseTarget, gameReleaseType } from '../work-release-cards';
 
 export { editionProperty };
 export const gameReaderLimit = 20;
@@ -50,7 +50,7 @@ export type GameReaderField = {
 export type GameReaderTransport = (address: GameReaderAddress) => Promise<GameReaderRead>;
 export type GameReaderReady = Extract<GameReaderRead, { ok: true }>;
 
-/** The ordinary reader owns works. Add-ons and actual software releases retain their separate readers. */
+/** The ordinary reader owns works. Add-ons and game releases retain their separate readers. */
 export function gameWork(release: GuideRelease, type: string): boolean {
   return (
     gameType(release, type) && !typeExtends(release, type, gameReleaseType) && !typeExtends(release, type, 'wd:Q209163')
@@ -60,7 +60,7 @@ export function gameReaderEntry(type: string, bases?: readonly string[]): boolea
   return (
     type !== gameReleaseType &&
     type !== 'wd:Q209163' &&
-    (type === 'schema:VideoGame' || type === 'wd:Q689445' || !!bases?.includes('schema:VideoGame'))
+    (type === 'schema:VideoGame' || !!bases?.includes('schema:VideoGame'))
   );
 }
 export function validGameReaderAddress(address: GameReaderAddress): boolean {
@@ -161,7 +161,7 @@ export async function readGameReader(
       admitted &&
       !!relation?.relation?.inverse &&
       relation.relation.inverse !== 'none' &&
-      !!relation.targets?.some((target) => typeExtends(release, address.type, target)) &&
+      gameReleaseTarget(release, address.type) &&
       editionTypes.some((type) => release.types[type]?.properties.includes(editionProperty));
     if (address.cursor && !editionsAdmitted) return { ok: false, reason: 'invalid' };
     const common: GameReaderReady = {

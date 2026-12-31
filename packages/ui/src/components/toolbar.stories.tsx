@@ -15,12 +15,12 @@ import { SortMenu } from './sort-selector.tsx';
 import { ActionBar, ListToolbar, ToolbarButton } from './toolbar.tsx';
 
 const books = [
-  { title: 'A Room of One’s Own', author: 'Virginia Woolf', type: 'Essays', added: 3, art: 'portrait' },
-  { title: 'Kokoro', author: 'Natsume Sōseki', type: 'Novels', added: 5, art: 'island' },
-  { title: 'The Garden Party', author: 'Katherine Mansfield', type: 'Stories', added: 1, art: 'garden' },
-  { title: 'The Blue Flower', author: 'Penelope Fitzgerald', type: 'Novels', added: 6, art: 'dragon' },
-  { title: 'Norwegian Wood', author: 'Haruki Murakami', type: 'Novels', added: 2, art: 'snow' },
-  { title: 'The Common Reader', author: 'Virginia Woolf', type: 'Essays', added: 4, art: 'lamp' },
+  { title: 'A Room of One’s Own', author: 'Virginia Woolf', type: 'Essays', added: 3 },
+  { title: 'Kokoro', author: 'Natsume Sōseki', type: 'Novels', added: 5 },
+  { title: 'The Garden Party', author: 'Katherine Mansfield', type: 'Stories', added: 1 },
+  { title: 'The Blue Flower', author: 'Penelope Fitzgerald', type: 'Novels', added: 6 },
+  { title: 'Norwegian Wood', author: 'Haruki Murakami', type: 'Novels', added: 2 },
+  { title: 'The Common Reader', author: 'Virginia Woolf', type: 'Essays', added: 4 },
 ];
 const fields = [
   { value: 'added', label: 'Date added' },
@@ -29,7 +29,7 @@ const fields = [
 ] as const;
 type Field = (typeof fields)[number]['value'];
 
-function ReadingList({ mode }: { mode: unknown }) {
+function ReadingList() {
   const [field, setField] = useState<Field>('added');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [group, setGroup] = useState<'none' | 'type'>('none');
@@ -61,7 +61,7 @@ function ReadingList({ mode }: { mode: unknown }) {
             <span className="text-sm text-muted-foreground">{shown.length}</span>
           </>
         }
-        filters={
+        fields={
           <ToolbarButton
             ref={filter}
             label="Starred"
@@ -128,7 +128,7 @@ function ReadingList({ mode }: { mode: unknown }) {
                 <div className={grid ? 'mb-2' : 'w-16 shrink-0'}>
                   <Cover
                     subject={{ id: book.title, title: book.title, types: ['schema:Book'] }}
-                    {...storyCover(book.art, mode)}
+                    {...storyCover(book.title)}
                     size="fill"
                     decorative
                   />
@@ -264,52 +264,45 @@ type Story = StoryObj<typeof meta>;
 
 export const OrganizeBooks: Story = {
   args: { label: 'Reading list controls' },
-  render: (_, { globals }) => <ReadingList mode={globals.media} />,
+  render: () => <ReadingList />,
 };
 
 export const SortAndGroup: Story = {
   ...OrganizeBooks,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const sheet = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
-    const role = sheet ? 'radio' : 'menuitemradio';
     const openSort = async () => {
       await userEvent.click(canvas.getByRole('button', { name: /^Sort by/ }));
-      return settled(await screen.findByRole(sheet ? 'dialog' : 'menu', { name: /^Sort by/ }));
+      return settled(await screen.findByRole('menu', { name: /^Sort by/ }));
     };
     const change = async (name: string) => {
-      const option = await screen.findByRole(role, { name });
+      const option = await screen.findByRole('menuitemradio', { name });
       await userEvent.click(option);
       await waitFor(() => expect(option).not.toBeInTheDocument());
     };
     const panel = await openSort();
-    if (sheet) {
-      const current = within(panel).getByRole('radio', { name: 'Date added' });
-      current.focus();
-      await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-      await expect(within(panel).getByRole('radio', { name: 'Author' })).toHaveFocus();
-      await expect(current).toBeChecked();
-      await userEvent.keyboard('{ArrowUp}{Enter}');
-      await waitFor(() => expect(panel).not.toBeInTheDocument());
-      const sorted = canvas.getByRole('button', { name: 'Sort by Title A to Z' });
-      await expect(sorted).toHaveFocus();
-      const checked = await openSort();
-      await userEvent.click(within(checked).getByText('Title'));
-      await waitFor(() => expect(checked).not.toBeInTheDocument());
-      await expect(sorted).toHaveFocus();
-    } else {
-      await change('Title');
-    }
+    const current = within(panel).getByRole('menuitemradio', { name: 'Date added' });
+    current.focus();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await expect(within(panel).getByRole('menuitemradio', { name: 'Author' })).toHaveFocus();
+    await expect(current).toBeChecked();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
+    const sorted = canvas.getByRole('button', { name: 'Sort by Title A to Z' });
+    await expect(sorted).toHaveFocus();
+    await openSort();
+    await change('Title');
+    await expect(sorted).toHaveFocus();
     await openSort();
     await change('Z to A');
     await openSort();
-    await userEvent.click(screen.getByRole(sheet ? 'button' : 'menuitem', { name: 'Group by' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Group by' }));
     await change('Type');
     await expect(await canvas.findByRole('heading', { name: 'Novels' })).toBeVisible();
     await expect(canvas.getAllByRole('checkbox')[0]).toHaveAccessibleName('Select The Garden Party');
     const menu = await openSort();
-    await expect(within(menu).getByRole(role, { name: 'Title' })).toBeChecked();
-    await expect(within(menu).getByRole(role, { name: 'Z to A' })).toBeChecked();
+    await expect(within(menu).getByRole('menuitemradio', { name: 'Title' })).toBeChecked();
+    await expect(within(menu).getByRole('menuitemradio', { name: 'Z to A' })).toBeChecked();
   },
 };
 

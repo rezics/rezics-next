@@ -11,7 +11,7 @@ import { arcOverviewMode, arcStreams } from '../src/features/catalogue/story-arc
 
 test('only an admitted work can discover arcs without a preview or public count', () => {
   const { release } = arcExample();
-  const subject = { type: 'wd:Q689445', statements: {}, relationCounts: {} };
+  const subject = { type: 'schema:VideoGame', statements: {}, relationCounts: {} };
   expect(arcOverviewMode(subject, release, 'en')).toBe('discover');
   expect(arcOverviewMode({ ...subject, relationCounts: { 'rezics:storyArc': 0 } }, release, 'en')).toBeUndefined();
   expect(arcOverviewMode(subject, undefined, 'en')).toBeUndefined();
@@ -67,7 +67,7 @@ test('arc-qualified appearances use one filtered work stream and fail closed on 
   });
   expect(await fixture.read()).toEqual({ ok: false, reason: 'unavailable' });
   delete fixture.release.properties['schema:character']!.relation!.filter;
-  expect(arcStreams(fixture.release, 'wd:Q689445', 'en', arcId)).toEqual([]);
+  expect(arcStreams(fixture.release, 'schema:VideoGame', 'en', arcId)).toEqual([]);
   const unsupported = await arcExample('unsupported').read();
   expect(unsupported.ok && unsupported.stream).toBeUndefined();
   fixture.respond({ ...fixture.first, links: [], next: null });

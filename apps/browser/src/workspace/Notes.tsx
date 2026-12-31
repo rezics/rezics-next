@@ -143,7 +143,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
       {notes.length > 0 || query ? (
         <ListToolbar
           label="Research notes"
-          filters={
+          fields={
             <Input
               ref={filter}
               className="min-w-0 flex-[1_1_11rem]"

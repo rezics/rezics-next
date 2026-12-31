@@ -17,7 +17,7 @@ with its components and disclosure. Exact multiples of a byte quantity may displ
 reference disclosure preserves the original quantity. A preferred statement on one platform leaves the other
 platforms' native selected occurrences visible.
 
-Game, Visual Novel and add-on pages use their existing bounded inverse `schema:exampleOfWork` window. Each
+Game and add-on pages use their existing bounded inverse `schema:exampleOfWork` window. Each
 destination needs a disclosed membership assertion, exact release identity and readable label. Platform choices
 come from those releases' disclosed comparison card platform facts on the current page. Use the native continuation
 to browse additional releases. Opening a destination reads the exact release's system requirements.

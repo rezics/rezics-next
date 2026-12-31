@@ -50,7 +50,7 @@ test('an item target outside release types and type bases is refused at its targ
   ]);
 });
 
-test('follows admits software-release targets without treating VideoGameRelease as CreativeWork', () => {
+test('follows admits game release targets without treating VideoGameRelease as CreativeWork', () => {
   expect(bundledRelease.types['wd:Q20631656']!.bases).toEqual([]);
   expect(bundledRelease.types['wd:Q20631656']!.properties).toEqual(
     expect.arrayContaining(['wdt:P155', 'schema:creativeWorkStatus', 'schema:exampleOfWork']),
@@ -62,7 +62,7 @@ test('follows admits software-release targets without treating VideoGameRelease 
     datatype: 'wikibase-item',
     targets: ['skos:Concept'],
   });
-  for (const type of ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'rezics:AnimeRelease', 'bf:Instance'])
+  for (const type of ['schema:VideoGame', 'wd:Q20631656', 'rezics:AnimeRelease', 'bf:Instance'])
     expect(bundledRelease.types[type]!.properties).toContain('schema:creativeWorkStatus');
   expect(bundledRelease.types['schema:Book']!.properties).toContain('schema:creativeWorkStatus');
   expect(bundledRelease.properties['schema:creativeWorkStatus']!.qualifiers).toEqual(['schema:startDate']);

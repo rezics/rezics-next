@@ -233,7 +233,7 @@ test('a directory choice need not be featured but an invitation becomes stale on
 });
 
 test('a community clear sends the observed vote revision on its exact pair and stops at a conflict', async () => {
-  for (const releaseType of [undefined, 'bf:Instance', 'rezics:SoftwareRelease'] as const) {
+  for (const releaseType of [undefined, 'bf:Instance', 'rezics:SoftwareRelease', 'wd:Q20631656', 'rezics:GameEdition'] as const) {
     const { native, calls } = kernel(releaseType ? { type: releaseType, grain: 'release' } : {});
     const change = { key: id(9), units: null, expectedRevision: 17 } as const;
     const result = await resolveWorkQuestionVote(
@@ -305,7 +305,7 @@ test('a release selection never falls back to a configured Work question or a si
 
 test('each exact release type opens its own native pair without Work configuration', async () => {
   const { change: _change, ...address } = input;
-  for (const releaseType of ['bf:Instance', 'rezics:SoftwareRelease'] as const) {
+  for (const releaseType of ['bf:Instance', 'rezics:SoftwareRelease', 'wd:Q20631656', 'rezics:GameEdition'] as const) {
     const { native, calls } = kernel({ type: releaseType, grain: 'release' });
     const result = await resolveWorkQuestionVote(
       native,

@@ -34,7 +34,16 @@ test('public resolver preserves missing, stale, ambiguous and inapplicable outco
     property: 'schema:exampleOfWork',
     targetTypes: ['schema:CreativeWork'],
   });
+  expect(directions.resolve('wd:Q20631656', 'schema:exampleOfWork', 'forward')).toMatchObject({
+    state: 'admitted',
+    targetTypes: ['schema:VideoGame', 'wd:Q209163'],
+  });
   for (const type of ['schema:Book', 'schema:VideoGame']) {
+    const editions = directions.resolve(type, 'schema:workExample', 'inverse');
+    expect(editions.state).toBe('admitted');
+    expect(editions.state === 'admitted' && editions.sourceTypes.includes('wd:Q20631656')).toBe(
+      type === 'schema:VideoGame',
+    );
     expect(directions.resolve(type, 'rezics:stylisticallyComparableTo', 'forward')).toMatchObject({
       state: 'admitted',
       property: 'rezics:stylisticallyComparableTo',
@@ -44,14 +53,6 @@ test('public resolver preserves missing, stale, ambiguous and inapplicable outco
       property: 'rezics:stylisticallyComparableTo',
     });
   }
-  expect(directions.resolve('wd:Q689445', 'rezics:stylisticallyComparableTo', 'forward')).toMatchObject({
-    state: 'admitted',
-    property: 'rezics:stylisticallyComparableTo',
-  });
-  expect(directions.resolve('wd:Q689445', 'rezics:stylisticallyComparableTo', 'inverse')).toMatchObject({
-    state: 'admitted',
-    property: 'rezics:stylisticallyComparableTo',
-  });
   for (const type of ['schema:CreativeWork', 'bf:Instance', 'skos:Concept']) {
     expect(directions.resolve(type, 'rezics:stylisticallyComparableTo', 'forward')).toMatchObject({
       state: 'unsupported',

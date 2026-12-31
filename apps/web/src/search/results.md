@@ -94,6 +94,11 @@ covers artwork and plain text. A drag can select text. Linked credits and contro
 their own targets. Keep qualifiers and links with the corresponding admitted statement.
 Put aliases after the identifying facts. A named scope can supply the repeated type.
 
+**Choose a game or application release.** Put the published date below each title, including
+unique titles beside homonyms. Keep the available date precision. Add a short reference when
+the title, type and date still tie. Preserve the same identifying facts in the link name and
+[page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
+
 **Choose a Book.** Lead with the cover, title, linked author, available length and premise.
 Use the [facts in this result](work-context/facts.ts), including a genre when supplied for
 display. Never request extra data per row. Keep a routine publication date on the

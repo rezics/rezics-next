@@ -5,7 +5,8 @@ import { GameMenu } from '../shelf/game-menu';
 import { Folder, FolderPlus, Gamepad2, Heart, LayoutGrid, ListFilter, Plus } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameArt } from '../shelf/library-covers';
-import { LibraryFilters } from './library-filters';
+import { LibrarySearch } from './library-filters';
+import type { ItemFilters } from './shelf-filters';
 import {
   hasFilter,
   initialRailGroup,
@@ -186,7 +187,7 @@ export function GameSidebar({
   workspaceId: string;
   title: string;
   mixed: boolean;
-  filters: ReactNode;
+  filters: ItemFilters | undefined;
   results: ReactNode;
   index: LibraryScope;
   filter: LibraryFilter;
@@ -253,22 +254,24 @@ export function GameSidebar({
           <FolderPlus />
         </Button>
       </div>
-      <LibraryFilters
-        mixed={mixed}
-        instances={index.all}
+      <LibrarySearch
         filter={filter}
         change={change}
-        matches={matched.length}
-        grouping={grouping}
-        setGrouping={(value) => {
-          setGrouping(value);
-          try {
-            localStorage.setItem(preference, value);
-          } catch {}
+        items={filters}
+        games={{
+          mixed,
+          instances: index.all,
+          matches: matched.length,
+          grouping,
+          setGrouping(value) {
+            setGrouping(value);
+            try {
+              localStorage.setItem(preference, value);
+            } catch {}
+          },
+          save,
         }}
-        save={save}
       />
-      {filters}
       {/* Start each result set at its first window without remounting the search field. */}
       <nav key={JSON.stringify([grouping, filter])} className="rail-games" aria-label="Library shortcuts">
         {filtered ? results : pinned}

@@ -1173,7 +1173,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         detail: {
           operationId: 'thread.create',
           description:
-            'Create a thread and opening post. Publishing as another account requires a grant and a public discussion. For a reviewed personal discussion, precondition binds the author and Realm head (null in Global). A stale review fails with 412 on a fresh command.',
+            'Create a thread and opening post. For one video comment, send comment: true, title: null, the Video work subjectId and published visibility. Publishing as another account requires a grant and a public discussion without a Subject. For a reviewed personal discussion, precondition binds the author and Realm head (null in Global). A stale review fails with 412 on a fresh command.',
           'x-authority-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
@@ -1211,7 +1211,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             if (!thread.value) throw new ProblemError('not_found');
             // A replay returns the stored outcome. Projecting again would commit a
             // candidate event from the later read watermark.
-            if (!result.replayed) {
+            if (!result.replayed && !thread.value.comment) {
               await applyBoardCandidate(dependencies.pool, {
                 id: thread.value.id,
                 boardId: thread.value.boardId,
@@ -1269,7 +1269,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           {
             expectedHead: t.String({ format: 'uuid' }),
             title: t.String({ minLength: 1, maxLength: 1024 }),
-            body: ThreadInputSchema().properties.body,
+            body: PostInputSchema().properties.body,
           },
           { additionalProperties: false },
         ),
@@ -2407,6 +2407,8 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         },
         detail: {
           operationId: 'subject_threads.list',
+          description:
+            'Read Subject openings in one place. Use kind=discussion and comments=1 for video comments only. Comment order defaults to newest and accepts oldest.',
           'x-exposure': 'public',
           'x-action': 'subject:read',
           security: readSecurity,
@@ -2423,6 +2425,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
               {
                 place: query.place,
                 kind: query.kind,
+                ...(query.comments === '1' ? { comments: true as const } : {}),
                 ...(query.sort ? { sort: query.sort } : {}),
                 reviewQuery: {
                   ...(query.q === undefined ? {} : { q: query.q }),

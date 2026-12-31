@@ -1,9 +1,11 @@
 types:
   schema:GameServer: "ゲームサーバー"
   schema:VideoGame: コンピュータゲーム
-  wd:Q20631656: 'リリース'
+  wd:Q20631656: 'ゲームのリリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  wdt:P1889: 以下と異なる
+  wdt:P144: 派生元
   schema:game: "対象ゲーム"
   rezics:serverAddress: "サーバーアドレス"
   rezics:serverRegion: "サーバーの地域"
@@ -31,6 +33,7 @@ properties:
   schema:minValue: 最小値
   wdt:P8646: 以下の拡張パック
 inverseProperties:
+  wdt:P144: '翻案作品'
   schema:game: "このゲームのサーバー"
   schema:gamePlatform: 'このプラットフォームのゲーム'
   wdt:P31: 'この種類のリリース'
@@ -41,8 +44,8 @@ inverseProperties:
   wdt:P8646: '拡張作品'
 typeDescriptions:
   schema:GameServer: "アドレスやゲームのバージョンが変わっても同じサーバーとして扱う、マルチプレイ用のサーバー。"
-  schema:VideoGame: '対応機種の集約情報を持つゲーム作品。特定のソフトウェアリリースや個人の所蔵物とは区別します。'
-  wd:Q20631656: '一つ以上の作品を収録する、独立して識別されたソフトウェアリリース。機種や言語の一覧だけで別のリリースを作りません。'
+  schema:VideoGame: 'ビジュアルノベルを含むゲーム作品。一つの作品に複数のジャンルを指定できます。'
+  wd:Q20631656: '一つ以上のゲームや追加コンテンツを収録したリリース。機種別や言語別の版を登録する前に、実際の発売情報を確認してください。'
   wd:Q209163: '拡張パックやDLCを含む、独立して参照できるゲームの追加作品。作品としての同一性がないパッチや配布ファイル、同梱素材は含めません。'
 libraryProfiles:
   game.playing:
@@ -58,6 +61,7 @@ libraryProfiles:
           label: '分'
           countForms:
             other: '分'
+        percent: 'パーセント'
     copyKinds:
       physical: '物理'
       digital: 'デジタル'
@@ -112,6 +116,8 @@ libraryProfiles:
       digital:
         owned: '所持'
 propertyDescriptions:
+  wdt:P1889: '同じ世界観や設定で別の物語を描く、独立したゲーム作品。'
+  wdt:P144: 'このゲームの原作。'
   schema:game: "このサーバーでプレイするゲーム。"
   rezics:serverAddress: "公開ホスト名またはアドレス。ポート番号は任意です。IPv6 は角括弧で囲みます。プライベートアドレス、招待リンク、認証情報は入力しないでください。"
   rezics:serverRegion: "運営者が公表しているサーバーの地域。"
@@ -124,9 +130,9 @@ propertyDescriptions:
   wdt:P2899: 'リリースの年齢区分に対応する最低年齢。年（wd:Q577）単位の0以上の整数の数量です。'
   wdt:P31: '完全版、一部版、体験版などのリリース種別を示す概念。カタログ上の対象の型とは別です。'
   wdt:P155: 'この作品やリリースに先行する作品またはリリース。'
-  rezics:releaseSupersedes: '時系列上の前後関係とは別に、このリリースが置き換える特定のソフトウェアリリース。'
+  rezics:releaseSupersedes: 'このリリースが置き換えるゲームのリリース。発売日の前後だけでは置き換えと判断できません。'
   wdt:P437: '光ディスクなど、リリースの頒布形式や物理媒体を表す概念。'
   wdt:P408: 'ゲームが使用するソフトウェアエンジンを示す概念。'
   schema:numberOfPlayers: '最大プレイヤー数を単位なしの整数で記録します。範囲が明記されている場合は上限を値とし、下限は別の修飾子に保存します。'
   schema:minValue: '明記されたプレイヤー数範囲の下限。プレイヤー数を修飾する単位なしの整数で、単独の数から推測しません。'
-  wdt:P8646: 'この独立した追加作品が拡張する基本ゲーム。ソフトウェアリリースが具体化する作品への関連とは別です。'
+  wdt:P8646: 'この追加コンテンツの対象となる本編。各リリースに収録された作品は別途関連付けます。'

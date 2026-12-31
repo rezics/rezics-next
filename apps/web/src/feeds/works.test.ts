@@ -336,7 +336,7 @@ test('a selected book reaches a later edition and its sparse publication page on
 });
 
 test('game updates include replacements and add-ons, excluding original versions and future dates', async () => {
-  const game = { ...source, type: 'wd:Q689445' };
+  const game = { ...source, type: 'schema:VideoGame' };
   const games: FeedDefinition = { ...feed, sources: ['games'], events: ['updates'] };
   expect(acceptsWork(source, games)).toBe(false);
   const client = kernel((url) => {

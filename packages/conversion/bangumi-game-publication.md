@@ -1,21 +1,16 @@
 # Bangumi Game first publication date
 
-Decision: `bangumi@17` includes Game names, environment mappings and source genres, plus TVAnime websites; selected-family envelopes use `cross-media-entities@15+bangumi@17`.
+The type-4 [category](README.md#bangumi-people-works-and-games) selects the work first.
+Games, applications and add-ons can carry a cited `schema:datePublished` from their
+shared Game template. Only games receive game environment, player count and source genres.
+Selected-family envelopes use `cross-media-entities@17+bangumi@18` so a change in either
+mapping refreshes the selected row.
 
-Decision: accept only one unqualified strict ISO Gregorian `发行日期` value
-(`YYYY`, `YYYY-MM` or `YYYY-MM-DD`); type-4 top-level `date`, qualified,
-duplicate and unsupported occurrences remain unavailable. Selected-family
-Bangumi envelopes use `cross-media-entities@15+bangumi@17` so an unchanged
-selected row refreshes when either mapping changes.
-
-The pinned Game mapping already admits `schema:datePublished` on
-`schema:VideoGame` as the publication or first-release date with source
-precision. `bangumi@17` reads only that Game-template field. It uses the current
-Gregorian year/month/day parser, preserves the exact precision, and cites the
-exact Bangumi subject URL. Qualified platform, market, edition and region dates
-are withheld as a whole; no type-4 top-level fallback, release subject or work
-identity inference is added. Type-3/6 date and TVAnime original-run behavior
-remain on their existing paths.
+Accept one unqualified ISO Gregorian `发行日期` value (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`).
+Preserve its precision and cite the exact Bangumi subject URL. Withhold duplicates, invalid
+dates and qualified platform, market, edition or region dates. The top-level `date` does
+not supply a fallback, release identity or work relationship. Type-3/6 dates and TVAnime
+original runs retain their own rules.
 
 Ordinary registration remains proposal-only. Explicit local showcase review
 intent uses the existing finite publication manifest and journal to authorize
@@ -27,8 +22,8 @@ facts remain unchanged. Missing or unsupported dates do not retract facts.
 Reopen, exact unknown-send replay, source admission and facts fences continue
 through the existing importer and publication journey.
 
-- Touches: one source-identified Bangumi Game and at most one cited
-  `schema:datePublished` candidate on its VideoGame.
+- Touches: one admitted type-4 work and at most one cited
+  `schema:datePublished` candidate.
 - Bound: one shared Game-field scan visits at most 64 top-level fields, at most
   16 combined diagnostic entries, and the
   existing 65,536-character infobox plus 64 KiB projected source/command

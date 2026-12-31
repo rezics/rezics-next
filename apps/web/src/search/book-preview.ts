@@ -5,7 +5,7 @@ import {
   type DiscoveryHit,
   type DiscoverySender,
 } from './discovery';
-import { bookCatalogueSearchRequest, discoveryRequest } from './search-request';
+import { publicCatalogueSearchRequest, discoveryRequest } from './search-request';
 import { readSearchOutcome } from './search-recovery';
 import type { SearchLoaderDeps } from './search-params';
 
@@ -37,7 +37,7 @@ export function readBookCataloguePreview(
   send: Parameters<typeof readSearchOutcome>[1],
   signal: AbortSignal,
 ) {
-  const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
+  const request = publicCatalogueSearchRequest({ ...state, cursor }, [locale])!;
   return readSearchOutcome(
     query.kind === 'all' && 'type' in request.filter ? { ...request, bookPreviewDay: query.bookPreviewDay } : request,
     send,

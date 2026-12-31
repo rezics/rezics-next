@@ -1,7 +1,7 @@
 import { footprintTargetHref } from '../footprint/target-href';
 import { PickGame } from './game-backlog/selection';
 import { NextSession } from './game-backlog/next-session';
-import { HistoryIcon, MonitorSmartphoneIcon } from 'lucide-react';
+import { BookOpenTextIcon, Gamepad2Icon, HistoryIcon, MonitorSmartphoneIcon } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { subjectViewHref } from '../subject/subject-href';
@@ -18,15 +18,28 @@ export function GameShelfNavigation({
   locale,
   view,
   scope,
+  visualNovels = false,
 }: {
   locale: string;
   view: ShelfPresentationIntent;
   scope: NonNullable<ReturnType<typeof gameShelfScope>>;
+  visualNovels?: boolean;
 }) {
   const history = useOperation('progress_session.list');
-  if (!history && !scope.alternate) return null;
+  if (!history && !scope.alternate && !visualNovels) return null;
   return (
     <nav aria-label={m.library_playlog()} className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm">
+      {visualNovels ? (
+        <a className={link} href={shelfHref(locale, { type: gameWork })}>
+          <Gamepad2Icon className="size-4" aria-hidden />
+          {m.library_playlog_games()}
+        </a>
+      ) : history && view.type === gameWork ? (
+        <a className={link} href={`/${locale}/library/visual-novels`}>
+          <BookOpenTextIcon className="size-4" aria-hidden />
+          {m.library_playlog_visual_novels()}
+        </a>
+      ) : null}
       {scope.alternate && (
         <a className={link} href={shelfHref(locale, { ...view, type: scope.alternate })}>
           <MonitorSmartphoneIcon className="size-4" aria-hidden />

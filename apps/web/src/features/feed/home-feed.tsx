@@ -2,9 +2,7 @@ import { hashKey } from '@tanstack/react-query';
 import { useFeedContinuity } from '../../feeds/continuity';
 import { savedFeedPosition, type FeedPlace } from '../../feeds/reading-place';
 import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
-import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
-import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';
-import { PageSort, compareDates } from './page-sort';
+import { feedSort, compareDates, type FeedOrder } from './page-sort';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { saveReadingEntry } from '../../shell/reading-history';
@@ -29,7 +27,7 @@ import { startTrail, type PageMove, type PageTrail } from '../../search/visited-
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from './community-feed-layout';
-import { HomeExplore, HomePageOutline } from './home-navigation';
+import { HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -57,7 +55,7 @@ import { type HomeRealmReader } from '../pages/realm-lookup';
 import { HomeFeedRealmControl } from './home-feed-realm-control';
 import { HomeFeedKindControl } from './home-feed-kind-control';
 import { HomeFeedQuestionControl } from './home-feed-question-control';
-import { HomeFeedControls } from './home-feed-controls';
+import { HomeFeedControls, type FeedPanel } from './home-feed-controls';
 import { HOME_TAB_KEY, useHomeTab } from '../../feeds/use-home-tab';
 import type { SelectHomeFeed } from '../../feeds/navigation';
 import type { HomeFeedFilterSummary } from './home-feed-filter-summary';
@@ -91,14 +89,13 @@ function idleHome() {
 }
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
-type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
 type CollectionOpener = { href: string; choice: string | undefined };
 const returnReading = new WeakMap<
   object,
   {
     key: string;
     owner: string;
-    order: StreamOrder;
+    order: FeedOrder;
     input: FeedInput;
     neighbors: FeedPosition;
     collection?: CollectionOpener;
@@ -107,49 +104,6 @@ const returnReading = new WeakMap<
 >();
 
 type CaptureReading = () => { input: FeedInput; neighbors: FeedPosition } | undefined;
-
-type FollowingOrder = Exclude<StreamOrder, 'new'>;
-
-function FollowingSort({
-  batchLabel,
-  order,
-  onChange,
-  locale,
-}: {
-  batchLabel: string;
-  order: FollowingOrder;
-  onChange: (order: FollowingOrder) => void;
-  locale: Locale;
-}) {
-  const options = { locale };
-  const scope = order === 'default' ? m.feeds_activity({}, options) : batchLabel;
-  const labels = {
-    default: m.library_sort_newest({}, options),
-    oldest: m.board_sort_oldest({}, options),
-    title: m.rw_collections_title({}, options),
-  };
-  return (
-    <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-      <span aria-hidden className={order === 'default' ? 'hidden sm:inline' : undefined}>
-        {scope}
-      </span>
-      <SortSelector label={scope} current={labels[order]}>
-        <SortOption selected={order === 'default'} onSelect={() => onChange('default')}>
-          {labels.default}
-        </SortOption>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{batchLabel}</DropdownMenuLabel>
-          <SortOption selected={order === 'oldest'} onSelect={() => onChange('oldest')}>
-            {labels.oldest}
-          </SortOption>
-          <SortOption selected={order === 'title'} onSelect={() => onChange('title')}>
-            {labels.title}
-          </SortOption>
-        </DropdownMenuGroup>
-      </SortSelector>
-    </div>
-  );
-}
 
 function requestIdentity(input: FeedInput) {
   return hashKey([input]);
@@ -310,7 +264,8 @@ export function HomeFeed({
     onRestart();
   }
   const hasFilters = Boolean(kindControl || realmControl || questionControl);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [panel, setPanel] = useState<FeedPanel>();
+  const panelOpen = !!panel;
   const filterPanel = useRef<HTMLDivElement>(null);
   const focusFirstFilter = () =>
     filterPanel.current
@@ -336,9 +291,9 @@ export function HomeFeed({
     if (!selection && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) return false;
     return !selection?.frontierUnavailable && selectionIdentity(selection?.input ?? { stream: 'home' }) === requestKey;
   };
-  const [orders, setOrders] = useState<Record<string, StreamOrder>>({});
+  const [orders, setOrders] = useState<Record<string, FeedOrder>>({});
   const selection = orders[tabId] ?? 'default';
-  const setOrder = (value: StreamOrder) => setOrders((current) => ({ ...current, [tabId]: value }));
+  const setOrder = (value: FeedOrder) => setOrders((current) => ({ ...current, [tabId]: value }));
   useLayoutEffect(() => {
     const region = boundary.current;
     const browser = region?.ownerDocument.defaultView;
@@ -547,7 +502,6 @@ export function HomeFeed({
   const retryIncomplete = !!retryBatch && retryBatch.result === incomplete?.result;
   const canRequest = !!next && !!onNext && !stale && !refreshing && !retryBatch;
   const canContinue = canRequest && !appending;
-  const batchLabel = groups.length > 1 ? m.home_feed_batch_sort({}, options) : m.sort_page({}, options);
   const canReverse = !paged && !!previous && !!onPrevious && !stale && !refreshing && !retryBatch;
   const rememberReadingRow = useContinuousList({
     region: boundary,
@@ -562,7 +516,7 @@ export function HomeFeed({
         !wantsPages &&
         !previousFailure &&
         !incomplete &&
-        !filtersOpen &&
+        !panelOpen &&
         (signedIn ? readerReady : signedOut) &&
         !!groups[0]?.items.length,
       retiringKeys: groups.length >= HOME_FEED_BATCHES ? groups.at(-1)?.items.map((item) => item.id) : undefined,
@@ -574,7 +528,7 @@ export function HomeFeed({
       !wantsPages &&
       canRequest &&
       !failure &&
-      !filtersOpen &&
+      !panelOpen &&
       !!bindings &&
       (signedIn ? readerReady : signedOut) &&
       !incomplete &&
@@ -606,7 +560,8 @@ export function HomeFeed({
     order: selection,
     onOrder: setOrder,
     ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (!signedIn || readerReady),
-    paused: filtersOpen,
+    paused: panelOpen,
+    repeatableTab: !!(signedIn && onSelect),
     returning: !!router && returnReading.get(router)?.key === router.history.location.state.__TSR_key,
     busy: busy || appending || !!refreshing || !!retryBatch,
     denied: result.state === 'denied' || result.state === 'auth' || result.state === 'closed',
@@ -775,42 +730,23 @@ export function HomeFeed({
           tabId={tabId}
           signedIn={signedIn}
           busy={busy}
+          refreshable={readingSession.canRefresh}
           pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
           onSelect={
             onSelect &&
             ((target, id) => {
-              if (target === stream && (id ?? target) === tabId && !!input?.cursor && readingSession.refresh)
-                readingSession.latest();
+              if (target === stream && (id ?? target) === tabId && readingSession.canRefresh) readingSession.latest();
               else onSelect(target, id);
             })
           }
-          actions={
-            <>
-              {tuning.button}
-              {readingSession.refresh}
-            </>
-          }
           sort={
-            items.length > 1 && stream === 'following' && !tuning.active ? (
-              <FollowingSort
-                batchLabel={batchLabel}
-                order={order === 'new' ? 'default' : order}
-                onChange={setOrder}
-                locale={options.locale}
-              />
-            ) : items.length > 1 ? (
-              <PageSort<StreamOrder>
-                scope={batchLabel}
-                orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
-                order={order}
-                onChange={setOrder}
-                locale={options.locale}
-              />
-            ) : null
+            items.length > 1 || order !== 'default'
+              ? feedSort(order, setOrder, stream === 'following' && !tuning.active, dated, options.locale)
+              : undefined
           }
           hasFilters={hasFilters}
-          open={filtersOpen}
-          onOpenChange={setFiltersOpen}
+          panel={panel}
+          onPanelChange={setPanel}
           id={filterId}
           panelRef={filterPanel}
           selections={filterSelections}
@@ -820,7 +756,7 @@ export function HomeFeed({
           {realmControl}
           {questionControl}
         </HomeFeedControls>
-        <HomeExplore locale={locale} following={signedIn && stream === 'following'} compact />
+        {tuning.dialog}
       </header>
       <div className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+0.5rem)]" ref={pageTop}>
         {pages()}
@@ -1013,10 +949,10 @@ export function HomeFeed({
                   className="ui-control"
                   variant="outline"
                   aria-controls={filterId}
-                  aria-expanded={filtersOpen}
+                  aria-expanded={panel === 'filters'}
                   onClick={() => {
-                    if (filtersOpen) focusFirstFilter();
-                    else setFiltersOpen(true);
+                    if (panel === 'filters') focusFirstFilter();
+                    else setPanel('filters');
                   }}
                 >
                   {m.search_filters({}, options)}
@@ -1081,8 +1017,7 @@ export function HomeFeed({
   return (
     <CommunityFeedLayout>
       {reading}
-      <FeedInformationSidebar>
-        <HomeExplore locale={locale} following={signedIn && stream === 'following'} />
+      <FeedInformationSidebar className="@min-[40rem]/community-feed:top-(--shell-header-height)">
         {mounted && page ? (
           <HomePageOutline items={items} boundary={boundary} locale={locale} inactive={!!applied} />
         ) : null}

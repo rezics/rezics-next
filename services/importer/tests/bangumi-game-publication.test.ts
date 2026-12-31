@@ -20,6 +20,7 @@ const dateProperty = 'schema:datePublished';
 const game = (releaseDate: string) => ({
   id: 94001,
   type: 4,
+  platform: 4001,
   name: 'Clockwork Orchard',
   date: '1999-12-31',
   infobox: `{{Infobox Game\n|发行日期=${releaseDate}\n|游玩人数=1-3\n}}`,

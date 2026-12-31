@@ -81,7 +81,8 @@ unique canonical ties and exact native null/missing behavior. Sorting a truncate
 or rank order. An essential unknown TypeList conjunct cannot be settled by an independent true union source.
 Unknown remains unknown under NOT; partial shards/timeouts/dependency failures never prove EOF.
 
-Successful pages fill the requested size or are genuinely exhausted final pages. If sparse matches or unresolved
+Except for the [linked Game windows](#games-and-linked-releases), successful pages fill the requested size
+or are genuinely exhausted final pages. If sparse matches or unresolved
 work exceed admitted direct work, retain settled preparation and return explicit readiness. Fixed finite ready
 input with successful fair maintenance must reach useful pages after finite steps, including crash/replay. Never
 repeat final-leaf replay forever or skip an unresolved interval to return later truth. Preparation progress is not
@@ -94,6 +95,32 @@ group before effects and publish only direct redirects to active terminals. No r
 4,096-home sweep or identity-basis protocol. Current original AND terminal disclosure still applies. Bounded
 preparation must support last-eligible-original listing/direct targets, complete negatives and canonical order;
 raw stored-ID normalization and arbitrary representatives cannot establish those outcomes.
+
+## Games and linked releases
+
+The [Visual novels starter](../../../packages/definitions/presentation/visual-novel/zone.json)
+uses ordinary Game and Game Release identities. Check the exact saved templates against the Zone's
+pinned release. Resolve their reviewed visual novel member through the public Global selection.
+The template URI never stands for a Subject ID. An absent binding contributes no matches.
+
+| Saved scope | Current membership |
+| --- | --- |
+| `visual-novel/all` | A visible `schema:VideoGame` has the exact selected `schema:genre` member. |
+| `visual-novel/releases` | A visible `wd:Q20631656` has a selected `schema:exampleOfWork` link to such a visible Game. |
+| `visual-novel/before-2000` | The same release meets the linked Game condition and has a selected publication year through 1999. |
+
+The broader release scope covers the earlier releases in a union. An earlier-release list still
+applies its year condition. Recheck the linked work on direct visits and at disclosure, including
+when the release itself has not changed. Withdrawal of a genre removes that source of membership.
+A different saved scope or a currently readable mount can independently establish membership.
+Every explicit list condition still applies to its rows.
+
+For one name-ordered Game, Game Release or Software list with no mounts, Search may supply the
+complete native window when the pinned saved union proves the exact requested population. Bind
+the cursor to the Zone, route, profile, sources, descriptor, viewer and released meaning. A window
+of checked releases may contain fewer matching rows than its limit, including zero. Follow a
+non-null `next` even then. A missing witness or an unavailable source cannot justify an empty
+window. Other unions retain the native merge and its preparation rules.
 
 ## Preserved transport and cursor ownership
 

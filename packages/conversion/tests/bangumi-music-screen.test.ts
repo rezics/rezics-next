@@ -88,15 +88,18 @@ test('identity-only ignored 3/6 projections remain ignored and a named payload c
   }
 });
 
-test('types 1/2/4 keep prior class bindings; only admitted book dates publish', () => {
+test('books, anime and game works require their own evidence for publication dates', () => {
   for (const [type, expected] of [
     [1, 'schema:Book'],
     [2, 'schema:TVSeries'],
     [4, 'schema:VideoGame'],
   ] as const) {
-    const bootstrap = convertBangumi(input(subject(type, { platform: 'movie' })));
+    const bootstrap = convertBangumi(input(subject(type, { platform: type === 4 ? 'games' : 'movie' })));
     expect(bootstrap.proposals[0]).toMatchObject({ subject: { type: expected } });
-    const resolved = convertBangumi(input(subject(type, { date: '2024-04-01' })), bound);
+    const resolved = convertBangumi(
+      input(subject(type, { ...(type === 4 ? { platform: 'games' } : {}), date: '2024-04-01' })),
+      bound,
+    );
     const dated = resolved.proposals.some(
       (command) => command.op === 'propose' && command.statement.property.id === 'schema:datePublished',
     );

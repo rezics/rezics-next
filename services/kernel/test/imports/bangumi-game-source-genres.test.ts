@@ -36,7 +36,7 @@ function tables(): CrossMediaTables {
         yield { id: 101, name: 'STEINS;GATE', type: 2 };
         yield { id: 102, name: 'CLANNAD', type: 2 };
         yield { id: 103, name: 'Fate/stay night', type: 2 };
-        yield { id: 104, name: 'Authored Game', type: 4, infobox };
+        yield { id: 104, name: 'Authored Game', type: 4, platform: 4001, infobox };
       }
       if (provider === 'vndb' && table === 'vn_titles') {
         yield { id: 'v1', lang: 'ja', official: 't', title: 'STEINS;GATE', latin: null };

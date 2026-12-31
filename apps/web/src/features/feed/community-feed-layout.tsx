@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 
@@ -14,14 +15,25 @@ export function CommunityFeedLayout({ children }: { children: ReactNode }) {
   );
 }
 
-export function FeedInformationSidebar({ label, children }: { label?: string; children?: ReactNode }) {
+export function FeedInformationSidebar({
+  label,
+  children,
+  className,
+}: {
+  label?: string;
+  children?: ReactNode;
+  className?: string;
+}) {
   // The standalone Auth preview opens outside the embedded Storybook canvas.
   const preview = Boolean(import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN);
   return (
     <aside
       aria-label={label}
       data-slot="feed-information-sidebar"
-      className="min-w-0 space-y-3 @min-[40rem]/community-feed:sticky @min-[40rem]/community-feed:top-[calc(var(--shell-header-height)+1rem)]"
+      className={cn(
+        'min-w-0 space-y-3 @min-[40rem]/community-feed:sticky @min-[40rem]/community-feed:top-[calc(var(--shell-header-height)+1rem)]',
+        className,
+      )}
     >
       {children}
       <footer className="border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">

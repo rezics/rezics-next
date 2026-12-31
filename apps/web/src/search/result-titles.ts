@@ -9,6 +9,10 @@ import { releaseDateText } from './release-search-date';
 import type { ResultHit, ResultPresentation } from './results';
 import { resultPreview } from './work-context/facts';
 
+export function isDistributionResult(type: string) {
+  return type === 'wd:Q20631656' || type === 'rezics:SoftwareRelease';
+}
+
 export function resultDescription(hit: ResultHit, locale: string) {
   const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
   if (selected) return { text: selected.value, lang: selected.language };
@@ -26,6 +30,7 @@ export function resultTitles(
   const seen = new Set<string>();
   const repeated = new Set<string>();
   const assets = [];
+  const distributions = [];
   const editions = [];
   const books = [];
   for (const hit of hits) {
@@ -35,6 +40,16 @@ export function resultTitles(
     seen.add(title);
     const asset = assetIdentity(hit);
     if (asset) assets.push({ ...asset, title });
+    if (isDistributionResult(hit.type)) {
+      const { dateFact } = resultPreview(hit, title, presentation);
+      distributions.push({
+        id: hit.id,
+        title,
+        type: hit.type,
+        date: dateFact && releaseDateText(dateFact.date, locale),
+      });
+      continue;
+    }
     if (hit.type !== 'bf:Instance' && hit.type !== 'schema:Book') continue;
     const preview = resultPreview(hit, title, presentation);
     const date = preview.dateFact && releaseDateText(preview.dateFact.date, locale);
@@ -98,5 +113,10 @@ export function resultTitles(
     (asset) => asset.id,
     (asset) => [asset.title, asset.type, asset.version ?? ''],
   );
-  return { repeated, editions: printings, works, assetPeers };
+  const releasePeers = identityPeers(
+    distributions,
+    (row) => row.id,
+    (row) => [row.title, row.type, row.date ?? ''],
+  );
+  return { repeated, editions: printings, works, assetPeers, releasePeers };
 }

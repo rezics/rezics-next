@@ -15,10 +15,10 @@ function validCursor(value: unknown): value is string {
 }
 
 /** Read a single public page. A sparse page can still lead to a selectable title. */
-export async function searchCatalogueSubjects(
+export async function searchCatalogueSubjects<const T extends string>(
   client: KernelClient,
   text: string,
-  types: string[],
+  { types, saved }: { types: T[]; saved?: string },
   locale: string,
   languages: string[],
   signal: AbortSignal,
@@ -29,7 +29,7 @@ export async function searchCatalogueSubjects(
   const { data, status } = await client.subjects.$search.post(
     {
       text,
-      filter: { type: { in: types } },
+      filter: saved === undefined ? { type: { in: types } } : { saved },
       languages,
       descriptions: true,
       limit,
@@ -48,8 +48,9 @@ export async function searchCatalogueSubjects(
   )
     throw new Error('Could not load catalogue results.');
   const seen = new Set<string>();
-  const matches = data.subjects.flatMap(({ id, type, labels, descriptions }) => {
-    if (!types.includes(type) || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
+  const matches = data.subjects.flatMap(({ id, type: actualType, labels, descriptions }) => {
+    const type = types.find((candidate) => candidate === actualType);
+    if (!type || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
     const key = id.toLowerCase();
     const title = pickText(labels, locale).text.trim();
     if (!title || seen.has(key)) return [];

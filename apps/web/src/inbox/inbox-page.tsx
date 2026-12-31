@@ -1976,7 +1976,7 @@ export function ViewerInboxPage({
               <ListToolbar
                 label={m.inbox_triage_scope()}
                 className="gap-x-2 gap-y-1"
-                filters={
+                fields={
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:me-auto">
                     <ToggleGroup
                       aria-label={m.inbox_triage_filter_group()}

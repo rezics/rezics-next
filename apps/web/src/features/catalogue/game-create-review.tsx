@@ -31,6 +31,7 @@ export function GameCreateReview({
   item,
   rows,
   read,
+  related = read.public?.related ?? {},
   locale,
   stale,
   editTerm,
@@ -39,6 +40,7 @@ export function GameCreateReview({
   item: GameItem;
   rows: readonly GameCreateRow[];
   read: Extract<GameRead, { ok: true }>;
+  related?: StatementFieldsRead['public']['related'];
   locale: string;
   stale: boolean;
   editTerm: EditCreateTerm;
@@ -47,14 +49,14 @@ export function GameCreateReview({
   const o = { locale: locale as never };
   const type = read.release.types[item.type];
   const label = pickText(type?.labels ?? {}, locale);
-  const grain = gameCreateGrain(read.release, item.type);
+  const grain = gameCreateGrain(item.type);
   const bases = type?.bases ?? [];
   const unsupported = gameCreateUnsupported(item, read.release);
   if (unsupported.length) return <p role="status">{m.game_profile_review_unsupported({}, o)}</p>;
   const context: StatementFieldsRead = {
     release: read.release,
     source: null,
-    public: { related: read.public?.related ?? {}, subject: { type: item.type } },
+    public: { related, subject: { type: item.type } },
   };
   const holders = new Map<string, GameCreateRow[]>();
   for (const row of rows) {

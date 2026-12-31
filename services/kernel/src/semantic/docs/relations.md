@@ -169,9 +169,16 @@ the statement writer. Keep `relationSlotForApi` and `relationSlotForStatement` a
 
 | Input | Selection address on the original Subject |
 | --- | --- |
-| Relation with a known target | Property and target, plus the declared `relation.slotKey` qualifier value. A missing declared key uses the empty value. |
+| Application release parent (`rezics:releaseOfSoftware`) | Property alone. A correction replaces the previously selected parent on that release. |
+| Other relation with a known target | Property and target, plus the declared `relation.slotKey` qualifier value. A missing declared key uses the empty value. |
 | Relation with `somevalue` and an absolute `schema:sameAs` IRI | Property and external IRI. Resolving the target creates a new candidate in the target’s slot and leaves the unresolved candidate in place. |
 | Other `somevalue`, `novalue` or a descriptive field | Property alone. All game platforms for a release share one selection. |
+
+Keep projection and selection separate. `isProjectedRelation` keeps an application release in
+the graph and the application's incoming history. `relationHasTargetSlot` tells an editor whether
+to include a target when reading or replacing a selection. For a game compilation, each
+`schema:exampleOfWork` target keeps its own slot. See the
+[release correction case](../../../test/semantic/software-release.test.ts).
 
 On a Book, a different genre Concept gets a different slot. A new citation for the same genre
 can yield a different candidate in the same slot. On an expanded slot, the [reader](../slots.ts)

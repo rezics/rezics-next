@@ -31,12 +31,14 @@ import { appendImportedField } from '../content/imported-fields.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
 import { claimMedia } from '../content/media.ts';
 import { requestDigest } from '../http/request.ts';
-import type { AccountActor } from '../request/access.ts';
+import type { AccountActor, ReadDecisions } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { EditorialConflictError, SubjectNotFoundError } from './contract/subject-errors.ts';
 import { asUniqueContention, BULK_UNIQUE_CONTENTION_CONSTRAINTS } from './candidate-command.ts';
 import { writeProposal } from './candidate-proposal.ts';
-import { SUBJECT_REVISED } from './events.ts';
+import { SUBJECT_IMPORT_BOUND, SUBJECT_REVISED } from './events.ts';
+import { isGameWorkAddress, verifyReviewedGameClaim } from './reviewed-game-claim.ts';
+import insertReviewedGameClaim from './bulk-insert-reviewed-game-claim.sql';
 import { SubjectInputError } from './item.ts';
 import { redirectOf } from './subject-redirect.ts';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
@@ -168,6 +170,7 @@ export async function batchCommand(
     deadline: number;
     clock: () => Date;
     routeKey?: Uint8Array;
+    gameRead?: ReadDecisions;
   },
 ): Promise<Value & { component: SubjectComponent }> {
   const { command, actor, route } = options;
@@ -206,11 +209,42 @@ export async function batchCommand(
       };
       const source = command.source;
       if (command.op === 'create') {
-        const claim = await readClaim.run(tx, {
-          route,
-          source: source.source,
-          external_id: source.external_id,
-        });
+        const address = { route, source: source.source, external_id: source.external_id };
+        const claim = await readClaim.run(tx, address);
+        if (command.reviewedGame || claim?.reviewed_game_id) {
+          if (
+            !options.routeKey ||
+            !options.gameRead ||
+            command.subject.type !== 'schema:VideoGame' ||
+            (command.reviewedGame && options.authorization.action !== 'subject:merge')
+          )
+            throw new EditorialConflictError();
+          const { id, revision, peerId } = await verifyReviewedGameClaim(
+            tx,
+            options.routeKey,
+            address,
+            claim,
+            command.reviewedGame,
+            options.gameRead,
+          );
+          if (claim) return resolve({ id, revision });
+          // Compete on the same tuple primary key as ordinary create. A loser never
+          // falls through to birth or replaces an independently claimed Subject.
+          try {
+            await insertReviewedGameClaim.run(tx, {
+              ...address,
+              subject_id: id,
+              peer_id: peerId,
+              transaction_id: transactionId,
+            });
+          } catch (error) {
+            if (isSourceClaimRace(error)) throw new SourceClaimRaceError();
+            throw error;
+          }
+          const events = [{ type: SUBJECT_IMPORT_BOUND, subject: id, data: { id } }];
+          await declareRevisionHistory(tx, kind, events);
+          return { value: { status: 200, value: { id, revision } }, events };
+        }
         const id = claim?.subject_id;
         if (id) {
           const subject = await visibleSubject(tx, route, id);
@@ -242,6 +276,22 @@ export async function batchCommand(
       }
       const subject = await visibleSubject(tx, route, command.subject);
       if (command.op === 'propose') {
+        // A local journal or old bootstrap receipt cannot authorize new facts after
+        // the reviewed pair was withdrawn. Retraction remains possible.
+        if (
+          options.routeKey &&
+          subject.type === 'schema:VideoGame' &&
+          isGameWorkAddress(source.source, source.external_id)
+        ) {
+          const address = {
+            route: importedTupleRouteOf()(options.routeKey, source.source, source.external_id),
+            source: source.source,
+            external_id: source.external_id,
+          };
+          const claim = await readClaim.run(tx, address);
+          if (claim?.reviewed_game_id === command.subject)
+            await verifyReviewedGameClaim(tx, options.routeKey, address, claim);
+        }
         const imported = source.field_group === 'summary' || source.field_group === 'cover';
         const hash = importedStatementDigest(command.statement, source.field_group);
         const key = {

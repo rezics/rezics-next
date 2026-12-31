@@ -10,3 +10,4 @@ inverseProperties:
   rezics:releaseOfSoftware: 'Versionsverlauf'
 typeDescriptions:
   schema:SoftwareApplication: 'Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.'
+  rezics:SoftwareRelease: 'Eine vom Entwickler veröffentlichte Version einer Anwendung. Verknüpfen Sie die Anwendung und erfassen Sie Pakete mit eigener Versionsnummer separat.'

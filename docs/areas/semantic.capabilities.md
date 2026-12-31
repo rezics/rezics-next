@@ -103,7 +103,7 @@ private copy. A failed stack admission leaves all dependent visits unreached.
 | Generic creation | `/{locale}/catalogue/new` → choose released Type/data language → discover existing matches → create → independent returned-subject read | One new identity survives an exact retry. |
 | Book and series editing | `/{locale}/catalogue/literary` → create/correct Book or series → cite a work/edition relation → review → current reader | The edition keeps its own identifiers and evidence. |
 | Recipe editing | `/{locale}/catalogue/recipe` → original ingredients/method/licence and diet/time facts → propose → separate editorial selection → public recipe | Original instructions retain their licence and units. |
-| Game and visual-novel editing | `/{locale}/catalogue/game` → choose released work/release grain → enter supported facts → submit → current distinct identity | A work is distinguishable from each publication. |
+| Game and visual-novel editing | `/{locale}/catalogue/game` → choose a game → cite the visual novel genre and other classifications → submit → current reader | One game keeps its identity across genre changes. Each publication has a distinct ID. |
 | Add-on editing | `/{locale}/catalogue/addon` → choose exact base work → create/correct add-on → current add-on and base relationship | A similarly named base work remains unrelated. |
 | Manga editing | `/{locale}/catalogue/manga` → create/correct series or volume at its own grain → submit → current reader | Volume order survives the correction. |
 | Screen editing | `/{locale}/catalogue/screen` → choose film/series/episode and classification → submit → current reader with correct work relations | A classification change preserves the work identity. |

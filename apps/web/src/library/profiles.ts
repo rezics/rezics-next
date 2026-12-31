@@ -317,10 +317,13 @@ export type ManualProgressMeasure = {
   unit: LibraryChoices['progress'][number]['units'][number];
 };
 
-/** The first admitted scalar amount unit, when the profile offers a single manual measure. */
-export function singleManualProgress(choices: LibraryChoices): ManualProgressMeasure | undefined {
+/** Prefer release order, optionally restricted to units on the current active session page. */
+export function singleManualProgress(
+  choices: LibraryChoices,
+  available?: ReadonlySet<string>,
+): ManualProgressMeasure | undefined {
   const mode = choices.progress.find((item) => item.mode === 'scalar_amount' && item.units.length > 0);
-  const unit = mode?.units[0];
+  const unit = available ? mode?.units.find((unit) => available.has(unit.id)) : mode?.units[0];
   return unit ? { mode: 'scalar_amount', unit } : undefined;
 }
 

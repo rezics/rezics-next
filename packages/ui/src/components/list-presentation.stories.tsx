@@ -1,5 +1,4 @@
-import { storyCover } from '../../../../scripts/storybook/media.ts';
-import { coverSrc } from '../stories/media-fixtures.ts';
+import { storyCover, coverSrc } from '../../../../scripts/storybook/media.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useState, type ReactNode } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
