@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { hasAudience } from '../../bulk-collection-destination';
 import { readCollectionDestination, type CollectionDestination } from '../reader/collection-read';
 import {
   readCollectionMoveChoices,
@@ -218,7 +219,7 @@ export function CollectionMoveChooser({
     try {
       const target = await readCollectionDestination({ data: id });
       if (!retained(episode)) return;
-      if (!target) throw new Error('Move destination unavailable');
+      if (!target || !hasAudience(target.visibility)) throw new Error('Move destination unavailable');
       if (target.id !== id || target.id === sourceId) throw new Error('Move destination changed');
       if (placement) {
         setDestination(target);

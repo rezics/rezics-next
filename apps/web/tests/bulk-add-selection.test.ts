@@ -18,8 +18,9 @@ test('a chosen destination and selection are detached from later list and select
   const loaded = [...members.members];
   const selection = captureBulkAddSelection(loaded);
   if (!selection.ok) throw new Error('Expected loaded selection');
-  const destination = { ...collection.collection };
+  const destination = { ...collection.collection, visibility: 'unlisted' as const };
   const capture = captureBulkAddDestination(selection, destination);
+  if (!capture) throw new Error('Expected an authorized destination');
   loaded.reverse();
   destination.id = 'replacement';
   destination.title = 'Refreshed title';
@@ -28,6 +29,7 @@ test('a chosen destination and selection are detached from later list and select
     id: collection.collection.id,
     title: collection.collection.title,
     revision: collection.collection.revision,
+    visibility: 'unlisted',
   });
   expect(capture.subjects).toEqual(members.members.map((member) => member.subject.id));
   expect(Object.isFrozen(capture.destination)).toBe(true);

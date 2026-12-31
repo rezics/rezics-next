@@ -1,3 +1,4 @@
+import { hasAudience } from './bulk-collection-destination';
 import type { CollectionDestination } from './collections/reader/collection-read';
 
 type LoadedSubject = Readonly<{ subjectId?: string; subject: Readonly<{ id: string }> | null }>;
@@ -27,17 +28,19 @@ export function captureBulkAddSelection(
   return Object.freeze({ ok: true, subjects: Object.freeze(subjects) });
 }
 
-/** The chooser supplies a current private destination read. Native preview still owns admission and expectations. */
+/** The chooser supplies a current authorized destination read. Native preview still owns admission and expectations. */
 export function captureBulkAddDestination(
   selection: BulkAddSelection,
   destination: CollectionDestination,
-): BulkAddCapture {
+): BulkAddCapture | null {
+  if (!destination?.id || !hasAudience(destination.visibility)) return null;
   return Object.freeze({
     subjects: Object.freeze([...selection.subjects]),
     destination: Object.freeze({
       id: destination.id,
       title: destination.title,
       revision: destination.revision,
+      visibility: destination.visibility,
     }),
   });
 }

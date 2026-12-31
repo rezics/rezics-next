@@ -11,7 +11,7 @@ import {
 } from '../src/library/bulk-filtered-occurrence-removal';
 import { FilteredOccurrenceRemovalReview } from '../src/library/bulk-filtered-occurrence-removal-view';
 
-const source = { id: collection.collection.id, title: collection.collection.title };
+const source = { id: collection.collection.id, title: collection.collection.title, visibility: 'private' as const };
 const operation = (phase: RemovalOperation['phase'] = 'preview'): RemovalOperation => ({
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000010',
   route: 1,
@@ -19,6 +19,7 @@ const operation = (phase: RemovalOperation['phase'] = 'preview'): RemovalOperati
   selectionKind: 'query',
   state: null,
   collectionId: source.id,
+  destinationVisibility: source.visibility,
   selectionSource: {
     id: source.id,
     revision: 4,
@@ -95,6 +96,26 @@ const sender = (): RemovalSender => ({
   prepare: async () => 'sealed-original-credential',
   preview: async () => ({ state: 'ready', operation: operation() }),
   confirm: async () => ({ state: 'ready', operation: operation('queued') }),
+});
+
+test('a matching query and source exposure cannot replace the captured Collection audience', async () => {
+  const missing = operation();
+  delete missing.destinationVisibility;
+  for (const preview of [missing, { ...operation(), destinationVisibility: 'public' as const }]) {
+    const calls: string[] = [];
+    const { journey } = setup({
+      ...sender(),
+      preview: async () => ({ state: 'ready', operation: preview }),
+      confirm: async ({ operationId }) => {
+        calls.push(operationId);
+        return { state: 'uncertain' };
+      },
+    });
+    expect(await journey.preview()).toBe(false);
+    expect(journey.state.phase).toBe('changed');
+    expect(await journey.confirm()).toBe(false);
+    expect(calls).toEqual([]);
+  }
 });
 
 test('whole-filtered review uses all persisted occurrence IDs, preserving duplicates and later pages', async () => {

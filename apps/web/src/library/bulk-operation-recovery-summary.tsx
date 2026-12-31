@@ -2,6 +2,8 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CollectionAudience } from './bulk-collection-audience';
+import { usesCollection } from './bulk-collection-destination';
 import { phaseLabel } from './bulk-operation-presentation';
 import type { BulkOperation } from './bulk-operation-recovery-native';
 
@@ -55,6 +57,9 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
           <span>
             {m.library_bulk_recovery_requested_status()} · <strong>{statusLabel ?? state}</strong>
           </span>
+        ) : null}
+        {usesCollection(operation) ? (
+          <CollectionAudience visibility={operation.destinationVisibility} previewed />
         ) : null}
         {canLeave && action === 'add_to_collection' && collectionId && (
           <a

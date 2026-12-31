@@ -5,6 +5,7 @@ import {
   type CollectionTarget,
   type ResourceSummary,
 } from '@rezics/operations/resource';
+import { hasAudience, matchesDestination, type BulkCollection } from './bulk-collection-destination';
 import type { BulkOperation, OperationAddress } from './bulk-operation-recovery-native';
 import type { BulkUndoOutcome, BulkUndoRead } from './bulk-operation-undo-evidence';
 import type {
@@ -24,7 +25,7 @@ type LoadedOccurrence = Readonly<{
 type Occurrence = Readonly<{ memberId: string; target: CollectionTarget }>;
 export type BulkOccurrenceRemoveCapture = Readonly<{
   ok: true;
-  source: Readonly<{ id: string; title: string }>;
+  source: BulkCollection;
   targets: readonly Occurrence[];
 }>;
 
@@ -34,10 +35,11 @@ export type BulkOccurrenceRemoveSelection =
 
 /** Capture loaded selection only. Native preview owns persistence, expectations and admission. */
 export function captureBulkOccurrenceRemove(
-  source: Readonly<{ id: string; title: string }>,
+  source: Readonly<{ id: string; title: string; visibility: unknown }>,
   loaded: readonly LoadedOccurrence[],
   selectedIds: ReadonlySet<string>,
 ): BulkOccurrenceRemoveSelection {
+  if (!source.id || !hasAudience(source.visibility)) return { ok: false, reason: 'unavailable' };
   if (!selectedIds.size) return { ok: false, reason: 'empty' };
   if (selectedIds.size > 1_000) return { ok: false, reason: 'limit' };
 
@@ -61,7 +63,7 @@ export function captureBulkOccurrenceRemove(
   }
   return Object.freeze({
     ok: true,
-    source: Object.freeze({ id: source.id, title: source.title }),
+    source: Object.freeze({ id: source.id, title: source.title, visibility: source.visibility }),
     targets: Object.freeze(targets),
   });
 }
@@ -113,6 +115,7 @@ export type BulkOccurrenceRemovePhase =
   | 'review'
   | 'previewing'
   | 'preview_uncertain'
+  | 'changed'
   | 'previewed'
   | 'confirming'
   | 'confirmation_uncertain'
@@ -120,6 +123,14 @@ export type BulkOccurrenceRemovePhase =
   | 'retired';
 
 type BulkOperationSnapshot = BulkStatusOperation | BulkOperation;
+export function matchesOccurrenceRemoval(capture: BulkOccurrenceRemoveCapture, operation: BulkOperationSnapshot) {
+  return (
+    operation.action === 'remove_from_collection' &&
+    operation.selectionKind === 'occurrences' &&
+    matchesDestination(operation, capture.source)
+  );
+}
+
 export type BulkOccurrenceRemoveJourneyState = Readonly<{
   phase: BulkOccurrenceRemovePhase;
   operation?: BulkOperationSnapshot;
@@ -199,13 +210,8 @@ export class BulkOccurrenceRemoveJourney {
       const operation = await manifest.sender.preview(manifest.preview);
       if (!this.current('preview')) return false;
       const capture = this.captureValue;
-      if (
-        !capture ||
-        operation.action !== 'remove_from_collection' ||
-        operation.selectionKind !== 'occurrences' ||
-        operation.collectionId !== capture.source.id
-      ) {
-        this.state = { phase: 'preview_uncertain' };
+      if (!capture || !matchesOccurrenceRemoval(capture, operation) || operation.phase !== 'preview') {
+        this.state = { phase: 'changed' };
         this.changed();
         return false;
       }
@@ -221,11 +227,16 @@ export class BulkOccurrenceRemoveJourney {
   }
 
   async confirm(retry = false) {
-    if (!this.current('confirm') || !this.manifestValue) return false;
+    if (!this.current('confirm') || this.busy || !this.manifestValue || !this.captureValue) return false;
     if (retry) {
       if (this.state.phase !== 'confirmation_uncertain' || !this.confirmCall) return false;
     } else {
       if (this.state.phase !== 'previewed' || !this.state.operation) return false;
+      if (!matchesOccurrenceRemoval(this.captureValue, this.state.operation)) {
+        this.state = { phase: 'changed' };
+        this.changed();
+        return false;
+      }
       this.confirmCall = Object.freeze({
         ...this.manifestValue.confirm,
         operationId: this.state.operation.id,
@@ -238,7 +249,7 @@ export class BulkOccurrenceRemoveJourney {
     try {
       const operation = await manifest.sender.confirm(call);
       if (!this.current('confirm')) return false;
-      if (operation.id !== call.operationId || operation.action !== 'remove_from_collection') {
+      if (operation.id !== call.operationId || !matchesOccurrenceRemoval(this.captureValue, operation)) {
         this.state = { ...this.state, phase: 'confirmation_uncertain' };
         this.changed();
         return false;
@@ -255,7 +266,7 @@ export class BulkOccurrenceRemoveJourney {
   }
 
   async read(cursor?: string) {
-    if (!this.current('read') || this.reading || !this.state.operation) return false;
+    if (!this.current('read') || this.busy || !this.state.operation || !this.captureValue) return false;
     const operationId = this.state.operation.id;
     const address: OperationAddress = {
       id: operationId,
@@ -273,7 +284,17 @@ export class BulkOccurrenceRemoveJourney {
     }
     this.reading = false;
     if (!this.current('read')) return false;
-    if (result.state === 'ready' && result.operation.id !== operationId) result = { state: 'unavailable' };
+    if (
+      result.state === 'ready' &&
+      (result.operation.id !== operationId || !matchesOccurrenceRemoval(this.captureValue, result.operation))
+    ) {
+      if (this.state.phase === 'previewed') {
+        this.state = { phase: 'changed' };
+        this.changed();
+        return false;
+      }
+      result = { state: 'unavailable' };
+    }
     this.state = { ...this.state, reading: false, read: result };
     this.changed();
     return result.state === 'ready';
@@ -335,9 +356,7 @@ export function bulkOccurrenceRemoveUndoReceipt(
   const receipt = outcome.memberDeletion;
   const target = selectedOccurrence(capture, outcome);
   if (
-    operation.action !== 'remove_from_collection' ||
-    operation.selectionKind !== 'occurrences' ||
-    operation.collectionId !== capture.source.id ||
+    !matchesOccurrenceRemoval(capture, operation) ||
     outcome.state !== 'applied' ||
     !target ||
     !receipt ||

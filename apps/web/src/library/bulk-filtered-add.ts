@@ -1,3 +1,4 @@
+import { hasAudience, matchesDestination, sameDestination } from './bulk-collection-destination';
 import type { CollectionDestination } from './collections/reader/collection-read';
 import type {
   FilteredAddCommand,
@@ -28,7 +29,8 @@ function stable(value: unknown): string {
 export function captureFilteredAdd(
   source: FilteredAddSource,
   destination: CollectionDestination,
-): FilteredAddCapture | { ok: false; reason: 'unsupported' | 'limit' } {
+): FilteredAddCapture | { ok: false; reason: 'unsupported' | 'limit' | 'changed' } {
+  if (!destination || !hasAudience(destination.visibility)) return { ok: false, reason: 'changed' };
   if (
     !uuid.test(source.id) ||
     !uuid.test(destination.id) ||
@@ -59,7 +61,12 @@ export function captureFilteredAdd(
     ok: true,
     request: Object.freeze(request),
     body,
-    destination: Object.freeze({ ...destination }),
+    destination: Object.freeze({
+      id: request.collectionId,
+      revision: destination.revision,
+      title: destination.title,
+      visibility: destination.visibility,
+    }),
   });
 }
 
@@ -97,7 +104,7 @@ function matches(capture: FilteredAddCapture, operation: FilteredAddOperation) {
   const source = operation.selectionSource;
   return (
     operation.action === 'add_to_collection' &&
-    operation.collectionId === capture.request.collectionId &&
+    matchesDestination(operation, capture.destination) &&
     operation.selectionKind === 'query' &&
     source?.id === capture.request.selection.sourceId &&
     source.sort === 'id' &&
@@ -151,6 +158,14 @@ export class FilteredAddJourney {
           this.state = { phase: result.state };
           return;
         }
+        const authorized = result.command.capture;
+        if (
+          !sameDestination(this.capture.destination, authorized.destination) ||
+          authorized.body !== this.capture.body
+        ) {
+          this.state = { phase: 'changed' };
+          return;
+        }
         this.command = Object.freeze(result.command);
       }
       const result = await this.port.preview(this.command);
@@ -182,7 +197,7 @@ export class FilteredAddJourney {
       !this.state.operation
     )
       return;
-    if (this.state.phase === 'previewed' && !this.reviewCurrent()) {
+    if (this.state.phase === 'previewed' && (!this.reviewCurrent() || !matches(this.capture, this.state.operation))) {
       this.state = { phase: 'changed' };
       this.changed();
       return;
@@ -228,7 +243,8 @@ export class FilteredAddJourney {
           !matches(this.capture, result.operation) ||
           result.operation.selectionSource?.sourceDigest !== original.selectionSource?.sourceDigest)
       )
-        this.state = { ...this.state, read: { state: 'unavailable' } };
+        this.state =
+          this.state.phase === 'previewed' ? { phase: 'changed' } : { ...this.state, read: { state: 'unavailable' } };
       else
         this.state = {
           ...this.state,

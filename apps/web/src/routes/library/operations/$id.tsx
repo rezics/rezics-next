@@ -1,5 +1,6 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { hasOperationDestination, retainsOperationDestination } from '../../../library/bulk-collection-destination';
 import {
   cancelBulkOperationRecovery,
   captureBulkOperationCancel,
@@ -15,7 +16,10 @@ import {
   type LibraryBulkRecoveryRead,
 } from '../../../library/bulk-operation-recovery';
 import { LibraryBulkOperationRecoveryView } from '../../../library/bulk-operation-recovery-view';
-import { bulkOperationRead, usePrivateReportOrigin } from '../../../library/activity/statistics/private-report-current-origin';
+import {
+  bulkOperationRead,
+  usePrivateReportOrigin,
+} from '../../../library/activity/statistics/private-report-current-origin';
 import { prepareExposure } from '../../../kernel/exposure';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -184,6 +188,15 @@ function RecoveryReader({
             });
       if (!addressCurrent(pathname, owner, lease) || windows.current !== path || path.target !== target) return;
       if (result.state === 'available') {
+        if (
+          'operation' in result &&
+          (result.operation.id !== id ||
+            !hasOperationDestination(result.operation) ||
+            (previous.state === 'available' && !retainsOperationDestination(previous.operation, result.operation)))
+        ) {
+          setReadFailed(true);
+          return;
+        }
         const accepted = previous as Extract<LibraryBulkRecoveryRead, { state: 'available' }>;
         const next =
           'operation' in result
@@ -249,7 +262,18 @@ function RecoveryReader({
         return;
       }
       if (!current(pathname, owner, lease)) return;
-      if (result.state === 'accepted') {
+      const existing = readRef.current;
+      if (
+        result.state === 'uncertain' ||
+        (result.state === 'accepted' &&
+          existing.state === 'available' &&
+          !retainsOperationDestination(existing.operation, result.operation))
+      ) {
+        setCancelIntent(intent);
+        setCancelCsrf(csrfToken);
+        setCancelState('uncertain');
+        setCancelOwner(owner);
+      } else if (result.state === 'accepted') {
         if (result.operation.id !== operationId) {
           updateRead({ state: 'unavailable', operationId }, owner);
           setCancelState('refused');
@@ -257,16 +281,10 @@ function RecoveryReader({
           setCancelCsrf(null);
           return;
         }
-        const existing = readRef.current;
         if (existing.state === 'available') updateRead({ ...existing, operation: result.operation }, owner);
         setCancelIntent(null);
         setCancelCsrf(null);
         setCancelState('accepted');
-        setCancelOwner(owner);
-      } else if (result.state === 'uncertain') {
-        setCancelIntent(intent);
-        setCancelCsrf(csrfToken);
-        setCancelState('uncertain');
         setCancelOwner(owner);
       } else if (result.state === 'forbidden') {
         updateRead({ state: 'forbidden', operationId }, owner);

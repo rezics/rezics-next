@@ -12,6 +12,22 @@ inferred source. The link opens the current Collection without replaying a histo
 Return links follow the existing pending command guard. A requested cancellation can still have pending
 work. A failed page read labels the retained results and keeps page retry separate from command retry.
 
+## Collection audience
+
+Both Collection actions require the original Collection ID and `destinationVisibility` on the stored operation.
+The report labels this as the audience at preview. The query's source exposure and the current Collection page
+can differ. Recovery needs no additional Collection lookup. Personal status and entry operations remain independent
+of Collection visibility.
+
+Before confirming, compare the preview with the [chosen destination](collections/editor/collection-placement-journey.md#bulk-selection).
+After dispatch, a different or missing destination on an acknowledgement leaves the original command uncertain.
+A retry uses that command's original operation ID, key and authority. A mismatched refresh leaves the previous
+report visible and offers the same page retry. Never apply its rows to the editor or offer a restore from that
+response. The [native audience check](../../../../services/kernel/src/library/bulk-contract.md#destination-audience)
+owns changes after preview and reports conflicts per occurrence or Subject.
+
+## Results and cancellation
+
 The status filter counts only the currently admitted rows, keeping native states such as denied and failed
 distinct. It survives a failed read and resets on page replacement or a change of owner. An empty page can
 still have a next cursor. Operation totals remain independent of the visible rows. A missing component of

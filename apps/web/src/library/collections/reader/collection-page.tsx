@@ -126,12 +126,14 @@ import {
   BulkOccurrenceRemoveJourney,
   bulkOccurrenceRemoveRestoreAvailable,
   bulkOccurrenceRemoveUndoReceipt,
+  matchesOccurrenceRemoval,
   captureBulkOccurrenceRemove,
   selectedOccurrence,
   createBulkOccurrenceRemoveManifest,
 } from '../../bulk-occurrence-remove';
 import { BulkOccurrenceRemoveJourneyControls, BulkOccurrenceRemoveReview } from '../../bulk-occurrence-remove-review';
 import { bulkStatusSender } from '../../bulk-status';
+import { hasAudience } from '../../bulk-collection-destination';
 import { FilteredOccurrenceRemoval, filteredOccurrenceRemovalManifest } from '../../bulk-filtered-occurrence-removal';
 import { filteredOccurrenceRemovalSender } from '../../bulk-filtered-occurrence-removal-server';
 import { FilteredOccurrenceRemovalReview } from '../../bulk-filtered-occurrence-removal-view';
@@ -645,9 +647,7 @@ function CollectionPageLifetime({
       !occurrenceAdmission.read() ||
       !capture ||
       result?.state !== 'ready' ||
-      result.operation.action !== 'remove_from_collection' ||
-      result.operation.selectionKind !== 'occurrences' ||
-      result.operation.collectionId !== capture.source.id
+      !matchesOccurrenceRemoval(capture, result.operation)
     )
       return;
 
@@ -825,6 +825,19 @@ function CollectionPageLifetime({
     }
   }
 
+  function releaseChangedRemoval() {
+    if (filteredRemovalRef.current?.state.phase === 'changed') {
+      filteredRemovalRef.current.retire();
+      filteredRemovalRef.current = null;
+      setFilteredRemoval(null);
+    }
+    if (bulkOccurrenceRemoveRef.current?.state.phase === 'changed') {
+      bulkOccurrenceRemoveRef.current.retire();
+      bulkOccurrenceRemoveRef.current = null;
+      setBulkOccurrenceRemove(null);
+    }
+  }
+
   async function reloadFromControl() {
     if (!isCurrent() || pending || draftFrozen || editing || membersReadActive.current) return false;
     const context = currentBoundaryContext.current;
@@ -838,6 +851,7 @@ function CollectionPageLifetime({
       if (refreshed.id !== page.id) throw new Error('Collection response changed address');
       queryClient.setQueryData(queryKey, refreshed);
       await router.invalidate();
+      if (isCurrent()) releaseChangedRemoval();
       return true;
     } catch {
       if (isCurrent() && currentBoundaryContext.current === context) setFailure(m.error_message());
@@ -857,7 +871,10 @@ function CollectionPageLifetime({
     try {
       // Do not discard notes, metadata or uncertain operation identities until the read succeeds.
       const refreshed = await reloadCollection(needsRead ? 'saved' : 'editor');
-      if (refreshed && !needsRead) resetEditor(refreshed);
+      if (refreshed && !needsRead) {
+        resetEditor(refreshed);
+        releaseChangedRemoval();
+      }
     } catch {
       if (isCurrent() && !needsRead) setFailure(m.error_message());
     } finally {
@@ -1531,6 +1548,7 @@ function CollectionPageLifetime({
   function previewFilteredOccurrenceRemoval() {
     if (
       !owner ||
+      !hasAudience(page.visibility) ||
       !occurrenceAdmission.preview() ||
       pending ||
       draftFrozen ||
@@ -1555,7 +1573,7 @@ function CollectionPageLifetime({
         }).entries(),
       );
       const manifest = filteredOccurrenceRemovalManifest(
-        { id: page.id, title: page.title },
+        { id: page.id, title: page.title, visibility: page.visibility },
         page.filter,
         viewer,
         requestHeaders,
@@ -1593,7 +1611,7 @@ function CollectionPageLifetime({
     const viewer = session.state === 'signed-in' ? session.subject : null;
     if (!viewer) return;
     const source = editorPage.current ?? page;
-    const captured = captureBulkOccurrenceRemove({ id: source.id, title: source.title }, source.members, selectedIds);
+    const captured = captureBulkOccurrenceRemove(source, source.members, selectedIds);
     if (!captured.ok) {
       setFailure(m.library_collection_batch_unavailable());
       return;
@@ -1921,6 +1939,18 @@ function CollectionPageLifetime({
     { firstPage: page.firstPage, cursor: readingCursor },
     collectionPageIsFiltered(page, search),
   );
+  const reloadRemoval =
+    !draftChanged && !copyDirty && !conflict && !draftFrozen && !needsRead ? (
+      <Button
+        className="ui-control"
+        variant="outline"
+        type="button"
+        disabled={pending || readingMembers}
+        onClick={() => void (editing ? reloadEditor() : reloadFromControl())}
+      >
+        {m.library_collection_reload()}
+      </Button>
+    ) : null;
   const filteredOccurrenceActions = (
     <>
       {ownerCurrent && occurrenceAdmission.preview() ? (
@@ -1937,6 +1967,7 @@ function CollectionPageLifetime({
             transfer !== null ||
             !!bulkOccurrenceRemove ||
             !!filteredRemoval ||
+            !hasAudience(page.visibility) ||
             !!page.filterStatus ||
             !!page.filterIgnored?.length ||
             (!!page.filterActive && !page.filter)
@@ -1953,6 +1984,7 @@ function CollectionPageLifetime({
           canRead={occurrenceAdmission.read()}
         />
       ) : null}
+      {filteredRemoval?.state.phase === 'changed' && isCurrent() ? reloadRemoval : null}
     </>
   );
   // Only navigation within this reading carries the directory return admitted by the route.
@@ -2773,6 +2805,7 @@ function CollectionPageLifetime({
                             memberDraftChanged ||
                             transfer !== null ||
                             selectedIds.size === 0 ||
+                            !hasAudience(draftPage.visibility) ||
                             !!bulkOccurrenceRemove
                           }
                           onClick={previewSelectedOccurrenceRemoval}
@@ -2911,6 +2944,7 @@ function CollectionPageLifetime({
                       <BulkOccurrenceRemoveReview capture={bulkOccurrenceCapture} members={members} />
                       <BulkOccurrenceRemoveJourneyControls
                         state={bulkOccurrenceRemove.state}
+                        source={bulkOccurrenceCapture.source}
                         canPreview={occurrenceAdmission.preview()}
                         canConfirm={occurrenceAdmission.confirm()}
                         canRead={occurrenceAdmission.read()}
@@ -2929,6 +2963,7 @@ function CollectionPageLifetime({
                         onRead={() => void bulkOccurrenceRemove.read()}
                         onReadMore={(cursor) => void bulkOccurrenceRemove.read(cursor)}
                       />
+                      {bulkOccurrenceRemove.state.phase === 'changed' ? reloadRemoval : null}
                     </div>
                   ) : null}
                 </div>

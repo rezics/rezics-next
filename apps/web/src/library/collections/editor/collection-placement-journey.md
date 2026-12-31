@@ -1,7 +1,7 @@
 # Collection placement and transfer journey
 
 The Collection editor moves selected curated occurrences through its existing native atomic transfer command. The
-chooser only captures a currently owned destination revision and, when selected, one disclosed occurrence ID as its
+chooser captures a currently owned destination revision and audience and, when selected, one disclosed occurrence ID as its
 `after` anchor. Each appearance of a resource has its own occurrence ID, note and position. Repeated appearances
 remain separate transfer operands.
 
@@ -10,8 +10,8 @@ remain separate transfer operands.
 Destination pages come from `readCollectionMoveChoices`, which makes one owner Collection-list request with the
 current viewer's curator ID. It retains only native `curated` identities, so the source, dynamic Collections and
 built-in identities cannot be destinations. Selecting a row performs an authorized current destination header read;
-the header must name the same viewer, a curated Collection and a positive revision. Public source rows do not supply
-authority for this private owner lookup.
+the header must name the same viewer, a curated Collection, a positive revision and a recognized audience.
+Public source rows do not supply authority for this private owner lookup.
 
 Placement pages come from `readCollectionMovePlacements`. Each explicit page reads the destination header and one
 member page, checks the same owner and captured revision, and projects only disclosed occurrence IDs and labels.
@@ -64,11 +64,19 @@ replacement retires old reads and controls synchronously. Late responses cannot 
 focus. Closing a destination browse focuses the chooser heading; closing review remounts the chooser and focuses its
 destination heading. Controls wrap long localized titles in all eight launch locales.
 
-The destination-only bulk-add consumer shares this bounded destination chooser but does not select a placement or
-construct a transfer. Its producer's ordered Subject snapshot, duplicate-permitting versus skip-present mode,
-preview/confirm, native operation and unknown-command recovery remain with the existing bulk journey. If that
-producer snapshot changes before submission, the selected destination is retired. A sealed unknown bulk command
-retains its original capture and is not cleared by later producer changes.
+## Bulk selection
+
+The bulk-add chooser skips placement. It shows the chosen title and audience together, keeping the authorized
+ID, revision and visibility beside the selection. A change to the ordered Subject snapshot before submission
+retires the choice. For all matches, Web also compares the same three destination fields on the authenticated
+header read before issuing a preview. Changing visibility at the same revision requires a new choice.
+
+For a removal the destination is the Collection being edited. A selected occurrence list takes the saved
+audience from its source page. A whole-filtered removal takes it from the page that supplied the filter.
+A pending visibility edit in the form cannot change either capture. A missing or different destination in a
+preview blocks confirmation. Loading the current version lets the owner review again when the draft is clean.
+The [recovery view](../../bulk-operation-recovery.md#collection-audience) keeps the captured audience visible
+even if the Collection changes later.
 
 ## Decisions and remaining evidence
 

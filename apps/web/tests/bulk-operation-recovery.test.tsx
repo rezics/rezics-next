@@ -360,6 +360,7 @@ test('separates the source list, repeated Subjects, cancellation progress and th
             ...operation('applying'),
             action: 'remove_from_collection',
             collectionId,
+            destinationVisibility: 'unlisted',
             cancelRequested: cancelState === 'accepted',
             counts: {
               ...operation('applying').counts,
@@ -387,6 +388,9 @@ test('separates the source list, repeated Subjects, cancellation progress and th
   for (const id of members) expect(report).toContain([m.resource_id_copy(), m.bulk_operation_member(), id].join(' · '));
   const unresolved = render('uncertain');
   expect(unresolved).toContain(collectionId);
+  expect(unresolved).toContain(
+    m.library_bulk_collection_preview_audience({ visibility: m.library_visibility_unlisted() }),
+  );
   expect(unresolved).not.toContain(source);
   expect(unresolved).toContain(m.library_bulk_recovery_cancel_retry());
   expect(unresolved).not.toContain(m.library_bulk_recovery_cancel());

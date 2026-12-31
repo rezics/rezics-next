@@ -4,9 +4,11 @@ import collection from '../src/kernel/recorded/library-collection.json';
 import members from '../src/kernel/recorded/library-collection-members.json';
 import { captureBulkAddSelection, type BulkAddCapture } from '../src/library/bulk-add-selection';
 
-const original = { ...collection.collection };
+const original = { ...collection.collection, visibility: 'private' as const };
 let placementReads = 0;
-mock.module('../src/library/collections/reader/collection-read', () => ({ readCollectionDestination: async () => original }));
+mock.module('../src/library/collections/reader/collection-read', () => ({
+  readCollectionDestination: async () => original,
+}));
 mock.module('../src/library/collections/editor/collection-move-read', () => ({
   readCollectionMoveChoices: async ({ data }: { data?: string }) => ({
     collections: [{ id: original.id, title: data ? 'Refreshed destination' : original.title }],
@@ -81,7 +83,12 @@ test('requires an explicit private destination, preserves it across choice refre
   expect(captures).toEqual([
     {
       subjects: selection.subjects,
-      destination: { id: original.id, title: original.title, revision: original.revision },
+      destination: {
+        id: original.id,
+        title: original.title,
+        revision: original.revision,
+        visibility: original.visibility,
+      },
     },
   ]);
   expect(submit().disabled).toBe(true);

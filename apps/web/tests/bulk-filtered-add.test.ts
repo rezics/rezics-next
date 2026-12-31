@@ -10,7 +10,11 @@ import {
 } from '../src/library/bulk-filtered-add-native';
 
 const source = { id: collection.collection.id, filter: { statement: { property: 'schema:genre', in: ['novel'] } } };
-const destination = { ...collection.collection, id: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba3' };
+const destination = {
+  ...collection.collection,
+  visibility: 'unlisted' as const,
+  id: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba3',
+};
 function capture() {
   const value = captureFilteredAdd(source, destination);
   if (!value.ok) throw new Error('Expected admitted input');
@@ -22,6 +26,7 @@ function operation(count = 4): FilteredAddOperation {
     route: 1,
     action: 'add_to_collection',
     collectionId: destination.id,
+    destinationVisibility: destination.visibility,
     state: null,
     selectionKind: 'query',
     selectionSource: {
@@ -136,10 +141,42 @@ test('preparation, unsupported, unavailable and over-limit results cannot become
   expect(empty.journey.state.phase).toBe('previewed');
 });
 
+test('a different audience on the same authorized destination revision blocks native dispatch', async () => {
+  const authorized = command();
+  const previewed: FilteredAddCommand[] = [];
+  const journey = new FilteredAddJourney(
+    capture(),
+    () => true,
+    () => true,
+    {
+      capture: async () => ({
+        state: 'captured',
+        command: {
+          ...authorized,
+          capture: { ...authorized.capture, destination: { ...destination, visibility: 'public' } },
+        },
+      }),
+      preview: async (value) => {
+        previewed.push(value);
+        return { state: 'ready', operation: operation() };
+      },
+      confirm: async () => ({ state: 'uncertain' }),
+      read: async () => ({ state: 'unavailable' }),
+    },
+    () => {},
+  );
+  await journey.preview('original-csrf');
+  expect(journey.state.phase).toBe('changed');
+  expect(previewed).toHaveLength(0);
+});
+
 test('predicate, destination and authority retirement cannot confirm the old review', async () => {
   const wrongDestination = { ...operation(), collectionId: source.id };
   const wrongFilter = { ...operation(), selectionSource: { ...operation().selectionSource!, filter: '{}' } };
-  for (const native of [wrongDestination, wrongFilter]) {
+  const noAudience = operation();
+  delete noAudience.destinationVisibility;
+  const wrongAudience = { ...operation(), destinationVisibility: 'public' as const };
+  for (const native of [wrongDestination, wrongFilter, noAudience, wrongAudience]) {
     const { journey } = setup(async () => ({ state: 'ready', operation: native }));
     await journey.preview('original-csrf');
     expect(journey.state.phase).toBe('changed');
@@ -149,6 +186,32 @@ test('predicate, destination and authority retirement cannot confirm the old rev
   retire();
   await journey.confirm();
   expect(journey.state.phase).toBe('retired');
+});
+
+test('a changed add acknowledgement is uncertain and a retry stays on the original operation', async () => {
+  const native = operation();
+  const calls: string[] = [];
+  const { journey } = setup(
+    async () => ({ state: 'ready', operation: native }),
+    async (_, id) => {
+      calls.push(id);
+      return {
+        state: 'ready',
+        operation: {
+          ...native,
+          phase: 'queued',
+          destinationVisibility: calls.length === 1 ? 'private' : destination.visibility,
+        },
+      };
+    },
+  );
+  await journey.preview('original-csrf');
+  await journey.confirm();
+  expect(journey.state.phase).toBe('confirmation_uncertain');
+  expect(journey.state.operation?.destinationVisibility).toBe(destination.visibility);
+  await journey.confirm();
+  expect(journey.state.phase).toBe('confirmed');
+  expect(calls).toEqual([native.id, native.id]);
 });
 
 test('uncertain replay keeps original command and operation after read recovery without recapturing a query', async () => {

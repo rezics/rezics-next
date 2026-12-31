@@ -108,6 +108,7 @@ test('bounded recovery repeats failed Next/Previous, refuses stale choices and e
     id: 'target',
     title: 'Target',
     revision: 7,
+    visibility: 'unlisted',
   });
   const pageRead = spyOn(reads, 'readCollectionMovePlacements').mockResolvedValue(anchors('p2'));
   const view = mounted();
@@ -191,6 +192,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
     id: 'target',
     title: 'Target',
     revision: 7,
+    visibility: 'unlisted',
   });
   let pending = deferred<MovePlacements>();
   const pageRead = spyOn(reads, 'readCollectionMovePlacements').mockImplementation(() => pending.promise);
@@ -204,7 +206,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
     await settle(() => pending.resolve(anchors('p2')));
     await settle(() => view.host.querySelector<HTMLButtonElement>('[data-move-anchor="occurrence-b"]')!.click());
     expect(view.choice()).toEqual({
-      destination: { id: 'target', title: 'Target', revision: 7 },
+      destination: { id: 'target', title: 'Target', revision: 7, visibility: 'unlisted' },
       after: 'occurrence-b',
       anchor: { id: 'occurrence-b', title: 'Repeated subject', page: 1, position: 2 },
     });
@@ -213,7 +215,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
     await settle(() => pending.reject(new Error('offline')));
     expect(view.choice()).toBeNull();
     pending = deferred();
-    header.mockResolvedValue({ id: 'target', title: 'New title', revision: 99 });
+    header.mockResolvedValue({ id: 'target', title: 'New title', revision: 99, visibility: 'public' });
     await view.click(m.library_collection_move_retry());
     expect(pageRead.mock.calls.at(-1)![0]).toEqual({ data: { collectionId: 'target', revision: 7, cursor: 'p2' } });
     await settle(() => pending.resolve(anchors('p3')));
@@ -228,7 +230,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
     const replaced = pending;
     await settle(() => view.render('replacement'));
     pending = deferred();
-    header.mockResolvedValue({ id: 'other', title: 'Other', revision: 11 });
+    header.mockResolvedValue({ id: 'other', title: 'Other', revision: 11, visibility: 'private' });
     await settle(() => view.row('other').click());
     await settle(() => replaced.resolve(anchors()));
     expect(view.host.querySelector('[data-collection-move-chooser]')!.getAttribute('aria-busy')).toBe('true');
