@@ -29,7 +29,9 @@ excess depth. Full input uses zero-based contiguous sibling positions instead of
 It may contain zero to 512 placements, at most 16 levels and titles of 1–256 characters.
 A Part can be empty. Only Parts can parent children. Every occurrence needs a unique ID on
 the catalogue route. Its kind and canonical source remain fixed across removal. Whole
-replacement can restore an earlier identity with the same kind and source. Point insertion
+replacement can restore an earlier identity with the same kind and source. Restoration starts
+a fresh set of draft language bindings. Moves and repins of a live chapter retain its bindings.
+Previous releases keep their frozen translations. Point insertion
 [requires a fresh ID](hosted-title-lifecycle.md#ordered-drafts-and-retained-sources).
 
 A chapter pins `revisionId` and lowercase SHA-256 hex in `sha256`. Use either `catalogueId`

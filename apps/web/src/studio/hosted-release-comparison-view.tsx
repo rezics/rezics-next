@@ -8,6 +8,8 @@ import { hostedTargetId, sameHostedTarget } from './hosted-contract';
 import type { ActivationComparison, HostedReleaseActivationVisit } from './hosted-release-activation';
 import type { ComparisonBody, ComparisonPage } from './hosted-release-activation-contract';
 import { comparisonCopy } from './hosted-release-comparison-copy';
+import { releaseCopy } from './hosted-release-preparation-copy';
+import { comparisonCopy as outlineComparisonCopy } from './release-comparison-copy';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 
 const control = 'ui-control text-start';
@@ -115,8 +117,12 @@ export function HostedReleaseComparisonView({
 }) {
   const copy = comparisonCopy[locale];
   const heading = useRef<HTMLHeadingElement>(null);
+  const loading = useRef(false);
   useEffect(() => {
-    if ((comparison.kind === 'ready' || comparison.kind === 'failed') && visit.isCurrent()) heading.current?.focus();
+    const paused = loading.current && comparison.kind === 'idle' && comparison.cursor;
+    loading.current = comparison.kind === 'loading';
+    if ((comparison.kind === 'ready' || comparison.kind === 'failed' || paused) && visit.isCurrent())
+      heading.current?.focus();
   }, [comparison, visit]);
   const stale = comparison.kind === 'failed' && comparison.reason === 'stale';
   return (
@@ -129,11 +135,25 @@ export function HostedReleaseComparisonView({
         {copy.heading}
       </h3>
       {comparison.kind === 'idle' ? (
-        <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
-          {copy.first}
-        </Button>
+        <div className="flex flex-wrap items-start gap-3">
+          {comparison.cursor && (
+            <Button className={control} variant="outline" onClick={() => void visit.readComparison('resume')}>
+              {outlineComparisonCopy(locale).more}
+            </Button>
+          )}
+          <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
+            {comparison.cursor ? copy.back : copy.first}
+          </Button>
+        </div>
       ) : null}
-      {comparison.kind === 'loading' ? <p role="status">{copy.loading}</p> : null}
+      {comparison.kind === 'loading' && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status">{copy.loading}</p>
+          <Button className={control} variant="outline" disabled={comparison.pausing} onClick={visit.pauseComparison}>
+            {releaseCopy[locale].pause}
+          </Button>
+        </div>
+      )}
       {comparison.kind === 'failed' ? <p role="alert">{stale ? copy.stale : copy.failed}</p> : null}
       {comparison.kind === 'ready' ? (
         comparison.page.items.length ? (

@@ -178,7 +178,11 @@ Both sides must identify a Post in its Thread or a chapter document of this Book
 order. A details-only change requires matching source kind, source IDs, revision and digest.
 Show the change, language, titles and default or alternative role first. Technical details provide the exact
 occurrence, source IDs, revisions and digests for both sides. Unavailable entries carry no language or body
-metadata. A page can contain no changes and still have a continuation.
+metadata. Once the author requests changes, Studio advances through unchanged pages until
+there is a change or the review ends. Pause after a step or reopen the stage in this tab to continue.
+Only the opaque comparison checkpoint and selection identifiers persist in tab storage. A page
+with changes reopens at its start. No title, text or permission travels with the checkpoint.
+If tab storage is unavailable the position lasts for this visit.
 Comparison reads never advance the authority pass or send an activation command. If the opening is private,
 the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
 A Book started from a Post keeps the article publication flow.

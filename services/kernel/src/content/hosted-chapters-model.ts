@@ -4,6 +4,8 @@ export type HostedDependencies = ContentReadDependencies;
 export type HostedCommandContext = Readonly<{ idempotencyKey: string; deadline: number; requestId: string }>;
 /** The outline records an exact source revision. It never owns the bytes. */
 export type HostedChapterLanguages = Readonly<{
+  /** First binding in this uninterrupted lifetime of the occurrence. */
+  draftStart: string;
   version: string;
   defaultLanguage: string | null;
   namespaceId?: string;

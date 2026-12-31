@@ -18,6 +18,7 @@ test('a same-route foreign manuscript cannot enter a binding or snapshot, even f
   const catalogueId = newId(7);
   const occurrenceId = newId(7);
   const namespaceId = newId(7);
+  const selection = { draftStart: '1', version: '1', defaultLanguage: null };
   const target = { catalogueId: newId(7), documentId: newId(7), revisionId: newId(7), sha256: 'a'.repeat(64) };
   const row = { occurrenceId, language: 'fr', title: 'Private title', firstVersion: '1', target };
   let queries = 0;
@@ -30,17 +31,17 @@ test('a same-route foreign manuscript cannot enter a binding or snapshot, even f
     }) as AccessClient['query'],
   };
   await expect(
-    writeHostedLanguageBinding(client, catalogueId, occurrenceId, row.language, row.title, target),
+    writeHostedLanguageBinding(client, catalogueId, occurrenceId, row.language, row.title, target, undefined),
   ).rejects.toThrow(InvalidHostedStructureError);
   await expect(appendHostedLanguageNamespaceRows(client, catalogueId, namespaceId, [row])).rejects.toThrow(
     InvalidHostedStructureError,
   );
   expect(queries).toBe(0);
 
-  await expect(readHostedLanguageBinding(client, catalogueId, occurrenceId, '1', row.language)).rejects.toThrow(
+  await expect(readHostedLanguageBinding(client, catalogueId, occurrenceId, selection, row.language)).rejects.toThrow(
     InvalidHostedStructureError,
   );
-  await expect(pageHostedLanguageBindings(client, catalogueId, occurrenceId, '1', null, 1)).rejects.toThrow(
+  await expect(pageHostedLanguageBindings(client, catalogueId, occurrenceId, selection, null, 1)).rejects.toThrow(
     InvalidHostedStructureError,
   );
   for (const state of ['sealed', 'published'] as const) {

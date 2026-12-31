@@ -6504,6 +6504,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     version bigint NOT NULL,
     title text,
@@ -6512,7 +6513,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     CONSTRAINT hosted_chapter_language_binding_check CHECK (((target IS NULL) OR (content.valid_hosted_language_target(catalogue_id, target) IS TRUE))),
     CONSTRAINT hosted_chapter_language_binding_check1 CHECK ((((target IS NULL) AND (title IS NULL) AND (NOT title_redacted)) OR ((target IS NOT NULL) AND (((title IS NOT NULL) AND (NOT title_redacted)) OR ((title IS NULL) AND title_redacted))))),
     CONSTRAINT hosted_chapter_language_binding_title_check CHECK (((length(title) >= 1) AND (length(title) <= 256))),
-    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version > 0))
+    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version >= draft_start))
 );
 
 
@@ -6524,9 +6525,10 @@ CREATE TABLE content.hosted_chapter_language_key (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     first_version bigint NOT NULL,
-    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK ((first_version > 0)),
+    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK (((draft_start > 0) AND (first_version >= draft_start))),
     CONSTRAINT hosted_chapter_language_key_language_check CHECK (((length(language) >= 1) AND (length(language) <= 63)))
 );
 
@@ -11276,7 +11278,7 @@ ALTER TABLE ONLY content.hosted_chapter_language_binding
 --
 
 ALTER TABLE ONLY content.hosted_chapter_language_key
-    ADD CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, language);
+    ADD CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, draft_start, language);
 
 
 --
@@ -13787,7 +13789,7 @@ CREATE INDEX hosted_catalogue_subject_page_idx ON content.hosted_catalogue_subje
 -- Name: hosted_chapter_language_page; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key USING btree (route, catalogue_id, occurrence_id, first_version, language);
+CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key USING btree (route, catalogue_id, occurrence_id, draft_start, first_version, language);
 
 
 --
@@ -16670,7 +16672,7 @@ ALTER TABLE ONLY content.hosted_catalogue
 --
 
 ALTER TABLE ONLY content.hosted_chapter_language_binding
-    ADD CONSTRAINT hosted_chapter_language_bindi_route_catalogue_id_occurrenc_fkey FOREIGN KEY (route, catalogue_id, occurrence_id, language) REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, language) ON DELETE CASCADE;
+    ADD CONSTRAINT hosted_chapter_language_bindi_route_catalogue_id_occurrenc_fkey FOREIGN KEY (route, catalogue_id, occurrence_id, draft_start, language) REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, draft_start, language) ON DELETE CASCADE;
 
 
 --

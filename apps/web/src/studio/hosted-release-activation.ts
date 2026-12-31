@@ -12,6 +12,7 @@ import type {
   ComparisonRequest,
   HostedReleaseActivationTransport,
 } from './hosted-release-activation-contract';
+import { comparisonLocator } from './hosted-release-preparation-locator';
 import { HostedReleaseReaderLinkProjection } from './hosted-release-reader-link';
 
 export type ActivationReview = Readonly<{
@@ -70,8 +71,8 @@ export type ActivationReadback =
   | 'empty'
   | 'verified';
 export type ActivationComparison =
-  | { kind: 'idle' }
-  | { kind: 'loading'; cursor: string | null }
+  | { kind: 'idle'; cursor?: string | null }
+  | { kind: 'loading'; cursor: string | null; pausing?: true }
   | { kind: 'ready'; cursor: string | null; page: ComparisonPage }
   | { kind: 'failed'; cursor: string | null; reason: 'stale' | 'unavailable' };
 export type ActivationState =
@@ -107,6 +108,7 @@ export class HostedReleaseActivationVisit {
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: () => void;
   private request: AbortController | null = null;
+  private readonly comparisonPosition;
   private comparisonRequest: AbortController | null = null;
   private retired = false;
   private selectionChanged: boolean;
@@ -114,6 +116,7 @@ export class HostedReleaseActivationVisit {
 
   constructor(private readonly options: ActivationOptions) {
     this.origin = options.source.read();
+    this.comparisonPosition = comparisonLocator(options.owner, options.review);
     // Start can recover an earlier activation receipt. Retained check progress alone cannot restore a stale selection.
     this.selectionChanged =
       options.owner.item.headRevisionId !== options.review.expectedHeadRevisionId ||
@@ -133,7 +136,10 @@ export class HostedReleaseActivationVisit {
           ? options.owner.item.publicationId
           : undefined,
       error: null,
-      comparison: !this.selectionChanged && options.native.readComparison ? { kind: 'idle' } : null,
+      comparison:
+        !this.selectionChanged && options.native.readComparison
+          ? { kind: 'idle', cursor: this.comparisonPosition.read() }
+          : null,
     };
     this.readerLink = new HostedReleaseReaderLinkProjection(
       options.review.catalogueId,
@@ -197,13 +203,21 @@ export class HostedReleaseActivationVisit {
     this.comparisonRequest = null;
   }
 
-  readComparison = async (direction: 'first' | 'next' | 'retry' = 'first') => {
+  pauseComparison = () => {
+    if (!this.current() || this.state.kind !== 'active' || this.state.comparison?.kind !== 'loading') return;
+    this.update({ ...this.state, comparison: { ...this.state.comparison, pausing: true } });
+  };
+
+  readComparison = async (direction: 'first' | 'next' | 'retry' | 'resume' = 'first') => {
     const read = this.options.native.readComparison;
     if (!read || !this.current() || this.comparisonRequest || this.state.kind !== 'active') return;
     const { comparison, review } = this.state;
     if (!comparison || this.selectionChanged) return;
     let cursor: string | null = null;
-    if (direction === 'next') {
+    if (direction === 'resume') {
+      if (comparison.kind !== 'idle' || !comparison.cursor) return;
+      cursor = comparison.cursor;
+    } else if (direction === 'next') {
       if (comparison.kind !== 'ready' || comparison.page.nextCursor === null) return;
       cursor = comparison.page.nextCursor;
     } else if (direction === 'retry') {
@@ -223,32 +237,49 @@ export class HostedReleaseActivationVisit {
     this.update({ ...this.state, comparison: { kind: 'loading', cursor } });
     const current = () => this.current() && this.comparisonRequest === request && !request.signal.aborted;
     try {
-      const result = await read(input, request.signal);
-      if (!current() || this.state.kind !== 'active') return;
-      if (!result.ok) {
-        if (result.error.kind === 'denied') return this.retire('denied');
-        const reason = result.error.kind === 'stale' ? 'stale' : 'unavailable';
-        if (reason === 'stale') this.selectionChanged = true;
-        this.update({
-          ...this.state,
-          phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
-          comparison: { kind: 'failed', cursor, reason },
-        });
-        return;
+      while (current()) {
+        const result = await read({ ...input, cursor }, request.signal);
+        if (!current() || this.state.kind !== 'active') return;
+        if (!result.ok) {
+          if (result.error.kind === 'denied') return this.retire('denied');
+          const reason = result.error.kind === 'stale' ? 'stale' : 'unavailable';
+          if (reason === 'stale') {
+            this.selectionChanged = true;
+            this.comparisonPosition.remember(null);
+          }
+          this.update({
+            ...this.state,
+            phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
+            comparison: { kind: 'failed', cursor, reason },
+          });
+          return;
+        }
+        const page = result.value;
+        if (
+          page.catalogueId !== input.catalogueId ||
+          page.stageId !== input.stageId ||
+          page.candidateGenerationId !== input.candidateGenerationId ||
+          page.expectedPublicationId !== input.expectedPublicationId ||
+          page.sourceRevisionId !== review.sourceRevisionId ||
+          (cursor !== null && page.nextCursor === cursor)
+        ) {
+          this.comparisonPosition.remember(null);
+          this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason: 'stale' } });
+          return;
+        }
+        if (page.items.length || !page.nextCursor) {
+          // Reopening must show this page again until the writer explicitly moves past it.
+          this.comparisonPosition.remember(cursor);
+          this.update({ ...this.state, comparison: { kind: 'ready', cursor, page } });
+          return;
+        }
+        cursor = page.nextCursor;
+        this.comparisonPosition.remember(cursor);
+        if (this.state.comparison?.kind === 'loading' && this.state.comparison.pausing) {
+          this.update({ ...this.state, comparison: { kind: 'idle', cursor } });
+          return;
+        }
       }
-      const page = result.value;
-      if (
-        page.catalogueId !== input.catalogueId ||
-        page.stageId !== input.stageId ||
-        page.candidateGenerationId !== input.candidateGenerationId ||
-        page.expectedPublicationId !== input.expectedPublicationId ||
-        page.sourceRevisionId !== review.sourceRevisionId ||
-        (cursor !== null && page.nextCursor === cursor)
-      ) {
-        this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason: 'stale' } });
-        return;
-      }
-      this.update({ ...this.state, comparison: { kind: 'ready', cursor, page } });
     } catch (error) {
       if (!(error instanceof TypeError || (error instanceof DOMException && error.name === 'AbortError'))) throw error;
       if (current() && this.state.kind === 'active')
@@ -359,7 +390,10 @@ export class HostedReleaseActivationVisit {
       }
       const progress = result.value;
       acknowledged = progress.state === 'activated';
-      if (acknowledged) this.stopComparison();
+      if (acknowledged) {
+        this.stopComparison();
+        this.comparisonPosition.remember(null);
+      }
       const comparison =
         !active.comparison && !this.selectionChanged && this.options.native.readComparison
           ? { kind: 'idle' as const }

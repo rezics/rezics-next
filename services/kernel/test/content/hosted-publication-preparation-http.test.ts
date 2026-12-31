@@ -1548,3 +1548,50 @@ test('Cancel emits only for a persisted transition and preserves the selected ed
   expect(await preparationEventCount(book.catalogueId)).toBe(beforeExpiry + 1);
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 });
+
+test('comparison crosses an unchanged rank window and finds a removal at the previous release tail', async () => {
+  const { path, placements, published, created, newId } = await newBook(100);
+  const previous = await f.native.command(
+    `${path}:publish`,
+    {
+      expectedRevisionId: created.revisionId,
+      expectedPublicationId: published.revisionId,
+      occurrenceIds: placements.map((item) => item.occurrenceId),
+    },
+    200,
+  );
+  const draft = await f.native.command(
+    `${path}:revise`,
+    { expectedRevisionId: created.revisionId, placements: placements.slice(0, -1) },
+    200,
+  );
+  const stageId = newId();
+  const stage = prepPath(path, stageId);
+  let progress = await f.native.command(
+    `${path}:prepareRelease`,
+    { stageId, expectedRevisionId: draft.revisionId, expectedPublicationId: previous.revisionId, mode: 'whole' },
+    202,
+  );
+  for (let step = 0; !progress.candidate?.coverageComplete; step++) {
+    expect(step).toBeLessThan(40);
+    progress = await f.native.command(`${stage}:advance`, { stepId: newId() }, 200);
+  }
+  const sealed = await f.native.command(`${stage}:seal`, {}, 200);
+  const query = new URLSearchParams({
+    candidateGenerationId: sealed.candidate.generationId,
+    expectedPublicationId: previous.revisionId,
+  });
+  const compare = () => f.native.call('GET', `${stage}/comparison?${query}`);
+  for (let page = 0; page < 2; page++) {
+    const response = await compare();
+    expect(response.status).toBe(200);
+    expect(response.value.items).toEqual([]);
+    expect(response.value.nextCursor).toEqual(expect.any(String));
+    query.set('cursor', response.value.nextCursor);
+  }
+  const tail = await compare();
+  expect(tail.value.items).toMatchObject([{ occurrenceId: placements.at(-1)!.occurrenceId, change: 'removed' }]);
+  expect(tail.value.nextCursor).toBeNull();
+  await f.native.command(`${path}:revise`, { expectedRevisionId: draft.revisionId, placements: [] }, 200);
+  expect((await compare()).status).toBe(412);
+});

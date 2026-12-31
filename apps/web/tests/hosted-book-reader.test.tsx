@@ -1390,7 +1390,9 @@ test('interactive reading returns only to the exact local chapter and its origin
   const scope = { catalogueId: ids.catalogue, release: ids.release, locale: 'fr' as const, readerOrigin: search };
   const resume = new URL(trialReturnHref(scope, 'zh-Hans'), 'https://reader.test');
   expect(resume.pathname).toBe(play.pathname);
-  expect(Object.fromEntries(resume.searchParams)).toEqual({ ...reading, ...chooser });
+  const { returnCursor, ...originWithoutCursor } = reading;
+  expect(returnCursor).toBe(illustrativeBookCursor);
+  expect(Object.fromEntries(resume.searchParams)).toEqual({ ...originWithoutCursor, ...chooser, seek: 'chapter' });
   const current = hostedBookSearch(chapter);
   const admitted = hostedBookHref(ids.catalogue, 'fr', current);
   expect(returns(freeReadingHref(scope, admitted))).toEqual({ ...reading, ...chooser });
@@ -1431,6 +1433,62 @@ test('interactive reading returns only to the exact local chapter and its origin
   expect(returns(direct.contents)).toEqual({ release: ids.release, view: 'contents' });
   expect(() => parsePlaySearch({ ...reading, bodySha256: undefined })).toThrow();
   expect(() => parsePlaySearch({})).toThrow();
+});
+
+test('interactive language changes and sign-in seek the original chapter in a fresh Contents window', async () => {
+  const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const { hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
+  const { parsePlaySearch } = await import('../src/narrata/play-route');
+  const { renewPlayWindow, playReadingLinks, trialReturnHref } = await import('../src/narrata/reading-address');
+  const book = createIllustrativeHostedBook('long-contents');
+  const { api, exact } = await book.ready;
+  const root = { kind: 'publication' as const, revisionId: ids.release, parentId: ids.nested, limit: '20' };
+  const first = await api.children(ids.catalogue, root);
+  if (first.state !== 'ready' || !first.value.nextCursor) throw new Error('Missing second page');
+  const second = await api.children(ids.catalogue, { ...root, cursor: first.value.nextCursor });
+  if (second.state !== 'ready') throw new Error('Missing chapter window');
+  const occurrenceId = second.value.items[0]!.occurrenceId;
+  const chapter = { ...(await book.chapter()), selection: { occurrenceId, body: exact } };
+  const origin = parsePlaySearch({
+    ...hostedBookSearch(chapter, book.contents(ids.nested, 'old-viewer')),
+    language: 'en',
+  });
+  const scope = { catalogueId: ids.catalogue, release: ids.release, locale: 'en' as const, readerOrigin: origin };
+  const signedIn = new URL(trialReturnHref(scope, 'en'), 'https://reader.test');
+  for (const search of [
+    parsePlaySearch({ ...renewPlayWindow(origin), language: 'fr' }),
+    parsePlaySearch(Object.fromEntries(signedIn.searchParams)),
+  ]) {
+    const links = playReadingLinks(ids.catalogue, 'en', search);
+    const children = mock(api.children);
+    for (const link of [links.chapter!, links.contents]) {
+      const returning = parseHostedBookSearch(Object.fromEntries(new URL(link, 'https://reader.test').searchParams));
+      expect(returning.seek).toBe('chapter');
+      expect(returning.cursor ?? returning.returnCursor).toBeUndefined();
+      const visit = await observeHostedBookVisit(
+        { ...api, children },
+        { catalogueId: ids.catalogue, search: returning, locale: 'en' },
+        search.language === 'fr' ? { kind: 'anonymous' } : { kind: 'session', subject: ids.author },
+        'Book',
+      );
+      if (visit.state !== 'ready') throw new Error('Expected the same admitted chapter');
+      const address = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn!;
+      expect(address).toMatchObject({
+        parentOccurrenceId: ids.nested,
+        cursor: first.value.nextCursor,
+        selection: chapter.selection,
+      });
+      const result = await readHostedBook(
+        { ...api, children },
+        { address, locale: 'en', limit: 40, ancestorLimit: 24 },
+        'Book',
+        new AbortController().signal,
+      );
+      expect(result).toMatchObject({ state: 'ready', page: { kind: 'contents', selected: { state: 'here' } } });
+    }
+    expect(children.mock.calls[0]![1]).toMatchObject({ ...root, around: occurrenceId, language: search.language });
+    expect(children.mock.calls.some(([, query]) => query.cursor === 'old-viewer')).toBe(false);
+  }
 });
 
 test('chapter comments resume the title lookup at its last confirmed native cursor', async () => {
