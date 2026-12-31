@@ -16,6 +16,8 @@ import {
 } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { recordedBookState } from '../../../kernel/fake/library-entry-states';
+import { readerStateText } from '../../../shell/reader-facts';
 import { sessionQuery } from '../../../session/query';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -183,12 +185,16 @@ export const SameTitleShelves: Story = {
     const canvas = within(canvasElement);
     for (const [destination, target, status] of [
       [original, m.discovery_work_context_kind_work(), m.feed_action_in_library()],
-      [namesake, m.content_edition_heading(), m.search_shelf_options()],
+      [namesake, m.content_edition_heading(), m.feed_action_library()],
     ] as const) {
       const name = (text: string) => text.includes(target) && text.includes(status) && text.includes(destination.label);
       const link = await canvas.findByRole('link', { name });
-      await expect(link).toHaveTextContent(target);
-      await expect(link).toHaveTextContent(status);
+      if (destination === original)
+        await expect(link.textContent).toBe(readerStateText(original.type, recordedBookState('active')!, getLocale()));
+      else {
+        await expect(link.textContent).toBe('');
+        await expect(link.querySelector('svg')).toBeVisible();
+      }
       link.focus();
       await userEvent.keyboard('{Enter}');
       await expect(await canvas.findByRole('heading', { level: 1, name: destination.label })).toBeVisible();
@@ -196,8 +202,8 @@ export const SameTitleShelves: Story = {
       await expect(router.state.location.search.slot).toBe('collections');
       router.history.back();
       await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
-      // The personal controls can push the focused Edition below the phone bar after the public rows return.
-      await canvas.findByRole('link', { name: (text) => text.includes(m.feed_action_in_library()) });
+      // Wait for this specific private slot before checking keyboard return on the reloaded public page.
+      await canvas.findByRole('link', { name });
       await waitFor(async () => {
         const returned = canvas.getByRole('link', { name });
         await expect(returned).toHaveFocus();
