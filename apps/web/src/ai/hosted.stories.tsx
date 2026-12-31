@@ -1,6 +1,8 @@
 import { BookPreviewReplySchema, readBookAnswer, type InferenceTask } from '@rezics/operations/inference';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
+import { expect, waitFor } from 'storybook/test';
+import { m } from '../paraglide/messages.js';
 import { PatternStory } from '../stories/page';
 import { HostedAction, HostedOption } from './hosted';
 import { HostedTransport } from './hosted-access';
@@ -81,7 +83,7 @@ export const Guest: Story = { render: () => <Example scenario="guest" /> };
 export const Unavailable: Story = { render: () => <Example scenario="unavailable" /> };
 export const StopWaiting: Story = { render: () => <Example scenario="waiting" /> };
 
-function WithdrawnAccess() {
+function WithdrawnAccess({ reply = 'answer' }: { reply?: 'answer' | 'redacted' | 'lost' }) {
   const request = useHostedFixture('answer');
   const withdrawn = useRef(false);
   const [answer, setAnswer] = useState('');
@@ -91,8 +93,10 @@ function WithdrawnAccess() {
       value={async (command, signal) => {
         if (withdrawn.current) return { kind: 'unavailable' };
         const result = await request(command, signal);
-        if (result.kind === 'receipt') withdrawn.current = true;
-        return result;
+        if (result.kind !== 'receipt') return result;
+        withdrawn.current = true;
+        if (reply === 'lost') throw new Error('Payment response interrupted');
+        return reply === 'redacted' ? { ...result, text: null } : result;
       }}
     >
       <PatternStory visitor="Signed In" accountId={accountId}>
@@ -117,3 +121,35 @@ function WithdrawnAccess() {
 }
 
 export const AccessWithdrawnDuringPayment: Story = { render: () => <WithdrawnAccess /> };
+
+function verifyWithdrawal(message: () => string): NonNullable<Story['play']> {
+  return async ({ canvas, userEvent }) => {
+    const [first, other] = await canvas.findAllByText(m.ai_hosted_title());
+    await userEvent.click(first!);
+    await userEvent.click(await canvas.findByRole('button', { name: m.ai_hosted_quote() }));
+    const send = await canvas.findByRole('button', { name: m.ai_hosted_send() });
+    await userEvent.click(other!);
+    await expect(await canvas.findByRole('button', { name: m.ai_hosted_quote() })).toBeEnabled();
+    await userEvent.click(send);
+    await expect(await canvas.findByText(message())).toBeVisible();
+    await expect(canvas.getByText(m.ai_hosted_reference())).toBeVisible();
+    await expect(canvas.getByRole('link')).toHaveAttribute('href', expect.stringContaining('#wallet-inference'));
+    await waitFor(() => expect(canvas.queryAllByText(m.ai_hosted_title())).toHaveLength(1));
+    await expect(canvas.queryByRole('button', { name: m.ai_hosted_quote() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.ai_hosted_retry() })).toBeNull();
+  };
+}
+
+export const RedactedReceipt: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Keep the charge and withdraw other offers when the answer was withheld',
+  render: () => <WithdrawnAccess reply="redacted" />,
+  play: verifyWithdrawal(m.ai_hosted_no_answer),
+};
+
+export const InterruptedAfterWithdrawal: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Keep the Wallet reference without offering a retry after access is withdrawn',
+  render: () => <WithdrawnAccess reply="lost" />,
+  play: verifyWithdrawal(m.ai_hosted_check_wallet),
+};
