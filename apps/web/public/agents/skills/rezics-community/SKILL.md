@@ -79,7 +79,8 @@ bodies stay concealed. Reading leaves markers and notification state unchanged.
    arguments for their private terminal. Stop unless they approve the exact change there.
 4. Under publish access use `discussion_publish_own({change})` unchanged. A fresh review
    checks the Realm head, posting choices or parent and reply permission before sending.
-   The Post command has no atomic precondition for the Realm head or parent revision.
+   The command carries the reviewed author and destination versions. If a precondition
+   fails, refresh the destination and ask the person to review a new change.
    Reopen the returned Thread and Post IDs to verify the result. Respect a lock, slow mode,
    moderation decision or changed parent. Never retry in Global after a Realm denial.
 

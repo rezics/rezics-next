@@ -298,11 +298,15 @@ export function publishOwn(context: AgentContext, approved: Publication, key: st
       if (!Value.Equal(current.change, approved)) throw new AgentError('The destination changed. Review it again.');
       checkApproval();
       const fields = { body: plainBody(draft.text), visibility, licence };
+      // Keep the approved versions in the command across the gap after the final read.
+      const precondition = { authorId, realmHeadRevisionId: approved.audience.headRevisionId };
       const client = context.kernel();
       let post: ReadingPageResponse['thread']['firstPost'];
       if (destination.kind === 'thread') {
         const { kind, ...opening } = destination;
-        const { thread } = result(await client.threads.post({ ...fields, placeId, ...opening }, command(key)));
+        const { thread } = result(
+          await client.threads.post({ ...fields, placeId, ...opening, precondition }, command(key)),
+        );
         if (
           thread.kind !== 'discussion' ||
           thread.placeId !== placeId ||
@@ -317,10 +321,18 @@ export function publishOwn(context: AgentContext, approved: Publication, key: st
           throw unexpected();
         post = thread.firstPost;
       } else {
-        const boardId = approved.thread!.boardId;
-        const { threadId, parentId } = destination;
+        const { boardId, ...versions } = approved.thread!;
+        const { threadId, parentId, parentRevisionId } = destination;
         post = result(
-          await client.threads({ id: threadId }).posts.post({ ...fields, boardId, parentId }, command(key)),
+          await client.threads({ id: threadId }).posts.post(
+            {
+              ...fields,
+              boardId,
+              parentId,
+              precondition: { ...precondition, placeId, parentRevisionId, ...versions },
+            },
+            command(key),
+          ),
         ).post;
         if (
           post.threadId !== threadId ||

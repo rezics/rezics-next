@@ -273,6 +273,16 @@ test('one host-approved reply binds the parent revision and author across retrie
     expect(await request.json()).toEqual({
       parentId: reply.id,
       boardId,
+      precondition: {
+        authorId: accountId,
+        realmHeadRevisionId: null,
+        placeId: global,
+        parentRevisionId: reply.revisionId,
+        openingRevisionId: page.thread.firstPost.revisionId,
+        boardSecurityRevision: page.target.boardSecurityRevision,
+        threadSecurityRevision: page.thread.securityRevision,
+        parentSecurityRevision: reply.securityRevision,
+      },
       body: post.body,
       visibility: 'published',
       licence: 'LicenseRef-rezics-terms',
@@ -384,9 +394,9 @@ test('a manager replaces only the reviewed schedule at the observed head and los
   await expect(
     reader.call('club_prepare', { ...schedule, readingSchedule: [{ ...entry, date: '2027-02-29' }] }),
   ).rejects.toThrow('dates');
-  await expect(
-    reader.call('club_prepare', { ...schedule, readingSchedule: [{ ...entry, id: id() }] }),
-  ).rejects.toThrow('existing meeting IDs');
+  await expect(reader.call('club_prepare', { ...schedule, readingSchedule: [{ ...entry, id: id() }] })).rejects.toThrow(
+    'existing meeting IDs',
+  );
   const { change } = (await reader.call('club_prepare', schedule)) as Prepared;
   if (change.kind !== 'schedule') throw new Error('Expected schedule');
   const key = crypto.randomUUID();

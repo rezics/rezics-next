@@ -82,8 +82,13 @@ A new meeting's ID comes from the reviewer, so use the saved change verbatim.
 
 The selected host permits one exact operation. Replacing, editing or deleting the file
 ends that running host's approval. A command already handed to Kernel can still finish.
-Publication rechecks the selected destination before sending. An edit can still race
-the send. Schedule replacement carries the reviewed Realm head as its write condition.
+Publication rechecks the destination before sending. The command also carries the
+approved author and Realm head. A reply pins the original place, parent and opening
+revisions and the security versions of the board, thread and parent. A failed
+precondition requires fresh review. If the current place and thread are served on different
+database hosts, a conditional publication stops with `partition_unavailable`. Keep the
+condition and use the native editor for a separate manual review if necessary.
+Schedule replacement pins the reviewed Realm head.
 
 After a receipt, reopen the thread or schedule in a separate read session. After an
 uncertain result, look for the change first. Retry only with the identical unexpired
