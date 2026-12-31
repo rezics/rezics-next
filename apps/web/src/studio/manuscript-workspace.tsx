@@ -337,6 +337,10 @@ function ManuscriptTools({
   const placement = point?.selection.kind === 'chapter' ? point.selection.placement : undefined;
   const [navigation, setNavigation] = useState<string | null>(placement?.revisionId ?? null);
   const [chapterNumber, setChapterNumber] = useState<number>();
+  const replaceNavigation = useCallback((revision: string | null) => {
+    if (revision === null) setChapterNumber(undefined);
+    setNavigation(revision);
+  }, []);
   const [destinations] = useState(() =>
     placement && owner
       ? chapterDestinations({
@@ -469,7 +473,7 @@ function ManuscriptTools({
           }
           chapterNumber={chapterNumber}
           destinations={destinations}
-          onNavigationChange={bookHref && placement ? setNavigation : undefined}
+          onNavigationChange={bookHref && placement ? replaceNavigation : undefined}
           creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && !directOpening && (initial || listing?.returnTo))}
           bookHref={bookHref}

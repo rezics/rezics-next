@@ -658,6 +658,9 @@ function Editor({
   const Heading = bookHref || directCreation ? 'h1' : 'h2';
   const Subheading = bookHref || directCreation ? 'h2' : 'h3';
   const heading = !opening && owner?.item.title?.trim() ? owner.item.title : documentHeading;
+  const chapterPosition = chapterNumber
+    ? m.atlas_reader_chapter({ chapter: chapterNumber.toLocaleString(locale) }, options)
+    : undefined;
   const loading = phase === 'opening' || (phase === 'confirming' && !state.acknowledged);
   const done = phase === 'created' || phase === 'placed';
   const editable = !done && !loading && phase !== 'failed-read';
@@ -809,11 +812,8 @@ function Editor({
           <span>{heading}</span>
           {bookHref && (!opening || directOpening) && (
             <WorkspaceSectionButton
-              label={
-                chapterNumber
-                  ? heading + ' · ' + m.atlas_reader_chapter({ chapter: chapterNumber.toLocaleString(locale) }, options)
-                  : heading
-              }
+              label={heading}
+              position={chapterPosition}
               current={m.studio_book_outline_heading({}, options)}
               compact
             />
@@ -1000,9 +1000,7 @@ function Editor({
     ) : null;
   const placementContext = placement && !done && (
     <span>
-      {chapterNumber
-        ? m.atlas_reader_chapter({ chapter: chapterNumber.toLocaleString(locale) }, options)
-        : m.studio_book_outline_heading({}, options)}
+      {chapterPosition ?? m.studio_book_outline_heading({}, options)}
       {placement.translation && placement.language ? ' · ' + placement.language : null}
       {placement.title !== working.title || review ? (
         <>

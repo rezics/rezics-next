@@ -585,6 +585,38 @@ export const LastChapter: Story = {
   play: ({ canvasElement }) => waitForChapter(canvasElement, 'Crossing 521.'),
 };
 
+const interruptedOutline = prepareManuscript('export-long', { interruptEarlier: true });
+export const EarlierChapters: Story = {
+  name: 'Resume browsing earlier chapters after an interrupted read',
+  render: () => <PageStory {...manuscriptPreview} path={lastChapterPath} prepareFixture={interruptedOutline} />,
+  play: async ({ canvasElement }) => {
+    await waitForChapter(canvasElement, 'Crossing 521.');
+    const editor = within(canvasElement).getByRole('textbox', { name: copy().chapterText });
+    const body = within(canvasElement.ownerDocument.body);
+    const expand =
+      body.queryByRole('button', { name: m.shell_expand_navigation() }) ??
+      body.queryByRole('button', { name: m.shell_open_navigation() });
+    if (expand && !body.queryByRole('region', { name: m.studio_book_outline_label() })) await userEvent.click(expand);
+    const region = await body.findByRole('region', { name: m.studio_book_outline_label() });
+    const list = within(region);
+    const current = await list.findByText('Crossing 521');
+    const panel = region.querySelector<HTMLElement>('.studio-chapter-scroll')!;
+    await expect(current.closest('[aria-current]')).toHaveAttribute('aria-current', 'page');
+    await expect(current.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom + 1);
+    panel.scrollTop = 0;
+    await userEvent.click(await list.findByRole('button', { name: writingControlsCopy(getLocale()).retry }));
+    await list.findByText('Crossing 501');
+    const search = list.getByRole('searchbox');
+    await userEvent.type(search, 'Crossing 519');
+    await waitFor(() => expect(region.querySelectorAll('[data-chapter-row]')).toHaveLength(1), { timeout: 5000 });
+    await expect(list.getByText('Crossing 519')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(search).toHaveFocus();
+    await list.findByText('Crossing 501');
+    await expect(editor).toHaveTextContent('Crossing 521.');
+  },
+};
+
 export const ChapterPreview: Story = {
   name: 'Preview unsaved changes',
   play: async ({ canvasElement }) => {

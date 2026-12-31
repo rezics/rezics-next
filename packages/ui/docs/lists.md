@@ -173,11 +173,14 @@ Browse each example at both toolbar widths. [Cover cards](covers.md#cover-cards)
 ## Continue a scrolling list
 
 Import [`useContinuousList`](../src/hooks/use-continuous-list.tsx) from `@rezics/ui/hooks/use-continuous-list`.
-The feature owns the fetched window, retries, retention limit and cursors. This hook uses document scrolling.
+The feature owns the fetched window, retries, retention limit and cursors. The hook follows the document
+by default. For an independently scrolling panel, supply its ref as `scrollContainer` and identify
+the earlier edge with `previous.cursor`. Measurements, scroll events and position corrections stay local.
 Mark rows with the configured `rowAttribute` and a stable key. Call the returned `rememberReadingRow()` before
 changing layout to identify the batch to keep. A visible focused row takes priority over a row near the top.
 
-The trigger distance is the smaller of 720 px and 80% of viewport height. Recheck the supplied
+The trigger distance is capped at 720 px and uses 80% of the document viewport height or
+35% of the panel height. Recheck the supplied
 `beforeAutomaticCommit` guard just before replacing rows in either direction. A hidden document, a disconnected
 or inert edge, focus on the edge or a move away from it can invalidate a pending read.
 
@@ -186,6 +189,9 @@ or inert edge, focus on the edge or a move away from it can invalidate a pending
   text selections and rows with busy or expanded controls. Require fresh movement after a read. Preserve a visible row when
   prepending previous results. Guard against a change of direction while that read is pending.
   See [feed browsing](../../../apps/web/src/features/feed/home.md#feed-browsing) for the user-facing limits.
+- The [writing outline](../../../apps/web/src/studio/use-writing-outline.ts) loads automatically at either
+  panel edge. Each stable row is its own focus target. If a focused row scrolls out and retires, focus can
+  move to a visible row. The manuscript keeps its own selection and scroll position.
 - [Thread replies](../../../apps/web/src/threads/continuous-replies.tsx) opt into `automatic: true`.
   A nearby edge can trigger a read before scrolling. Supply `retiringKeys` for rows the new window would
   remove. Protect visible rows, open controls, pending actions, selection and interactive focus. A static article focused by a

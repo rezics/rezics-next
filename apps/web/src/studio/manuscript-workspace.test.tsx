@@ -173,7 +173,8 @@ test('recover an unplaced chapter on a sparse page, find an older passage and pr
 test('a chapter link verifies its exact pin beyond the replacement limit, independently of the sidebar', async () => {
   setAuthoringFixtureLocale('en');
   const { default: StudioVisit } = await import('./visit');
-  const { hostedBookNative, hostedOutlineWindowNative } = await import('./hosted-actions');
+  const actions = await import('./hosted-actions');
+  const { hostedBookNative } = actions;
   const location = await import('./hosted-draft-point-location');
   const client = new QueryClient();
   const csrfToken = 'session-fixture';
@@ -193,19 +194,20 @@ test('a chapter link verifies its exact pin beyond the replacement limit, indepe
     title: 'Same title',
   } as const;
   const point = spyOn(location, 'readDraftPointLocation').mockResolvedValue(pin);
-  const page = spyOn(hostedOutlineWindowNative, 'readOutlineWindow').mockImplementation(async ({ cursor }) => {
-    const start = Number(cursor);
-    const items = Array.from({ length: Math.min(20, 521 - start) }, (_, index) => {
-      const position = start + index;
-      if (position === pin.position) return pin;
-      const address = { occurrenceId: id(1000 + position), parentId: null, position };
-      if (position === 1) return { ...pin, ...address };
-      return { ...address, kind: 'chapter', availability: 'unavailable' } as const;
-    });
-    const nextCursor = start + items.length < 521 ? String(start + items.length) : null;
+  const reused = { occurrenceId: id(1001), number: 2, parts: ['Earlier'], target: pin.target, title: pin.title };
+  const selected = { ...reused, occurrenceId, number: 521, parts: ['Later'] };
+  const page = spyOn(actions, 'readHostedChapterWindow').mockImplementation(async ({ data: { query } }) => {
+    const byNumber = 'fromChapter' in query;
     return {
       ok: true,
-      value: { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null, items, nextCursor },
+      value: {
+        catalogueId,
+        revisionId,
+        chapterCount: 521,
+        firstChapter: byNumber ? 2 : 502,
+        lastChapter: byNumber ? 21 : 521,
+        items: [byNumber ? reused : selected],
+      },
     };
   });
   const open = (outlineRevision: string, manuscript: string) =>
@@ -256,21 +258,29 @@ test('a chapter link verifies its exact pin beyond the replacement limit, indepe
       });
       expect(exact.host.textContent).toContain('Pinned version: ' + prior.revisionId);
       expect(whole).not.toHaveBeenCalled();
-      expect(page.mock.calls.map(([request]) => request.cursor)).toEqual([null]);
-
-      const readsBeforeSearch = read.mock.calls.length;
-      const search = getByRole(exact.host, 'searchbox');
-      await act(async () => {
-        fireEvent.change(search, { target: { value: '521' } });
+      const search = await waitFor(() => getByRole(exact.host, 'searchbox'));
+      expect(page.mock.calls[0]?.[0]?.data).toMatchObject({
+        catalogueId,
+        revisionId,
+        expectedViewer: viewer,
+        query: { around: occurrenceId },
       });
-      const later = getByRole(exact.host, 'button', { name: 'Search later chapters' });
-      later.focus();
-      await act(async () => later.click());
-      expect(document.activeElement).toBe(later);
-      expect(exact.host.textContent).toContain('This chapter · Same title');
-      await act(async () => later.click());
-      expect(document.activeElement?.getAttribute('aria-current')).toBe('page');
-      expect(document.activeElement?.textContent).toMatch(/521\s*Same title/);
+      const current = () => exact.host.querySelector('[data-chapter-row][aria-current="page"]');
+      expect(current()?.textContent).toMatch(/521\s*Same title/);
+      const readsBeforeSearch = read.mock.calls.length;
+      search.focus();
+      await act(async () => {
+        fireEvent.change(search, { target: { value: '第 ２ 章' } });
+      });
+      const other = await waitFor(() => getByRole(exact.host, 'link', { name: /2\s*Same title/ }));
+      expect(other.getAttribute('href')).toContain(reused.occurrenceId);
+      expect(current()).toBeNull();
+      expect(page.mock.calls.at(-1)?.[0]?.data.query).toEqual({ fromChapter: 2 });
+      await act(async () => {
+        fireEvent.keyDown(search, { key: 'Escape' });
+      });
+      expect(document.activeElement).toBe(search);
+      expect(current()?.textContent).toMatch(/521\s*Same title/);
       expect(read).toHaveBeenCalledTimes(readsBeforeSearch);
     } finally {
       await exact.close();
