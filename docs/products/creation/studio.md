@@ -280,7 +280,7 @@ In the sample manuscript, [open chapter 521](https://storybook.rezics.com/?path=
 The sidebar opens at the chapter you are editing. On a phone, tap the book title to open it.
 Scroll either way, or search by title, part name or chapter number. Press Enter to open a match.
 Press Escape to clear the search and resume browsing. **Back to current chapter** brings
-the open chapter into view.
+the open chapter into view. [Try returning after sign-in](../../journeys/writing.md#try-return-to-the-end-of-a-long-manuscript).
 
 If you remember a sentence you cut, choose **Find in earlier versions** in that chapter's
 history. [Search the page](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),

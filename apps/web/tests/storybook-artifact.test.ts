@@ -68,7 +68,6 @@ test.each([
   'apps/browser-scripts/src/scripts-manager.tsx',
   'apps/browser-scripts/examples/quotation.user.js',
   'scripts/storybook/toolbar.ts',
-  'docs/owner.md',
   'docs/journeys/reading.md',
   'apps/web/scripts/browser-chunks.ts',
   'apps/web/scripts/storybook-publication.ts',
@@ -121,12 +120,11 @@ Check the title.
     await writeFile(topic, task);
     const modes = ['full', 'screenshot-test'] as const;
     const initial = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
-    if (input === 'docs/owner.md') {
-      await writeFile(owner, '# Find a book\n\nOther instructions.');
-      expect(await readStorybookArtifactIdentity(directory, 'full', {})).toBe(initial[0]);
+    if (input === 'docs/journeys/reading.md') {
       await writeFile(owner, '# Look up a book');
-    } else if (input === 'docs/journeys/reading.md') {
       await writeFile(topic, task.replace('terms: books', 'terms: books | reading'));
+      expect(await readStorybookArtifactIdentity(directory, 'full', {})).toBe(initial[0]);
+      await writeFile(topic, task.replace('## Read', '## Read a book'));
     } else await writeFile(join(directory, input), 'changed');
     const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
     expect(changed[0]).not.toBe(initial[0]);

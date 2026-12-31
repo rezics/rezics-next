@@ -15,7 +15,8 @@ Keep individual filter changes and edit them before running the next search.
 Choose **Turn this into filters with AI** and select [how to run the model](../knowledge/ai.md).
 An agent can perform the same task with the [Reading tools](../../../apps/web/public/agents/skills/rezics-reading/SKILL.md).
 You can also set filters directly. Check the proposed filters before choosing **Find books**.
-In this example the reader can review the following distinctions.
+Try the [private shelf](https://storybook.rezics.com/?path=/story/books-choice--my-shelf)
+and [compare the evidence](../../journeys/discovery.md#try-pick-a-book-with-your-own-model) for the exact edition.
 
 | Requested | Evidence and decision |
 | --- | --- |

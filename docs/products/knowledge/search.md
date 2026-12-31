@@ -37,7 +37,8 @@ Available filters depend on the type and the recorded information.
 
 Select the search field to see the current scope and filters. Enter a keyword to search within
 that selection. Clear the text to keep browsing with the same filters. Use Back to return to
-the catalogue. To start over across the site, choose **Search REZICS**.
+the catalogue. [Share a filtered search](../../journeys/discovery.md#try-share-a-filtered-book-search)
+to see which choices another reader can reopen. To start over across the site, choose **Search REZICS**.
 
 ## Choose a length
 
@@ -55,9 +56,10 @@ characters belongs to **200K–500K**. Remove one choice above the results or ch
 requires a known count.
 
 [Reopen the two choices](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
-The three matching titles include a book from the next page of the unfiltered example.
+Three books match. The four classics have no recorded length and appear again when you clear both ranges.
 Compare the author, premise and available length. A date can help distinguish namesakes.
-Open a book for its publishing history.
+Open a book for its publishing history. [Go back and remove one range](../../journeys/discovery.md#try-choose-book-lengths)
+to check which books remain.
 
 Where advanced search is available, you can combine length with genre or tags. Options
 suggested from this page can narrow the whole search. Choose **Browse filter options**

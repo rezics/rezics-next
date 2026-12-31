@@ -3,8 +3,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
-import { journeyPath } from '../../../scripts/storybook/journeys.ts';
-import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
 import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
 import { observeStorybook, settle } from '../scripts/screenshots.ts';
@@ -133,12 +131,7 @@ describe('Storybook catalogue', () => {
   }, 45_000);
 
   test('resolves review shortcuts, including direct links to hidden outcomes', () => {
-    expect(web['journeys--docs']?.title).toBe('Journeys/All journeys');
-    for (const { id, title } of readJourneyDirectory(root).journeyTopics) {
-      const entry = web[journeyPath(id).slice('/docs/'.length)];
-      expect(entry, id).toMatchObject({ type: 'docs', title: 'Journeys/' + title });
-      expect(entry?.tags, id).toContain('dev');
-    }
+    expect(Object.values(web).some(({ title }) => title.startsWith('Journeys/'))).toBe(false);
     for (const id of [
       'pages-discovery-home--signed-in',
       'patterns-search-work-context--homonyms',
@@ -327,9 +320,11 @@ describe('Storybook catalogue', () => {
         expect(entry?.type, path).toBe(type);
         expect(entry?.tags, path).toContain('dev');
       }
+      expect(await docs.getByRole('link', { name: 'Handbook journeys' }).getAttribute('href')).toBe(
+        'https://handbook.rezics.com/journeys/',
+      );
       const paths = links.map(({ path }) => path);
       for (const path of [
-        '/docs/journeys--docs',
         '/story/zones-books--index',
         '/story/book-works-dream-of-the-red-chamber--signed-out',
         '/story/book-works-dream-of-the-red-chamber--home',
@@ -385,44 +380,26 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('Journeys keeps every step of a matching task and restores a filtered return', async () => {
+  test('the manager offers both Handbook tasks for a shared example and follows the selected story', async () => {
     await withPage(async (page) => {
-      const docs = await overview(page, 'locale:zh-Hant');
-      await docs.getByRole('link', { name: 'Journeys', exact: true }).press('Enter');
-      await docs.getByRole('link', { name: 'Tags and catalogue' }).press('Enter');
-      await docs.getByRole('heading', { name: 'Assess a tag' }).waitFor();
-      const search = docs.getByRole('searchbox', { name: 'Filter journeys' });
-      const id = 'pages-work-tag-reading--time-loop-vote';
-      await search.fill('https://storybook.rezics.com/?path=/story/' + id + '&globals=locale:zh-Hans');
-      const steps = docs.getByRole('navigation', { name: 'Reader tasks' }).getByRole('listitem');
-      expect(await steps.count()).toBe(3);
-      await docs.getByRole('link', { name: 'All journeys' }).press('Enter');
-      await docs.getByRole('heading', { name: 'Reader journeys' }).waitFor();
-      await search.fill('Find a long book');
-      await docs.getByRole('link', { name: 'Check matching books' }).waitFor();
-      expect(await docs.getByRole('link', { name: 'Find a long book', exact: true }).getAttribute('href')).toBe(
-        'https://handbook.rezics.com/products/knowledge/search/#find-a-long-book',
-      );
-      await search.fill('標籤投票');
-      const vote = docs.getByRole('link', { name: 'Vote on Time loop' });
-      await vote.press('Enter');
-      await page.waitForURL((url) => url.searchParams.get('path') === '/story/' + id);
-      expect(new URL(page.url()).searchParams.get('globals')).toContain('locale:zh-Hant');
-      await page.goBack();
-      await vote.waitFor();
-      expect(await search.inputValue()).toBe('標籤投票');
-      expect(await vote.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
-
-      // The public-links example belongs to two tasks. Return to the one that was opened.
-      await search.fill('lists');
-      const saved = docs.locator('[data-journey="Check which saved links are public"]');
-      await saved.locator('summary').press('Enter');
-      const publicLinks = saved.getByRole('link', { name: 'View the public links' });
-      await publicLinks.press('Enter');
-      await page.waitForURL((url) => url.searchParams.get('path') === '/story/pages-library-saved-links--shared-links');
-      await page.goBack();
-      await publicLinks.waitFor();
-      expect(await publicLinks.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
+      await page.goto(new URL('?path=/story/discover-search-book-results--complete-book-list', server.url).href);
+      const button = page.getByRole('button', { name: 'Related guides' });
+      const guides = page.getByRole('dialog', { name: 'Related guides in the Handbook' });
+      await button.press('Enter');
+      const links = guides.getByRole('link');
+      await links.first().waitFor();
+      const discovery = 'https://handbook.rezics.com/journeys/discovery/#try-';
+      expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual([
+        discovery + 'choose-book-lengths',
+        discovery + 'share-a-filtered-book-search',
+      ]);
+      await page.keyboard.press('Escape');
+      await guides.waitFor({ state: 'hidden' });
+      await page.locator('[data-item-id="discover-search-book-results--character-bands"]').click();
+      await button.press('Enter');
+      await links.first().waitFor();
+      expect(await links.count()).toBe(1);
+      expect(await links.first().getAttribute('href')).toBe(discovery + 'choose-book-lengths');
     });
   }, 120_000);
 

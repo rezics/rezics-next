@@ -1,6 +1,6 @@
 # Personal library
 
-[All journeys](README.md) · [Filter these examples in Storybook](https://storybook.rezics.com/?path=/docs/journeys-library--docs)
+[All journeys](README.md) · [Filter this topic](README.md?topic=library)
 
 Each link opens a separate sample. Stay in one example to follow a change, then use Back to return.
 The linked guides explain access and the checks needed in the product.

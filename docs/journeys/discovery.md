@@ -1,6 +1,6 @@
 # Discovery and reading
 
-[All journeys](README.md) · [Filter these examples in Storybook](https://storybook.rezics.com/?path=/docs/journeys-discovery--docs)
+[All journeys](README.md) · [Filter this topic](README.md?topic=discovery)
 
 Each link opens a separate sample. Stay in one example to follow a change, then use Back to return.
 The linked guides explain access and the checks needed in the product.
@@ -14,7 +14,7 @@ The linked guides explain access and the checks needed in the product.
 **Guest or private shelf** · Find a light Chinese book up to 200,000 characters. Avoid tragedy. Compare
 purchase and reading evidence.
 
-1. [Review the public source](https://storybook.rezics.com/?path=/story/books-choice--guest)
+1. [Review the public source](https://storybook.rezics.com/?path=/story/books-choice--guest&globals=visitor:guest)
 2. [Check book and edition evidence](https://storybook.rezics.com/?path=/story/books-choice--my-shelf)
 3. [Resume a search and an uncertain queue save](https://storybook.rezics.com/?path=/story/books-choice--interrupted)
 
@@ -60,8 +60,8 @@ approval. The example spends no money.
 
 **Guest** · Look for a short novel or a long one. Skip books in the middle without entering exact numbers.
 
-1. [Choose 100K–200K and 500K–1M](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
-2. [Start with both ranges applied](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands)
+1. [Choose 100K–200K and 500K–1M](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list&globals=visitor:guest)
+2. [Start with both ranges applied](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands&globals=visitor:guest)
 
 Three books match. Open The House of Small Repairs and go back. Remove only the shorter range.
 Two books remain. Choose Any to bring back the four classics with no recorded length.
@@ -77,8 +77,8 @@ Two books remain. Choose Any to bring back the four classics with no recorded le
 
 **Guest with advanced filters enabled** · Compare printings of The Mapmaker’s Winter. Find the French edition from Slate Press.
 
-1. [Compare the two printings from 2017 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-results--winter-catalogue)
-2. [Choose French and Slate Press in Filters](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
+1. [Compare the two printings from 2017 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-results--winter-catalogue&globals=visitor:guest)
+2. [Choose French and Slate Press in Filters](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters&globals=visitor:guest)
 
 Open the large-print edition. Go back and remove the publisher alone. Both French translations
 should now be visible.
@@ -95,9 +95,9 @@ should now be visible.
 **Guest with advanced filters enabled** · Find The Glass Almanac with at least a million characters and
 100 chapters. Require Stargazing and exclude Warfare.
 
-1. [Find The Glass Almanac](https://storybook.rezics.com/?path=/story/discover-search-book-results--glass-almanac)
-2. [Add a tag exclusion](https://storybook.rezics.com/?path=/story/discover-search-book-results--length-and-tags)
-3. [Check matching books](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac)
+1. [Find The Glass Almanac](https://storybook.rezics.com/?path=/story/discover-search-book-results--glass-almanac&globals=visitor:guest)
+2. [Add a tag exclusion](https://storybook.rezics.com/?path=/story/discover-search-book-results--length-and-tags&globals=visitor:guest)
+3. [Check matching books](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac&globals=visitor:guest)
 
 Remove only Warfare to see two matches. Return from Mira Vale’s book and check the title, Stargazing
 and both minimums.
@@ -117,9 +117,9 @@ and both minimums.
 **Guest with advanced filters enabled** · Open Length & tags. Add a tag and search all matches for 猫.
 Inspect the eighth tag, go back and require the ninth tag on page two. Apply and reopen the filters.
 
-1. [Try a tag filter](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--title-and-tags)
-2. [Find 猫 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--namesakes)
-3. [Verify the applied tag](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--revisit-ninth-tag)
+1. [Try a tag filter](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--title-and-tags&globals=visitor:guest)
+2. [Find 猫 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--namesakes&globals=visitor:guest)
+3. [Verify the applied tag](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--revisit-ninth-tag&globals=visitor:guest)
 
 Return to the selected tag’s details. The identifier ends in 000009 and the scheme is Settings. The
 eighth result belongs to Themes.
@@ -141,7 +141,7 @@ which filters a visitor gets when opening it.
 
 1. [Browse the book results](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
 2. [Review the genre filter](https://storybook.rezics.com/?path=/story/discover-search-book-results--member-criteria)
-3. [Open the shared search](https://storybook.rezics.com/?path=/story/discover-search-book-results--shared-book-search)
+3. [Open the shared search](https://storybook.rezics.com/?path=/story/discover-search-book-results--shared-book-search&globals=visitor:guest)
 
 Reopen the link as a guest. Check the genre and the guest’s own access before comparing the results
 with the member’s list.
@@ -158,7 +158,7 @@ with the member’s list.
 **Guest and signed-in reader** · On page two of Editions, check how many of the paperback’s 120
 chapters are online. As a member, save different places in the serial and bunko editions.
 
-1. [Compare available chapters](https://storybook.rezics.com/?path=/story/pages-library-books--edition-coverage)
+1. [Compare available chapters](https://storybook.rezics.com/?path=/story/pages-library-books--edition-coverage&globals=visitor:guest)
 2. [Choose a Japanese edition](https://storybook.rezics.com/?path=/story/pages-library-books--reading-editions)
 3. [Resume the bunko edition](https://storybook.rezics.com/?path=/story/pages-library-books--saved-editions)
 

@@ -1,5 +1,6 @@
-import { matches } from './component-choices.ts';
+import { matches } from '../guide-search.ts';
 
+export const handbookOrigin = 'https://handbook.rezics.com';
 export const storybookOrigin = 'https://storybook.rezics.com';
 export const capacityTerms = [
   'capacity',
@@ -13,7 +14,8 @@ export const capacityTerms = [
 ];
 
 export function journeyPath(topic?: string) {
-  return topic ? `/docs/journeys-${topic}--docs` : '/docs/journeys--docs';
+  if (topic === 'capacity') return '/journeys/#large-collections';
+  return topic ? `/journeys/${topic}/` : '/journeys/';
 }
 
 type Reference = { label: string; source: string; url: string };

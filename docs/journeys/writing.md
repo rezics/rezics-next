@@ -1,6 +1,6 @@
 # Writing and publishing
 
-[All journeys](README.md) · [Filter these examples in Storybook](https://storybook.rezics.com/?path=/docs/journeys-writing--docs)
+[All journeys](README.md) · [Filter this topic](README.md?topic=writing)
 
 Each link opens a separate sample. Stay in one example to follow a change, then use Back to return.
 The linked guides explain access and the checks needed in the product.
@@ -54,8 +54,8 @@ press Enter to switch chapters.
 what happens to the link after withdrawal.
 
 1. [Check the share link](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--share-opening)
-2. [Read as a guest](https://storybook.rezics.com/?path=/story/pages-book-shared-original--guest)
-3. [Revisit the withdrawn link](https://storybook.rezics.com/?path=/story/pages-book-shared-original--withdrawn)
+2. [Read as a guest](https://storybook.rezics.com/?path=/story/pages-book-shared-original--guest&globals=visitor:guest)
+3. [Revisit the withdrawn link](https://storybook.rezics.com/?path=/story/pages-book-shared-original--withdrawn&globals=visitor:guest)
 
 The guest sees the published title. Revisit the withdrawn link and check that it reveals neither the
 draft nor the old opening.
@@ -110,8 +110,8 @@ edition.
 **Guest to member** · Choose the third post as a guest. After signing in, follow the parent link to
 check which post you’re answering.
 
-1. [Read the discussion](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--signed-out-discussion)
-2. [Check the reply target](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-from-guest)
+1. [Read the discussion](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--signed-out-discussion&globals=visitor:guest)
+2. [Check the reply target](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-from-guest&globals=visitor:guest)
 3. [Resume the reply](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-after-sign-in)
 
 Return to the composer. The third post remains the parent even when another reply has appeared in the

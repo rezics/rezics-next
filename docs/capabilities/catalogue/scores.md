@@ -68,6 +68,8 @@ Open **Reviews → Advanced ratings** to explore other points of view.
   or follows, or search public communities by name or address. Use the introduction to identify
   a community. Compare its overall rating with Global, expand the distribution or browse its questions.
 
+[Compare two Pacing questions](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--similar-rating-questions)
+or [find one across communities](../../journeys/ratings.md#try-find-a-rating-question-across-communities).
 Each list keeps its own search and page when you open a question and go back.
 If a page has no visible results and offers **Next page**, keep going or narrow your search.
 
