@@ -247,6 +247,11 @@ at least 60 seconds to clear at unchanged rates. Zero or negative net service le
 unable to drain. Compare oldest age separately with the owner deadline. A drain estimate cannot prove
 freshness. Use [worker observations](search-capacity.md) to check continuous demand.
 
+Supply a queue duration in either `windowMs` or `windowUs`. For a partition observation, pass
+`elapsedUs` unchanged as `windowUs` and use log positions throughout. Only the final `drainMs`
+is rounded up. An unknown duration leaves the drain time of a nonempty queue unknown.
+Hotspot windows, oldest ages and deadlines remain in milliseconds.
+
 For each contended resource, multiply writes during its window by copies inspected per write and
 occupied slot-microseconds per copy. Include failed attempts in that price. Charge separate rows
 for CPU, disk and locks. One serialized target in the example needs 1,010,000 slot-microseconds

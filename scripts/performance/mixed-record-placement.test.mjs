@@ -61,6 +61,14 @@ test('drain subtracts continuing arrivals and distinguishes overload from missin
   assert.equal(queueDrain({ ...queue, backlog: 0 }).drainMs, '0');
 });
 
+test('relay windows retain microseconds until the final drain estimate is rounded up', () => {
+  const queue = { windowUs: '1000001', arrivals: '99', completions: '100', backlog: '1001' };
+  assert.equal(queueDrain(queue).drainMs, '1001002');
+  assert.equal(queueDrain({ ...queue, windowUs: '9007199254740993', backlog: '1000' }).drainMs, '9007199254740993');
+  assert.equal(queueDrain({ ...queue, windowUs: null }).drainMs, null);
+  assert.throws(() => queueDrain({ ...queue, windowMs: 1000 }), /either windowMs or windowUs/);
+});
+
 test('one serial hot key may saturate while the worker pool has spare capacity', () => {
   const hot = { windowMs: 1000, writes: 101, copiesPerWrite: 10, slotUsPerCopy: 1000 };
   assert.equal(hotspotCost({ ...hot, slots: 1 }).spareSlotUs, '-10000');

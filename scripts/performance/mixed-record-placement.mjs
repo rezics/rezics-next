@@ -62,7 +62,9 @@ function storage(records, sample, budget) {
 
 // Count arrivals and useful completions in one continuously backlogged window.
 export function queueDrain(row) {
-  const window = integer(row, 'windowMs', true);
+  if (row.windowMs != null && row.windowUs != null) throw Error('Supply either windowMs or windowUs');
+  const ms = integer(row, 'windowMs', true);
+  const windowUs = ms == null ? integer(row, 'windowUs', true) : ms * 1000n;
   const arrivals = integer(row, 'arrivals');
   const completions = integer(row, 'completions');
   const backlog = integer(row, 'backlog');
@@ -70,7 +72,8 @@ export function queueDrain(row) {
   const deadline = integer(row, 'deadlineMs');
   const net = arrivals == null || completions == null ? null : completions - arrivals;
   let drain = backlog === 0n ? 0n : null;
-  if (backlog != null && net != null && net > 0n && window != null) drain = ceil(backlog * window, net);
+  if (backlog != null && net != null && net > 0n && windowUs != null)
+    drain = ceil(backlog * windowUs, net * 1000n);
   return {
     ...row,
     netPerWindow: decimal(net),
