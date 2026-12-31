@@ -39,7 +39,10 @@ export async function verifyAgentIdentityRecoveryArtifactReadiness(
   const cut = await readAgentIdentityRecoveryArtifactInTransaction(tx, artifact, resources.pool, {
     deadline: resources.deadline,
   });
-  if (cut.state === 'absent') return { state: 'not-recovery' };
+  if (cut.state === 'absent')
+    return source?.searchObservation
+      ? { state: 'pending', gap: 'agent-identity-recovery-inventory-unavailable' }
+      : { state: 'not-recovery' };
   if (cut.state === 'pending') return { state: 'pending', gap: cut.gap };
   if (
     artifact.accounts.length > 0 &&
@@ -102,8 +105,8 @@ export async function verifyAgentIdentityRecoveryArtifactReadiness(
     return { state: 'pending', gap: 'agent-identity-recovery-event-unavailable' };
   const effects = (
     await tx.query(
-      `SELECT position FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer='effects' AND position >= $2 FOR SHARE`,
-      [event.partition, event.locator.position.toString()],
+      `SELECT position FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer='effects' AND position >= $2 AND epoch=$3 FOR SHARE`,
+      [event.partition, event.locator.position.toString(), eventRow.epoch],
     )
   ).rows[0];
   if (!effects) return { state: 'pending', gap: 'agent-identity-recovery-effects-pending' };

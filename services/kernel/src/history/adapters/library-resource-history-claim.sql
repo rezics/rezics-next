@@ -21,4 +21,10 @@ WITH due AS MATERIALIZED (
   FROM claimed c JOIN core.partition p USING(partition_no)
   WHERE j.job_id=c.job_id AND j.phase='pending' AND p.write_state='active' AND p.epoch<>c.partition_epoch
 )
-SELECT job_id,partition_no,locator,selected_original_id,partition_epoch,ticket FROM claimed LIMIT 1;
+SELECT job_id,partition_no,locator,selected_original_id,partition_epoch,ticket,
+       :receiver::text='account-copy' AND EXISTS (
+         SELECT FROM core.agent_identity_history_copy c WHERE c.partition_no=w.partition_no
+           AND c.artifact_type=CASE WHEN octet_length(w.locator)=14 THEN 'outbox-event/v1' ELSE 'command-receipt/v1' END
+           AND c.locator=w.locator
+       ) AS identity_copy
+FROM claimed w LIMIT 1;
