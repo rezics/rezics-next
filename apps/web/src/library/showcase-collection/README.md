@@ -19,12 +19,12 @@ copied-from link and work contributors stay with the identities they describe.
 
 ## Complete review visits
 
-Start with [Book collection](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) or
-[Mixed books, games and animation](https://storybook.rezics.com/?path=/story/pages-collections-showcase--mixed-media)
+Start with [Book collection](https://storybook.rezics.dev/?path=/story/pages-collections-showcase--books) or
+[Mixed books, games and animation](https://storybook.rezics.dev/?path=/story/pages-collections-showcase--mixed-media)
 under Lists → Collections → Collection Visit. The [visit stories](../../stories/lists/collections/collection-showcase.stories.tsx)
 also cover a signed-in member, an owner, a saved grid address, filtered Books, an empty Collection, a sparse members
-window and an unavailable read. The [prior Book link](https://storybook.rezics.com/?path=/story/pages-library-collection--complete-book-list)
-and [prior mixed-media link](https://storybook.rezics.com/?path=/story/pages-library-collection--complete-mixed-media)
+window and an unavailable read. The [prior Book link](https://storybook.rezics.dev/?path=/story/pages-library-collection--complete-book-list)
+and [prior mixed-media link](https://storybook.rezics.dev/?path=/story/pages-library-collection--complete-mixed-media)
 remain available as archived aliases. Use the locale, viewport and theme toolbar on each visit.
 
 These PageStory visits use the installed application router, Collection reader and Subject destinations. One

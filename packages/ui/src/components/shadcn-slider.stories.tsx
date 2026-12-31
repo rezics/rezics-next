@@ -3,6 +3,7 @@ import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 import { useId, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Slider } from '@rezics/ui/shadcn/slider';
+import { developmentSites } from '../../../../scripts/development-sites';
 import { useLocale } from './locale';
 import { AvatarZoom } from '../stories/avatar-zoom';
 import zoomSource from '../stories/avatar-zoom.tsx?raw';
@@ -51,8 +52,7 @@ export const Default: Story = {
       codePanel: true,
       source: { code: zoomSource },
       description: {
-        story:
-          'Drag or use the arrow keys to zoom from 100% to 300%. Choose a PNG or JPEG in [Profile](https://storybook.rezics.com/?path=/story/pages-account-settings--profile-workspace) to try the same ten-point steps alongside position controls.',
+        story: `Drag or use the arrow keys to zoom from 100% to 300%. Choose a PNG or JPEG in [Profile](${developmentSites.storybook}/?path=/story/pages-account-settings--profile-workspace) to try the same ten-point steps alongside position controls.`,
       },
     },
   },

@@ -15,7 +15,7 @@ Open **Lists** at `/collections`. Browse public Collections, sort by **Most foll
 or entry link. The curator may have included the same book twice. **Find this entry in the Collection**
 shows the entries near the one you opened. Choose a nearby entry to read its full note.
 
-In the sample guide, [open the second appearance of The Little Prince](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--read-exact-occurrence).
+In the sample guide, [open the second appearance of The Little Prince](https://storybook.rezics.dev/?path=/story/pages-collection-exact-member-share--read-exact-occurrence).
 Use the note to [identify it after a move](../../journeys/lists.md#try-share-one-entry-in-a-list).
 
 Open a work and use **Back to collection** or browser Back. If you started from an entry link
@@ -76,7 +76,7 @@ open **Chapter records**. **Public collections** finds guides that include the s
    atlases or open **Sources**. A citable fact there can start a [private note](knowledge.md).
    Publishing a list or note is a separate decision.
 
-Try [choosing chapters from two translations](https://storybook.rezics.com/?path=/story/catalogue-subject-comparison--chapter-selection).
+Try [choosing chapters from two translations](https://storybook.rezics.dev/?path=/story/catalogue-subject-comparison--chapter-selection).
 Keep both chapters numbered 3, then [reopen the plan](../../journeys/lists.md#try-make-a-reading-plan-across-translations).
 
 For example, an episode might use parts of chapters 10 and 13. If the bilingual volume prints
@@ -165,7 +165,7 @@ numbers. For example, in a list of 300 readings you could ask for a gentler intr
 If you started with a filter, choose **Edit → Suggest order**. The results show each matching
 work once. Step through the pages of the original list to choose the exact appearances of
 works on this results page. An empty page can still have a **Next page**. Changing list pages
-clears your checks in this panel. Try the [seminar list](https://storybook.rezics.com/?path=/story/patterns-collection-editor--order-seminar)
+clears your checks in this panel. Try the [seminar list](https://storybook.rezics.dev/?path=/story/patterns-collection-editor--order-seminar)
 where the first match is on the second list page.
 
 1. Check the titles and page numbers. [Ask your assistant](../platform/agent-handoff.md)
@@ -192,7 +192,7 @@ If a paid reply is missing, check **Wallet** with the quote ID. **Retry the same
 can start the original call if it never arrived. A receipt for a completed call cannot
 recover the proposal. **Stop waiting and check Wallet** ends the wait and keeps the quote
 ID available to record. Hiding Platform Agent in Settings leaves a submitted payment
-available for review. Try the [simulated payment](https://storybook.rezics.com/?path=/story/patterns-collection-editor--hosted-seminar)
+available for review. Try the [simulated payment](https://storybook.rezics.dev/?path=/story/patterns-collection-editor--hosted-seminar)
 on the second list page.
 
 ### Consider the whole filtered result

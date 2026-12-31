@@ -38,7 +38,7 @@ The Storybook toolbar and scripted language changes leave the site's language co
 ## Start with a decision
 
 Use [Reader journeys](../../../../docs/journeys/README.md) to follow a task across pages,
-or [Overview](https://storybook.rezics.com/?path=/docs/overview--docs) for the starting views. The table
+or [Overview](https://storybook.rezics.dev/?path=/docs/overview--docs) for the starting views. The table
 pairs each visit with an observable result. Hidden interaction stories exercise a transition from that
 starting point. The source links identify what to review. They carry no claim of browser or native acceptance.
 

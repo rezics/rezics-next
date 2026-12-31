@@ -11,12 +11,12 @@ order, open the exact episode, and return to the same window. Edit a classificat
 film's gallery or in a post. The post keeps its reading and reply controls. The gallery opens the
 video's own page. Duration, host and playback availability do not choose the form.
 
-- A [regular video](https://storybook.rezics.com/?path=/story/pages-library-games--video-work)
+- A [regular video](https://storybook.rezics.dev/?path=/story/pages-library-games--video-work)
   opens with playback, title, Like, Save and inline comments. Expand the description for details,
   reviews, topics and questions. Save leads to collections and viewing records. On Global, More
   opens a personal rating. Read the question and private vote on demand. Keep playback mounted.
 - A single current, selected `rezics:videoForm` of `standalone` gives a
-  [video essay or one-off special](https://storybook.rezics.com/?path=/story/pages-library-games--standalone-video)
+  [video essay or one-off special](https://storybook.rezics.dev/?path=/story/pages-library-games--standalone-video)
   prominent ratings and viewing status. Missing or conflicting forms keep the regular layout.
 
 Both forms share the [watch tools](../creation/video.md#watch-a-cut) and the
@@ -42,21 +42,21 @@ the parent score on its own page. On a season or episode, the parent name and
 rating link identify whose reviews will open. Choose **Season ratings** for the season’s own score and
 reviews. **Series ratings** opens the programme, including for a special directly attached to the series.
 
-Open [episode 21](https://storybook.rezics.com/?path=/story/pages-library-anime--episode) in the sample
+Open [episode 21](https://storybook.rezics.dev/?path=/story/pages-library-anime--episode) in the sample
 season. Choose episode 22 in the carousel or choose **See all** to open the list beside discussion.
 On a phone the list comes first. The title, selected episode and discussion change together. The list
 stays open and progress remains independent. **Back to seasons and episodes** reveals the exact
-membership. On the [season](https://storybook.rezics.com/?path=/story/pages-library-anime--season),
+membership. On the [season](https://storybook.rezics.dev/?path=/story/pages-library-anime--season),
 the range carousel scrolls to **21–22** and the selected row has a soft background. Swipe or use the
 arrows to browse ranges. Selecting **16–20** replaces only the rows below the carousel.
 
-On [an episode with video](https://storybook.rezics.com/?path=/story/pages-library-anime--episode-with-video),
+On [an episode with video](https://storybook.rezics.dev/?path=/story/pages-library-anime--episode-with-video),
 **See all** opens the watch panel. Switch between episodes, chapters and the transcript when available.
 Choosing a chapter seeks within the current cut. Opening the list alone starts no playback.
 Close the panel with its close button or Escape. Every episode uses the [usual site navigation](../../../apps/web/src/shell/README.md#global-sidebar).
 Collapse the desktop sidebar to give the picture more room. On phones, open navigation from the header.
 
-A [shared episode link](https://storybook.rezics.com/?path=/story/pages-library-anime--direct-episode)
+A [shared episode link](https://storybook.rezics.dev/?path=/story/pages-library-anime--direct-episode)
 can open without a list visit. Show the current position and a route to the parent when the episode has
 a clear disclosed membership. Show nearby episodes only when that exact occurrence is visible in the
 current window. Keep competing placements in Details when the source does not identify which one to use.
@@ -134,7 +134,7 @@ production editor; independent field examples stay supplementary.
 The entry follows the existing contribution menu's Realm restrictions.
 
 From [Video](create.md#create-a-video-work), open the editor for a film, show, season or
-[episode](https://storybook.rezics.com/?path=/story/pages-catalogue-film-television-and-episode-editor--programme-episode).
+[episode](https://storybook.rezics.dev/?path=/story/pages-catalogue-film-television-and-episode-editor--programme-episode).
 The `type` query preselects a released screen Type and leaves it editable. A visit from an existing
 series or season keeps its own parent and part. A private classification visit also takes precedence.
 For a film or an episode, **Add a watch link** records one destination and its citation on that entry.

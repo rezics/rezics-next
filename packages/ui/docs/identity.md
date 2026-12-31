@@ -29,10 +29,10 @@ In Design Foundations, find the second Rae Reader by handle. Compare these two w
 change. Both keep the handle and current role in `ContentItem.metadata` and explain a blocked change in
 `preview`. A reader can distinguish the last owner from an account that failed to load before opening anything.
 
-- Use [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--inline-review)
+- Use [Inline review](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--inline-review)
   for a short explanation or to compare several records. Keep the identity above the open disclosure.
   Repeating it inside can look like the start of another row. Opening a detail moves later rows down.
-- Use [Role review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--role-review)
+- Use [Role review](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--role-review)
   to focus on one proposed change. A dialog preserves row positions but obscures the list. Repeat the name
   and distinguishing handle in its title. Escape returns to the same trigger. Keep the default responsive
   action placement when a side button would split a long handle on a phone.
@@ -67,7 +67,7 @@ full value over the surrounding facts. A failed copy leaves selectable text.
 Keep this button outside links, labels and other controls. Inside a selection or navigation control,
 use `shortenIdentifier(value, peers)` as plain text and offer inspection at the destination.
 Short values and readable slugs stay intact. For shared prefixes and suffixes the
-[edition example](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
+[edition example](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--edition-identifiers)
 shows how differing characters disambiguate records. Where people search by an established ID prefix,
 set `prefixLength` on the button and pass the same number as the third argument of
 `shortenIdentifier` in the choices. This keeps a contiguous prefix, extending it through the first

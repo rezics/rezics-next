@@ -69,7 +69,7 @@ service require the full REZICS checkout.
 
 ## Explore Vault in Storybook
 
-Open the [Vault guide](https://storybook.rezics.com/vault/?path=/docs/overview--docs) or run
+Open the [Vault guide](https://storybook.rezics.dev/vault/?path=/docs/overview--docs) or run
 `task storybook:vault` in a full checkout. Each publication of the shared Storybook includes
 the same catalogue at `/vault/`. Web links directly to Vault stories with the `vault_` prefix.
 

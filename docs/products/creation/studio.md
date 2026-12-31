@@ -276,7 +276,7 @@ the saved text before choosing **Edit latest draft**. **Version history** lets y
 an earlier version with the current saved draft. **Copy into working draft** makes the
 earlier version editable. Save it to create another version.
 
-In the sample manuscript, [open chapter 521](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--last-chapter).
+In the sample manuscript, [open chapter 521](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--last-chapter).
 The sidebar opens at the chapter you are editing. On a phone, tap the book title to open it.
 Scroll either way, or search by title, part name or chapter number. Press Enter to open a match.
 Press Escape to clear the search and resume browsing. **Back to current chapter** brings

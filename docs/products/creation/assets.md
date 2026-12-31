@@ -45,7 +45,7 @@ In public Global results, choose **Inspect specs** on a model or sheet. A model 
 30,048 recorded triangles is 4,952 below a 35,000 limit. A newer reading may fall outside
 your filters. A count with stated bounds shows those bounds without a calculated difference.
 
-In the sample results, [inspect the matching North Quay lantern](https://storybook.rezics.com/?path=/story/discover-search-creative-assets--lantern-version).
+In the sample results, [inspect the matching North Quay lantern](https://storybook.rezics.dev/?path=/story/discover-search-creative-assets--lantern-version).
 Check which [version and licence](../../journeys/discovery.md#try-find-a-reusable-3d-model) you would reuse.
 
 Remove the limit to see a version with 46,080 triangles. When both models are visible,

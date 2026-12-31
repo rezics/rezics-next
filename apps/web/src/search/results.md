@@ -109,20 +109,20 @@ Put [up to three complete topics](book-result-tags.tsx) on its trailing edge. Pr
 topic, followed by the admitted order. Drop whole badges before taking space from identifying facts.
 Use only associations disclosed for that exact Book. Omit empty names and duplicate genres. A facet,
 ancestor, hidden statement or query term alone cannot establish a match. Badges are descriptive.
-Try [the list](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list),
-[a late match](https://storybook.rezics.com/?path=/story/discover-search-book-results--synopsis-match)
-and [two applied tags](https://storybook.rezics.com/?path=/story/discover-search-book-results--coastal-archives).
+Try [the list](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list),
+[a late match](https://storybook.rezics.dev/?path=/story/discover-search-book-results--synopsis-match)
+and [two applied tags](https://storybook.rezics.dev/?path=/story/discover-search-book-results--coastal-archives).
 
 Use the [facts in this result](work-context/facts.ts), including a genre when supplied for
 display. Never request extra data per row. Keep a routine publication date on the
 Subject and in [page analysis](#page-analysis). Show it in the row when comparing repeated
-titles or applying a [publication date range](https://storybook.rezics.com/?path=/story/discover-search-book-results--publication-window).
+titles or applying a [publication date range](https://storybook.rezics.dev/?path=/story/discover-search-book-results--publication-window).
 Read the executed bounds, including a condition or a retained expression from a link.
 Keep the date's recorded precision. A missing author
 or length leaves the remaining information and the original destination intact.
 
 **Choose an Edition.** Keep its own translator, publisher, publication date and format visible.
-Compare [two translations from the same year](https://storybook.rezics.com/?path=/story/discover-search-book-results--same-year-translations).
+Compare [two translations from the same year](https://storybook.rezics.dev/?path=/story/discover-search-book-results--same-year-translations).
 Put disclosed credits before the preview. Without credits, emphasize a short distinguishing
 description in the title language. Let a parent work link wrap with its own label. Typed and
 mixed results respect the [native selection](../../../../services/kernel/src/semantic/docs/lists.md).
@@ -130,7 +130,7 @@ Allocate the four ordinary literary values across roles before repeating a role.
 batch supplies at most one further target per Edition role and three per row. Omit unavailable
 details and preserve the exact destination.
 
-Compare [recorded lengths](https://storybook.rezics.com/?path=/story/discover-search-result-components--glass-almanac)
+Compare [recorded lengths](https://storybook.rezics.dev/?path=/story/discover-search-result-components--glass-almanac)
 below the credits. Distinguish characters, words and chapters. Preserve exact zero and leave
 missing or conflicting amounts out. The opened Book or Edition shows all its available totals
 under its own credits. Never borrow a count from another record or treat the chapter total
@@ -154,9 +154,9 @@ explanations below the summary. [Mixed results](discovery-results.tsx) retain fu
 identity and order. Use the [public row rules](discovery-public-results.md) for Account, Collection,
 review, Realm and template summaries. The results region supplies admitted actions.
 
-Compare [the matched Book and its author](https://storybook.rezics.com/?path=/story/discover-search-result-components--subjects)
+Compare [the matched Book and its author](https://storybook.rezics.dev/?path=/story/discover-search-result-components--subjects)
 and [homonyms](../stories/discover/search/search-work-context.stories.tsx). The UI library’s
-[Data Display → Feed Card](https://storybook.rezics.com/ui/?path=/story/data-display-feed-card--with-match-and-credit) shows the primitive. Web’s **Discover → Search → Result Components**
+[Data Display → Feed Card](https://storybook.rezics.dev/ui/?path=/story/data-display-feed-card--with-match-and-credit) shows the primitive. Web’s **Discover → Search → Result Components**
 shows complete synthetic row examples.
 
 ## Inspect asset specifications

@@ -19,7 +19,7 @@ wording and scale, then save your answer. Changing the 6 leaves the 8 beside the
 cover intact. To rate a translation, open the exact edition and choose
 **Rate this edition** if a suitable question is available.
 
-In the sample book, [rate the narration](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration).
+In the sample book, [rate the narration](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--answer-narration).
 Check the overall rating again after saving.
 
 ## Change a saved rating
@@ -33,7 +33,7 @@ Choose **Edit score and visibility**. Your saved score and audience stay above t
 draft. Check both before you save. Public ratings can appear on your profile.
 Changing either setting leaves the scores quoted in published reviews alone.
 
-Try [switching questions with an unsaved edit](https://storybook.rezics.com/?path=/story/pages-library-my-ratings--unsaved-selection-decision).
+Try [switching questions with an unsaved edit](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--unsaved-selection-decision).
 The [rating walkthrough](../../journeys/ratings.md#try-edit-one-saved-rating) shows which answer to check on return.
 
 If you change your mind after a confirmed save, look for **Before this edit** on
@@ -108,7 +108,7 @@ recount. You keep your answer, though you may lose access to a protected questio
 If two Realms have the same name, match their short references before removing one
 from a comparison.
 
-Try [two Pacing questions from one community](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--similar-rating-questions).
+Try [two Pacing questions from one community](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--similar-rating-questions).
 Which asks about interludes? Then [find a later question](../../journeys/ratings.md#try-find-a-rating-question-across-communities).
 
 For a shared question, private and public answers both count anonymously in eligible averages. Clear an
@@ -127,7 +127,7 @@ needs five eligible votes for that question and group.
    places. If your opinion changes, edit the review and use **Check current answer** to
    update the quoted score. Changing a rating alone keeps the published quotation intact.
 
-In the sample review, [compare the published 7/10 with the new 8.5/10](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--compare-saved-answer).
+In the sample review, [compare the published 7/10 with the new 8.5/10](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--compare-saved-answer).
 Decide which score readers should see.
 
 Ratings and reviews are planned for the first public release. Sorting by Realm ratings

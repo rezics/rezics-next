@@ -1,7 +1,8 @@
+import { developmentSites } from '../development-sites.ts';
 import { matches } from '../guide-search.ts';
 
-export const handbookOrigin = 'https://handbook.rezics.com';
-export const storybookOrigin = 'https://storybook.rezics.com';
+export const handbookOrigin = developmentSites.handbook;
+export const storybookOrigin = developmentSites.storybook;
 export const capacityTerms = [
   'capacity',
   '低容量假定',
@@ -57,7 +58,7 @@ function storyId(word: string) {
     const path = url.searchParams.get('path') ?? url.pathname;
     const id = path.startsWith('/story/') ? path.slice('/story/'.length) : url.searchParams.get('id');
     if (!id) return word;
-    const child = url.pathname.match(/^\/([\w-]+)\/(?:iframe\.html|index\.html)?$/)?.[1];
+    const child = url.pathname.match(/^\/([\w-]+)\/(?:iframe|iframe\.html|index\.html)?$/)?.[1];
     return child ? managerId(child, id) : id;
   } catch {
     return word;

@@ -18,8 +18,8 @@ Chinese and Traditional Chinese. Storybook serves the silent cut and captions. C
 The separate gallery quality example loads three AVC renditions and stereo AAC from
 [Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/). Its
 [playlist](../media/video/play/storybook/master.m3u8) needs network access to play.
-The [poster](https://storybook-media.rezics.com/art/observatory.jpg) comes from the
-[observatory fixture](https://storybook-media.rezics.com/art/gallery-observatory.webp).
+The [poster](https://storybook-media.rezics.dev/art/observatory.jpg) comes from the
+[observatory fixture](https://storybook-media.rezics.dev/art/gallery-observatory.webp).
 
 On Video Work, change theater mode and toggle the description. Play, scroll past the picture and follow a reviews link.
 Return with the miniplayer.

@@ -91,17 +91,17 @@ Check [placement](../../../docs/design/components.md#expanding-in-place) in the 
 `bun run guide disclosure` for the choices. Use the [shared family](../src/patterns/native-disclosure.tsx)
 from `@rezics/ui/native-disclosure`. Each trigger keeps native keyboard activation and focus before hydration.
 
-- [DisclosureSection](https://storybook.rezics.com/ui/?path=/story/layout-inline-disclosure--sections)
+- [DisclosureSection](https://storybook.rezics.dev/ui/?path=/story/layout-inline-disclosure--sections)
   puts a title and optional `hint` on a full row. Supply a known count or current value. Let neighboring
   sections stay open independently. Group dividers belong to the caller.
 - `NativeDisclosure` uses a compact label for secondary material such as a calculation or provenance.
-- [NativeTextDisclosure](https://storybook.rezics.com/ui/?path=/story/layout-inline-disclosure--reading-preview)
+- [NativeTextDisclosure](https://storybook.rezics.dev/ui/?path=/story/layout-inline-disclosure--reading-preview)
   leaves the excerpt selectable. Supply `preview`, the admitted full text and localized `moreLabel` and `lessLabel`.
 - Reserve `NativeDisclosureSummary` inside `details` for a custom trigger that needs its own markup, ref or
   behavior. Supply the cue when a direct SVG child replaces the shared chevron. Only the shared primitive
   renders `summary`. `bun run lint:ui` flags bare triggers and unnamed disclosures in products and stories.
 
-Use [ExpandableContent](https://storybook.rezics.com/ui/?path=/story/layout-inline-disclosure--expandable-excerpt)
+Use [ExpandableContent](https://storybook.rezics.dev/ui/?path=/story/layout-inline-disclosure--expandable-excerpt)
 from `@rezics/ui/expandable-content` when the entire plain text preview opens the passage. The inline
 label shares the last line. Only the trailing **Show less** control collapses the full passage.
 Supply localized labels and put extra actions in `children`. They appear above **Show less** and keep
@@ -120,7 +120,7 @@ navigation, pass the host ref to [LocalPopoverContent](../src/components/local-p
 ### Fixed choices
 
 For one value from a known list use [ChoiceField](../src/patterns/choice-field.tsx). See the
-[edition form](https://storybook.rezics.com/ui/?path=/story/forms-choice-field--default) and
+[edition form](https://storybook.rezics.dev/ui/?path=/story/forms-choice-field--default) and
 [feed editor](../../../apps/web/src/feeds/editor.tsx). Give it one list of stable string values and
 localized labels. The same list supplies the current label, options and submitted value.
 
@@ -170,16 +170,16 @@ For navigation without JavaScript, use links or submit buttons.
 
 Use [Slider](../src/shadcn/slider.tsx) to adjust a bounded value. Pass one array entry per thumb in `value`
 or `defaultValue`. Connect a visible label with `aria-labelledby`. Show the current value beside it and
-update the preview from `onValueChange`. [Zoom an avatar crop](https://storybook.rezics.com/ui/?path=/story/forms-slider--default)
+update the preview from `onValueChange`. [Zoom an avatar crop](https://storybook.rezics.dev/ui/?path=/story/forms-slider--default)
 uses the same `locale` and `format` for the readout and native range. In
-[Profile](https://storybook.rezics.com/?path=/story/pages-account-settings--profile-workspace), choose a PNG or JPEG
+[Profile](https://storybook.rezics.dev/?path=/story/pages-account-settings--profile-workspace), choose a PNG or JPEG
 to try position and zoom together. [ProfileAvatarCrop](../../../apps/web/src/settings/profile-avatar-crop.tsx)
 owns the preview and passes changes to the draft.
 
-Use `thumbProps` for a [custom value such as Muted](https://storybook.rezics.com/ui/?path=/story/forms-slider--named-single).
+Use `thumbProps` for a [custom value such as Muted](https://storybook.rezics.dev/ui/?path=/story/forms-slider--named-single).
 The range input carries that text. The root labels the group. Compose
-[separate Base UI thumbs](https://storybook.rezics.com/ui/?path=/story/forms-slider--named-range) when the two
-ends need distinct names. For a vote use [RatingInput](https://storybook.rezics.com/ui/?path=/story/forms-rating--rate-with-one-control)
+[separate Base UI thumbs](https://storybook.rezics.dev/ui/?path=/story/forms-slider--named-range) when the two
+ends need distinct names. For a vote use [RatingInput](https://storybook.rezics.dev/ui/?path=/story/forms-rating--rate-with-one-control)
 or the [Subject rating control](../../../apps/web/src/features/pages/rating-control-view.tsx) for its question and audience.
 Both distinguish an unrated question from a value on its scale.
 

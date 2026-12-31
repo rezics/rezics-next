@@ -14,9 +14,9 @@ The linked guides explain access and the checks needed in the product.
 **Guest or private shelf** · Find a light Chinese book up to 200,000 characters. Avoid tragedy. Compare
 purchase and reading evidence.
 
-1. [Review the public source](https://storybook.rezics.com/?path=/story/books-choice--guest&globals=visitor:guest)
-2. [Check book and edition evidence](https://storybook.rezics.com/?path=/story/books-choice--my-shelf)
-3. [Resume a search and an uncertain queue save](https://storybook.rezics.com/?path=/story/books-choice--interrupted)
+1. [Review the public source](https://storybook.rezics.dev/?path=/story/books-choice--guest&globals=visitor:guest)
+2. [Check book and edition evidence](https://storybook.rezics.dev/?path=/story/books-choice--my-shelf)
+3. [Resume a search and an uncertain queue save](https://storybook.rezics.dev/?path=/story/books-choice--interrupted)
 
 Return to the suggestions and inspect the evidence for the exact edition. Unconfirmed warnings or
 unread status must stay uncertain.
@@ -36,12 +36,12 @@ unread status must stay uncertain.
 **Platform Agent by individual grant** · Check the price and prompt. Inspect the difference between an old
 quote, a pending hold and a replay.
 
-1. [Inspect a proposed book introduction](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--book-preview)
-2. [Refuse a stale prompt](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--changed-prompt)
-3. [Read the previous receipt](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--lost-response)
-4. [Look up a pending hold](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--unconfirmed)
-5. [Stop waiting after submission](https://storybook.rezics.com/?path=/story/patterns-ai-hosted--stop-waiting)
-6. [Turn a request into filters, compare matches and review a queue change](https://storybook.rezics.com/?path=/story/books-choice--platform-comparison)
+1. [Inspect a proposed book introduction](https://storybook.rezics.dev/?path=/story/patterns-ai-hosted--book-preview)
+2. [Refuse a stale prompt](https://storybook.rezics.dev/?path=/story/patterns-ai-hosted--changed-prompt)
+3. [Read the previous receipt](https://storybook.rezics.dev/?path=/story/patterns-ai-hosted--lost-response)
+4. [Look up a pending hold](https://storybook.rezics.dev/?path=/story/patterns-ai-hosted--unconfirmed)
+5. [Stop waiting after submission](https://storybook.rezics.dev/?path=/story/patterns-ai-hosted--stop-waiting)
+6. [Turn a request into filters, compare matches and review a queue change](https://storybook.rezics.dev/?path=/story/books-choice--platform-comparison)
 
 Return to the receipt after a lost response. A pending hold needs reconciliation before another
 approval. The example spends no money.
@@ -60,8 +60,8 @@ approval. The example spends no money.
 
 **Guest** · Look for a short novel or a long one. Skip books in the middle without entering exact numbers.
 
-1. [Choose 100K–200K and 500K–1M](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list&globals=visitor:guest)
-2. [Start with both ranges applied](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands&globals=visitor:guest)
+1. [Choose 100K–200K and 500K–1M](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list&globals=visitor:guest)
+2. [Start with both ranges applied](https://storybook.rezics.dev/?path=/story/discover-search-book-results--character-bands&globals=visitor:guest)
 
 Three books match. Open The House of Small Repairs and go back. Remove only the shorter range.
 Two books remain. Choose Any to bring back the four classics with no recorded length.
@@ -77,8 +77,8 @@ Two books remain. Choose Any to bring back the four classics with no recorded le
 
 **Guest with advanced filters enabled** · Compare printings of The Mapmaker’s Winter. Find the French edition from Slate Press.
 
-1. [Compare the two printings from 2017 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-results--winter-catalogue&globals=visitor:guest)
-2. [Choose French and Slate Press in Filters](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters&globals=visitor:guest)
+1. [Compare the two printings from 2017 on page two](https://storybook.rezics.dev/?path=/story/discover-search-book-results--winter-catalogue&globals=visitor:guest)
+2. [Choose French and Slate Press in Filters](https://storybook.rezics.dev/?path=/story/discover-search-book-results--edition-filters&globals=visitor:guest)
 
 Open the large-print edition. Go back and remove the publisher alone. Both French translations
 should now be visible.
@@ -95,9 +95,9 @@ should now be visible.
 **Guest with advanced filters enabled** · Find The Glass Almanac with at least a million characters and
 100 chapters. Require Stargazing and exclude Warfare.
 
-1. [Find The Glass Almanac](https://storybook.rezics.com/?path=/story/discover-search-book-results--glass-almanac&globals=visitor:guest)
-2. [Add a tag exclusion](https://storybook.rezics.com/?path=/story/discover-search-book-results--length-and-tags&globals=visitor:guest)
-3. [Check matching books](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac&globals=visitor:guest)
+1. [Find The Glass Almanac](https://storybook.rezics.dev/?path=/story/discover-search-book-results--glass-almanac&globals=visitor:guest)
+2. [Add a tag exclusion](https://storybook.rezics.dev/?path=/story/discover-search-book-results--length-and-tags&globals=visitor:guest)
+3. [Check matching books](https://storybook.rezics.dev/?path=/story/discover-search-book-results--matching-almanac&globals=visitor:guest)
 
 Remove only Warfare to see two matches. Return from Mira Vale’s book and check the title, Stargazing
 and both minimums.
@@ -117,9 +117,9 @@ and both minimums.
 **Guest with advanced filters enabled** · Open Length & tags. Add a tag and search all matches for 猫.
 Inspect the eighth tag, go back and require the ninth tag on page two. Apply and reopen the filters.
 
-1. [Try a tag filter](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--title-and-tags&globals=visitor:guest)
-2. [Find 猫 on page two](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--namesakes&globals=visitor:guest)
-3. [Verify the applied tag](https://storybook.rezics.com/?path=/story/discover-search-book-criteria--revisit-ninth-tag&globals=visitor:guest)
+1. [Try a tag filter](https://storybook.rezics.dev/?path=/story/discover-search-book-criteria--title-and-tags&globals=visitor:guest)
+2. [Find 猫 on page two](https://storybook.rezics.dev/?path=/story/discover-search-book-criteria--namesakes&globals=visitor:guest)
+3. [Verify the applied tag](https://storybook.rezics.dev/?path=/story/discover-search-book-criteria--revisit-ninth-tag&globals=visitor:guest)
 
 Return to the selected tag’s details. The identifier ends in 000009 and the scheme is Settings. The
 eighth result belongs to Themes.
@@ -139,9 +139,9 @@ eighth result belongs to Themes.
 **Member and guest** · Choose Literary fantasy in the book results. Review the search link and check
 which filters a visitor gets when opening it.
 
-1. [Browse the book results](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
-2. [Review the genre filter](https://storybook.rezics.com/?path=/story/discover-search-book-results--member-criteria)
-3. [Open the shared search](https://storybook.rezics.com/?path=/story/discover-search-book-results--shared-book-search&globals=visitor:guest)
+1. [Browse the book results](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list)
+2. [Review the genre filter](https://storybook.rezics.dev/?path=/story/discover-search-book-results--member-criteria)
+3. [Open the shared search](https://storybook.rezics.dev/?path=/story/discover-search-book-results--shared-book-search&globals=visitor:guest)
 
 Reopen the link as a guest. Check the genre and the guest’s own access before comparing the results
 with the member’s list.
@@ -158,9 +158,9 @@ with the member’s list.
 **Guest and signed-in reader** · On page two of Editions, check how many of the paperback’s 120
 chapters are online. As a member, save different places in the serial and bunko editions.
 
-1. [Compare available chapters](https://storybook.rezics.com/?path=/story/pages-library-books--edition-coverage&globals=visitor:guest)
-2. [Choose a Japanese edition](https://storybook.rezics.com/?path=/story/pages-library-books--reading-editions)
-3. [Resume the bunko edition](https://storybook.rezics.com/?path=/story/pages-library-books--saved-editions)
+1. [Compare available chapters](https://storybook.rezics.dev/?path=/story/pages-library-books--edition-coverage&globals=visitor:guest)
+2. [Choose a Japanese edition](https://storybook.rezics.dev/?path=/story/pages-library-books--reading-editions)
+3. [Resume the bunko edition](https://storybook.rezics.dev/?path=/story/pages-library-books--saved-editions)
 
 Only three paperback chapters are available online. Reopen the bunko edition at its saved passage
 and check that the serial keeps its own place.
@@ -177,9 +177,9 @@ and check that the serial keeps its own place.
 **Signed-in reader** · Choose The Meridian Register, Volume 01 from three books at chapter 2. Read ahead
 to chapter 3 and use the saved link to return.
 
-1. [Find the right volume](https://storybook.rezics.com/?path=/story/pages-library-continue--matching-chapters)
-2. [Resume chapter 2](https://storybook.rezics.com/?path=/story/pages-book-installed-reader--continue-reading)
-3. [Return from chapter 3](https://storybook.rezics.com/?path=/story/pages-book-installed-reader--saved-place-after-turn)
+1. [Find the right volume](https://storybook.rezics.dev/?path=/story/pages-library-continue--matching-chapters)
+2. [Resume chapter 2](https://storybook.rezics.dev/?path=/story/pages-book-installed-reader--continue-reading)
+3. [Return from chapter 3](https://storybook.rezics.dev/?path=/story/pages-book-installed-reader--saved-place-after-turn)
 
 Return to the saved passage in chapter 2 of Volume 01. Reading ahead left the saved place in that
 volume intact.
@@ -196,8 +196,8 @@ volume intact.
 **Private notebook** · Browse documents under The promise and its cost. Filter by the book The Little
 Prince and use More to reach The last ferry home. Clear the filter to return to Lantern signal 1.
 
-1. [Explore the outline](https://storybook.rezics.com/?path=/story/pages-knowledge-workspace--nested-outline)
-2. [Find note 129](https://storybook.rezics.com/?path=/story/pages-knowledge-workspace--filter-branch)
+1. [Explore the outline](https://storybook.rezics.dev/?path=/story/pages-knowledge-workspace--nested-outline)
+2. [Find note 129](https://storybook.rezics.dev/?path=/story/pages-knowledge-workspace--filter-branch)
 
 The later match and the original note both belong to the selected branch. Return to the outline and
 check that its parent is still open.
@@ -217,9 +217,9 @@ check that its parent is still open.
 **Asset reader** · Find a glTF lantern with at most 35,000 triangles and a CC BY 4.0 licence. Compare
 North Quay lantern 1.2 with version 1.1.
 
-1. [Browse creative assets](https://storybook.rezics.com/?path=/story/discover-search-creative-assets--browse)
-2. [Check the matching model](https://storybook.rezics.com/?path=/story/discover-search-creative-assets--lantern-version)
-3. [Compare reuse terms](https://storybook.rezics.com/?path=/story/pages-library-games--reusable-lantern)
+1. [Browse creative assets](https://storybook.rezics.dev/?path=/story/discover-search-creative-assets--browse)
+2. [Check the matching model](https://storybook.rezics.dev/?path=/story/discover-search-creative-assets--lantern-version)
+3. [Compare reuse terms](https://storybook.rezics.dev/?path=/story/pages-library-games--reusable-lantern)
 
 Return from the reuse terms to the matching version. Check the licence, format and triangle count for
 that version before choosing a file.
@@ -236,8 +236,8 @@ that version before choosing a file.
 **Encyclopedia reader** · Why did the ferry logs agree? Follow the winter hearing to “One clock” in
 chapter 7 of A Chart for the Drift, then return to the hearing.
 
-1. [Start in the series wiki](https://storybook.rezics.com/?path=/story/zones-work-encyclopedia--home)
-2. [Check the cited chapter](https://storybook.rezics.com/?path=/story/zones-work-encyclopedia--volume-article)
+1. [Start in the series wiki](https://storybook.rezics.dev/?path=/story/zones-work-encyclopedia--home)
+2. [Check the cited chapter](https://storybook.rezics.dev/?path=/story/zones-work-encyclopedia--volume-article)
 
 Check the chapter’s wording against the hearing account. On return, the winter hearing in the same
 series should still be selected.

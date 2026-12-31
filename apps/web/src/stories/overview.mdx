@@ -1,3 +1,4 @@
+import { developmentSites } from '../../../../scripts/development-sites';
 import './overview.css';
 import { ComponentChoices, OverviewFilter } from './overview-filter';
 import { Meta } from '@storybook/addon-docs/blocks';
@@ -22,7 +23,7 @@ Choose a task. Change the language in the toolbar. Use Back to return here.
     <h3>Web</h3>
     <a href="/?path=/story/pages-library-entries--mixed-shelf" target="_parent">Personal library</a>
     <a href="/?path=/story/pages-studio-manuscript--placed-chapter" target="_parent" title="Write a book · Continue writing A ticket for two in The Last Ferry">Write a chapter in Studio</a>
-    <a className="catalogue-guide" href="https://handbook.rezics.com/journeys/" target="_blank" rel="noreferrer" title="Find reader journeys in the Handbook" aria-label="Handbook journeys">Handbook ↗</a>
+    <a className="catalogue-guide" href={developmentSites.handbook + '/journeys/'} target="_blank" rel="noreferrer" title="Find reader journeys in the Handbook" aria-label="Handbook journeys">Handbook ↗</a>
   </div>
   <div className="catalogue-row">
     <h3>REZICS Browser</h3>

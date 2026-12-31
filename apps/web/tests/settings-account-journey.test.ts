@@ -105,8 +105,8 @@ test('Account safety opens only the guides and fixed issuer destinations, withou
     'https://accounts.example.test:8443/security',
     'https://accounts.example.test:8443/',
     'https://accounts.example.test:8443/developers',
-    'https://handbook.rezics.com/engineering/examples/agents/personal/',
-    'https://handbook.rezics.com/engineering/examples/agents/approval/',
+    'https://handbook.rezics.dev/engineering/examples/agents/personal/',
+    'https://handbook.rezics.dev/engineering/examples/agents/approval/',
     'https://accounts.example.test:8443/security#devices',
     'https://accounts.example.test:8443/account/delete',
   ]);

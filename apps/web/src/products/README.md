@@ -11,7 +11,7 @@ picker starts with your search. Check the action under the name, add up to
 six links, move the one you want first to the top and choose **Save**.
 A pin marks it in the results. A lock means opening it requires sign-in.
 
-[Try the sample menu](https://storybook.rezics.com/?path=/story/discover-products--writing-shortcuts).
+[Try the sample menu](https://storybook.rezics.dev/?path=/story/discover-products--writing-shortcuts).
 Add **Dialogue** and **New private note**, open Dialogue and use the grid
 next to its name to start a private note. To restore the usual menu, remove
 your shortcuts and save.
@@ -48,7 +48,7 @@ With **This page** selected, enter a product, task, source or format and press
 Enter. This searches the directory. Choose **Search REZICS** to look up
 published content.
 
-[Try a reading plan in Storybook](https://storybook.rezics.com/?path=/story/discover-products--reading-plan)
+[Try a reading plan in Storybook](https://storybook.rezics.dev/?path=/story/discover-products--reading-plan)
 as a sample guest. Search for **choose chapters** or **reading order**.
 With the site in Simplified or Traditional Chinese, try **读书计划**, **讀書計畫** or **閱讀計劃**.
 

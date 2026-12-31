@@ -106,11 +106,11 @@ selected. One undo removes the batch. Saving follows the note’s usual settings
 
 ## Inline spoilers
 
-Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.com/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)
+Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.dev/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)
 to edit a book review and see the reading preview update. The draft and preview each start with the same phrase
 blurred. Click the phrase in either view to reveal it independently. Select text in the draft and choose
 **Spoiler** from **Commands** to change the mark. A
-[reading example](https://storybook.rezics.com/ui/?path=/story/editor-reading-document-body--inline-spoiler)
+[reading example](https://storybook.rezics.dev/ui/?path=/story/editor-reading-document-body--inline-spoiler)
 shows the same passage on its own. Focus the phrase and press Enter or Space to reveal it.
 
 In an editable draft, moving the caret into a supplied spoiler also reveals it. New marks stay readable
@@ -228,7 +228,7 @@ styling, media and opaque components fall outside the editable projection.
 
 Run `bun run storybook` to use the existing shared UI Storybook on port 6007. Follow the shared
 [sidebar](../../apps/web/.storybook/README.md#sidebar-organization) and [source layout](../../apps/web/.storybook/README.md#source-layout) conventions.
-The [Editor overview](https://storybook.rezics.com/ui/?path=/story/editor-overview--catalogue) links concrete
+The [Editor overview](https://storybook.rezics.dev/ui/?path=/story/editor-overview--catalogue) links concrete
 writing, reading and preferences examples. Open `Editor/Writing/Rich Text Editor` for the component.
 In `Editor/Writing/Presets`, try Writing, Knowledge, Compact or Read-only. Narrow Notes puts the notes
 in a small column with **Find and replace** and **Bold** pinned. Use Tab to move between pinned
@@ -236,7 +236,7 @@ commands and Escape to return to the note. **More tools** opens the other utilit
 New Reply starts empty. Custom bold shortcut binds Bold to Ctrl/Cmd+Shift+9 and
 disables the Italic shortcut. Save draft and Ctrl/Cmd+S keep a snapshot for this visit only.
 
-In [Block Markdown](https://storybook.rezics.com/ui/?path=/story/editor-writing-block-markdown--field-notes),
+In [Block Markdown](https://storybook.rezics.dev/ui/?path=/story/editor-writing-block-markdown--field-notes),
 place the caret in the sample paragraph and choose **More tools** → **Edit block Markdown**.
 Add `# ` at the start and choose **Apply**. The draft stays available for correction. Cancel and reopen
 to see the original, or remove the heading marker, change the emphasis and apply again. Undo restores

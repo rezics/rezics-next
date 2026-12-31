@@ -1,5 +1,6 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { developmentSites } from '../../../../../../scripts/development-sites';
 import { settingsAccountExample, type AccountSafetyExample } from '../../../kernel/fake/settings-account';
 import { m } from '../../../paraglide/messages.js';
 import { AccountSafetyCard } from '../../../settings/account-safety';
@@ -15,7 +16,7 @@ export function AccountHandoffPreview({ children }: { children: ReactNode }) {
       !link ||
       event.defaultPrevented ||
       (link.origin !== 'https://auth.example.test' &&
-        link.origin !== 'https://handbook.rezics.com' &&
+        link.origin !== developmentSites.handbook &&
         !link.pathname.startsWith('/auth/'))
     )
       return;

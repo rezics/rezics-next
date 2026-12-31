@@ -220,7 +220,7 @@
   if (journey && (!path || path[1] === 'docs')) {
     const topic = journey[1];
     const target = topic === 'capacity' ? '#large-collections' : topic ? topic + '/' : '';
-    window.location.replace('https://handbook.rezics.com/journeys/' + target);
+    window.location.replace(document.currentScript.dataset.handbook + '/journeys/' + target);
     return;
   }
   // These groups moved from Web. Other pages-account-* stories still belong to the Website.

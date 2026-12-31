@@ -23,7 +23,7 @@ narrow the matches. **Walkthrough** opens the permanent link to a task. Back ret
 selected step and filter.
 
 One example can belong to several tasks. For instance, the
-[book catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+[book catalogue](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list)
 lets you [choose two lengths](discovery.md#try-choose-book-lengths) or
 [share a search](discovery.md#try-share-a-filtered-book-search). Open **Guides** in the
 Storybook toolbar to see both. On a phone, tap the open book icon. The repository command

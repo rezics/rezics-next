@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { developmentSites } from '../../../../scripts/development-sites';
 import { matches } from '../../../../scripts/guide-search';
 import { decisions, findDecisions, type Choice } from '../../../../scripts/storybook/component-choices';
 import type { UiModule } from '../../../../scripts/storybook/ui-inventory';
@@ -7,7 +8,7 @@ declare const __UI_MODULES__: UiModule[];
 const modules = __UI_MODULES__;
 const byName = new Map(modules.flatMap((item) => item.names.map((name) => [name, item] as const)));
 const repo = 'https://github.com/rezics/rezics-next/blob/dev/';
-const web = location.pathname.startsWith('/ui/') ? '../' : 'https://storybook.rezics.com/';
+const web = location.pathname.startsWith('/ui/') ? '../' : developmentSites.storybook + '/';
 
 type Example = {
   id: string;

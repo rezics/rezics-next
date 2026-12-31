@@ -1,7 +1,7 @@
 # Collections, saved items and sharing in Storybook
 
-Start in [Favorites with a public Collection](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--saved-collection).
-Compare [the same reader after the author makes it private](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--saved-collection-now-private).
+Start in [Favorites with a public Collection](https://storybook.rezics.dev/?path=/story/pages-collection-exact-member-share--saved-collection).
+Compare [the same reader after the author makes it private](https://storybook.rezics.dev/?path=/story/pages-collection-exact-member-share--saved-collection-now-private).
 Use either toolbar width throughout. This [coverage map](README.md) locates examples in source. It does not certify a published build.
 
 ## Fic in Lists
@@ -64,7 +64,7 @@ even when the visitor has signed in. One result is one Collection. A book in its
 
 ## Revisit someone else’s Collection
 
-To start before the save, open [Mira’s reading list](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--save-public-collection).
+To start before the save, open [Mira’s reading list](https://storybook.rezics.dev/?path=/story/pages-collection-exact-member-share--save-public-collection).
 Choose **More actions → Save link**, then **Favorites** in the account menu. Avery already saved another
 list with the same title. **Last saved in this tab** identifies Mira’s list even if the other one moves to the top.
 **Private** describes the save. Both lists start public.
@@ -202,9 +202,9 @@ Use [built-in visibility rules](../../../../docs/capabilities/library/collection
 ## Create a Collection
 
 Find the first create link in [Library Collections](library.md#library-collections).
-Start with [a private reading list](https://storybook.rezics.com/?path=/story/pages-library-collections--create-private-draft).
+Start with [a private reading list](https://storybook.rezics.dev/?path=/story/pages-library-collections--create-private-draft).
 Before entry, a permission failure offers Retry only if the check was inconclusive. Neither entry state
-offers a form. After a [definite refusal](https://storybook.rezics.com/?path=/story/pages-library-collections--create-refused)
+offers a form. After a [definite refusal](https://storybook.rezics.dev/?path=/story/pages-library-collections--create-refused)
 the draft remains editable in the original visit. If delivery is uncertain, only the original request can be
 retried. Switching readers clears the form and feedback.
 
@@ -257,7 +257,7 @@ uses a recorded title. It cannot demonstrate readback of the submitted title.
 
 These stories use synthetic account responses.
 
-The [Knowledge Notebook Directory story](https://storybook.rezics.com/?path=/story/pages-knowledge-notebook-directory--open-notebook-and-retry)
+The [Knowledge Notebook Directory story](https://storybook.rezics.dev/?path=/story/pages-knowledge-notebook-directory--open-notebook-and-retry)
 starts a synthetic owner at the installed Web `/knowledge` route. Open the owned notebook at
 `/knowledge/notebooks/$notebookId`, then choose **Retry this page** after the initial outline read fails.
 The recovered outline links to the exact document in that notebook.

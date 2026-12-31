@@ -4,7 +4,7 @@
 See [Products](../../apps/web/src/routes/products.tsx) (`/products`), [first visits](applications/web.md), [owners](model.md) and [alternatives](../research/index/product-entries.md).
 [Release scope](scope.md) separates proposed addresses, approved hosts and releases.
 
-If you know the task but not the tool, [try finding a reading plan](https://storybook.rezics.com/?path=/story/discover-products--reading-plan).
+If you know the task but not the tool, [try finding a reading plan](https://storybook.rezics.dev/?path=/story/discover-products--reading-plan).
 Keep **This page** selected and search for **choose chapters**. Open the task or pin it for later.
 
 Saved work [syncs automatically](../capabilities/accounts/device-sync.md) with your REZICS account where access allows. Change categories in **Settings → Account**.
@@ -48,7 +48,7 @@ A separate [application or service](model.md#applications-and-services) needs a 
 
 ## Books is a Zone
 
-Use the [Books discovery design](https://storybook.rezics.com/?path=/story/zones-books--home) theme and shared Zone blocks.
+Use the [Books discovery design](https://storybook.rezics.dev/?path=/story/zones-books--home) theme and shared Zone blocks.
 [Subject](knowledge/catalogue.md) owns book, edition and character identity and facts. [Wiki](knowledge/wiki.md) owns corrections.
 Keep names, summaries and sources with entries.
 

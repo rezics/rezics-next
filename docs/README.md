@@ -1,7 +1,7 @@
 # How REZICS works
 
 This is the internal handbook for people and agents building REZICS. The
-[website](https://handbook.rezics.com/) reads this directory at the revision shown on each page.
+[website](https://handbook.rezics.dev/) reads this directory at the revision shown on each page.
 Start with a task and follow it to the product decision, caller and evidence.
 
 - **[Products](products/README.md)** What can someone do, where do they return and which steps are still missing?

@@ -235,7 +235,7 @@ Curators change [sections](../zones/zone-sections.md#discovery-sources) in saved
 Charts must follow current facts across the whole eligible population, even for two rows.
 
 The [candidate Zone](../../../apps/web/src/kernel/fake/zone-candidates/book.ts) simulates reader responses,
-including denial and preparation. The [Storybook home](https://storybook.rezics.com/?path=/story/zones-books--home)
+including denial and preparation. The [Storybook home](https://storybook.rezics.dev/?path=/story/zones-books--home)
 uses [sample routes and in-memory editing](../../../apps/web/src/zones/previews/books.tsx). Its lists,
 metrics, chapters, reviews and settings are fixtures. Only the [23 fictional works](../../../apps/web/src/zones/previews/books-fixtures.ts)
 supply rankings, including six ongoing and sixteen completed serials. Four classics complete the preview.

@@ -29,7 +29,7 @@ to **Guest** in the toolbar. Switching restarts the story at its entry with a fr
 query state, keeping the locale, theme, viewport and args.
 
 Share a guest view with `visitor:guest` in the URL globals, as in
-[Book results in Chinese at 1280 px](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list&globals=locale:zh-Hans;viewport.value:desktop1280;visitor:guest).
+[Book results in Chinese at 1280 px](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list&globals=locale:zh-Hans;viewport.value:desktop1280;visitor:guest).
 
 - To support both visitors, omit `visitor` on `PageStory`, `PatternStory` and `ZonePreview`.
   Read `useStoryVisitor()` in React fixtures or `storyVisitor(globals)` in render and play functions.
@@ -56,12 +56,12 @@ bun run guide journeys 复杂评分
 bun run guide journeys review 表单
 bun run guide journeys 標籤投票
 bun run guide journeys pages-work-tag-reading--time-loop-vote
-bun run guide journeys 'https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration&globals=locale:zh-Hans'
+bun run guide journeys 'https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--answer-narration&globals=locale:zh-Hans'
 bun run guide capacity
 bun run guide capacity ratings --path apps/web/src/features/pages/review-section.tsx
 ```
 
-Find the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
+Find the intended effect in [UI Overview](https://storybook.rezics.dev/ui/?path=/docs/overview--docs)
 or search from the repository root.
 
 ```sh

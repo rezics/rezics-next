@@ -19,7 +19,7 @@ where space permits. Identical dates, byte counts and purposes still leave a dis
 The same reference is available for inspection, full copy, confirmation and recovery.
 See the [private media owner](../../apps/web/src/media/own-inventory/README.md).
 
-The [Browse uploads story](https://storybook.rezics.com/?path=/story/library-private-data-my-uploaded-media--browse-uploads)
+The [Browse uploads story](https://storybook.rezics.dev/?path=/story/library-private-data-my-uploaded-media--browse-uploads)
 mounts the shell and private reader over fictional data. Local Chromium at 390 touch and 1280
 keyboard reached the second matching file via the linked-item return, cancelled, recovered the
 original removal after inspecting another file, passed a sparse page, retried a failed read and
