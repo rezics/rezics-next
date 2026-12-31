@@ -2,11 +2,15 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { cutoverEntryIncarnationsPage } from '../../src/library/entry-incarnation-cutover.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { createNativeLibraryWorkClient } from './support/native-library-fixture-binding.ts';
 let f: NativeProfileFixture;
+let client: Awaited<ReturnType<typeof createNativeLibraryWorkClient>>;
 beforeAll(async () => {
   f = await createProfileEntryFixture();
+  client = await createNativeLibraryWorkClient(f.pool);
 }, 120000);
 afterAll(async () => {
+  await client?.close();
   await f?.close();
 });
 test('default native bounded incarnation cutover preserves the exact genuine legacy fact and owner reads expose its new opaque guard', async () => {
@@ -29,7 +33,7 @@ test('default native bounded incarnation cutover preserves the exact genuine leg
   let stamped = 0;
   do {
     const page = await cutoverEntryIncarnationsPage(
-      { pool: f.pool },
+      { pool: f.pool, client },
       { partition: partitionOf(route), after, limit: 1 },
     );
     expect(page.examined).toBeLessThanOrEqual(1);

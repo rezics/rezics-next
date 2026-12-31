@@ -1,10 +1,10 @@
+import { enqueueCanonicalSource } from './canonical-source-queue.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { sumBounds } from '@rezics/bounds';
 import { systemClock } from '../clock.ts';
 import { commandTime, principalCommandIdentity, type CommandAuthorization } from '../command/command.ts';
 import {
   currentOperationalResources,
-  enqueueIntent,
   runOperationalTransaction,
   type OperationalTransaction,
 } from '../command/operational.ts';
@@ -16,18 +16,18 @@ import { partitionOf } from '../route/route.ts';
 import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import type { WorkClient } from '../work/client.ts';
 import { selectedCost, SELECTED_COST } from '../work/selected-runtime-cost.ts';
-import { CANONICAL_SOURCE_WORKFLOW, nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';
+import { nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';
 import probe from './canonical-source-wake.sql';
 import { CollectionSourceLedger } from './collection-native-work.ts';
 import { collectionReadEligibility } from './collection-read-eligibility.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
 import type { LibraryAccountActor, WorkAllowance, WorkReceipt } from './contract/index.ts';
-import { digest, unavailable } from './direct-collection-proof.ts';
+import { unavailable } from './direct-collection-proof.ts';
 import type { CollectionInput } from './direct-collection-read.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
 
-// One attempt, including abort and SDK reuse. The locked probe visits six
+// One attempt, including abort and the native wake upsert. The locked probe visits six
 // points and three two-key ranges. Request Access work is charged separately.
 export function canonicalWakeCost() {
   return sumBounds(
@@ -75,11 +75,8 @@ export async function enqueueCanonicalWake(
     identity: jsonParameter(identity),
   });
   if (!row) return;
-  // Initial capture/enrollment must not mint a different wake on every
-  // registration advance. Only an old head for this same fence needs
-  // an additional identity-specific locator.
+  // A current registered and published basis needs no additional wake.
   const prior = row.published as { sourceFence?: string } | null;
-  let target = fence;
   if (prior?.sourceFence === fence) {
     if (!row.captureId || !row.revision || !row.committed) return;
     const next = observedBasis(metadata, {
@@ -88,15 +85,9 @@ export async function enqueueCanonicalWake(
       committedRevision: BigInt(row.revision),
     });
     if (row.committed === row.revision && isDeepStrictEqual(prior, next)) return;
-    target = digest([fence, row.captureId, row.revision]);
   }
   requireLive();
-  await enqueueIntent(tx, {
-    queue: 'maintenance',
-    workflowName: CANONICAL_SOURCE_WORKFLOW,
-    workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${collectionId}:wake:${target}`,
-    input: { accounts: [owner], collectionId },
-  }).catch(unavailable);
+  await enqueueCanonicalSource(tx, owner, collectionId).catch(unavailable);
 }
 
 export type UnbuiltCollectionSource = Readonly<{

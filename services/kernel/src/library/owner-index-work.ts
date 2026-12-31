@@ -1,19 +1,21 @@
 import { isDeepStrictEqual } from 'node:util';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
-import { enqueueIntent, runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
-import { withConnection } from '../database/pool.ts';
-import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { withBoundedCommandConnection, withConnection } from '../database/pool.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { retireWorkSchedule, startPageService, type WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
-import { CANONICAL_SOURCE_WORKFLOW } from './canonical-source-store.ts';
+import { enqueueCanonicalSource } from './canonical-source-queue.ts';
+import claim from './owner-index-claim.sql';
+import everything from './owner-index-everything.sql';
+import finish from './owner-index-finish.sql';
+import lock from './owner-index-lock.sql';
+import retry from './owner-index-retry.sql';
+import wake from './owner-index-wake.sql';
 import { workStepDeadline } from './collection-command-work.ts';
-import {
-  nextOwnerIndexAccount,
-  readOwnerIndexWorkFrontier,
-  stepOwnerIndex,
-  type OwnerIndexWorkFrontier,
-} from './owner-index.ts';
+import { readOwnerIndexWorkFrontier, stepOwnerIndex, type OwnerIndexWorkFrontier } from './owner-index.ts';
 import {
   applyOwnerPinMeaning,
   loadOwnerPinMeaning,
@@ -33,7 +35,7 @@ export function observeOwnerPinCapture(pool: WorkContext['pool'], capture: (valu
   return () => pinCaptures.delete(pool);
 }
 type Locator = { accounts: [string]; frontier: OwnerIndexWorkFrontier | null; metadata: boolean };
-type Sweep = { root: string; sequence: number; partition: number; route: number | null; account: string | null };
+type OwnerContext = Pick<WorkContext, 'pool' | 'client' | 'clock'>;
 
 function owner(input: Locator): string {
   if (
@@ -48,14 +50,16 @@ function owner(input: Locator): string {
   if (routeOf(account) === null) throw new TypeError('Invalid owner index account');
   if (
     input.frontier &&
-    (!['entry', 'session', 'copy', 'label', 'personal', 'label-repair', 'continue', 'ready'].includes(input.frontier.phase) ||
+    (!['entry', 'session', 'copy', 'label', 'personal', 'label-repair', 'continue', 'ready'].includes(
+      input.frontier.phase,
+    ) ||
       (input.frontier.subject !== null && routeOf(input.frontier.subject) === null) ||
       (input.frontier.fact !== null && routeOf(input.frontier.fact) === null))
   )
     throw new TypeError('Invalid frontier');
   return account;
 }
-function transaction<T>(context: WorkContext, accountId: string, body: (tx: OperationalTransaction) => Promise<T>) {
+function transaction<T>(context: OwnerContext, accountId: string, body: (tx: OperationalTransaction) => Promise<T>) {
   return runOperationalTransaction(
     context.pool,
     {
@@ -70,80 +74,94 @@ function transaction<T>(context: WorkContext, accountId: string, body: (tx: Oper
     body,
   );
 }
-async function enqueue(tx: OperationalTransaction, input: Locator) {
-  const account = owner(input),
-    f = input.frontier;
-  // A parent can be deleted and restored repeatedly at the same child frontier. Each committed
-  // repair page owns its intent. The row under the writer lock remains the replay check.
-  let suffix = '';
-  if (f?.phase === 'label-repair' || f?.phase === 'continue') {
-    const { rows } = await tx.query<{ generation: string }>(
-      'SELECT generation::text FROM library.fact_source_head WHERE route=$1 AND account_id=$2',
-      [routeOf(account), account],
-    );
-    suffix = `:${rows[0]!.generation}`;
-  }
-  await enqueueIntent(tx, {
-    queue: 'maintenance',
-    workflowName: OWNER_INDEX_WORKFLOW,
-    workflowId: `${OWNER_INDEX_WORKFLOW}:${account}:${input.metadata ? 'metadata' : 'facts'}:${f?.phase ?? 'start'}:${f?.subject ?? '-'}:${f?.fact ?? '-'}${suffix}`,
-    input,
-  });
+
+function key(accountId: string) {
+  return { route: routeOf(accountId)!, account_id: accountId };
 }
 
-/** The same owner transaction releases the existing Source worker once its population and pins are ready. */
+/** Hand the nonempty logical Source to its native queue under the same owner lock. */
 async function prepareLogicalEverything(tx: OperationalTransaction, accountId: string) {
-  const {
-    rows: [source],
-  } = await tx.query<{ collection_id: string; generation: string }>(
-    `SELECT l.collection_id,l.generation::text FROM library.logical_everything_source l
-     WHERE (l.route,l.account_id)=($1,$2) AND EXISTS (SELECT 1 FROM library.owner_member_support m
-       WHERE (m.route,m.account_id)=(l.route,l.account_id))
-     AND NOT EXISTS (SELECT 1 FROM library.owner_index_pin p
-       WHERE (p.route,p.account_id)=(l.route,l.account_id) AND NOT p.meaning_ready)
-     AND NOT EXISTS (SELECT 1 FROM library.builtin_collection_reference r
-       WHERE (r.route,r.collection_id)=(l.route,l.collection_id))`,
-    [routeOf(accountId), accountId],
-  );
+  const source = await nativeSourceQuery(tx, everything, key(accountId), 'compiled');
   if (!source) return;
-  await enqueueIntent(tx, {
-    queue: 'maintenance',
-    workflowName: CANONICAL_SOURCE_WORKFLOW,
-    workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${source.collection_id}:owner-ready:${source.generation}`,
-    input: { accounts: [accountId], collectionId: source.collection_id },
-  });
+  if (!source.collection_id) throw new Error('Missing logical owner source');
+  await enqueueCanonicalSource(tx, accountId, source.collection_id);
 }
 
-/** Each committed frontier owns its successor intent. Obsolete DBOS step replay has no source effects. */
+async function advanceFacts(tx: OperationalTransaction, accountId: string, current: OwnerIndexWorkFrontier | null) {
+  const next = await stepOwnerIndex(tx, accountId);
+  const changed = !isDeepStrictEqual(next, current);
+  if (changed && next.phase === 'ready') await prepareLogicalEverything(tx, accountId);
+  return changed;
+}
+
+/** A claim never authorizes application. Check the live account, partition and exact
+ * attempt again after releasing the owner connection to read immutable Definitions. */
+export async function advanceOwnerIndex(context: OwnerContext): Promise<boolean> {
+  const job = await withBoundedCommandConnection(context.pool, workStepDeadline(), (client) => claim.run(client, {}));
+  if (!job) return false;
+  const accountId = job.account_id;
+  if (!job.attempt || routeOf(accountId) !== job.route) throw new Error('Invalid owner index claim');
+  const address = { ...key(accountId), attempt: job.attempt };
+  try {
+    const capture = await transaction(context, accountId, async (tx) => {
+      const head = await nativeSourceQuery(tx, lock, address, 'compiled');
+      if (!head) return;
+      const current = await readOwnerIndexWorkFrontier(tx, accountId);
+      if (current?.phase === 'ready' && head.chronologyReady) {
+        const pin = await nextOwnerPin(tx, accountId);
+        if (pin !== undefined) return { pin };
+      }
+      const changed = await advanceFacts(tx, accountId, current);
+      await nativeSourceQuery(tx, finish, { ...address, stalled: !changed && current?.phase !== 'ready' }, 'compiled');
+    });
+    if (capture) {
+      const meaning = await loadOwnerPinMeaning(context.pool, accountId, capture.pin);
+      await transaction(context, accountId, async (tx) => {
+        if (!(await nativeSourceQuery(tx, lock, address, 'compiled'))) return;
+        if (await applyOwnerPinMeaning(tx, accountId, meaning)) await prepareLogicalEverything(tx, accountId);
+        await nativeSourceQuery(tx, finish, { ...address, stalled: false }, 'compiled');
+      });
+    }
+  } catch (error) {
+    const policy = COMMAND_STEP_RETRIES;
+    const failures = job.failures + 1;
+    const again = policy.shouldRetry(error) && failures < policy.maxAttempts;
+    // A suspension can end. Terminal cleanup deletes the head, including the lease.
+    await withBoundedCommandConnection(context.pool, workStepDeadline(), (client) =>
+      retry.run(client, {
+        ...address,
+        failures: again ? failures : 0,
+        delay_seconds: again ? policy.intervalSeconds * policy.backoffRate ** (failures - 1) : 0,
+      }),
+    );
+    if (!(error instanceof LifecycleDeniedError)) throw error;
+  }
+  return true;
+}
+
+/** Explicit maintenance still admits one exact frontier. A successor only wakes the native head. */
 async function page(context: WorkContext, input: Locator) {
   const accountId = owner(input);
   if (input.metadata) {
     const pin = await withConnection(context.pool, (client) => nextOwnerPin(client, accountId));
     if (pin === undefined) return;
-    // The one owner home is released before Global/Definitions checkout.
     const meaning = await loadOwnerPinMeaning(context.pool, accountId, pin);
     await pinCaptures.get(context.pool)?.({ workflowId: DBOS.workflowID!, accountId, meaning });
     await transaction(context, accountId, async (tx) => {
       if (!(await applyOwnerPinMeaning(tx, accountId, meaning))) return;
       const frontier = await readOwnerIndexWorkFrontier(tx, accountId);
-      if (frontier?.phase === 'continue') await enqueue(tx, { accounts: [accountId], frontier, metadata: false });
+      if (frontier?.phase === 'continue') await nativeSourceQuery(tx, wake, key(accountId), 'compiled');
       await prepareLogicalEverything(tx, accountId);
     });
-    // Metadata is swept in bounded pages. No user read schedules or pretends metadata completion.
     return;
   }
   await transaction(context, accountId, async (tx) => {
     const current = await readOwnerIndexWorkFrontier(tx, accountId);
     if (!isDeepStrictEqual(current, input.frontier)) return;
-    const next = await stepOwnerIndex(tx, accountId);
-    if (!isDeepStrictEqual(next, current)) {
-      await enqueue(tx, { accounts: [accountId], frontier: next, metadata: false });
-      if (next.phase === 'ready') await prepareLogicalEverything(tx, accountId);
-    }
+    if (await advanceFacts(tx, accountId, current)) await nativeSourceQuery(tx, wake, key(accountId), 'compiled');
   });
 }
 
-/** Default Library composition, existing maintenance queue and schedules; no new scheduler or identity participant. */
 export async function registerOwnerIndexWork(context: WorkContext) {
   async function apply(input: Locator) {
     try {
@@ -154,50 +172,16 @@ export async function registerOwnerIndexWork(context: WorkContext) {
   }
   const step = DBOS.registerStep(apply, { name: 'library.ownerIndexPage', ...COMMAND_STEP_RETRIES });
   DBOS.registerWorkflow((input: Locator) => step(input), { name: OWNER_INDEX_WORKFLOW });
-  const sweepPage = DBOS.registerStep(
-    async (input: Sweep) => {
-      const row = await withConnection(context.pool, (client) => nextOwnerIndexAccount(client, input));
-      if (!row) return { ...input, partition: PARTITIONS, route: null, account: null };
-      const frontier = await withConnection(context.pool, (client) => readOwnerIndexWorkFrontier(client, row.account));
-      // This is already a registered step; call the transaction body, never nest DBOS steps.
-      await apply({ accounts: [row.account], frontier, metadata: false });
-      await apply({ accounts: [row.account], frontier: null, metadata: true });
-      return { ...input, partition: partitionOf(row.route), route: row.route, account: row.account };
-    },
-    { name: 'library.ownerIndexSweepPage', ...COMMAND_STEP_RETRIES },
+  await retireWorkSchedule(context, {
+    scheduleName: OWNER_INDEX_SCHEDULE,
+    workflowName: OWNER_INDEX_SWEEP,
+    schedule: '*/10 * * * *',
+    queueName: 'maintenance',
+  });
+  if (context.drainOriginals || context.client.preserveSchedules) return;
+  context.addService(() =>
+    startPageService(context.pool, { consumer: 'library_owner_index', activeMs: 0, idleMs: 1000 }, () =>
+      advanceOwnerIndex(context),
+    ),
   );
-  const continuation = DBOS.registerStep(
-    async (input: Sweep) => {
-      await context.client.enqueue(
-        {
-          workflowName: 'library.ownerIndexSweepSegment',
-          queueName: 'maintenance',
-          workflowID: `${OWNER_INDEX_SWEEP}:${input.root}:${input.sequence}`,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        input,
-      );
-    },
-    { name: 'library.ownerIndexSweepContinue', ...COMMAND_STEP_RETRIES },
-  );
-  async function segment(input: Sweep) {
-    let next = input;
-    for (let n = 0; n < 100 && next.partition < PARTITIONS; n++) next = await sweepPage(next);
-    if (next.partition < PARTITIONS) await continuation({ ...next, sequence: next.sequence + 1 });
-  }
-  DBOS.registerWorkflow(segment, { name: 'library.ownerIndexSweepSegment' });
-  DBOS.registerWorkflow(
-    () => segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, route: null, account: null }),
-    { name: OWNER_INDEX_SWEEP },
-  );
-  await context.client.applySchedules([
-    {
-      scheduleName: OWNER_INDEX_SCHEDULE,
-      workflowName: OWNER_INDEX_SWEEP,
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
 }

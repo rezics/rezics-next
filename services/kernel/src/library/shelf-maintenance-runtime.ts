@@ -45,10 +45,10 @@ import {
   IdempotencyConflictError,
   type CommandTransaction,
 } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { createWorkClient, type WorkClient } from '../work/client.ts';
+import { nativeIntentPages } from './native-intent-pages.ts';
 import type { ShelfTypeKeys, ShelfTypeResolution } from './shelf-contract.ts';
 import {
   createShelfTypeKeys,
@@ -82,7 +82,6 @@ import {
   consumeShelfMaintenance,
   shelfMaintenanceQuery,
   withShelfMaintenanceAllocator,
-  shelfMaintenanceEnqueuePlan,
   shelfMaintenanceCommandPlan,
   shelfMaintenanceSourceExecution,
   SHELF_MAINTENANCE_OPERATIONS,
@@ -102,7 +101,6 @@ import stepBindQuery from './shelf-maintenance-step-bind.sql';
 import advanceQuery from './shelf-maintenance-advance.sql';
 import cancelQuery from './shelf-maintenance-cancel.sql';
 import runnableQuery from './shelf-maintenance-runnable.sql';
-import ackQuery from './shelf-maintenance-ack.sql';
 import tombstone from './shelf-maintenance-tombstone.sql';
 
 import entriesQuery from './shelf-maintenance-entries.sql';
@@ -149,9 +147,6 @@ function cancel() {
 }
 function runnable() {
   return memoizedValue(runnable, () => shelfMaintenanceQuery(runnableQuery));
-}
-function ack() {
-  return memoizedValue(ack, () => shelfMaintenanceQuery(ackQuery));
 }
 
 function entries() {
@@ -229,7 +224,6 @@ function accountShare() {
 
 const pageDeadlines = new AsyncLocalStorage<number>();
 
-export const SHELF_MAINTENANCE_WORKFLOW = 'library.shelfMaintenance';
 export const SHELF_MAINTENANCE_EVENT = 'com.rezics.library.shelf-maintenance.advanced.v1';
 
 type Step = NonNullable<Awaited<ReturnType<ReturnType<typeof stepRead>['run']>>>;
@@ -528,13 +522,6 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
     },
   };
   const { pool, clock, access } = deps;
-  let work: Promise<WorkClient> | undefined;
-  const workClient = () =>
-    typeof deps.client === 'function'
-      ? deps.client()
-      : deps.client
-        ? Promise.resolve(deps.client)
-        : (work ??= createWorkClient(pool.options.connectionString ?? '', pool));
   const ports = createShelfMaintenanceDerivedPorts();
   function command<T>(
     options: CommandOptions,
@@ -1010,7 +997,7 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
           }
           validateShelfMaintenanceCursor(nextCursor);
           const nextSequence = BigInt(binding.sequence) + 1n;
-          const segment = Number(nextSequence / 100n);
+          const segment = Number(nextSequence / BigInt(SHELF_MAINTENANCE_OPERATIONS().segment.pages));
           const updated = await advance().run(tx, {
             ...args,
             next_epoch: BigInt(run.epoch),
@@ -1058,175 +1045,75 @@ export function createShelfMaintenanceOps(dependencies: ShelfMaintenanceDependen
     return pageDeadlines.run(deadline, () => executePage(original, 0, deadline));
   }
   async function recover(input: Parameters<ShelfMaintenanceOps['recover']>[0]) {
-    closed(input, ['after', 'limit']);
-    if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100)
-      throw new RangeError('Shelf recovery limit must be 1 through 100');
-    if (
-      input.after &&
-      (!Array.isArray(input.after) ||
-        input.after.length !== 3 ||
-        routeOf(input.after[1]) !== input.after[0] ||
-        !uuid.test(input.after[2]))
-    )
-      throw new TypeError('Invalid shelf recovery cursor');
-    const after = input.after ? Object.freeze([...input.after] as const) : null;
-    const limit = input.limit;
-    const rows = await withConnection(pool, (c) =>
-      runnable().run(c, {
-        after_route: after?.[0] ?? -1,
-        after_account: after?.[1] ?? EMPTY_SHELF_GENERATION,
-        after_run: after?.[2] ?? EMPTY_SHELF_GENERATION,
-        page_limit: limit,
-      }),
-    );
-    const client = rows.length ? await workClient() : null;
-    const enqueued: ShelfMaintenanceBinding[] = [];
-    for (const row of rows) {
-      const owner = { route: row.route, accountId: row.accountId };
-      const binding = {
-        ...owner,
-        runId: row.runId,
-        epoch: BigInt(row.epoch).toString(),
-        sequence: BigInt(row.sequence).toString(),
-        segment: row.segment,
-      };
-      await enqueueShelfMaintenance(client!, binding, BigInt(row.attempt).toString());
-      // Conditional acknowledgement cannot erase a concurrently advanced successor intent.
-      await command(
-        { maintenance: true, partition: partitionOf(owner.route), deadline: workStepDeadline(), clock },
-        async (tx) => {
-          await ack().run(tx, {
-            ...runArgs(owner, row.runId),
-            epoch: BigInt(row.epoch),
-            sequence: BigInt(row.sequence),
-            segment: row.segment,
-            attempt: BigInt(row.attempt),
-          });
-          return noEffect(null);
-        },
-        row.kind === 'purge' ? 'purge' : 'rebuild',
-      );
-      enqueued.push(binding);
-    }
-    const last = rows.at(-1);
-    return {
-      enqueued,
-      next: rows.length === limit && last ? ([last.route, last.accountId, last.runId] as const) : null,
-    };
+    const { intents, next } = await readRunnable(pool, input);
+    const receipts: ShelfMaintenanceReceipt[] = [];
+    for (const intent of intents) receipts.push(await page(intent));
+    return { receipts, next };
   }
   return Object.freeze({ initialize, requestRebuild, requestPurge, page, recover });
 }
-export async function enqueueShelfMaintenance(
-  client: WorkClient,
-  binding: ShelfMaintenanceBinding,
-  attempt = '0',
-): Promise<void> {
-  const original = Object.freeze({ ...binding });
-  validateShelfMaintenanceBinding(original);
-  const declaration = shelfMaintenanceEnqueuePlan({ binding: original, attempt });
-  await consumeShelfMaintenance('enqueue', declaration.total, () =>
-    client.enqueue(
-      {
-        workflowName: SHELF_MAINTENANCE_WORKFLOW,
-        queueName: 'maintenance',
-        workflowID: `shelf:${original.accountId}:${original.runId}:${original.epoch}:${original.sequence}:${original.segment}:${attempt}`,
-        workflowIDReusePolicy: 'return-existing',
-      },
-      original,
-    ),
+
+async function readRunnable(
+  pool: ShelfMaintenanceDependencies['pool'],
+  input: Parameters<ShelfMaintenanceOps['recover']>[0],
+) {
+  closed(input, ['after', 'limit']);
+  if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100)
+    throw new RangeError('Shelf recovery limit must be 1 through 100');
+  if (
+    input.after &&
+    (!Array.isArray(input.after) ||
+      input.after.length !== 3 ||
+      routeOf(input.after[1]) !== input.after[0] ||
+      !uuid.test(input.after[2]))
+  )
+    throw new TypeError('Invalid shelf recovery cursor');
+  const after = input.after ? Object.freeze([...input.after] as const) : null;
+  const limit = input.limit;
+  const rows = await withBoundedReadConnection(pool, workStepDeadline(), (c) =>
+    runnable().run(c, {
+      after_route: after?.[0] ?? -1,
+      after_account: after?.[1] ?? EMPTY_SHELF_GENERATION,
+      after_run: after?.[2] ?? EMPTY_SHELF_GENERATION,
+      page_limit: limit,
+    }),
   );
+  const intents = rows.map((row) => ({
+    route: row.route,
+    accountId: row.accountId,
+    runId: row.runId,
+    epoch: BigInt(row.epoch).toString(),
+    sequence: BigInt(row.sequence).toString(),
+    segment: row.segment,
+  }));
+  const last = rows.at(-1);
+  return {
+    intents,
+    next: rows.length === limit && last ? ([last.route, last.accountId, last.runId] as const) : null,
+  };
 }
 
 /** Installed exactly once by the existing Library WorkModule. */
 export async function registerShelfMaintenanceWork(
   context: import('../work/registry.ts').WorkContext,
 ): Promise<ShelfMaintenanceOps> {
-  const { DBOS } = await import('@dbos-inc/dbos-sdk');
-  const { COMMAND_STEP_RETRIES } = await import('../work/retries.ts');
+  const { registerLibrarySweep } = await import('./native-maintenance.ts');
   const { createAccess } = await import('../access/factory.ts');
   const shelfTypeDigest = shelfTypeDigestFromEnvironment(context.env);
   const ops = createShelfMaintenanceOps({
-    ...context,
+    pool: context.pool,
+    clock: context.clock,
     ...(shelfTypeDigest === undefined ? {} : { shelfTypeDigest }),
     access: createAccess({ actions: new Map(), clock: context.clock }),
   });
-  const page = DBOS.registerStep(async (binding: ShelfMaintenanceBinding) => ops.page(binding), {
-    name: 'library.shelfMaintenancePage',
-    ...COMMAND_STEP_RETRIES,
+  await registerLibrarySweep(context, {
+    schedule: 'library.shelfMaintenance.every-10-minutes',
+    workflow: 'library.shelfMaintenanceRecovery',
+    intervalMinutes: 10,
+    ...nativeIntentPages<ShelfMaintenanceBinding>(
+      (after) => readRunnable(context.pool, { after, limit: SHELF_MAINTENANCE_OPERATIONS().recovery.limit }),
+      async (binding) => (await ops.page(binding)).next,
+    ),
   });
-  const continuation = DBOS.registerStep(
-    async (binding: ShelfMaintenanceBinding) => enqueueShelfMaintenance(context.client, binding),
-    { name: 'library.shelfMaintenanceContinue', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(
-    async (start: ShelfMaintenanceBinding) => {
-      const original = Object.freeze({ ...start });
-      let binding: ShelfMaintenanceBinding | null = original;
-      for (
-        let n = 0;
-        n < SHELF_MAINTENANCE_OPERATIONS().segment.pages && binding && binding.segment === original.segment;
-        n++
-      ) {
-        const locator: ShelfMaintenanceBinding = binding;
-        binding = (await SHELF_MAINTENANCE_OPERATIONS().segment.step(locator, () => page(locator))).next;
-      }
-      if (binding) {
-        const successor = binding;
-        await SHELF_MAINTENANCE_OPERATIONS().segment.step(successor, () => continuation(successor));
-      }
-    },
-    { name: SHELF_MAINTENANCE_WORKFLOW },
-  );
-  const recover = DBOS.registerStep(
-    async (after: readonly [number, string, string] | null) => ops.recover({ after, limit: 100 }),
-    { name: 'library.shelfMaintenanceRecoverPage', ...COMMAND_STEP_RETRIES },
-  );
-  type Recovery = { root: string; segment: number; after: readonly [number, string, string] | null };
-  const next = DBOS.registerStep(
-    async (input: Recovery) => {
-      const original = Object.freeze({
-        ...input,
-        after: input.after ? Object.freeze([...input.after] as const) : null,
-      });
-      const declaration = shelfMaintenanceEnqueuePlan(original);
-      await consumeShelfMaintenance('recovery.enqueue', declaration.total, () =>
-        context.client.enqueue(
-          {
-            workflowName: 'library.shelfMaintenanceRecoverySegment',
-            queueName: 'maintenance',
-            workflowID: `shelf-recovery:${original.root}:${original.segment}`,
-            workflowIDReusePolicy: 'return-existing',
-          },
-          original,
-        ),
-      );
-    },
-    { name: 'library.shelfMaintenanceRecoveryContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const sweep = async (input: Recovery) => {
-    const original = Object.freeze({ ...input, after: input.after ? Object.freeze([...input.after] as const) : null });
-    let after = original.after;
-    for (let n = 0; n < SHELF_MAINTENANCE_OPERATIONS().segment.pages; n++) {
-      const cursor = after;
-      after = (await SHELF_MAINTENANCE_OPERATIONS().segment.step(cursor, () => recover(cursor))).next;
-      if (!after) return;
-    }
-    const successor = Object.freeze({ ...original, segment: original.segment + 1, after });
-    await SHELF_MAINTENANCE_OPERATIONS().segment.step(successor, () => next(successor));
-  };
-  DBOS.registerWorkflow(sweep, { name: 'library.shelfMaintenanceRecoverySegment' });
-  DBOS.registerWorkflow(() => sweep({ root: DBOS.workflowID!, segment: 0, after: null }), {
-    name: 'library.shelfMaintenanceRecovery',
-  });
-  await context.client.applySchedules([
-    {
-      scheduleName: 'library.shelfMaintenance.every-10-minutes',
-      workflowName: 'library.shelfMaintenanceRecovery',
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
   return ops;
 }

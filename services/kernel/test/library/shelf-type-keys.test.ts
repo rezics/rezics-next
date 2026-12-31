@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createShelfTypeKeys } from '../../src/library/shelf-type-keys.ts';
 import { createTypePreparationPorts } from '../../src/library/type-preparation-contract.ts';
+import { typePreparationRecovery } from '../../src/library/type-preparation-work.ts';
 import { observePreparationSource, observePreparationIdentity } from '../../src/library/preparation-source.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
@@ -48,13 +49,13 @@ test('concurrent identities never alias or expose partial terminals', async () =
   const again = await ports().prepare(f.owner.actor, { subjectId, requestKey });
   expect(again).toEqual(prepared);
 });
-test('long collision paths finish in bounded resumable transactions', async () => {
-  const fullType = 'ex:' + 'L'.repeat(256 * 104);
+test('long collision paths resume from the native checkpoint after losing the in-memory successor', async () => {
+  const fullType = 'ex:' + 'L'.repeat(256 * 204);
   const release = {
     ...f.original,
     types: {
       ...f.original.types,
-      [fullType]: { ...f.original.types['ex:Child']!, iri: 'https://example.test/' + 'L'.repeat(256 * 104) },
+      [fullType]: { ...f.original.types['ex:Child']!, iri: 'https://example.test/' + 'L'.repeat(256 * 204) },
     },
   };
   await f.activate(await f.publish(release));
@@ -76,11 +77,23 @@ test('long collision paths finish in bounded resumable transactions', async () =
     [route, accountId],
   );
   expect(rows.rows[0].n).toBe(100);
+  const recovery = typePreparationRecovery(f.pool, preparation);
+  const batch = await recovery.page(recovery.start());
+  if (!batch) throw new Error('Expected a pending native preparation');
+  expect(await recovery.page(batch)).not.toBeNull();
+  expect(await keys.lookup(f.pool, route, accountId, fullType)).toBeNull();
+  // A new executor must find the next chunk without an SDK delivery or a prior in-memory cursor.
+  const resumed = await recovery.page(recovery.start());
+  if (!resumed) throw new Error('Expected the committed successor checkpoint');
+  expect(await recovery.page(resumed)).toBeNull();
+  expect(await recovery.page(recovery.start())).toBeNull();
+  const recovered = await keys.lookup(f.pool, route, accountId, fullType);
+  expect(recovered).not.toBeNull();
   const final = await preparation.continue(first.intent);
   expect(final.status).toBe('ready');
   if (final.status !== 'ready') throw new Error('Expected atomic final publication');
   expect(final.prepared.typeId).not.toBe(primary);
-  expect(await keys.lookup(f.pool, route, accountId, fullType)).toBe(final.prepared.typeId);
+  expect(recovered).toBe(final.prepared.typeId);
   expect(await preparation.continue(first.intent)).toEqual(final);
   const value = await f.pool.query(
     'SELECT full_type FROM library.shelf_type_value WHERE route=$1 AND account_id=$2 AND type_id=$3',

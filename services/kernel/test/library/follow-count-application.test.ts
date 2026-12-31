@@ -18,7 +18,7 @@ import {
 } from '../../src/library/contract/index.ts';
 import { followCountHealthCurrent } from '../../src/library/core/index.ts';
 
-test('the sweep samples idle homes without starting idle children and preserves recovery on a failed sample', async () => {
+test('the sweep skips idle homes and preserves recovery on a failed sample', async () => {
   const groups = [[1, 2, 3], [4, 5, 6], [7]];
   const idle = await planFollowCountBatches(groups, async (homes) => {
     expect(homes).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -26,17 +26,13 @@ test('the sweep samples idle homes without starting idle children and preserves 
   });
   expect(idle).toEqual({ batches: [], failure: undefined });
   const mixed = await planFollowCountBatches(groups, async () => [7, 3, 2]);
-  expect(mixed.batches).toEqual([
-    { first: 1, work: [2, 3] },
-    { first: 7, work: [7] },
-  ]);
+  expect(mixed.batches).toEqual([[2, 3], [7]]);
   const cause = new Error('sampling unavailable');
   const recovered = await planFollowCountBatches(groups, async () => {
     throw cause;
   });
-  expect(recovered.failure).toEqual({ status: 'rejected', reason: cause });
-  expect(recovered.batches.map(({ work }) => work)).toEqual(groups);
-  expect(recovered.batches).toEqual((await planFollowCountBatches(groups)).batches);
+  expect(recovered.failure).toEqual({ reason: cause });
+  expect(recovered.batches).toEqual(groups);
 });
 
 const owner: LibraryAccountActor = {
@@ -414,7 +410,7 @@ test('partition segments retain the bounded account drain, locator delivery cap 
       return { examined: 0, complete: true };
     },
     async owner() {
-      return { examined: 0, complete: true };
+      return null;
     },
     async accountKey() {
       return owner.accountId;
@@ -447,6 +443,12 @@ test('partition segments retain the bounded account drain, locator delivery cap 
     ),
   ).rejects.toThrow('retry');
   expect(samples).toBe(2);
+  const quiet = { ...ports, accountKey: async () => null, pending: async () => [] };
+  expect(await runFollowCountPartition(quiet, 1)).toBe(false);
+  for (const complete of [true, false]) {
+    const owner = async () => ({ examined: 0, complete });
+    expect(await runFollowCountPartition({ ...quiet, owner }, 1)).toBe(complete);
+  }
   const now = 1_000_000;
   const current = {
     now,

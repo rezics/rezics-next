@@ -101,7 +101,7 @@ the exact committed receipt and its write basis without restoring authority or e
 Decision: existing action executors honor a legacy chunk admission hook when supplied; its absence does not replace or bypass native current-authority admission.
 A completed header with pending rows is an irreversible stop marker under the same lock as effects; pending
 outcomes drain in pages of 100. Cancellation never rolls back a completed effect. Expired execution cancels the
-remaining targets; result reads close at 48 hours. The indexed expiry workflow removes at most 100 manifest rows
+remaining targets; result reads close at 48 hours. The indexed native expiry page removes at most 100 manifest rows
 and one root per command. Accounts' existing `bulk_target` erasure phase also drains empty operation roots using
 its existing 100-row budget; it remains the erasure authority.
 

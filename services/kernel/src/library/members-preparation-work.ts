@@ -3,7 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
 import { authoritativeTimeValue, commandTime } from '../command/command.ts';
 import { enqueueIntent, runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
-import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -29,6 +29,7 @@ import ownerLock from './members-preparation-owner-lock.sql';
 import cleanup from './members-preparation-cleanup.sql';
 import idle from './members-preparation-idle.sql';
 import orderedIdle from './members-preparation-ordered-idle.sql';
+import { registerLibrarySweep } from './native-maintenance.ts';
 import { expireOrderedPreparations } from './members-preparation-expiry.ts';
 import drainHeader from './members-preparation-drain.sql';
 import drainResults from './members-preparation-results-drain.sql';
@@ -440,11 +441,11 @@ export async function runMembersPreparationStep(
 async function cleanupEpisode(
   deps: Dependencies,
   locator: PreparationLocator,
-  scope: { mode: 'queued' } | { mode: 'ordered'; epoch: number; deadline: number },
-): Promise<void> {
+  scope: { mode: 'queued'; native?: true } | { mode: 'ordered'; epoch: number; deadline: number },
+): Promise<boolean> {
   if (!validPreparationLocator(locator)) throw new TypeError('Invalid members preparation locator');
   try {
-    await runOperationalTransaction(
+    const more = await runOperationalTransaction(
       deps.pool,
       {
         mode: 'work-step',
@@ -471,13 +472,16 @@ async function cleanupEpisode(
         if (!drained) {
           if (!removed.length) throw new Error('Retired preparation cleanup made no progress');
           // Ordered residuals remain indexed as retired for the next maintenance tick.
+          if (scope.mode === 'queued' && scope.native) return true;
           if (scope.mode === 'queued') await continueEpisode(tx, locator, `cleanup:${removed.at(-1)!.subjectId}`, true);
         }
       },
     );
+    return more === true;
   } catch (error) {
     // Terminal disposal belongs to the existing Library A5 participant, never an impersonated active step.
     if (!(error instanceof LifecycleDeniedError)) throw error;
+    return false;
   }
 }
 
@@ -489,48 +493,14 @@ function nativePreparationWork(context: WorkContext): NativePreparationWork {
 }
 
 type IdleRow = PreparationLocator & { lastReadAt: string };
-type IdleScope = number | 'due';
-type IdleSweep = { root: string; segment: number; partition: IdleScope; cutoff: string; after: IdleRow | null };
-type IdlePage = IdleRow[] | { due: IdleRow[] };
-
-export async function runMembersPreparationIdleSegment(
-  input: IdleSweep,
-  page: (scope: IdleScope, cutoff: string, after: IdleRow | null) => Promise<IdlePage>,
-  drain: (locator: PreparationLocator) => Promise<void>,
-  resume: (input: IdleSweep) => Promise<void>,
-): Promise<void> {
-  let { partition, after } = input;
-  for (let pages = 0; pages < 8 && (partition === 'due' || partition < 4096); pages++) {
-    const result = await page(partition, input.cutoff, after);
-    if (Array.isArray(result)) {
-      // DBOS may replay a completed partition-local page. Keep its original step order and continuation input.
-      if (partition === 'due') throw new Error('Unexpected partition-local page for a global idle sweep');
-      for (const locator of result) await drain(locator);
-      if (result.length < 8) {
-        partition++;
-        after = null;
-      } else {
-        after = result.at(-1)!;
-      }
-      continue;
-    }
-    const rows = result.due.slice(0, 8);
-    for (const locator of rows) await drain(locator);
-    if (result.due.length <= 8) return;
-    partition = 'due';
-    after = rows[rows.length - 1]!;
-  }
-  if (partition === 'due' || partition < 4096) await resume({ ...input, partition, after, segment: input.segment + 1 });
-}
+type IdlePage = { rows: IdleRow[]; next: IdleRow | null };
+type IdlePass = { cutoff: string; ordered: boolean; after: IdleRow | null; page?: IdlePage; index: number };
 
 export async function readMembersPreparationIdlePage(
   connection: Parameters<typeof idle.run>[0],
-  scope: IdleScope,
   cutoff: string,
-  cursor: IdleRow | null,
-): Promise<{ due: IdleRow[] }> {
-  // An unrecorded legacy step starts one global pass. Its old partition cursor has a different order.
-  const after = scope === 'due' ? cursor : null;
+  after: IdleRow | null,
+): Promise<IdlePage> {
   const nil = '00000000-0000-0000-0000-000000000000';
   const due = await idle.run(connection, {
     cutoff,
@@ -540,7 +510,16 @@ export async function readMembersPreparationIdlePage(
     after_collection: after?.collectionId ?? nil,
     after_episode: after?.episodeId ?? nil,
   });
-  return { due };
+  const rows = due.slice(0, 8);
+  return { rows, next: due.length > 8 ? rows[7]! : null };
+}
+
+function afterIdleItem(input: IdlePass): IdlePass | null {
+  if (input.ordered) return { ...input, ordered: false };
+  if (!input.page) return null;
+  const index = input.index + 1;
+  if (index < input.page.rows.length) return { ...input, index };
+  return input.page.next ? { cutoff: input.cutoff, ordered: false, after: input.page.next, index: 0 } : null;
 }
 
 export async function registerMembersPreparationWork(context: WorkContext): Promise<void> {
@@ -558,10 +537,15 @@ export async function registerMembersPreparationWork(context: WorkContext): Prom
     (invocation, locator) => runMembersPreparationStep(deps, invocation, locator),
     MEMBERS_SELECTED_CHILDREN(),
   );
-  const drain = DBOS.registerStep((locator: PreparationLocator) => cleanupEpisode(deps, locator, { mode: 'queued' }), {
-    name: 'library.membersPreparation.cleanup',
-    ...COMMAND_STEP_RETRIES,
-  });
+  const drain = DBOS.registerStep(
+    async (locator: PreparationLocator) => {
+      await cleanupEpisode(deps, locator, { mode: 'queued' });
+    },
+    {
+      name: 'library.membersPreparation.cleanup',
+      ...COMMAND_STEP_RETRIES,
+    },
+  );
   DBOS.registerWorkflow(
     async (input: Input) => {
       const work = locators(input);
@@ -574,62 +558,34 @@ export async function registerMembersPreparationWork(context: WorkContext): Prom
     { name: 'library.membersPreparation' },
   );
 
-  const sweepPage = DBOS.registerStep(
-    (scope: IdleScope, cutoff: string, after: IdleRow | null) =>
-      withConnection(deps.pool, (connection) => readMembersPreparationIdlePage(connection, scope, cutoff, after)),
-    { name: 'library.membersPreparation.idlePage', ...COMMAND_STEP_RETRIES },
-  );
-  const resume = DBOS.registerStep(
-    async (input: IdleSweep) => {
-      await deps.client.enqueue(
-        {
-          workflowName: 'library.membersPreparation.idleSegment',
-          queueName: 'maintenance',
-          workflowID: `${input.root}:${input.segment}`,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        input,
-      );
-    },
-    { name: 'library.membersPreparation.idleContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const segment = (input: IdleSweep) => runMembersPreparationIdleSegment(input, sweepPage, drain, resume);
-  DBOS.registerWorkflow(segment, { name: 'library.membersPreparation.idleSegment' });
-  const captureCutoff = DBOS.registerStep(async () => deps.clock().toISOString(), {
-    name: 'library.membersPreparation.idleCutoff',
-  });
-  const expireOrdered = DBOS.registerStep(
-    async (cutoff: string) => {
-      const deadline = workStepDeadline();
-      await expireOrderedPreparations(
-        cutoff,
-        deadline,
-        (input) => withBoundedReadConnection(deps.pool, deadline, (connection) => orderedIdle.run(connection, input)),
-        (row, until) => cleanupEpisode(deps, row, { mode: 'ordered', epoch: row.epoch, deadline: until }),
-      );
-    },
-    { name: 'library.membersPreparation.orderedExpiry', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      const cutoff = await captureCutoff();
-      // Append after the existing sequence so recorded queued pages keep their step identities.
-      try {
-        await segment({ root: DBOS.workflowID!, segment: 0, partition: 0, after: null, cutoff });
-      } finally {
-        await expireOrdered(cutoff);
+  await registerLibrarySweep<IdlePass>(context, {
+    schedule: 'library.membersPreparation.every-10-minutes',
+    workflow: 'library.membersPreparation.idle',
+    intervalMinutes: 10,
+    start: (at) => ({ cutoff: at.toISOString(), ordered: true, after: null, index: 0 }),
+    onFailure: afterIdleItem,
+    async page(input) {
+      if (input.ordered) {
+        const deadline = workStepDeadline();
+        await expireOrderedPreparations(
+          input.cutoff,
+          deadline,
+          (args) => withBoundedReadConnection(deps.pool, deadline, (connection) => orderedIdle.run(connection, args)),
+          async (row, until) => {
+            await cleanupEpisode(deps, row, { mode: 'ordered', epoch: row.epoch, deadline: until });
+          },
+        );
+        return afterIdleItem(input);
       }
+      if (!input.page) {
+        const page = await withBoundedReadConnection(deps.pool, workStepDeadline(), (connection) =>
+          readMembersPreparationIdlePage(connection, input.cutoff, input.after),
+        );
+        return page.rows.length ? { ...input, page } : null;
+      }
+      // Repeat the same retired header while bounded child deletion makes progress.
+      const more = await cleanupEpisode(deps, input.page.rows[input.index]!, { mode: 'queued', native: true });
+      return more ? input : afterIdleItem(input);
     },
-    { name: 'library.membersPreparation.idle' },
-  );
-  await deps.client.applySchedules([
-    {
-      scheduleName: 'library.membersPreparation.every-10-minutes',
-      workflowName: 'library.membersPreparation.idle',
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
+  });
 }

@@ -174,7 +174,7 @@ async function activate(context: Context, input: WorkflowInput): Promise<void> {
 }
 
 /** This work starts only after the same native episode selects its COMPLETE output. */
-async function captureSelectedOutput(context: Context, input: WorkflowInput): Promise<'more' | 'done'> {
+export async function captureSelectedOutput(context: Context, input: WorkflowInput): Promise<'more' | 'done'> {
   const locator = validate(input);
   const deadline = workStepDeadline();
   const episode = await withCollectionReadSnapshot(context.pool, deadline, (tx) =>

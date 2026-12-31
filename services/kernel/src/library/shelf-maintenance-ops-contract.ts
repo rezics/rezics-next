@@ -26,7 +26,6 @@ import type { CloudEvent } from '../events/log.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ShelfSourceStamp, ShelfTypeKeys } from './shelf-contract.ts';
 import type { ShelfTypeDigest } from './shelf-type-keys.ts';
-import type { WorkClient } from '../work/client.ts';
 import type { TypePreparationDependencies, TypePreparationIdentity } from './type-preparation-contract.ts';
 
 export { SHELF_MAINTENANCE_LIMITS } from './shelf-maintenance-bounds.ts';
@@ -128,9 +127,9 @@ export interface ShelfMaintenanceOps {
   requestPurge(event: CloudEvent): Promise<ShelfMaintenanceBinding>;
   /** Internal runner: native row is authority, locator is not. One command/page, replay-safe core receipt. */
   page(binding: ShelfMaintenanceBinding): Promise<ShelfMaintenanceReceipt>;
-  /** Indexed runnable-intent keyset, not an account scan; at most100 intents, enqueue before conditional ack. */
+  /** Manual recovery advances one native page per indexed run, for at most 100 runs. */
   recover(input: { after: readonly [number, string, string] | null; limit: number }): Promise<{
-    enqueued: readonly ShelfMaintenanceBinding[];
+    receipts: readonly ShelfMaintenanceReceipt[];
     next: readonly [number, string, string] | null;
   }>;
 }
@@ -140,7 +139,6 @@ export interface ShelfMaintenanceDependencies {
   readonly access: Access;
   readonly semanticObservations?: LibrarySemanticObservationCapability;
   readonly clock?: KernelClock;
-  readonly client?: WorkClient | (() => Promise<WorkClient>);
   readonly shelfTypeDigest?: ShelfTypeDigest;
   /** Released source adapter only; absent identity evidence leaves the exact native frontier pending. */
   readonly sources?: Pick<TypePreparationDependencies, 'observe' | 'observeIdentity'>;

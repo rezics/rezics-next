@@ -78,7 +78,7 @@ export interface FollowCountDeliveryPorts {
 export interface FollowCountPartitionPorts {
   targets(partition: number): Promise<FollowCountPage>;
   discover(partition: number): Promise<FollowCountPage>;
-  owner(partition: number): Promise<FollowCountPage>;
+  owner(partition: number): Promise<FollowCountPage | null>;
   accountKey(partition: number): Promise<string | null>;
   accountPage(accountId: string): Promise<FollowCountPage>;
   pending(partition: number): Promise<readonly CountKey[]>;

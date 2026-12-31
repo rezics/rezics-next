@@ -96,8 +96,10 @@ absence probe. None of this grants a visitor access.
 
 `native_source_fence` holds only route-leading native writer counters. Every insert/update/delete of these
 owner rows, including raw reorder/rebalance, retained deletion/restoration, Collection activation and participant
-writes, advances the corresponding control in that same transaction. Direct native `fact_source_head` writes, including
-final writer barriers and migration/participant changes, advance the same account control. Session child writes fence their native
+writes, advances the corresponding control in that same transaction. Direct native `fact_source_head` inserts,
+deletes and updates targeting route, account or generation advance the same account control, including no-op
+barriers and migration or participant changes. Updates confined to the [owner-index schedule and lease](retention-inventory.md)
+leave source generations unchanged. Session child writes fence their native
 parent account. Account lifecycle/authentication-floor writes also advance that account control, including
 transient suspension and restoration between pages. Capture pages compare both Collection and account controls; finalization repeats the checks under
 native shared row locks. The final receipt increments the actual active Core partition fence and commits with the

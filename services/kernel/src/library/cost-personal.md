@@ -298,15 +298,15 @@ scales. Verify mounted behavior separately.
 ## Shelf rebuild invocation custody
 
 Compose costs at the existing request/page/recovery/segment owner, preserve exact Core replay and
-publication/retirement, and select Core's existing one-attempt maintenance hook beneath DBOS's eight attempts.
+publication/retirement, and select Core's existing one-attempt maintenance hook beneath the page service's eight attempts.
 Retain one original five-second deadline through released preparation and the one conflict reconciliation. Use the
 existing maintenance/page/activity suites for receiving, adding only causal interruption, source-change, replay and
 retirement assertions; retain their growth scales and all five Search suites.
 
 `shelf-maintenance-bounds.ts` owns immutable nine-axis SQL and command declarations. Each dispatch retains literal SQL,
 serialized original operands, schema-specific escaped projections, logical result limit and examined-work bound.
-The eight-axis native translation names every shared axis explicitly. These producers execute native SQL and the
-existing DBOS enqueue; they issue no engine requests. Trigger/deferred work, empty probes, discarded contributions,
+The eight-axis native translation names every shared axis explicitly. These producers execute native SQL and
+issue no engine requests. Trigger/deferred work, empty probes, discarded contributions,
 collision retries and terminal cleanup remain charged independently of returned row counts. Statements returning one
 aggregate are not one examined row. No population constant or post-dispatch rowCount repricing supplies a bound.
 
@@ -323,7 +323,7 @@ length metadata before useful work. Full source input and final publication stay
 continuations transfer at most 25,600 staged bytes. Metadata observations never retransfer the full Type. The allocator
 uses the same live client, original run/epoch/build and existing bounded UUID/edge retries; public plans cannot mint it.
 
-Request owner/kind/key, page owner/run/epoch/sequence/segment, fixed header, recovery keyset and enqueue locator are
+Request owner/kind/key, page owner/run/epoch/sequence/segment, fixed header and recovery keyset are
 retained across awaits. Already advanced pages reach ordinary Core replay without fresh source preparation. Source
 change before useful work cannot attach mixed identities. Page effects, source frontier, receipt and successor intent
 commit together; rollback leaves the same resumable header. Only whole-build native validation permits publication.

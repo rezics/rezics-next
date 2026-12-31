@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 /** Library-owned declarations. A declaration prices dispatch; it is never run authority. */
-import { declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
+import { declareBound, sumBounds, type Bound } from '@rezics/bounds';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import { receiptKeyCandidates, receiptKeysFor } from '../command/receipt-key.ts';
 import type { CommandOptions } from '../command/command.ts';
@@ -19,7 +19,6 @@ import rootSize from './shelf-maintenance-root-size.sql';
 import retirementSize from './shelf-maintenance-retirement-size.sql';
 import partitionRead from '../partition/read.sql';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
-import { SELECTED_COST } from '../work/selected-runtime-cost.ts';
 import retireReservations from './shelf-maintenance-retire-reservations.sql';
 import typeRoot from './shelf-type-key-root.sql';
 import typeEdge from './shelf-type-key-edge.sql';
@@ -168,7 +167,7 @@ export async function withShelfMaintenanceAllocator<T>(
   }
 }
 
-export type ShelfMaintenanceOperationKind = 'request' | 'status' | 'page' | 'recovery' | 'segment';
+export type ShelfMaintenanceOperationKind = 'request' | 'status' | 'page' | 'recovery';
 export type ShelfMaintenanceOperation = Readonly<{
   kind: ShelfMaintenanceOperationKind;
   /** Fixed serialized owner/run/header, never authority or execution evidence. */
@@ -183,11 +182,6 @@ export function shelfMaintenanceOperation(
 ): ShelfMaintenanceOperation {
   const original = Object.freeze(parts.map((part) => declareBound(part)));
   return Object.freeze({ kind, input: json(input), parts: original, total: sumBounds(...original) });
-}
-
-export function shelfMaintenanceEnqueuePlan(input: unknown): ShelfMaintenanceOperation {
-  // Existing SDK status/input/guard SQL and trigger effects; retain the original serialized locator too.
-  return shelfMaintenanceOperation('recovery', input, [SELECTED_COST().enqueue, shelfCost({ bytes: size(input) })]);
 }
 
 /** Core's complete one-attempt scaffold, disjoint from Access (which uses its own native sink) and
@@ -370,19 +364,6 @@ export const shelfMaintenanceSourceExecution: PreparationSourceExecution = Objec
   },
 });
 
-/** Durable SDK control is outside the page callback, so bind it before calling the registered step.
- * The callback's command/source/SQL ports remain separate consumers of the SAME original frame.
- * The existing pinned SDK continuation producer covers status/result and failed-result guards. */
-export function runShelfMaintenanceStep<T>(input: unknown, dispatch: () => Promise<T>): Promise<T> {
-  const declaration = shelfMaintenanceOperation('page', input, [
-    repeatBound(
-      sumBounds(SELECTED_COST().continuation, shelfCost({ bytes: size(input) })),
-      COMMAND_STEP_RETRIES.maxAttempts,
-    ),
-  ]);
-  return consumeShelfMaintenance('durable-step', declaration.total, dispatch);
-}
-
 /** Closed executable composition: dynamic byte operands are bound by their native size points, not
  * population constants. Limits describe invocation multiplicity; no operation can buy another frame. */
 export function SHELF_MAINTENANCE_OPERATIONS() {
@@ -400,14 +381,11 @@ export function SHELF_MAINTENANCE_OPERATIONS() {
       recovery: Object.freeze({
         limit: P(),
         query: shelfMaintenanceStatementPlan,
-        enqueue: shelfMaintenanceEnqueuePlan,
         command: shelfMaintenanceCommandPlan,
       }),
       segment: Object.freeze({
         pages: SHELF_MAINTENANCE_LIMITS.segment,
         attempts: COMMAND_STEP_RETRIES.maxAttempts,
-        step: runShelfMaintenanceStep,
-        enqueue: shelfMaintenanceEnqueuePlan,
       }),
     }),
   );

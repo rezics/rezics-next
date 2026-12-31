@@ -4,6 +4,28 @@
 
 Check every new private table, old generation, workflow key and materialized copy against [terminal participation](erasure-participant.md). An empty active read says nothing about old locator custody.
 
+## Scheduled maintenance
+
+The [Library worker](work-module.ts) registers [native page services](native-maintenance.ts) for
+retention, cutover, shelf rebuilds, type and member preparation, bulk expiry and Collection source
+discovery. A current worker retires only an exact matching SDK schedule. An originals drain leaves
+schedules alone. `library.maintenance_schedule` holds one UTC cutoff, due time and lease per lane.
+It contains no account, Collection, cursor, error or page output. Long passes coalesce elapsed ticks.
+A trusted wake advances the due time of an installed lane and cannot choose the source or cursor.
+
+One turn reads one indexed page or advances a bounded native checkpoint. A retry keeps the failed
+cursor in memory. On lease loss a replacement reopens the interrupted pass at its original cutoff
+and seeks from the beginning. Committed application progress and current owner locks determine what
+remains. The [follow count scheduler](../../../../docs/capabilities/library/follow-count-maintenance.md)
+uses the same lease table with its own ten-second cadence.
+
+[Canonical Source jobs](canonical-source-queue.ts) use the fenced owner route, account and Collection.
+An upsert commits with the owning operational transaction. One due key receives a disposable attempt.
+A wake during that attempt sets pending, including a committed native successor. An expired claim
+can be replaced. Only the current attempt may delay, rearm or delete its own key. The
+[terminal root page](erasure-maintenance-roots.sql) and [final probe](erasure-probe.sql) cover the
+entire account prefix, including claimed jobs.
+
 ## Retention inventory
 
 Both [withdrawal stages](deletion.md) preserve user payload beyond the owner deadline.
@@ -23,6 +45,19 @@ versioned totals per Subject and source partition. A declaration pointer retains
 opaque routed revision and delivery position. It discloses nothing without a current
 shared source and a verified author. Owner events omit answers. Delivery and shared
 receipt custody remain subject to the limits below.
+
+The [native projection service](native-projection.ts) accepts only fresh Library reading, listing and follow
+deliveries from the Events relay. It inserts `native_projection` at
+`(partition_no, consumer, position, event_seq)` with the outbox epoch in the same transaction as the open
+`core.history_event_consumer` receipt. The original payload remains in `core.outbox`.
+`native_projection_lane` serializes each consumer and partition with a pending count, due time, retry count
+and disposable attempt token. Empty lanes retain no event coordinates, payload, account or active lease.
+
+Each page reopens the exact original and receipt. A local cursor survives transient page retries.
+A replacement can replay committed pages from the same event using the projection's native idempotence.
+Only successful processing can atomically delete the coordinate, release the lane and close the exact
+receipt as coordinate-only. Missing originals, revoked attempts and failed pages leave delivery open.
+Old SDK inputs, outputs and receipts retain their separate shared-history obligations.
 
 Each [private Fic record](../../../../docs/capabilities/library/fic.md) lives in `library.fic` with its current
 reader-entered draft and version. The `library.fic_post` reverse lookup holds only IDs. Explicit
@@ -86,14 +121,21 @@ the existing `builtin_collection_reference` at `(route, collection_id)` (owner-p
 at most 100 exact keys per page. State labels are immutable released presentation metadata; supports retain
 structural original/pin scopes without session/copy/assignment IDs, revisions, notes, timestamps or fact bodies.
 
-`library.ownerIndex` and `library.ownerIndexSweepSegment` use the existing maintenance queue. Operational
-successor intents contain only fenced account IDs and native phase/key frontiers; sweep locators contain
-partition and account keysets. Each step seeks the next owner in the fact-head primary key and applies its
-current home fences. The first empty seek ends the sweep. Their DBOS input/output/history is Accounts shared-history custody, not an
-additional Library intent table. Current account and partition fences precede every application. No discovery
-or detail GET creates progress. Source coverage does not acknowledge identity publication, whole-query
-privacy, complete Library erasure, or shared-history erasure. The fixed ALL-Library epoch participant still
-must incorporate these exact structural namespaces and concurrent first applies before canonical readiness.
+The native `library_owner_index` service seeks one due `fact_source_head` by
+`(owner_index_due_at, route, account_id)`. A fact write opens the next ten-minute UTC slot for an idle head.
+Each committed page rechecks the current owner obligations under the head lock. Pending work resumes immediately
+from the existing family, label, chronology, Continue or pin frontier. A stalled frontier waits for the next
+slot. A transient failure records only `owner_index_failures` and the due time under the Work step retry policy.
+A crash leaves a thirty-second lease. A replacement changes `owner_index_attempt`, so an old pin read
+cannot settle the new claim. Every application checks the current account, partition and claim, including
+after an immutable release checkout. The owned graph erases all scheduling fields with their existing head.
+
+Automatic pages and their canonical Source handoff create no SDK rows. Explicit `library.ownerIndex` maintenance
+still takes one fenced owner locator and wakes any successor on the native head. Its SDK input, output, errors
+and earlier sweep history remain subject to shared-history custody. No discovery or detail GET creates progress.
+Source coverage does not acknowledge identity publication, whole-query privacy, complete Library erasure or
+shared-history erasure. The fixed ALL-Library epoch participant still must incorporate these exact structural
+namespaces and concurrent first applies before canonical readiness.
 
 The account-owned native rows below live on the owner's route unless stated otherwise. Account deletion has no
 account-wide Library cascade. The registered default participant purges bounded local fact and owned-graph pages
@@ -179,10 +221,13 @@ establish a new proof.
 
 ## Ordered preparation expiry
 
-The existing ten-minute [Members schedule](members-preparation-work.ts) appends one ordered cleanup step
-after the root segment. The [queued ranges](members-preparation-idle.sql) exclude ordered rows before
-limiting either range. The ordered step receives only the common cutoff and returns no data. Discovery,
-locators, epoch, child keys and driver errors stay inside that step. No ordered continuation enters DBOS.
+The ten-minute [Members pass](members-preparation-work.ts) runs one ordered cleanup page
+and walks the [queued ranges](members-preparation-idle.sql) with the same UTC cutoff.
+The two ranges exclude ordered rows before limiting each seek to nine. Drain up to eight
+queued headers per batch. The ninth marks continuation after the last handled key.
+A queued residual revisits its own retired header on the next bounded turn. A failed
+header remains indexed while later owners can proceed. Only the common cutoff survives
+a restart. Locators, epochs, child keys and driver errors stay out of the SDK.
 
 [Discovery](members-preparation-ordered-idle.sql) reads at most two live headers idle for at least 24 hours
 and two retired headers. To reach later owners even if those accounts remain suspended, a second index

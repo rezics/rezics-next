@@ -25,8 +25,23 @@ test('native Collection inspection distinguishes empty and populated owner obser
     const ownerId = await createPublicCollection(world, 'owner');
     const otherId = await createPublicCollection(world, 'other');
     await world.settle();
-    const foreign = await inspectNativeLabelCollections(world, other, [otherId]);
-    const owned = await inspectNativeLabelCollections(world, owner, [ownerId, otherId]);
+    // A relay checkpoint can precede native application.
+    async function completed(account: typeof owner, ids: string[]) {
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        const current = await inspectNativeLabelCollections(world, account, ids);
+        if (
+          current.collectionWork.some(
+            (work) => work.kind === 'library_collection_listing' && work.state === 'completed',
+          )
+        )
+          return current;
+        if (Date.now() >= deadline) throw new Error('Native listing did not settle');
+        await Bun.sleep(25);
+      }
+    }
+    const foreign = await completed(other, [otherId]);
+    const owned = await completed(owner, [ownerId, otherId]);
 
     expect(empty).toEqual({ collections: [], collectionGrants: [], collectionOutbox: [], collectionWork: [] });
     expect(foreign.collections.map((row) => row.collectionId)).toEqual([otherId]);
@@ -40,18 +55,22 @@ test('native Collection inspection distinguishes empty and populated owner obser
     expect(owned.collectionOutbox.map((row) => row.subject)).not.toContain(otherId);
     expect(owned.collectionWork).toContainEqual({
       collectionId: ownerId,
-      kind: 'library.collectionListing',
-      state: 'SUCCESS',
+      kind: 'library_collection_listing',
+      state: 'completed',
     });
     expect(owned.collectionWork.map((row) => row.collectionId)).not.toContain(otherId);
 
     const actualWork = (
       await world.native.reader.query<{ collectionId: string; kind: string; state: string }>(
-        `SELECT event.data->>'collectionId' AS "collectionId", workflow.name AS kind, workflow.status AS state
+        `SELECT event.data->>'collectionId' AS "collectionId", r.consumer AS kind, r.state
              FROM core.outbox AS event
-             JOIN dbos.workflow_status AS workflow ON workflow.workflow_uuid=event.id::text
+             JOIN core.history_event_consumer r USING (partition_no,position,event_seq)
             WHERE event.partition_no=$1 AND event.subject=$2
               AND event.type='com.rezics.library.collection.listing.changed.v1'
+              AND r.consumer='library_collection_listing' AND r.state='completed' AND r.coordinate_only
+              AND NOT EXISTS (SELECT 1 FROM library.native_projection j
+                WHERE (j.partition_no,j.consumer,j.position,j.event_seq)=(r.partition_no,r.consumer,r.position,r.event_seq))
+              AND NOT EXISTS (SELECT 1 FROM dbos.workflow_status w WHERE w.workflow_uuid IN (r.workflow_id,event.id::text))
             ORDER BY event.position, event.event_seq LIMIT 1`,
         [owner.partition, ownerId],
       )

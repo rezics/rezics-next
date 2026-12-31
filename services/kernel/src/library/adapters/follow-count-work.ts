@@ -1,8 +1,12 @@
-import { planFollowCountBatches, runFollowCountPartition } from '../application/index.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
-import { withConnection } from '../../database/pool.ts';
-import type { WorkContext } from '../../work/registry.ts';
-import { COMMAND_STEP_RETRIES } from '../../work/retries.ts';
+import { randomUUID } from 'node:crypto';
+import { withBoundedCommandConnection, withBoundedReadConnection } from '../../database/pool.ts';
+import { partitionOf } from '../../route/route.ts';
+import { retireWorkSchedule, startPageService, type WorkContext } from '../../work/registry.ts';
+import { runFollowCountPartition } from '../application/index.ts';
+import { FOLLOW_COUNT_ACCOUNT_EVENTS, type FollowCountPartitionPorts } from '../contract/index.ts';
+import release from '../maintenance-schedule-finish.sql';
+import accountHome from './follow-count-account-home.sql';
+import accountKey from './follow-count-account-key.sql';
 import {
   bootstrapFollowCountTargets,
   bootstrapNextFollowCountOwner,
@@ -13,263 +17,140 @@ import {
   sampleFollowCountHealthPage,
   sampleIdleFollowCountTree,
 } from './follow-count-health.ts';
+import homes from './follow-count-homes.sql';
+import lease from './follow-count-lease.sql';
 import { admitFollowCountAccount, reconcileFollowCountAccountPage } from './follow-count-lifecycle.ts';
-import { FOLLOW_COUNT_ACCOUNT_EVENTS } from '../contract/index.ts';
-import { bootstrapFollowCountOwner, pendingFollowCountKeys } from './follow-count-source.ts';
-import { countRoute } from './follow-count-runtime.ts';
+import { ZERO_COUNT_KEY, workStepDeadline, type CountRuntime } from './follow-count-runtime.ts';
+import { createFollowCountPager, FOLLOW_COUNT_POLL_MS } from './follow-count-scheduler.ts';
+import { pendingFollowCountKeys } from './follow-count-source.ts';
 import { deliverFollowCount } from './follow-count-target.ts';
 
-const PARTITION_WORK = 'library.followCountPartition';
-const DISCOVERY = 'library.followCountDiscovery';
-const SWEEP = 'library.followCountSweep';
-const HOME_PAGE_SIZE = 100;
-const BATCH_SIZE = 8;
-const BATCH_CONCURRENCY = 4;
-type Discovery = { root: string; after: number };
-type PartitionSegment = { partition: number; root: string; sequence: number };
+const SCHEDULE = 'library.followCounts.every-10-seconds';
 
-/** One installed source scheduler and native Effect consumer; SQL, never saved
- * positive DBOS outputs, remains the source of replacements and unfinished age. */
-export async function registerFollowCountWork(context: WorkContext) {
-  const { pool, client, addEffects } = context;
-  const deps = { pool, client };
-  const bootstrapOwner = DBOS.registerStep(
-    async (input: { accounts: readonly string[]; accountId: string }) => {
-      await bootstrapFollowCountOwner(deps, input.accountId);
-    },
-    { name: 'library.followCountBootstrapOwnerPage', ...COMMAND_STEP_RETRIES },
-  );
-  DBOS.registerWorkflow(async (input: { accounts: readonly string[]; accountId: string }) => bootstrapOwner(input), {
-    name: 'library.followCountBootstrapOwner',
-  });
-  const targetPage = DBOS.registerStep((partition: number) => bootstrapFollowCountTargets(deps, partition), {
-    name: 'library.followCountTargetPage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const discoveryPage = DBOS.registerStep((partition: number) => discoverFollowCountOwners(deps, partition), {
-    name: 'library.followCountOwnerDiscoveryPage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const ownerPage = DBOS.registerStep((partition: number) => bootstrapNextFollowCountOwner(deps, partition), {
-    name: 'library.followCountOwnerPage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const accountKey = DBOS.registerStep(
-    async (partition: number) =>
-      withConnection(
-        pool,
-        async (tx) =>
-          (
-            await tx.query<{ account_id: string }>(
-              `SELECT account_id FROM library.follow_count_account_work
-      WHERE (route >> 4)=$1 ORDER BY oldest_pending_at,route,account_id LIMIT 1`,
-              [partition],
-            )
-          ).rows[0]?.account_id ?? null,
-      ),
-    { name: 'library.followCountAccountKey', ...COMMAND_STEP_RETRIES },
-  );
-  const accountPage = DBOS.registerStep((accountId: string) => reconcileFollowCountAccountPage(deps, accountId), {
-    name: 'library.followCountAccountPage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const pending = DBOS.registerStep((partition: number) => pendingFollowCountKeys(pool, partition), {
-    name: 'library.followCountPendingKeys',
-    ...COMMAND_STEP_RETRIES,
-  });
-  // Each saved result/input contains only a locator. Delivery itself always
-  // re-reconciles SQL on retry, including after a target-commit/source-ACK crash.
-  const deliver = DBOS.registerStep((key: Parameters<typeof deliverFollowCount>[1]) => deliverFollowCount(deps, key), {
-    name: 'library.followCountDeliver',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const sample = DBOS.registerStep((partition: number) => sampleFollowCountHealth(deps, partition), {
-    name: 'library.followCountSample',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const continuation = DBOS.registerStep(
-    async (input: PartitionSegment) => {
-      await client.enqueue(
-        {
-          workflowName: PARTITION_WORK,
-          queueName: 'maintenance',
-          workflowID: `library:follow-count:segment:${input.root}:${input.sequence}`,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        input,
-      );
-    },
-    { name: 'library.followCountContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const maintain = (partition: number) =>
-    runFollowCountPartition(
-      {
-        targets: targetPage,
-        discover: discoveryPage,
-        owner: ownerPage,
-        accountKey,
-        accountPage,
-        pending,
-        deliver,
-        sample,
-      },
-      partition,
-    );
-  DBOS.registerWorkflow(
-    async (input: number | PartitionSegment) => {
-      const segment = typeof input === 'number' ? { partition: input, root: DBOS.workflowID!, sequence: 0 } : input;
-      const more = await maintain(segment.partition);
-      if (more) await continuation({ ...segment, sequence: segment.sequence + 1 });
-    },
-    { name: PARTITION_WORK },
-  );
-  const homes = DBOS.registerStep(
-    (after: number) =>
-      withConnection(pool, async (tx) => {
-        const { rows } = await tx.query<{ partition_no: number }>(
-          'SELECT partition_no FROM library.follow_count_partition WHERE partition_no>$1 ORDER BY partition_no LIMIT $2',
-          [after, HOME_PAGE_SIZE],
-        );
-        return rows.map(({ partition_no }) => partition_no);
-      }),
-    { name: 'library.followCountHomes', ...COMMAND_STEP_RETRIES },
-  );
-  const sampleIdle = DBOS.registerStep(() => sampleIdleFollowCountTree(deps), {
-    name: 'library.followCountIdleTree',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const samplePage = DBOS.registerStep((partitions: number[]) => sampleFollowCountHealthPage(deps, partitions), {
-    name: 'library.followCountSamplePage',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const batch = DBOS.registerWorkflow(
-    async (partitions: number[]) => {
-      let failure: { cause: unknown } | undefined;
-      if (await DBOS.patch('library-follow-count-sample-page')) {
-        try {
-          partitions = await samplePage(partitions);
-        } catch (cause) {
-          failure = { cause };
-        }
+// One volatile seek key per active home. Every pass still reads the original account work
+// and a replacement executor can start at the oldest row without restoring a private cursor.
+export function followCountAccountSeeker(pool: CountRuntime['pool']) {
+  const positions = new Map<number, { after_at: string; after_route: number; after_id: string }>();
+  const first = { after_at: '-infinity', after_route: -1, after_id: ZERO_COUNT_KEY };
+  return (partition: number) =>
+    withBoundedReadConnection(pool, workStepDeadline(), async (tx) => {
+      const after = positions.get(partition);
+      const next = after ? await accountKey.run(tx, { partition, ...after }) : null;
+      const row = next ?? (await accountKey.run(tx, { partition, ...first }));
+      if (!row) {
+        positions.delete(partition);
+        return null;
       }
-      for (const partition of partitions) {
-        try {
-          await maintain(partition);
-        } catch (cause) {
-          failure ??= { cause };
-        }
-      }
-      if (failure) throw failure.cause;
-    },
-    { name: 'library.followCountSweepBatch' },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      const root = DBOS.workflowID!;
-      let after = -1;
-      let failure: PromiseRejectedResult | undefined;
-      if (await DBOS.patch('library-follow-count-idle-tree')) {
-        try {
-          if (await sampleIdle()) return;
-        } catch (reason) {
-          // A failed optimization must not suppress pending native work.
-          failure = { status: 'rejected', reason };
-        }
-      }
-      const sample = (await DBOS.patch('library-follow-count-sample-before-batch')) ? samplePage : undefined;
-      for (;;) {
-        const partitions = await homes(after);
-        // Direct children share the sweep's maintenance slot. Queuing every
-        // home separately makes the sweep wait thousands of queue polls.
-        for (let offset = 0; offset < partitions.length; offset += BATCH_CONCURRENCY * BATCH_SIZE) {
-          const groups = Array.from({ length: BATCH_CONCURRENCY }, (_, index) => {
-            const start = offset + index * BATCH_SIZE;
-            return partitions.slice(start, start + BATCH_SIZE);
-          }).filter((group) => group.length > 0);
-          const planned = await planFollowCountBatches(groups, sample);
-          failure ??= planned.failure;
-          const handles = await Promise.allSettled(
-            planned.batches.map(({ first, work }) =>
-              DBOS.startWorkflow(batch, { workflowID: `${root}:batch:${first}` })(work),
-            ),
-          );
-          const finished = await Promise.allSettled(
-            handles.map((handle) => {
-              if (handle.status === 'rejected') return Promise.reject(handle.reason);
-              return handle.value.getResult();
-            }),
-          );
-          failure ??= finished.find((result) => result.status === 'rejected');
-        }
-        if (partitions.length < HOME_PAGE_SIZE) break;
-        after = partitions.at(-1)!;
-      }
-      if (failure) throw failure.reason;
-    },
-    { name: SWEEP },
-  );
-  const enqueueSweep = async (workflowID?: string) => {
-    // A predecessor awaiting its historical worker must not hold the current version's sweep slot.
-    const appVersion = DBOS.applicationVersion;
-    await client.enqueue({
-      workflowName: SWEEP,
-      queueName: 'maintenance',
-      appVersion,
-      ...(workflowID === undefined ? {} : { workflowID }),
-      workflowIDReusePolicy: 'return-existing',
-      deduplicationID: `${SWEEP}:${appVersion}`,
-      duplicationPolicy: 'return-existing',
+      if (!row.pendingAt) throw new Error('Missing follow count account timestamp');
+      positions.set(partition, { after_at: row.pendingAt, after_route: row.route, after_id: row.account_id });
+      return row.account_id;
     });
+}
+
+function nativePages(deps: CountRuntime, current: () => Promise<boolean>) {
+  const { pool } = deps;
+  async function page<T>(work: () => Promise<T>) {
+    if (!(await current())) throw new Error('Follow count lease ended');
+    return work();
+  }
+  const partition: FollowCountPartitionPorts = {
+    targets: (home) => page(() => bootstrapFollowCountTargets(deps, home)),
+    discover: (home) => page(() => discoverFollowCountOwners(deps, home)),
+    owner: (home) => page(() => bootstrapNextFollowCountOwner(deps, home)),
+    accountKey: followCountAccountSeeker(pool),
+    accountPage: (id) => page(() => reconcileFollowCountAccountPage(deps, id)),
+    pending: (home) => page(() => pendingFollowCountKeys(pool, home)),
+    deliver: (key) => page(() => deliverFollowCount(deps, key)),
+    sample: (home) => page(() => sampleFollowCountHealth(deps, home)),
   };
-  const startSweep = DBOS.registerStep((root: string) => enqueueSweep(`${root}:sweep`), {
-    name: 'library.followCountStartSweep',
-    ...COMMAND_STEP_RETRIES,
+  return createFollowCountPager({
+    idle: () => sampleIdleFollowCountTree(deps),
+    homes: (after, size) =>
+      withBoundedReadConnection(pool, workStepDeadline(), async (tx) => {
+        const rows = await homes.run(tx, { after, size });
+        return rows.map((row) => row.partition_no);
+      }),
+    sample: (homes) => page(() => sampleFollowCountHealthPage(deps, homes)),
+    accountHome: (after) =>
+      withBoundedReadConnection(pool, workStepDeadline(), async (tx) => {
+        const row = await accountHome.run(tx, { after });
+        return row ? partitionOf(row.route) : null;
+      }),
+    maintain: (home) => runFollowCountPartition(partition, home),
   });
-  // The native scheduler supplies its fire time, never a discovery cursor.
-  // A retained discovery invocation can safely wake the same full sweep.
-  DBOS.registerWorkflow(async (_input?: Date | Discovery) => startSweep(DBOS.workflowID!), { name: DISCOVERY });
-  await client.applySchedules([
-    {
-      scheduleName: 'library.followCounts.every-10-seconds',
-      workflowName: DISCOVERY,
-      schedule: '*/10 * * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
+}
+
+function startFollowCounts(context: WorkContext) {
+  const { pool } = context;
+  const key = { schedule: SCHEDULE, ticket: randomUUID() };
+  let stopped = false;
+  let owned = false;
+  let refreshAt = 0;
+  let renewing: Promise<boolean> | undefined;
+  let advance: ReturnType<typeof nativePages> | undefined;
+
+  // Share renewals across all four lanes. A slow page may finish after a
+  // takeover, but every change still needs its native fence and revision.
+  async function current(): Promise<boolean> {
+    if (stopped) return false;
+    if (renewing) return renewing;
+    const at = performance.now();
+    if (at < refreshAt) return owned;
+    owned = false;
+    refreshAt = at + 1000;
+    renewing = withBoundedCommandConnection(pool, workStepDeadline(), (tx) => lease.run(tx, key))
+      .then((row) => {
+        owned = row?.ticket === key.ticket;
+        if (owned) refreshAt = at + 5000;
+        else advance = undefined;
+        return owned && !stopped;
+      })
+      .finally(() => {
+        renewing = undefined;
+      });
+    return renewing;
+  }
+  const service = startPageService(
+    pool,
+    { consumer: 'library_follow_count_account', activeMs: 0, idleMs: FOLLOW_COUNT_POLL_MS },
+    async () => {
+      if (!(await current())) return false;
+      advance ??= nativePages(context, current);
+      try {
+        return await advance();
+      } catch (error) {
+        if (stopped || !advance) return false;
+        throw error;
+      }
     },
-  ]);
-  // The SDK sets its application version at launch. Only an active worker starts this service.
-  context.addService(async () => {
-    const { rowCount: cold } = await withConnection(pool, (tx) =>
-      tx.query('SELECT 1 FROM library.follow_count_health WHERE node=0 AND NOT ready'),
-    );
-    if (cold) await enqueueSweep();
-    return { async stop() {} };
-  });
-  addEffects([
+  );
+  return {
+    async stop() {
+      stopped = true;
+      await service.stop();
+      if (owned)
+        await withBoundedCommandConnection(pool, workStepDeadline(), (tx) =>
+          release.run(tx, { ...key, next_at: context.clock().toISOString() }),
+        );
+    },
+  };
+}
+
+export async function registerFollowCountWork(context: WorkContext) {
+  if (!context.addNativeEffects) throw new Error('Follow counts require committed native effect delivery');
+  context.addNativeEffects([
     {
       name: 'library_follow_count_account',
       types: [...FOLLOW_COUNT_ACCOUNT_EVENTS],
+      delivery: 'native',
       admit: admitFollowCountAccount,
-      async run(event) {
-        if (
-          typeof event.data !== 'object' ||
-          event.data === null ||
-          !('accountId' in event.data) ||
-          typeof event.data.accountId !== 'string'
-        )
-          throw new TypeError('Invalid follow count account wake-up');
-        const { partitionOf } = await import('../../route/route.ts');
-        await client.enqueue(
-          {
-            workflowName: PARTITION_WORK,
-            queueName: 'maintenance',
-            workflowID: `library:follow-count:account:${event.id}`,
-            workflowIDReusePolicy: 'return-existing',
-          },
-          partitionOf(countRoute(event.data.accountId)),
-        );
-      },
     },
   ]);
+  await retireWorkSchedule(context, {
+    scheduleName: SCHEDULE,
+    workflowName: 'library.followCountDiscovery',
+    schedule: '*/10 * * * * *',
+    queueName: 'maintenance',
+  });
+  if (!context.drainOriginals) context.addService(() => startFollowCounts(context));
 }

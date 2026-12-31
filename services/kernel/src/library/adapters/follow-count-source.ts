@@ -1,9 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
-import { enqueueIntent } from '../../command/operational.ts';
-import { withConnection } from '../../database/pool.ts';
+import { withBoundedReadConnection } from '../../database/pool.ts';
 import type { FollowTargetType } from '../follow-model.ts';
 import type { CountKey, CountReplacement } from '../contract/index.ts';
-import { countRoute, countTransaction, ZERO_COUNT_KEY, type CountRuntime } from './follow-count-runtime.ts';
+import {
+  countRoute,
+  countTransaction,
+  workStepDeadline,
+  ZERO_COUNT_KEY,
+  type CountRuntime,
+} from './follow-count-runtime.ts';
 export { countRoute, countTransaction, ZERO_COUNT_KEY, type CountRuntime } from './follow-count-runtime.ts';
 export type { CountKey, CountReplacement } from '../contract/index.ts';
 type Client = Pick<PoolClient, 'query'>;
@@ -72,7 +77,7 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
     }
     // Both endpoints have the same owner in the exact primary-key order.
     // The cursor includes conflicts. Only inserted positives change the count.
-    const page = await tx.query<{ examined: number; complete: boolean; after_key: string | null }>(
+    const page = await tx.query<{ examined: number; complete: boolean }>(
       `WITH page AS MATERIALIZED (
           SELECT route,account_id,target_type,target_id,state='following' AS live
           FROM library.follow
@@ -106,18 +111,11 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
            SET observed_live_count=o.observed_live_count+p.positives,
                bootstrap_complete=p.examined<100,bootstrap_after=coalesce(p.after_key,o.bootstrap_after)
           FROM progress p WHERE o.route=$1 AND o.account_id=$2
-        RETURNING p.examined,o.bootstrap_complete AS complete,o.bootstrap_after AS after_key`,
+        RETURNING p.examined,o.bootstrap_complete AS complete`,
       [owner.route, accountId, coverage.bootstrap_after ?? ZERO_COUNT_KEY, upper, owner.active],
     );
-    const { examined, complete, after_key } = page.rows[0]!;
-    if (!complete)
-      await enqueueIntent(tx, {
-        queue: 'maintenance',
-        workflowName: 'library.followCountBootstrapOwner',
-        workflowId: `library:follow-count:bootstrap:${accountId}:${upper}:${after_key}`,
-        input: { accounts: [], accountId },
-      });
-    return { examined, complete };
+    // The unfinished-owner index keeps the committed cursor discoverable after a restart.
+    return page.rows[0]!;
   });
 }
 
@@ -186,7 +184,7 @@ export async function acknowledgeFollowCount(deps: CountRuntime, replacement: Co
 }
 
 export async function pendingFollowCountKeys(pool: Pool, partition: number): Promise<CountKey[]> {
-  return withConnection(pool, async (tx) =>
+  return withBoundedReadConnection(pool, workStepDeadline(), async (tx) =>
     (
       await tx.query<{ account_id: string; target_type: FollowTargetType; target_id: string }>(
         `SELECT account_id,target_type,target_id FROM library.follow_count_source WHERE partition_no=$1

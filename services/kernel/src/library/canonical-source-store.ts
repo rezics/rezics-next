@@ -1,4 +1,5 @@
 import publication from './logical-everything-publication.sql';
+import { enqueueCanonicalSource } from './canonical-source-queue.ts';
 import { registrationHandoff, type RegistrationAdvance } from './canonical-source-registration.ts';
 import { nativeSourceFence, accountSourceIdentity } from './native-source-fence.ts';
 export { nativeSourceFence } from './native-source-fence.ts';
@@ -202,7 +203,7 @@ export type CanonicalPublication =
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient, QueryResultRow } from 'pg';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import { enqueueIntent, runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
+import { runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -843,12 +844,7 @@ export async function beginCanonicalSourceRepair(pool: Pool, input: CanonicalBou
         driver,
         observed.metadata.createdAt === null ? observed.metadata.curatorAccountId : null,
       ]);
-      await enqueueIntent(tx, {
-        queue: 'maintenance',
-        workflowName: CANONICAL_SOURCE_WORKFLOW,
-        workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${generation}:0`,
-        input: { accounts: [observed.metadata.curatorAccountId!], collectionId: input.collectionId },
-      });
+      await enqueueCanonicalSource(tx, observed.metadata.curatorAccountId!, input.collectionId);
       return { generation, basis: input.basis, after: null, sourceExhausted: false };
     });
     return result ? { state: 'working', repair: result, work: work(l) } : notReady(l, 'source');
@@ -969,12 +965,7 @@ export async function repairCanonicalSourceStep(
         next.after_fact,
         next.source_exhausted,
       ]);
-      await enqueueIntent(tx, {
-        queue: 'maintenance',
-        workflowName: CANONICAL_SOURCE_WORKFLOW,
-        workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${row.generation}:${BigInt(row.version) + 1n}`,
-        input: { accounts: [observed.metadata.curatorAccountId!], collectionId: input.collectionId },
-      });
+      await enqueueCanonicalSource(tx, observed.metadata.curatorAccountId!, input.collectionId);
       return { advanced: true, repair: repair(next) };
     });
     if (!result) return notReady(l, 'stale');
@@ -1147,25 +1138,22 @@ async function restartUnpublishedCapture(
 ): Promise<boolean> {
   const old = saved.frontier;
   if (!old || saved.capture !== null || saved.revision !== null) return false;
-  return (await mutate(pool, input, l, metadata, async (tx) => {
-    // Recheck the writer change. Public custody keeps even the interrupted native scan.
-    const [reset] = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().restartScopeCapture, [
-      input.route,
-      input.collectionId,
-      fence,
-      JSON.stringify(old),
-      old.captureId,
-      routeOf(metadata.curatorAccountId!),
-    ]);
-    if (!reset) return false;
-    await enqueueIntent(tx, {
-      queue: 'maintenance',
-      workflowName: CANONICAL_SOURCE_WORKFLOW,
-      workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${old.captureId}:restart`,
-      input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
-    });
-    return true;
-  })) === true;
+  return (
+    (await mutate(pool, input, l, metadata, async (tx) => {
+      // Recheck the writer change. Public custody keeps even the interrupted native scan.
+      const [reset] = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().restartScopeCapture, [
+        input.route,
+        input.collectionId,
+        fence,
+        JSON.stringify(old),
+        old.captureId,
+        routeOf(metadata.curatorAccountId!),
+      ]);
+      if (!reset) return false;
+      await enqueueCanonicalSource(tx, metadata.curatorAccountId!, input.collectionId);
+      return true;
+    })) === true
+  );
 }
 
 /** Bounded native population capture precedes canonical mapping; source originals include rejects/order inputs. */
@@ -1281,13 +1269,7 @@ export async function advanceCanonicalSourceCapture(
           JSON.stringify(page.frontier),
           row!.frontier ? JSON.stringify(row!.frontier) : null,
         ]);
-        if (changed.length)
-          await enqueueIntent(tx, {
-            queue: 'maintenance',
-            workflowName: CANONICAL_SOURCE_WORKFLOW,
-            workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${page.frontier.captureId}:${page.frontier.version}`,
-            input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
-          });
+        if (changed.length) await enqueueCanonicalSource(tx, metadata.curatorAccountId!, input.collectionId);
       });
       return notReady(l, 'incomplete');
     }
@@ -1335,12 +1317,7 @@ export async function advanceCanonicalSourceCapture(
       if (step) return { ...notReady(l, 'registration_pending'), registration: step };
       if (successor && (metadata.createdAt === null || metadata.authority === 'curated')) {
         await mutate(pool, input, l, metadata, (tx) =>
-          enqueueIntent(tx, {
-            queue: 'maintenance',
-            workflowName: CANONICAL_SOURCE_WORKFLOW,
-            workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:registration:${successor}`,
-            input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
-          }),
+          enqueueCanonicalSource(tx, metadata.curatorAccountId!, input.collectionId),
         );
       }
       return notReady(l, 'registration_pending');

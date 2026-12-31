@@ -1,32 +1,39 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cutoverEntryIncarnationsPage } from '../../src/library/entry-incarnation-cutover.ts';
-import {
-  libraryWorkModule,
-  ENTRY_INCARNATION_CUTOVER_SCHEDULE,
-  ENTRY_INCARNATION_CUTOVER_SWEEP_WORKFLOW,
-} from '../../src/library/work-module.ts';
+import { libraryWorkModule, ENTRY_INCARNATION_CUTOVER_SCHEDULE } from '../../src/library/work-module.ts';
 import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
-import { createWorkClient } from '../../src/work/client.ts';
+import { requestLibrarySweep } from '../../src/library/native-maintenance.ts';
+import { createNativeLibraryWorkClient } from './support/native-library-fixture-binding.ts';
+import { runLibrarySweep, waitLibrarySweep } from './support/native-maintenance.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { fact, legacy } from './support/entry-incarnation-cutover-runtime.ts';
 import { observeRetentionQueries, renewRetentionIdentities } from './support/native-query-observer.ts';
 
-let f: NativeProfileFixture, client: Awaited<ReturnType<typeof createWorkClient>>;
+let f: NativeProfileFixture, client: Awaited<ReturnType<typeof createNativeLibraryWorkClient>>;
 let runtime: Bun.Subprocess<'pipe', 'pipe', 'pipe'> | undefined;
 let output = '';
 const executor = `entry-cutover-${crypto.randomUUID()}`;
 const directory = resolve(import.meta.dir, '../../../../.temp', executor);
 const timePath = resolve(directory, 'clock');
+const interval = 10 * 60_000;
+let now = Math.floor(Date.now() / interval) * interval + 1_000;
+const clock = () => new Date(now);
+const context = () => ({ pool: f.pool, clock });
+function setClock(at: number) {
+  writeFileSync(timePath + '.next', String(at));
+  renameSync(timePath + '.next', timePath);
+  now = at;
+}
 beforeAll(async () => {
   mkdirSync(directory, { recursive: true });
-  writeFileSync(timePath, String(Date.now()));
+  setClock(now);
   f = await createProfileEntryFixture({ projectLinks: false });
-  client = await createWorkClient(process.env.DATABASE_URL!);
+  client = await createNativeLibraryWorkClient(f.pool);
 }, 120000);
 afterAll(async () => {
   await stop();
@@ -61,14 +68,6 @@ async function stop(kill = false) {
   child.kill(kill ? 'SIGKILL' : 'SIGTERM');
   await child.exited;
   runtime = undefined;
-}
-async function segment(partition = 4095) {
-  const root = `cutover-test:${crypto.randomUUID()}`;
-  const handle = await client.enqueue(
-    { workflowName: 'library.entryIncarnationCutoverSegment', queueName: 'maintenance', workflowID: root },
-    { root, sequence: 0, partition, after: null },
-  );
-  return { root, handle };
 }
 async function make(partition = 4095) {
   await renewRetentionIdentities(f);
@@ -120,59 +119,52 @@ test('private cutover validates routing, raw bounds and cursor format before any
   expect(statements).toBe(0);
 });
 
-test('the single installed default Library module registers a real UTC cutover schedule and bounded deterministic continuation', async () => {
+test('the default Library service reaches sparse cutover rows on its next UTC tick without an SDK schedule', async () => {
   const target = await make(4095);
   expect(KERNEL_WORK_MODULES.filter((m) => m.name === 'library')).toEqual([libraryWorkModule]);
   await start();
   try {
-    const schedule = await client.getSchedule(ENTRY_INCARNATION_CUTOVER_SCHEDULE);
-    expect(schedule!.workflowName).toBe(ENTRY_INCARNATION_CUTOVER_SWEEP_WORKFLOW);
-    expect(schedule!.schedule).toBe('*/10 * * * *');
-    expect(schedule!.cronTimezone).toBe('UTC');
-    expect(schedule!.queueName).toBe('maintenance');
-    const triggered = await client.triggerSchedule(ENTRY_INCARNATION_CUTOVER_SCHEDULE);
-    const frontier = (await triggered.getResult({ pollingIntervalMs: 20 })) as {
-      partition: number;
-      after: string | null;
-    };
-    expect(frontier).toEqual({ partition: 100, after: null });
-    const end = Date.now() + 180000;
-    while (!(await fact(f.pool, target.owner.accountId, target.subject)).incarnation_id) {
-      if (Date.now() >= end) throw new Error('Default cutover schedule did not reach the committed legacy fact');
-      await Bun.sleep(50);
-    }
+    expect(await client.getSchedule(ENTRY_INCARNATION_CUTOVER_SCHEDULE)).toBeFalsy();
+    const first = await waitLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
+    expect(first.getTime()).toBe((Math.floor(now / interval) + 1) * interval);
+    expect((await fact(f.pool, target.owner.accountId, target.subject)).incarnation_id).toBeNull();
+    setClock(first.getTime());
+    const next = await waitLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
+    expect(next.getTime()).toBe(first.getTime() + interval);
     expect((await f.commands.readEntry(target.owner, target.subject)).incarnationId).toBeTruthy();
   } finally {
     await stop();
   }
 }, 300000);
 
-test('source-before-native-commit and native-commit-before-checkpoint crashes replay through the real default SDK without rekeying', async () => {
+test('source and post-commit crashes leave a reclaimable native lease and never rekey a committed guard', async () => {
   for (const mode of ['source-crash', 'crash']) {
     const { owner, subject } = await make();
     const before = await fact(f.pool, owner.accountId, subject);
     await start(mode);
-    const queued = await segment();
+    await requestLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
     await until(mode === 'crash' ? 'native-committed' : 'source-parked');
     const atCrash = await fact(f.pool, owner.accountId, subject);
     expect(atCrash.incarnation_id === null).toBe(mode === 'source-crash');
     await stop(true);
+    const lease = await f.pool.query(
+      'SELECT lease_until FROM library.maintenance_schedule WHERE schedule=$1 AND ticket IS NOT NULL',
+      [ENTRY_INCARNATION_CUTOVER_SCHEDULE],
+    );
+    expect(lease.rows[0]?.lease_until).toEqual(new Date(now + 90_000));
+    setClock(now + 91_000);
     await start();
     try {
-      await queued.handle.getResult({ pollingIntervalMs: 20 });
+      // No second wake. Only the expired lease can allow this interrupted pass to finish.
+      await waitLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
       const repaired = await fact(f.pool, owner.accountId, subject);
       expect(repaired.incarnation_id).toMatch(/^[0-9a-f-]{36}$/);
       expect(routeOf(repaired.incarnation_id)).toBe(routeOf(owner.accountId));
       expect({ ...repaired, incarnation_id: null }).toEqual(before);
       if (mode === 'crash') expect(repaired).toEqual(atCrash);
-      await (await segment()).handle.getResult({ pollingIntervalMs: 20 });
+      await runLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
       expect(await fact(f.pool, owner.accountId, subject)).toEqual(repaired);
       expect((await f.commands.readEntry(owner, subject)).incarnationId).toBe(repaired.incarnation_id);
-      const steps = (await client.listWorkflowSteps(queued.root))!.filter(
-        (s) => s.name === 'library.entryIncarnationCutoverPage',
-      );
-      expect(steps.length).toBeGreaterThan(0);
-      for (const step of steps) expect(Buffer.byteLength(JSON.stringify(step.output))).toBeLessThanOrEqual(4096);
     } finally {
       await stop();
     }
@@ -218,7 +210,7 @@ test('parked legacy discovery cannot stamp a new native replacement or a changed
   for (const change of ['replacement', 'revision', 'storage']) {
     const { owner, subject, entry } = await make();
     await start('park');
-    const queued = await segment();
+    await requestLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
     await until('source-parked');
     if (change === 'replacement') {
       await f.commands.deleteEntry(owner, subject, entry.revision, entryKey());
@@ -233,11 +225,11 @@ test('parked legacy discovery cannot stamp a new native replacement or a changed
     const current = await fact(f.pool, owner.accountId, subject);
     runtime!.stdin.write('continue\n');
     try {
-      await queued.handle.getResult({ pollingIntervalMs: 20 });
+      await waitLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
       expect(await fact(f.pool, owner.accountId, subject)).toEqual(current);
       if (change !== 'replacement') {
         expect(current.incarnation_id).toBeNull();
-        await (await segment()).handle.getResult({ pollingIntervalMs: 20 });
+        await runLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
         const repaired = await fact(f.pool, owner.accountId, subject);
         expect(repaired.incarnation_id).toBeTruthy();
         expect({ ...repaired, incarnation_id: null }).toEqual(current);
@@ -290,10 +282,41 @@ test('raw100 includes a nonnull prefix and sparse legacy rows beyond a page; rep
   expect((await drain(4094)).stamped).toBe(0);
 }, 300000);
 
+test('fenced and moved partitions remain pending until a fresh cutover sweep can repair them', async () => {
+  const { owner, subject } = await make();
+  const before = await fact(f.pool, owner.accountId, subject);
+  await start();
+  try {
+    for (const state of ['fenced', 'moved']) {
+      await f.pool.query('UPDATE core.partition SET write_state=$2,moved_to=$3 WHERE partition_no=$1', [
+        4095,
+        state,
+        state === 'moved' ? 'cutover-other-node' : null,
+      ]);
+      try {
+        await runLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
+        expect(await drain(4095)).toEqual({ examined: 0, stamped: 0, pending: 1 });
+        expect(await fact(f.pool, owner.accountId, subject)).toEqual(before);
+      } finally {
+        await f.pool.query(
+          "UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1",
+          [4095],
+        );
+      }
+    }
+    await runLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
+    const repaired = await fact(f.pool, owner.accountId, subject);
+    expect(repaired.incarnation_id).toBeTruthy();
+    expect({ ...repaired, incarnation_id: null }).toEqual(before);
+  } finally {
+    await stop();
+  }
+}, 120000);
+
 test('terminal account T wins over parked native repair and remains pending for its owning cleanup', async () => {
   const { owner, subject } = await make();
   await start('park');
-  const queued = await segment();
+  await requestLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
   await until('source-parked');
   await createLifecycleCommands({ pool: f.pool, access: f.access }).tombstone(
     { actor: owner, deadline: deadlineFor(30000) },
@@ -302,7 +325,7 @@ test('terminal account T wins over parked native repair and remains pending for 
   const before = await fact(f.pool, owner.accountId, subject);
   runtime!.stdin.write('continue\n');
   try {
-    await queued.handle.getResult({ pollingIntervalMs: 20 });
+    await waitLibrarySweep(context(), ENTRY_INCARNATION_CUTOVER_SCHEDULE);
     expect(await fact(f.pool, owner.accountId, subject)).toEqual(before);
     const repeated = await drain(4095);
     expect(repeated.stamped).toBe(0);

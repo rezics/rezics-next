@@ -11,14 +11,14 @@ Trace one private entry from its active slot through clear, Undo and collection.
   row lock and the existing NULL-incarnation CAS. Native fact-version hooks stay installed. Nonlegacy rows, failed
   CAS and fenced/terminal candidates remain charged; no history, catalogue, NULL count or payload scan is admitted.
 - Bound: at most 100 raw keys, cursor at most 512 encoded bytes, complete page output below 4,096 bytes; fixed SQL and
-  control work per candidate plus indexed depth. A segment runs at most 100 page steps, including empty or pending
-  routing probes, before deterministic continuation. Transient source stamps never cross the durable boundary.
-- Growth check: `entry-incarnation-cutover-growth.test.ts` independently grows unrelated live entries, native
-  receipts and real SDK histories at 64/512/4,096. It captures rows, blocks, statements, request/response bytes,
-  controls, background work and statement occurrences for dense raw100, sparse after-page and nonlegacy inputs,
-  actual default maintenance-queue segments and a native serialization retry, under unchanged shared growth rules.
-  Worker cases also exercise source/commit crash replay, concurrent replacement/CAS loss, account T and moved/fenced
-  fresh-sweep recovery. This scope proves neither global absence/readiness nor complete shared-history erasure.
+  control work per candidate plus indexed depth. The page service performs at most one source page per turn.
+  Only the schedule and lease persist outside the native source. The transient source versions stay in process.
+- `entry-incarnation-cutover-growth.test.ts` independently grows unrelated live entries and native command receipts
+  at 64/512/4,096. It captures rows, blocks, statements, request and response bytes, controls, background work
+  and statement occurrences for dense, sparse and nonlegacy pages, route discovery and a native serialization retry.
+  `entry-incarnation-cutover-worker.test.ts` exercises UTC scheduling, source and post-commit crash recovery,
+  concurrent replacement, failed CAS, account T and recovery on the next pass after a partition moves or is fenced.
+  Shared-history erasure and global readiness require separate evidence.
 
 ## Terminal whole-graph cleanup
 
@@ -157,9 +157,9 @@ Trace one private entry from its active slot through clear, Undo and collection.
 
 Bulk expiry seeks the next populated route in the operation index. Entry incarnation cutover,
 annotation correction retention and label consolidation retention use their own indexed partitions.
-An empty source takes one durable step. Each occupied page applies its existing custody, eligibility and expiry
+An empty source takes one indexed probe. Each occupied page applies its existing custody, eligibility and expiry
 checks. A retained local cursor resumes in its original partition. Rows arriving behind the frontier are eligible
-on the next scheduled sweep. A segment checkpoints at most 100 pages.
+on the next scheduled sweep. Each turn releases its connections before continuing.
 
 ## Retained entry cost
 

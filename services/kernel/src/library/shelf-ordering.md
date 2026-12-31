@@ -9,7 +9,7 @@ Use the [shelf contract](shelf-contract.md) for request defaults, the opaque cur
 Native shelf maintenance is exported by `shelf-maintenance-ops-contract.ts` and installed by the existing
 Library WorkModule. Its default initialization, operator request, page/CAS, complete-generation swap and bounded
 recovery are implemented in `shelf-maintenance-runtime.ts`. The default HTTP shelf factory now binds that same
-maintenance factory, configured pool/Access/lazy WorkClient/clock and a same-client native RR generation reader.
+maintenance factory, configured pool, Access, clock and a same-client native RR generation reader.
 An admitted indexed gate probe requests guarded initialization only when needed, before final RR checkout; warm
 reads create no initialization effects. Complete active-generation counters and exact private dictionary identities
 serve summaries/facets, including nonnil native generations. Nonempty owners use the original bounded native

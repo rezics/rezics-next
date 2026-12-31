@@ -22,10 +22,8 @@ build and recounts into a fresh generation. Missing identity leaves the exact ch
 Purge uses the existing fixed Library erasure participant as its sole deletion engine and default custody.
 Shelf purge pages inspect its bounded indexed native roots and retire only maintenance scratch. Their terminal
 receipt means that exact shelf domain is exhausted; public history, shared receipts and DBOS history remain the
-existing participant's separate obligations. Recovery durably enqueues the existing erasure workflow before shelf
-verification, then conditionally acknowledges its exact observed intent. Incomplete native runs remain indexed
-recovery candidates even after enqueue acknowledgement; each acknowledged delivery advances a native attempt so a
-failed workflow cannot permanently consume the only runnable intent.
+existing participant's separate obligations. All incomplete, uncancelled native runs stay indexed for recovery.
+A failed page leaves its exact checkpoint available to the next executor.
 
 ## Initial readiness and writer amendments
 
@@ -42,7 +40,7 @@ already inserted an input, initialization observes it, or waits for its gate hol
 Two initializers converge on one decision; the loser reloads, never overwrites the winner. Account deletion orders
 before gate creation through the account lock. No missing gate can revive a deleted owner.
 
-Any true probe commits open/unready with no complete pointer and a native initial-backfill request and enqueue intent
+Any true probe commits open/unready with no complete pointer and a native initial-backfill request and runnable intent
 in the SAME transaction. During this short pending interval ordinary legacy create/update/delete may proceed under
 the open gate; they maintain available derived fields but **defer every counter delta**, including Collection deltas.
 No increment into partial nil rows, decrement of missing history, clamp, underflow or claim of completeness is allowed.
@@ -65,11 +63,16 @@ tests must exercise these real commands and actual Access. A schema fixture alon
 
 ## Durable start, pages and publication
 
-Initialization requests work even for a cold legacy owner that never writes again. Register a bounded global keyed
-recovery sweep of native runnable intents, ordered `(route,account_id,run_id)`, limit100; wrap the cursor after exhaustion
-for fairness. A private authorized read can also wake its exact pending owner. Neither mechanism scans accounts.
-Recovery does not require an unrelated user command. Initial intent survives process death before enqueue. A crash
-before initialization commits publishes neither ready state nor an unready503; retrying the same authorized first read
+Initialization requests work even for a cold legacy owner that never writes again. The Library page service starts
+a pass every ten minutes UTC. It seeks at most 100 runnable intents in `(route,account_id,run_id)` order, then
+runs one native page per turn. Each committed successor rotates behind its peers in the current batch. A full
+batch requires another seek after its final key. The cursor and pending bindings live only in the active worker.
+A replacement starts at the first indexed key and reloads current checkpoints. After exhausted retries the failed
+run stays pending for the next pass while the service continues with its peers. A failed index read stops that pass.
+The trusted manual `recover` port advances one page per selected run and returns native receipts and a keyset.
+Both paths call the same authorized `page` command. Neither scans accounts or dispatches a workflow.
+
+A crash before the initialization commit publishes no readiness decision. The next authorized first read
 initializes again. Recovery cannot discover an owner whose request never committed. Duplicate
 first reads or starters use the existing owner request; run/build IDs are never reused for a different operation.
 
@@ -131,16 +134,12 @@ personal writers remain admitted after publication. FULL by-label assignment pag
 reader, so last-complete tiles remain readable during counter-only rebuild and field backfill withholds them until
 this publication. Purge may supersede cleanup immediately.
 
-Page effects, sequence/cursor, phase transitions and successor enqueue intent commit atomically with a deterministic
-core receipt. Keys encode owner/run/epoch/sequence, not a timestamp; workflow ID additionally includes segment.
-The receipt digest binds phase/cursor/build and bounded input identity; retries return the same result before body
-effects. Enqueue happens after commit, ack by compare-and-set on the exact intent/sequence after durable enqueue.
-Crash before commit rolls everything back; crash after commit/before enqueue is found by recovery; duplicate enqueue
-or lost ack replays the same receipt. After100 pages commit the next segment intent, exit and release connections.
-The terminal complete phase has no successor enqueue: test its commit/lost-response boundaries instead. No workflow
-history is the sole checkpoint. Leases transfer via monotonic attempts/CAS, never reopen the gate. Expiry
-fails closed and alerts; explicit authorized recovery preserves native checkpoints or invalidates the old epoch before
-starting over. Cleanup cannot delete an active/build generation. No dual writes or catch-up delta invention.
+Page effects, sequence/cursor, phase transitions and successor intent commit atomically with a deterministic
+Core receipt. Keys encode owner/run/epoch/sequence. The digest binds the segment, phase, cursor, build and bounded
+input identity. A rollback leaves the same header pending. A lost response after commit replays that receipt or
+recovers the indexed successor. The native segment increments every 100 pages. Every turn releases its connections.
+The terminal complete phase has no successor. Schedule lease transfer never reopens the gate or changes a run's epoch.
+Cleanup cannot delete an active/build generation. No dual writes or catch-up delta invention.
 
 ## Derived metadata capability under rebuilding
 
@@ -159,7 +158,7 @@ build counters for its current phase. It cannot create a personal entry, progres
 allocator receives only dictionary authority. Every continuation rechecks account+epoch/run/build and reservation
 source expectation; an old reservation from the open generation is stale and must restart from a fresh observation.
 No reopening mode, HTTP `maintenance` flag, serialized caller token, `trustedAccount` personal bypass or deleted-owner
-initiator restoration. No source connection/account lock is held across remote observation, DBOS wait or enqueue.
+initiator restoration. No source connection or account lock spans remote observation or the next scheduled page.
 
 Exact affected consumers: reserve/root/reservation SQL via `createShelfTypeReserver`; stage read/edge/progress/publish
 SQL via `createShelfTypeStager`; composed `createShelfTypeKeys`; the new backfill type-page caller; ordinary type
@@ -196,9 +195,9 @@ enter DBOS payloads. This protocol adds neither an input cap nor a per-type sour
 
 ## Cost
 
-Decision: compose costs at the existing request/page/recovery/segment owner, preserving phase semantics and replay;
-select Core's existing one-attempt maintenance hook and DBOS's eight attempts without renewing the deadline.
-Use causal additions to the existing native maintenance/page/activity suites, retaining growth and Search receiving.
+The request, page and recovery boundaries preserve phase semantics and Core replay. Each maintenance dispatch
+uses Core's existing one-attempt hook. The page service applies the shared command retry policy, up to eight
+attempts. Preparation and conflict reconciliation share the deadline of the current page attempt.
 There is no finite whole-account rebuild declaration; erasure retains its separate command retry and worker policy.
 
 The closed declarations in [shelf-maintenance-bounds.ts](shelf-maintenance-bounds.ts) retain literal SQL and original
@@ -209,10 +208,9 @@ old/new statistics, insights, current-progress measures, native/fact fences and 
 updates include profile/fact/native/title/score effects and activity refreshes. Four pre-grouping counter contributions
 per Entry remain candidates even when discarded. Empty Collection aggregates still write their zero counter.
 
-SQL-only declarations state zero engine requests: these bound native SQL and pinned DBOS status/input enqueue work,
-not a search engine producer. The existing native boundary receives an explicit eight-axis translation. The original
-command frame owns admission; declarations never allocate a new allowance. Core scaffold, Access, phase statements
-and enqueue are disjoint consumers. Reserving the scaffold before Core includes time/connection/transaction controls,
+SQL-only declarations state zero engine requests. The native boundary receives an explicit eight-axis translation.
+The original command frame owns admission. Core scaffold, Access and phase statements are disjoint consumers.
+Reserving the scaffold before Core includes time/connection/transaction controls,
 receipt candidates from the original retained key ring, response serialization, failed terminal controls and rollback.
 Core owns drain and release, exactly once, even after expiry. Ordinary SQL dispatch settles its full declaration on
 failure and never uses returned rowCount to refund examined work.
@@ -227,33 +225,25 @@ reservation length; retirement measures at most 100 indexed old-generation lengt
 lengths are cost operands, never source/currentness evidence. Historical null staging bytes still charge their full text. Original and current identities still use the existing
 independent observations, and the same private transaction-bound allocator admission repeats every native check.
 
-Page and segment limits remain 100, command deadline 5,000ms, workflow 4,096 bytes, cursor 2,048 bytes, edge 256 bytes
-and staging 25,600 bytes. Each worker segment retains the original run/epoch/sequence/segment and enqueues its successor;
-recovery enqueues the exact indexed intent before conditional acknowledgement. Publication and retirement remain native
+The page limit is 100 rows and the native segment spans 100 pages. Each command has a 5,000 ms deadline,
+a 4,096-byte binding and a 2,048-byte cursor limit. Edges are at most 256 bytes and staging at most 25,600 bytes.
+The service stores no bindings, results or failures in the SDK. Publication and retirement remain native
 phase outcomes, never matching counts or arithmetic evidence. See [invocation custody](cost-personal.md#shelf-rebuild-invocation-custody).
 
 ## Purge authority, inventory and honest completion
 
 Accounts deletion commits its tombstone/outbox and returns without waiting for Library. Barrier T already denies all
-ordinary personal actions. The existing `com.rezics.access.account-tombstoned.v1` durable effect calls the internal
-purge producer; verify event identity/source against native tombstone, then account lock followed by gate lock,
-increment epoch, cancel old run and set purging/readyfalse with native checkpoint/intent. Clear the active pointer;
-no complete private projection survives as readable. Purge pages use a narrow native
-tombstone-checking account lock, not the active-only `shareAccount` helper; lock order remains account then gate.
-Duplicate effects converge. Cover every
-authoritative tombstone path, including no continuation and organization close, through the actual Accounts event
-contract. Do not extend the committed-deletion allowlist or revive the deleted person's restored initiator.
-
-Provenance is native event/tombstone plus trusted registered binding. Current `effects.ts` validates registered event
-types and starts deterministic envelope-position/event-sequence workflows before relay advancement. It does not make
-an arbitrary CloudEvent object a purge capability. The producer must cross-check stored event/tombstone binding.
-`command.ts` supplies real core receipts/positions/current live tx. `organization-close-work.ts` supplies the adjacent
-checkpoint/page pattern, not Library authority. `command-support.ts`'s active-account trusted runner cannot purge a
-deleted owner; add a narrowly bound native purge command path only. No change to account deletion's completion rule.
+ordinary personal actions. The Library erasure participant validates the committed `com.rezics.access.account-tombstoned.v1` tombstone
+before admitting its native job. Its own paged worker handles deletion and acknowledges only its own obligations.
+The internal shelf `requestPurge` port separately checks the original envelope and tombstone before taking the
+account and gate locks, incrementing the epoch, cancelling old work and clearing the active pointer. A copied
+CloudEvent cannot authorize purge. Every shelf purge page repeats the native tombstone and gate checks.
+The active-account trusted runner cannot purge a deleted owner. These checks give no personal-write authority
+and leave account deletion's completion rule unchanged.
 
 Purge wins over drain, page and publication. An in-flight bounded page holding account share finishes before deletion;
 after T all backfill pages fail the active-account check even before Library consumes the event. Gate epoch/run then
-invalidates delayed actors/reservations; no late publication or cleanup may set open. Retained workflows can read
+invalidates delayed actors/reservations; no late publication or cleanup may set open. Delayed pages can read
 minimal terminal evidence but never recreate private state. Tombstone/terminal gate survive cleanup and account-ID ABA.
 
 Every cleanup phase seeks <=100 indexed rows under the exact owner, independently checkpointed with child-first order:
