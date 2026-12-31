@@ -156,12 +156,18 @@ const itemIds = members.map((member) => member.id);
 let editorNavigation = false;
 let createdGuide = false;
 let interruptNote = false;
+let interruptMove = false;
+let refusedMoveKey: string | null = null;
 let shiftWrites = 0;
 
 export function interruptNextGuideNote() {
   interruptNote = true;
 }
-let boundaryUnknownSent = false;
+
+export function interruptNextSeminarMove() {
+  interruptMove = true;
+}
+
 let boundaryReadFails = false;
 
 /** The owner editor scenarios exercise the member command handlers below. */
@@ -185,6 +191,8 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   editorNavigation = editor;
   createdGuide = false;
   interruptNote = false;
+  interruptMove = next === 'boundary-unknown';
+  refusedMoveKey = null;
   destinationRevision = 3;
   destinationMembers = [];
   destinationMembersUnavailable = false;
@@ -201,7 +209,6 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedCollection.visibility = 'private';
     editedMembers[0]!.note = 'Return to the train scene before our next meeting.';
   }
-  boundaryUnknownSent = false;
   boundaryReadFails = false;
   if (next === 'empty' || next === 'first-guide') {
     editedMembers = [];
@@ -870,6 +877,11 @@ async function writeStory(request: Request) {
   }
   const key = request.headers.get('idempotency-key');
   if (!key) return { status: 400, code: 'invalid_request' };
+  // Deny admission once before looking up the receipt for the lost reply.
+  if (key === refusedMoveKey) {
+    refusedMoveKey = null;
+    return { status: 403, code: 'forbidden' };
+  }
   const replay = receipts.get(key);
   if (replay) return clone(replay);
   const body = request.method === 'DELETE' ? {} : ((await request.json()) as Record<string, unknown>);
@@ -991,11 +1003,12 @@ async function writeStory(request: Request) {
     return { status: 503, code: 'unavailable' };
   }
   if (request.method === 'POST' && /(?::move|\/\$move)$/.test(path)) {
-    if (mode === 'boundary-refresh-failed') boundaryReadFails = true;
-    if (mode === 'boundary-unknown' && !boundaryUnknownSent) {
-      boundaryUnknownSent = true;
+    if (interruptMove) {
+      interruptMove = false;
+      refusedMoveKey = key;
       return { status: 503, code: 'unavailable' };
     }
+    if (mode === 'boundary-refresh-failed') boundaryReadFails = true;
   }
   return response;
 }

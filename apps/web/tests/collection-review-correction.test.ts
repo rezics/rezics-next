@@ -171,15 +171,13 @@ test('partial save reports settled outcomes and retries the original uncertain s
   const outcomes = initialCollectionSaveOutcomes(plan);
   const calls: { step: string; key: string }[] = [];
   const keys = new Map<string, string>();
-  let ambiguousFirstWrite = true;
+  const failures: ('unavailable' | 'forbidden')[] = ['unavailable', 'forbidden'];
   const execute = async (step: (typeof plan.steps)[number]) => {
     const key = keys.get(step.id) ?? `captured-key-${keys.size + 1}`;
     keys.set(step.id, key);
     calls.push({ step: step.id, key });
-    if (step.id === 'note:partial-0' && ambiguousFirstWrite) {
-      ambiguousFirstWrite = false;
-      return { stepId: step.id, status: 'unknown' as const, reason: 'unavailable' };
-    }
+    const failure = step.id === 'note:partial-0' ? failures.shift() : undefined;
+    if (failure) return { stepId: step.id, status: 'refused' as const, reason: failure };
     return {
       stepId: step.id,
       status: 'confirmed' as const,
@@ -194,15 +192,27 @@ test('partial save reports settled outcomes and retries the original uncertain s
   expect(outcomes[0]).toMatchObject({ targetId: 'metadata', revision: 21 });
   const originalKey = keys.get('note:partial-0');
 
+  const refused = await runCollectionSaveSteps(plan.steps, outcomes, execute, () => {});
+  expect(refused).toEqual({ complete: false, stoppedAt: 1 });
+  expect(outcomes.map((outcome) => outcome.status)).toEqual(['confirmed', 'unknown', 'not-sent']);
+  expect(outcomes[1]!.reason).toBe('forbidden');
+  expect(calls[2]).toEqual(calls[1]);
+
   const retry = await runCollectionSaveSteps(plan.steps, outcomes, execute, () => {});
   expect(retry).toEqual({ complete: true, stoppedAt: null });
-  expect(calls.map((call) => call.step)).toEqual(['metadata', 'note:partial-0', 'note:partial-0', 'note:partial-1']);
-  expect(calls[1]!.key).toBe(calls[2]!.key);
+  expect(calls.map((call) => call.step)).toEqual([
+    'metadata',
+    'note:partial-0',
+    'note:partial-0',
+    'note:partial-0',
+    'note:partial-1',
+  ]);
+  expect(calls[3]).toEqual(calls[1]);
   expect(keys.get('note:partial-0')).toBe(originalKey);
   expect(outcomes.map((outcome) => outcome.status)).toEqual(['confirmed', 'confirmed', 'confirmed']);
   expect(outcomes.slice(1)).toMatchObject([
-    { targetId: 'note:partial-0', revision: 23 },
-    { targetId: 'note:partial-1', revision: 24 },
+    { targetId: 'note:partial-0', revision: 24 },
+    { targetId: 'note:partial-1', revision: 25 },
   ]);
 });
 
@@ -233,7 +243,7 @@ test('conflict recovery separates the current basis and preserves only unresolve
   const outcomes = [
     { stepId: 'metadata', status: 'confirmed' as const, revision: 8 },
     { stepId: 'note:recover-a', status: 'confirmed' as const },
-    { stepId: 'move:recover-b', status: 'conflict' as const, reason: 'conflict' },
+    { stepId: 'move:recover-b', status: 'conflict' as const, reason: 'conflict' as const },
   ];
   const remaining = remainingCollectionMemberOperations(plan, outcomes);
   expect(remaining.map((entry) => entry.id)).toEqual(['move:recover-b']);

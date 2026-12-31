@@ -215,7 +215,13 @@ Collection. A refresh failure leaves the confirmed outcomes visible and offers a
 The retry cannot resubmit an accepted operation. Opening another edit, changing readers or receiving
 a different page retires the previous review.
 
-Decision: a definitive CAS conflict keeps the remaining draft and reads a current owner basis separately; an explicit re-review applies only unconfirmed intent to that accepted basis, shows a fresh plan before Save, and never reissues confirmed effects. Unknown commands settle only through replay of their original captured request.
+A definitive revision conflict keeps the remaining draft and reads a current owner basis separately.
+An explicit re-review applies only unconfirmed intent to that accepted basis and shows a fresh plan
+before Save. Never reissue confirmed effects.
+
+After a lost response, replay only the original captured request under current admission. A refused
+retry or a newer page cannot establish the earlier outcome. Keep later changes paused and preserve
+the original retry until a receipt or definitive revision conflict resolves that command.
 
 ### Selected-publication recovery
 

@@ -1,5 +1,6 @@
 import type { CollectionCapability } from '@rezics/definitions';
 import type { CollectionIntroduction, CollectionIntroductionPatch } from '../collection-introduction';
+import type { CollectionWriteResult } from '../collection-records';
 import type { CollectionMoveAnchor } from './collection-placement-journey/destination';
 import type { CollectionMember, CollectionVisibility } from '../../reads';
 
@@ -261,7 +262,7 @@ export type CollectionSaveOutcomeStatus = 'not-sent' | 'pending' | 'confirmed' |
 export type CollectionSaveStepOutcome = {
   stepId: string;
   status: CollectionSaveOutcomeStatus;
-  reason?: string;
+  reason?: Extract<CollectionWriteResult, { ok: false }>['reason'] | 'credential-unavailable';
   targetId?: string;
   revision?: number;
   destinationRevision?: number;
@@ -272,11 +273,13 @@ export function initialCollectionSaveOutcomes(plan: CollectionSaveReviewPlan): C
   return plan.steps.map((step) => ({ stepId: step.id, status: 'not-sent' }));
 }
 
-/** A native unavailable result is ambiguous; every other refusal is definitive. */
-export function collectionSaveOutcomeStatus(reason: string): 'unknown' | 'conflict' | 'refused' {
-  if (reason === 'unavailable') return 'unknown';
+// A retry may fail admission before the native command can replay its receipt.
+export function collectionSaveOutcomeStatus(
+  reason: CollectionSaveStepOutcome['reason'],
+  recovering: boolean,
+): 'unknown' | 'conflict' | 'refused' {
   if (reason === 'conflict') return 'conflict';
-  return 'refused';
+  return recovering || reason === 'unavailable' ? 'unknown' : 'refused';
 }
 
 /** Returns only the next original command. Confirmed operations are never put back in the send queue. */
@@ -303,7 +306,7 @@ export async function runCollectionSaveSteps(
   steps: readonly CollectionSavePlanStep[],
   outcomes: CollectionSaveStepOutcome[],
   execute: (step: CollectionSavePlanStep, index: number) => Promise<CollectionSaveStepOutcome | null>,
-  onChange: () => void,
+  onChange: (step: CollectionSavePlanStep, outcome: CollectionSaveStepOutcome) => void,
 ): Promise<{ complete: boolean; stoppedAt: number | null }> {
   if (steps.length > 301 || outcomes.length !== steps.length)
     throw new RangeError('Collection save review exceeds its loaded-page bound');
@@ -316,8 +319,9 @@ export async function runCollectionSaveSteps(
   while (index !== null) {
     const step = steps[index];
     if (!step) throw new RangeError('Collection save outcome has no captured operation');
+    const recovering = outcomes[index]!.status === 'unknown';
     outcomes[index] = { stepId: step.id, status: 'pending' };
-    onChange();
+    onChange(step, outcomes[index]!);
     let settled: CollectionSaveStepOutcome | null;
     try {
       settled = await execute(step, index);
@@ -331,8 +335,11 @@ export async function runCollectionSaveSteps(
       return { complete: false, stoppedAt: index };
     }
     if (settled.stepId !== step.id) throw new RangeError('Native result belongs to a different captured operation');
+    if (settled.status === 'refused' || (recovering && settled.status === 'not-sent')) {
+      settled = { ...settled, status: collectionSaveOutcomeStatus(settled.reason, recovering) };
+    }
     outcomes[index] = settled;
-    onChange();
+    onChange(step, settled);
     if (settled.status !== 'confirmed') return { complete: false, stoppedAt: index };
     index = nextCollectionSaveStepIndex(outcomes);
   }
