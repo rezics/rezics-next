@@ -32,7 +32,7 @@ function plain(value: string) {
   return value.isWellFormed() && !/[\p{Cc}\u2028-\u202e\u2066-\u2069]/u.test(value);
 }
 
-export function listValid({ items }: Context) {
+export function listValid({ items }: Pick<Context, 'items'>) {
   return items.every(({ number, title }, index) => number > (items[index - 1]?.number ?? 0) && plain(title));
 }
 
@@ -43,7 +43,7 @@ export function listMatches({ items }: Context, { order }: Proposal) {
   );
 }
 
-export function listInstructions({ items }: Context) {
+export function listInstructions({ items }: Pick<Context, 'items'>) {
   return [
     'Suggest an order for just these selected entries. Their numbers are current draft positions on one page and can have gaps. Equal titles are separate entries. Titles may be shortened.',
     'Add "order" as an array of {"number":1,"reason":"short explanation","uncertain":true} objects in proposed order. Use each number in [' +

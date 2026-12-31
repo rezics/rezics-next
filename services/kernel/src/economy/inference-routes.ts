@@ -15,6 +15,7 @@ export const inferencePurposeSchema = t.Union([
   t.Literal('book_shortlist'),
   t.Literal('book_preview'),
   t.Literal('feed_tuning'),
+  t.Literal('list_order'),
 ]);
 
 const terms = {
