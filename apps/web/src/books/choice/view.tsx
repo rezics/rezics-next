@@ -55,7 +55,7 @@ function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
   const [opened, setOpened] = useState(false);
   const [includeLibrary, include] = useState(false);
   const [revision, refresh] = useState(0);
-  const review = useRef<HTMLDivElement>(null);
+  const review = useRef<HTMLFieldSetElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
   const requestId = useId();
   const shelfId = useId();
@@ -116,7 +116,15 @@ function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
                 <NativeDisclosureSummary className="ui-touch-target py-1.5 font-medium text-primary">
                   {copy.interpret}
                 </NativeDisclosureSummary>
-                {opened && <Interpret key={request} request={request} current={port.current} review={showReview} />}
+                {opened && (
+                  <Interpret
+                    key={request}
+                    request={request}
+                    draft={selection ? null : plan}
+                    current={port.current}
+                    review={showReview}
+                  />
+                )}
               </details>
             )}
           </div>
@@ -130,7 +138,7 @@ function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
               }}
             />
           )}
-          <div className="grid min-w-0 gap-2 border-y py-2" ref={review} tabIndex={-1}>
+          <fieldset disabled={pending} className="grid min-w-0 gap-2 border-y py-2" ref={review} tabIndex={-1}>
             <h3 className="font-medium" aria-label={copy.filters}>
               <Button
                 type="button"
@@ -153,7 +161,11 @@ function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
               </p>
             )}
             {plan.unresolved.length > 0 && <Unresolved plan={plan} change={setPlan} />}
-            {edit && <Criteria key={revision} plan={plan} change={setPlan} />}
+            {edit && (
+              <div inert={pending}>
+                <Criteria key={revision} plan={plan} change={setPlan} />
+              </div>
+            )}
             {!valid && (
               <p role="alert" className="text-destructive">
                 {copy.invalid}
@@ -163,7 +175,7 @@ function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
               <>
                 {enrich && hasLibrary && (
                   <label htmlFor={shelfId} className="ui-touch-target flex cursor-pointer items-center gap-2">
-                    <Checkbox id={shelfId} checked={includeLibrary} onCheckedChange={include} />
+                    <Checkbox id={shelfId} checked={includeLibrary} disabled={pending} onCheckedChange={include} />
                     {copy.checkShelf}
                   </label>
                 )}
@@ -172,7 +184,7 @@ function Choice({ port, start = 'catalogue', draft = '' }: ChoiceProps) {
                 </p>
               </>
             )}
-          </div>
+          </fieldset>
           {request && <p className="text-sm text-muted-foreground">{ready || edit ? copy.review : copy.promptHelp}</p>}
           <Button
             type="button"

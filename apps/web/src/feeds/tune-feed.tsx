@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/u
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { HostedReviewGroup, usePaymentPending } from '../ai/hosted-review';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
@@ -61,6 +61,7 @@ type TuneProps = {
   reservation: string | undefined;
   editReservation: (owner: string, phrase: string) => void;
   selected: Candidate | undefined;
+  missingItem: boolean;
   interests: (draft: Tuning) => Interests | undefined;
   hasLearning: (draft: Tuning) => boolean;
   clearLearning: (draft: Tuning) => void;
@@ -100,6 +101,7 @@ function TuneDraft({
   reservation,
   editReservation,
   selected,
+  missingItem,
   interests,
   hasLearning,
   clearLearning,
@@ -109,6 +111,14 @@ function TuneDraft({
   apply,
 }: TuneProps) {
   const payment = usePaymentPending();
+  const [retained, retain] = useState(false);
+  // A refresh can remove the item that opened this dialog. Keep only its payment, even if the item returns.
+  useLayoutEffect(() => {
+    if (!missingItem || retained) return;
+    if (payment) retain(true);
+    else close();
+  }, [missingItem, retained, payment, close]);
+  const recovery = missingItem || retained;
   const { settings, save, busy: writing } = useContext(SidebarContext);
   const { id } = rule;
   const existing = settings.feedMixes?.find((mix) => mix.id === id);
@@ -205,7 +215,7 @@ function TuneDraft({
     homeOnly: m.feeds_tune_only(),
   };
   const unavailable = busy || writing || stale;
-  const locked = unavailable || payment;
+  const locked = unavailable || payment || recovery;
   useEffect(() => {
     const input = onlyInput.current;
     const word = focusPhrase.current;
@@ -323,7 +333,8 @@ function TuneDraft({
         {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
       </DialogTitle>
       <DialogDescription>
-        {m.feeds_tune_scope()} {home?.stream === 'home' && m.feeds_tune_home_scope()}
+        {recovery ? m.feeds_changed() : m.feeds_tune_scope()}{' '}
+        {!recovery && home?.stream === 'home' && m.feeds_tune_home_scope()}
       </DialogDescription>
       {mode === 'remove' && existing ? (
         <>
@@ -340,7 +351,7 @@ function TuneDraft({
       ) : (
         <>
           <fieldset
-            disabled={unavailable && !payment}
+            disabled={unavailable && !payment && !recovery}
             className="grid min-w-0 gap-3 text-sm"
             onToggle={(event) => {
               const section = event.target;
@@ -354,7 +365,7 @@ function TuneDraft({
                 section.closest('[role=dialog]')?.scrollTo({ top: 0 });
             }}
           >
-            {(duplicate || existing) && (
+            {!recovery && (duplicate || existing) && (
               <label className="grid gap-1">
                 {m.library_label_name()}
                 <Input
@@ -366,7 +377,7 @@ function TuneDraft({
                 />
               </label>
             )}
-            {selected && (
+            {!recovery && selected && (
               <fieldset disabled={payment} className="min-w-0">
                 <ItemFeedback
                   selected={selected}
@@ -381,7 +392,7 @@ function TuneDraft({
             )}
             <Direction review={review}>
               <div className="grid gap-2">
-                <label className="grid gap-1 font-medium">
+                <label hidden={recovery} className="grid gap-1 font-medium">
                   {m.feeds_tune_intent()}
                   <Textarea
                     spellCheck={false}
@@ -398,7 +409,7 @@ function TuneDraft({
                     }}
                   />
                 </label>
-                <div className="flex flex-wrap items-center gap-2">
+                <div hidden={recovery} className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -422,8 +433,11 @@ function TuneDraft({
                     {m.feeds_tune_demo()}
                   </Button>
                 </div>
-                {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
+                {!recovery && pendingIntent && (
+                  <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>
+                )}
                 <ModelAssist
+                  recoveryOnly={recovery}
                   draftKey={JSON.stringify([draft.id, mode, title, edit, learning, unavailable]) + signature}
                   intent={intent}
                   items={items}
@@ -433,9 +447,11 @@ function TuneDraft({
                   }}
                 />
               </div>
-              <div className="grid gap-2">{(['more', 'less', 'today', 'keep'] as const).map(phraseField)}</div>
+              <div hidden={recovery} className="grid gap-2">
+                {(['more', 'less', 'today', 'keep'] as const).map(phraseField)}
+              </div>
             </Direction>
-            <fieldset disabled={payment} className="grid min-w-0 gap-3">
+            <fieldset hidden={recovery} disabled={payment || recovery} className="grid min-w-0 gap-3">
               <div className="grid gap-2">
                 {phraseField('exclude')}
                 <p className="text-xs text-muted-foreground">{m.feeds_tune_phrases()}</p>
@@ -543,7 +559,7 @@ function TuneDraft({
                 </div>
               </NativeDisclosure>
             </fieldset>
-            {items.length > 0 && page && (
+            {!recovery && items.length > 0 && page && (
               <div
                 ref={previewRef}
                 tabIndex={-1}
@@ -576,7 +592,7 @@ function TuneDraft({
               </div>
             )}
           </fieldset>
-          <div className="flex flex-wrap items-center gap-1">
+          <div hidden={recovery} className="flex flex-wrap items-center gap-1">
             {!duplicate && (
               <Button
                 size="sm"
@@ -622,7 +638,10 @@ function TuneDraft({
               </Button>
             )}
           </div>
-          <div className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4 max-sm:group-has-[[data-model-assist][open]]/tune:static">
+          <div
+            hidden={recovery}
+            className="sticky -bottom-6 flex flex-wrap justify-end gap-2 border-t bg-background pt-3 pb-4 max-sm:group-has-[[data-model-assist][open]]/tune:static"
+          >
             {overlaps.length > 0 && (
               <Button
                 type="button"
@@ -668,7 +687,7 @@ function TuneDraft({
           </div>
         </>
       )}
-      {(stale || error || !valid || (full && duplicate)) && (
+      {!recovery && (stale || error || !valid || (full && duplicate)) && (
         <p className="text-sm text-destructive" role="alert">
           {stale
             ? m.sidebar_save_error()

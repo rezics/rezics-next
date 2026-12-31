@@ -241,7 +241,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
           <SlidersHorizontal aria-hidden />
           {temporary ? m.feeds_tune_temporary() : active ? m.feeds_tune_active() : m.feeds_tune_open()}
         </Button>
-        {opened && (!edit.item || selected) && (
+        {opened && (
           <TuneFeed
             key={edit.revision ?? 0}
             review={!!edit.review}
@@ -260,6 +260,7 @@ export function useFeedTuning<T extends Row, G extends Group<T>>({
               if (owner !== id) home.select(owner);
             }}
             selected={selected && describe(selected)}
+            missingItem={!!edit.item && !selected}
             home={home}
             busy={busy}
             close={() => setEdit(undefined)}

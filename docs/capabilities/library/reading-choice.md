@@ -34,7 +34,10 @@ warning is absent. [How it reads](reading-signals.md) explains the independent a
 
 The model can leave conditions unresolved. They keep results in **Needs checking** until
 the reader decides to remove or replace them. The editor shows the actual search predicate.
-Changing free text retires the previous reply. Editing filters never calls a model.
+Changing free text retires the previous reply. Editing filters, applying reading patterns
+or starting a search cancels an unfinished reply on this device. Editing filters never
+calls a model. Approving a Wallet request also cancels an unfinished device reply.
+Finish reviewing the payment before editing the proposed filters.
 
 ## Choose the evidence
 
@@ -111,13 +114,18 @@ For readers with [Platform Agent access](../../../services/kernel/src/access/gat
 and edit the question. Review the numbered facts and price. A comparison omits account IDs,
 progress, ownership and warning records. Review each reason beside its cited fact, move
 individual books and choose **Use this order**. Unselected books keep their positions.
-**Restore original order** or continue the search to return to native ranking. A new search
-window retires any pending comparison. The proposal never edits the queue.
+**Restore original order** or continue the search to return to native ranking. Checking
+more books retires the previous comparison. Its last payment stays available under
+**Book comparison · Quote details** in the same search. The proposal never edits the queue.
 
-A book's **Personal introduction** uses a separately reviewed request and a short list
-of public facts. Skip this control for a fully manual choice. Review a specific edition and
-the current private queue before adding it. A lost response can be retried with the same
-key. The queue keeps its own order and changes no status, feedback, goal or ownership.
+A book's **Personalized introduction** uses a separately reviewed request and a short list
+of public facts. If another scan revises those facts for the same book, the old introduction
+and its outstanding replies expire. You can still inspect the last payment in that row.
+Skip this control for a fully manual choice.
+
+Review a specific edition and the current private queue before adding it. A lost queue
+response can be retried with the same key. The queue keeps its own order and changes no
+status, feedback, goal or ownership.
 
 [Source windows and costs](../../../services/kernel/src/library/cost-entries.md#picking-a-book)
 cover the SDK and Web calls. For a trusted personal host see the
