@@ -248,6 +248,7 @@ export async function listenForReviews(
   endpoint: Endpoint,
   ask: Question,
   signal: AbortSignal,
+  ready: () => void,
 ) {
   const { path } = endpoint;
   const check = scope(options, endpoint);
@@ -307,7 +308,7 @@ export async function listenForReviews(
     unlinkSync(scratch);
     listener = identity(path, true);
     if (!check.current()) throw unavailable();
-    console.log('Ready for live REZICS review. Press Ctrl+C to stop.');
+    ready();
     await finished;
     if (failed) throw unavailable();
   } catch {

@@ -91,8 +91,11 @@ Choose `publish` only to approve a change that may affect others, such as the vi
 Library entry or an edit to a public list. The account permissions still apply.
 
 If you chose a read-only task, keep its topics and access in this shell. Run `rezics-agent tools`
-to inspect the available names. For interactive work, [review each call in your own terminal](live-review.md).
-Start `rezics-agent review` before the paired MCP host. Use the same session, explicit topics,
+to inspect the available names. To [copy private MCP settings](live-review.md#copy-settings-for-a-read-only-task),
+choose a fresh review socket and run `rezics-agent review --show-config` in this terminal.
+
+For other connections, [review each call in your own terminal](live-review.md) by starting
+`rezics-agent review` before the paired MCP host. Use the same session, explicit topics,
 access and `REZICS_AGENT_REVIEW_SOCKET` in both. Check the tool, effect and arguments before
 answering. Press Enter to decline. An optional saved policy still limits what you can approve.
 
