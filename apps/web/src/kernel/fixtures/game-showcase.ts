@@ -6,6 +6,7 @@ import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import definitions from '../recorded/definitions-release.json';
 import { ageInYears, appearanceRoles as roleNames, characterProfiles, term } from './character-profiles';
+import { visualNovelGenre } from './game-genres';
 import synopsis from './game-synopsis.json';
 
 /** Invented game, release catalogue and people. Never a provider recording or a real game's bibliography. */
@@ -64,14 +65,20 @@ export const gameDate = (value: string, precision = 11) => ({
   after: 0,
   calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
 });
-function subject(n: number, type: string, label: string, rows: Statement[] = [], description = ''): Subject {
+function subject(
+  n: number | string,
+  type: string,
+  label: string | Subject['labels'],
+  rows: Statement[] = [],
+  description = '',
+): Subject {
   return {
-    id: gameId(n),
+    id: typeof n === 'number' ? gameId(n) : n,
     type,
     revision: 1,
     release: gameDigest,
     context: PAGE_GLOBAL_CONTEXT,
-    labels: { en: label },
+    labels: typeof label === 'string' ? { en: label } : { ...label },
     descriptions: description ? { en: description } : {},
     aliases: {},
     statements: Object.groupBy(rows, (row) => row.property.id) as Subject['statements'],
@@ -155,6 +162,7 @@ const concepts = [
   subject(25, 'skos:Concept', 'Released'),
   subject(26, 'skos:Concept', 'In development'),
   subject(27, 'skos:Concept', 'Narrative adventure'),
+  subject(visualNovelGenre.id, 'skos:Concept', visualNovelGenre.labels),
   subject(28, 'skos:Concept', 'Coastal life'),
   subject(29, 'skos:Concept', 'Digital download'),
   subject(30, 'skos:Concept', 'Physical game card'),
@@ -886,7 +894,7 @@ const appearance = (person: Subject, role: Subject, ...details: Snak[]) =>
   gameStatement('schema:character', person.id, [gameSnak('wdt:P3831', role.id), ...details]);
 export const visualNovel = subject(
   73,
-  'wd:Q689445',
+  'schema:VideoGame',
   'The Ferryman’s Letters',
   [
     ...gameGallery
@@ -915,6 +923,8 @@ export const visualNovel = subject(
     gameStatement('schema:datePublished', gameDate('2025-06-11')),
     gameStatement('schema:inLanguage', 'en'),
     gameStatement('schema:inLanguage', 'zh-Hant'),
+    gameStatement('schema:genre', visualNovelGenre.id),
+    gameStatement('schema:genre', gameId(27)),
     gameStatement('schema:keywords', gameId(28)),
     gameStatement('rezics:sameSetting', game.id),
     gameStatement('schema:downloadUrl', 'https://files.north-quay.example/letters'),
@@ -1356,9 +1366,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
   const creativeWork =
     gameAssets.includes(item) || item.type === 'rezics:VideoWork'
       ? gameDefinitions.types[item.type]!.bases.includes('schema:CreativeWork')
-      : ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(
-          item.type,
-        );
+      : ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163', 'wd:Q2620972', 'wd:Q7725310'].includes(item.type);
   const promo = id === game.id;
   const assetCover = settingArt.get(id);
   const media =

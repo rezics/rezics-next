@@ -176,7 +176,7 @@ test('VNDB tags preserve spoiler level and staff roles target the resolved holde
         {
           kind: 'tag',
           path: '/tags_vn/0/tag',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           category: 'cont',
           code: '311',
           spoiler: 2,
@@ -184,7 +184,7 @@ test('VNDB tags preserve spoiler level and staff roles target the resolved holde
         {
           kind: 'staff',
           path: '/vn_staff/0/role',
-          subject: native(2, 'wd:Q689445'),
+          subject: native(2, 'schema:VideoGame'),
           holder: native(3, 'schema:Person'),
           holderCode: 'a1',
           roleCode: 'scenario',
@@ -196,7 +196,7 @@ test('VNDB tags preserve spoiler level and staff roles target the resolved holde
           code: '73',
           spoiler: 1,
         },
-        { kind: 'development-status', path: '/vn/2/devstatus', subject: native(2, 'wd:Q689445'), code: 1 },
+        { kind: 'development-status', path: '/vn/2/devstatus', subject: native(2, 'schema:VideoGame'), code: 1 },
       ],
       [
         concept('vndb.tag.cont', '311', genreScheme, 93),
@@ -256,7 +256,7 @@ test('VNDB preserves date precision and reports TBA, absent dates, and release e
         kind: 'release-work',
         path: '/releases_vn/4/vn',
         release,
-        work: native(9, 'wd:Q689445'),
+        work: native(9, 'schema:VideoGame'),
         workCode: '9',
         completenessCode: 'complete',
       },

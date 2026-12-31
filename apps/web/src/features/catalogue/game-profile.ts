@@ -4,6 +4,7 @@ import type { GameCurrentVisit } from './game-current-visit';
 import { encodedBytes } from './release-fidelity/encoding';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { effectiveRelationTargets } from '@rezics/definitions/contract';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
 import type { SessionEnv } from '../../session/client';
 import type { CreateResult, InitialSubject } from './create-subject';
@@ -20,12 +21,9 @@ export type GameRead =
 export type GameGroup = 'credits' | 'classification' | 'relations' | 'facts';
 const terms = new Set(['schema:name', 'schema:alternateName', 'schema:description']);
 
-/** Only actual released work identities and the two explicitly admitted separate grains. */
+/** The creator, specialist correction links and reader admit the same exact identities. */
 export function gameType(release: Pick<Release, 'types' | 'properties'>, type: string): boolean {
-  return (
-    !!release.types[type] &&
-    (gameTypes.includes(type as (typeof gameTypes)[number]) || release.types[type]!.bases.includes('schema:VideoGame'))
-  );
+  return !!release.types[type] && gameTypes.some((id) => id === type);
 }
 export function gameFields(release: Pick<Release, 'types' | 'properties'>, type: string): string[] {
   if (!gameType(release, type)) return [];
@@ -54,13 +52,16 @@ export function gameGroups(release: Pick<Release, 'types' | 'properties'>, type:
   }
   return groups;
 }
-export function gameTarget(release: Pick<Release, 'properties' | 'types'>, property: string, type: string) {
-  return (
-    release.properties[property]?.targets?.some(
-      (base) => base === type || release.types[type]?.bases.includes(base),
-    ) === true
-  );
+export function gameTarget(
+  release: Pick<Release, 'properties' | 'types'>,
+  property: string,
+  type: string,
+  holder = '',
+) {
+  const targets = effectiveRelationTargets(holder, property, release.properties[property]?.targets ?? []);
+  return targets.some((base) => base === type || release.types[type]?.bases.includes(base));
 }
+
 export async function readGameProfile(client: KernelClient, id?: string, visit?: GameCurrentVisit): Promise<GameRead> {
   if (id !== undefined && !gameUuid.test(id)) return { ok: false, reason: 'denied' };
   try {
@@ -129,10 +130,12 @@ export async function createGameProfile(
   return createSubjectRecord(client, request, sessionEnv, command, locale, preparedAuthorization);
 }
 export function gameDefinitions(release: Release, locale: string) {
-  return Object.entries(release.types).flatMap(([id, type]) => {
+  return gameTypes.flatMap((id) => {
+    const type = release.types[id];
+    if (!type) return [];
     const label = pickText(type.labels, locale);
     const description = pickText(type.descriptions ?? {}, locale);
-    if (!gameType(release, id) || !label.text) return [];
+    if (!label.text) return [];
     const bases = type.bases.filter((base) => typeof base === 'string' && base.length > 0);
     return [
       {

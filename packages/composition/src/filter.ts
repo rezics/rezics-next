@@ -126,7 +126,7 @@ export function documentFilterValidator(registry: CompositionRegistry, release: 
           const read = component.read?.(node.props, { subject: '00000000-0000-8000-8000-000000000000' });
           if (read?.kind === 'search') {
             admission ??= createFilterConstruction(release);
-            for (const error of admission.validateFilter(read.body.filter))
+            for (const error of admission.validateFilter(read.body.filter, { catalogueTemplate: true }))
               errors.push({
                 pointer: `${path}/filter${error.pointer}`,
                 code: error.code === 'out_of_range' ? 'limit' : 'invalid',

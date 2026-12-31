@@ -289,9 +289,7 @@ test('VNDB unresolved bootstrap is one subject with creation metadata and real p
   expect(proposal.subject.descriptions ?? {}).toEqual({});
   expect(proposal.subject).not.toHaveProperty('statements');
   for (const key of Object.keys(proposal.subject)) expect(['type', 'labels', 'descriptions', 'aliases']).toContain(key);
-  expect(String(proposal.subject.type).replace(/^wd:/, 'http://www.wikidata.org/entity/')).toBe(
-    'http://www.wikidata.org/entity/Q689445',
-  );
+  expect(proposal.subject.type).toBe('schema:VideoGame');
   expect(proposal.source).toMatchObject({
     source: 'vndb',
     external_id: 'v123',

@@ -76,7 +76,7 @@ test('native links and relations preserve each credit qualifier and stored relea
   });
   const character = await created({ type: 'wd:Q95074', labels: { en: 'The traveller' } });
   const source = await created({
-    type: 'wd:Q689445',
+    type: 'schema:VideoGame',
     labels: { en: 'Qualified story' },
     statements: {
       'schema:author': [
@@ -136,7 +136,7 @@ test('native links and relations preserve each credit qualifier and stored relea
 });
 
 test('anonymous unqualified release navigation retains the original membership assertion and work direction', async () => {
-  const work = await created({ type: 'wd:Q689445', labels: { en: 'Public visual novel' } });
+  const work = await created({ type: 'schema:VideoGame', labels: { en: 'Public visual novel' } });
   const release = await created({
     type: 'wd:Q20631656',
     labels: { en: 'Actual software release' },

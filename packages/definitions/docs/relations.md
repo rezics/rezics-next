@@ -82,7 +82,13 @@ alone cannot identify that slot. In the bundled vocabulary, the
 [classification rule](../src/portable.ts) gives each Concept its own slot for `schema:genre`,
 `schema:keywords` and a Person’s occupation (`wdt:P106`). A game release’s
 [`schema:gamePlatform`](../catalogue/game.yaml) also accepts several Concepts, but an editor
-selects the platforms together. Keep [native addresses](../../../services/kernel/src/semantic/docs/relations.md#candidate-slots)
+selects the platforms together.
+
+Graph navigation and candidate selection are separate decisions. An [application
+release](software.md) has one `rezics:releaseOfSoftware` slot on the release. Replacing
+its application retires the previous inverse link. Each represented game on a compilation
+has its own `schema:exampleOfWork` slot. Both kinds of link support forward and inverse reads.
+Keep [native addresses](../../../services/kernel/src/semantic/docs/relations.md#candidate-slots)
 and the [editor’s field selection](../../../apps/web/src/subject/relation-candidates.ts) aligned.
 
 - `relation_order` defaults to `name`. Use `date` for chronology and edition links. Position ordering

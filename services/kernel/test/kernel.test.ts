@@ -1002,6 +1002,7 @@ const typed = [
   'GET /v1/platform/staff/audit',
   'GET /v1/publication-places/:placeId/review-summaries/:subjectId',
   'GET /v1/subjects/chapter-kinds',
+  'GET /v1/subjects/game-genres',
   'POST /v1/accounts/:accountId/benchmarks',
   'POST /v1/accounts/:accountId/publishing-grants',
   'POST /v1/accounts/:accountId/publishing-grants/:grantId/claim',

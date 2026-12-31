@@ -787,6 +787,20 @@ export function createSearchScopeSource({
       if (!receipt) throw new TypeError('Foreign Search scope result');
       return receipt;
     },
+    /** Revalidate a retained public candidate scope when the caller owns the final
+     * predicate, including any linked-work checks. This operation grants no membership. */
+    async confirmPublic(prepared: PreparedSearchScope, allowance: WorkAllowance): Promise<{ work: WorkReceipt }> {
+      const value = state(prepared);
+      if (!context().actor || value.collection || value.members || value.basis.nativeOwner || value.workDefinition)
+        unavailable();
+      const work = new ScopeWork(allowance);
+      try {
+        await current(value, work);
+        return { work: work.receipt() };
+      } catch (error) {
+        membersFailure(error, work);
+      }
+    },
     async prepare(filter: FilterDocument, options?: ScopePrepareOptions): Promise<PreparedSearchScope> {
       if (options?.nativeOrder !== undefined || options?.pageSize !== undefined) {
         validateScopeOrderedPrepare(options);

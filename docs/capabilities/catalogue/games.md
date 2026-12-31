@@ -1,9 +1,46 @@
 # Games, visual novels, add-ons and servers
 
-Distinguish the work from a software release or an add-on. Compare the editions the page actually returned.
+Distinguish the work from a game release or an add-on. Compare the editions the page actually returned.
 To repair a classification, keep the exact statement and its source through the return.
 
 [Catalogue guide](README.md) · [Software and galleries](media.md) · [Release and file evidence](releases.md) · [Relationship editing](relationships.md)
+
+## Identify a game or an application
+
+Use one `schema:VideoGame` Subject for a playable work. A visual novel can also be a
+tactical RPG. Cite each `schema:genre` statement on the game with a different Concept ID.
+Removing one classification changes the relevant list. The work page, rating, play log,
+other genres and [display capacity](../../../services/kernel/src/content/files/capacity.md)
+remain with the same game. A visual novel label on a book or an imported tag alone
+cannot establish a game identity. [Why these boundaries matter](../../research/index/game-identity.md)
+
+| What the source identifies | Record |
+| --- | --- |
+| A game with two genres and listings on two stores | One work, two classification targets and the respective listing evidence |
+| An independently distributed development tool, editor or launcher | An application with its own versions. A built-in feature can stay on its host |
+| A distribution containing several games or add-ons | One game release with a separate cited work link per parent |
+| A new application version or translation patch | An application release or an independently versioned package release |
+| A download, second installer, local save or entitlement | A delivery or personal record at its actual scope |
+| A separately credited trailer that also appears in the gallery | A Video work and a gallery role on the game. Public display requires separate approval |
+
+For the precise relationships see [Games and applications](../../../packages/definitions/docs/software.md#application-and-game-releases).
+A reviewed cross-provider match needs evidence for both work identifiers. Preserve source
+citations on the same work. Leave adaptations, homonyms and release IDs separate.
+
+### Find a visual novel
+
+In **Browse by type** choose **Games** for all games, **Visual novels** for the genre,
+**Applications** for independently identified software or **Apps and games** for both.
+Agents can resolve current Concept IDs with `subject_game_genres`. Use
+`{"filter":{"saved":"visual-novel/all"},"limit":20}` with `POST /v1/subjects:search`
+to read the public list. Replace the preset with `visual-novel/releases` for distributions
+that include a currently visible member, or `visual-novel/before-2000` to also check the
+release year. Public lists use selected Global facts. Follow `next` even when a release window has no matches.
+
+The [reviewed genre directory](../../../services/kernel/src/semantic/reviewed-catalogue-bindings-contract.md#game-genre-choices)
+can be empty. A reader can still find the underlying game by name, return to its existing
+Library entry and use its reading tools. A missing public classification does not erase
+private progress. Track both minutes and a percentage in one playthrough when useful.
 
 ## Index a multiplayer server
 
@@ -67,9 +104,9 @@ Comparison cards retain the native inverse-link order of the current bounded rel
 Game edition/evidence and Manga evidence values use the catalogue-owned WorkReadingPort; the Subject page
 binds CandidateValue at composition and the readers do not import pages/data.
 
-The ordinary Game and Visual Novel overview uses the [game work layout](../../../apps/web/src/features/catalogue/game-reader/README.md).
+Every game overview uses the [game work layout](../../../apps/web/src/features/catalogue/game-reader/README.md).
 It groups admitted work facts, classifications, qualified credits and relations using the active immutable Release.
-Work, software release and independently referable add-on remain separate identities. Missing platform, engine,
+Work, game release and independently referable add-on remain separate identities. Missing platform, engine,
 language or status configuration stays unsupported, with existing generic Details and Edit facts paths. Unknown
 source codes remain provenance; no platform/language product creates releases and no public fact establishes
 ownership, private progress or provider authentication. Existing Game correction, personal import and scoring stay
@@ -77,15 +114,15 @@ with their current owners.
 
 Contents (`/contents`) groups content editions, bundles, add-ons and authored parts. A content edition
 defines the included material, such as the base game with an extra chapter. A bundle groups independently
-identified items. A software release identifies a particular distribution, such as a Switch game card.
+identified items. A game release identifies a particular distribution, such as a Switch game card.
 Its version string describes that release. Preserve these distinct identities even when the names coincide.
 The Releases directory (`/editions`) and release comparison retain the distribution records.
 
 Open the internal edition, bundle or add-on from its title. Show only explicitly included works.
-The actual software release carries platform and distribution facts. Offer play, purchase and
+The game release carries platform and distribution facts. Offer play, purchase and
 download separately. A missing provider, price or file leaves the contents and their discussion usable.
 
-Only the current disclosed, bounded inverse work-link window offers actual software-release destinations. Its exact
+Only the current disclosed, bounded inverse work-link window offers game release destinations. Its exact
 holder, assertion, work target and summary must agree; no per-target hydration occurs. Qualifiers, references,
 accepting meaning and partial/TBA/unknown dates remain intact. Existing ordinary release reading and the `/release`
 companion own edition details and correction.
@@ -183,7 +220,7 @@ release or Copies link separately to inspect platform evidence.
 
 ## Choose a release for a language or patch
 
-Start in **Releases** on the game or visual novel. Open **Filters**, choose a platform and language,
+Start in **Releases** on the game page. Open **Filters**, choose a platform and language,
 then select **Apply**. Type part of a release title to narrow the list further. Remove a single choice
 from the summary or use **Clear filters** to keep only the title search.
 
@@ -242,57 +279,49 @@ statements only and never reads an installation or changes a Library profile.
 
 ## Game and visual-novel works
 
-`/{locale}/catalogue/game` is the profile-guided entry in catalogue creation. Game, visual-novel, add-on and
-software-release readers link to `/{locale}/subjects/{id}/{slug}/game`. The private, noindex journey retains the
-actual native identity and Type. Work facts, creators, classifications and related works/releases follow effective
-emitted metadata. Labels retain their actual fallback language. The current visual-novel work Type does not emit
-`schema:gamePlatform`; its absence does not authorize adding that field. Released software and independently
-referable add-ons remain separate subjects. Language/platform combinations never manufacture release subjects.
+The [game and visual novel shortcuts](create.md#games-and-visual-novels) open
+`/{locale}/catalogue/game` with `schema:VideoGame` selected. The visual novel shortcut adds
+`?genre=visual-novel`. This selects a draft with one ordinary `schema:genre` statement. The editor
+resolves the reviewed Concept through `GET /v1/subjects/game-genres` alongside the definition read.
+Only a single disclosed match supplies the local ID and labels. The URL carries no target ID or evidence.
+The draft stays editable when the binding is unavailable. Retrying a lookup makes the shortcut available
+again and leaves any edits or removals intact.
 
-Creation composes the existing multilingual initial-terms form with optional native statement controls, target
-picker, qualifiers and references. Only explicitly added facts enter ordinary `POST /v1/subjects`; native initial
-facts are selected in Global. The shared creator reads current `subject.create` authority on the Global Context
-parent and requires an allowed observation for fresh creation; guest, refusal and unavailable states stay distinct
-while definitions and public targets remain readable. It rechecks before the write, and native execution reauthorizes
-the command. Contributors review the exact prepared item before confirmation: admitted type identity
-and its original label language, work versus add-on versus software-release grain from the current Type descriptor
-and bases, every language row and alias array, and every initial assertion with its native datatype, qualifiers,
-default `normal` rank and grouped references. Type-keyed drafts survive switches; only the current type's prepared
-item enters review or a sealed command. Contributors may copy one complete citation group onto up to sixteen other
-editable initial facts in this visit; copies are independent, leave existing groups intact, and convey no values,
-qualifiers, rank or authority. Source or destination edits while copy review is open invalidate it. Confirmation
-seals that reviewed item through the existing production validator. The exact returned UUID supplies the current
-reader, with read retry after concealment or unavailability. Uncertain delivery preserves the exact augmented payload
-and key. Invalid current definitions refresh without discarding entered facts. A later classification or relation
-review remains an independent native journey.
+Use the same game fields for creators, platforms, identifiers and classifications across genres. The
+private correction page at `/{locale}/subjects/{id}/{slug}/game` keeps the original Subject and Type.
+A game release (`wd:Q20631656`) and an independently identifiable add-on (`wd:Q209163`) each have
+their own Subject. The game release shortcut uses `?type=wd%3AQ20631656`. Each distinct game or add-on
+represented by that release can have its own cited `schema:exampleOfWork` statement.
 
-Game creation review classifies grain from the current Type descriptor: software release when the type is
-or is based on `wd:Q20631656`, add-on when it is or is based on `wd:Q209163`, otherwise an underlying work.
-Admission stays `gameDefinitions`/`gameDraft`.
+The creator checks `subject.create` on the Global Context before a fresh creation and again before submission.
+The native service reauthorizes the command. Review the admitted Type, label language, names, aliases,
+summaries and initial statements, including each target, qualifier, rank and citation. Each Type keeps its
+own local draft. Only the reviewed item for the current Type enters `POST /v1/subjects`. The native service
+owns the initial Global selection. Public pages and genre filters read the selected statements in their
+own Context.
 
-GameInitialFacts keeps add-on reuse as parent-owned props; standalone Game creation opts into its own
-visit-private reuse panel and does not install that panel on AddonProfileCreate.
+A contributor can copy a complete citation group to up to sixteen editable initial facts in this visit.
+Copies are independent and preserve each recipient's existing sources, value, qualifiers and rank.
+Editing the source or a recipient during review invalidates the copy. The standalone game editor owns
+its citation panel. The add-on editor manages its own reuse controls around the same initial facts.
 
-Corrections compose the common multi-field scalar editor, qualified relation editor and per-field submission
-helpers. Classification claims use native item values in scalar competition slots; credits and work links retain
-the native target and any declared slot key. Every selected statement keeps its qualifiers and evidence together.
-Only changed facts become candidates; unchanged languages and other fields remain intact. Submission reports
-independent results and exact candidate IDs awaiting review, separate from acceptance, adoption and the ordinary
-current reader. Uncertain attempts retain their commands and keys. Metadata, denial, stale and unavailable states
-remain visible. Missing controls confer no additional native capability.
-Withdrawn scalar drafts in the shared generic and profile editors retain a bounded private assertion and original
-label outside the disabled admitted fields; cancellable local removal preserves siblings, while commands and locked
-results require exact recovery through matching definitions.
-Game classification drafts keep their prior release definitions privately for read-only inspection while withdrawn;
-fresh proposals and exact replays wait until current admission returns.
+Confirmation seals the reviewed item. Read the created Subject by its returned UUID and retry that read
+if unavailable. An uncertain write keeps the same command and key. Definition refreshes retain entered
+facts. Unavailable fields remain inspectable in the private draft until the contributor removes them or
+the field returns. Locked commands require the matching definitions to recover.
 
-Game classification correction reviews the whole changed set through the delivered SubjectFacts coordinator
-before sealing. Contributors reuse one complete citation group onto other editable Game classification drafts as an
-independent evidence claim; copying conveys no licence, native acceptance or provider ownership. Withdrawn, in-flight,
-uncertain and succeeded holders stay visible in the reuse panel as ineligible and receive no copy. Each property remains
-an independent native command. A proposal never marks the assertion selected until an explicit native review and
-selection, after which the Game is reread. Jumping back from review invalidates the snapshot until the contributor
-reviews the current drafts again. A removed draft's diagnostic stays on that holder and is not redirected.
+For corrections, use the shared fact and relation editors. Each genre or keyword Concept has its own
+[selection slot](../../../services/kernel/src/semantic/docs/relations.md#candidate-slots). Platform values
+share a property selection. Credits and work links retain the target and any declared qualifier key.
+A correction preserves the qualifiers and evidence of its statement. Unchanged languages and facts stay intact.
+The contributor reviews the whole changed set before each independent command is sealed. Jumping back to
+edit requires a fresh review. A removed field's diagnostic remains on the original draft.
+
+Each submitted correction has its own result and candidate ID. Review and selection precede a fresh public
+read. Uncertain attempts retain their commands and keys. Withdrawn, in-flight, uncertain and completed
+drafts cannot receive copied citations. A copied citation conveys no licence, acceptance or provider
+ownership. A withdrawn classification keeps its prior definition for private inspection, and proposals
+or exact retries wait for current admission.
 
 ### Names, disclosures and current drafts
 

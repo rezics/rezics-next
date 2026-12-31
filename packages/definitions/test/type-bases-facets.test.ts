@@ -93,13 +93,13 @@ test('a type lists its structural bases nearest first', async () => {
       CreativeWork: { abstract: true, is_a: 'Thing', class_uri: 'ex:CreativeWork' },
       LaunchWork: { abstract: true, is_a: 'CreativeWork' },
       VideoGame: { abstract: true, is_a: 'LaunchWork', class_uri: 'ex:VideoGame' },
-      BangumiVideoGame: { is_a: 'VideoGame', class_uri: 'ex:VideoGame' },
-      VisualNovel: { is_a: 'VideoGame', class_uri: 'wd:Q689445' },
+      Game: { is_a: 'VideoGame', class_uri: 'ex:VideoGame' },
+      FixtureGame: { is_a: 'VideoGame', class_uri: 'ex:FixtureGame' },
     },
     {},
   );
 
-  expect(release.types['wd:Q689445']!.bases).toEqual(['ex:VideoGame', 'ex:CreativeWork']);
+  expect(release.types['ex:FixtureGame']!.bases).toEqual(['ex:VideoGame', 'ex:CreativeWork']);
   expect(release.types['ex:VideoGame']!.bases).toEqual(['ex:CreativeWork']);
 });
 

@@ -13,7 +13,7 @@ test('selected Game planning preserves type-4 staff occurrences and excludes Gam
   const tables: CrossMediaTables = {
     async *rows(provider, table) {
       if (provider === 'bangumi' && table === 'subject') {
-        yield { id: 101, name: 'STEINS;GATE', type: 4 };
+        yield { id: 101, name: 'STEINS;GATE', type: 4, platform: 4001 };
         yield { id: 104, name: 'STEINS;GATE', type: 2 };
         yield { id: 102, name: 'CLANNAD', type: 2 };
         yield { id: 103, name: 'Fate/stay night', type: 2 };

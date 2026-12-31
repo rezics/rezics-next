@@ -5,9 +5,17 @@ import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { geoSearchPreparationNext } from '../search/index.ts';
-import type { readRelease } from '../semantic/definitions.ts';
-import { readSubjectSummaries, type SubjectSummary } from '../semantic/summaries.ts';
+import { readRelease } from '../semantic/definitions.ts';
+import {
+  readSubjectSummaries,
+  readSubjectSummaryObservation,
+  type SubjectSummary,
+  type SummarySources,
+} from '../semantic/summaries.ts';
 import { zoneUnavailable, type ZoneSourceDependencies, type ZoneSources } from './membership.ts';
+import { coveredGameList, gameListType } from './game-scope.ts';
+
+type SearchList = Extract<PageRead, { kind: 'search' }>;
 
 function isGeoTypeList(read: PageRead): read is GeoTypeListRead {
   return read.kind === 'search' && read.body.geo !== undefined;
@@ -16,6 +24,18 @@ function isGeoTypeList(read: PageRead): read is GeoTypeListRead {
 /** Find the configured geographic native list without reading any source. */
 export function zoneGeoTypeList(plan: PageReadPlan): [key: string, descriptor: GeoTypeListRead] | undefined {
   for (const [key, read] of Object.entries(plan.reads)) if (isGeoTypeList(read)) return [key, read];
+}
+
+export async function zoneGameTypeList(dependencies: ZoneSourceDependencies, plan: PageReadPlan, sources: ZoneSources) {
+  if (sources.mounts.length || !sources.scopes.length || zoneNativeListCount(plan) !== 1) return;
+  for (const [key, read] of Object.entries(plan.reads)) {
+    if (read.kind !== 'search' || read.body.geo || read.body.sort !== 'name' || !gameListType(read.body.filter))
+      continue;
+    const release = await readRelease(dependencies.pool, sources.releaseDigest);
+    if (!release) return zoneUnavailable();
+    const filter = coveredGameList(sources, read.body.filter, release);
+    if (filter) return { list: [key, read] as [string, SearchList], game: { filter, release } };
+  }
 }
 
 export function zoneNativeListCount(plan: PageReadPlan): number {
@@ -31,19 +51,20 @@ function exactGeoFilter(sources: ZoneSources, filter: FilterDocument): FilterDoc
   };
 }
 
-type ZoneGeoList = {
+type ZoneNativeList = {
   subjects: {
     id: string;
     type: string;
     labels: Record<string, string>;
     summary: SubjectSummary;
-    geo: TypeListGeoMatch;
+    geo?: TypeListGeoMatch;
   }[];
   next: string | null;
 };
 
-/** Search owns matching, page completeness and clusters. Zone supplies its exact source and current route. */
-export async function readZoneGeoList(
+/** Search owns matching, page completeness and continuation. The consumer binds its otherwise
+ * identical selection to this Zone, revision, route, profile and descriptor. */
+export async function readZoneNativeList(
   dependencies: ZoneSourceDependencies,
   input: {
     actor: Actor;
@@ -51,24 +72,27 @@ export async function readZoneGeoList(
     deadline: number;
     sources: ZoneSources;
     release: NonNullable<Awaited<ReturnType<typeof readRelease>>>;
-    descriptor: GeoTypeListRead;
+    descriptor: SearchList;
+    gameFilter?: FilterDocument;
     consumer: string;
     cursor?: string;
     geoClusters?: GeoScopedClusterRequest;
     languages?: readonly string[];
-    revalidate(): Promise<void>;
+    revalidate(sources?: SummarySources): Promise<void>;
   },
-): Promise<ZoneGeoList | GeoClusterPage | { status: 'preparing'; next: string }> {
+): Promise<ZoneNativeList | GeoClusterPage | { status: 'preparing'; next: string }> {
   const { access, clock, routeKey, search } = dependencies;
   if (!search) return zoneUnavailable();
   const { descriptor, actor, deadline, at, release, languages, cursor, geoClusters } = input;
+  const geographic = isGeoTypeList(descriptor);
+  if (!geographic && (geoClusters || !input.gameFilter)) return zoneUnavailable();
   const request = {
     ...descriptor.body,
-    filter: exactGeoFilter(input.sources, descriptor.body.filter),
+    filter: geographic ? exactGeoFilter(input.sources, descriptor.body.filter) : input.gameFilter,
     ...(cursor ? { cursor } : {}),
     ...(languages ? { languages: [...languages] } : {}),
   };
-  let result: ZoneGeoList | GeoClusterPage | undefined;
+  let result: ZoneNativeList | GeoClusterPage | undefined;
   try {
     await search.search(
       actor.kind === 'account' ? `account:${actor.accountId}` : 'anonymous',
@@ -78,7 +102,7 @@ export async function readZoneGeoList(
       {
         deadline,
         scope: { actor, access, nativeT: at, deadline, routeKey },
-        geoConsumer: input.consumer,
+        ...(geographic ? { geoConsumer: input.consumer } : { zoneConsumer: input.consumer }),
         ...(geoClusters
           ? {
               geoClusters: {
@@ -91,23 +115,34 @@ export async function readZoneGeoList(
           : {}),
         async complete(page) {
           if (geoClusters) return input.revalidate();
-          const summaries = await readSubjectSummaries(
-            { ...dependencies, actor, deadline },
-            page.subjects.map(({ id }) => id),
-            languages ? { languages } : {},
-          );
+          const ids = page.subjects.map(({ id }) => id);
+          if (!geographic && (ids.length > descriptor.body.limit || new Set(ids).size !== ids.length))
+            return zoneUnavailable();
+          if (!ids.length) {
+            // The checked release window may contain no matching games and still have a successor.
+            await input.revalidate();
+            result = { subjects: [], next: page.next };
+            return;
+          }
+          const reader = { ...dependencies, actor, deadline };
+          const options = languages ? { languages } : {};
+          const observation = geographic
+            ? undefined
+            : await readSubjectSummaryObservation(reader, ids, { ...options, exactSubjectCurrentness: true });
+          const summaries = observation?.summaries ?? (await readSubjectSummaries(reader, ids, options));
           const subjects = page.subjects.map(({ id, type, labels, geo }) => {
             const summary = summaries.get(id);
-            if (!summary || summary.type !== type || !geo) return zoneUnavailable();
-            return { id, type, labels, summary, geo };
+            if (!summary || summary.type !== type || (geographic ? !geo : summary.id !== id)) return zoneUnavailable();
+            return { id, type, labels, summary, ...(geographic && geo ? { geo } : {}) };
           });
-          await input.revalidate();
+          await input.revalidate(observation?.components);
+          if (observation && !(await observation.current())) return zoneUnavailable();
           result = { subjects, next: page.next };
         },
       },
     );
   } catch (error) {
-    const preparing = geoSearchPreparationNext(error);
+    const preparing = geographic && geoSearchPreparationNext(error);
     if (preparing && !geoClusters) {
       await input.revalidate();
       return { status: 'preparing', next: preparing };

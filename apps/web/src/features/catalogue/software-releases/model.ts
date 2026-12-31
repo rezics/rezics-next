@@ -4,6 +4,7 @@ import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { readCalendarDate, type CalendarDate } from '@rezics/filter';
 import { languageName } from '../../../subject/language';
 import { isRecord, spoilerLevel, type Stmt } from '../../pages/reading-values';
+import { gameTypes } from '../contract/media-types';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { selectedStatements } from '../release-fidelity/model';
 
@@ -76,8 +77,13 @@ export type SoftwareHistory =
     };
 
 export function softwareReadingKind(definitions: Definitions, type: string): SoftwareFacts['kind'] | undefined {
-  if (typeExtends(definitions, type, softwareReleaseType)) return 'release';
-  return typeExtends(definitions, type, softwareApplicationType) ? 'application' : undefined;
+  if (type === softwareApplicationType) return 'application';
+  if (type === softwareReleaseType) return 'release';
+  const release = typeExtends(definitions, type, softwareReleaseType);
+  if (!release && !typeExtends(definitions, type, softwareApplicationType)) return;
+  // A broader software classification never grants application release history or file controls to games.
+  if (gameTypes.some((base) => typeExtends(definitions, type, base))) return;
+  return release ? 'release' : 'application';
 }
 
 function statements(definitions: Definitions, subject: Subject, property: string, datatype: string) {
@@ -265,7 +271,7 @@ export function projectSoftwareFacts(
     !summary.redirect &&
     definitions.types[softwareApplicationType] &&
     definitions.properties[releaseOfSoftware]?.targets?.includes(softwareApplicationType) &&
-    typeExtends(definitions, summary.type, softwareApplicationType)
+    softwareReadingKind(definitions, summary.type) === 'application'
   ) {
     const application = destination(associated.id, pickText(summary.labels, locale));
     if (application) fields.application = { ...application, membership: associated.statement.id };
@@ -303,7 +309,7 @@ export async function readSoftwareCurrentRelease(
     !definitions.types[softwareReleaseType] ||
     !definitions.properties[currentSoftwareRelease]?.targets?.includes(softwareReleaseType) ||
     !definitions.properties[releaseOfSoftware]?.targets?.includes(softwareApplicationType) ||
-    !typeExtends(definitions, summary.type, softwareReleaseType)
+    softwareReadingKind(definitions, summary.type) !== 'release'
   )
     return { state: 'withheld' };
   try {
@@ -481,7 +487,7 @@ export function projectSoftwareReleaseHistory(
       summary.id !== holder ||
       typeof summary.type !== 'string' ||
       !definitions.types[summary.type] ||
-      !typeExtends(definitions, summary.type, softwareReleaseType) ||
+      softwareReadingKind(definitions, summary.type) !== 'release' ||
       property !== releaseOfSoftware ||
       assertion.id !== statement ||
       assertion.property.id !== releaseOfSoftware ||

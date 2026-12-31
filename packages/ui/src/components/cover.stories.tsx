@@ -37,7 +37,7 @@ const recipe: CoverSubject = {
 const game: CoverSubject = {
   id: '0192-game',
   title: 'Beneath the Wave',
-  types: ['wd:Q689445', 'schema:CreativeWork'],
+  types: ['schema:VideoGame', 'schema:CreativeWork'],
   byline: 'Haru Works',
 };
 const classic: CoverSubject = {

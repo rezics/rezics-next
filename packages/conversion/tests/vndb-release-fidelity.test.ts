@@ -10,7 +10,7 @@ const workId = '00000000-0000-4000-8000-000000000009';
 const schemeId = '00000000-0000-4000-8000-000000000098';
 const statusId = '00000000-0000-4000-8000-000000000099';
 const release: NativeIdentity = { id: releaseId, type: 'wd:Q20631656', releaseDigest: bundledDigest };
-const work: NativeIdentity = { id: workId, type: 'wd:Q689445', releaseDigest: bundledDigest };
+const work: NativeIdentity = { id: workId, type: 'schema:VideoGame', releaseDigest: bundledDigest };
 const statusScheme: ResolvedScheme = {
   taxonomy: 'vndb.development-status',
   uri: 'https://vndb.org/development-status',

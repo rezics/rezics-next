@@ -74,6 +74,14 @@ and four qualifiers per statement. Reject excess work before candidate enumerati
 - Keep original typed values, units and qualifiers on the same statement. Follow
   [source rules](sources.md) for private membership, saved filters and geographic windows.
 
+### Game genres
+
+Use a [released visual novel filter](../catalogue/games.md#find-a-visual-novel) as the Subject
+search's saved condition. Its preview explains which Game must carry the classification and
+which release supplies the date. The reader verifies those links against current public facts.
+Keep **Next** available on an empty checked page with a continuation. A missing genre never
+qualifies a game by title, source catalogue, installation or file format.
+
 ### Book character bands
 
 Guests and ordinary accounts can filter Books by their own recorded character count.

@@ -37,6 +37,22 @@ aliases. On phones the same controls stack in reading order. A separate review p
 A standalone editor links back to Subject types through normal departure protection. Visits carrying work,
 series or private handoff context retain their own navigation.
 
+### Games and visual novels
+
+Under **Screen and games**, choose **Video game** or [**Visual novel**](https://storybook.rezics.com/?path=/story/pages-catalogue-game-and-visual-novel-work-editor--visual-novel).
+Both open the game editor. Enter the name and use **Find an existing subject** to check for the same
+game across genres. If it already exists, open that game and propose any missing genre there.
+
+The visual novel shortcut starts one game draft with an editable **Genre** in **Initial facts**.
+Open the genre to cite a source, change the selection or remove the field. You can add it from
+the game editor too. If the catalogue cannot supply the reviewed genre, retry or continue without it.
+A hybrid game can have several genre statements with their own sources. Review them together with the
+name and other facts. Public genre lists depend on which statements are selected in that context.
+
+Choose **Game release** for a specific distribution. For a compilation, add a separate link to each
+game or add-on it includes and cite the source for that link. A list of platforms or languages alone
+leaves the release unknown.
+
 ### AI models
 
 In More → Browse by type, choose AI models and search by name or alias. Check the developer and linked family
@@ -62,10 +78,16 @@ Open **Versions and results** on the Benchmark page to publish or inspect a
 [version](../benchmarks.md). From an exact AI model release choose **Benchmark results** to see
 measurements for that snapshot. A family or model alone cannot identify the release tested.
 
+### Software applications
+
+Choose **Software application** for an independent program such as a level editor, even if it requires a game.
+Use **Application release** for a specific published version and link it to that application. An independently
+versioned distribution package can have its own package and package release records.
+
 ### Assets and packages
 
-The Assets and packages buttons in the standalone directory open the generic form for a creative asset,
-asset version, game element, package or package release. Each button reads just that current descriptor
+The **Software, assets and packages** buttons open the generic form for a program, application release,
+creative asset, asset version, game element, package or package release. Each button reads just that current descriptor
 through the same picker as an exact ID search. A missing Type leaves the draft and other choices in place.
 Private related-work visits retain their own offered Types.
 
@@ -306,8 +328,10 @@ field found only through its ID. Keep the selected Type ID beside its meaning an
 exact value. Keep field identifiers with their definitions and release digests with their release.
 
 Read the exact selected Type descriptor. Complete missing qualifiers from its release digest through the
-immutable release reader and retain the descriptor's admitted fields. An explicit digest always identifies
-its historical release. Leave an unavailable pin unread.
+immutable release reader and retain the descriptor's admitted fields. Reuse that read for the open field's
+target labels. Show the holder's constraints for game releases, where each linked game or add-on can have
+one statement. Keep return links to the direct game, visual novel and game release entries free of draft
+data. An explicit digest always identifies its historical release. Leave an unavailable pin unread.
 
 Offer Compare current definition on a pinned field opened with a validated editor return. A direct comparison
 can open without a return address. Resolve the active pointer and the two exact releases independently of

@@ -44,7 +44,7 @@ const TRANSACTION_PHASES = [
 ] as const;
 
 export type BulkWriteTransactionPhase = (typeof TRANSACTION_PHASES)[number];
-export type BulkWriteAction = 'subject:create' | 'statement:propose';
+export type BulkWriteAction = 'subject:create' | 'subject:merge' | 'statement:propose';
 export type BulkWriteProblemBody = {
   type: string;
   title: string;
@@ -68,7 +68,8 @@ export type BulkWriteProblemBody = {
 
 const TRANSACTION_PHASE_SET = new Set<string>(TRANSACTION_PHASES);
 
-export function bulkWriteAction(op: string | undefined): BulkWriteAction {
+export function bulkWriteAction(op: string | undefined, reviewedGame = false): BulkWriteAction {
+  if (op === 'create' && reviewedGame) return 'subject:merge';
   return op === 'create' ? 'subject:create' : 'statement:propose';
 }
 
@@ -246,10 +247,11 @@ export async function bulkWriteCommandProblem(
     requestId: string;
     commandIndex: number;
     op: string | undefined;
+    reviewedGame?: boolean;
     failureStage?: BatchWriteFailureStage;
   },
 ): Promise<{ status: number; problem: BulkWriteProblemBody }> {
-  const action = bulkWriteAction(options.op);
+  const action = bulkWriteAction(options.op, options.reviewedGame);
   const mapped = mapBulkWriteError(error, options.commandIndex, options.op);
   const response = problemResponse(mapped.problem, {
     method: 'POST',

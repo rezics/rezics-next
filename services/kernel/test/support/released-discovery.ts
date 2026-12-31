@@ -30,6 +30,12 @@ import {
 import { testReceiptKeys } from './receipt-keys.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Release } from '@rezics/definitions';
+import {
+  gameGenreScheme,
+  reviewedVocabularyByScheme,
+  reviewedVocabularyConcept,
+  reviewedVocabularyRevision,
+} from '@rezics/definitions/reviewed-vocabulary';
 import { fromPlainText } from '@rezics/document';
 import type { FilterDocument as Filter } from '@rezics/filter';
 import { randomUUID } from 'node:crypto';
@@ -179,6 +185,8 @@ export interface ReleasedDiscoveryFixture {
     realmCreation(persona: DiscoveryAccountName): Promise<void>;
   };
   reviewedCatalogueOperator(persona: 'alice' | 'bob'): Promise<ReturnType<typeof createImportTransport>>;
+  /** Installs the reviewed game genre scheme and returns the visual novel concept's native ID. */
+  reviewedGameGenre(): Promise<string>;
   importedHarem(): Promise<ImportedHaremControl>;
   statementConsent(): Promise<StatementConsentControl>;
   nativeLabelAssignment(
@@ -648,6 +656,7 @@ export async function createReleasedDiscoveryFixture(
     let books: Promise<BookGroup> | undefined;
     let recipes: Promise<RecipeGroup> | undefined;
     // Cache the operation, including failure, so concurrent consumers cannot create a second import or holder.
+    let gameGenre: Promise<string> | undefined;
     let importedHarem: Promise<ImportedHaremControl> | undefined;
     let statementConsent: Promise<StatementConsentControl> | undefined;
     const fixture: ReleasedDiscoveryFixture = {
@@ -747,6 +756,24 @@ export async function createReleasedDiscoveryFixture(
             return Response.json(response.body, { status: response.status, headers: response.headers });
           }) as typeof fetch,
         });
+      },
+      async reviewedGameGenre() {
+        requireOpen();
+        return (gameGenre ??= (async () => {
+          const port = await fixture.reviewedCatalogueOperator('alice');
+          const { subjects } = await seedReviewedCatalogue({
+            path: ':memory:',
+            port,
+            vocabulary: {
+              revision: reviewedVocabularyRevision,
+              inventory: reviewedVocabularyByScheme(gameGenreScheme),
+            },
+          });
+          const seed = reviewedVocabularyConcept(gameGenreScheme, 'visual-novel');
+          const id = seed && subjects[seed.key];
+          if (!id) throw new Error('Missing reviewed visual novel genre');
+          return id;
+        })());
       },
       async importedHarem() {
         requireOpen();
@@ -1293,7 +1320,16 @@ export async function createReleasedDiscoveryFixture(
         closeDeadline ??= deadline;
         closed = true;
         const errors: unknown[] = [];
-        await Promise.allSettled([importedHarem, statementConsent, nativeStart, classification, diet, books, recipes]);
+        await Promise.allSettled([
+          gameGenre,
+          importedHarem,
+          statementConsent,
+          nativeStart,
+          classification,
+          diet,
+          books,
+          recipes,
+        ]);
         try {
           await driver.close();
         } catch (cleanup) {

@@ -26,6 +26,7 @@ export function resultTitles(
   const seen = new Set<string>();
   const repeated = new Set<string>();
   const assets = [];
+  const distributions = [];
   const editions = [];
   const books = [];
   for (const hit of hits) {
@@ -35,6 +36,16 @@ export function resultTitles(
     seen.add(title);
     const asset = assetIdentity(hit);
     if (asset) assets.push({ ...asset, title });
+    if (hit.type === 'wd:Q20631656' || hit.type === 'rezics:SoftwareRelease') {
+      const { dateFact } = resultPreview(hit, title, presentation);
+      distributions.push({
+        id: hit.id,
+        title,
+        type: hit.type,
+        date: dateFact && releaseDateText(dateFact.date, locale),
+      });
+      continue;
+    }
     if (hit.type !== 'bf:Instance' && hit.type !== 'schema:Book') continue;
     const preview = resultPreview(hit, title, presentation);
     const date = preview.dateFact && releaseDateText(preview.dateFact.date, locale);
@@ -98,5 +109,10 @@ export function resultTitles(
     (asset) => asset.id,
     (asset) => [asset.title, asset.type, asset.version ?? ''],
   );
-  return { repeated, editions: printings, works, assetPeers };
+  const releasePeers = identityPeers(
+    distributions,
+    (row) => row.id,
+    (row) => [row.title, row.type, row.date ?? ''],
+  );
+  return { repeated, editions: printings, works, assetPeers, releasePeers };
 }

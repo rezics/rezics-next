@@ -20,11 +20,22 @@ export const showcaseFranchiseMembers = Object.freeze({
 });
 
 /** Called inside the existing local seed only; its persona keeps the original five collection roots. */
-export function showcaseFranchiseSelection(roots: CrossMediaSelection): CrossMediaSelection {
+export function showcaseFranchiseSelection(
+  roots: CrossMediaSelection,
+  options: { reviewGameIdentity?: boolean } = {},
+): CrossMediaSelection {
+  // The public-scope demo lacks identity review. Never duplicate the work or drop an explicit request.
+  if (options.reviewGameIdentity === false && roots.bangumi.includes(3154) && roots.vndb.includes('v2002'))
+    throw new TypeError('Bangumi 3154 and VNDB v2002 require reviewed game identity permission');
   if (!roots.bangumi.includes(10380) || !roots.bangumi.includes(84148) || !roots.vndb.includes('v2002')) return roots;
   return {
     ...roots,
-    bangumi: [...new Set([...roots.bangumi, ...showcaseFranchiseMembers.bangumi])],
+    bangumi: [
+      ...new Set([
+        ...roots.bangumi,
+        ...showcaseFranchiseMembers.bangumi.filter((id) => id !== 3154 || options.reviewGameIdentity !== false),
+      ]),
+    ],
     vndb: [...new Set([...roots.vndb, ...showcaseFranchiseMembers.vndb])],
   };
 }

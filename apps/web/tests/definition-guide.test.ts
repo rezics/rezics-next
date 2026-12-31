@@ -167,7 +167,14 @@ test('native read failures never become empty metadata or fall back from a pin; 
   const place = '/en/catalogue/music-context';
   const href = definitionGuideHref('en', { type: 'schema:Place', returnTo: place });
   expect(new URL(href, 'https://site.test').searchParams.get('returnTo')).toBe(place);
+  const novel = '/en/catalogue/game?genre=visual-novel';
+  const release = '/en/catalogue/game?type=wd%3AQ20631656';
+  const correction = '/en/subjects/00000000-0000-7000-8000-000000000001/a-game/game';
+  for (const direct of [novel, release, correction]) expect(guideReturnTo(direct, 'en')).toBe(direct);
   for (const unsafe of [
+    novel + '&target=private',
+    release + '&genre=visual-novel',
+    correction + '?draft=private',
     'https://elsewhere.test',
     '//elsewhere.test/en/catalogue/new',
     '/en/catalogue/concept?classificationHandoff=private',

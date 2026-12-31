@@ -1,9 +1,11 @@
 types:
   schema:GameServer: "game server"
   schema:VideoGame: video game
-  wd:Q20631656: 'release'
+  wd:Q20631656: 'game release'
   wd:Q209163: 'add-on'
 properties:
+  wdt:P1889: different from
+  wdt:P144: based on
   schema:game: "game"
   rezics:serverAddress: "server address"
   rezics:serverRegion: "server region"
@@ -31,6 +33,7 @@ properties:
   schema:minValue: minimum value
   wdt:P8646: expansion of
 inverseProperties:
+  wdt:P144: 'Adaptations'
   schema:game: "Servers for this game"
   schema:gamePlatform: 'Games on this platform'
   wdt:P31: 'Releases of this type'
@@ -41,8 +44,8 @@ inverseProperties:
   wdt:P8646: 'Expansions'
 typeDescriptions:
   schema:GameServer: "A multiplayer server that players can return to even when its address or game version changes."
-  schema:VideoGame: 'A video game work with its aggregate platform information; distinct from a specific software release or personal copy.'
-  wd:Q20631656: 'An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.'
+  schema:VideoGame: 'A game, including a visual novel. Add all supported genres to the same work.'
+  wd:Q20631656: 'A distribution of one or more games or add-ons. Identify the actual release before recording a platform or language variant.'
   wd:Q209163: 'An independently referable game add-on work, including expansions and DLC; a patch, download file or bundled asset without work identity is not enough.'
 libraryProfiles:
   game.playing:
@@ -59,6 +62,7 @@ libraryProfiles:
           countForms:
             one: 'minute'
             other: 'minutes'
+        percent: 'percent'
     copyKinds:
       physical: 'Physical'
       digital: 'Digital'
@@ -115,6 +119,8 @@ libraryProfiles:
       digital:
         owned: 'Owned'
 propertyDescriptions:
+  wdt:P1889: 'A distinct game that tells an alternative story in the same setting or continuity.'
+  wdt:P144: 'The original work adapted for this game.'
   schema:game: "The game played on this server."
   rezics:serverAddress: "Public host or bracketed IPv6 address with an optional port. Omit private addresses, invitations and credentials."
   rezics:serverRegion: "Region advertised by the server operator."
@@ -129,9 +135,9 @@ propertyDescriptions:
   wdt:P2899: "Minimum age associated with the release's rating, as a nonnegative whole-number quantity in years (wd:Q577)."
   wdt:P31: 'A release-type Concept, such as complete, partial or trial; not the catalogue Type of the subject.'
   wdt:P155: 'The prior work or release that this work or release follows.'
-  rezics:releaseSupersedes: 'The exact software release that this release replaces; independent of chronological order.'
+  rezics:releaseSupersedes: 'The game release replaced by this one. A later publication date alone does not establish replacement.'
   wdt:P437: "A Concept identifying the release's distribution format or physical medium, such as an optical disc."
   wdt:P408: 'A Concept naming the software engine used by this game.'
   schema:numberOfPlayers: 'Maximum supported player count as a unitless whole number; for a stated range use its upper endpoint and qualify the lower endpoint separately.'
   schema:minValue: 'The lower endpoint of a stated player-count range, as a unitless whole-number qualifier on number of players; do not infer it from a lone count.'
-  wdt:P8646: 'The base game expanded by this independently identified add-on work; not the work represented by a software release.'
+  wdt:P8646: 'The base game expanded by this add-on. Link a distribution to the works it contains separately.'

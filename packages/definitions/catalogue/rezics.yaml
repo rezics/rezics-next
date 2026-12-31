@@ -1,6 +1,6 @@
 id: https://rezics.com/catalogue/rezics
 name: rezics
-version: 1.0.48
+version: 1.0.49
 description: The bundled REZICS definition catalogue.
 prefixes:
   linkml: https://w3id.org/linkml/
@@ -19,7 +19,6 @@ imports:
   - game
   - gallery
   - software
-  - visual-novel
   - manga
   - character
   - series

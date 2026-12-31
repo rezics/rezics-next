@@ -90,11 +90,12 @@ export function PreviewValues({
   );
 }
 
-export function NovelLinks() {
+/** A character directory and its companion release link share one row. A lone release stays in Details. */
+export function GameDirectoryLinks() {
   const props = useContext(GameLeadContext);
-  if (!props || props.page.public.subject.type !== 'wd:Q689445') return null;
+  if (!props) return null;
   const { editions, characters } = props.destinations ?? {};
-  if (!editions && !characters) return null;
+  if (!characters) return null;
   return <WorkLinks editions={editions} characters={characters} locale={props.locale} grain={props.page.grain} />;
 }
 
@@ -103,26 +104,35 @@ function WorkLinks({
   characters,
   locale,
   grain,
-}: Pick<GameDestinations, 'editions' | 'characters'> & { locale: string; grain: GameReaderReady['grain'] }) {
+}: {
+  editions?: string | undefined;
+  characters: string;
+  locale: string;
+  grain: GameReaderReady['grain'];
+}) {
   const router = useRouter({ warn: false });
   const group = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!router) return;
     // A cached lead can give way to the refreshed work during the same commit.
     const frame = requestAnimationFrame(() => {
-      if (group.current) restoreHistoryReturnFocus(router, 'visual-novel', group.current);
+      if (group.current) restoreHistoryReturnFocus(router, 'game-directories', group.current);
     });
     return () => cancelAnimationFrame(frame);
   }, [router]);
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     const href = event.currentTarget.getAttribute('href');
-    if (!router || !href || !rememberHistoryReturnFocus(router, 'visual-novel', event)) return;
+    if (!router || !href || !rememberHistoryReturnFocus(router, 'game-directories', event)) return;
     event.preventDefault();
     void router.navigate({ href });
   };
   const o = { locale: locale as never };
   return (
-    <div ref={group} data-slot="visual-novel-links" className="flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-6">
+    <div
+      ref={group}
+      data-slot="game-directory-links"
+      className="flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-6"
+    >
       {grain.text && (
         <bdi lang={grain.lang ?? undefined} className="text-sm text-muted-foreground">
           {grain.text}
@@ -133,11 +143,9 @@ function WorkLinks({
           {m.subject_releases({}, o)}
         </GameDestination>
       )}
-      {characters && (
-        <GameDestination href={characters} data-history-return-key={characters} onClick={open} className="gap-1">
-          {m.subject_characters({}, o)}
-        </GameDestination>
-      )}
+      <GameDestination href={characters} data-history-return-key={characters} onClick={open} className="gap-1">
+        {m.subject_characters({}, o)}
+      </GameDestination>
     </div>
   );
 }
@@ -148,12 +156,7 @@ export function GamePublication() {
   const [platforms] = previewFields(props, ['schema:gamePlatform']);
   const [date] = previewFields(props, ['schema:datePublished']);
   const { grain } = props.page;
-  const showGrain =
-    grain.text &&
-    !(
-      props.page.public.subject.type === 'wd:Q689445' &&
-      (props.destinations?.editions || props.destinations?.characters)
-    );
+  const showGrain = grain.text && !props.destinations?.characters;
   return (
     <WorkPublication
       parts={
@@ -231,7 +234,7 @@ export function GameSidebar(props: PreviewProps) {
       storyTaskNames[locale as Locale].routes,
     ],
     [destinations?.requirements, m.subject_requirements({}, o)],
-    [props.page.public.subject.type !== 'wd:Q689445' && destinations?.editions, m.subject_releases({}, o)],
+    [!destinations?.characters && destinations?.editions, m.subject_releases({}, o)],
     [destinations?.credits, m.subject_credits({}, o)],
   ] as const;
   if (!fields.length && !destinations?.details && !links.some(([href]) => href)) return null;

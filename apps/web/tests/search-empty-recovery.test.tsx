@@ -17,7 +17,7 @@ import {
   bookIsbnLookupHref,
   bookZeroResultsHref,
 } from '../src/search/book-zero-results';
-import { bookCatalogueSearchRequest } from '../src/search/search-request';
+import { publicCatalogueSearchRequest } from '../src/search/search-request';
 import { discoverySearchHref, searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
 import { SearchResultsRegion, type SearchResultsRegionProps } from '../src/search/search-regions/results';
 
@@ -93,29 +93,29 @@ test('a shared Book miss reaches the public catalogue and can narrow to an Editi
   const hrefFor = (next: SearchLoaderDeps) => discoverySearchHref('en', next);
   const family = stateFromHref(bookZeroResultsHref(initial, hrefFor)!);
   const common = { text: initial.query, descriptions: true, limit: 20, languages };
-  expect(bookCatalogueSearchRequest(initial, [])).toEqual({ ...common, filter: book });
-  expect(bookCatalogueSearchRequest(family, [])).toEqual({
+  expect(publicCatalogueSearchRequest(initial, [])).toEqual({ ...common, filter: book });
+  expect(publicCatalogueSearchRequest(family, [])).toEqual({
     ...common,
     filter: { type: { in: ['schema:Book', 'schema:BookSeries', 'bf:Instance'] } },
   });
   expect(bookZeroResultsHref(family, hrefFor)).toBeUndefined();
   const edition = { ...family, facets: { type: ['bf:Instance'] }, cursor: 'edition+/=' };
-  expect(bookCatalogueSearchRequest(edition, [])).toEqual({
+  expect(publicCatalogueSearchRequest(edition, [])).toEqual({
     ...common,
     filter: { type: { in: ['bf:Instance'] } },
     cursor: edition.cursor,
   });
-  expect(bookCatalogueSearchRequest({ ...family, kinds: ['schema:Book'] }, [])).toBeNull();
-  expect(bookCatalogueSearchRequest({ ...family, condition: book }, [])).toBeNull();
-  expect(bookCatalogueSearchRequest({ ...family, facets: { type: ['schema:Book', 'schema:Person'] } }, [])).toBeNull();
-  expect(bookCatalogueSearchRequest(state, [])).toBeNull();
+  expect(publicCatalogueSearchRequest({ ...family, kinds: ['schema:Book'] }, [])).toBeNull();
+  expect(publicCatalogueSearchRequest({ ...family, condition: book }, [])).toBeNull();
+  expect(publicCatalogueSearchRequest({ ...family, facets: { type: ['schema:Book', 'schema:Person'] } }, [])).toBeNull();
+  expect(publicCatalogueSearchRequest(state, [])).toBeNull();
 });
 
 test('a closed plain search can opt into the public Book family without dropping selectors or looping', () => {
   const initial = searchLoaderDeps({ q: '白夜行', syntax: 'advanced', language: ['ja', 'en'] });
   const link = (value: SearchLoaderDeps) => bookClosedSearchHref(value, (next) => discoverySearchHref('ja', next));
   const family = stateFromHref(link(initial)!);
-  const request = bookCatalogueSearchRequest(family, []);
+  const request = publicCatalogueSearchRequest(family, []);
   expect(family.query).toBe(initial.query);
   expect(family.syntax).toBe('advanced');
   expect(request?.text).toEqual({ kind: 'term', value: initial.query });

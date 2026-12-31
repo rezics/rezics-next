@@ -1,3 +1,4 @@
+import { isBangumiVideoGame } from '@rezics/conversion/bangumi';
 import { bangumiCharacterKind } from '@rezics/conversion/cross-media-entities';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
@@ -291,7 +292,7 @@ export async function runBangumiCharacterFidelity(input: {
     const payload = recordsByKey.get(key)?.payload;
     if (payload === null || typeof payload !== 'object') return undefined;
     if ((payload as Record<string, unknown>).type === 2) return 'schema:TVSeries';
-    if ((payload as Record<string, unknown>).type === 4) return 'schema:VideoGame';
+    if (isBangumiVideoGame(payload)) return 'schema:VideoGame';
     return undefined;
   };
   const readings = await readFidelitySubjects([...relevant], async (key) => {

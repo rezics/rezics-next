@@ -21,6 +21,15 @@ async function page(response: Response) {
   return (await response.json()) as { members: Record<string, any>[]; next: string | null };
 }
 
+async function openProgressShelf(f: Awaited<ReturnType<typeof createCollectionListFactsFixture>>) {
+  await f.db.admin.query(
+    `INSERT INTO access.exposure_opening ("group",valid,transaction_id)
+   VALUES ('personal_library',tstzrange('2020-01-01T00:00:00Z',NULL,'[)'),$1),
+          ('reading_progress',tstzrange('2020-01-01T00:00:00Z',NULL,'[)'),$2)`,
+    [randomUUID(), randomUUID()],
+  );
+}
+
 bunTest.serial(
   'FULL Collection members carry genuine Type-selected key facts in one native batch and BASIC is unchanged',
   async () => {
@@ -160,42 +169,42 @@ bunTest.serial(
 );
 
 bunTest.serial(
-  'anonymous FULL Collection keeps current author facts after a later Visual Novel adoption',
+  'anonymous FULL Collection keeps current developer facts after a later game adoption',
   async () => {
     const f = await createCollectionListFactsFixture();
     try {
-      const author = await f.create('schema:Person', {}, { en: 'Public author' });
-      const novel = await f.create(
-        'wd:Q689445',
+      const developer = await f.create('schema:Person', {}, { en: 'Public developer' });
+      const game = await f.create(
+        'schema:VideoGame',
         {
-          'schema:author': author,
+          'wdt:P178': developer,
           'schema:datePublished': {
             time: '+2024-01-01T00:00:00Z',
             precision: 11,
             calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
           },
         },
-        { en: 'First visual novel' },
+        { en: 'First game' },
       );
-      const second = await f.create('wd:Q689445', {}, { en: 'Second visual novel' });
-      const collection = await f.collection([novel, second]);
+      const second = await f.create('schema:VideoGame', {}, { en: 'Second game' });
+      const collection = await f.collection([game, second]);
       const property = 'schema:inLanguage';
-      const { candidate } = await f.checked('POST', `/v1/subjects/${novel}/candidates`, {
+      const { candidate } = await f.checked('POST', `/v1/subjects/${game}/candidates`, {
         statement: citedValue(property, 'ja'),
       });
       const lagging = await f.get(collection.id, 'FULL', null, '&limit=100');
       expect(lagging.status).toBe(503);
       expect((await lagging.json()).code).toBe('semantic_not_ready');
-      await f.adopt(novel, property, [candidate]);
+      await f.adopt(game, property, [candidate]);
 
       const basic = await page(await f.get(collection.id, 'BASIC', null, '&limit=100'));
       const full = await page(await f.get(collection.id, 'FULL', null, '&limit=100'));
       expect(full.members.map(({ subject, facts, ...member }) => member)).toEqual(basic.members);
-      expect(full.members.map((member) => member.subject.id)).toEqual([novel, second]);
+      expect(full.members.map((member) => member.subject.id)).toEqual([game, second]);
       const date = { 'schema:datePublished': [{ kind: 'time', year: 2024, month: 1, day: 1 }] };
       expect(full.members.map((member) => member.facts)).toEqual([
         {
-          'schema:author': [{ kind: 'item', id: author, labels: { en: 'Public author' } }],
+          'wdt:P178': [{ kind: 'item', id: developer, labels: { en: 'Public developer' } }],
           ...date,
         },
         {},
@@ -205,9 +214,101 @@ bunTest.serial(
       const remainder = await page(await f.get(collection.id, 'FULL', null, `&limit=1&cursor=${first.next}`));
       expect(remainder).toEqual({ members: [full.members[1]!], next: null });
 
-      await f.hide(author);
+      await f.hide(developer);
       const concealed = await page(await f.get(collection.id, 'FULL', null, '&limit=100'));
       expect(concealed.members[0]!.facts).toEqual(date);
+    } finally {
+      await f.close();
+    }
+  },
+  180_000,
+);
+
+bunTest.serial(
+  'a game shelf matches current disclosed genres beyond previews without filling or broadening a cursor window',
+  async () => {
+    const f = await createCollectionListFactsFixture();
+    try {
+      const genres: string[] = [];
+      for (let i = 0; i < 4; i++) genres.push(await f.create('skos:Concept', {}, { en: `Genre ${i}` }));
+      const type = 'schema:VideoGame';
+      const game = await f.create(type, { 'schema:genre': genres });
+      const other = await f.create(type);
+      for (const action of [
+        'library_entry:update',
+        'library_entry:list',
+        'library_entry:read',
+        'progress_session:list',
+        'progress_session:create',
+        'progress_session:read',
+        'progress_session:update',
+      ])
+        await f.grant('reader', action);
+      await openProgressShelf(f);
+      const path = '/v1/libraryEntries?view=FULL&type=schema%3AVideoGame&orderBy=lastActivity';
+      const get = (url: string) => f.checked('GET', url, undefined, 'reader');
+      expect(await get(`${path}&genre=${genres[0]}`)).toMatchObject({ libraryEntries: [], next: null });
+      for (const id of [game, other])
+        await f.checked('PUT', `/v1/libraryEntries/${id}`, { state: 'planned' }, 'reader');
+
+      const { progressSession } = await f.checked(
+        'POST',
+        '/v1/progressSessions',
+        {
+          subjectId: other,
+          mode: 'scalar_amount',
+          unit: 'minute',
+          additionalMeasures: [{ unit: 'percent' }],
+        },
+        'reader',
+      );
+      const session = `/v1/progressSessions/${progressSession.id}`;
+      const measures = [
+        { unit: 'minute', amount: '120' },
+        { unit: 'percent', amount: '35' },
+      ];
+      for (const [index, { unit, amount }] of measures.entries()) {
+        await f.checked('POST', `${session}:record`, { revision: index + 1, measureId: unit, amount }, 'reader');
+      }
+      const before = await get(session);
+      expect(before.progressSession).toMatchObject({ subjectId: other, revision: 3, measures });
+      const entry = await get(`/v1/libraryEntries/${other}`);
+      const raw = (await get(path)).libraryEntries;
+      const preview = raw.find((entry: { subjectId: string }) => entry.subjectId === game).facts['schema:genre'];
+      expect(preview).toHaveLength(3);
+      const genre = genres.find((id) => !preview.some((item: { id: string }) => item.id === id))!;
+      const direction = raw[0].subjectId === game ? 'asc' : 'desc';
+      const query = `${path}&limit=1&direction=${direction}&genre=${genre}`;
+      const first = await get(query);
+      expect(first.libraryEntries).toEqual([]);
+      expect(first.next).toBeString();
+      const next = `${query}&cursor=${encodeURIComponent(first.next)}`;
+      const changed = await f.call('GET', next.replace(genre, preview[0].id), undefined, 'reader');
+      expect(changed.body.code).toBe('invalid_cursor');
+      const result = await captureWithFoldedCost(f.db, () => get(next));
+      expect(result.capture.statements).not.toContain(detailSQL.sql);
+      expect(result.value).toMatchObject({
+        libraryEntries: [
+          { subjectId: game, subject: { type }, facts: { 'schema:genre': [{ kind: 'item', id: genre }] } },
+        ],
+        next: null,
+      });
+      for (const invalid of [query.replace('FULL', 'BASIC'), query.replace('VideoGame', 'Book'), `${query}&page=1`])
+        expect((await f.call('GET', invalid, undefined, 'reader')).status).toBe(400);
+
+      const correction = await f.propose(other, 'schema:genre', genre);
+      expect((await get(query)).libraryEntries).toEqual([]);
+      await f.adopt(other, 'schema:genre', [correction]);
+      expect(await get(query)).toMatchObject({
+        libraryEntries: [{ subjectId: other, activeProgressSession: { id: progressSession.id, amount: '120' } }],
+      });
+      expect(await get(session)).toEqual(before);
+      expect(await get(`/v1/libraryEntries/${other}`)).toEqual(entry);
+      await f.hide(genre);
+      expect(await get(next)).toMatchObject({ libraryEntries: [], next: null });
+      expect(await get(session)).toEqual(before);
+      expect((await get(path)).libraryEntries.map(({ subjectId }: { subjectId: string }) => subjectId)).toContain(game);
+      expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
     } finally {
       await f.close();
     }
@@ -242,12 +343,7 @@ bunTest.serial(
       await f.checked('PUT', `/v1/subjects/${book}/ratings/${STANDARD_QUESTION_ID}/vote`, { units: 12 }, 'editor');
       await f.checked('PUT', `/v1/libraryEntries/${book}`, { state: 'planned' }, 'reader');
       await f.checked('PUT', `/v1/subjects/${book}/ratings/${STANDARD_QUESTION_ID}/vote`, { units: 0 }, 'reader');
-      await f.db.admin.query(
-        `INSERT INTO access.exposure_opening ("group",valid,transaction_id)
-       VALUES ('personal_library',tstzrange('2020-01-01T00:00:00Z',NULL,'[)'),$1),
-              ('reading_progress',tstzrange('2020-01-01T00:00:00Z',NULL,'[)'),$2)`,
-        [randomUUID(), randomUUID()],
-      );
+      await openProgressShelf(f);
 
       const shelf = await f.call(
         'GET',

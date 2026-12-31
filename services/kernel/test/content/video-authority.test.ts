@@ -213,25 +213,24 @@ async function studio(native: Publication) {
     await runVideoWorkPage(pool, storage, () => new Date());
     await runVideoWorkPage(pool, storage, () => new Date());
   }
-  async function review(id: string, status = 200) {
+  async function approval(id: string): Promise<VideoOperationRequest['review']> {
     const pending = await video('read', { id });
     expect(pending).toMatchObject({ state: 'ready', review: 'pending' });
-    return video(
-      'review',
-      {
-        id,
-        revision: pending.revision,
-        digest: pending.digest,
-        decision: 'approved',
-        reason: 'Cleared for exhibition',
-      },
-      status,
-    );
+    return {
+      id,
+      revision: pending.revision,
+      digest: pending.digest,
+      decision: 'approved',
+      reason: 'Cleared for exhibition',
+    };
+  }
+  async function review(id: string, status = 200) {
+    return video('review', await approval(id), status);
   }
   async function cleanup() {
     for (const id of packages) await storage.purge(videoPrefix(id));
   }
-  return { storage, owner, video, upload, queue, finish, review, cleanup };
+  return { storage, owner, video, upload, queue, finish, approval, review, cleanup };
 }
 
 test('Gallery review transfers one package to one game and only staff retire it after release withdrawal', async () => {
@@ -240,18 +239,21 @@ test('Gallery review transfers one package to one game and only staff retire it 
   try {
     client = await studio(native);
     const { pool, system } = native;
-    const { storage, owner, video, upload, queue, finish, review } = client;
+    const { storage, owner, video, upload, queue, finish, approval, review } = client;
     const { id: subjectId } = await trailer(native);
     const occurrence = await placement(native, subjectId, 'Harbour', 'promo');
-    const second = await placement(native, subjectId, 'Harbour collection', 'demo', 'wd:Q689445');
+    const second = await placement(native, subjectId, 'Harbour collection', 'demo');
+    const editor = await placement(native, subjectId, 'Harbour editor', 'promo', 'schema:SoftwareApplication');
     const interview = await placement(native, subjectId, 'Harbour stories', 'interview');
     const check = (entry: typeof occurrence) => upload('eligibility', { subjectId, occurrence: entry });
     const before = await check(occurrence);
     expect(before).toMatchObject({ eligible: true, purpose: 'trailer' });
     expect(await check(second)).toMatchObject({ eligible: true, purpose: 'gameplay' });
     expect(await check(interview)).toEqual({ eligible: false });
+    expect(await check(editor)).toEqual({ eligible: false });
     const draft = { ...draftFor(subjectId), galleryStorage: occurrence };
     await upload('create', { ...draft, galleryStorage: interview }, 404);
+    await upload('create', { ...draft, galleryStorage: editor }, 404);
     await upload('create', { ...draft, rights: { ...draft.rights, retainMaster: true } }, 400);
     await upload('create', { ...draft, rights: { ...draft.rights, allowEmbed: false } }, 400);
     // The HTTP fixture lacks an upload backend. Start through the same operation with local storage.
@@ -276,9 +278,11 @@ test('Gallery review transfers one package to one game and only staff retire it 
     const ordinary = await launch(draftFor(subjectId));
     await upload('edit', { id: ordinary.id, revision: ordinary.revision, draft }, 409);
     await upload('cancel', { id: ordinary.id, revision: ordinary.revision });
-    const { id, revision } = await launch(draft);
-    await upload('edit', { id, revision, draft: { ...draft, galleryStorage: second } }, 409);
-    const { id: pending } = await launch(draft);
+    const first = await launch(draft);
+    await upload('edit', { id: first.id, revision: first.revision, draft: { ...draft, galleryStorage: second } }, 409);
+    const next = await launch(draft);
+    let id = first.id;
+    let pending = next.id;
     const binding = async (key: string) =>
       (
         await pool.query(
@@ -322,8 +326,21 @@ test('Gallery review transfers one package to one game and only staff retire it 
     );
     expect(await check(occurrence)).toMatchObject({ maxFileBytes: 4999 });
     await review(id, 413);
+    // Both reviewed packages fit the trailer limits. Only one can claim the last 5,000 shared bytes.
+    await pool.query(
+      `UPDATE content.file_subject_policy SET limit_bytes=5000,
+          limits=jsonb_set(limits,'{trailer,maxFileBytes}','5000') WHERE subject_id=$1`,
+      [occurrence.subjectId],
+    );
+    const requests = await Promise.all([approval(id), approval(pending)]);
+    const replies = await Promise.all(requests.map((body) => native.call('POST', '/v1/videos/review', body)));
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 413]);
+    if (replies[0]!.status === 413) [id, pending] = [pending, id];
+    const approved = replies.find((reply) => reply.status === 200)!.value;
+    expect(approved.id).toBe(id);
+    expect(await binding(pending)).toMatchObject({ ...staged, used_bytes: 5000, files: 1 });
+    expect(await check(occurrence)).toMatchObject({ availableBytes: 0 });
     await pool.query('DELETE FROM content.file_subject_policy WHERE subject_id=$1', [occurrence.subjectId]);
-    const approved = await review(id);
     expect(approved).toMatchObject({ subjectId, galleryStorage: occurrence, review: 'approved' });
     expect(approved).not.toHaveProperty('expiresAt');
     const accepted = { owner_kind: 'subject', owner_id: occurrence.subjectId, purpose: 'trailer', category: 'video' };

@@ -233,7 +233,7 @@ afterAll(async () => {
 
 const providerCases = [
   ['bangumi', '498', 'schema:Book', ['schema:name']],
-  ['vndb', 'v1', 'wd:Q689445', ['schema:name', 'schema:inLanguage']],
+  ['vndb', 'v1', 'schema:VideoGame', ['schema:name', 'schema:inLanguage']],
   ['openlibrary', '/works/OL1W', 'schema:Book', ['schema:name']],
   ['wikidata', 'Q1', 'schema:Book', ['schema:name', 'wdt:P648']],
 ] as const;

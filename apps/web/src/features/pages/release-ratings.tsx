@@ -1,3 +1,4 @@
+import type { SubjectRead } from '@rezics/client';
 import { useQuery } from '@tanstack/react-query';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useState, type ContextType } from 'react';
@@ -16,6 +17,7 @@ import { RealmQuestionFigure } from './work-ratings';
 import { languageName } from '../../subject/language';
 import { readingDateText, timePresentation } from '../../subject/time-presentation';
 import { editionCitation, type EditionCitationInput } from '../catalogue/literary-reader/edition-citation';
+import { selectedStatements } from '../catalogue/release-fidelity/model';
 import type { SoftwareFacts } from '../catalogue/software-releases/model';
 
 export function editionRatingFacts(input: EditionCitationInput) {
@@ -31,17 +33,41 @@ export function editionRatingFacts(input: EditionCitationInput) {
     .join(' · ');
 }
 
-export function softwareRatingFacts(fields: SoftwareFacts, locale: string) {
-  const version = fields.version?.value;
-  const date = fields.date?.value;
-  const time = date?.type === 'value' && timePresentation(date.content, locale);
+function versionFacts(
+  version: Pick<NonNullable<SoftwareFacts['version']>, 'value'> | undefined,
+  date: Pick<NonNullable<SoftwareFacts['date']>, 'value'> | undefined,
+  locale: string,
+  application?: string,
+) {
+  const value = version?.value;
+  const issued = date?.value;
+  const time = issued?.type === 'value' && timePresentation(issued.content, locale);
   return [
-    fields.application?.label,
-    version?.type === 'value' && typeof version.content === 'string' && version.content,
+    application,
+    value?.type === 'value' && typeof value.content === 'string' && value.content,
     time && time.state === 'supported' && readingDateText(time, locale),
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+export function softwareRatingFacts(fields: SoftwareFacts, locale: string) {
+  return versionFacts(fields.version, fields.date, locale, fields.application?.label);
+}
+
+/** Use only a single unqualified value on this exact release. Never borrow a parent date or version. */
+export function gameRatingFacts(subject: SubjectRead['subject'], locale: string) {
+  const current = (property: string, datatype: string) => {
+    const rows = selectedStatements(subject.statements[property]);
+    const row = rows.length === 1 && rows[0];
+    if (!row || row.property.id !== property || row.property.data_type !== datatype || row.qualifiers.length) return;
+    return row;
+  };
+  return versionFacts(
+    subject.type === 'wd:Q20631656' ? current('schema:softwareVersion', 'string') : undefined,
+    current('schema:datePublished', 'time'),
+    locale,
+  );
 }
 
 type Target = { id: string; type: ReleaseRatingType; title: string; facts: string; realm?: string | undefined };
@@ -54,7 +80,7 @@ type Visit = {
   lock: (value: boolean) => void;
 };
 
-/** Select a disclosed edition or software release by its original Subject, never a list index or title. */
+/** Select a disclosed edition or release by its original Subject, never a list index or title. */
 export function ReleaseRatings({ target }: { target: Target }) {
   const control = useContext(RatingControlContext);
   const session = useSession();
@@ -62,7 +88,9 @@ export function ReleaseRatings({ target }: { target: Target }) {
   if (!control || control.subjectId !== target.id) return null;
   const options = { locale: control.locale as never };
   const label =
-    target.type === 'bf:Instance' ? m.release_rating_edition({}, options) : m.release_rating_software({}, options);
+    target.type === 'bf:Instance' || target.type === 'rezics:GameEdition'
+      ? m.release_rating_edition({}, options)
+      : m.release_rating_software({}, options);
   if (session.state === 'signed-out' && control.session === 'signed-out')
     return (
       <a

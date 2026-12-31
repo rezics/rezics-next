@@ -497,3 +497,44 @@ test('filtered Book windows use applicable facet previews and retain native refu
   });
   expect(searchFacetRetry(pending, [{ ...tag, cursor: 'later' }], one, 'en')).toBeUndefined();
 });
+
+test('the public visual novel release condition advances past an empty checked window without adding Discovery options', async () => {
+  const bodies: unknown[] = [];
+  const app = createSearchApplication({
+    readRelease: async () => bundledRelease,
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: unknown) {
+              bodies.push(body);
+              return { status: 200, data: { subjects: [], next: 'later', as_of: discoveryExample.as_of } };
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const condition = { saved: 'visual-novel/releases' };
+  const input = { query: 'April', locale: 'en', facetValues: {}, condition };
+  const context = { signal: new AbortController().signal };
+  const first = await app.read(validateSearchInput(input), context);
+  expect(first).toMatchObject({ recovery: { status: 'ready' }, result: { subjects: [], next: 'later' } });
+  expect(bodies).toEqual([
+    {
+      filter: condition,
+      properties: ['schema:datePublished'],
+      text: 'April',
+      languages: ['en'],
+      limit: 20,
+      descriptions: true,
+    },
+  ]);
+  const repeated = await app.read(validateSearchInput({ ...input, cursor: 'later' }), context);
+  expect(repeated.recovery?.status).toBe('sparse');
+  expect(repeated.result).toBeUndefined();
+  // An extra resource, Type or year cannot silently disappear into the public selector.
+  const mixed = await app.read(validateSearchInput({ ...input, type: 'schema:Book' }), context);
+  expect(mixed.recovery?.status).toBe('session');
+  expect(bodies).toHaveLength(2);
+});

@@ -753,6 +753,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     releases: ReadonlyMap<string, Release | null>,
     expected: ReadonlyMap<string, SourceSubject>,
     runtime: Prepared['runtime'],
+    purpose?: 'game-membership',
   ) {
     if (!routeKey || !runtime) return [];
     const facets = new Map<string, Set<string>>();
@@ -780,8 +781,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         row.eligible !== true ||
         !object(row.body) ||
         !admitted.has(row.property) ||
-        !relationFacetProperty(runtime.release, row.property) ||
-        !relationFacetProperty(release, row.property) ||
+        (purpose === 'game-membership' && row.property === 'schema:datePublished'
+          ? current.datatype !== 'time' || row.relation
+          : !relationFacetProperty(runtime.release, row.property) || !relationFacetProperty(release, row.property)) ||
         release.properties[row.property]?.datatype !== current.datatype
       )
         continue;
@@ -845,6 +847,16 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             }
             continue;
           }
+          // Game membership tests the existence of a work link. A declared scalar
+          // source identifier cannot introduce a hidden item dependency or grant a
+          // match on a qualifier that the general relation index cannot represent.
+          if (
+            purpose === 'game-membership' &&
+            row.property === WORK_LINK_PROPERTY &&
+            (datatype === 'url' || datatype === 'external-id') &&
+            typeof qualifier.value.content === 'string'
+          )
+            continue;
           if (datatype !== 'wikibase-item' && datatype !== 'string') {
             // IndexedStatement cannot represent this qualifier. Omitting it would turn
             // an incomplete association into apparently complete negative evidence.
@@ -1930,6 +1942,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       });
     },
     readConceptStatements,
+    /** The calling snapshot still has to prove every dependency and imported source fence. */
+    prepareSelectionDisclosure: prepareDisclosure,
     /** Complete active prefixes, including rejects. The caller must prove every dependency
      * a current visible original in this transaction before using any prepared statement. */
     async readTitleRelations(

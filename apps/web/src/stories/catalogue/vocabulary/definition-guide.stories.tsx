@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { DefinitionGuide, DefinitionGuideContent } from '../../../features/catalogue/definition-guide-view';
+import { gameCreatePath } from '../../../features/catalogue/game-create-path';
 import { definitionGuideFixture, type GuideScenario } from '../../../kernel/fake/definition-guide';
 import {
   definitionText,
@@ -13,7 +14,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 
 function GuideStory({ scenario = 'active' }: { scenario?: GuideScenario }) {
@@ -86,6 +87,31 @@ export const ActiveType: Story = {
     await userEvent.tab();
     await expect(field).toHaveFocus();
     await expectEditorLinks(canvasElement, `/${getLocale()}/catalogue/new`);
+  },
+};
+export const GameReleaseWorks: Story = {
+  render: () => {
+    const locale = getLocale();
+    return (
+      <PageStory
+        visitor="Signed Out"
+        path={definitionGuideHref(locale, {
+          type: 'wd:Q20631656',
+          property: 'schema:exampleOfWork',
+          returnTo: `/${locale}${gameCreatePath('release')}`,
+        })}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.correction_multiple(), { selector: 'dd:not(details *)' })).toBeVisible();
+    const targets = within(canvas.getByText(m.guide_targets(), { selector: 'dt:not(details *)' }).parentElement!);
+    for (const id of ['schema:VideoGame', 'wd:Q209163'] as const)
+      await expect(
+        targets.getByText(definitionText(definitions.release.types[id].labels, getLocale()).text),
+      ).toBeVisible();
+    await expectEditorLinks(canvasElement, `/${getLocale()}${gameCreatePath('release')}`);
   },
 };
 export const PinnedField: Story = {

@@ -1,4 +1,10 @@
-import { hasGameDestination, type MinecraftAccounts, type VisualNovelCatalogEntry } from '@rezics/launcher-contract';
+import {
+  hasGameDestination,
+  videoGameType,
+  type MinecraftAccounts,
+  type VisualNovelCatalogEntry,
+  type VisualNovelSubjectMatch,
+} from '@rezics/launcher-contract';
 import { serverFixture } from './servers';
 import { steamShortcuts } from './steam';
 import { modProfiles } from './thunderstore';
@@ -46,10 +52,10 @@ export function minecraftPlayers(
   };
 }
 
+const harbor = { id: '018943aa-abcd-4abc-9abc-0123456789ab', title: 'Harbor Pilot' };
 const namesakes = Array.from({ length: 9 }, (_, i) => ({
   id: '018943aa-abc' + (i + 1) + '-4abc-9abc-0123456789ab',
   title: 'Night Train',
-  type: 'wd:Q689445',
   description:
     2010 +
     i +
@@ -139,8 +145,12 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       return next;
     },
     searchVisualNovelSubjects: async (term, _request, cursor) => {
-      const page = titlePage(term, cursor);
-      return { ...page, matches: page.matches.map((item) => ({ ...item, type: 'wd:Q689445' })) };
+      // Harbor Pilot can be linked by ID even though it is absent from visual novel title search.
+      const page = titlePage(term, cursor, term.endsWith(harbor.id) ? [harbor] : []);
+      return {
+        ...page,
+        matches: page.matches.map((item): VisualNovelSubjectMatch => ({ ...item, type: videoGameType })),
+      };
     },
     cancelVisualNovelSubjectSearch: async () => {},
     searchVisualNovelCatalog: async (query) => ({
@@ -175,10 +185,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
     searchInstallGames: async (term, cursor) =>
-      titlePage(term, cursor, [
-        { id: '018943aa-abcd-4abc-9abc-0123456789ab', title: 'Harbor Pilot' },
-        { id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Harbor Pilot II' },
-      ]),
+      titlePage(term, cursor, [harbor, { id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Harbor Pilot II' }]),
     searchInstallPlatforms: async (term, cursor) =>
       titlePage(term, cursor, [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }]),
     readRezicsDevice: async () => ({ connected: false }),

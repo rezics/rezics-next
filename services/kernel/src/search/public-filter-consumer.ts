@@ -502,17 +502,28 @@ type OrdinaryCapture = OrdinaryPlan &
     'bookTypeList' | 'bookCharacterIndex' | 'filterDocument' | 'text' | 'pageSize'
   >;
 
-function isNameOrderedTypeCapture(
+/** The engine can stop at this ordered window. A Game genre or release year is
+ * always checked again from the complete current selection before disclosure. */
+function isNameOrderedCatalogueCapture(
   plan: Pick<SearchPlan, 'sort' | 'query' | 'boost' | 'overflowProperties'> &
     Pick<Partial<PublicFilterConsumerCaptureInput>, 'filterDocument'>,
 ): boolean {
+  const filter = plan.filterDocument;
+  if (plan.sort !== 'name' || !filter || plan.query !== undefined || plan.boost !== undefined) return false;
+  if ('type' in filter) return !plan.overflowProperties?.length;
+  if (!('and' in filter) || filter.and.length !== 2 || plan.overflowProperties?.length !== 1) return false;
+  const [subject, criterion] = filter.and;
+  if (!subject || !('type' in subject) || subject.type.in.length !== 1 || !criterion || !('statement' in criterion))
+    return false;
+  const clause = criterion.statement;
+  if (clause.qualifiers || clause.property !== plan.overflowProperties[0]) return false;
+  if (subject.type.in[0] === 'schema:VideoGame' && clause.property === 'schema:genre' && 'in' in clause)
+    return !clause.inverse && !clause.concept && clause.in.length === 1 && routeOf(clause.in[0]!) !== null;
   return (
-    plan.sort === 'name' &&
-    plan.filterDocument !== undefined &&
-    'type' in plan.filterDocument &&
-    plan.query === undefined &&
-    plan.boost === undefined &&
-    !plan.overflowProperties?.length
+    subject.type.in[0] === 'wd:Q20631656' &&
+    clause.property === 'schema:datePublished' &&
+    'range' in clause &&
+    isDeepStrictEqual(clause.range, { lte: 1999 })
   );
 }
 
@@ -575,9 +586,11 @@ export async function queryPublicFilterConsumerPit(
           : [{ id: 'asc' }];
   const bands = plan.bookCharacterIndex && readBookCharacterSearch(plan.filterDocument);
   if (plan.bookCharacterIndex && !bands) throw new TypeError('Missing retained Book bands');
-  // The only scalar here has no sampled relation overflow. Keep its dependency for Source and FINAL.
-  const hasOverflow = !bands && (plan.overflowProperties?.length ?? 0) > 0;
-  const boundedPage = plan.bookTypeList === true || isNameOrderedTypeCapture(plan) || (!!bands && plan.sort === 'name');
+  // Name pages never publish a total. Keep the complete overflow nomination
+  // and property dependencies, without counting overflows across the whole index.
+  const orderedCatalogue = isNameOrderedCatalogueCapture(plan);
+  const hasOverflow = !bands && !orderedCatalogue && (plan.overflowProperties?.length ?? 0) > 0;
+  const boundedPage = plan.bookTypeList === true || orderedCatalogue || (!!bands && plan.sort === 'name');
   // Large Boolean profiles repeat the whole query tree per shard and refill.
   // The diagnostic transport can price that execution on the same PIT while
   // comparing every serving field, including overflow counts and the next PIT.
@@ -671,6 +684,7 @@ export async function queryPublicFilterConsumerPit(
       relation: body.hits.total.relation === 'eq' ? 'exact' : 'lower_bound',
     },
     ...(hasOverflow ? { overflow: requireSearchOverflow(body) } : {}),
+    ...(orderedCatalogue && plan.overflowProperties?.includes('schema:genre') && { overflow: true }),
   };
   return {
     result,
@@ -5364,7 +5378,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                             : !config.discoveryTarget &&
                               ('purpose' in canonical ||
                                 rankedBookCapture(canonical) ||
-                                isNameOrderedTypeCapture(canonical) ||
+                                isNameOrderedCatalogueCapture(canonical) ||
                                 canonical.bookCharacterIndex ||
                                 preparedCataloguePlan(canonical)?.branching))
                         ? discoveryBookPit
@@ -6293,7 +6307,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           page !== undefined &&
           !('representation' in plan) &&
           !('purpose' in plan) &&
-          (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan) || plan.bookCharacterIndex === true);
+          (rankedBookCapture(plan) || isNameOrderedCatalogueCapture(plan) || plan.bookCharacterIndex === true);
         // Attached prefix and catalogue pages check the full current predicate
         // after nomination. Keep every original/terminal pair, including lookahead.
         const attachedPage =

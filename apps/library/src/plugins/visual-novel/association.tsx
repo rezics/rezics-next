@@ -1,8 +1,9 @@
 import type { VisualNovelSubjectMatch } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Identifier } from '../../renderer/identifier';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { DesktopApi } from '../../shared/desktop';
 
 // Association uses textual matches. The shared Cover component renders its normal placeholder.
@@ -13,7 +14,7 @@ function pickerSubject({ id, title, type, description }: VisualNovelSubjectMatch
     id,
     title,
     types: [type],
-    typeLabel: 'Visual novel',
+    typeLabel: 'Video game',
     cover: null,
     ...(description && { detail: description }),
   };
@@ -36,9 +37,15 @@ export function VisualNovelSubjectPicker({
   change: (id: string) => void;
   disabled?: boolean;
 }) {
+  const fieldId = useId();
+  const label = offer ? 'REZICS game' : 'REZICS game (optional)';
   const [picked, setPicked] = useState<EntityPickerSubject>();
   const selection =
-    linkedSubject?.id === subjectId ? pickerSubject(linkedSubject) : picked?.id === subjectId ? picked : undefined;
+    linkedSubject?.id === subjectId.toLowerCase()
+      ? pickerSubject(linkedSubject)
+      : picked?.id === subjectId
+        ? picked
+        : undefined;
   const search = useCallback(
     async (query: string, signal: AbortSignal, cursor?: string) => {
       signal.throwIfAborted();
@@ -57,10 +64,12 @@ export function VisualNovelSubjectPicker({
   );
 
   return (
-    <div className="grid min-w-0 gap-2">
+    <Field data-disabled={disabled || undefined}>
+      <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
       <EntityPicker
-        label="Find a visual novel on REZICS"
-        placeholder="Search by title, REZICS link or ID"
+        inputId={fieldId}
+        label={label}
+        placeholder="Visual novel title or any game link or ID"
         search={{ page: search }}
         inlineResults
         suggestedSearch={{
@@ -80,7 +89,7 @@ export function VisualNovelSubjectPicker({
         <div className="actions">
           <span className="muted">
             {offer ? 'Selected' : 'Linked'} · {selection && <bdi>{selection.title} </bdi>}
-            {!selection?.distinction?.preview && <Identifier value={subjectId} label="Visual novel" />}
+            {!selection?.distinction?.preview && <Identifier value={subjectId} label="Game" />}
           </span>
           <Button
             type="button"
@@ -97,6 +106,6 @@ export function VisualNovelSubjectPicker({
           </Button>
         </div>
       )}
-    </div>
+    </Field>
   );
 }

@@ -260,7 +260,7 @@ test('ordinary reader, importer and editor see the connected seeded graph throug
     expect(new Set(first.readings.map((row) => row.subject.subject.id))).toEqual(
       new Set(again.readings.map((row) => row.subject.subject.id)),
     );
-    expect(vn.subject.subject.type).toBe('wd:Q689445');
+    expect(vn.subject.subject.type).toBe('schema:VideoGame');
     expect(Object.values(crossMediaAliases)).toContain('bangumi_cross_media');
   } finally {
     await rm(dir, { recursive: true, force: true });

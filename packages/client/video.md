@@ -40,8 +40,9 @@ discards the reply and stops any subsequent transfer request.
 
 ## Offer a Game Gallery package
 
-Keep the video work as `subjectId`. A separate occurrence identifies one game or visual novel
-and its exact selected Gallery statement. Ask for a current estimate before offering storage.
+Keep the video work as `subjectId`. A separate occurrence identifies the exact `schema:VideoGame`
+and its selected Gallery statement. A visual novel classification leaves this target unchanged.
+Ask for a current estimate before offering storage.
 
 ```ts
 const occurrence = { subjectId: gameId, statementId };

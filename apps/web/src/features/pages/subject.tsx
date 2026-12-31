@@ -115,7 +115,7 @@ import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview, useSeriesReturn } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
 import { BookPrivacyRatingContext } from '../../library/subject-entry-state-review/rating';
-import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
+import { ReleaseRatings, editionRatingFacts, gameRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions, VideoMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from './subject-cover-report';
@@ -1108,8 +1108,10 @@ export function SubjectPage({
     read && page.catalogue?.type === read.subject.type
       ? recipePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
       : undefined;
+  const zoneVocabulary =
+    geographyZone && read ? subjectCatalogueTagDefinitions(read.subject, page.zoneSubjectVocabulary) : undefined;
   const releaseReading = read
-    ? releasePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
+    ? releasePublicationReading(read.subject, releasedDefinitions ?? zoneVocabulary, locale, publicationReader)
     : undefined;
   const gameReading = read
     ? gamePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
@@ -1655,6 +1657,8 @@ export function SubjectPage({
         )
       : undefined;
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
+  // A Zone may name the current release's visible fields without importing the global page's other projections.
+  const referenceVocabulary = vocabulary ?? (read?.subject.type === gameReleaseType ? zoneVocabulary : undefined);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const subjectQuotes =
     overview &&
@@ -2017,8 +2021,8 @@ export function SubjectPage({
       </p>
     ));
   const workTypeLabel =
-    read && vocabulary && !peopleFamily
-      ? fieldLabel(pageText(vocabulary.types[read.subject.type]?.labels, locale), locale).text
+    read && referenceVocabulary && !peopleFamily
+      ? fieldLabel(pageText(referenceVocabulary.types[read.subject.type]?.labels, locale), locale).text
       : undefined;
   const workPublication =
     detailTop && read && isPublicationWork(read.subject.type) ? (
@@ -2254,9 +2258,7 @@ export function SubjectPage({
       ? projectAsset({
           subject: read.subject,
           related: read.related,
-          definitions:
-            vocabulary ??
-            (geographyZone ? subjectCatalogueTagDefinitions(read.subject, page.zoneAssetVocabulary) : undefined),
+          definitions: vocabulary ?? zoneVocabulary,
           locale,
           reader: publicationReader,
           readerPreferencesPending,
@@ -2376,11 +2378,11 @@ export function SubjectPage({
           ) : (
             <>
               {platformOverview}
-              {vocabulary && (
+              {referenceVocabulary && (
                 <ReferenceFacts
                   subject={read.subject}
                   related={read.related}
-                  definitions={vocabulary}
+                  definitions={referenceVocabulary}
                   title={subjectPageTitle(page, locale)}
                   locale={locale}
                   link={ContextLink}
@@ -2391,6 +2393,15 @@ export function SubjectPage({
                 />
               )}
               {read.subject.type === gameReleaseType && <GameReleasePackages />}
+              {ratingTarget && (read.subject.type === gameReleaseType || read.subject.type === 'rezics:GameEdition') && (
+                <ReleaseRatings
+                  target={{
+                    ...ratingTarget,
+                    type: read.subject.type,
+                    facts: gameRatingFacts(composedSubjectRead(read).subject, locale),
+                  }}
+                />
+              )}
               {benchmarkEntry}
               {!chapter && factLinks}
             </>
@@ -2927,7 +2938,7 @@ export function SubjectPage({
             {...(read.documents !== undefined ? { documents: read.documents } : {})}
           />
         ) : null}
-        {overview && read && !page.account && releaseReading && (!detailTop || !vocabulary) ? (
+        {overview && read && !page.account && releaseReading && (!detailTop || !referenceVocabulary) ? (
           <PublicationOverlayView
             reading={{ kind: 'release', fields: releaseReading.fields }}
             subject={read.subject}
@@ -3412,7 +3423,7 @@ export function SubjectPage({
                     propertyLabels={
                       page.catalogue?.state === 'released'
                         ? page.catalogue.definitions?.properties
-                        : assetReading?.definitions.properties
+                        : (assetReading?.definitions.properties ?? zoneVocabulary?.properties)
                     }
                     editionTranslator={editionTranslator}
                     bookLead={bookLead}

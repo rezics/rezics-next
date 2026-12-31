@@ -9,9 +9,12 @@ all:
     fr: Tous les visual novels
     es: Todas las novelas visuales
   filter:
-    type:
-      in:
-        - wd:Q689445
+    and:
+      - type:
+          in: ['schema:VideoGame']
+      - statement:
+          property: schema:genre
+          in: ['https://rezics.com/schemes/game-genre/visual-novel']
 releases:
   labels:
     en: All visual novel releases
@@ -23,9 +26,12 @@ releases:
     fr: Toutes les parutions de visual novels
     es: Todas las publicaciones de novelas visuales
   filter:
-    type:
-      in:
-        - wd:Q20631656
+    and:
+      - type:
+          in: ['wd:Q20631656']
+      - statement:
+          property: schema:exampleOfWork
+          in: ['https://rezics.com/schemes/game-genre/visual-novel']
 before-2000:
   labels:
     en: Releases published before 2000
@@ -39,8 +45,10 @@ before-2000:
   filter:
     and:
       - type:
-          in:
-            - wd:Q20631656
+          in: ['wd:Q20631656']
+      - statement:
+          property: schema:exampleOfWork
+          in: ['https://rezics.com/schemes/game-genre/visual-novel']
       - statement:
           property: schema:datePublished
           range:

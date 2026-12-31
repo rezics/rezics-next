@@ -29,7 +29,7 @@ const descriptive = 'https://guide.example/game?chapter=2#walkthrough';
 function sourceTables(infobox: string): CrossMediaTables {
   // Authored source-shaped example; this is not a live Bangumi observation.
   const rows = [
-    { id: gameId, type: 4, name: 'CLANNAD', infobox },
+    { id: gameId, type: 4, platform: 4001, name: 'CLANNAD', infobox },
     { id: 990302, type: 2, name: 'CLANNAD' },
   ];
   return {

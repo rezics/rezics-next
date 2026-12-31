@@ -56,6 +56,19 @@ The active personal link retains its own view and page position. Other destinati
 Changing width or dismissing a menu makes no read or write and leaves the page's viewer, window and selection
 with their existing owners. Escape restores the opener. Destination links keep ordinary keyboard and Back behavior.
 
+## Visual novels
+
+Open **Visual novels** in Library navigation or from the play log of tracked games. The personal
+[`/{locale}/library/visual-novels`](../game-backlog/visual-novels.tsx) view needs the same Library
+and Progress reads as the activity-ordered game shelf. Resolve the reviewed visual novel Concept
+for each window, then request a single [native genre window](../../../../../services/kernel/src/library/shelf-contract.md#http)
+of twenty tracked games by latest activity. Follow the returned cursor even when a page has no
+visible matches. A missing Concept or rejected cursor offers recovery without widening the filter.
+
+Open a work, choose a release or resume its [current progress](../../../../../docs/capabilities/library/progress-measures.md#playing-a-game).
+**Tracked games** returns to the full game shelf, where the reader can manage entries. Genre changes
+alter which works appear here. They leave the saved work, play log and ownership unchanged.
+
 ## Saved shelf presentation
 
 State and Type filter the same tracked entries. The state selector shows All and the five native summary buckets.

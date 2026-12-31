@@ -294,7 +294,7 @@ function VisualNovelForm({
         <p className="muted">
           Future backups and restores use these save settings. Earlier backups stay in Save history.
         </p>
-        {offline && subject && <p className="muted">Linked REZICS Subject · {subject}</p>}
+        {offline && subject && <p className="muted">Linked REZICS game · {subject}</p>}
         {!offline && (
           <Suspense fallback={<Pending>Loading REZICS search…</Pending>}>
             <VisualNovelSubjectPicker
@@ -311,7 +311,7 @@ function VisualNovelForm({
           <>
             <Failure error={linked.error} retry={linked.reload} />
             {!linked.pending && linked.data === null && !linked.error && (
-              <p className="muted">The saved REZICS link has no public visual novel title.</p>
+              <p className="muted">No public game title is available. Your REZICS link is saved.</p>
             )}
           </>
         )}

@@ -5,6 +5,7 @@ import { validateSourceClassificationProjection, type SourceRecord } from '@rezi
 import type { ConversionContext } from '@rezics/conversion/support';
 import {
   FIELD_GROUPS,
+  type ReviewedGameBinding,
   type BatchCommand,
   type BatchWriteRequest,
   type BatchWriteResult,
@@ -67,6 +68,7 @@ import { DumpInputError } from '../providers/dumps/dump-input.ts';
 import { readDump } from '../providers/dumps/dumps.ts';
 import { ImportSession, type ImportOperation, type ImportProcessIdentity } from './import-session.ts';
 import type { Candidate, Owner } from './record-bindings.ts';
+import { reviewedGameLookup } from './reviewed-game-bindings.ts';
 import { SOURCE_RECORD_CANDIDATE_LIMIT } from './record-limits.ts';
 import type { AcquisitionMode, DeferredCover, Omission, Pending, Run, SourceProjection, Staged } from './run-store.ts';
 import { createSourceRegistration } from '../providers/source-registry.ts';
@@ -211,6 +213,8 @@ export type ImporterOptions = {
   mediaDeadlineMs?: number;
   mediaResolver?: ImportMediaResolver;
   identifierLookup?: ImportIdentifierLookup;
+  /** Explicit, bounded work matches, independently verified by the receiving catalogue. */
+  reviewedGameBindings?: readonly ReviewedGameBinding[];
   /** A separately reconciled producer can retain candidates it has journaled itself. */
   separatelyOwnedCandidates?(candidates: readonly Candidate[]): ReadonlySet<string>;
   /** Admitted classification facts and authentic Semantic association; public dump fields never populate this. */
@@ -361,7 +365,10 @@ export class Importer {
 
   /** The CLI binds session-dependent ports on the constructed importer, including through a decorated factory. */
   bindSessionDependencies(
-    dependencies: Pick<ImporterOptions, 'mediaResolver' | 'identifierLookup' | 'vocabularyAdmission'>,
+    dependencies: Pick<
+      ImporterOptions,
+      'mediaResolver' | 'identifierLookup' | 'vocabularyAdmission' | 'reviewedGameBindings'
+    >,
   ): void {
     Object.assign(this.options, dependencies);
   }
@@ -516,6 +523,7 @@ export class Importer {
     } & ({ status: RunStatus; diagnostic: string } | { status?: never })
   > {
     const store = this.session.store;
+    const reviewedGameFor = reviewedGameLookup(this.options.reviewedGameBindings);
     const pageSize = state.checkpointed ? 1 : 100;
     type BufferedRow = { skipped: boolean; memberIndex: number } & (
       | { staged: Staged<SourceProjection>; conversion: ImportConversion }
@@ -583,6 +591,7 @@ export class Importer {
     const acceptRecord = async (record: SourceRecord, recordMember: number) => {
       if (record.source !== registration.sourceKind) throw new Error('Source stream registration mismatch');
       ordinal++;
+      const reviewedGame = reviewedGameFor?.(registration.source, record.key);
       if (state.checkpointed && ordinal <= state.resume) {
         const verifying = enterVerifying();
         if (verifying !== undefined) await verifying;
@@ -590,6 +599,8 @@ export class Importer {
         if (!prefix || prefix.recordKey !== record.key || prefix.memberIndex !== recordMember)
           throw new StagingCheckpointError('corrupt', STAGING_INCOMPATIBLE);
         const staged = store.stagedIdentity(run, record.key);
+        if ((reviewedGame || staged?.reviewedGame) && !isDeepStrictEqual(staged?.reviewedGame, reviewedGame))
+          throw new StagingCheckpointError('configuration', STAGING_INCOMPATIBLE);
         const digest = staged?.projection ? staged.digest : store.stagingQuarantineDigest(run, record.key);
         if (digest !== prefix.digest) throw new StagingCheckpointError('corrupt', STAGING_INCOMPATIBLE);
         verifiedDigest = extendPrefixDigest(verifiedDigest, prefix);
@@ -613,6 +624,11 @@ export class Importer {
         return append({ quarantine, skipped: true, memberIndex: recordMember });
       }
       const ignored = 'outcome' in conversion && conversion.outcome === 'ignored';
+      if (
+        reviewedGame &&
+        (ignored || !conversion.proposals.some((c) => c.op === 'create' && c.subject.type === 'schema:VideoGame'))
+      )
+        throw new TypeError('Reviewed game binding requires a game work');
       if (!ignored) {
         const facts = this.options.classificationAdmission?.facts?.({
           owner: { source: registration.source, external_id: record.key },
@@ -640,6 +656,7 @@ export class Importer {
           projection: {
             sourceKind: registration.sourceKind,
             normalizedRecord: conversion.normalized,
+            ...(reviewedGame ? { reviewedGame } : {}),
             ...(conversion.sourceStatistic ? { sourceStatistic: conversion.sourceStatistic } : {}),
             ...(conversion.sourceStatisticClear ? { sourceStatisticClear: conversion.sourceStatisticClear } : {}),
             ...(conversion.sourceClassification === undefined
@@ -1147,8 +1164,10 @@ export class Importer {
     const claim = bindings.claim(owner);
     if (claim?.state === 'bound') return claim.subject;
     if (claim?.state === 'taken-down') throw new Error('Source claim is terminal');
-    const key = operationKey(owner, 'bootstrap');
-    let journal = bindings.journal(owner, key);
+    const reviewedGame = staged.projection.reviewedGame;
+    const key = operationKey(owner, reviewedGame ? `bootstrap:${JSON.stringify(reviewedGame)}` : 'bootstrap');
+    let journal = claim ? bindings.bootstrapJournal(owner) : null;
+    if (journal && journal.key !== key) throw new Error('Pending bootstrap has a different reviewed game binding');
     if (!journal) {
       const creates = conversion.proposals.filter((command) => command.op === 'create');
       if (creates.length !== 1) return null;
@@ -1156,10 +1175,17 @@ export class Importer {
       if (create.op !== 'create' || Object.hasOwn(create.subject, 'statements'))
         throw new Error('Bootstrap must be a minimal create');
       journal = bindings.prepare(owner, hash(`bootstrap:${registration.sourceKind}`), {
-        commands: [{ ...create, key }],
+        commands: [{ ...create, key, ...(reviewedGame ? { reviewedGame } : {}) }],
       });
     }
     const request = JSON.parse(journal.bytes) as BatchWriteRequest;
+    const bootstrap = request.commands[0];
+    if (
+      bootstrap?.op !== 'create' ||
+      !isDeepStrictEqual(bootstrap.reviewedGame, reviewedGame) ||
+      !conversion.proposals.some((c) => c.op === 'create' && c.subject.type === bootstrap.subject.type)
+    )
+      throw new Error('Pending bootstrap no longer identifies the same kind of record');
     const result = await this.send(request, signal, write);
     const refusal = result.results.find((entry) => 'problem' in entry);
     if (refusal) this.retainCommandRefusal(signal, 'bootstrap', refusal, request);
@@ -2160,6 +2186,54 @@ export class Importer {
     if (!(await this.bindOwnDependencies(registration, run, staged, signal, write))) return 'failed';
     const owner = { source: row.source, external_id: row.recordKey };
     const claim = row.state === 'present' ? this.session.bindings.claim(owner) : null;
+    const reviewedGame = staged.projection.reviewedGame;
+    if (claim?.state === 'bound') {
+      const prior = recordState.acknowledgedProjection;
+      const changedBangumiWork =
+        registration.sourceKind === 'bangumi' &&
+        /^[1-9][0-9]*$/u.test(row.recordKey) &&
+        row.digest !== recordState.acknowledged?.digest &&
+        (!prior ||
+          (prior.normalizedRecord as { type?: unknown })?.type === 4 ||
+          (staged.projection.normalizedRecord as { type?: unknown })?.type === 4);
+      if (changedBangumiWork || reviewedGame) {
+        const original = this.session.bindings.bootstrapJournal(owner);
+        const initial = original && (JSON.parse(original.bytes) as BatchWriteRequest).commands[0];
+        const current = this.convert(registration, staged);
+        const create = current.proposals.find((c) => c.op === 'create');
+        if (
+          initial?.op !== 'create' ||
+          (reviewedGame && (reviewedGame.subjectId !== claim.subject || create?.subject.type !== 'schema:VideoGame')) ||
+          (changedBangumiWork &&
+            ((staged.projection.normalizedRecord as { type?: unknown })?.type === 4 ||
+              ['schema:VideoGame', 'schema:SoftwareApplication', 'wd:Q209163'].includes(initial.subject.type)) &&
+            create?.subject.type !== initial.subject.type)
+        ) {
+          this.retainDiagnostics(
+            run,
+            staged,
+            {
+              ...current,
+              diagnostics: [{ pointer: '/platform', code: 'bound_subject_identity_conflict' }],
+            },
+            'application',
+          );
+          throw new Error('Source identity or grain changed after bootstrap');
+        }
+        if (reviewedGame && create) {
+          // A run-specific lookup must not reuse yesterday's successful receipt after evidence withdrawal.
+          const key = operationKey(owner, `reviewed-game:${run.id}`);
+          const request = { commands: [{ ...create, key, reviewedGame }] };
+          const result = (await this.send(request, signal, write)).results[0]!;
+          if ('problem' in result) {
+            this.retainCommandRefusal(signal, 'bootstrap', result, request);
+            return 'failed';
+          }
+          if (result.status !== 200 || !('id' in result.value) || result.value.id !== claim.subject)
+            throw new Error('Reviewed game claim changed');
+        }
+      }
+    }
     // Metadata is independent of semantic no-change detection. Failure keeps this
     // record unclassified and the source baseline unchanged, with its own retry intent.
     if (claim?.state === 'bound') await this.metadata(owner, staged.projection.sourceRecordMetadata, signal, write);

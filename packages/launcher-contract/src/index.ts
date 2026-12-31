@@ -180,7 +180,9 @@ export type VisualNovelDiscovery = {
 export { rezicsSubjectIdPattern } from './subject-id.ts';
 export const maxVisualNovelSubjectQueryLength = 2048;
 export const maxSubjectSearchCursorLength = 4864;
-export type VisualNovelSubjectMatch = { id: string; title: string; type: string; description?: string };
+export const videoGameType = 'schema:VideoGame';
+/** Genre limits title discovery. The installed copy can stay linked to any game by ID. */
+export type VisualNovelSubjectMatch = { id: string; title: string; type: typeof videoGameType; description?: string };
 export type VisualNovelSubjectPage = { matches: VisualNovelSubjectMatch[]; next: string | null };
 export type VisualNovelAssociationChange = {
   expectedSubjectId: string | null;
@@ -874,7 +876,8 @@ export function parseOverlayOutput(frame: string): OverlayOutput | undefined {
         !isOverlayShortcut(data.shortcut) ||
         !('sessionFrameLimit' in data) ||
         data.sessionFrameLimit !== overlaySessionFrameLimit
-      ) return;
+      )
+        return;
       return { v: 1, type: 'ready', shortcut: data.shortcut, sessionFrameLimit: overlaySessionFrameLimit };
     }
     if (data.type === 'hotkey-unavailable') {

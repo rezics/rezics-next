@@ -192,7 +192,7 @@ export function staffCreditVocabulary(
   identities: ReadonlyMap<string, NativeIdentity>,
 ): SourceVocabularyRequest['rows'] {
   if (!/^v[1-9][0-9]*$/.test(owner.external_id)) return [];
-  const vn = identity(subject, 'wd:Q689445');
+  const vn = identity(subject, 'schema:VideoGame');
   const rows: VndbVocabularyRow[] = [];
   for (const credit of credits) {
     if (credit.vn !== owner.external_id || rows.length >= CREDIT_CAP) continue;

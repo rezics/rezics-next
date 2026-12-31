@@ -123,6 +123,15 @@ unfiltered read. SameCursorRetry starts with a successful read.
 | apps/web/src/routes/library/following.tsx | Open Kokoro from its row | member | apps/web/src/stories/library/following/library-following.stories.tsx#ListRowBehavior |
 | apps/web/src/routes/library/following.tsx | Open the unfollow sheet on phone or menu on desktop | member | apps/web/src/stories/library/following/library-following.stories.tsx#UnfollowMenu |
 
+## Games and visual novels
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/index.tsx | Compare minute and percent records on the game shelf and find the visual novel shortcut. | member | apps/web/src/stories/library/shelf/game-playlog.stories.tsx#Games |
+| apps/web/src/routes/library/visual-novels.tsx | Resume the same game session from the visual novel shelf. | member | apps/web/src/stories/library/shelf/game-playlog.stories.tsx#VisualNovels |
+| apps/web/src/routes/library/visual-novels.tsx | Advance past an empty window of games to the matching work and return to the first window. | member | apps/web/src/stories/library/shelf/game-playlog.stories.tsx#SparseVisualNovels |
+| apps/web/src/routes/library/progress.index.tsx | Choose minutes with a separate percentage, then switch to percent alone. | member | apps/web/src/stories/library/shelf/game-playlog.stories.tsx#GameMeasures |
+
 ## VNDB import
 
 CatalogueReview and LargeLibrary open retained reviews through the route. ImportDeadline, ResumeRemaining

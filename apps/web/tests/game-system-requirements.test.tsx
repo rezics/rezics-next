@@ -23,7 +23,6 @@ const { GameReleaseRequirements, GameRequirementsEditions } =
 test('only current exact releases supply requirements and only admitted platform labels supply filters', () => {
   const { definitions, exact, sparse, work, digest, body } = gameRequirementsExample();
   expect(gameRequirementsScope(definitions, 'schema:VideoGame')).toBe('work');
-  expect(gameRequirementsScope(definitions, 'wd:Q689445')).toBe('work');
   expect(gameRequirementsScope(definitions, 'wd:Q209163')).toBe('work');
   expect(gameRequirementsScope(definitions, 'schema:SoftwareApplication')).toBeNull();
   expect(readGameReleaseRequirements(work, definitions, 'en')).toEqual([]);

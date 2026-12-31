@@ -225,7 +225,7 @@ export function vndbPublicTagVocabulary(
   if (!/^v[1-9][0-9]*$/u.test(owner.external_id)) return [];
   const selected = admitted.filter(({ vid }) => vid === owner.external_id);
   if (selected.length > vndbPublicTagLimits.perWork) return [];
-  const work: NativeIdentity = { id: subject, type: 'wd:Q689445', releaseDigest: bundledDigest };
+  const work: NativeIdentity = { id: subject, type: 'schema:VideoGame', releaseDigest: bundledDigest };
   const rows: VndbVocabularyRow[] = [];
   for (const row of selected) {
     rows.push({
@@ -252,7 +252,7 @@ export function vndbPublicTagVocabularyAdmission(
       const rows = [...vndbPublicTagVocabulary(owner, subject, admitted)];
       const snapshot = ratings.get(owner.external_id);
       if (snapshot) {
-        const work: NativeIdentity = { id: subject, type: 'wd:Q689445', releaseDigest: bundledDigest };
+        const work: NativeIdentity = { id: subject, type: 'schema:VideoGame', releaseDigest: bundledDigest };
         const selected = admitted.filter((row) => row.vid === owner.external_id);
         for (const row of selected) {
           const taxonomy = vndbPublicTagTaxonomy(row.category);

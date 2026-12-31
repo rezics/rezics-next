@@ -45,7 +45,6 @@ export const DRIVE_CATEGORIES = [
 export type DriveCategory = (typeof DRIVE_CATEGORIES)[number];
 export type DriveAction = (typeof DRIVE_ACTIONS)[number];
 export type DriveProject = 'game' | 'model' | 'package';
-export const DISPLAY_TYPES = ['schema:VideoGame', 'wd:Q689445'] as const;
 export const DISPLAY_PURPOSES = ['cover', 'screenshot', 'trailer', 'gameplay'] as const;
 
 export const DRIVE_READS = [
@@ -152,7 +151,8 @@ export function driveSchemas() {
     reservedFiles: number,
   };
   const scope = { ownerKind: t.Enum(['account', 'realm', 'zone', 'platform', 'subject']), ownerId: id };
-  const subjectType = t.Enum([...DISPLAY_TYPES]);
+  // Only a direct game work may hold a display policy. Genre and Gallery support confer no allowance.
+  const subjectType = t.Literal('schema:VideoGame');
   const allocation = {
     purpose: t.Enum([...DISPLAY_PURPOSES]),
     limitBytes: number,

@@ -1,5 +1,8 @@
 # Software details
 
+Use the application reader for application works and their own `rezics:SoftwareRelease` history. A broad software
+search can also return games. Those use the [game reader](../game-reader/README.md) and `wd:Q20631656` releases.
+
 The shared Subject lead shows the application identity, excerpt, library controls and actions. One unambiguous
 public `schema:url` supplies the project website. Multiple website assertions remain independent links. The
 overview groups screenshots with the current release, cited licence, release history and other links. A release

@@ -258,11 +258,11 @@ function CreateSubjectFormLive({
     descriptionLanguage?: (type: string) => string | undefined;
     identitySearch?: boolean;
     releaseDigest?: string;
-    /** A supplied parent can be checked before naming a new related subject. */
+    /** Expose a supplied parent or an initial classification before naming the new subject. */
     beforeTerms?:
       | {
           dirty: boolean;
-          render: (disabled: boolean, invalidate: () => void) => ReactNode;
+          render: (disabled: boolean, invalidate: () => void, type: string, canEdit: () => boolean) => ReactNode;
         }
       | undefined;
     fields: (
@@ -1394,7 +1394,7 @@ function CreateSubjectFormLive({
                   <FieldError id="create-type-error">{guidance('create-type', 'type')}</FieldError>
                 )}
               </Field>
-              {profile?.beforeTerms?.render(disabled || !edit.active(), invalidateReview)}
+              {profile?.beforeTerms?.render(disabled || !edit.active(), invalidateReview, type, edit.active)}
               {showDraft && (
                 <div className="min-w-0 space-y-5 border-t pt-5 sm:pt-6">
                   {rows.map((row, index) => (

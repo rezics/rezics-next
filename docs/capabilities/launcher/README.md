@@ -93,8 +93,10 @@ The [startup contract](workbench.md#startup-and-identity) separates the remember
 availability and account authority. The local Subject link joins records on the device. Agents can use authorized
 REZICS CLI or MCP operations for online records and pass selected Subject IDs to the Library host for local
 work. The host also supports an authorized shelf read directly.
-An authorized host caller can also read visual novel and video game shelves with the shared Kernel client.
-The typed shelf route requires `library_entry:list` and `progress_session:list` and the corresponding Kernel
+Both [online game shelves](rezics-shelf.md) query `schema:VideoGame`. For Visual novels, the host first
+resolves the public `visual-novel` member through `GET /v1/subjects/game-genres` without a credential.
+It passes the native genre ID to the full Library query. Kernel applies the disclosed genre while paging.
+The shelf route requires `library_entry:list` and `progress_session:list` and the corresponding Kernel
 exposure gates. [Kernel shelf authorization](../../../services/kernel/src/library/shelf-admission.ts)
 The native page and cursor come from REZICS. The command uses its caller-provided credential in its own process
 and joins the installation list from the running host when the profile is open. Only the installation list
@@ -102,8 +104,9 @@ request crosses the automation connection. Installed is applied locally. A page 
 still have a continuation. If the profile cannot supply its installation list, the unfiltered read keeps the
 authorized entries and cursor and marks the installation annotations unavailable. The Installed filter requires
 the installation list and reports `installations-unavailable` when it cannot read it.
-The Kernel's basic shelf view supplies the same typed query when the full view reports `semantic_not_ready`.
-Launcher keeps the authorized Subject IDs, cursor and local matches and marks the response's metadata unavailable.
+The **Video games** shelf can retry `semantic_not_ready` in basic view, retaining IDs, cursor and local matches.
+The **Visual novels** shelf needs the current genre and `view=FULL`. Missing classification data
+returns `unavailable`. An empty page with a cursor still has a next page.
 REZICS Library reads the Microsoft public-client ID packaged with the candidate. Development builds
 can take the ID from the environment. Windows qualification binds the packaged client file to the other
 candidate artifacts and requires an approved application for the licensed checks.
@@ -225,16 +228,17 @@ paths reported by the same successful Cargo invocation. This works when Cargo re
 the build uses a separate target directory. Overlay overrides still need the companion DLL when they import it.
 [Cargo build messages](https://doc.rust-lang.org/cargo/reference/external-tools.html#json-messages)
 
-The VN importer keeps filesystem discovery in the desktop host. Its REZICS association requires an explicit
-choice of a public visual novel Subject. When local inspection finds a title, the player can search
-that title with one action. Inspecting the installation does not start a search. Typing or clearing another
+The VN importer keeps filesystem discovery in the desktop host. Players can link any public game.
+Title searches use the public `visual-novel/all` filter, which selects games with the disclosed visual
+novel genre. When local inspection finds a title, the player can search that title with one action. Inspecting the installation does not start a search. Typing or clearing another
 search keeps the existing association. Selecting a result or explicitly removing the link edits it. The picker
 uses the shared EntityPicker and public Subject APIs through [`@rezics/client`](../../../packages/client).
 Use **Next page** and **Previous page**, or Page Down and Page Up in the search field, to compare
 matches by their descriptions and exact references. Arrow keys move between matches and Enter chooses one.
-Pasting a Subject ID or a canonical Subject page link from the configured REZICS website reads that exact public
-entry and shows its title for selection, even when the title index is unavailable. The client extracts the
-ID from the link before making the request. Settings reads the public title for the exact ID stored on the
+Pasting a game ID or a Subject link from the configured REZICS website reads that exact public game,
+even when the title index is unavailable. Changing a game's genre leaves the installation, link and local
+journal intact. Choosing the importer or linking a game never sets its public genre or grants access.
+The client extracts the ID from the link before making the request. Settings reads the public title for the exact ID stored on the
 instance. Both operations follow the shared locale chain so a related translation can appear before the
 English fallback.
 If the title cannot be read, the existing link and local settings remain usable. The local paths and saved

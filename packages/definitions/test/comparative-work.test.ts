@@ -24,7 +24,6 @@ test('comparative Works are one directed association over only the Book and Vide
     (type) => isOrInherits(type, 'schema:Book') || isOrInherits(type, 'schema:VideoGame'),
   );
   expect(property.targets).toEqual(['schema:Book', 'schema:VideoGame']);
-  expect(workTypes).toContain('wd:Q689445');
   for (const [typeId, type] of Object.entries(types)) {
     const admitted = workTypes.includes(typeId);
     expect(type.properties.includes(propertyId), `${typeId} slot`).toBe(admitted);

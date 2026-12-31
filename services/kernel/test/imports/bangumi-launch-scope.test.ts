@@ -15,6 +15,7 @@ const records = (changed = false) =>
   types.map((type) => ({
     id: type,
     type,
+    ...(type === 4 ? { platform: 4001 } : {}),
     name: changed && type === 1 ? 'Changed book' : `Launch title ${type}`,
     name_cn: `中文标题 ${type}`,
     images: { large: 'https://lain.bgm.tv/cover.jpg' },

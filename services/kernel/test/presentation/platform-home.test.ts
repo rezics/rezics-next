@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { admitFilter, parseFilter } from '@rezics/filter';
 import {
   MAX_PAGE_COST,
   planReads,
@@ -24,7 +23,7 @@ function* walk(nodes: readonly Node[]): Generator<Node> {
 }
 const home = () => resolveTemplate(platformProfile(), { route: '/' });
 
-test('the site home has its personal slot and a popular list per vertical', () => {
+test('the site home has its personal slot and bounded searches for each vertical', () => {
   const page = home();
   expect(page).toMatchObject({ scope: 'route', key: '/' });
   expect(validateComposition(platformRegistry, page.document)).toEqual([]);
@@ -34,13 +33,22 @@ test('the site home has its personal slot and a popular list per vertical', () =
   expect(nodes[1]).toMatchObject({ type: 'Slot', props: { name: 'personal', children: [] } });
   expect(nodes.some(({ type }) => type === 'SearchBox' || type === 'LinkGrid')).toBe(false);
   const reads = Object.values(planReads(platformRegistry, page.document, { subject: null }).reads);
-  expect(
-    reads.map((read) => (read.kind === 'search' && 'type' in read.body.filter ? read.body.filter.type.in : [])),
-  ).toEqual([['schema:Book'], ['schema:TVSeries', 'schema:Movie'], ['wd:Q689445'], ['schema:Recipe']]);
-  for (const read of reads) {
-    expect(read).toMatchObject({ kind: 'search', body: { sort: 'collections', limit: 12 } });
-    if (read.kind === 'search') expect(() => admitFilter(parseFilter(read.body.filter), bundledRelease)).not.toThrow();
-  }
+  expect(reads).toMatchObject([
+    { kind: 'search', body: { filter: { type: { in: ['schema:Book'] } }, sort: 'collections', limit: 12 } },
+    {
+      kind: 'search',
+      body: { filter: { type: { in: ['schema:TVSeries', 'schema:Movie'] } }, sort: 'collections', limit: 12 },
+    },
+    {
+      kind: 'search',
+      body: {
+        filter: { and: [{ type: { in: ['schema:VideoGame'] } }, { saved: 'visual-novel/all' }] },
+        sort: 'name',
+        limit: 12,
+      },
+    },
+    { kind: 'search', body: { filter: { type: { in: ['schema:Recipe'] } }, sort: 'collections', limit: 12 } },
+  ]);
   expect(reads.reduce((sum, read) => sum + readCost(read), 0)).toBeLessThanOrEqual(MAX_PAGE_COST);
 });
 

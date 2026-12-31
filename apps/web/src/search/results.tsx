@@ -278,7 +278,7 @@ export function ResultRow({
       : scopeType === hit.type && (!repeated || book || edition)
         ? { text: '' }
         : typeName;
-  const peers = asset && titles?.assetPeers.get(hit.id);
+  const peers = asset ? titles?.assetPeers.get(hit.id) : titles?.releasePeers.get(hit.id);
   const short = peers ? shortenIdentifier(hit.id, peers) : (book?.short ?? edition?.short);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
   const distinguish = !literary && repeated && Boolean(rowType.text || date || short);
@@ -287,7 +287,7 @@ export function ResultRow({
         title,
         rowType.text,
         book?.cue ?? edition?.cue ?? (date && releaseDateText(date, locale)),
-        asset && short,
+        peers && short,
       ])
     : undefined;
   const identity = (
@@ -297,7 +297,10 @@ export function ResultRow({
       year={date?.year}
       date={date}
       dateLabel={dateLabel}
-      compactDate={hit.type === 'bf:Instance' && dateFact?.property === 'schema:datePublished'}
+      compactDate={
+        (hit.type === 'bf:Instance' || hit.type === 'wd:Q20631656' || hit.type === 'rezics:SoftwareRelease') &&
+        dateFact?.property === 'schema:datePublished'
+      }
       locale={locale}
     />
   );

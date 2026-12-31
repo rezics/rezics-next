@@ -6307,7 +6307,7 @@ CREATE TABLE content.file_subject_policy (
     limits jsonb NOT NULL,
     CONSTRAINT file_subject_policy_limit_bytes_check CHECK (((limit_bytes >= 0) AND (limit_bytes <= '9007199254740991'::bigint))),
     CONSTRAINT file_subject_policy_limits_check CHECK (((jsonb_typeof(limits) = 'object'::text) AND (limits ?& ARRAY['cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]) AND ((limits - ARRAY['cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]) = '{}'::jsonb))),
-    CONSTRAINT file_subject_policy_subject_type_check CHECK ((subject_type = ANY (ARRAY['schema:VideoGame'::text, 'wd:Q689445'::text])))
+    CONSTRAINT file_subject_policy_subject_type_check CHECK ((subject_type = 'schema:VideoGame'::text))
 );
 
 

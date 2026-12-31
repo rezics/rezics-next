@@ -33,7 +33,7 @@ export function providerSourceIdentity(
         kind: 'value',
         property: 'wdt:P3180',
         value: externalId,
-        nativeType: 'wd:Q689445',
+        nativeType: 'schema:VideoGame',
         canonicalRedirect: true,
       };
     if (/^r[1-9][0-9]*$/u.test(externalId))
@@ -101,6 +101,15 @@ export function currentProviderIdentity(
 
   const statements = subject.statements?.[identity.property];
   if (!Array.isArray(statements)) return 'unknown';
+  if (
+    input.expectedType === 'schema:VideoGame' &&
+    statements.some(
+      (statement) =>
+        (statement.rank === 'normal' || statement.rank === 'preferred') &&
+        (statement.value?.type !== 'value' || statement.value.content !== identity.value),
+    )
+  )
+    return 'identity_mismatch';
   return statements.some(
     (statement) =>
       (statement.rank === 'normal' || statement.rank === 'preferred') &&

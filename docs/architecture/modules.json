@@ -1555,6 +1555,7 @@
         "services/kernel/src/search/identity-search-writer-checkpoint.ts",
         "services/kernel/src/search/identity-search-writer-page-work.ts",
         "services/kernel/src/search/http/operation-problems.ts",
+        "services/kernel/src/search/game-genre.ts",
         "services/kernel/src/search/zone-catalogue-membership.ts",
         "services/kernel/src/search/asset-list-evidence.ts",
         "services/kernel/src/search/book-source-observation.ts"
@@ -1622,6 +1623,8 @@
       "owner": "semantic",
       "paths": ["services/kernel/src/semantic/**", "services/kernel/db/semantic/**"],
       "publicEntries": [
+        "services/kernel/src/semantic/game-genres.ts",
+        "services/kernel/src/semantic/game-genre-membership.ts",
         "services/kernel/src/semantic/chapter-destinations.ts",
         "services/kernel/src/semantic/deletion/zone-history.ts",
         "services/kernel/src/semantic/eligibility.ts",
@@ -1794,7 +1797,7 @@
         "services/kernel/src/semantic/geo-activity-places.ts",
         "services/kernel/src/semantic/http/bulk.ts",
         "services/kernel/src/semantic/http/chapter-discovery.ts",
-        "services/kernel/src/semantic/http/chapter-kinds.ts",
+        "services/kernel/src/semantic/http/reviewed-choices.ts",
         "services/kernel/src/semantic/http/contexts.ts",
         "services/kernel/src/semantic/http/definitions.ts",
         "services/kernel/src/semantic/http/provider-review-queue.ts",
@@ -5106,6 +5109,7 @@
         "distribution-local",
         "launcher-contract",
         "launcher-core",
+        "progress",
         "ui"
       ],
       "capabilities": ["library-desktop", "launcher-desktop"]

@@ -129,6 +129,7 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   expect(initial.primary.map((entry) => entry.id)).toEqual([
     'tracked',
     'books',
+    'visual-novels',
     'continue',
     'resources',
     'collections',
@@ -148,7 +149,14 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   expect(model.pinned.map((entry) => entry.id)).toEqual(['reading', 'liked']);
   expect(model.pinned[0]).toMatchObject({ current: true, href: '/en/collections/reading' });
   expect(model.pinned[1]?.href).toBeUndefined();
-  expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'books', 'continue', 'resources', 'collections']);
+  expect(model.primary.map((entry) => entry.id)).toEqual([
+    'tracked',
+    'books',
+    'visual-novels',
+    'continue',
+    'resources',
+    'collections',
+  ]);
   expect(model.overflow).toEqual([]);
 });
 

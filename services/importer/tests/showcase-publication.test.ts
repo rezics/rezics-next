@@ -1644,7 +1644,7 @@ test('selected dump candidates publish exact intent, resume retryable steps, and
       ?.assertions.find((assertion) => assertion.property === 'schema:exampleOfWork');
     expect(relation).toMatchObject({
       citations: ['https://vndb.org/r1'],
-      target: { sourceKey: 'v1', subjectId: vndbTargetId, nativeType: 'wd:Q689445' },
+      target: { sourceKey: 'v1', subjectId: vndbTargetId, nativeType: 'schema:VideoGame' },
       readback: { id: relation?.candidateId, rank: 'normal' },
     });
     expect(candidates.get(relation!.candidateId)!.statement).toMatchObject({

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { GameLeadContext, GamePublication, NovelLinks, previewFields, PreviewValues } from './presentation';
+import { GameLeadContext, GamePublication, GameDirectoryLinks, previewFields, PreviewValues } from './presentation';
 import { cn } from '@rezics/ui/utils';
 
 export const GameLeadMediaContext = createContext<ReactNode>(null);
@@ -19,9 +19,7 @@ export function GameReleasePackages() {
 export function GameLeadFacts() {
   const props = useContext(GameLeadContext);
   if (!props) return null;
-  const [field] = previewFields(props, [
-    props.page.public.subject.type === 'wd:Q689445' ? 'schema:author' : 'wdt:P178',
-  ]);
+  const [field] = previewFields(props, ['wdt:P178', 'schema:author']);
   if (!field) return null;
   return (
     <div data-slot="game-lead-facts" data-property={field.property} className="min-w-0 text-base font-medium">
@@ -66,7 +64,7 @@ export function GameLeadLayout({
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">
           {title}
-          <NovelLinks />
+          <GameDirectoryLinks />
         </div>
         {menu}
       </div>

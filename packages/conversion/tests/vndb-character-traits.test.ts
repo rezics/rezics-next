@@ -16,7 +16,7 @@ const roleScheme = scheme('vndb.char_role', appearanceRoleSchemeUri, 92);
 const hair = concept('vndb.character-trait', 'i73', traitScheme.id, 91);
 const mainRole = concept('vndb.char_role', 'main', roleScheme.id, 93);
 const character = native(1, 'wd:Q95074');
-const work = native(2, 'wd:Q689445');
+const work = native(2, 'schema:VideoGame');
 
 function input(rows: SourceVocabularyInput['rows']): SourceVocabularyInput {
   return {

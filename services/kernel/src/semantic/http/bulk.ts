@@ -13,6 +13,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { OpenAPIV3 } from 'openapi-types';
 import { CommandUnavailableError } from '../../command/command.ts';
+import { admitGroup } from '../../access/gates/admission.ts';
 import { resourceAuthorization } from '../../access/resource-authorization.ts';
 import { contentLifecycleOf } from '../adapters/ports.ts';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
@@ -23,6 +24,8 @@ import { readPartition } from '../../partition/partition.ts';
 import { accessCommandAuthorization, AuthenticationError, type Access } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import { batchCommand, batchRoute, guardBatchAuthorization } from '../bulk.ts';
+import { isGameWorkAddress } from '../reviewed-game-claim.ts';
+import { prepareSubjectReadDecisions } from '../eligibility.ts';
 import { activeRelease } from '../definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
 import {
@@ -185,6 +188,8 @@ export function bulkRoutes(
       const results: BatchWriteResult['results'] = new Array(body.commands.length);
       const components: (SubjectComponent | undefined)[] = new Array(body.commands.length);
       const groups = new Map<number, Pending[]>();
+      let gameRead: ReturnType<typeof prepareSubjectReadDecisions> | undefined;
+      let identityGate: Promise<void> | undefined;
       const fatal = new Map<number, unknown>();
       for (let index = 0; index < body.commands.length; index++) {
         const command = body.commands[index] as BatchCommand;
@@ -281,7 +286,37 @@ export function bulkRoutes(
               if (fatal.has(pending.index)) throw fatal.get(pending.index);
               if (pending.errors.length) throw new ProblemError('invalid_request', { errors: pending.errors });
               if (pending.route === null) throw new ProblemError('not_found');
-              const action = pending.command.op === 'create' ? 'subject:create' : 'statement:propose';
+              const action =
+                pending.command.op === 'create'
+                  ? pending.command.reviewedGame
+                    ? 'subject:merge'
+                    : 'subject:create'
+                  : 'statement:propose';
+              if (action === 'subject:merge') {
+                // A mixed batch cannot change the exposure of unrelated commands.
+                identityGate ??= admitGroup({
+                  pool,
+                  access,
+                  actor,
+                  group: 'subject_identity',
+                  clientAction: action,
+                  clock,
+                  deadline: job.deadline,
+                });
+                await identityGate;
+              }
+              const gameWork =
+                pending.command.op === 'create' &&
+                pending.command.subject.type === 'schema:VideoGame' &&
+                isGameWorkAddress(pending.command.source.source, pending.command.source.external_id);
+              const decisions = gameWork
+                ? await (gameRead ??= prepareSubjectReadDecisions({
+                    access: access(),
+                    actor: { kind: 'anonymous' },
+                    pool,
+                    deadline: job.deadline,
+                  }))
+                : undefined;
               const authorization = guardBatchAuthorization(
                 partitionOf(global.route) === partition
                   ? await accessCommandAuthorization(
@@ -319,6 +354,7 @@ export function bulkRoutes(
               const { component, ...result } = await admission.run('normal', job, () =>
                 batchCommand(pool, {
                   routeKey,
+                  ...(decisions ? { gameRead: decisions } : {}),
                   command: pending.command,
                   route: pending.route!,
                   actor,
@@ -345,6 +381,7 @@ export function bulkRoutes(
                   requestId,
                   commandIndex: pending.index,
                   op: pending.command?.op,
+                  reviewedGame: pending.command?.op === 'create' && !!pending.command.reviewedGame,
                   failureStage: fatal.has(pending.index)
                     ? 'cover_probe'
                     : fenceFailure && Object.is(fenceFailure.error, error)
@@ -383,6 +420,7 @@ export function bulkRoutes(
               requestId,
               commandIndex: pending.index,
               op: pending.command?.op,
+              reviewedGame: pending.command?.op === 'create' && !!pending.command.reviewedGame,
               failureStage: 'fence_retry',
             })),
           };

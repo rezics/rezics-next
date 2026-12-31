@@ -22,7 +22,7 @@ const roots = { bangumi: [10380, 84148, 51], vndb: ['v2002', 'v4'], includeRelea
 const subjects = [
   { id: 10380, type: 2, name: 'STEINS;GATE' },
   { id: 84148, type: 1, name: 'STEINS;GATE' },
-  { id: 3154, type: 4, name: 'STEINS;GATE' },
+  { id: 3154, type: 4, platform: 4001, name: 'STEINS;GATE' },
   { id: 129807, type: 2, name: 'STEINS;GATE 0' },
   { id: 247445, type: 1, name: 'STEINS;GATE side story' },
   { id: 51, type: 2, name: 'CLANNAD' },

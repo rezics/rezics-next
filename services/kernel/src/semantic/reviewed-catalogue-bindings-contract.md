@@ -233,3 +233,18 @@ selection of the reviewed correspondence, citations and scheme membership. A rep
 withdrawn selection, inaccessible scheme or source takedown cannot authorize another Concept.
 A failed observation is unavailable. If the scheme has never been seeded, the directory is empty
 and a contributor can still add a chapter without a type.
+
+## Game genre choices
+
+Publish the [game genre scheme and concepts](../../../../packages/definitions/docs/evidence.md#reviewed-classification-correspondence)
+through the [reviewed catalogue writer](../../../importer/docs/vocabulary.md#seed-the-reviewed-catalogue).
+The installation assigns local Subject IDs.
+`GET /v1/subjects/game-genres` resolves the current public choices in scheme order.
+Each row includes the local `id`, the stable `member` and current `labels`.
+
+The `visual-novel` member requires the exact reviewed scheme, its own native claim,
+selected scheme membership and cited correspondence. A missing, inaccessible or replaced
+identity cannot supply a usable member. Unavailable reads fail closed. An installation with
+no published choices returns an empty list. Contributors can continue using other cited
+`schema:genre` Concepts. Their labels, external IDs and descriptions never substitute for a
+reviewed member. Neither a directory lookup nor a genre selection grants storage or access.

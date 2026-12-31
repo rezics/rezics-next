@@ -392,7 +392,7 @@ export function createCloud(ctx: Services) {
           matches,
         );
       } catch {
-        throw new Error('Check the installed novel, public title or Subject ID and selected Library permissions.');
+        throw new Error('Check the installation, visual novel title or game ID and selected Library permissions.');
       } finally {
         opening = false;
       }

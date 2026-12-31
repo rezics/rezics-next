@@ -166,7 +166,7 @@ reading status. The offer is local to this account session and profile.
 
 | CLI | MCP tool | Request and result |
 | --- | --- | --- |
-| `agent-discover` | `agent_discover` | No CLI argument or MCP `{}`. Returns operations and the current offer's `offerId`, `expiresAt` in Unix milliseconds, `available` actions and public `subjectIds` for a visual novel. Includes the current `planId` if proposed. |
+| `agent-discover` | `agent_discover` | No CLI argument or MCP `{}`. Returns operations and the current offer's `offerId`, `expiresAt` in Unix milliseconds, `available` actions and public game `subjectIds` offered for a local visual novel. Includes the current `planId` if proposed. |
 | `agent-plan` | `agent_plan` | For `repair` send only `{"offerId":"…"}`. For a visual novel send `{"offerId":"…","subjectId":"…","favorite":true,"backup":true,"library":false}`. Repeating the same proposal returns its plan ID and receipt. A different proposal needs another offer. |
 | `agent-status` | `agent_status` | `{"planId":"…"}`. Returns the plan state, ordered actions, completed steps and, when applicable, the current or blocked step in `stoppedAt`. |
 | `agent-apply` | `agent_apply` | `{"planId":"…"}`. Only an approved plan can start. A concurrent or repeated call returns progress or the previous outcome. |

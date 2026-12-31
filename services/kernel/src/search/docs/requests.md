@@ -51,6 +51,33 @@ continue a stale cursor.
 
 Search HTTP authorization checks use the original request deadline to bound connection acquisition and the current check, mapping expiry to `deadline_exceeded` while preserving false grants as forbidden.
 
+## Game genre lists
+
+For a visual novel title search, send `filter: { saved: 'visual-novel/all' }` and the title in `text` to
+`POST /v1/subjects:search`. The catalogue accepts these exact [saved selectors](../game-genre.ts),
+their released trees and a TypeList conjunction of the matching type followed by the saved selector.
+
+| Selector                   | Candidate type     | Required current public evidence                                                                  |
+| -------------------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
+| `visual-novel/all`         | `schema:VideoGame` | Selected `schema:genre` equals the reviewed visual novel Concept                                  |
+| `visual-novel/releases`    | `wd:Q20631656`     | Selected `schema:exampleOfWork` points to a Game satisfying the first row                         |
+| `visual-novel/before-2000` | `wd:Q20631656`     | The linked Game qualifies and the release's selected `schema:datePublished` has a year below 2000 |
+
+For either release list, request `properties: ['schema:datePublished']` to distinguish same-title releases.
+Only the publication's own disclosed date can fill that field. Keep the exact Subject ID for selection.
+
+The ordinary Search grant applies. Advanced text still needs `search_advanced`. Arbitrary statements, extra
+operands and other search modes cannot use this exception. The active definition or the Zone's pinned definition
+must contain the exact released selector. Its portable URI resolves through the [reviewed scheme](../../semantic/game-genres.ts)
+for this installation. An absent public binding yields an empty first page. Titles, aliases and matching labels
+cannot establish classification.
+
+Search checks a [bounded candidate window](cost-filters.md#game-genre-windows) at a time. A window of unrelated
+releases can yield no visible subjects and a non-null `next`. Keep the request unchanged and use that cursor.
+Only `next: null` establishes exhaustion. Search omits candidate counts and unscoped suggestions. Continuations
+also bind the released definition, resolved Concept and, for configured Zone lists, the Zone consumer.
+A changed predicate or withdrawn binding cannot continue the old selection.
+
 ## Language and request ownership
 
 The optional `languages` request field is the reader's language chain, in priority order. Search follows semantic's

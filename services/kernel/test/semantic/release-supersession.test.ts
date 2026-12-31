@@ -158,7 +158,7 @@ test('native release supersession keeps direction, chronology, Context, source e
   const prior = await fixture.createSubject('wd:Q20631656', 'Superseded release');
   const alternate = await fixture.createSubject('wd:Q20631656', 'Context-specific replacement');
   const current = await fixture.createSubject('wd:Q20631656', 'Superseding release');
-  const work = await fixture.createSubject('wd:Q689445', 'Represented visual novel work');
+  const work = await fixture.createSubject('schema:VideoGame', 'Represented visual novel work');
   const sourceUrl = 'https://vndb.org/r1001';
   const candidate = bindVndbReleaseSupersession({
     row: { id: '1001', rid: '1000' },

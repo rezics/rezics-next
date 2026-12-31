@@ -6,6 +6,7 @@ import { dismissMenuForNavigation } from '@rezics/ui/menu';
 import { Cover } from '@rezics/ui/cover';
 import {
   BookOpenIcon,
+  BookOpenTextIcon,
   FolderIcon,
   FolderGit2Icon,
   HeartIcon,
@@ -114,6 +115,7 @@ function LiveRail({
   const canRead = useOperation('collection.get');
   const canList = useOperation('collection_member.list');
   const progress = useOperation('progress_session.list');
+  const entries = useOperation('library_entry.list');
   const allowed = !!viewer && canRead && canList;
   const current = allowed && expanded?.viewer === viewer ? group : undefined;
   const members = useRailMembers(current?.id, viewer);
@@ -123,6 +125,7 @@ function LiveRail({
   return (
     <RailView
       {...props}
+      pages={props.pages.filter((entry) => entry.id !== 'visual-novels' || (viewer && entries && progress))}
       group={current}
       railReturn={railReturn}
       canCreate={canCreate}
@@ -327,11 +330,13 @@ function RailView({
                   ? LibraryBigIcon
                   : entry.id === 'continue'
                     ? BookOpenIcon
-                    : entry.id === 'resources'
-                      ? FolderGit2Icon
-                      : entry.collection?.liked
-                        ? HeartIcon
-                        : LayersIcon;
+                    : entry.id === 'visual-novels'
+                      ? BookOpenTextIcon
+                      : entry.id === 'resources'
+                        ? FolderGit2Icon
+                        : entry.collection?.liked
+                          ? HeartIcon
+                          : LayersIcon;
               return (
                 <div key={entry.id} data-library-destination={entry.id}>
                   <LibraryRailItem

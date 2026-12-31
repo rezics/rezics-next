@@ -263,7 +263,7 @@ test('selected character traits and appearances use current adopted vocabulary a
     expect(JSON.stringify(trait?.references)).toContain('/chars_traits/c6487/i23');
     const work = await read(steinsGateId);
     const appearance = work.subject.statements['schema:character']?.[0];
-    expect(work.subject.type).toBe('wd:Q689445');
+    expect(work.subject.type).toBe('schema:VideoGame');
     expect(appearance?.value.content).toBe(heroineId);
     expect(appearance?.qualifiers).toContainEqual({
       property: { id: 'wdt:P3831' },

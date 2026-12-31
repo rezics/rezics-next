@@ -1,5 +1,9 @@
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
-import { chapterKindScheme, reviewedVocabularyLiteralMembers } from '@rezics/definitions/reviewed-vocabulary';
+import {
+  chapterKindScheme,
+  gameGenreScheme,
+  reviewedVocabularyLiteralMembers,
+} from '@rezics/definitions/reviewed-vocabulary';
 import {
   ChapterFacetPageSchema,
   ChapterFacetQuerySchema,
@@ -28,6 +32,30 @@ function book({ cover: _, ...row }: BookIdentity, language: string) {
     ...row,
     workState: row.workId ? 'verified' : 'unresolved',
     inspect: { tool: 'subject_inspect', input: { subjectId: row.subjectId, language, context: PAGE_GLOBAL_CONTEXT } },
+  };
+}
+
+function reviewedChoices(
+  items: readonly { id: string; member: string; labels: Record<string, string> }[],
+  scheme: string,
+  kind: string,
+  property: string,
+  language: string,
+) {
+  const members = reviewedVocabularyLiteralMembers(scheme);
+  if (
+    items.length > members.length ||
+    new Set(items.map((item) => item.member)).size !== items.length ||
+    new Set(items.map((item) => item.id)).size !== items.length
+  )
+    throw new AgentError(`Unexpected ${kind} choices.`);
+  return {
+    scheme,
+    property,
+    items: items.map(({ id: concept, member, labels }) => {
+      if (!Value.Check(id, concept) || !members.includes(member)) throw new AgentError(`Unexpected ${kind}.`);
+      return { id: concept, member, label: pickText(labels, language) };
+    }),
   };
 }
 
@@ -189,27 +217,22 @@ export function subjectNavigationTools(context: AgentContext) {
       { access: 'read', operations: ['subject.get', 'subject.links', 'subject.relations'] },
     ),
     tool(
+      'subject_game_genres',
+      'Resolve visible reviewed video game genres. Use the returned Concept ID for schema:genre on schema:VideoGame. For browsing, search the visual-novel/all or visual-novel/releases saved filter.',
+      t.Object({ language: t.Optional(language) }, closed),
+      async ({ language = 'en' }) => {
+        const { items } = result(await context.kernel().subjects['game-genres'].get({ query: {} }));
+        return reviewedChoices(items, gameGenreScheme, 'Game genre', 'schema:genre', language);
+      },
+      { access: 'read', operations: ['subject.game_genres'] },
+    ),
+    tool(
       'subject_chapter_kinds',
       'Resolve the current reviewed Chapter kind vocabulary to visible Concept IDs. Use IDs in placementKinds for subject_chapters and subject_chapter_facets. This does not indicate which kinds occur on a holder.',
       t.Object({ language: t.Optional(language) }, closed),
       async ({ language = 'en' }) => {
         const { items } = result(await context.kernel().subjects['chapter-kinds'].get({ query: {} }));
-        const members = reviewedVocabularyLiteralMembers(chapterKindScheme);
-        if (
-          items.length > members.length ||
-          new Set(items.map((item) => item.member)).size !== items.length ||
-          new Set(items.map((item) => item.id)).size !== items.length
-        )
-          throw new AgentError('Unexpected Chapter kinds.');
-        return {
-          scheme: chapterKindScheme,
-          property: 'rezics:chapterKind',
-          items: items.map(({ id: concept, member, labels }) => {
-            if (!Value.Check(id, concept) || !members.includes(member))
-              throw new AgentError('Unexpected Chapter kind.');
-            return { id: concept, member, label: pickText(labels, language) };
-          }),
-        };
+        return reviewedChoices(items, chapterKindScheme, 'Chapter kind', 'rezics:chapterKind', language);
       },
       { access: 'read', operations: ['subject.chapter_kinds'] },
     ),

@@ -62,7 +62,9 @@ Use Collection and Subject permissions to open saved versions and copy a local f
 
 For games, choose **Video games** or **Visual novels** and **Read shelf**. The connected account needs
 `library_entry:list` and `progress_session:list`. Results show up to 24 entries, most recent activity
-first. **Installed only** filters the current page locally. Choose **Any source** for all linked
+first. **Video games** includes visual novels. **Visual novels** shows only games with the visual
+novel genre visible to you. Your local importer and installation source do not decide shelf membership.
+**Installed only** filters the current page locally. Choose **Any source** for all linked
 installations or select an installation source such as Steam. An empty page can still have a continuation.
 To browse owned games independently of installation, see [Games I own](library-sources.md#games-i-own).
 Choose **Open** beside a linked installation to visit that local game. Each installation sharing a
@@ -75,9 +77,9 @@ Each additional page needs its own code. The [headless host](../../../apps/libra
 also keeps its own one-command credential.
 
 **Cancel request** stops a pending read. **Clear shelf**, leaving the view, disconnecting or changing
-account clears results and continuation. If titles are temporarily unavailable during semantic indexing,
-the reader retries the same page in basic view. Subject IDs still work. If local matching fails, Launcher
-keeps the online results and explains that it could not check installations.
+account clears results and continuation. During semantic indexing, **Video games** can retry the page
+in basic view using Subject IDs. If the genre filter is unavailable, retry **Visual novels** later.
+If local matching fails, Launcher keeps the online results and explains that it could not check installations.
 
 ## Credential boundary
 

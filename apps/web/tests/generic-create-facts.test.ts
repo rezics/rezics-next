@@ -103,6 +103,8 @@ test('blank scaffolds stay terms only and current item properties remain exact-t
   );
   expect(targetProperty).toBeDefined();
   expect(genericCreatePropertySupported(series.propertyDefinitions[targetProperty!])).toBe(true);
+  expect(genericCreateSpecializedPath('schema:VideoGame')).toBe('/catalogue/game');
+  expect(genericCreateSpecializedPath('wd:Q20631656')).toBe('/catalogue/game?type=wd%3AQ20631656');
   expect(genericCreateSpecializedPath('schema:Book')).toBe('/catalogue/literary');
   expect(genericCreateSpecializedPath('wd:Q2095')).toBeUndefined();
 });
@@ -121,13 +123,13 @@ test('a video can retain a cited publication year without a watch link', () => {
   expect(prepared.item.statements).toEqual({ 'schema:datePublished': [date.statement] });
 });
 
-test('an edition draft names its verified parent, even a visual novel, but cannot silently bind a different work', async () => {
+test('a game edition draft keeps its verified parent and rejects a different work', async () => {
   const parent = '0193d000-0000-7000-8000-000000000073';
   const type = 'rezics:GameEdition';
   const property = 'rezics:editionOfGame';
   const url = new URL(childCreateHref({ locale: 'en', parent, type, property }), 'https://rezics.invalid');
   const intent = childIntent(Object.fromEntries(url.searchParams))!;
-  const identity = { id: parent, type: 'wd:Q689445', label: 'Letters' };
+  const identity = { id: parent, type: 'schema:VideoGame', label: 'Letters' };
   const transport = {
     read: async () => ({ state: 'ready' as const, href: '/en/subjects/' + parent + '/letters', identity }),
     typeDirectory: {

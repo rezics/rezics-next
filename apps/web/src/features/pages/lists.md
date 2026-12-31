@@ -64,8 +64,15 @@ exhaustion. Confirm the rendered announcement and focus in the served page.
 The anonymous catalogue reads the active native `/` composition once and renders its supplied `TypeList`
 windows with the existing Search owner, limits and total read budget. A 404 is missing, rejected native
 requests remain rejected, and 5xx or fetch dependency failures remain unavailable with deliberate reload.
-The checked-in platform profile continues to declare the four intended populations; changing its source does
-not activate it. The publisher owns active profile delivery.
+The active profile supplies four populations. The Visual novels section uses a `schema:VideoGame` selector with the saved
+`visual-novel/all` genre filter. The Visual novels Zone reuses that selector and lists `wd:Q20631656` releases
+with `visual-novel/releases`. A read for all games cannot fill a genre list. When a bounded release window
+contains no eligible editions, keep its continuation available. The publisher owns active profile delivery.
+
+The Zone retains its own admitted record and actions. A Game, Game release or asset may reuse display labels
+from the already loaded public overview when subject, type, revision, definition digest and context match.
+[The vocabulary gate](../../zones/subject-vocabulary.ts) checks the two planned reads before the page shows
+these labels. A stale overview cannot supply release facts or replace Zone content.
 
 `ReactionSummary` renders public totals from the planned reactions leaf and the recorded native counts page. Each total is one text node (`Like 42`) so the visible label and count stay together. Viewer reaction stays on the header actions slot. A mismatched producer, malformed counts or Retry-After wait makes that leaf unavailable without hiding supported siblings. Mixed configured TypeList recovery uses the same declared slots: a waiting books leaf keeps its own hint while recorded recipes and reactions stay in document order. Zone TypeList uses the same configured Search admission as the catalogue TypeList. The renderer reads `OverviewContext` from the context leaf and admits kinds locally so it does not import overview or threads.
 

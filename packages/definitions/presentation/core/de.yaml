@@ -13,6 +13,8 @@ types:
   schema:Country: 'Land'
   schema:Event: 'Ereignis'
 properties:
+  rezics:spinOffOf: 'Ableger von'
+  wdt:P361: ist Teil von
   rezics:aboutPost: 'Einführungsbeitrag'
   rezics:background: 'Hintergrund'
   rezics:history: 'Geschichte'
@@ -124,6 +126,8 @@ properties:
   schema:startDate: 'Beginn'
   schema:endDate: 'Ende'
 inverseProperties:
+  rezics:spinOffOf: 'Ableger'
+  wdt:P361: 'Bestandteile'
   wdt:P840: 'Werke mit diesem Handlungsort'
   wdt:P166: 'Preisträger'
   schema:citation: 'Zitiert von'
@@ -173,6 +177,8 @@ typeDescriptions:
   schema:Country: 'Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.'
   schema:Event: 'Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.'
 propertyDescriptions:
+  rezics:spinOffOf: 'Das Ursprungswerk, aus dem dieses Spin-off hervorgeht.'
+  wdt:P361: 'Das größere Werk, zu dem dieses Werk gehört, etwa eine übergeordnete Geschichte oder Zusammenstellung.'
   rezics:aboutPost: 'Für eine ausführliche Einführung mit optionalen Medien wähle die Sprache des verknüpften Beitrags und füge den Link zur gewünschten öffentlichen Version ein.'
   rezics:background: 'Beschreibe die Entstehung oder den Ursprung und nenne die Quellen.'
   rezics:history: 'Beschreibe die Entwicklung im Lauf der Zeit und nenne die Quellen.'
@@ -234,7 +240,7 @@ propertyDescriptions:
   wdt:P648: 'Eine Open-Library-Kennung wie OL45804W, OL7353617M oder OL23919A; keine Seiten-URL.'
   wdt:P5732: 'Die numerische Bangumi-Werkkennung, etwa 123; keine Personen- oder Figurenkennung.'
   wdt:P6298: 'Die numerische Bangumi-Personenkennung, getrennt von Werk- und Figurenkennungen.'
-  wdt:P3180: 'Eine VNDB-Kennung mit Entitätspräfix, etwa v17, r123, p1 oder s1; keine URL.'
+  wdt:P3180: 'Geben Sie die vollständige VNDB-Kennung ein, etwa v17 für ein Spiel oder r123 für eine Veröffentlichung. Behalten Sie bei anderen Einträgen das Präfix bei, etwa p1 oder s1.'
   schema:illustrator: 'Eine Person oder Organisation, die für Illustrationen dieses Werks oder dieser Ausgabe genannt wird.'
   schema:director: 'Eine Person oder Organisation, die für die Regie dieses Werks oder dieser Ausgabe genannt wird.'
   schema:musicBy: 'Eine Person oder Organisation, die als Komponist der Musik genannt wird.'

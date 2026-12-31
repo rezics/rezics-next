@@ -86,6 +86,7 @@ The bundled list hints keep the following order.
 | MusicRecording | Duration, publication date |
 | MusicComposition | Composer, publication date |
 | Chapter | Author, language |
+| VideoGame | Developer, publication date, genre |
 | GameServer | Game, server region, game version, server address |
 
 ### List presentation cost
@@ -106,7 +107,7 @@ the native definition even when an external class is broader.
 
 - `schema:TVSeries` covers television and web series, including animation and variety shows.
   Distinguish the [whole series, season and episode](works.md#screen-works) in creator choices.
-- Book editions and software releases share the neutral Chinese label `版本`.
+- Book editions and game releases share the neutral Chinese label `版本`.
   Their Type identities and properties distinguish them.
 - Manga labels carry no Japanese-origin restriction. General series labels include
   nonfiction and different media, without implying a finite multipart work.
@@ -208,7 +209,7 @@ The instrument Type `wd:Q34379` has no explicit class.
 | `schema:TVSeries` | `https://schema.org/TVSeries` |
 | `rezics:AIModel`, `rezics:AIModelFamily`, `rezics:AIModelRelease`, `rezics:GameElement`, `rezics:Benchmark` | `https://schema.org/Thing` |
 | `wd:Q95074`, `wd:Q2095`, `rezics:SoftwareRelease` | `https://schema.org/Thing` |
-| `schema:VideoGame`, `wd:Q689445` | `https://schema.org/VideoGame` |
+| `schema:VideoGame` | `https://schema.org/VideoGame` |
 | `rezics:VideoWork` | `https://schema.org/VideoObject` |
 | `wd:Q34379` | Omitted |
 
@@ -256,7 +257,6 @@ terms. The technical SKOS labels refer to classification resources.
 | `schema:Recipe` | 食谱 | 食譜 | レシピ |
 | `schema:BookSeries` | 丛书 | 叢書 | 叢書 |
 | `wd:Q7725310` | 系列 | 系列 | シリーズ |
-| `wd:Q689445` | 视觉小说 | 視覺小說 | ビジュアルノベル |
 | `schema:Chapter` | 章节 | 章節 | 章 |
 | `schema:MusicComposition` | 音乐作品 | 音樂作品 | 楽曲 |
 | `schema:MusicAlbum` | 音乐专辑 | 音樂專輯 | アルバム |

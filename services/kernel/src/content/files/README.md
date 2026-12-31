@@ -14,7 +14,7 @@ Receipts retain an opaque identity. A retry reads the current record under curre
 | Book | Current catalogue author | One available opening, including all chapter images |
 | Knowledge | Current notebook owner | Claimed images of active documents |
 | Avatar, Realm or Zone | Displayed account, Realm or Zone | Native claim |
-| Game or visual novel artwork | The display Subject | Each native image selected in Global, once |
+| Game artwork | The display Subject | Each native image selected in Global, once |
 | Other Wiki artwork | Platform | Adoption into Global |
 | Display video | The display Subject | One approved package for an exact Gallery occurrence |
 | Music and ordinary video | Hosting account | Submitted or published music and ready video |

@@ -137,10 +137,12 @@ export async function readRelationTypeDescriptor(typeId: string, locale: string)
 }
 
 export const readCreateTypePage = createServerFn({ method: 'GET' })
-  .validator((input: TypeDirectoryQuery): TypeDirectoryQuery => {
+  .validator((input: TypeDirectoryQuery & { locale: string }) => {
+    const locale = UI_LOCALES.find((entry) => entry === input?.locale);
     const prefix = typeof input?.query === 'string';
     const exact = typeof input?.typeId === 'string';
     if (
+      !locale ||
       prefix === exact ||
       (prefix && input.query!.length > 512) ||
       (exact && (input.typeId!.length === 0 || input.typeId!.length > 4_194_304)) ||
@@ -148,13 +150,11 @@ export const readCreateTypePage = createServerFn({ method: 'GET' })
       (exact && input.cursor !== undefined)
     )
       throw new Error('Invalid Type directory request');
-    return input;
+    return { ...input, locale };
   })
   .handler(async ({ data }): Promise<TypeDirectoryPage> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const requested = requestLocale() ?? 'en';
-    const locale = UI_LOCALES.find((entry) => entry === requested);
-    if (!locale) return { ok: false, reason: 'unavailable' };
+    const { locale } = data;
     try {
       const response = await kernelClient(locale).definitionTypes.get({
         query: {
@@ -180,15 +180,16 @@ export const readCreateTypePage = createServerFn({ method: 'GET' })
   });
 
 export const readCreateTypeDescriptor = createServerFn({ method: 'GET' })
-  .validator((typeId: string) => {
-    if (typeof typeId !== 'string' || typeId.length === 0 || typeId.length > 4_194_304)
-      throw new Error('Invalid Type ID');
-    return typeId;
+  .validator((input: { typeId: string; locale: string }) => {
+    const locale = UI_LOCALES.find((entry) => entry === input?.locale);
+    const typeId = input?.typeId;
+    if (!locale || typeof typeId !== 'string' || typeId.length === 0 || typeId.length > 4_194_304)
+      throw new Error('Invalid Type descriptor request');
+    return { typeId, locale };
   })
   .handler(async ({ data }): Promise<TypeDescriptorRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
-    const result = await readCreateDescriptor(data, locale);
+    const result = await readCreateDescriptor(data.typeId, data.locale);
     return result.ok
       ? {
           ok: true,

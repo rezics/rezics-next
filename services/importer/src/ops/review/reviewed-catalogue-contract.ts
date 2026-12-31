@@ -8,7 +8,11 @@ import type { ImportSourceRecordMetadataCommand } from '../../api/import-contrac
 import type { Owner, RecordBindings } from '../../runtime/record-bindings.ts';
 import type { RunStore } from '../../runtime/run-store.ts';
 import type { ImportSession } from '../../runtime/import-session.ts';
-import type { ReviewedVocabularyPort, ReviewedVocabularySeed } from './reviewed-vocabulary-port.ts';
+import {
+  reviewedVocabularyRevision,
+  type ReviewedVocabularyPort,
+  type ReviewedVocabularySeed,
+} from './reviewed-vocabulary-port.ts';
 
 export {
   formatReviewedCatalogueCommandError,
@@ -20,7 +24,7 @@ export {
 export type { ReviewedCatalogueCommandKind, ReviewedCatalogueProblem } from '../../api/http.ts';
 
 export const reviewedCatalogueSource = 'rezics_reviewed_vocabulary';
-export const reviewedCatalogueRevision = 'reviewed-vocabulary@2';
+export const reviewedCatalogueRevision = reviewedVocabularyRevision;
 const globalContext = '00000000-0000-8000-8000-000000000000';
 
 export type ReviewedCatalogueSeed = Omit<ReviewedVocabularySeed, 'facts'> & {
@@ -192,7 +196,7 @@ export function preflightReviewedCatalogue(
     'Reviewed catalogue revision must match the released vocabulary',
   );
   assertReviewedCatalogue(
-    sameReviewedCatalogueJson(input, vocabulary.inventory),
+    vocabulary.inventory.length > 0 && sameReviewedCatalogueJson(input, vocabulary.inventory),
     'Complete reviewed inventory required',
   );
   const rows = JSON.parse(JSON.stringify(vocabulary.inventory)) as ReviewedCatalogueSeed[];

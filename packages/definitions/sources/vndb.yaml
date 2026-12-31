@@ -1192,7 +1192,7 @@ table_types:
   schema:VideoGame:
     status: existing
     mapping: wd:Q7889
-    meaning: Video game profile context.
+    meaning: A game work that can carry several genres and identifiers from several catalogues.
     citations: ['https://schema.org/VideoGame', 'https://www.wikidata.org/wiki/Q7889']
   schema:character:
     status: existing
@@ -1315,15 +1315,10 @@ table_types:
     meaning: A taxonomy concept; SKOS semantic type skos:Concept.
     citations: ['https://www.wikidata.org/wiki/Q151885']
     semantic_term: skos:Concept
-  wd:Q689445:
-    status: existing
-    mapping: wd:Q689445
-    meaning: Visual novel profile type, bundled by the catalogue.
-    citations: ['https://www.wikidata.org/wiki/Q689445']
   wd:Q20631656:
     status: existing
     mapping: wd:Q20631656
-    meaning: A software release profile, bundled by the catalogue.
+    meaning: A distribution of one or more games or add-ons.
     citations: ['https://www.wikidata.org/wiki/Q20631656']
   wdt:P1352:
     status: proposed
@@ -1674,13 +1669,13 @@ tables:
       - name: id
         status: existing
         term: schema:character
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P674
         meaning: Character who appears in the visual novel.
         citations: *id019
         qualifiers:
           - status: existing
-            'on': wd:Q689445
+            'on': schema:VideoGame
             term: wdt:P3831
             mapping: wdt:P3831
             source_column: role
@@ -1688,7 +1683,7 @@ tables:
             citations:
               - https://www.wikidata.org/wiki/Property:P3831
           - status: existing
-            'on': wd:Q689445
+            'on': schema:VideoGame
             term: rezics:spoilerLevel
             mapping: wdt:P1552
             source_column: spoil
@@ -1704,7 +1699,7 @@ tables:
       - name: role
         status: existing
         term: wdt:P3831
-        'on': wd:Q689445
+        'on': schema:VideoGame
         qualifies: schema:character
         mapping: wdt:P3831
         meaning: Character appearance role as a concept-valued qualifier.
@@ -1715,7 +1710,7 @@ tables:
       - name: spoil
         status: existing
         term: rezics:spoilerLevel
-        'on': wd:Q689445
+        'on': schema:VideoGame
         qualifies: schema:character
         mapping: wdt:P1552
         meaning: Platform mechanism for disclosing the spoiler level of this character appearance; no standard property represents this qualifier.
@@ -2301,7 +2296,7 @@ tables:
         'on': wd:Q20631656
         mapping: rezics:releaseSupersedes
         meaning: >-
-          Exact superseded software-release endpoint; the row's id is the current release that supersedes rid.
+          The row's id identifies the game release that replaces the specific release in rid.
         citations: *id046
   - name: releases_titles
     type: schema:name
@@ -2671,19 +2666,19 @@ tables:
         status: omitted
         reason: User account name is personal data and is excluded.
   - name: vn
-    type: wd:Q689445
+    type: schema:VideoGame
     columns:
       - name: id
         status: existing
         term: wdt:P3180
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P3180
         meaning: VNDB visual novel identity.
         citations: *id021
       - name: image
         status: existing
         term: schema:image
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P18
         meaning: Resolve this VNDB image ID through the work cover group.
         citations: *id014
@@ -2691,7 +2686,7 @@ tables:
       - name: c_image
         status: existing
         term: schema:image
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P18
         meaning: Resolve this VNDB image ID through the work cover group.
         citations: *id014
@@ -2699,7 +2694,7 @@ tables:
       - name: olang
         status: existing
         term: schema:inLanguage
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P407
         meaning: Original language of the visual novel.
         citations: *id024
@@ -2725,14 +2720,14 @@ tables:
       - name: devstatus
         status: existing
         term: schema:creativeWorkStatus
-        'on': wd:Q689445
+        'on': schema:VideoGame
         value: skos:Concept
         meaning: Exact VNDB development-status concept on the visual-novel work, distinct from release completeness.
         citations: [https://schema.org/creativeWorkStatus, https://api.vndb.org/kana]
       - name: alias
         status: existing
         term: schema:alternateName
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P2561
         meaning: A source-provided alternative name for the visual novel.
         citations: *id016
@@ -2825,7 +2820,7 @@ tables:
       - name: vid
         status: existing
         term: wdt:P361
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P361
         meaning: Related visual novel; relation-specific mappings below select the Wikidata property.
         citations: *id035
@@ -2858,7 +2853,7 @@ tables:
       - name: cid
         status: existing
         term: wdt:P453
-        'on': wd:Q689445
+        'on': schema:VideoGame
         qualifies: wdt:P725
         mapping: wdt:P453
         meaning: Character whose voice is credited.
@@ -2866,13 +2861,13 @@ tables:
       - name: aid
         status: existing
         term: wdt:P725
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P725
         meaning: Voice actor credited for the associated character.
         citations: *id042
         qualifiers:
           - status: existing
-            'on': wd:Q689445
+            'on': schema:VideoGame
             term: wdt:P1932
             mapping: wdt:P1932
             source_column: note
@@ -2880,7 +2875,7 @@ tables:
             citations:
               - https://www.wikidata.org/wiki/Property:P1932
           - status: existing
-            'on': wd:Q689445
+            'on': schema:VideoGame
             term: wdt:P453
             mapping: wdt:P453
             source_column: cid
@@ -2890,7 +2885,7 @@ tables:
       - name: note
         status: existing
         term: wdt:P1932
-        'on': wd:Q689445
+        'on': schema:VideoGame
         qualifies: wdt:P725
         mapping: wdt:P1932
         meaning: Credited-as name qualifier for the voice-actor statement.
@@ -2911,14 +2906,14 @@ tables:
       - name: aid
         status: existing
         term: schema:contributor
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P767
         meaning: Staff member credited on the visual novel using the role property selected below.
         citations: *id043
       - name: role
         status: existing
         term: schema:contributor
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P767
         meaning: Select the credit property that is the main statement value; detailed role remains a qualifier.
         citations: *id043
@@ -2949,7 +2944,7 @@ tables:
       - name: note
         status: existing
         term: wdt:P1932
-        'on': wd:Q689445
+        'on': schema:VideoGame
         qualifies: schema:contributor
         mapping: wdt:P1932
         meaning: Credited-as name qualifier for the credit statement.
@@ -2970,7 +2965,7 @@ tables:
       - name: lang
         status: existing
         term: schema:inLanguage
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P407
         meaning: Language of the source title.
         citations: *id024
@@ -2981,14 +2976,14 @@ tables:
       - name: title
         status: existing
         term: schema:name
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P1476
         meaning: A VN title in its stated language.
         citations: *id018
       - name: latin
         status: existing
         term: schema:alternateName
-        'on': wd:Q689445
+        'on': schema:VideoGame
         mapping: wdt:P2561
         meaning: Romanized alternative form of a VN title.
         citations: *id016

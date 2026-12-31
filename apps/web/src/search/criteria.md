@@ -283,6 +283,13 @@ beside its localized label with the original language. Use the reference alone w
 The URL and Back retain the reference. Never import private Library filters or replace an authored
 reference with its expansion.
 
+The **Visual novels** shortcut keeps the released `visual-novel/all` reference on the
+game query. [Preview](condition-preset-model.ts) explains the genre, represented game and
+release date requirements directly. Only the native read resolves the reviewed Concept.
+An unavailable binding can yield an empty list. Follow the returned cursor even after an
+empty release window. Display the date of that release when supplied. Keep **Games**,
+**Applications** and **Apps and games** as distinct exact Type selections.
+
 Narrow at most 1,024 names with up to 128 characters. Show 12 candidates plus a retained selection.
 Select a candidate before inspecting it or choosing Add or Replace. Validate the whole tree at
 Add, Replace and Apply using the same construction snapshot and the outer AND's depth, cycle

@@ -8479,8 +8479,9 @@
                 "fr": "Visual novels",
                 "es": "Novelas visuales"
               },
-              "types": ["wd:Q689445"],
-              "sort": "collections",
+              "types": ["schema:VideoGame"],
+              "filter": { "saved": "visual-novel/all" },
+              "sort": "name",
               "limit": 12
             }
           },

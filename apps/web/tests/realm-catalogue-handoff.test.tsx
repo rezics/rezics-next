@@ -87,7 +87,7 @@ test('Realm Search requests retain the Realm and released predicates while trans
       facets: { 'schema:genre': ['mystery'] },
       cursor: 'opaque/search-cursor',
       sort: undefined,
-      kinds: ['schema:Book', 'schema:VisualNovel'],
+      kinds: ['schema:Book', 'schema:VideoGame'],
       languages: ['en'],
       filter: JSON.stringify({ realm: { id: realm } }),
       resourceScope: { kind: 'realm', id: realm },
@@ -105,7 +105,7 @@ test('Realm Search requests retain the Realm and released predicates while trans
       and: [
         { realm: { id: realm } },
         { statement: { property: 'schema:genre', in: ['mystery'] } },
-        { type: { in: ['schema:Book', 'schema:VisualNovel'] } },
+        { type: { in: ['schema:Book', 'schema:VideoGame'] } },
       ],
     },
   });
@@ -168,7 +168,7 @@ test('sort submission stays on the Realm visit and keeps the independent shelf c
 });
 
 test('named Realm returns retain the Realm predicate and independent shelf/works cursors', () => {
-  const visit = `/en/realms/by-address/anime?filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm } }))}&node=publications&cursor=shelf&searchCursor=works&kinds=schema%3AVisualNovel`;
+  const visit = `/en/realms/by-address/anime?filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm } }))}&node=publications&cursor=shelf&searchCursor=works&kinds=schema%3AVideoGame`;
   expect(realmCatalogueReturnHref(visit, 'en')).toBe(`${visit}#search-results`);
   expect(realmCatalogueReturnHref('/en/realms/by-address/anime?searchCursor=works', 'en')).toBeUndefined();
   expect(realmCatalogueReturnHref(visit.replace('/en/', '/ja/'), 'en')).toBeUndefined();

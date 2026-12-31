@@ -274,14 +274,14 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
   const coverMember = loaded[2]!;
   const media = coverMember.subject!.cover!.media;
   const members: CollectionMember[] = [
-    { ...loaded[0]!, subject: { ...loaded[0]!.subject!, type: 'rezics:VisualNovel', typeLabel: 'Visual novel' } },
+    { ...loaded[0]!, subject: { ...loaded[0]!.subject!, type: 'schema:VideoGame', typeLabel: 'Game' } },
     { ...loaded[1]!, subject: { ...loaded[1]!.subject!, type: 'rezics:Anime', typeLabel: 'Anime' } },
     coverMember,
     { ...coverMember, id: 'second-book-occurrence' },
     { ...loaded[3]!, subject: null, note: 'private withheld note' },
   ];
   const configs: CollectionListPresentations = {
-    'rezics:VisualNovel': { imageAspect: 'portrait', keyFacts: [] },
+    'schema:VideoGame': { imageAspect: 'portrait', keyFacts: [] },
     'rezics:Anime': { imageAspect: 'landscape', keyFacts: [] },
     'schema:Book': { imageAspect: 'square', keyFacts: [] },
   };

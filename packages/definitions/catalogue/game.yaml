@@ -20,13 +20,35 @@ imports:
   - software
 classes:
   VideoGame:
-    abstract: true
     is_a: LaunchWork
     class_uri: schema:VideoGame
     description: >-
-      Shared video game work fields; source identifiers are declared on concrete profiles.
+      One work across platforms and providers. A visual novel is a genre of a game.
+      A particular distribution has its own VideoGameRelease identity.
       Sources: https://schema.org/VideoGame and https://www.wikidata.org/wiki/Q7889.
+    exact_mappings:
+      - wd:Q7889
     slots:
+      - bangumiSubjectId
+      - vndbId
+      - gamePlatform
+      - author
+      - director
+      - illustrator
+      - musicBy
+      - lyricist
+      - producer
+      - productionCompany
+      - screenwriter
+      - developer
+      - publisher
+      - translator
+      - voiceActor
+      - character
+      - softwareEngine
+      - numberOfPlayers
+      - alternativeWork
+      - basedOnWork
       - gamePart
       - galleryImage
       - galleryVideo
@@ -39,7 +61,11 @@ classes:
       - creativeWorkStatus
     annotations:
       collection: { property: rezics:gamePart, direction: forward, capabilities: [] }
-      facets: stylisticallyComparableTo distributedOn
+      facets: stylisticallyComparableTo distributedOn gamePlatform genre keywords datePublished softwareEngine numberOfPlayers author director musicBy producer productionCompany developer voiceActor publisher character partOfSeries contributor illustrator translator inLanguage
+      schema_org_type: https://schema.org/VideoGame
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [wdt:P178, schema:datePublished, schema:genre]
       library:
         id: game.playing
         entryStateSet:
@@ -59,6 +85,14 @@ classes:
                   totalPolicy: optional
                   identity: { kind: none }
                   structure: { kind: none }
+                - id: percent
+                  dimension: percent
+                  precision: 2
+                  minimum: '0'
+                  maximum: '100'
+                  totalPolicy: forbidden
+                  identity: { kind: none }
+                  structure: { kind: none }
         copies:
           kinds:
             - id: physical
@@ -70,7 +104,7 @@ classes:
   VideoGameRelease:
     class_uri: wd:Q20631656
     description: >-
-      A distinct software release that may represent one or more works. Class source:
+      A distinct distribution of one or more games or game add-ons. Class source:
       https://www.wikidata.org/wiki/Q20631656. Release browse filters:
       https://api.vndb.org/kana#filters and https://bgm.tv/game/browser.
       Platform and language distinguish releases when the source identifies them; a work's lists of
@@ -108,6 +142,9 @@ classes:
       - gameDownloadUrl
       - gameStoreUrl
       - softwareVersion
+      - softwareLicense
+      - releaseNotes
+      - hasFile
       - gameMinimumSystemRequirements
       - gameRecommendedSystemRequirements
       - gtin
@@ -157,37 +194,6 @@ classes:
       facets: gamePlatform datePublished ageRating distributionFormat releaseType exampleOfWork developer publisher inLanguage author director illustrator musicBy screenwriter voiceActor contributor distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/CreativeWork
-  BangumiVideoGame:
-    is_a: VideoGame
-    class_uri: schema:VideoGame
-    description: >-
-      The game work, retaining Bangumi's first release date and aggregate platform information.
-      Shared credits carry credited-as, order and detailed role only when supplied by the source.
-      Facets follow the platform, genre, tag and date filters in https://bgm.tv/game/browser;
-      engine and player count are additional structured infobox filters.
-      Sources: https://schema.org/VideoGame and https://www.wikidata.org/wiki/Q7889.
-    exact_mappings:
-      - wd:Q7889
-    slots:
-      - bangumiSubjectId
-      - gamePlatform
-      - author
-      - director
-      - illustrator
-      - musicBy
-      - lyricist
-      - producer
-      - productionCompany
-      - screenwriter
-      - developer
-      - publisher
-      - voiceActor
-      - character
-      - softwareEngine
-      - numberOfPlayers
-    annotations:
-      facets: gamePlatform genre keywords datePublished softwareEngine numberOfPlayers author director musicBy producer productionCompany developer voiceActor publisher character partOfSeries
-      schema_org_type: https://schema.org/VideoGame
   GameServer:
     is_a: Thing
     class_uri: schema:GameServer
@@ -474,7 +480,7 @@ slots:
   releaseSupersedes:
     slot_uri: rezics:releaseSupersedes
     description: >-
-      The exact software release that this release replaces. This directed replacement relation is independent of
+      The exact game release that this release replaces. This directed replacement relation is independent of
       chronological order (wdt:P155) and organization replacement (wdt:P1365).
       Source meaning: https://g.blicky.net/vndb.git/tree/sql/schema.sql?id=3ffec03b6b7cb8967d920ec9b8fd90f78bd8ec41.
     range: VideoGameRelease
@@ -545,3 +551,30 @@ slots:
       relation_facet: true
       inverse: rezics:expansion
       relation_order: name
+  alternativeWork:
+    slot_uri: wdt:P1889
+    description: A distinct game that tells an alternative story in the same setting or continuity.
+    range: VideoGame
+    multivalued: true
+    exact_mappings:
+      - wd:P1889
+    annotations:
+      datatype: wikibase-item
+      relation_group: world
+      relation_facet: true
+      symmetric: true
+      relation_order: name
+  basedOnWork:
+    slot_uri: wdt:P144
+    description: A creative work this game is based on.
+    range: CreativeWork
+    multivalued: true
+    exact_mappings:
+      - wd:P144
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      relation_facet: true
+      inverse: wdt:P4969
+      relation_order: name
+      acyclic: true

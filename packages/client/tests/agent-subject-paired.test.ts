@@ -365,3 +365,17 @@ test('a changed active pin and an unrelated Type frame cannot reinterpret review
   });
   await expect(agent.call('subject_chapter_kinds', {})).rejects.toThrow('Chapter kind');
 });
+
+test('a game genre lookup cannot substitute another scheme member or a source tag', async () => {
+  const concept = id();
+  const { agent } = paired(
+    subjects,
+    json(200, { items: [{ id: concept, member: 'visual-novel', labels: { en: 'Visual novel' } }] }),
+    json(200, { items: [{ id: concept, member: 'main', labels: { en: 'Visual novel' } }] }),
+  );
+  expect(await agent.call('subject_game_genres', {})).toMatchObject({
+    property: 'schema:genre',
+    items: [{ id: concept, member: 'visual-novel' }],
+  });
+  await expect(agent.call('subject_game_genres', {})).rejects.toThrow('Game genre');
+});

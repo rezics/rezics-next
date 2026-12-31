@@ -14,7 +14,7 @@ type ReturnScope =
   | 'subject-gallery'
   | 'atlas-gallery'
   | 'author-writing'
-  | 'visual-novel'
+  | 'game-directories'
   | 'book-relations'
   | 'book-directory'
   | 'series-overview'
@@ -93,7 +93,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['subject-gallery', new WeakMap()],
   ['atlas-gallery', new WeakMap()],
   ['author-writing', new WeakMap()],
-  ['visual-novel', new WeakMap()],
+  ['game-directories', new WeakMap()],
   ['book-relations', new WeakMap()],
   ['book-directory', new WeakMap()],
   ['series-overview', new WeakMap()],

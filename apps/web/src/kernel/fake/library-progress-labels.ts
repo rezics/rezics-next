@@ -58,8 +58,8 @@ const volume = {
     'zh-Hant': { other: '卷' },
   },
 };
-const unit = (id: 'book.reading' | 'anime.series' | 'visual-novel.reading') =>
-  profiles[id].progress.allowed[0]!.units[0]! as LibraryProgressUnit;
+const unit = (id: 'book.reading' | 'anime.series', unitId?: string) =>
+  profiles[id].progress.allowed[0]!.units.find((unit) => !unitId || unit.id === unitId)! as LibraryProgressUnit;
 const readingUnit = (
   vocabulary: Pick<LibraryProgressUnit, 'id' | 'labels' | 'countForms'>,
   completed = false,
@@ -82,7 +82,7 @@ export const recordedReadingProfile: LibraryProfile = {
           readingUnit(chapter),
           unit('anime.series'),
           readingUnit(volume),
-          unit('visual-novel.reading'),
+          unit('book.reading', 'percent'),
         ],
       },
       { mode: 'cursor_position', units: [readingUnit(chapter)] },

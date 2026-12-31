@@ -1,4 +1,4 @@
-export { typeExtends, quotationSource } from './type-inheritance.ts';
+export { typeExtends, quotationSource, effectiveRelationTargets, isGameReleaseWorkLink } from './type-inheritance.ts';
 export * from './collection-profile.ts';
 export * from './catalogue.ts';
 export * from './game-destinations.ts';
@@ -42,13 +42,6 @@ export const CAST_PROPERTIES = ['wdt:P725', 'wdt:P161'] as const;
 
 export function isCastCreditProperty(property: unknown): property is (typeof CAST_PROPERTIES)[number] {
   return CAST_PROPERTIES.some((id) => id === property);
-}
-
-// The same public part-of property serves two levels of the screen hierarchy.
-export function effectiveRelationTargets(holder: string, property: string, targets: readonly string[]) {
-  return holder === 'schema:TVSeason' && property === 'schema:isPartOf'
-    ? targets.filter((target) => target === 'schema:TVSeries')
-    : targets;
 }
 
 export const RELEASE_FORMAT = 'https://rezics.com/definitions/release/1';
@@ -109,11 +102,17 @@ export type RelationDefinition = {
   filter?: string | string[];
   slotKey?: string;
 };
-/** Only three Concept classifications use the same per-target selection as ordinary relations. */
-export function relationHasTargetSlot(property: string, relation?: { group?: string }): boolean {
+/** Project these relationships in both graph directions, independently of their editorial slot. */
+export function isProjectedRelation(property: string, relation?: { group?: string }): boolean {
   if (relation?.group === 'classification')
     return property === 'schema:genre' || property === 'schema:keywords' || property === 'wdt:P106';
   return targetGroups.some((group) => group === relation?.group);
+}
+
+/** An application release has one upstream parent. Correcting it replaces the same selection.
+ * A game compilation has one independently selected link per represented work. */
+export function relationHasTargetSlot(property: string, relation?: { group?: string }): boolean {
+  return property !== 'rezics:releaseOfSoftware' && isProjectedRelation(property, relation);
 }
 
 export type RelationSlotAddress =

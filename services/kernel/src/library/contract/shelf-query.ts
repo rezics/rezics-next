@@ -38,6 +38,8 @@ export const DEFAULT_SHELF_PAGE_SIZE = 20;
 export type ShelfQuery = {
   state: EntryState | null;
   typeId: string | null;
+  /** Exact selected genre for FULL disclosure. The private page still seeks by type and activity. */
+  genre?: string;
   orderBy: ShelfOrder;
   direction: ShelfDirection;
   limit: number;
@@ -62,6 +64,7 @@ export function normalizeShelfQuery(
     ...(query.titlePrefix === undefined ? {} : { titlePrefix: query.titlePrefix }),
     state: query.state ?? null,
     typeId: query.typeId ?? null,
+    ...(query.genre === undefined ? {} : { genre: query.genre }),
     orderBy: query.orderBy,
     direction: query.direction ?? 'desc',
     limit: query.limit ?? DEFAULT_SHELF_PAGE_SIZE,

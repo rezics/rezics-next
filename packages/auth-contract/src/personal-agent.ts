@@ -296,6 +296,7 @@ allow(
   'subject.members',
   'subject.graph',
   'subject.chapter_kinds',
+  'subject.game_genres',
   'subject.chapter_facets',
   'subject.search_chapters',
   'subject.lookup_isbn',

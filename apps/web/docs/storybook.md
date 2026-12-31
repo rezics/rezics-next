@@ -235,8 +235,15 @@ locale and theme screenshot matrix in the review workflow.
 
 [The recorder](../scripts/record.ts) has a fixed set of fixtures, including the Subject, missing Subject,
 board, thread pages, posts and matching and empty searches. See the workflow above for additional setup.
-It writes status and JSON under `src/kernel/recorded/`. A named selection limits the output files. The
-`my-realms` selection alone returns its one file. Other requests return the recording directory.
+Native recording uses a private view of the Kernel SQL analysis cache for the disposable schema.
+The listener and worker share that view until shutdown. The recorder writes status and JSON under
+`src/kernel/recorded/`. A named selection limits the output files.
+Use `bun run --cwd apps/web record -- home-page` for the eight localized Home responses. The recorder
+publishes the reviewed genre in a disposable database and creates games with actual selected statements.
+Home runs the link consumer for the affected partitions before reading reviewed Subjects and indexing
+the games. Each locale must return exactly the classified works. A plain indexed title cannot exercise
+the genre filter. This selection skips unrelated Library and Studio setup. The `my-realms` selection
+returns one file. Other remote requests return the recording directory.
 `WEB_RECORD_OUTPUT` sets the native write directory. The declared artifact returns still use the standard paths.
 
 ## Screenshots

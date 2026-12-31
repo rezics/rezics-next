@@ -1,6 +1,8 @@
 import { registerTrash, consumeTrash } from '../command/trash.ts';
 import { enrollResourceRecordSources } from '../semantic/record-purge-custody.ts';
-import { planReads, platformRegistry, validateZoneConfiguration } from '@rezics/composition';
+import { documentFilterValidator, planReads, platformRegistry, validateZoneConfiguration } from '@rezics/composition';
+import { readGameGenreFilter } from '@rezics/filter';
+import { admitsGameScopes, gameScopeKind } from './game-scope.ts';
 import {
   authoritativeTimeValue,
   principalCommandIdentity,
@@ -107,17 +109,28 @@ function validateConfiguration(
   const violations = validateZoneConfiguration(platformRegistry, configuration, {
     filters: new Set(Object.keys(release.release.filters ?? {})),
   });
-  const geographic = violations.length
+  const validateFilters = documentFilterValidator(platformRegistry, release.release);
+  const scoped = violations.length
     ? []
     : configuration.pages.flatMap(({ document }, index) => {
+        const pointer = `/pages/${index}/document`;
+        const filters = validateFilters(document);
+        if (filters.length) return filters.map((error) => ({ ...error, pointer: pointer + error.pointer }));
         const plan = planReads(platformRegistry, document, { subject: null });
         const lists = Object.values(plan.reads).filter((read) => read.kind === 'search' || read.kind === 'members');
         const hasGeo = lists.some((read) => read.kind === 'search' && read.body.geo !== undefined);
-        return hasGeo && (lists.length !== 1 || !configuration.scope.length || options.hasMounts)
-          ? [{ pointer: `/pages/${index}/document`, code: 'invalid' as const }]
+        return hasGeo &&
+          (lists.length !== 1 ||
+            !configuration.scope.length ||
+            options.hasMounts ||
+            configuration.scope.some(gameScopeKind) ||
+            lists.some((read) => read.kind === 'search' && readGameGenreFilter(read.body.filter)))
+          ? [{ pointer, code: 'invalid' as const }]
           : [];
       });
-  const errors = [...violations, ...geographic];
+  const errors = [...violations, ...scoped];
+  if (!errors.length && !admitsGameScopes(release.release, configuration.scope))
+    errors.push({ pointer: '/scope', code: 'invalid' });
   if (!errors.length) return;
   if (
     options.duplicate &&

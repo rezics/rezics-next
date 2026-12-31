@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.48"
+    "version": "1.0.49"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -3595,170 +3595,6 @@
         "zh-Hant": "作品內具有名稱且依序排列的一段集數或章節，以起訖編號界定範圍。"
       }
     },
-    "schema:VideoGame": {
-      "iri": "http://schema.org/VideoGame",
-      "labels": {
-        "de": "Computerspiel",
-        "en": "video game",
-        "es": "videojuego",
-        "fr": "jeu vidéo",
-        "ja": "コンピュータゲーム",
-        "ko": "비디오 게임",
-        "zh-Hans": "电子游戏",
-        "zh-Hant": "電子遊戲"
-      },
-      "mappings": [
-        "wd:Q7889"
-      ],
-      "bases": [
-        "schema:CreativeWork",
-        "schema:Thing"
-      ],
-      "properties": [
-        "rezics:aboutPost",
-        "rezics:alternativeSetting",
-        "rezics:alternativeVersion",
-        "rezics:artbookCounterpart",
-        "rezics:background",
-        "rezics:bangumiLegacyVersion",
-        "rezics:bangumiRelatedTo",
-        "rezics:collaborationWith",
-        "rezics:crossMediaCounterpart",
-        "rezics:culturalImpact",
-        "rezics:distributedOn",
-        "rezics:editionCounterpart",
-        "rezics:editorialNote",
-        "rezics:expansionCounterpart",
-        "rezics:featuresWork",
-        "rezics:furtherReading",
-        "rezics:furtherReadingUrl",
-        "rezics:galleryArtwork",
-        "rezics:galleryImage",
-        "rezics:galleryVideo",
-        "rezics:gamePart",
-        "rezics:gamePlayUrl",
-        "rezics:gameStoreUrl",
-        "rezics:history",
-        "rezics:representativeEdition",
-        "rezics:sameCharacters",
-        "rezics:sameSetting",
-        "rezics:sideStoryOf",
-        "rezics:spinOffOf",
-        "rezics:storyArc",
-        "rezics:stylisticallyComparableTo",
-        "rezics:summaryOf",
-        "rezics:usesMusic",
-        "schema:abstract",
-        "schema:alternateName",
-        "schema:author",
-        "schema:character",
-        "schema:citation",
-        "schema:contributor",
-        "schema:creativeWorkStatus",
-        "schema:datePublished",
-        "schema:director",
-        "schema:downloadUrl",
-        "schema:gamePlatform",
-        "schema:genre",
-        "schema:illustrator",
-        "schema:image",
-        "schema:inLanguage",
-        "schema:keywords",
-        "schema:lyricist",
-        "schema:musicBy",
-        "schema:name",
-        "schema:numberOfPlayers",
-        "schema:producer",
-        "schema:productionCompany",
-        "schema:publisher",
-        "schema:sameAs",
-        "schema:url",
-        "wdt:P155",
-        "wdt:P178",
-        "wdt:P179",
-        "wdt:P361",
-        "wdt:P408",
-        "wdt:P5732",
-        "wdt:P58",
-        "wdt:P725",
-        "wdt:P973"
-      ],
-      "facets": [
-        "rezics:stylisticallyComparableTo",
-        "rezics:distributedOn",
-        "schema:gamePlatform",
-        "schema:genre",
-        "schema:keywords",
-        "schema:datePublished",
-        "wdt:P408",
-        "schema:numberOfPlayers",
-        "schema:author",
-        "schema:director",
-        "schema:musicBy",
-        "schema:producer",
-        "schema:productionCompany",
-        "wdt:P178",
-        "wdt:P725",
-        "schema:publisher",
-        "schema:character",
-        "wdt:P179",
-        "schema:creativeWorkStatus",
-        "rezics:galleryArtwork",
-        "rezics:galleryVideo",
-        "rezics:gamePart",
-        "rezics:storyArc",
-        "wdt:P361",
-        "rezics:alternativeSetting",
-        "rezics:alternativeVersion",
-        "rezics:artbookCounterpart",
-        "rezics:bangumiLegacyVersion",
-        "rezics:bangumiRelatedTo",
-        "rezics:collaborationWith",
-        "rezics:crossMediaCounterpart",
-        "rezics:editionCounterpart",
-        "rezics:expansionCounterpart",
-        "rezics:featuresWork",
-        "rezics:furtherReading",
-        "rezics:representativeEdition",
-        "rezics:sameCharacters",
-        "rezics:sameSetting",
-        "rezics:sideStoryOf",
-        "rezics:spinOffOf",
-        "rezics:summaryOf",
-        "rezics:usesMusic",
-        "schema:citation",
-        "schema:contributor",
-        "schema:illustrator",
-        "schema:lyricist",
-        "wdt:P155",
-        "wdt:P58"
-      ],
-      "coverRatio": "5:7",
-      "listPresentation": {
-        "imageAspect": "portrait",
-        "keyFacts": []
-      },
-      "schemaOrgType": "https://schema.org/VideoGame",
-      "library": {
-        "profileId": "game.playing"
-      },
-      "collection": {
-        "property": "rezics:gamePart",
-        "direction": "forward",
-        "capabilities": []
-      },
-      "cardFacetCount": 18,
-      "descriptions": {
-        "de": "Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.",
-        "en": "A video game work with its aggregate platform information; distinct from a specific software release or personal copy.",
-        "es": "Un videojuego como obra con información conjunta de plataformas; distinto de un lanzamiento de software o una copia personal.",
-        "fr": "Un jeu vidéo en tant qu’œuvre avec ses plateformes agrégées ; distinct d’une édition logicielle donnée ou d’un exemplaire personnel.",
-        "ja": "対応機種の集約情報を持つゲーム作品。特定のソフトウェアリリースや個人の所蔵物とは区別します。",
-        "ko": "여러 플랫폼 정보를 모아 기록하는 게임 작품입니다. 특정 소프트웨어 출시판이나 개인 소장본과 구별합니다.",
-        "zh-Hans": "汇总平台信息的电子游戏作品，与具体软件发行版及个人副本分开。",
-        "zh-Hant": "彙整平台資訊的電子遊戲作品，與特定軟體發行版及個人副本分開。"
-      }
-    },
     "wd:Q209163": {
       "iri": "http://www.wikidata.org/entity/Q209163",
       "labels": {
@@ -3974,17 +3810,193 @@
         "zh-Hant": "玩家可重複造訪的多人遊戲伺服器。位址或遊戲版本變更後仍沿用同一筆紀錄。"
       }
     },
+    "schema:VideoGame": {
+      "iri": "http://schema.org/VideoGame",
+      "labels": {
+        "de": "Computerspiel",
+        "en": "video game",
+        "es": "videojuego",
+        "fr": "jeu vidéo",
+        "ja": "コンピュータゲーム",
+        "ko": "비디오 게임",
+        "zh-Hans": "电子游戏",
+        "zh-Hant": "電子遊戲"
+      },
+      "mappings": [
+        "wd:Q7889"
+      ],
+      "bases": [
+        "schema:CreativeWork",
+        "schema:Thing"
+      ],
+      "properties": [
+        "rezics:aboutPost",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:background",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:culturalImpact",
+        "rezics:distributedOn",
+        "rezics:editionCounterpart",
+        "rezics:editorialNote",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:furtherReadingUrl",
+        "rezics:galleryArtwork",
+        "rezics:galleryImage",
+        "rezics:galleryVideo",
+        "rezics:gamePart",
+        "rezics:gamePlayUrl",
+        "rezics:gameStoreUrl",
+        "rezics:history",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:storyArc",
+        "rezics:stylisticallyComparableTo",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:abstract",
+        "schema:alternateName",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "schema:creativeWorkStatus",
+        "schema:datePublished",
+        "schema:director",
+        "schema:downloadUrl",
+        "schema:gamePlatform",
+        "schema:genre",
+        "schema:illustrator",
+        "schema:image",
+        "schema:inLanguage",
+        "schema:keywords",
+        "schema:lyricist",
+        "schema:musicBy",
+        "schema:name",
+        "schema:numberOfPlayers",
+        "schema:producer",
+        "schema:productionCompany",
+        "schema:publisher",
+        "schema:sameAs",
+        "schema:translator",
+        "schema:url",
+        "wdt:P144",
+        "wdt:P155",
+        "wdt:P178",
+        "wdt:P179",
+        "wdt:P1889",
+        "wdt:P3180",
+        "wdt:P361",
+        "wdt:P408",
+        "wdt:P5732",
+        "wdt:P58",
+        "wdt:P725",
+        "wdt:P973"
+      ],
+      "facets": [
+        "rezics:stylisticallyComparableTo",
+        "rezics:distributedOn",
+        "schema:gamePlatform",
+        "schema:genre",
+        "schema:keywords",
+        "schema:datePublished",
+        "wdt:P408",
+        "schema:numberOfPlayers",
+        "schema:author",
+        "schema:director",
+        "schema:musicBy",
+        "schema:producer",
+        "schema:productionCompany",
+        "wdt:P178",
+        "wdt:P725",
+        "schema:publisher",
+        "schema:character",
+        "wdt:P179",
+        "schema:contributor",
+        "schema:illustrator",
+        "schema:translator",
+        "schema:inLanguage",
+        "schema:creativeWorkStatus",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:lyricist",
+        "wdt:P144",
+        "wdt:P155",
+        "wdt:P1889",
+        "wdt:P58"
+      ],
+      "coverRatio": "5:7",
+      "listPresentation": {
+        "imageAspect": "portrait",
+        "keyFacts": [
+          "wdt:P178",
+          "schema:datePublished",
+          "schema:genre"
+        ]
+      },
+      "schemaOrgType": "https://schema.org/VideoGame",
+      "library": {
+        "profileId": "game.playing"
+      },
+      "collection": {
+        "property": "rezics:gamePart",
+        "direction": "forward",
+        "capabilities": []
+      },
+      "cardFacetCount": 22,
+      "descriptions": {
+        "de": "Ein Spiel, auch eine Visual Novel. Einem Werk können mehrere Genres zugeordnet werden.",
+        "en": "A game, including a visual novel. Add all supported genres to the same work.",
+        "es": "Un videojuego, incluida una novela visual. Una obra puede tener varios géneros.",
+        "fr": "Un jeu vidéo, y compris un roman visuel. Une œuvre peut relever de plusieurs genres.",
+        "ja": "ビジュアルノベルを含むゲーム作品。一つの作品に複数のジャンルを指定できます。",
+        "ko": "비주얼 노벨을 포함한 게임 작품입니다. 한 작품에 여러 장르를 지정할 수 있습니다.",
+        "zh-Hans": "电子游戏作品，包括视觉小说。一部作品可以同时属于多个游戏类型。",
+        "zh-Hant": "電子遊戲作品，包含視覺小說。同一部作品可歸入多種遊戲類型。"
+      }
+    },
     "wd:Q20631656": {
       "iri": "http://www.wikidata.org/entity/Q20631656",
       "labels": {
-        "de": "Release",
-        "en": "release",
-        "es": "versión",
-        "fr": "version",
-        "ja": "リリース",
-        "ko": "릴리스",
-        "zh-Hans": "版本",
-        "zh-Hant": "版本"
+        "de": "Spielveröffentlichung",
+        "en": "game release",
+        "es": "lanzamiento de videojuego",
+        "fr": "version de jeu",
+        "ja": "ゲームのリリース",
+        "ko": "게임 출시판",
+        "zh-Hans": "游戏发行版",
+        "zh-Hant": "遊戲發行版"
       },
       "mappings": [],
       "bases": [],
@@ -4003,8 +4015,11 @@
         "rezics:gamePlayUrl",
         "rezics:gameRecommendedSystemRequirements",
         "rezics:gameStoreUrl",
+        "rezics:hasFile",
         "rezics:history",
+        "rezics:releaseNotes",
         "rezics:releaseSupersedes",
+        "rezics:softwareLicense",
         "schema:abstract",
         "schema:alternateName",
         "schema:author",
@@ -4061,7 +4076,9 @@
         "schema:creativeWorkStatus",
         "rezics:galleryArtwork",
         "rezics:galleryVideo",
+        "rezics:releaseNotes",
         "rezics:furtherReading",
+        "rezics:hasFile",
         "rezics:releaseSupersedes",
         "schema:producer",
         "schema:productionCompany",
@@ -4079,14 +4096,14 @@
       },
       "cardFacetCount": 17,
       "descriptions": {
-        "de": "Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.",
-        "en": "An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.",
-        "es": "Un lanzamiento de software identificado de forma independiente que representa una o varias obras; las listas de plataformas e idiomas no crean lanzamientos por sí solas.",
-        "fr": "Une édition logicielle identifiée séparément représentant une ou plusieurs œuvres ; les listes de langues et de plateformes ne créent pas seules de nouvelles éditions.",
-        "ja": "一つ以上の作品を収録する、独立して識別されたソフトウェアリリース。機種や言語の一覧だけで別のリリースを作りません。",
-        "ko": "하나 이상의 작품을 담은 독립적으로 식별되는 소프트웨어 출시판입니다. 플랫폼과 언어 목록만으로 새 출시판을 만들지 않습니다.",
-        "zh-Hans": "体现一部或多部作品、可独立识别的软件发行版；平台和语言列表本身不会产生多个发行版。",
-        "zh-Hant": "體現一部或多部作品、可獨立識別的軟體發行版；平台和語言清單本身不會產生多個發行版。"
+        "de": "Eine Veröffentlichung mit einem oder mehreren Spielen oder Erweiterungen. Prüfe die Angaben zur Veröffentlichung, bevor du Sprach- oder Plattformvarianten anlegst.",
+        "en": "A distribution of one or more games or add-ons. Identify the actual release before recording a platform or language variant.",
+        "es": "Un lanzamiento de uno o varios juegos o expansiones. Confirma los datos del lanzamiento antes de distinguir versiones por plataforma o idioma.",
+        "fr": "Une publication regroupant un ou plusieurs jeux ou extensions. Vérifiez les informations de sortie avant de distinguer les versions par plateforme ou langue.",
+        "ja": "一つ以上のゲームや追加コンテンツを収録したリリース。機種別や言語別の版を登録する前に、実際の発売情報を確認してください。",
+        "ko": "하나 이상의 게임이나 추가 콘텐츠를 담은 출시판입니다. 플랫폼이나 언어에 따라 구분하기 전에 실제 출시 정보를 확인하세요.",
+        "zh-Hans": "一款或多款游戏或扩展内容的具体发行版。请先确认发行信息，再区分平台和语言。",
+        "zh-Hant": "一款或多款遊戲或追加內容的特定發行版。請先確認發行資料，再區分平台與語言。"
       }
     },
     "schema:PublicationVolume": {
@@ -6246,8 +6263,10 @@
         "rezics:softwareLicense",
         "rezics:softwarePart",
         "schema:abstract",
+        "schema:alternateName",
         "schema:author",
         "schema:contributor",
+        "schema:datePublished",
         "schema:image",
         "schema:maintainer",
         "schema:name",
@@ -6255,6 +6274,7 @@
         "schema:sameAs",
         "schema:url",
         "wdt:P178",
+        "wdt:P5732",
         "wdt:P973"
       ],
       "facets": [
@@ -6265,6 +6285,7 @@
         "schema:author",
         "schema:publisher",
         "schema:contributor",
+        "schema:datePublished",
         "rezics:documentation",
         "rezics:galleryArtwork",
         "rezics:galleryVideo",
@@ -6286,7 +6307,7 @@
         "direction": "forward",
         "capabilities": []
       },
-      "cardFacetCount": 7,
+      "cardFacetCount": 8,
       "descriptions": {
         "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
         "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
@@ -6380,162 +6401,16 @@
         "direction": "forward",
         "capabilities": []
       },
-      "cardFacetCount": 7
-    },
-    "wd:Q689445": {
-      "iri": "http://www.wikidata.org/entity/Q689445",
-      "labels": {
-        "de": "Visual Novel",
-        "en": "visual novel",
-        "es": "novela visual",
-        "fr": "Visual novel",
-        "ja": "ビジュアルノベル",
-        "ko": "비주얼 노벨",
-        "zh-Hans": "视觉小说",
-        "zh-Hant": "視覺小說"
-      },
-      "mappings": [],
-      "bases": [
-        "schema:VideoGame",
-        "schema:CreativeWork",
-        "schema:Thing"
-      ],
-      "properties": [
-        "rezics:aboutPost",
-        "rezics:alternativeSetting",
-        "rezics:alternativeVersion",
-        "rezics:artbookCounterpart",
-        "rezics:background",
-        "rezics:bangumiLegacyVersion",
-        "rezics:bangumiRelatedTo",
-        "rezics:collaborationWith",
-        "rezics:crossMediaCounterpart",
-        "rezics:culturalImpact",
-        "rezics:distributedOn",
-        "rezics:editionCounterpart",
-        "rezics:editorialNote",
-        "rezics:expansionCounterpart",
-        "rezics:featuresWork",
-        "rezics:furtherReading",
-        "rezics:furtherReadingUrl",
-        "rezics:galleryArtwork",
-        "rezics:galleryImage",
-        "rezics:galleryVideo",
-        "rezics:gamePart",
-        "rezics:gamePlayUrl",
-        "rezics:gameStoreUrl",
-        "rezics:history",
-        "rezics:representativeEdition",
-        "rezics:sameCharacters",
-        "rezics:sameSetting",
-        "rezics:sideStoryOf",
-        "rezics:spinOffOf",
-        "rezics:storyArc",
-        "rezics:stylisticallyComparableTo",
-        "rezics:summaryOf",
-        "rezics:usesMusic",
-        "schema:abstract",
-        "schema:alternateName",
-        "schema:author",
-        "schema:character",
-        "schema:citation",
-        "schema:contributor",
-        "schema:creativeWorkStatus",
-        "schema:datePublished",
-        "schema:director",
-        "schema:downloadUrl",
-        "schema:genre",
-        "schema:illustrator",
-        "schema:image",
-        "schema:inLanguage",
-        "schema:keywords",
-        "schema:musicBy",
-        "schema:name",
-        "schema:sameAs",
-        "schema:translator",
-        "schema:url",
-        "wdt:P144",
-        "wdt:P155",
-        "wdt:P179",
-        "wdt:P1889",
-        "wdt:P3180",
-        "wdt:P361",
-        "wdt:P725",
-        "wdt:P973"
-      ],
-      "facets": [
-        "rezics:stylisticallyComparableTo",
-        "rezics:distributedOn",
-        "schema:genre",
-        "schema:keywords",
-        "schema:character",
-        "schema:contributor",
-        "schema:author",
-        "schema:director",
-        "schema:illustrator",
-        "schema:musicBy",
-        "schema:translator",
-        "wdt:P725",
-        "wdt:P179",
-        "schema:inLanguage",
-        "schema:datePublished",
-        "schema:creativeWorkStatus",
-        "rezics:galleryArtwork",
-        "rezics:galleryVideo",
-        "rezics:gamePart",
-        "rezics:storyArc",
-        "wdt:P361",
-        "rezics:alternativeSetting",
-        "rezics:alternativeVersion",
-        "rezics:artbookCounterpart",
-        "rezics:bangumiLegacyVersion",
-        "rezics:bangumiRelatedTo",
-        "rezics:collaborationWith",
-        "rezics:crossMediaCounterpart",
-        "rezics:editionCounterpart",
-        "rezics:expansionCounterpart",
-        "rezics:featuresWork",
-        "rezics:furtherReading",
-        "rezics:representativeEdition",
-        "rezics:sameCharacters",
-        "rezics:sameSetting",
-        "rezics:sideStoryOf",
-        "rezics:spinOffOf",
-        "rezics:summaryOf",
-        "rezics:usesMusic",
-        "schema:citation",
-        "wdt:P144",
-        "wdt:P155",
-        "wdt:P1889"
-      ],
-      "coverRatio": "5:7",
-      "listPresentation": {
-        "imageAspect": "portrait",
-        "keyFacts": [
-          "schema:author",
-          "schema:datePublished",
-          "schema:genre"
-        ]
-      },
-      "schemaOrgType": "https://schema.org/VideoGame",
-      "library": {
-        "profileId": "visual-novel.reading"
-      },
-      "collection": {
-        "property": "rezics:gamePart",
-        "direction": "forward",
-        "capabilities": []
-      },
-      "cardFacetCount": 15,
+      "cardFacetCount": 7,
       "descriptions": {
-        "de": "Eine Visual Novel als Werk, unabhängig von Sprach- oder Plattformveröffentlichungen; Figuren und Mitwirkende sind über Aussagen am Werk verknüpft.",
-        "en": "A visual novel work, independent of its language or platform releases; its characters and staff are linked through work statements.",
-        "es": "Una novela visual como obra, independiente de sus lanzamientos por idioma o plataforma; personajes y equipo se enlazan mediante declaraciones de la obra.",
-        "fr": "Un roman visuel en tant qu’œuvre, indépendant de ses éditions par langue ou plateforme ; personnages et équipe sont liés par les énoncés de l’œuvre.",
-        "ja": "言語や機種ごとのリリースから独立したビジュアルノベル作品。キャラクターやスタッフは作品上の文で関連付けます。",
-        "ko": "언어나 플랫폼별 출시판과 독립된 비주얼 노벨 작품입니다. 캐릭터와 제작진은 작품의 진술로 연결합니다.",
-        "zh-Hans": "独立于各语言或平台发行版的视觉小说作品，角色与工作人员通过作品上的陈述关联。",
-        "zh-Hant": "獨立於各語言或平台發行版的視覺小說作品，角色與工作人員透過作品上的陳述連結。"
+        "de": "Eine vom Entwickler veröffentlichte Version einer Anwendung. Verknüpfen Sie die Anwendung und erfassen Sie Pakete mit eigener Versionsnummer separat.",
+        "en": "A version published by the application developer. Link it to the application and record packages with their own version numbers separately.",
+        "es": "Una versión publicada por quien desarrolla la aplicación. Vincula la aplicación y registra por separado los paquetes que tengan su propia numeración de versiones.",
+        "fr": "Une version publiée par l’équipe de développement de l’application. Reliez-la à l’application et enregistrez séparément les paquets qui ont leur propre numéro de version.",
+        "ja": "開発元が公開したアプリケーションのバージョンです。対象のアプリと関連付け、独自のバージョン番号を持つ配布パッケージは別に記録します。",
+        "ko": "개발자가 배포한 애플리케이션 버전입니다. 해당 애플리케이션에 연결하고 자체 버전 번호가 있는 배포 패키지는 별도로 기록하세요.",
+        "zh-Hans": "由开发者发布的应用版本。请关联对应的应用，有独立版本号的分发包应另行记录。",
+        "zh-Hant": "由開發者發布的應用程式版本。請連結對應的應用程式，有獨立版本號的發行套件應另外記錄。"
       }
     },
     "schema:MusicAlbum": {
@@ -17062,6 +16937,58 @@
         "zh-Hant": "此成員所屬的系列，以位置限定詞記錄系列內編號。"
       }
     },
+    "wdt:P361": {
+      "iri": "http://www.wikidata.org/prop/direct/P361",
+      "labels": {
+        "de": "ist Teil von",
+        "en": "part of",
+        "es": "forma parte de",
+        "fr": "partie de",
+        "ja": "以下の一部分",
+        "ko": "다음의 일부",
+        "zh-Hans": "所属实体",
+        "zh-Hant": "所屬實體"
+      },
+      "mappings": [
+        "wd:P361"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "wdt:P527",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Bestandteile",
+          "en": "Parts",
+          "es": "Partes",
+          "fr": "Parties",
+          "ja": "構成作品",
+          "ko": "구성 작품",
+          "zh-Hans": "组成作品",
+          "zh-Hant": "組成作品"
+        }
+      },
+      "targets": [
+        "schema:CreativeWork"
+      ],
+      "descriptions": {
+        "de": "Das größere Werk, zu dem dieses Werk gehört, etwa eine übergeordnete Geschichte oder Zusammenstellung.",
+        "en": "The larger work containing this work, such as a parent story or compilation.",
+        "es": "La obra mayor que contiene esta obra, como una historia principal o recopilación.",
+        "fr": "L’œuvre plus vaste contenant celle-ci, par exemple un récit principal ou une compilation.",
+        "ja": "この作品を含む、より大きな作品。上位の物語や編集作品などを指定します。",
+        "ko": "이 작품을 포함하는 더 큰 작품입니다. 상위 이야기나 모음집 등을 가리킵니다.",
+        "zh-Hans": "包含此作品的更大作品，如上层故事或作品合集。",
+        "zh-Hant": "包含此作品的更大作品，例如上層故事或作品合集。"
+      }
+    },
     "rezics:penNameOf": {
       "iri": "https://rezics.com/vocab/penNameOf",
       "labels": {
@@ -18002,6 +17929,56 @@
         "zh-Hant": "這部補充性外傳所屬的主線敘事作品。"
       }
     },
+    "rezics:spinOffOf": {
+      "iri": "https://rezics.com/vocab/spinOffOf",
+      "labels": {
+        "de": "Ableger von",
+        "en": "Spin-off of",
+        "es": "Derivada de",
+        "fr": "Dérivé de",
+        "ja": "スピンオフ元",
+        "ko": "스핀오프 원작",
+        "zh-Hans": "外传原作",
+        "zh-Hant": "外傳原作"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "name",
+        "inverse": "wdt:P2512",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Ableger",
+          "en": "Spin-offs",
+          "es": "Obras derivadas",
+          "fr": "Œuvres dérivées",
+          "ja": "スピンオフ作品",
+          "ko": "스핀오프 작품",
+          "zh-Hans": "外传作品",
+          "zh-Hant": "外傳作品"
+        }
+      },
+      "targets": [
+        "schema:CreativeWork"
+      ],
+      "descriptions": {
+        "de": "Das Ursprungswerk, aus dem dieses Spin-off hervorgeht.",
+        "en": "The original work from which this spin-off work derives.",
+        "es": "La obra original de la que deriva esta obra secundaria.",
+        "fr": "L’œuvre d’origine dont dérive cette œuvre secondaire.",
+        "ja": "このスピンオフが派生した元の作品。",
+        "ko": "이 스핀오프 작품이 파생된 원래 작품입니다.",
+        "zh-Hans": "此衍生作品所源自的原始作品。",
+        "zh-Hant": "此衍生作品所源自的原始作品。"
+      }
+    },
     "rezics:spoilerLevel": {
       "iri": "https://rezics.com/vocab/spoilerLevel",
       "labels": {
@@ -18411,14 +18388,14 @@
         "pattern": "^[vrpcs][1-9][0-9]*$"
       },
       "descriptions": {
-        "de": "Eine VNDB-Kennung mit Entitätspräfix, etwa v17, r123, p1 oder s1; keine URL.",
-        "en": "A VNDB identifier with its entity prefix, such as v17, r123, p1 or s1; not a URL.",
-        "es": "Un identificador de VNDB con su prefijo de entidad, como v17, r123, p1 o s1; no una URL.",
-        "fr": "Un identifiant VNDB avec son préfixe d’entité, comme v17, r123, p1 ou s1 ; pas une URL.",
-        "ja": "v17、r123、p1、s1など、種別の接頭辞を含むVNDB識別子。URLではありません。",
-        "ko": "v17, r123, p1, s1처럼 개체 접두사가 포함된 VNDB 식별자입니다. URL이 아닙니다.",
-        "zh-Hans": "带实体前缀的 VNDB 标识，如 v17、r123、p1、s1；不是 URL。",
-        "zh-Hant": "包含實體前綴的 VNDB 識別碼，例如 v17、r123、p1、s1；不是 URL。"
+        "de": "Geben Sie die vollständige VNDB-Kennung ein, etwa v17 für ein Spiel oder r123 für eine Veröffentlichung. Behalten Sie bei anderen Einträgen das Präfix bei, etwa p1 oder s1.",
+        "en": "Enter the full VNDB ID, such as v17 for a game or r123 for a release. Keep the entity prefix for other records, such as p1 or s1.",
+        "es": "Escribe el ID completo de VNDB, como v17 para un juego o r123 para un lanzamiento. Conserva el prefijo en los demás registros, como p1 o s1.",
+        "fr": "Saisissez l’identifiant VNDB complet, par exemple v17 pour un jeu ou r123 pour une édition. Conservez le préfixe pour les autres entrées, comme p1 ou s1.",
+        "ja": "VNDBのIDはゲーム作品ならv17、リリースならr123のように入力します。ほかの項目もp1やs1のように接頭辞を付けてください。",
+        "ko": "VNDB ID는 게임의 경우 v17, 출시판의 경우 r123과 같이 입력하세요. 다른 항목도 p1, s1처럼 접두사를 포함하세요.",
+        "zh-Hans": "请填写完整的 VNDB ID。游戏作品用 v 开头，如 v17，发行版用 r 开头，如 r123。其他条目也要保留前缀，如 p1、s1。",
+        "zh-Hant": "請填寫完整的 VNDB ID。遊戲作品以 v 開頭，如 v17，發行版以 r 開頭，如 r123。其他條目也要保留前綴，如 p1、s1。"
       }
     },
     "wdt:P725": {
@@ -18788,6 +18765,99 @@
         "zh-Hant": "此發行版分級所對應的最低年齡，以年（wd:Q577）為單位的非負整數數量記錄。"
       }
     },
+    "wdt:P1889": {
+      "iri": "http://www.wikidata.org/prop/direct/P1889",
+      "labels": {
+        "de": "verschieden von",
+        "en": "different from",
+        "es": "diferente de",
+        "fr": "à ne pas confondre avec",
+        "ja": "以下と異なる",
+        "ko": "다음과 다름",
+        "zh-Hans": "区别于",
+        "zh-Hant": "相異物"
+      },
+      "mappings": [
+        "wd:P1889"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "world",
+        "order": "name",
+        "symmetric": true
+      },
+      "targets": [
+        "schema:VideoGame"
+      ],
+      "descriptions": {
+        "de": "Ein eigenständiges Spiel, das in derselben Welt eine alternative Geschichte erzählt.",
+        "en": "A distinct game that tells an alternative story in the same setting or continuity.",
+        "es": "Otro juego independiente que cuenta una historia alternativa en el mismo universo.",
+        "fr": "Un jeu distinct qui propose une autre histoire dans le même univers.",
+        "ja": "同じ世界観や設定で別の物語を描く、独立したゲーム作品。",
+        "ko": "같은 세계관이나 배경에서 다른 이야기를 다루는 별개의 게임 작품입니다.",
+        "zh-Hans": "同一世界观或故事背景下，叙述另一条故事线的独立游戏作品。",
+        "zh-Hant": "在相同世界觀或故事背景下，另有故事發展的獨立遊戲作品。"
+      }
+    },
+    "wdt:P144": {
+      "iri": "http://www.wikidata.org/prop/direct/P144",
+      "labels": {
+        "de": "basiert auf",
+        "en": "based on",
+        "es": "basado en",
+        "fr": "basé sur",
+        "ja": "派生元",
+        "ko": "다음에 기반을 두었음",
+        "zh-Hans": "改编自",
+        "zh-Hant": "改編自"
+      },
+      "mappings": [
+        "wd:P144"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "derivation",
+        "order": "name",
+        "inverse": "wdt:P4969",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Adaptionen",
+          "en": "Adaptations",
+          "es": "Adaptaciones",
+          "fr": "Adaptations",
+          "ja": "翻案作品",
+          "ko": "각색 작품",
+          "zh-Hans": "衍生作品",
+          "zh-Hant": "衍生作品"
+        }
+      },
+      "targets": [
+        "schema:CreativeWork"
+      ],
+      "descriptions": {
+        "de": "Die Vorlage für dieses Spiel.",
+        "en": "The original work adapted for this game.",
+        "es": "La obra original en la que se basa el juego.",
+        "fr": "L’œuvre dont ce jeu est adapté.",
+        "ja": "このゲームの原作。",
+        "ko": "이 게임의 원작입니다.",
+        "zh-Hans": "这款游戏改编自哪部作品。",
+        "zh-Hant": "這款遊戲改編自哪部作品。"
+      }
+    },
     "wdt:P437": {
       "iri": "http://www.wikidata.org/prop/direct/P437",
       "labels": {
@@ -18880,14 +18950,14 @@
         "schema:VideoGame"
       ],
       "descriptions": {
-        "de": "Das Grundspiel, das dieses eigenständig identifizierte Zusatzwerk erweitert; keine Werkzuordnung einer Softwareveröffentlichung.",
-        "en": "The base game expanded by this independently identified add-on work; not the work represented by a software release.",
-        "es": "El juego base que amplía esta obra complementaria identificada; no la obra representada por un lanzamiento de software.",
-        "fr": "Le jeu de base qu’étend cette œuvre additionnelle identifiée ; pas l’œuvre représentée par une édition logicielle.",
-        "ja": "この独立した追加作品が拡張する基本ゲーム。ソフトウェアリリースが具体化する作品への関連とは別です。",
-        "ko": "이 독립적인 추가 작품이 확장하는 기본 게임입니다. 소프트웨어 출시판이 구현한 작품을 뜻하지 않습니다.",
-        "zh-Hans": "此独立追加作品所扩展的基础游戏，不是软件发行版体现的作品。",
-        "zh-Hant": "此獨立追加作品所擴充的基礎遊戲，不是軟體發行版體現的作品。"
+        "de": "Das Grundspiel, das dieser Zusatzinhalt erweitert. Verknüpfen Sie eine Veröffentlichung separat mit den enthaltenen Werken.",
+        "en": "The base game expanded by this add-on. Link a distribution to the works it contains separately.",
+        "es": "El juego base que amplía este complemento. Enlaza cada lanzamiento por separado con las obras que incluye.",
+        "fr": "Le jeu de base auquel cette extension ajoute du contenu. Reliez séparément chaque publication aux œuvres qu’elle contient.",
+        "ja": "この追加コンテンツの対象となる本編。各リリースに収録された作品は別途関連付けます。",
+        "ko": "이 추가 콘텐츠가 확장하는 기본 게임입니다. 각 출시판에 수록된 작품은 별도로 연결하세요.",
+        "zh-Hans": "这项追加内容所扩展的游戏本体。发行版收录了哪些作品，请另外关联。",
+        "zh-Hant": "這項追加內容所擴充的遊戲本體。發行版收錄了哪些作品，請另外關聯。"
       }
     },
     "wdt:P155": {
@@ -19569,14 +19639,14 @@
         "wd:Q20631656"
       ],
       "descriptions": {
-        "de": "Die genaue Softwareveröffentlichung, die diese Veröffentlichung ersetzt; unabhängig von der zeitlichen Reihenfolge.",
-        "en": "The exact software release that this release replaces; independent of chronological order.",
-        "es": "El lanzamiento de software exacto que este lanzamiento reemplaza; independiente del orden cronológico.",
-        "fr": "L’édition logicielle exacte que cette édition remplace, indépendamment de l’ordre chronologique.",
-        "ja": "時系列上の前後関係とは別に、このリリースが置き換える特定のソフトウェアリリース。",
-        "ko": "연대순 관계와 별개로 이 출시판이 대체하는 특정 소프트웨어 출시판입니다.",
-        "zh-Hans": "此发行版所取代的确切软件发行版，与时间顺序无关。",
-        "zh-Hant": "此發行版所取代的確切軟體發行版，與時間順序無關。"
+        "de": "Die Spielveröffentlichung, die diese Ausgabe ersetzt. Ein späteres Datum allein belegt keinen Ersatz.",
+        "en": "The game release replaced by this one. A later publication date alone does not establish replacement.",
+        "es": "La versión del juego a la que sustituye esta publicación. Una fecha posterior por sí sola no indica una sustitución.",
+        "fr": "La version du jeu que cette publication remplace. Une date de sortie ultérieure ne suffit pas à établir ce remplacement.",
+        "ja": "このリリースが置き換えるゲームのリリース。発売日の前後だけでは置き換えと判断できません。",
+        "ko": "이 출시판이 대체하는 게임 출시판입니다. 출시일이 더 늦다는 사실만으로는 대체 관계를 알 수 없습니다.",
+        "zh-Hans": "这次发行所取代的游戏发行版。发行时间较晚并不意味着取代了旧版。",
+        "zh-Hant": "這次發行所取代的遊戲發行版。發行時間較晚並不代表取代了舊版。"
       }
     },
     "wdt:P31": {
@@ -21534,201 +21604,6 @@
         "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
-    "wdt:P1889": {
-      "iri": "http://www.wikidata.org/prop/direct/P1889",
-      "labels": {
-        "de": "verschieden von",
-        "en": "different from",
-        "es": "diferente de",
-        "fr": "à ne pas confondre avec",
-        "ja": "以下と異なる",
-        "ko": "다음과 다름",
-        "zh-Hans": "区别于",
-        "zh-Hant": "相異物"
-      },
-      "mappings": [
-        "wd:P1889"
-      ],
-      "datatype": "wikibase-item",
-      "multivalued": true,
-      "qualifiers": [],
-      "value": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-      },
-      "relation": {
-        "group": "world",
-        "order": "name",
-        "symmetric": true
-      },
-      "targets": [
-        "wd:Q689445"
-      ],
-      "descriptions": {
-        "de": "Eine alternative Visual Novel in derselben Welt oder Kontinuität; beide bleiben eigenständige Werke.",
-        "en": "An alternative visual novel work in the same setting or continuity; the two remain distinct works.",
-        "es": "Otra novela visual en el mismo entorno o continuidad; ambas siguen siendo obras distintas.",
-        "fr": "Un autre roman visuel dans le même univers ou la même continuité ; les deux restent des œuvres distinctes.",
-        "ja": "同じ世界や連続性を持つ別のビジュアルノベル作品。二つは独立した作品として扱います。",
-        "ko": "같은 배경이나 연속성을 가진 다른 비주얼 노벨입니다. 두 작품은 별개로 유지됩니다.",
-        "zh-Hans": "同一背景或连续设定中的另一部视觉小说，两者仍是独立作品。",
-        "zh-Hant": "同一背景或連續設定中的另一部視覺小說，兩者仍是獨立作品。"
-      }
-    },
-    "wdt:P144": {
-      "iri": "http://www.wikidata.org/prop/direct/P144",
-      "labels": {
-        "de": "basiert auf",
-        "en": "based on",
-        "es": "basado en",
-        "fr": "basé sur",
-        "ja": "派生元",
-        "ko": "다음에 기반을 두었음",
-        "zh-Hans": "改编自",
-        "zh-Hant": "改編自"
-      },
-      "mappings": [
-        "wd:P144"
-      ],
-      "datatype": "wikibase-item",
-      "multivalued": true,
-      "qualifiers": [],
-      "value": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-      },
-      "relation": {
-        "group": "derivation",
-        "order": "name",
-        "inverse": "wdt:P4969",
-        "acyclic": true,
-        "inverseLabels": {
-          "de": "Adaptionen",
-          "en": "Adaptations",
-          "es": "Adaptaciones",
-          "fr": "Adaptations",
-          "ja": "翻案作品",
-          "ko": "각색 작품",
-          "zh-Hans": "衍生作品",
-          "zh-Hant": "衍生作品"
-        }
-      },
-      "targets": [
-        "schema:CreativeWork"
-      ],
-      "descriptions": {
-        "de": "Das Werk, auf dem diese Visual Novel beruht; bezeichnet die Vorlage statt einer ungerichteten Medienverbindung.",
-        "en": "A creative work on which this visual novel is based; identifies the source work rather than an unspecified cross-media connection.",
-        "es": "La obra en la que se basa esta novela visual; identifica la fuente y no un vínculo entre medios sin dirección.",
-        "fr": "L’œuvre sur laquelle repose ce roman visuel ; identifie la source plutôt qu’un lien indéterminé entre médias.",
-        "ja": "このビジュアルノベルが原作とする創作作品。方向不明の別媒体の関連ではなく、元の作品を示します。",
-        "ko": "이 비주얼 노벨의 바탕이 된 창작 작품입니다. 방향 없는 매체 간 연결 대신 원작을 특정합니다.",
-        "zh-Hans": "此视觉小说所依据的创作作品，明确指出原作，而非无方向的跨媒介关联。",
-        "zh-Hant": "此視覺小說所依據的創作作品，明確指出原作，而非無方向的跨媒介關聯。"
-      }
-    },
-    "wdt:P361": {
-      "iri": "http://www.wikidata.org/prop/direct/P361",
-      "labels": {
-        "de": "ist Teil von",
-        "en": "part of",
-        "es": "forma parte de",
-        "fr": "partie de",
-        "ja": "以下の一部分",
-        "ko": "다음의 일부",
-        "zh-Hans": "所属实体",
-        "zh-Hant": "所屬實體"
-      },
-      "mappings": [
-        "wd:P361"
-      ],
-      "datatype": "wikibase-item",
-      "multivalued": true,
-      "qualifiers": [],
-      "value": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-      },
-      "relation": {
-        "group": "membership",
-        "order": "name",
-        "inverse": "wdt:P527",
-        "acyclic": true,
-        "inverseLabels": {
-          "de": "Bestandteile",
-          "en": "Parts",
-          "es": "Partes",
-          "fr": "Parties",
-          "ja": "構成作品",
-          "ko": "구성 작품",
-          "zh-Hans": "组成作品",
-          "zh-Hant": "組成作品"
-        }
-      },
-      "targets": [
-        "schema:CreativeWork"
-      ],
-      "descriptions": {
-        "de": "Das größere Werk, zu dem dieses Werk gehört, etwa eine übergeordnete Geschichte oder Zusammenstellung.",
-        "en": "The larger work containing this work, such as a parent story or compilation.",
-        "es": "La obra mayor que contiene esta obra, como una historia principal o recopilación.",
-        "fr": "L’œuvre plus vaste contenant celle-ci, par exemple un récit principal ou une compilation.",
-        "ja": "この作品を含む、より大きな作品。上位の物語や編集作品などを指定します。",
-        "ko": "이 작품을 포함하는 더 큰 작품입니다. 상위 이야기나 모음집 등을 가리킵니다.",
-        "zh-Hans": "包含此作品的更大作品，如上层故事或作品合集。",
-        "zh-Hant": "包含此作品的更大作品，例如上層故事或作品合集。"
-      }
-    },
-    "rezics:spinOffOf": {
-      "iri": "https://rezics.com/vocab/spinOffOf",
-      "labels": {
-        "de": "Ableger von",
-        "en": "Spin-off of",
-        "es": "Derivada de",
-        "fr": "Dérivé de",
-        "ja": "スピンオフ元",
-        "ko": "스핀오프 원작",
-        "zh-Hans": "外传原作",
-        "zh-Hant": "外傳原作"
-      },
-      "mappings": [],
-      "datatype": "wikibase-item",
-      "multivalued": true,
-      "qualifiers": [],
-      "value": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-      },
-      "relation": {
-        "group": "derivation",
-        "order": "name",
-        "inverse": "wdt:P2512",
-        "acyclic": true,
-        "inverseLabels": {
-          "de": "Ableger",
-          "en": "Spin-offs",
-          "es": "Obras derivadas",
-          "fr": "Œuvres dérivées",
-          "ja": "スピンオフ作品",
-          "ko": "스핀오프 작품",
-          "zh-Hans": "外传作品",
-          "zh-Hant": "外傳作品"
-        }
-      },
-      "targets": [
-        "schema:CreativeWork"
-      ],
-      "descriptions": {
-        "de": "Das Ursprungswerk, aus dem dieses Spin-off hervorgeht.",
-        "en": "The original work from which this spin-off work derives.",
-        "es": "La obra original de la que deriva esta obra secundaria.",
-        "fr": "L’œuvre d’origine dont dérive cette œuvre secondaire.",
-        "ja": "このスピンオフが派生した元の作品。",
-        "ko": "이 스핀오프 작품이 파생된 원래 작품입니다.",
-        "zh-Hans": "此衍生作品所源自的原始作品。",
-        "zh-Hant": "此衍生作品所源自的原始作品。"
-      }
-    },
     "schema:about": {
       "iri": "http://schema.org/about",
       "labels": {
@@ -22665,6 +22540,45 @@
         }
       }
     },
+    "catalogue/applications": {
+      "labels": {
+        "de": "Anwendungen",
+        "en": "Software applications",
+        "es": "Aplicaciones",
+        "fr": "Applications",
+        "ja": "アプリケーション",
+        "ko": "응용 소프트웨어",
+        "zh-Hans": "应用软件",
+        "zh-Hant": "應用軟體"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:SoftwareApplication"
+          ]
+        }
+      }
+    },
+    "catalogue/applications-and-games": {
+      "labels": {
+        "de": "Anwendungen und Videospiele",
+        "en": "Applications and video games",
+        "es": "Aplicaciones y videojuegos",
+        "fr": "Applications et jeux vidéo",
+        "ja": "アプリケーションとゲーム",
+        "ko": "응용 소프트웨어와 비디오 게임",
+        "zh-Hans": "应用软件和电子游戏",
+        "zh-Hant": "應用軟體與電子遊戲"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:SoftwareApplication",
+            "schema:VideoGame"
+          ]
+        }
+      }
+    },
     "catalogue/assets": {
       "labels": {
         "de": "Kreativmaterial und Versionen",
@@ -23328,11 +23242,23 @@
         "zh-Hant": "全部視覺小說"
       },
       "filter": {
-        "type": {
-          "in": [
-            "wd:Q689445"
-          ]
-        }
+        "and": [
+          {
+            "type": {
+              "in": [
+                "schema:VideoGame"
+              ]
+            }
+          },
+          {
+            "statement": {
+              "property": "schema:genre",
+              "in": [
+                "https://rezics.com/schemes/game-genre/visual-novel"
+              ]
+            }
+          }
+        ]
       }
     },
     "visual-novel/before-2000": {
@@ -23352,6 +23278,14 @@
             "type": {
               "in": [
                 "wd:Q20631656"
+              ]
+            }
+          },
+          {
+            "statement": {
+              "property": "schema:exampleOfWork",
+              "in": [
+                "https://rezics.com/schemes/game-genre/visual-novel"
               ]
             }
           },
@@ -23378,11 +23312,23 @@
         "zh-Hant": "全部視覺小說發行"
       },
       "filter": {
-        "type": {
-          "in": [
-            "wd:Q20631656"
-          ]
-        }
+        "and": [
+          {
+            "type": {
+              "in": [
+                "wd:Q20631656"
+              ]
+            }
+          },
+          {
+            "statement": {
+              "property": "schema:exampleOfWork",
+              "in": [
+                "https://rezics.com/schemes/game-genre/visual-novel"
+              ]
+            }
+          }
+        ]
       }
     }
   },
@@ -24976,6 +24922,30 @@
                     "other": "分鐘"
                   }
                 }
+              },
+              {
+                "id": "percent",
+                "dimension": "percent",
+                "precision": 2,
+                "minimum": "0",
+                "maximum": "100",
+                "totalPolicy": "forbidden",
+                "identity": {
+                  "kind": "none"
+                },
+                "structure": {
+                  "kind": "none"
+                },
+                "labels": {
+                  "en": "percent",
+                  "de": "Prozent",
+                  "es": "porcentaje",
+                  "fr": "pourcentage",
+                  "ja": "パーセント",
+                  "ko": "퍼센트",
+                  "zh-Hans": "百分比",
+                  "zh-Hant": "百分比"
+                }
               }
             ]
           }
@@ -25831,190 +25801,6 @@
                   "zh-Hant": {
                     "other": "分鐘"
                   }
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "copies": {
-        "kinds": [
-          {
-            "id": "physical",
-            "statuses": [
-              {
-                "id": "owned",
-                "labels": {
-                  "en": "Owned",
-                  "de": "Im Besitz",
-                  "es": "En propiedad",
-                  "fr": "Possédé",
-                  "ja": "所持",
-                  "ko": "소장",
-                  "zh-Hans": "拥有",
-                  "zh-Hant": "擁有"
-                }
-              },
-              {
-                "id": "disposed",
-                "labels": {
-                  "en": "Disposed",
-                  "de": "Abgegeben",
-                  "es": "Desprendido",
-                  "fr": "Cédé",
-                  "ja": "手放した",
-                  "ko": "처분함",
-                  "zh-Hans": "已处置",
-                  "zh-Hant": "已處置"
-                }
-              }
-            ],
-            "labels": {
-              "en": "Physical",
-              "de": "Physisch",
-              "es": "Físico",
-              "fr": "Physique",
-              "ja": "物理",
-              "ko": "실물",
-              "zh-Hans": "实体",
-              "zh-Hant": "實體"
-            }
-          },
-          {
-            "id": "digital",
-            "statuses": [
-              {
-                "id": "owned",
-                "labels": {
-                  "en": "Owned",
-                  "de": "Im Besitz",
-                  "es": "En propiedad",
-                  "fr": "Possédé",
-                  "ja": "所持",
-                  "ko": "소장",
-                  "zh-Hans": "拥有",
-                  "zh-Hant": "擁有"
-                }
-              }
-            ],
-            "labels": {
-              "en": "Digital",
-              "de": "Digital",
-              "es": "Digital",
-              "fr": "Numérique",
-              "ja": "デジタル",
-              "ko": "디지털",
-              "zh-Hans": "数字",
-              "zh-Hant": "數位"
-            }
-          }
-        ]
-      }
-    },
-    "visual-novel.reading": {
-      "id": "visual-novel.reading",
-      "importSources": [],
-      "entryStateSet": {
-        "id": "legacy-five",
-        "states": [
-          {
-            "id": "planned",
-            "role": "planned",
-            "labels": {
-              "en": "Want to read",
-              "de": "Möchte lesen",
-              "es": "Quiero leer",
-              "fr": "Envie de lire",
-              "ja": "読みたい",
-              "ko": "읽고 싶음",
-              "zh-Hans": "想读",
-              "zh-Hant": "想讀"
-            }
-          },
-          {
-            "id": "in_progress",
-            "role": "active",
-            "labels": {
-              "en": "Currently reading",
-              "de": "Lese gerade",
-              "es": "Estoy leyendo",
-              "fr": "Lecture en cours",
-              "ja": "読書中",
-              "ko": "읽는 중",
-              "zh-Hans": "正在读",
-              "zh-Hant": "正在讀"
-            }
-          },
-          {
-            "id": "completed",
-            "role": "completed",
-            "labels": {
-              "en": "Read",
-              "de": "Gelesen",
-              "es": "Leído",
-              "fr": "Lu",
-              "ja": "読了",
-              "ko": "읽음",
-              "zh-Hans": "已读",
-              "zh-Hant": "已讀"
-            }
-          },
-          {
-            "id": "paused",
-            "role": "paused",
-            "labels": {
-              "en": "Paused",
-              "de": "Pausiert",
-              "es": "En pausa",
-              "fr": "En pause",
-              "ja": "中断",
-              "ko": "일시 중지",
-              "zh-Hans": "暂停",
-              "zh-Hant": "暫停"
-            }
-          },
-          {
-            "id": "dropped",
-            "role": "dropped",
-            "labels": {
-              "en": "Dropped",
-              "de": "Abgebrochen",
-              "es": "Abandonado",
-              "fr": "Abandonné",
-              "ja": "断念",
-              "ko": "중단",
-              "zh-Hans": "放弃",
-              "zh-Hant": "放棄"
-            }
-          }
-        ]
-      },
-      "progress": {
-        "allowed": [
-          {
-            "mode": "scalar_amount",
-            "units": [
-              {
-                "id": "percent",
-                "dimension": "percent",
-                "minimum": "0",
-                "maximum": "100",
-                "totalPolicy": "optional",
-                "identity": {
-                  "kind": "none"
-                },
-                "structure": {
-                  "kind": "none"
-                },
-                "labels": {
-                  "en": "percent",
-                  "de": "Prozent",
-                  "es": "porcentaje",
-                  "fr": "pourcentage",
-                  "ja": "パーセント",
-                  "ko": "퍼센트",
-                  "zh-Hans": "百分比",
-                  "zh-Hant": "百分比"
                 }
               }
             ]
