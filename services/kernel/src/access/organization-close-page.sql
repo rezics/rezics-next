@@ -10,7 +10,7 @@ WITH input AS NOT MATERIALIZED (
   WHERE w.route = i.route AND w.organization_id = i.organization_id
     AND m.row_key > COALESCE(w.cursor_row_key, '00000000-0000-0000-0000-000000000000'::uuid)
   ORDER BY m.row_key
-  LIMIT 100
+  LIMIT :page_size::integer
 ), removed AS (
   DELETE FROM access.organization_member m
   USING input i
@@ -26,7 +26,7 @@ WITH input AS NOT MATERIALIZED (
   RETURNING s.member_account_id, s.reservation_id
 ), checkpoint AS (
   UPDATE access.organization_close w
-  SET cursor_row_key = CASE WHEN (SELECT count(*) FROM batch) = 100
+  SET cursor_row_key = CASE WHEN (SELECT count(*) FROM batch) = :page_size::integer
     THEN (SELECT row_key FROM batch ORDER BY row_key DESC LIMIT 1) END
   FROM input i
   WHERE w.route = i.route AND w.organization_id = i.organization_id

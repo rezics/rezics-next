@@ -6,6 +6,7 @@ import { routeOf } from '../route/route.ts';
 import { createLifecycleInternals, LifecycleDeniedError } from './lifecycle.ts';
 import { lifecycleExecutor } from './lifecycle-20261025094010-command.ts';
 import read from './organization-close-read.sql';
+import pageRoles from './organization-close-page-roles.sql';
 import page from './organization-close-page.sql';
 import finish from './organization-close-finish.sql';
 import release from './organization-close-release.sql';
@@ -13,6 +14,8 @@ import inverse from './organization-close-inverse.sql';
 import terminal from './membership-inverse-20261025093747-terminal.sql';
 
 const workflowName = 'accounts.organization-close-page';
+// One organization and at most 63 distinct participants per original.
+const pageSize = 63;
 function allow(value: unknown): asserts value {
   if (!value) throw new LifecycleDeniedError();
 }
@@ -32,17 +35,50 @@ export function createOrganizationCloseRunner(config: { pool: Pool; clock?: () =
     const route = routeOf(organizationId);
     allow(route !== null && Number.isSafeInteger(sequence) && sequence >= 0);
     const key = `organization-close:${organizationId}:${sequence}`;
+    let pageMembers: Set<string>;
+    let pageHandle: string | null;
     const snapshot = await execute(
-      { route, id: organizationId, kind: 'organization-close.page', key, input: { sequence } },
+      {
+        route,
+        id: organizationId,
+        kind: 'organization-close.page',
+        key,
+        input: { sequence },
+        history: async (tx) => {
+          const work = await read.run(tx, { route, organization_id: organizationId });
+          allow(work && work.step === sequence && !work.complete);
+          const rows = await pageRoles.run(tx, {
+            route,
+            organization_id: organizationId,
+            after: work.cursorRowKey,
+            page_size: pageSize,
+          });
+          pageMembers = new Set(rows.map((row) => row.accountId));
+          pageHandle = work.handle;
+          return {
+            subject: organizationId,
+            member: [...pageMembers],
+            owner: rows.filter((row) => row.role === 'owner').map((row) => row.accountId),
+          };
+        },
+      },
       async (tx, transactionId) => {
-        const work = await read.run(tx, { route, organization_id: organizationId });
-        allow(work && work.step === sequence && !work.complete);
-        const result = await page.run(tx, { route, organization_id: organizationId, transaction_id: transactionId });
-        allow(result);
+        const result = await page.run(tx, {
+          route,
+          organization_id: organizationId,
+          transaction_id: transactionId,
+          page_size: pageSize,
+        });
+        allow(
+          result &&
+            Array.isArray(result.members) &&
+            pageMembers.size === result.members.length &&
+            result.members.every((id) => pageMembers.has(id)),
+        );
         return {
           count: result.count,
           members: result.members as string[],
-          handle: work.handle,
+          handle: pageHandle,
         };
       },
     );
@@ -68,6 +104,7 @@ export function createOrganizationCloseRunner(config: { pool: Pool; clock?: () =
           route: memberRoute,
           id: accountId,
           kind: 'organization-close.release',
+          history: { subject: organizationId, member: accountId },
           key: `organization-close:${organizationId}:${member.reservationId}`,
           input: { organizationId, reservationId: member.reservationId },
         },
@@ -87,7 +124,17 @@ export function createOrganizationCloseRunner(config: { pool: Pool; clock?: () =
         },
       );
     }
-    const complete = snapshot.value.count < 100;
+    // An older in-flight page can have up to 100 members. A replay of
+    // exactly 63 needs the original cursor to distinguish a former last page.
+    let complete = snapshot.value.count !== pageSize && snapshot.value.count < 100;
+    if (snapshot.replayed && snapshot.value.count === pageSize) {
+      const work = await withConnection(config.pool, (client) =>
+        read.run(client, { route, organization_id: organizationId }),
+      );
+      allow(work && work.step >= sequence);
+      complete =
+        (work.step === sequence + 1 && work.complete) || (work.step === sequence && work.cursorRowKey === null);
+    }
     if (complete && snapshot.value.handle) {
       const work = await withConnection(config.pool, (client) =>
         read.run(client, { route, organization_id: organizationId }),
@@ -100,7 +147,14 @@ export function createOrganizationCloseRunner(config: { pool: Pool; clock?: () =
       });
     }
     await execute(
-      { route, id: organizationId, kind: 'organization-close.completed', key: `${key}:finish`, input: { sequence } },
+      {
+        route,
+        id: organizationId,
+        kind: 'organization-close.completed',
+        history: { subject: organizationId },
+        key: `${key}:finish`,
+        input: { sequence },
+      },
       async (tx) => {
         await finish.run(tx, { route, organization_id: organizationId, step: sequence, complete });
         return { accountId: organizationId };
