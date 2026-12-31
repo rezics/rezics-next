@@ -215,7 +215,9 @@ Keep this panel open. Copy the request to the private file in your trusted host 
 `approve` in the owner terminal. The host checks the same account, list and filter definition.
 Your assistant can follow the results one page at a time, even after a page with no matches.
 The assistant sees the scope, progress, counts and a short-lived receipt. For an order it
-also sees the chosen entries’ numbers, ranks and available titles.
+also sees the chosen entries’ numbers, ranks and available titles. Counts and ranks cover
+only the results the connection can see. If it skips unavailable entries, positions can
+differ from your saved list. Use the original editor numbers when reviewing the order.
 
 After a count, close the panel. To request an order, start again with at least two entries.
 For a host proposal, run `return` in the owner terminal and review the suggested order.

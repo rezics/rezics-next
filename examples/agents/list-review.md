@@ -88,11 +88,18 @@ and step. The host supplies every cursor, occurrence and filter. For example, if
 
 Use 2–20 distinct approved numbers. Give a single-line reason of up to 240 characters
 and a boolean uncertainty flag for each. Numbers name slots in the original editor draft.
-For a whole list, `visibleRows` counts readable entries and `unavailableRows` counts
-unreadable slots that the service shows to a curator. Those slots count toward saved
-positions. Never guess what an unavailable slot contains. A selected slot must be readable.
-Filtered ranks count matching canonical Subjects in ID order. Multiple placements of one
-work can have the same filtered rank. A rank alone says nothing about reading order.
+Use the original Web `number` in a proposal. Interpret `rank` according to `rankBasis`.
+
+- `returned-occurrences` follows the entries returned in list order. `visibleRows` counts
+  readable entries. `returnedUnavailableRows` counts only the unavailable placeholders
+  returned to a curator. Each placeholder takes a rank. A read-only connection can skip
+  those entries entirely, even a full page. Zero placeholders cannot prove that every
+  saved entry was readable. Never infer a saved position or a list total from these counts.
+  For example, Web entries 2 and 5 can have ranks 1 and 2. Use 2 and 5 in the reply.
+- `matching-subjects` follows readable matching Subjects in ID order. `visibleRows` counts
+  these results. Repeated placements of one work can share a filtered rank.
+
+A selected entry must be readable. A rank alone says nothing about reading order.
 Flag uncertainty and skip unsupported choices. A withheld selection or changed evidence
 ends the review. A `numberOnly` label means the title was absent, contained an identifier
 or had no exact reader. Unlisted lists use numbered positions for a whole-list
@@ -101,7 +108,7 @@ suggestions in that case.
 
 ## Return to the editor
 
-Run `bun examples/agents/list-review.ts return`. Check the total, numbers, titles, order,
+Run `bun examples/agents/list-review.ts return`. Check the returned counts, Web numbers, titles, order,
 reasons and uncertainty. Press Enter to keep it pending or type `return` to approve.
 The host verifies the selection again and closes the checkpoint before printing one compact
 JSON reply. Paste **only the final JSON line** into the original Web panel. Check the suggested

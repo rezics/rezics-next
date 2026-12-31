@@ -1,5 +1,5 @@
 import { expect, setSystemTime, test } from 'bun:test';
-import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentActions, personalAgentAllows } from '@rezics/auth-contract';
 import {
   createCollectionReviewHost,
   inspectCollectionReview,
@@ -181,7 +181,11 @@ test('a filtered review binds 17 occurrences of the same work across 300 matches
   expect(await call(resumed, propose, { receipt, order })).toMatchObject({ phase: 'proposed' });
   expect(await resumed.finish(() => false)).toBeNull();
   const reply = await resumed.finish(
-    (preview) => preview.pages === 4 && preview.rows === 300 && preview.items.length === 17,
+    (preview) =>
+      preview.rankBasis === 'matching-subjects' &&
+      preview.pages === 4 &&
+      preview.visibleRows === 300 &&
+      preview.items.length === 17,
   );
   expect(reply).toEqual({ version: 1, kind: 'list', ticket, order });
   const context = {
@@ -216,7 +220,7 @@ test('empty returnEntries never widen a filtered read or enable a return, includ
   const before = sent.length;
   expect(await call(review, step, { receipt: wait.receipt })).toMatchObject({ phase: 'preparing' });
   expect(sent.length).toBe(before);
-  expect(inspectCollectionReview(store)).toMatchObject({ pages: 0, rows: 0 });
+  expect(inspectCollectionReview(store)).toMatchObject({ pages: 0, visibleRows: 0 });
   const other = fixture();
   other.collection.visibility = 'unlisted';
   other.native.page = () => json(200, { members: [], next: null });
@@ -224,6 +228,7 @@ test('empty returnEntries never widen a filtered read or enable a return, includ
   expect(await call(complete, step, { receipt: (await call(complete)).receipt })).toEqual({
     phase: 'complete',
     scope: 'all-matches',
+    rankBasis: 'matching-subjects',
     pages: 1,
     visibleRows: 0,
   });
@@ -341,16 +346,32 @@ test('withdrawal while a page is in flight withholds its result and prevents the
   expect(inspectCollectionReview(store).phase).toBe('closed');
 });
 
-test('withheld manual slots preserve pagination and ranks without disclosing identities or supplying evidence', async () => {
-  for (const selected of [false, true]) {
+test('manual ranks follow the returned rows while Web numbers identify the selected occurrences', async () => {
+  for (const [management, selected] of [
+    [false, true],
+    [true, false],
+    [true, true],
+  ] as const) {
     const { settings, store, native, rows } = fixture(false);
-    const hidden = (id: string) => ({ id, target: null, subjectId: null, resource: null, note: 'private owner note' });
-    const before = hidden(Bun.randomUUIDv7());
-    const between = hidden(Bun.randomUUIDv7());
+    if (management) settings.personalSession.scopes.push('agent_collections:write');
+    const actions = personalAgentActions(settings.personalSession.scopes, 'collection_member.list');
+    // Only the curator management projection receives unreadable placements. The first raw
+    // window has no readable members. The next has readable occurrences at Web numbers 2 and 5.
+    const hidden = Array.from({ length: 103 }, () => ({
+      id: Bun.randomUUIDv7(),
+      target: null,
+      subjectId: null,
+      resource: null,
+      note: 'private owner note',
+    }));
+    const showSlots = actions?.includes('collection:update');
     native.page = (cursor) =>
       cursor === null
-        ? json(200, { members: [before], next: 'owner-next' })
-        : json(200, { members: [rows[0], between, rows[1]], next: null });
+        ? json(200, { members: showSlots ? hidden.slice(0, 100) : [], next: 'owner-next' })
+        : json(200, {
+            members: showSlots ? [hidden[100], rows[0], hidden[101], hidden[102], rows[1]] : rows.slice(0, 2),
+            next: null,
+          });
     const review = await createCollectionReviewHost(
       settings,
       store,
@@ -358,24 +379,46 @@ test('withheld manual slots preserve pagination and ranks without disclosing ide
       () => true,
     );
     const first = await call(review, step, { receipt: (await call(review)).receipt });
-    expect(first).toMatchObject({ phase: 'reading', pages: 1, visibleRows: 0, unavailableRows: 1 });
+    expect(first).toMatchObject({
+      phase: 'reading',
+      pages: 1,
+      visibleRows: 0,
+      returnedUnavailableRows: management ? 100 : 0,
+    });
     const last = await call(review, step, { receipt: first.receipt });
-    expect(last).toMatchObject({
-      phase: selected ? 'ready' : 'complete',
+    const counts = {
       pages: 2,
       visibleRows: 2,
-      unavailableRows: 2,
+      returnedUnavailableRows: management ? 103 : 0,
+    };
+    expect(last).toMatchObject({
+      phase: selected ? 'ready' : 'complete',
+      rankBasis: 'returned-occurrences',
+      ...counts,
     });
+    expect(inspectCollectionReview(store)).toMatchObject(counts);
     const verified = await call(review);
     const data = JSON.stringify([store.load(), first, last, verified]);
-    for (const privateValue of [before.id, between.id, before.note]) expect(data).not.toContain(privateValue);
+    for (const privateValue of [hidden[0]!.id, hidden[101]!.id, hidden[0]!.note])
+      expect(data).not.toContain(privateValue);
     if (!selected) continue;
-    expect(verified.items.map((item) => item.rank)).toEqual([2, 4]);
+    expect(verified.items.map(({ number, rank }) => [number, rank])).toEqual([
+      [2, management ? 102 : 1],
+      [5, management ? 105 : 2],
+    ]);
     await call(review, propose, { receipt: verified.receipt, order });
+    if (!management) {
+      const reply = await review.finish((decision) => {
+        expect(decision).toMatchObject({ rankBasis: 'returned-occurrences', ...counts });
+        return true;
+      });
+      expect(reply).toEqual({ version: 1, kind: 'list', ticket, order });
+      continue;
+    }
     await expect(
       review.finish((decision) => {
-        expect(decision.unavailableRows).toBe(2);
-        native.page = () => json(200, { members: [hidden(rows[0]!.id), between, rows[1]], next: null });
+        expect(decision).toMatchObject({ rankBasis: 'returned-occurrences', ...counts });
+        native.page = () => json(200, { members: [{ ...hidden[100], id: rows[0]!.id }, rows[1]], next: null });
         return true;
       }),
     ).rejects.toThrow();
