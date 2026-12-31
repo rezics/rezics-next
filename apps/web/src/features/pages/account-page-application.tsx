@@ -6,7 +6,8 @@ import { viewIsPublic, accountPublicationSource } from './account-profile-readin
 export { accountCollectionWindowReading } from './account-profile-reading';
 import type { OverviewValue } from './overview-context';
 import { Failed, Preview, sectionClass, useOverview, viewHref } from './overview-section';
-import { isRecord, linkClass, linkColor } from './shared';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { isRecord, linkClass } from './shared';
 import {
   contributionCoordinateIsBounded,
   unavailableContributionActions,
@@ -59,7 +60,7 @@ export type AccountListSpec = {
   row: (item: Record<string, unknown>, value: OverviewValue, index: number) => ReactNode;
 };
 
-/** The first page of one of the account's lists. A preview links to the view; a view links to the next page. */
+/** A preview links to the view. Only an installed route knows the current page address. */
 export function AccountList({ props, spec }: { props: Record<string, unknown>; spec: AccountListSpec }) {
   const state = useOverview(props.id);
   const profilePort = useContext(AccountProfileContext);
@@ -257,6 +258,26 @@ function AccountListContent({
       list
     );
   if (paged) {
+    // A bare composition may contain a continued read without carrying its current address.
+    const coordinate =
+      actionPage?.view === spec.view && actionPage.page.account?.id === value.account.id
+        ? actionPage.cursor
+        : undefined;
+    const navigation =
+      windowRoute && actionView && windowOwner ? (
+        windowControls('admitted', next)
+      ) : windowed ? (
+        <CollectionControls {...(items.length || next ? { next } : {})} locale={value.locale} />
+      ) : (!windowRoute || !actionView) && canOpenView ? (
+        <VisitedPageNavigation
+          current={coordinate ?? undefined}
+          trail={coordinate === undefined ? { page: null, prior: [] } : undefined}
+          offered={next}
+          locale={value.locale}
+          section={title}
+          href={(target) => (target === undefined ? (view ?? '?') : `?cursor=${encodeURIComponent(target)}`)}
+        />
+      ) : null;
     if (items.length === 0 && !next)
       return (
         <section
@@ -277,8 +298,7 @@ function AccountListContent({
               <EmptyDescription>{m.agent_empty({}, { locale: value.locale as never })}</EmptyDescription>
             </EmptyHeader>
           </Empty>
-          {windowRoute && actionView && windowOwner ? windowControls('admitted', next) : null}
-          {windowed && <CollectionControls locale={value.locale} />}
+          {navigation}
         </section>
       );
     return (
@@ -295,24 +315,7 @@ function AccountListContent({
         {order}
         {actionView ? spec.recovery?.(items, value.locale) : null}
         {actionList}
-        {windowRoute && actionView && windowOwner ? (
-          windowControls('admitted', next)
-        ) : windowed ? (
-          <CollectionControls next={next} locale={value.locale} />
-        ) : (
-          (!windowRoute || !actionView) &&
-          next &&
-          (spec.kind !== 'accountCollections' || collectionPagesAdmitted) && (
-            <a
-              data-slot="continuation"
-              rel="next"
-              href={`?cursor=${encodeURIComponent(next)}`}
-              className={`${linkClass} ${linkColor} inline-flex items-center text-sm font-medium hover:underline`}
-            >
-              {m.threads_next_page({}, { locale: value.locale as never })}
-            </a>
-          )
-        )}
+        {navigation}
       </section>
     );
   }

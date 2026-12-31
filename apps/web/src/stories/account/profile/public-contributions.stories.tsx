@@ -689,7 +689,7 @@ export const DedicatedSparseContinuation: Story = {
     await contributionsReady(canvasElement);
     await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(0);
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!;
-    await expect(within(section).getByRole('link', { name: m.threads_next_page() })).toHaveAttribute(
+    await expect(await within(section).findByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       '?cursor=signed%2B%2F%3Dnext',
     );

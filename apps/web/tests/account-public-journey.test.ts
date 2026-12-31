@@ -658,11 +658,13 @@ test('dedicated contribution pages use the real signed continuation once with th
     const sparse = contributionSection(await renderList(next, spec.view), spec.slot);
     expect(renderedRows(sparse)).toHaveLength(0);
     expect(sparse).toContain('href="?cursor=second%2B%2F%3Dsigned"');
+    expect(fragment(sparse).querySelector('nav a[rel="next"]')).not.toBeNull();
+    expect(fragment(sparse).querySelector('nav [aria-current="page"]')).toBeNull();
     expect(sparse).not.toContain(m.agent_empty());
     expect(next.account).toEqual(page.account);
     if (spec.view === 'collections') {
       const closed = contributionSection(await visitorCollections(next, []), spec.slot);
-      expect(closed).not.toContain('data-slot="continuation"');
+      expect(closed).not.toContain('rel="next"');
     }
   }
 });
@@ -675,7 +677,7 @@ test('contribution empty, missing, malformed, denied, preparing, expired and una
     body.next = null;
     const empty = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(empty).toContain(m.agent_empty());
-    expect(empty).not.toContain('data-slot="continuation"');
+    expect(empty).not.toContain('rel="next"');
     for (const [status, message, recovery] of [
       [403, m.public_account_denied(), null],
       [202, m.public_account_preparing(), 'retry'],
@@ -687,7 +689,7 @@ test('contribution empty, missing, malformed, denied, preparing, expired and una
       const failed = contributionSection(await renderList(page, spec.view), spec.slot);
       expect(failed).toContain(message);
       expect(failed).not.toContain(m.agent_empty());
-      expect(failed).not.toContain('data-slot="continuation"');
+      expect(failed).not.toContain('rel="next"');
       if (recovery) {
         expect(failed).toContain(`data-slot="${recovery}"`);
         expect(failed).toContain(recovery === 'retry' ? 'href=""' : `href="/en/@mira/${spec.view}"`);
