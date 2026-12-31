@@ -124,9 +124,43 @@ the exact committed receipt and its write basis without restoring authority or e
 Decision: existing action executors honor a legacy chunk admission hook when supplied; its absence does not replace or bypass native current-authority admission.
 A completed header with pending rows is an irreversible stop marker under the same lock as effects; pending
 outcomes drain in pages of 100. Cancellation never rolls back a completed effect. Expired execution cancels the
-remaining targets; result reads close at 48 hours. The indexed native expiry page removes at most 100 manifest rows
-and one root per command. Accounts' existing `bulk_target` erasure phase also drains empty operation roots using
-its existing 100-row budget; it remains the erasure authority.
+remaining targets.
+
+## Result expiry and remote receipts
+
+At 48 hours the result closes to reads and command replays. A retained manifest cannot extend the deadline.
+The [live sweep](collection-bulk-retention.ts) holds the initiating account and locks one expired operation.
+A tombstone leaves the manifest with the [terminal participant](erasure-participant.md#bulk-targets-and-owner-manifests).
+Only [History](../history/adapters/library-bulk-receipts.ts) can authorize receipt minimization under
+[Accounts' barrier](../../../../docs/capabilities/accounts/deletion.md#shared-history-participant).
+
+Deleting an acknowledged remote target at 48 hours used to lose the source evidence required by History.
+Now [remote cleanup](collection-bulk-expiry-remote.sql) verifies the exact source, target, receipt, transaction,
+terminal state and complete response. It atomically replaces the private row with a `bulk_receipt_ack` record
+for the lifetime of the permanent native receipt skeleton. The source route and destination transaction ID
+key a 32-byte SHA-256 digest of the acknowledged PostgreSQL JSONB text. This record contains no account,
+command key, target, operation ID or outcome. It cannot recover a result or authorize a write.
+A conflicting digest prevents removal. The original receipt and every copied account role remain with History.
+
+A never-confirmed preview can retire without a receipt only after checking the active destination and every
+retained native key for the exact unused target. A cancellation before confirmation leaves `confirmed_at`
+empty and can retire on that same proof. A confirmed target without an exact acknowledgement stays pending.
+Two routes in one partition still require the remote proof. A moved, missing or fenced home stays eligible
+for another pass.
+
+Each pass uses a fixed cutoff and seeks the partial expiry index by route, deadline and operation ID.
+One command locks at most 100 raw ordinals before filtering. Each remote ordinal checks up to four keyed
+versions and the raw key, stopping at two matches. One pass visits at most ten pages per operation and
+removes a header only after proving all children are gone. The cursor advances by the last inspected
+ordinal and then by the header key, including fully blocked pages and tied deadlines. After a complete
+pass, unresolved operations leave the live index but remain on the account erasure indexes. A late
+[acknowledgement](collection-bulk-acknowledge-operation.sql) reopens live cleanup and changes the revision
+so an older pass cannot put it back on hold.
+
+The [native receipt case](../../test/library/collection-bulk-history-producer.test.ts) follows remote addition
+and removal through expiry, a late acknowledgement and terminal History review. The
+[held window](../../test/library/collection-bulk-erasure-custody.test.ts) checks the next target and the next
+operation after a blocked page.
 
 ## Further action composition
 
@@ -219,7 +253,7 @@ Manifest pages seek by `(route,operation_id,ordinal)` and emit at most 100 targe
 partial index for pending work. A same-home attempt performs at most five full-key/indexed statements plus its
 native executor's static bound: header lock/read, target lock, target transition, indexed pending existence and
 header completion update (the last two share a statement). No runtime quotes, funding or no-refill ledger applies.
-Execution expires 24 hours after preview and results are retained for 48 hours. Retention never substitutes for
+Execution expires 24 hours after preview and [result access](#result-expiry-and-remote-receipts) closes at 48 hours. Retention never substitutes for
 current authorization or authorizes erasure by itself. Whole composed admission and worker ceilings must include
 the existing native command, Access, source and executor bounds when those adapters are installed.
 

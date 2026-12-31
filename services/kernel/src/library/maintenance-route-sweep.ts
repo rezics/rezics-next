@@ -4,7 +4,7 @@ import { PARTITIONS, ROUTES, partitionOf } from '../route/route.ts';
 import { workStepDeadline } from './collection-command-work.ts';
 
 const firstRoute = {
-  bulk: 'SELECT route FROM library.bulk_operation WHERE route >= $1 ORDER BY route LIMIT 1',
+  bulk: 'SELECT route FROM library.bulk_operation WHERE route >= $1 AND NOT awaiting_history ORDER BY route LIMIT 1',
   consolidation: 'SELECT route FROM library.label_consolidation WHERE route >= $1 ORDER BY route LIMIT 1',
   annotation: 'SELECT route FROM library.entry_annotation_review WHERE route >= $1 ORDER BY route LIMIT 1',
   entry: 'SELECT route FROM library.entry WHERE route >= $1 ORDER BY route LIMIT 1',

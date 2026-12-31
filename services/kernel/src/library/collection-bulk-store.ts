@@ -4,13 +4,14 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { CommandTransaction } from '../command/command.ts';
 import { jsonParameter } from '../database/json.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { localBulkEvidence } from './collection-bulk-local.ts';
 import settleTarget from './collection-bulk-settle.sql';
 import type { DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CollectionVisibility } from './collection-model.ts';
 import type { EntryState } from './entry-model.ts';
+import acknowledgeOperation from './collection-bulk-acknowledge-operation.sql';
 import type {
   BulkAdmission,
   BulkSelectionSource,
@@ -456,13 +457,11 @@ export async function acknowledgeCollectionBulkTarget(
     ],
   );
   if (updated.rowCount !== 1) throw new Error('Remote bulk result acknowledgement lost its target');
-  await tx.query(
-    `UPDATE library.bulk_operation SET phase='completed' WHERE route=$1 AND operation_id=$2
-      AND account_id=$3 AND NOT EXISTS (SELECT 1 FROM library.bulk_target
-        WHERE route=$1 AND operation_id=$2 AND account_id=$3
-          AND state IN ('pending','reconciling') ORDER BY ordinal LIMIT 1)`,
-    [input.route, input.operationId, input.accountId],
-  );
+  await nativeSourceQuery(tx, acknowledgeOperation, {
+    route: input.route,
+    operation_id: input.operationId,
+    account_id: input.accountId,
+  });
   return true;
 }
 

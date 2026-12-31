@@ -2760,6 +2760,8 @@ CREATE TABLE library.bulk_operation (
     confirmed_at timestamp with time zone,
     expires_at timestamp with time zone NOT NULL,
     results_expire_at timestamp with time zone NOT NULL,
+    awaiting_history boolean DEFAULT false NOT NULL,
+    acknowledgement_revision bigint DEFAULT 0 NOT NULL,
     CONSTRAINT bulk_operation_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
     CONSTRAINT bulk_operation_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT bulk_operation_check2 CHECK (((admitted_at < expires_at) AND (expires_at < results_expire_at))),
@@ -2771,6 +2773,15 @@ CREATE TABLE library.bulk_operation (
     CONSTRAINT bulk_operation_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT bulk_operation_target_count_check CHECK ((target_count BETWEEN 0 AND 1000)),
     CONSTRAINT bulk_operation_pkey PRIMARY KEY (route, operation_id)
+);
+
+-- A live source acknowledgement survives expiry of the private result, for the
+-- same lifetime as the native receipt skeleton. It cannot replay the operation.
+CREATE TABLE library.bulk_receipt_ack (
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    transaction_id uuid NOT NULL,
+    evidence_digest bytea NOT NULL CHECK (octet_length(evidence_digest) = 32),
+    PRIMARY KEY (route, transaction_id)
 );
 
 CREATE TABLE library.bulk_target (
@@ -6861,7 +6872,7 @@ CREATE INDEX bulk_effect_expiry ON library.bulk_effect (route, expires_at, opera
 
 CREATE INDEX bulk_operation_due ON library.bulk_operation (route, phase, expires_at, operation_id);
 
-CREATE INDEX bulk_operation_expiry ON library.bulk_operation (route, results_expire_at, operation_id);
+CREATE INDEX bulk_operation_expiry ON library.bulk_operation (route, results_expire_at, operation_id) WHERE NOT awaiting_history;
 
 CREATE INDEX bulk_operation_owner ON library.bulk_operation (route, account_id, operation_id);
 
