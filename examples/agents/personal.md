@@ -32,7 +32,9 @@ connection starts with `bun examples/agents/cli.ts connect --name "Reading desk"
 
 To try a read-only task, open **Settings → Account → Connect my assistant** or run
 `rezics-agent audit --start memos` in your own terminal. You can [preview each choice offline](audit.md#preview-a-read-only-connection).
-The printed command sets the topics and read access in this shell, then requests one permission.
+For a reading report, `rezics-agent audit --start year | jq -r .command` prints the command for inspection.
+Review the whole permission below, including other years and types of media. When you run the printed
+command it sets the topics and read access in this shell, then requests one permission.
 Use the same settings when starting MCP from another process. A permission covers a whole area
 of the account. [Review each call](live-review.md) or [limit the inputs](approval.md) before sharing
 a single item. Check the account request below. You can skip the example that saves a memo.
@@ -152,19 +154,19 @@ return the affected record. Request reads separately to inspect other records or
 
 | Permission | What it permits |
 | --- | --- |
-| `agent_memos:read`, `agent_memos:create`, `agent_memos:revise` | Search and read private memos and versions, create new memos or revise existing ones independently. Add Subject reads to resolve or add catalogue links. |
-| `agent_notes:read`, `agent_notes:create`, `agent_notes:revise` | Inspect notebooks, document history and links, add notebooks or notes, or edit and organize notes. Other collaborators may see edits to shared material. |
+| `agent_memos:read`, `agent_memos:create`, `agent_memos:revise` | Read private memos and versions, including excerpts, tags and dates of memos in Trash. Creation and revision have independent permissions. Add Subject reads to resolve or add catalogue links. |
+| `agent_notes:read`, `agent_notes:create`, `agent_notes:revise` | Inspect private and shared notebooks, notes, history and links, add notebooks or notes, or edit and organize notes. Other collaborators may see edits to shared material. |
 | `agent_tables:read`, `agent_tables:create`, `agent_tables:revise` | List and read private research tables, create one or replace the contents of an existing table. These permissions are separate from notebook access. Even a change to one row uses a full versioned replacement. Keep the host approval specific to the reviewed change. |
-| `agent_library:read`, `agent_library:write` | Read entries, labels, personal annotations and copies, or change entries, visibility, notes, priorities and copies. Restoring a status keeps its audience, including public visibility. Setting `in_progress` in a regular edit can also start a private follow. Include Collection and progress reads for Everything. |
+| `agent_library:read`, `agent_library:write` | Read entries, labels, personal notes, priorities, status history and copies. Imports can show source IDs and visibility. Copies can reveal storage locations, purchase status and external account references. Writes cover entries, visibility, notes, priorities and copies. Restoring a status keeps its audience, including public visibility. Setting `in_progress` in a regular edit can also start a private follow. Include Collection and progress reads for Everything. |
 | `agent_labels:write` | Create or rename a private Library label, assign or remove it on a Subject, or restore one assignment. Combining selected assignments needs Library reads too. Deleting or restoring an entire label requires a separate account review. |
 | `agent_ratings:read`, `agent_ratings:write` | Read your personal questions and answers and your votes on shared questions. Writes cover creating, retiring or restoring personal questions and setting or clearing your personal answers. Votes on shared questions require a separate decision even when the answer stays hidden. |
-| `agent_progress:read`, `agent_progress:write` | Read progress, diary, journal, your feedback, hosted chapters, yearly goals, bookmarks and saved places. Writes cover sessions, diary, journals, private feedback, yearly goals, saving bookmarks and updating places. Share and withdraw answers in the native editor. Continue needs both Library and progress reads. |
-| `agent_collections:read`, `agent_collections:write` | Read collections, history, rules and previews, or create lists and change their entries, rules and visibility. Public lists can expose changes. Official endorsement requires a separate publishing decision. Reviewing a Library operation also needs Library reads. |
+| `agent_progress:read`, `agent_progress:write` | Read progress across all media and years, including sessions, private diaries, journals and their scores, feedback, hosted chapters, yearly goals, bookmarks and saved places. Writes cover sessions, diaries, journals, private feedback, yearly goals, bookmarks and places. Share and withdraw answers in the native editor. Continue needs both Library and progress reads. |
+| `agent_collections:read`, `agent_collections:write` | Read collections including private lists, entries, history, rules and previews, or create lists and change their entries, rules and visibility. Previewing a public list copy needs read permission. Saving that copy needs both permissions. Public lists can expose changes. Official endorsement requires a separate publishing decision. Reviewing a Library operation also needs Library reads. |
 | `agent_subjects:read` | Search Subjects, look up active editorial Contexts, inspect revisions and definitions, and read public notes, conversations and rating evidence. Personal search filters need the corresponding Library or collection read. |
-| `agent_studio:read`, `agent_studio:write` | Inspect manuscripts, chapter drafts and history, or edit chapters, title and order. Publishing a release is separate. |
+| `agent_studio:read`, `agent_studio:write` | Inspect manuscripts, chapter drafts, private catalogue outlines, revision history and release comparisons. Catalogues based on Posts include titles, IDs and visibility. Writes cover chapters, title and order. Checking release progress can record expiry. It and publishing require the separate release workflow. |
 | `agent_chats:read`, `agent_chats:write` | Read your conversations and drafts or prepare and edit a private transcript. Sharing requires a separate flow. |
 | `agent_community:read`, `agent_community:write` | Read discussions by place or author, resolve a public follow target, inspect notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
-| `agent_feeds:read`, `agent_feeds:write` | Read preferences and signed-in feeds, including progress shown there. Changing the sidebar requires both permissions. |
+| `agent_feeds:read`, `agent_feeds:write` | Read preferences and signed-in feeds. Items can reveal Library status and its audience, progress, follows and reactions. Changing the sidebar requires both permissions. |
 
 For [discussions by Subject](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion)
 or a public Realm directory, allow both Subject and community reads. Private Realm classifications
