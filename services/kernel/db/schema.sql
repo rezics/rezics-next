@@ -2593,7 +2593,7 @@ CREATE TABLE core.history_family_enrollment (
     CONSTRAINT history_family_enrollment_barrier_version_check CHECK ((barrier_version > 0)),
     CONSTRAINT history_family_enrollment_definition_digest_check CHECK ((definition_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT history_family_enrollment_partition_epoch_check CHECK ((partition_epoch > 0)),
-    CONSTRAINT history_family_enrollment_producer_check CHECK ((producer ~ '^[a-z][a-z0-9_.-]{0,95}$'::text)),
+    CONSTRAINT history_family_enrollment_producer_check CHECK ((producer ~ '^[a-z][A-Za-z0-9_.:-]{0,95}$'::text)),
     CONSTRAINT history_family_enrollment_producer_version_check CHECK ((producer_version > 0)),
     CONSTRAINT history_family_enrollment_source_cut_check CHECK (((octet_length(source_cut) >= 1) AND (octet_length(source_cut) <= 256)))
 );

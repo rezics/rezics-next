@@ -86,7 +86,13 @@ export async function minimizeHistoryReceipt(
   if (!kind) return 'receipt-owner-unregistered';
   if (!record && kind === PROGRESS_RECORD && (!barrier || !selectedProgressRecord(tx, barrier, locator)))
     return PROGRESS_ORIGINAL_UNAVAILABLE;
-  const identityGap = await agentIdentityCopyRetentionGap(tx, job.partition_no, 'command-receipt/v1', locator);
+  const identityGap = await agentIdentityCopyRetentionGap(
+    tx,
+    job.partition_no,
+    'command-receipt/v1',
+    locator,
+    registry?.requiredFamilies.length === 1,
+  );
   if (identityGap) return identityGap;
   const storageKey = `rk1.${key.keyVersion}.${Buffer.from(key.keyToken, 'hex').toString('base64url')}`;
   // Artifact-leading inverse bounds every association without enumerating account prefixes.

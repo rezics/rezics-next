@@ -2,31 +2,16 @@ import { advanceDueAccountCopy } from './account-copy-work.ts';
 import { advanceHistoryAcknowledgement } from './shared-history.ts';
 import { pollHistoryWork } from './poll-work.ts';
 import type { WorkModule } from '../../work/registry.ts';
-import { verifyAgentIdentityRecoveryArtifactReadiness } from '../application/identity.ts';
 import { admitSharedHistory, advanceSelectedHistoryOriginal } from '../application/shared.ts';
 import {
   advancePendingContextRoleProvenance,
   readNextPendingContextRoleHome,
   type ContextRoleOccurrence,
 } from '../../access/shared-history-context.ts';
-import { registerZoneHistoryConsumers } from './zone-consumers.ts';
-import { registerLibraryBulkReceiptConsumer } from './composition.ts';
-import { registerProgressRecordOwner } from './library-progress-record.ts';
-import { registerLibraryResourceConsumers } from './library-resource-consumers.ts';
-import {
-  registerFavoriteHistoryConsumers,
-  registerKnowledgeMemoHistoryConsumers,
-  registerKnowledgeTableHistoryConsumers,
-  registerPrivateFileHistoryConsumers,
-  registerWatchHistoryConsumers,
-} from './watch-consumers.ts';
-import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
-import { registerManuscriptEditorHistoryConsumers } from './manuscript-editor-consumers.ts';
-import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
 import { advanceDueLibraryResourceHistory } from './library-resource-history-work.ts';
 import { advanceDueSemanticLinkHistory } from './semantic-link-history-work.ts';
-import { searchObservationSource } from './handles.ts';
-import { type HistoryReceivingContext } from '../contract/index.ts';
+import { registerHistoryOwners } from './owners.ts';
+import { installHistoryDeclarations } from './installed.ts';
 
 /** One native receiving worker. Its progress, barrier and errors are never a DBOS argument or
  * generic effect payload. Pending jobs sleep until an actual custody/registration change. */
@@ -35,72 +20,7 @@ export const sharedHistoryWorkModule: WorkModule = {
   register(context) {
     const history = context.history;
     if (!history || !context.addNativeEffects) throw new Error('Shared history requires native work composition');
-    registerZoneHistoryConsumers({ history });
-    registerLibraryBulkReceiptConsumer({ history });
-    registerLibraryResourceConsumers(history);
-    registerProgressRecordOwner(history);
-    registerWatchHistoryConsumers({ history });
-    registerFavoriteHistoryConsumers(history);
-    registerKnowledgeMemoHistoryConsumers(history);
-    registerKnowledgeTableHistoryConsumers(history);
-    registerPrivateFileHistoryConsumers(history);
-    registerCommunityPollHistoryConsumers(history);
-    registerManuscriptEditorHistoryConsumers(history);
-    registerSemanticLinkHistoryConsumer(history);
-    history.registerOwner({
-      name: 'library.entry.retention.purge',
-      artifactType: 'command-receipt/v1',
-      version: 1,
-      selectedReceiver: 'account-copy/v1',
-      async readiness() {
-        return { ready: true };
-      },
-    });
-    history.registerOwner({
-      name: 'access.account.preferences',
-      artifactType: 'command-receipt/v1',
-      version: 1,
-      selectedReceiver: 'account-copy/v1',
-      async readiness() {
-        return { ready: true };
-      },
-    });
-    history.registerOwner({
-      name: 'access.agent-identity.recover',
-      artifactType: 'command-receipt/v1',
-      version: 1,
-      async readiness(tx, artifact, barrier, receiving) {
-        const recovery = await verifyAgentIdentityRecoveryArtifactReadiness(tx, artifact, barrier, context.pool, {
-          ...(receiving?.deadline === undefined ? {} : { deadline: receiving.deadline }),
-          ...searchObservationSource(receiving?.accountErasureSearchObservation),
-          ...(receiving?.recoveryReceivingReserved === undefined
-            ? {}
-            : { recoveryReceivingReserved: receiving.recoveryReceivingReserved }),
-        });
-        if (recovery.state === 'ready') return { ready: true };
-        return {
-          ready: false,
-          gap: recovery.state === 'pending' ? recovery.gap : 'agent-identity-recovery-inventory-unavailable',
-        };
-      },
-    });
-    history.registerOwner({
-      name: 'com.rezics.access.account-updated.v1',
-      artifactType: 'outbox-event/v1',
-      version: 1,
-      async readiness(tx, artifact, barrier, receiving: HistoryReceivingContext | undefined) {
-        const recovery = await verifyAgentIdentityRecoveryArtifactReadiness(tx, artifact, barrier, context.pool, {
-          ...(receiving?.deadline === undefined ? {} : { deadline: receiving.deadline }),
-          ...searchObservationSource(receiving?.accountErasureSearchObservation),
-          ...(receiving?.recoveryReceivingReserved === undefined
-            ? {}
-            : { recoveryReceivingReserved: receiving.recoveryReceivingReserved }),
-        });
-        if (recovery.state === 'ready') return { ready: true };
-        if (recovery.state === 'pending') return { ready: false, gap: recovery.gap };
-        return { ready: false, gap: 'account-updated-owner-currentness-unavailable' };
-      },
-    });
+    registerHistoryOwners(history, context.pool);
     context.addNativeEffects([
       {
         name: 'shared_history',
@@ -115,14 +35,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     ]);
     context.addService(async () => {
       const digest = history.digest();
-      const registration = await context.pool.query<{ generation: string }>(
-        `INSERT INTO core.history_registry(singleton,digest,gaps) VALUES(true,$1,$2)
-         ON CONFLICT(singleton) DO UPDATE SET digest=EXCLUDED.digest,gaps=EXCLUDED.gaps,
-           generation=core.history_registry.generation+CASE WHEN core.history_registry.digest<>EXCLUDED.digest THEN 1 ELSE 0 END
-         RETURNING generation`,
-        [digest, JSON.stringify(history.gaps())],
-      );
-      const generation = registration.rows[0]!.generation;
+      const generation = await installHistoryDeclarations(context.pool, history);
       const copies = pollHistoryWork(async () => {
         const due = await context.pool.query(
           "SELECT FROM core.local_history_work WHERE receiver='account-copy' AND next_attempt<=now() LIMIT 1",

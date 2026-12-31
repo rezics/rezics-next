@@ -26,13 +26,11 @@ import {
   type AgentVerificationWorkflowRequest,
 } from './agent-verification.ts';
 import {
-  agentIdentityRetirementReadiness,
   associateAgentIdentityWorkSource,
   enqueueAgentIdentityReversal,
   enqueueAgentIdentityVerification,
   verifyAgentIdentityWorkReplay,
 } from '../history/application/index.ts';
-import { AGENT_IDENTITY_WORK_OWNER } from '../history/contract/index.ts';
 
 const workflowName = 'accounts.agent-verification';
 const approvalEvent = 'com.rezics.access.agent-verification.approved.v1';
@@ -100,12 +98,6 @@ function pending(error: unknown): WorkResult {
 /** Register the durable, receipt-bound account-agent approval workflow and its outbox effect. */
 export function registerAgentVerificationWork(context: WorkContext): void {
   const reversalWorkflow = 'accounts.agent-verification-reversal';
-  context.history?.registerOwner({
-    name: AGENT_IDENTITY_WORK_OWNER,
-    artifactType: 'durable-work/v1',
-    version: 1,
-    readiness: agentIdentityRetirementReadiness,
-  });
   const step = <Args extends unknown[], Result>(
     body: (...args: Args) => Promise<Result>,
     config: Parameters<typeof DBOS.registerStep>[1],

@@ -20,6 +20,11 @@ import {
   STRIPE_EVENT_WORKFLOW,
 } from './work-contract.ts';
 
+export const CREATOR_SALE_EVENT_TYPES = [
+  'com.rezics.commerce.order.created.v1',
+  'com.rezics.commerce.order.updated.v1',
+];
+
 // Permanent owner-assigned IDs, shared by API producers and the default worker.
 type CommerceHistoryKind =
   | 'commerce.offer.create'
@@ -164,6 +169,41 @@ function commerceAssociation(artifact: HistoryArtifact, barrier: HistoryBarrier,
  * the exact event, requires effects dispatch and rejects an open consumer.
  * Order-created and repair events retain their own downstream work obligations. */
 export function registerCommerceHistoryConsumers(history: HistoryRegistry) {
+  // This consumer cannot waive other Commerce financial/custody obligations.
+  for (const name of CREATOR_SALE_EVENT_TYPES)
+    history.registerOwner({
+      name,
+      artifactType: 'outbox-event/v1',
+      version: 1,
+      async readiness(tx, artifact) {
+        if (artifact.locator.artifactType !== 'outbox-event/v1')
+          throw new TypeError('Invalid creator sale receipt locator');
+        const key = artifact.locator;
+        const receipt = (
+          await tx.query<{ state: string }>(
+            'SELECT state FROM commerce.creator_sale_receipt WHERE partition_no=$1 AND position=$2 AND event_seq=$3',
+            [key.partitionNo, key.position.toString(), key.eventSeq],
+          )
+        ).rows[0];
+        const recovery = receipt
+          ? undefined
+          : (
+              await tx.query(
+                'SELECT 1 FROM commerce.creator_sale_admission_recovery WHERE partition_no=$1 AND position=$2 AND event_seq=$3',
+                [key.partitionNo, key.position.toString(), key.eventSeq],
+              )
+            ).rows[0];
+        return {
+          ready: false,
+          gap: receipt
+            ? 'commerce-creator-sale-projection-custody-pending'
+            : recovery
+              ? 'commerce-creator-sale-original-role-proof-pending'
+              : 'commerce-creator-sale-exact-receipt-unavailable',
+        };
+      },
+    });
+
   const inventory = COMMERCE_HISTORY_PRODUCER_INVENTORY;
   const events = [...inventory.converted.events, ...inventory.incomplete.events, ...inventory.nonPersonalEvents];
   if (

@@ -49,6 +49,7 @@ export function registerSemanticLinkHistoryConsumer(history: HistoryRegistry): v
     name: LINKS_CHANGED,
     artifactType: 'outbox-event/v1',
     version: 1,
+    selectedReceiver: 'account-copy/v1',
     async readiness(tx, { partition, locator, accounts }, barrier) {
       if (
         locator.artifactType !== 'outbox-event/v1' ||

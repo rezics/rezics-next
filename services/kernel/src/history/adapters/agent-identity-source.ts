@@ -275,7 +275,15 @@ export async function agentIdentityCopyRetentionGap(
   partition: number,
   type: HistoryArtifact['locator']['artifactType'],
   locator: Buffer,
+  platform = false,
 ): Promise<string | null> {
+  if (platform) {
+    const current = await tx.query(
+      'SELECT 1 FROM core.agent_identity_history_copy WHERE partition_no=$1 AND artifact_type=$2 AND locator=$3 LIMIT 1 FOR SHARE',
+      [partition, type, locator],
+    );
+    return current.rowCount ? 'platform-agent-identity-copy-custody-pending' : null;
+  }
   const copy = await tx.query(
     `SELECT 1 FROM core.agent_identity_history_copy c
      WHERE c.partition_no=$1 AND c.artifact_type=$2 AND c.locator=$3
