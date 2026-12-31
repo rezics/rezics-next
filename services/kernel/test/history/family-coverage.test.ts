@@ -82,12 +82,12 @@ async function erase(accountId: string): Promise<HistoryBarrier> {
 /** The existing fixture's complete native producer catalogue has these two versions. Its owner
  * enrolls the actual native high-water cut, including all empty sealed homes. This is fixture
  * source enrollment; production owners must supply their own historical source inventory. */
-async function enroll(barrier: HistoryBarrier, former = true) {
+async function enroll(barrier: HistoryBarrier, former = true, onlyHome?: number) {
   await f.db.admin.query(
     `INSERT INTO core.history_seal(partition_no,account_route,account_id,barrier_id,phase)
-     SELECT partition_no,$1,$2,$2,'sealed' FROM core.partition
+     SELECT partition_no,$1,$2,$2,'sealed' FROM core.partition WHERE $3::int IS NULL OR partition_no=$3
      ON CONFLICT(partition_no,account_route,account_id) DO UPDATE SET barrier_id=$2,phase='sealed'`,
-    [route, barrier.accountId],
+    [route, barrier.accountId, onlyHome ?? null],
   );
   await f.db.admin.query(
     `INSERT INTO core.history_family_enrollment(family,account_route,account_id,partition_no,artifact_type,producer,
@@ -96,9 +96,9 @@ async function enroll(barrier: HistoryBarrier, former = true) {
        p.epoch,int8send(p.position)
      FROM core.history_family_definition d,core.partition p,access.erasure e,
        LATERAL jsonb_to_recordset(d.sources) AS s("artifactType" text,producer text,version integer)
-     WHERE d.family='access' AND e.route=$1 AND e.account_id=$2 AND ($3 OR s.producer NOT LIKE '%.former')
+     WHERE d.family='access' AND e.route=$1 AND e.account_id=$2 AND ($3 OR s.producer NOT LIKE '%.former') AND ($4::int IS NULL OR p.partition_no=$4)
      ON CONFLICT DO NOTHING`,
-    [route, barrier.accountId, former],
+    [route, barrier.accountId, former, onlyHome ?? null],
   );
 }
 async function drive(barrier: HistoryBarrier) {
@@ -397,4 +397,45 @@ test('final verification and native invalidation roll back atomically', async ()
   ).toBe(before);
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(true);
   await noAck(barrier);
+}, 180_000);
+
+test('the 101st declared source must enroll on the same sealed home before the cursor moves', async () => {
+  const large = new HistoryRegistry();
+  const names = Array.from({ length: 100 }, (_, i) => 'access.account.current.' + String(i).padStart(3, '0'));
+  names.push('access.account.zz.former');
+  large.registerCoverage('access', ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1']);
+  large.registerFamilySources(
+    'access',
+    2,
+    names.map((producer) => ({ artifactType: 'command-receipt/v1', producer, version: 1 })),
+  );
+  large.seal();
+  const install = async (value: HistoryRegistry) => {
+    await f.db.admin.query('UPDATE core.history_registry SET digest=$1,gaps=$2 WHERE singleton', [
+      value.digest(),
+      JSON.stringify(value.gaps()),
+    ]);
+    await installHistoryFamilyDefinitions(f.db.admin, value);
+  };
+  const barrier = await erase(await account());
+  const step = () => advanceHistoryFamilyCoverage({ pool: f.db.pool }, barrier, 'access');
+  try {
+    await install(large);
+    await enroll(barrier, false, 0);
+    expect(await step()).toEqual({
+      state: 'pending',
+      gap: 'access:command-receipt/v1:access.account.zz.former:historical-enrollment',
+    });
+    await enroll(barrier, true, 0);
+    expect(await step()).toEqual({ state: 'more' });
+    const progress = await f.db.admin.query(
+      `SELECT partition_cursor FROM core.history_family_coverage
+        WHERE family='access' AND account_route=$1 AND account_id=$2`,
+      [route, barrier.accountId],
+    );
+    expect(progress.rows).toEqual([{ partition_cursor: 0 }]);
+    await noAck(barrier);
+  } finally {
+    await install(registry);
+  }
 }, 180_000);

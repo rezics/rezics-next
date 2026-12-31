@@ -1,3 +1,4 @@
+import { installHistoryWriterPolicy } from './writer-families.ts';
 import { bindHistoryStore } from './store.ts';
 import type { Pool } from 'pg';
 import { withConnection } from '../../database/pool.ts';
@@ -21,6 +22,7 @@ export async function installHistoryDeclarations(pool: Pool, registry: HistoryRe
       );
       const generation = registration.rows[0]!.generation;
       await installHistoryFamilyDefinitions(tx, registry);
+      await installHistoryWriterPolicy(tx, registry);
       await tx.query('COMMIT');
       return generation;
     } catch (error) {
