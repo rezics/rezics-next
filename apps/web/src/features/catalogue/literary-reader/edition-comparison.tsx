@@ -551,14 +551,14 @@ export function ManageEditions({
               <p className="font-medium">
                 #{index + 1} {description || title}
               </p>
-              {description && <p className="text-muted-foreground">{title}</p>}
+              {description && !title.endsWith(' — ' + description) && <p className="text-muted-foreground">{title}</p>}
               {status}
             </div>
             <Button
               aria-describedby={instance + id}
               type="button"
               variant="secondary"
-              className="ui-control"
+              className="ui-control rounded-md"
               disabled={!!replacement && !replacement.facts}
               onClick={() => update(index)}
             >

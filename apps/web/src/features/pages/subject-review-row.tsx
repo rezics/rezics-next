@@ -1,3 +1,4 @@
+import { FeedCardHeader } from '@rezics/ui/feed-card';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { FollowSignIn } from '../../library/follow-sign-in';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
@@ -120,6 +121,7 @@ export function SubjectReviewRow({
   href,
   locale,
   now,
+  menu,
   actions,
   headingLevel,
 }: {
@@ -131,6 +133,7 @@ export function SubjectReviewRow({
   href: string;
   locale: string;
   now: string;
+  menu?: ReactNode;
   actions: ReactNode;
   headingLevel: 2 | 3;
 }) {
@@ -162,7 +165,7 @@ export function SubjectReviewRow({
       <div
         ref={identity}
         data-slot="community-native-author"
-        className="flex w-full min-w-0 items-center gap-3 self-start @min-[38rem]/review:w-40 @min-[38rem]/review:flex-col @min-[38rem]/review:items-start"
+        className="flex w-full min-w-0 items-center gap-2 self-start pe-11 @min-[38rem]/review:gap-3 @min-[38rem]/review:pe-0 @min-[38rem]/review:w-40 @min-[38rem]/review:flex-col @min-[38rem]/review:items-start"
       >
         <Byline
           author={author}
@@ -218,13 +221,23 @@ export function SubjectReviewRow({
         byline(null)
       )}
       <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">
-        <div
-          data-slot="subject-review-metadata"
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 empty:hidden"
+        <FeedCardHeader
+          menu={
+            menu && (
+              <div className="absolute end-0 top-3 flex max-w-full flex-wrap items-center justify-end sm:top-4 @min-[38rem]/review:contents">
+                {menu}
+              </div>
+            )
+          }
         >
-          {source && <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">{source}</div>}
-          <SubjectReviewScore thread={thread} locale={locale} />
-        </div>
+          <div
+            data-slot="subject-review-metadata"
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 empty:hidden"
+          >
+            {source && <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">{source}</div>}
+            <SubjectReviewScore thread={thread} locale={locale} />
+          </div>
+        </FeedCardHeader>
         {thread.title && (
           <ContentItemHeading
             level={headingLevel}

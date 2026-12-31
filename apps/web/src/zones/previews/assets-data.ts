@@ -1,5 +1,5 @@
 import type { SampleWork } from './sample-page';
-import { assetArt, featureArt } from './art/assets';
+import { artworkUrl, imageOrigin } from '../../../../../fixtures/storybook/images';
 import {
   branches,
   creators,
@@ -31,6 +31,13 @@ export type AssetWork = SampleWork & {
 
 function date(days: number) {
   return new Date(Date.UTC(2026, 8, 30 - days)).toISOString().slice(0, 10);
+}
+
+// The same work keeps its illustration across languages, filters and version selection.
+function assetArt(id: string) {
+  if (id === 'starlit-trail') return artworkUrl('lanterns');
+  if (id === 'paper-ferry') return artworkUrl('post');
+  return `${imageOrigin}/assets/v1/${id}.svg`;
 }
 
 function catalogue(chinese: boolean) {
@@ -77,9 +84,9 @@ function catalogue(chinese: boolean) {
       modes: task === 'light' && assetKind === 'model' ? [task, 'build'] : [task],
       published: date(published),
       updated: date(versions.length > 1 ? (seed >>> 12) % published : published),
-      // Most readers request only one window. Do not draw thousands of hidden images.
+      // Build URLs only for the visible window.
       get art() {
-        return assetArt(id, motif, seed);
+        return assetArt(id);
       },
     };
   }
@@ -133,7 +140,7 @@ function catalogue(chinese: boolean) {
       title: chinese ? zh : en,
       summary: chinese ? translated : summary,
       get art() {
-        return featureArt(id);
+        return assetArt(id);
       },
       assets: select(members),
     })),

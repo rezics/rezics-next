@@ -1,3 +1,4 @@
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -1447,7 +1448,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
                   : promo
                     ? 'Original Harbour Lights landscape title art'
                     : 'Original Harbour Lights cover illustration',
-                url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
+                url: variantUrl(media, promo || assetCover ? 960 : 640),
               },
             },
           }

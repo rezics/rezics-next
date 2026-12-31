@@ -33,8 +33,8 @@ export type AssetIdentity = NonNullable<ReturnType<typeof assetIdentity>>;
 export function AssetVisual({ kind, children }: { kind: AssetIdentity['kind']; children: ReactNode }) {
   const Icon = kind === 'model' ? Box : kind === 'sprite' ? Grid2X2 : Shapes;
   const symbol = (
-    <div aria-hidden className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground sm:size-14">
-      <Icon className="size-5 sm:size-7" strokeWidth={1.5} />
+    <div aria-hidden className="grid size-8 place-items-center rounded-sm bg-muted text-muted-foreground">
+      <Icon className="size-4" strokeWidth={1.5} />
     </div>
   );
   if (!children) return symbol;

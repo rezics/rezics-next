@@ -51,11 +51,18 @@ export function searchWindowFocus() {
       const action = navigation?.querySelector<HTMLElement>(
         `[data-window-action="${pending.action}"]:not([aria-disabled="true"])`,
       );
-      const recovery = region?.querySelector<HTMLElement>(
-        '[data-search-recovery] button:not(:disabled), [data-search-recovery] a[href]:not([aria-disabled="true"])',
-      );
+      const recovery = (
+        region?.matches('[data-search-recovery]') ? region : region?.querySelector('[data-search-recovery]')
+      )?.querySelector<HTMLElement>('button:not(:disabled), a[href]:not([aria-disabled="true"])');
       retire();
-      if (owns) (action ?? recovery ?? region)?.focus();
+      if (!owns) return;
+      // The controls sit after the rows. Focusing Next again would skip the new results.
+      if (recovery) recovery.focus();
+      else if (pending.action === 'retry' && action) action.focus();
+      else if (region) {
+        region.focus({ preventScroll: true });
+        region.scrollIntoView?.({ block: 'start' });
+      } else action?.focus();
     },
   };
 }

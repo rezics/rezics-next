@@ -1,4 +1,4 @@
-import { archiveCover } from '../../../../../fixtures/storybook/artwork';
+import { archiveCover } from '../../../../../fixtures/storybook/photos';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import {

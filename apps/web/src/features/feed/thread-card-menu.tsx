@@ -30,17 +30,6 @@ type Props = {
   details?: ReactNode;
 };
 
-export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1" data-slot="feed-card-header">
-      <div className="min-w-0 flex-1 self-center">{children}</div>
-      <div className="contents" data-slot="feed-card-menu">
-        {menu}
-      </div>
-    </div>
-  );
-}
-
 /** The bookmark acts on the exact post or thread shown on the card. */
 export function ThreadCardSave({ threadId, postId, href, title, reader, origin, sourceIsCurrent }: Props) {
   const label = m.favorites_save();

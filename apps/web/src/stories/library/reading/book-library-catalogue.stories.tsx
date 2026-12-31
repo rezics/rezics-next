@@ -145,11 +145,15 @@ export const OneBook: Story = {
 
 export const CatalogueUnavailable: Story = {
   render: () => <BookListVisit key={getLocale()} scenario="unavailable" />,
-  play: async ({ canvasElement }) => {
-    await waitFor(() => {
-      expect(canvasElement.querySelectorAll('[data-slot="book-catalogue-types"] a')).toHaveLength(3);
-      expect(canvasElement.querySelector('[data-search-recovery="unavailable"]')).toBeVisible();
-    });
+  play: async ({ canvasElement, userEvent }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-search-recovery="unavailable"]')).toBeVisible());
+    const scope = canvasElement.querySelector<HTMLButtonElement>('[data-search-scope]')!;
+    await userEvent.click(scope);
+    await waitFor(() =>
+      expect(canvasElement.ownerDocument.querySelectorAll('[data-slot="book-catalogue-types"] a')).toHaveLength(3),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(scope).toHaveFocus());
   },
 };
 

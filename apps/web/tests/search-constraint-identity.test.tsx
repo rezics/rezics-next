@@ -140,15 +140,20 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await selected.waitFor();
       const links = selected.locator('a');
       const labelsText = async () => (await selected.allTextContents()).join(' ');
+      const more = selected.locator('button[data-filter-more]:not([inert])');
+      const review = page.locator('[data-search-review-removals]');
       const openRemaining = async () => {
-        await selected.first().locator('button[data-search-more-constraints]').press('Enter');
-        await selected.nth(1).waitFor();
+        if (!(await more.isVisible())) return;
+        await more.press('Enter');
+        await review.waitFor();
+        expect(await review.getByRole('link').count()).toBe(await links.count());
       };
       const closeRemaining = async () => {
+        if (!(await review.isVisible())) return;
         await page.keyboard.press('Escape');
-        await selected.nth(1).waitFor({ state: 'detached' });
+        await review.waitFor({ state: 'detached' });
       };
-      expect(await links.count()).toBe(2);
+      expect(await links.first().isVisible()).toBe(true);
       await openRemaining();
       expect(await links.count()).toBe(11);
       const labels = await page.evaluate(() => (window as any).identity.labels());
@@ -190,10 +195,10 @@ test('selected Search identities retain exact operands, local keyboard actions a
       }
       await closeRemaining();
       const details = page.locator('[data-search-constraint-details]');
-      const control = page.locator('[data-search-constraints] + [data-slot="resource-details"]');
+      const control = page.locator('[data-search-options] button').first();
       const openDetails = async () => {
-        await control.locator('button').focus();
-        await page.keyboard.press('Enter');
+        await control.press('Enter');
+        await page.locator('[data-search-technical] summary').press('Enter');
         await details.waitFor();
       };
       const closeDetails = async () => {
@@ -231,11 +236,19 @@ test('selected Search identities retain exact operands, local keyboard actions a
       }
       await page.evaluate(() => (window as any).identity.mode('known'));
       await openRemaining();
-      await page.getByRole('link', { name: /Current property label:.*Mystery/ }).waitFor();
+      await page
+        .locator('[data-search-review-removals], [data-search-constraints]')
+        .getByRole('link', { name: /Current property label:.*Mystery/ })
+        .first()
+        .waitFor();
       expect(await labelsText()).toContain('Publication year: ≥ 1900 – …');
       expect(await labelsText()).toContain(await page.evaluate(() => (window as any).identity.long));
       await page.evaluate(() => (window as any).identity.mode('mixed'));
-      await page.getByRole('link', { name: /Current property label: Value name unavailable/ }).waitFor();
+      await page
+        .locator('[data-search-review-removals], [data-search-constraints]')
+        .getByRole('link', { name: /Current property label: Value name unavailable/ })
+        .first()
+        .waitFor();
       expect(await labelsText()).toContain('Book');
       expect(await labelsText()).toContain('Type name unavailable');
       await closeRemaining();
@@ -254,7 +267,11 @@ test('selected Search identities retain exact operands, local keyboard actions a
         await closeDetails();
         await page.evaluate(() => (window as any).identity.mode('mixed'));
         await openRemaining();
-        await page.getByRole('link', { name: /Current property label: Value name unavailable/ }).waitFor();
+        await page
+          .locator('[data-search-review-removals], [data-search-constraints]')
+          .getByRole('link', { name: /Current property label: Value name unavailable/ })
+          .first()
+          .waitFor();
         await closeRemaining();
       }
       await page.evaluate(() => {
@@ -279,7 +296,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await openRemaining();
       await page.waitForFunction(() => document.querySelectorAll('[data-search-constraints] a').length === 11);
       await closeRemaining();
-      // No clear-all action is introduced: clear the entire selection through existing keyboard links.
+      // Each occurrence keeps its own keyboard removal even when the names coincide.
       for (let remaining = 11; remaining > 0; remaining--) {
         const href = await links.first().getAttribute('href');
         await links.first().focus();

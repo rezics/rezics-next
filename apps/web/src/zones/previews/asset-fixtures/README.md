@@ -8,11 +8,11 @@ Subject IDs. Neither sample delivers a file or grants permission.
 ## Reproduce the population
 
 [`assetDiscovery(locale)`](../assets-data.ts) is the generator. Loading the story recreates the
-sample in memory. It needs no network data, checked-in snapshot, clock or browser randomness.
+sample in memory. Records need no clock or browser randomness. Images load online.
 The English and Chinese catalogues use identical IDs, publication dates, edition order and pictures.
 Preview copy uses Simplified Chinese for Chinese locales and English elsewhere.
 
-[Seed 191](versions.ts) selects editions, tools, studios and picture details from stable slugs.
+[Seed 191](versions.ts) selects editions, tools and studios from stable slugs.
 The calendar ends on 30 September 2026. Each family in [catalogue.ts](catalogue.ts) names three
 designs for each of twenty fictional places. Fifty-one families yield 3,060 works. Twenty-five
 [commissions](selection.ts) bring the total to 3,085, with 6,022 version records. A work counts once
@@ -27,9 +27,9 @@ Compatibility and sizes describe these fictional editions.
 
 ## Artwork
 
-[Asset illustrations](../art/assets/index.ts) are drawn when a visible card or banner requests its
-image. The three wide scenes have their own compositions and matching crops. Object studies,
-materials, type specimens, sprite sheets and sound envelopes vary across editions. The posters are
-illustrations independent of the local interactive samples. **Lantern trail** and **Paper boat post**
-reuse the adjacent Games preview artwork. The remaining images are original SVG drawings in this fixture.
+[Asset illustrations](../assets-data.ts) load from [Storybook R2](../../../../../../fixtures/storybook/README.md).
+Most works and all sets use their stable slugs under `assets/v1/<slug>.svg`. The three wide scenes have
+their own compositions and matching crops. Object studies, materials, type specimens, sprite sheets
+and sound envelopes vary across works. **Lantern trail** and **Paper boat post** reuse the adjacent
+Games preview artwork. The posters are independent of interactive file samples.
 Keep text, links and controls in the Zone renderer and artwork free of page navigation.

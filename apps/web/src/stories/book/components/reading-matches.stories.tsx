@@ -45,7 +45,9 @@ export const Consent: Story = {
     await userEvent.click(await panel.findByRole('button', { name: copy.start }));
     await expect(await panel.findByRole('link', { name: /Haruka Aizawa/ })).toBeVisible();
     await userEvent.click(
-      await panel.findByRole('button', { name: m.library_window_number({ page: 2 }) + ' · ' + copy.find }),
+      await panel.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), copy.find].join(' · '),
+      }),
     );
     await expect(await panel.findByRole('link', { name: /Jin Tan/ })).toBeVisible();
     await userEvent.click(panel.getByRole('button', { name: copy.mine }));

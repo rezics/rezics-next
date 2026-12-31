@@ -1,5 +1,6 @@
 import { ArrowDownUpIcon, ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
+import { Button } from '../shadcn/button.tsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../shadcn/dropdown-menu.tsx';
 import { Menu, type MenuEntry } from './menu.tsx';
 import { MenuChoiceMark } from './menu-entry-label.tsx';
@@ -104,24 +105,41 @@ export function SortMenu<T extends string, G extends string = string>(props: Sor
   );
 }
 
-/** Allow real route links or a group of orders with a visible scope heading. */
+const CloseSortSheet = createContext<(() => void) | null>(null);
+
+/** Flat lists of route links can also open as a touch sheet without adding a history entry. */
 export function SortSelector({
   label,
   current,
   children,
   icon = <ArrowDownUpIcon />,
+  trigger,
+  closeOnNavigation,
+  navigationAddress,
 }: {
   label: string;
   current: string;
   children: ReactNode;
   icon?: ReactNode;
+  trigger?: ReactElement;
+  closeOnNavigation?: boolean;
+  navigationAddress?: string | undefined;
 }) {
+  const button = trigger ?? <ToolbarButton label={current} icon={icon} disclosure aria-label={`${label} ${current}`} />;
+  if (closeOnNavigation)
+    return (
+      <Menu
+        title={label}
+        trigger={button}
+        closeOnNavigation
+        navigationAddress={navigationAddress}
+        dropdownItems={children}
+        content={(close) => <CloseSortSheet.Provider value={close}>{children}</CloseSortSheet.Provider>}
+      />
+    );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        data-slot="sort-selector"
-        render={<ToolbarButton label={current} icon={icon} disclosure aria-label={`${label} ${current}`} />}
-      />
+      <DropdownMenuTrigger data-slot="sort-selector" render={button} />
       <DropdownMenuContent aria-label={label} className="w-max min-w-36 max-w-[min(24rem,var(--available-width))]">
         {children}
       </DropdownMenuContent>
@@ -139,6 +157,26 @@ export function SortOption({
   selected: boolean;
   children: ReactNode;
 } & ({ link: ReactElement; onSelect?: never } | { link?: never; onSelect: () => void })) {
+  const close = useContext(CloseSortSheet);
+  if (close)
+    return (
+      <Button
+        variant="ghost"
+        className="ui-menu-row min-h-11"
+        aria-current={selected ? 'page' : undefined}
+        {...(link
+          ? { nativeButton: false, render: link }
+          : {
+              onClick: () => {
+                close();
+                onSelect();
+              },
+            })}
+      >
+        <MenuChoiceMark selected={selected} />
+        <span className="min-w-0 whitespace-normal wrap-anywhere">{children}</span>
+      </Button>
+    );
   return (
     <DropdownMenuItem
       {...(link

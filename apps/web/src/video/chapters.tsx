@@ -1,5 +1,6 @@
-import { videoPreviewName, type VideoChapter, type VideoPreview } from '@rezics/definitions/video';
+import type { VideoChapter, VideoPreview } from '@rezics/definitions/video';
 import { useEffect, useState } from 'react';
+import { videoPreviewImage } from './engine';
 import { videoTime } from './links';
 import { MediaSequence } from '../media/sequence';
 import { m } from '../paraglide/messages.js';
@@ -18,12 +19,6 @@ type Props = {
   page?: boolean;
   visible?: boolean;
 };
-
-function chapterImage(sheet: VideoPreview | undefined, ms: number) {
-  if (!sheet || !/^\/media\/video\/play\/[A-Za-z0-9_-]{1,4096}\/$/u.test(sheet.baseUrl)) return;
-  if (![sheet.trackId, sheet.intervalMs, sheet.count].every((n) => Number.isSafeInteger(n) && n > 0)) return;
-  return sheet.baseUrl + videoPreviewName(sheet, ms);
-}
 
 /** Only the current cut can supply a clock and preview sheet. */
 export function Chapters({ locale, chapters, sheet, video, seek, start = 0, page, visible = true }: Props) {
@@ -48,7 +43,7 @@ export function Chapters({ locale, chapters, sheet, video, seek, start = 0, page
       overlay={!page}
       visible={visible}
       strategy={({ startMs, title }) => {
-        const src = chapterImage(sheet, startMs);
+        const src = videoPreviewImage(sheet, startMs);
         return {
           key: startMs,
           title,

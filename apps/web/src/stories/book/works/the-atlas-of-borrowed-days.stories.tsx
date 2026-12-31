@@ -47,7 +47,7 @@ import {
   visit,
 } from '../../support/book-showcase-story';
 import { PageStory, pageReady } from '../../page';
-import { chooseEdition, compareEditions } from '../../support/edition-choices';
+import { chooseEdition, compareEditions, openEditionMenu } from '../../support/edition-choices';
 
 const meta = {
   title: 'Book/Works/The Atlas of Borrowed Days',
@@ -429,6 +429,17 @@ async function findJapaneseEditions(canvasElement: HTMLElement) {
   return sheet;
 }
 
+export const EditionActions: Story = {
+  ...EditionCoverage,
+  name: 'Edition actions · copy, compare and inspect sources',
+  play: async ({ canvasElement }) => {
+    await atView({ canvasElement }, 'editions');
+    const { menu } = await openEditionMenu(canvasElement, bookEditions[2]!.id);
+    await expect(await menu.findByText(m.literary_edition_keep())).toBeVisible();
+    await expect(menu.getByText(m.literary_edition_sources())).toBeVisible();
+  },
+};
+
 export const EditionFilters: Story = {
   ...EditionCoverage,
   name: 'Filter all editions of one work',
@@ -459,7 +470,26 @@ export const EditionSelection: Story = {
     if (sheet) await userEvent.click(body.getByRole('button', { name: m.search_apply() }));
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.literary_edition_reading() })).toHaveLength(12));
     await expect(canvas.queryByText('Web serial')).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.literary_edition_remove() })).toBeVisible();
+    await expect(canvas.getByText(m.literary_edition_added())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.literary_edition_view_compare() })).toBeEnabled();
+    canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0, behavior: 'instant' });
+  },
+};
+
+export const EditionCrossPage: Story = {
+  ...EditionCoverage,
+  name: 'Compare a hardback on page one with a serial on page two',
+  play: async ({ canvasElement, canvas }) => {
+    await atView({ canvasElement }, 'editions');
+    await chooseEdition(canvasElement, bookEditions[2]!.id);
+    const next = await canvas.findByRole('link', { name: m.search_window_next() });
+    await expect(linkHref(next)).not.toContain(bookEditions[2]!.id);
+    await userEvent.click(next);
+    await chooseEdition(canvasElement, atlasEditions[0].id);
+    await expect(canvas.getByRole('link', { name: m.search_window_previous() })).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: m.literary_edition_selection({ count: 2, maximum: 3 }) }),
+    ).toBeEnabled();
     await expect(canvas.getByRole('button', { name: m.literary_edition_view_compare() })).toBeEnabled();
     canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0, behavior: 'instant' });
   },
@@ -491,7 +521,7 @@ export const EditionSearchReturn: Story = {
     const search = () =>
       canvas.findByRole('searchbox', { name: (name) => name.includes(bookSummary(book.id, getLocale()).label.value) });
     await userEvent.type(await search(), 'Atlas{Enter}');
-    const second = m.library_window_number({ page: 2 }) + ' · ' + m.subject_editions();
+    const second = [m.search_window_next(), m.library_window_number({ page: 2 }), m.subject_editions()].join(' · ');
     await userEvent.click(await canvas.findByRole('button', { name: second }));
     await chooseEdition(canvasElement, bookEditions[6]!.id);
     const printing = () => canvas.findByRole('link', { name: /French translation/ });
@@ -501,7 +531,7 @@ export const EditionSearchReturn: Story = {
     const returned = await printing();
     await waitFor(() => expect(returned).toHaveFocus());
     await expect(await search()).toHaveValue('Atlas');
-    await expect(await canvas.findByRole('button', { name: m.literary_edition_remove() })).toBeVisible();
+    await expect(await canvas.findByText(m.literary_edition_added())).toBeVisible();
     await findJapaneseEditions(canvasElement);
     await expect(canvas.queryByRole('navigation', { name: m.subject_editions() })).toBeNull();
     await chooseEdition(canvasElement, atlasEditions[1].id);
@@ -543,9 +573,7 @@ export const EditionReadingReturn: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByText(m.literary_edition_choose()));
-    await userEvent.click(
-      await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
-    );
+    await userEvent.click(await canvas.findByRole('link', { name: m.search_window_next() }));
     const row = async (description: string) => {
       const detail = await canvas.findByText(description);
       return within(detail.closest('li')!);
@@ -614,9 +642,7 @@ export const EditionOverviewReturn: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <BookStory state="edition-reading" view="editions" member={false} />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) }),
-    );
+    await userEvent.click(await canvas.findByRole('link', { name: m.search_window_next() }));
     const serial = within((await canvas.findByText('Web serial')).closest('li')!);
     await userEvent.click(serial.getByRole('link', { name: book.label + ' · Web serial' }));
     const read = await canvas.findByRole('link', { name: m.book_subject_read() });
@@ -932,7 +958,7 @@ export const EditionsPaginationInteraction: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: bookEditions[2]!.labels.en! })).toBeVisible();
-    const next = await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) });
+    const next = await canvas.findByRole('link', { name: m.search_window_next() });
     const cursor = new URL(linkHref(next), window.location.origin).searchParams.get('cursor');
     await expect(cursor).toMatch(/^book-window-/);
     await userEvent.click(next);
@@ -948,7 +974,7 @@ export const EditionsComparisonInteraction: Story = {
   play: async (context) => {
     await atView(context, 'editions');
     const canvas = within(context.canvasElement);
-    const next = await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) });
+    const next = await canvas.findByRole('link', { name: m.search_window_next() });
     const cursor = new URL(linkHref(next), window.location.origin).searchParams.get('cursor');
     await expect(cursor).toMatch(/^book-window-/);
     await userEvent.click(next);
@@ -1012,7 +1038,7 @@ export const EditionsComparisonInteraction: Story = {
     await expect(within(staleIndex).getByText(m.literary_edition_compare_unavailable())).toBeVisible();
     await expect(region.querySelector(`a[data-holder="${staleComparisonEdition.id}"]`)).toBeNull();
     await userEvent.click(results.getByRole('button', { name: m.literary_edition_back_to_list() }));
-    await waitFor(() => expect(canvas.getAllByRole('button', { name: m.literary_edition_remove() })).toHaveLength(3));
+    await waitFor(() => expect(canvas.getAllByText(m.literary_edition_added())).toHaveLength(3));
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await expect(canvas.queryByRole('button', { name: m.literary_edition_view_compare() })).toBeNull();
   },

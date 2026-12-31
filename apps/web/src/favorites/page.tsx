@@ -57,6 +57,8 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     return saved && saved.key === location.state.__TSR_key && saved.href === location.href ? saved : undefined;
   }, [reader.snapshot, router, historyKey]);
   const previous = arrival?.previous ?? noPrevious;
+  // Clipped history or a deep link no longer proves an ordinal.
+  const currentPage = !cursor ? 1 : previous.length && previous[0] === undefined ? previous.length + 1 : null;
 
   const [editing, setEditing] = useState(false);
   const [removalConflict, setRemovalConflict] = useState<string>();
@@ -278,7 +280,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
           : undefined
       }
       failed={command.failed}
-      fromCursor={!!cursor}
+      currentPage={currentPage}
       onFirst={previous.length && previous.at(-1) === undefined ? undefined : () => first(true)}
       onPrevious={previous.length ? () => back(true) : undefined}
       onNext={page?.nextCursor ? forward : undefined}

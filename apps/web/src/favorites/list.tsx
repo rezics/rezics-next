@@ -1,5 +1,6 @@
 import { collectionTargetIdentity } from '@rezics/operations/resource';
 import { SelectionBar } from '@rezics/ui/selection-bar';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { activeFilterClass, FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
 import { Menu } from '@rezics/ui/menu';
@@ -142,7 +143,7 @@ export function FavoritesList({
   loading,
   updating,
   failed,
-  fromCursor = false,
+  currentPage = 1,
   onFirst,
   onPrevious,
   onNext,
@@ -177,7 +178,7 @@ export function FavoritesList({
   loading: boolean;
   updating: boolean;
   failed: boolean;
-  fromCursor?: boolean;
+  currentPage?: number | null;
   onFirst?: (() => void) | undefined;
   onPrevious?: (() => void) | undefined;
   onNext?: (() => void) | undefined;
@@ -204,6 +205,7 @@ export function FavoritesList({
   const fold = (value: string) => value.normalize().toLocaleLowerCase(locale);
   const needle = fold(filters.text.trim());
   const filtered = !!needle || filters.kind !== 'all';
+  const fromCursor = currentPage !== 1;
   const showControls = entries.length > 0 || fromCursor || !!onNext || filtered;
   // Keep the scoped field mounted through edits and refreshes. A private query belongs only to this visit.
   const disabled = editing || updating || loading || !!recovery;
@@ -296,7 +298,7 @@ export function FavoritesList({
   }, [loading, recovery, pageTurn]);
   const row = useRef<HTMLLIElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
-  const pager = useRef<HTMLDivElement>(null);
+  const pager = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
   const savedEntry = useRef<string | null>(null);
@@ -620,25 +622,30 @@ export function FavoritesList({
         )}
       </div>
       {(onPrevious || onNext || (fromCursor && onFirst)) && (
-        <div ref={pager} className="flex flex-wrap items-center justify-between gap-2">
+        <PageNavigation ref={pager} aria-label={m.favorites_heading()} aria-busy={loading || undefined}>
           {fromCursor && onFirst && (
-            <Button className="ui-control" variant="link" disabled={disabled} onClick={onFirst}>
+            <PageButton disabled={disabled} onClick={onFirst}>
               {m.footprint_first()}
-            </Button>
+            </PageButton>
           )}
-          <div className="ms-auto flex flex-wrap gap-2">
-            {onPrevious && (
-              <Button className="ui-control" variant="outline" disabled={disabled} onClick={onPrevious}>
+          <div className="flex min-w-0 max-w-full items-center justify-center gap-1">
+            {(onPrevious || !fromCursor) && (
+              <PageButton direction="previous" disabled={disabled || !onPrevious} onClick={onPrevious}>
                 {m.favorites_previous()}
-              </Button>
+              </PageButton>
             )}
-            {onNext && (
-              <Button className="ui-control" variant="outline" disabled={disabled} onClick={onNext}>
+            <PagePosition>
+              {currentPage === null
+                ? m.subject_connections_current_page()
+                : m.library_window_number({ page: currentPage })}
+            </PagePosition>
+            {(onNext || currentPage !== null) && (
+              <PageButton direction="next" disabled={disabled || !onNext} onClick={onNext}>
                 {m.favorites_next()}
-              </Button>
+              </PageButton>
             )}
           </div>
-        </div>
+        </PageNavigation>
       )}
       {progress ? (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-2 text-sm">

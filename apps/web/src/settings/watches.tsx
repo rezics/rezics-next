@@ -15,8 +15,8 @@ import {
 } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronLeft, ChevronRight, ChevronsLeft } from 'lucide-react';
-import { Pagination } from '@rezics/ui/shadcn/pagination';
+import { ChevronsLeft } from 'lucide-react';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
@@ -615,38 +615,33 @@ function OwnedWatches({
                 />
               ) : null}
               {(state.cursor !== null || state.next !== null) && (
-                <Pagination
+                <PageNavigation
                   aria-label={m.settings_watches_heading()}
                   className="sticky top-[var(--shell-header-height,4rem)] z-10 items-center gap-1 border-y bg-background py-1"
                 >
                   {state.cursor !== null && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="ui-touch-target"
+                    <PageButton
                       title={m.settings_watches_first()}
                       disabled={pagingDisabled}
                       onClick={(event) => movePage(event, controller.first)}
                     >
-                      <ChevronsLeft aria-hidden className="rtl:rotate-180" />
+                      <ChevronsLeft aria-hidden className="size-4 rtl:rotate-180" />
                       <span className="sr-only">{m.settings_watches_first()}</span>
-                    </Button>
+                    </PageButton>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="ui-touch-target"
+                  <PageButton
+                    direction="previous"
+                    compact
                     title={m.settings_watches_previous()}
                     disabled={pagingDisabled || !state.previous.length}
                     onClick={(event) => movePage(event, controller.previous)}
                   >
-                    <ChevronLeft aria-hidden className="rtl:rotate-180" />
-                    <span className="sr-only">{m.settings_watches_previous()}</span>
-                  </Button>
+                    {m.settings_watches_previous()}
+                  </PageButton>
                   {state.position !== null && state.previous.length ? (
                     <ChoiceField
                       aria-label={m.catalogue_page_jump()}
-                      className="w-fit bg-muted font-medium tabular-nums"
+                      className="w-fit border-transparent bg-transparent font-medium tabular-nums hover:bg-muted"
                       value="0"
                       disabled={pagingDisabled}
                       onValueChange={(value) => {
@@ -660,22 +655,20 @@ function OwnedWatches({
                       })}
                     />
                   ) : (
-                    <span className="px-2 text-sm font-medium" aria-current="page">
+                    <PagePosition>
                       {state.position === null ? m.subject_connections_current_page() : pageLabel(state.position)}
-                    </span>
+                    </PagePosition>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="ui-touch-target"
+                  <PageButton
+                    direction="next"
+                    compact
                     title={m.settings_watches_next()}
                     disabled={pagingDisabled || state.next === null}
                     onClick={(event) => movePage(event, controller.next)}
                   >
-                    <ChevronRight aria-hidden className="rtl:rotate-180" />
-                    <span className="sr-only">{m.settings_watches_next()}</span>
-                  </Button>
-                </Pagination>
+                    {m.settings_watches_next()}
+                  </PageButton>
+                </PageNavigation>
               )}
               {state.rows.length === 0 ? (
                 <p role="status">

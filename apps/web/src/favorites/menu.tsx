@@ -19,6 +19,7 @@ type Location = {
   children: (entries?: MenuEntry[]) => ReactNode;
   source?: string | undefined;
   bookmarkState?: BookmarkBatch | undefined;
+  readState?: boolean | undefined;
 };
 type Props = Location & { target: CollectionTarget; listOnly: boolean };
 
@@ -80,6 +81,7 @@ function BookmarkActions(props: Props & { add: boolean }) {
     source: props.source,
     triggerRef: props.triggerRef,
     batch: props.bookmarkState,
+    readState: props.readState,
   });
   return <Actions {...props} bookmark={bookmark} />;
 }

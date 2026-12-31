@@ -1,3 +1,4 @@
+import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -127,13 +128,19 @@ function PageLinks({
   }
 
   return (
-    <nav className="flex flex-wrap items-center gap-2 border-t pt-3" aria-label={m.rwcreatorreply_pages()}>
+    <PageNavigation className="border-t" aria-label={m.rwcreatorreply_pages()}>
+      {cursor && previous !== null && (
+        <Link to={path} search={{ kind, order }} preload={false} className={pageActionClass} onClick={guard}>
+          {m.board_directory_restart()}
+        </Link>
+      )}
       {previous !== undefined && (
         <Link
           to={path}
           search={previous === null ? { kind, order } : { kind, order, cursor: previous }}
           preload={false}
-          className={outline}
+          className={pageActionClass}
+          rel="prev"
           onClick={(event) => move(event, 'previous')}
           onAuxClick={guard}
           onContextMenu={guard}
@@ -142,17 +149,18 @@ function PageLinks({
           {m.rwauthorfrontier_previous()}
         </Link>
       )}
-      {cursor && previous !== null && (
-        <Link to={path} search={{ kind, order }} preload={false} className={quiet} onClick={guard}>
-          {m.board_directory_restart()}
-        </Link>
-      )}
+      <PagePosition aria-current={cursor && previous !== null ? undefined : 'page'}>
+        {cursor && previous !== null
+          ? m.subject_connections_current_page()
+          : m.library_window_number({ page: cursor ? 2 : 1 })}
+      </PagePosition>
       {page.next && (
         <Link
           to={path}
           search={{ kind, order, cursor: page.next }}
           preload={false}
-          className={outline + ' ms-auto'}
+          className={pageActionClass}
+          rel="next"
           onClick={(event) => move(event, 'next')}
           onAuxClick={guard}
           onContextMenu={guard}
@@ -161,7 +169,7 @@ function PageLinks({
           <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
         </Link>
       )}
-    </nav>
+    </PageNavigation>
   );
 }
 

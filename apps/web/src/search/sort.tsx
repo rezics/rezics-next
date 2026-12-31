@@ -1,293 +1,377 @@
+import { useHydrated } from '@tanstack/react-router';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import type { SearchLoaderDeps } from './search-params';
-import { discoverySearchHref, searchFormFields } from './search-params';
-import { useEffect, useId, useState } from 'react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
+import { ToolbarButton } from '@rezics/ui/toolbar';
+import { cn } from '@rezics/ui/utils';
+import { ArrowDownUp, ChevronRight } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { RealmPicker, nativeRealms, type RealmChoice } from '../community/realm-picker';
 import { m } from '../paraglide/messages.js';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { GetChoiceField } from './get-choice-field';
-import { RatingPopulationControl } from './rating-population-control';
+import type { Locale } from '../paraglide/runtime.js';
+import { changeRatingOrder, type RatingOrder } from './rating-order-state';
 import {
   RATING_POPULATION_FIELD,
+  supportedRealmRatingPopulations,
   type RealmRatingPopulationOption,
   type RealmRatingReadiness,
 } from './rating-population';
-import { changeRatingOrder } from './rating-order-state';
-import { collectionBlocksApply } from './search-scope-restart';
+import { RatingPopulationControl } from './rating-population-control';
+import { discoverySearchHref, discoverySearchParams, type SearchLoaderDeps } from './search-params';
+import { collectionBlocksApply, mixedKinds } from './search-scope-restart';
 
-/** Reuse the public GET representation; changing order starts a fresh hit traversal. */
-export function searchSortHref(
-  locale: string,
-  state: SearchLoaderDeps & { ratingPopulation?: string | undefined },
-  sort: 'relevance' | 'rating' | 'distance',
-  ratingPopulation?: string | null,
-): string {
-  const next = changeRatingOrder(state, sort, ratingPopulation);
-  return discoverySearchHref(locale, { ...state, ...next, ratingPopulation: next.ratingPopulation });
+export function searchSortLabel(sort: RatingOrder, options: { locale: Locale }, state?: SearchLoaderDeps) {
+  if (sort === 'rating' && state?.ratingPopulation)
+    return `${m.search_sort_rating({}, options)} · ${m.realm_resource_label({}, options)}`;
+  return {
+    relevance:
+      !state?.query && state?.resourceScope?.kind === 'collection'
+        ? m.release_search_sort_name
+        : m.search_sort_relevance,
+    rating: m.search_sort_rating,
+    distance: m.search_sort_distance,
+  }[sort]({}, options);
 }
 
-function RatingOrderHelp({
-  id,
-  locale,
-  ratingPopulation,
-}: {
-  id: string;
-  locale: string;
-  ratingPopulation?: string | undefined;
-}) {
-  const options = { locale: locale as never };
-  return (
-    <>
-      <p id={id} className="mt-2 max-w-prose px-2">
-        {m.search_population_help({}, options)}
-      </p>
-      {!ratingPopulation && (
-        <p className="mt-1 max-w-prose px-2 text-muted-foreground">{m.rating_public_ordering({}, options)}</p>
-      )}
-    </>
-  );
-}
-
-/** Native GET owns application and recovery, including when JavaScript is available.
- * The form holds a pending pair until deliberate submission; no field change navigates.
- * Replacing the executed observation remounts its controls, permanently retiring old edits.
- */
-export function SearchSort({
-  sort,
-  locale,
-  query,
-  type,
-  facets,
-  state,
-  ratingPopulations,
-  ratingPopulation,
-  ratingReadiness,
-  viewer,
-  confirmed,
-  disabled = false,
-  formAction,
-  hrefForState,
-  onNavigate,
-  onApply,
-}: {
-  sort: 'relevance' | 'rating' | 'distance';
+type SearchSortProps = {
+  sort: RatingOrder;
   locale: string;
   query: string;
   type?: string | undefined;
   facets: Record<string, string[]>;
   state?: SearchLoaderDeps | undefined;
-  /** Authorized choices supplied by the native Search owner; never inferred from resource membership. */
+  /** Authorized choices supplied by the native Search owner, independent of resource membership. */
   ratingPopulations?: readonly RealmRatingPopulationOption[] | undefined;
-  /** The committed canonical population query value, independent of state.filter. */
   ratingPopulation?: string | undefined;
-  /** The authentic native Search outcome for the committed Realm rating basis. */
   ratingReadiness?: RealmRatingReadiness | undefined;
   viewer?: string | null | undefined;
   confirmed?: boolean | undefined;
   disabled?: boolean;
+  className?: string | undefined;
   formAction?: string | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
-  onApply?: () => void;
   onNavigate?: ((href: string) => void) | undefined;
-}) {
-  const sortId = useId();
+};
+
+/** A different order or population starts a fresh traversal. The current link keeps its window. */
+export function searchSortHref(
+  locale: string,
+  state: SearchLoaderDeps,
+  sort: RatingOrder,
+  ratingPopulation?: string | null,
+  hrefForState = (next: SearchLoaderDeps) => discoverySearchHref(locale, next),
+): string {
+  const next = changeRatingOrder(state, sort, ratingPopulation);
+  return hrefForState({ ...state, ...next, ratingPopulation: next.ratingPopulation });
+}
+
+type RatingFormProps = Pick<
+  SearchSortProps,
+  'locale' | 'viewer' | 'confirmed' | 'ratingPopulations' | 'ratingReadiness'
+> & {
+  state: SearchLoaderDeps;
+  action: URL;
+  restartHref: string;
+  initialPopulation?: string | undefined;
+  apply?: ((population: string | null) => void) | undefined;
+};
+
+/** Only the rating basis needs a draft. The directory's own confirmation does not run the search. */
+function RatingForm({
+  state,
+  locale,
+  action,
+  restartHref,
+  viewer,
+  confirmed,
+  ratingPopulations,
+  ratingReadiness,
+  initialPopulation,
+  apply,
+}: RatingFormProps) {
+  const options = { locale: locale as Locale };
+  const help = useId();
   const [picking, setPicking] = useState(false);
-  const [order, setOrder] = useState<string>(sort);
-  const [choice, setChoice] = useState<RealmChoice | null | undefined>();
+  const [choice, setChoice] = useState<RealmChoice | null | undefined>(initialPopulation === '' ? null : undefined);
   const [resolved, setResolved] = useState<RealmChoice>();
-  const picker =
-    viewer !== undefined &&
-    !ratingPopulations &&
-    !ratingReadiness &&
-    state?.resourceScope?.kind !== 'realm' &&
-    !state?.geo;
+  const selected = state.ratingPopulation;
+  const [listed, setListed] = useState(initialPopulation ?? selected ?? '');
   useEffect(() => {
-    if (!picker || !confirmed || !ratingPopulation) return;
+    if (viewer === undefined || !confirmed || !selected) return;
     const abort = new AbortController();
-    void nativeRealms.find(viewer, { realmId: ratingPopulation }, abort.signal).then(
+    void nativeRealms.find(viewer, { realmId: selected }, abort.signal).then(
       (realm) => {
-        if (!abort.signal.aborted && realm?.realmId === ratingPopulation) setResolved({ ...realm, viewer });
+        if (!abort.signal.aborted && realm?.realmId === selected) setResolved({ ...realm, viewer });
       },
       () => undefined,
     );
     return () => abort.abort();
-  }, [picker, confirmed, ratingPopulation, viewer]);
+  }, [viewer, confirmed, selected]);
   const original =
-    ratingPopulation && picker
-      ? confirmed && resolved?.viewer === viewer && resolved.realmId === ratingPopulation
+    selected && viewer !== undefined
+      ? confirmed && resolved?.viewer === viewer && resolved.realmId === selected
         ? resolved
-        : { viewer, realmId: ratingPopulation, title: '', address: null }
+        : { viewer, realmId: selected, title: '', address: null }
       : null;
   const population = choice === undefined ? original : choice;
-  const selecting = picker && picking;
-  const showPicker = picker && (order === 'rating' || !!population || picking);
-  const stacked = showPicker || !!ratingPopulation;
-  const populationHelpId = useId();
-  const messageLocale = { locale: locale as never };
-  const action = new URL(formAction ?? `/${locale}/search`, 'https://rezics.invalid');
-  const blocked =
-    collectionBlocksApply(state ?? {}) ||
-    action.searchParams.getAll('filter').some((filter) => collectionBlocksApply({ filter }));
-  const conflictId = blocked ? `${sortId}-collection` : undefined;
-  const firstPage = {
+  const realm = viewer === undefined ? listed : population?.realmId;
+  const fields = discoverySearchParams({ ...state, cursor: undefined, sort: 'rating', ratingPopulation: undefined });
+  return (
+    <form
+      data-search-order-form
+      method="get"
+      action={action.pathname}
+      onSubmit={(event) => {
+        if (!apply && !picking) return;
+        event.preventDefault();
+        if (picking) return;
+        const value = new FormData(event.currentTarget).get(RATING_POPULATION_FIELD);
+        if (typeof value === 'string') apply?.(value || null);
+      }}
+      className="grid min-w-0 gap-3 text-sm"
+    >
+      {[...action.searchParams, ...fields].map(([name, value], index) => (
+        <input key={index} type="hidden" name={name} value={value} />
+      ))}
+      {viewer !== undefined ? (
+        <>
+          <input type="hidden" name={RATING_POPULATION_FIELD} value={population?.realmId ?? ''} />
+          <RealmPicker
+            viewer={viewer}
+            label={m.search_population_label({}, options)}
+            emptyLabel={m.search_population_global({}, options)}
+            value={population}
+            onEditingChange={setPicking}
+            onValueChange={setChoice}
+          />
+        </>
+      ) : (
+        <RatingPopulationControl
+          locale={locale}
+          helpId={help}
+          populations={ratingPopulations}
+          selectedPopulationId={selected}
+          initialPopulation={initialPopulation}
+          onValueChange={setListed}
+          readiness={ratingReadiness}
+          restartHref={restartHref}
+        />
+      )}
+      {realm && <p className="text-muted-foreground">{m.search_population_order_help({}, options)}</p>}
+      <details className="min-w-0 text-muted-foreground">
+        <NativeDisclosureSummary>{m.search_reader_rating_help_title({}, options)}</NativeDisclosureSummary>
+        <p id={help} className="mt-2">
+          {m.search_population_help({}, options)}
+        </p>
+        {!realm && <p className="mt-1">{m.rating_public_ordering({}, options)}</p>}
+      </details>
+      <Button type="submit" disabled={picking} className="ui-touch-target justify-self-end">
+        {m.search_sort_submit_button({}, options)}
+      </Button>
+    </form>
+  );
+}
+
+/** Retire a pending population and any privately resolved label with its executed observation. */
+export function SearchSort(props: SearchSortProps) {
+  const { state, query, type, facets, sort, locale, viewer, ratingPopulations, ratingPopulation, ratingReadiness } =
+    props;
+  const executed = {
     ...state,
     query,
     type,
     facets,
-    cursor: undefined,
+    cursor: state?.cursor,
     sort: sort === 'relevance' ? undefined : sort,
-    ratingPopulation,
+    ratingPopulation: ratingPopulation ?? state?.ratingPopulation,
   };
   return (
-    <form
-      data-search-order-form
-      key={JSON.stringify([
+    <OrderChoices
+      key={JSON.stringify({
         locale,
-        state,
-        query,
-        type,
-        facets,
-        sort,
-        ratingPopulation,
+        executed,
+        viewer,
         ratingPopulations,
         ratingReadiness,
-        disabled,
-      ])}
-      method="get"
-      action={action.pathname}
-      onSubmit={(event) => {
-        if (disabled || blocked || selecting) {
-          event.preventDefault();
-          return;
-        }
-        if (!hrefForState || !onNavigate) return;
-        event.preventDefault();
-        const params = new FormData(event.currentTarget);
-        const population = params.get(RATING_POPULATION_FIELD);
-        const selected = params.get('sort');
-        const next = changeRatingOrder(
-          firstPage,
-          selected === 'rating' || selected === 'distance' ? selected : 'relevance',
-          typeof population === 'string' ? population || null : undefined,
-        );
-        onApply?.();
-        onNavigate(hrefForState({ ...firstPage, ...next, ratingPopulation: next.ratingPopulation }));
-      }}
-      className={`grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end ${stacked ? 'max-sm:[&>div]:col-span-2' : ''}`}
-    >
-      {[...action.searchParams].map(([name, value], occurrence) => (
-        <input key={JSON.stringify([name, occurrence])} type="hidden" name={name} value={value} />
-      ))}
-      <Field orientation="vertical" className="min-w-0 gap-1">
-        <FieldLabel htmlFor={sortId} className="text-sm text-muted-foreground">
-          {m.search_sort_label({}, messageLocale)}
-        </FieldLabel>
-        <GetChoiceField
-          id={sortId}
-          {...(conflictId && { 'aria-describedby': conflictId })}
-          name={disabled ? undefined : 'sort'}
-          disabled={disabled}
-          onValueChange={setOrder}
-          defaultValue={sort === 'relevance' ? '' : sort}
-          items={[
-            {
-              value: '',
-              label: (!query && state?.resourceScope?.kind === 'collection'
-                ? m.release_search_sort_name
-                : m.search_sort_relevance)({}, messageLocale),
-            },
-            ...((!state?.geo && state?.resourceScope?.kind !== 'realm') || sort === 'rating'
-              ? [{ value: 'rating', label: m.search_sort_rating({}, messageLocale) }]
-              : []),
-            ...(state?.geo?.window.kind === 'radius' || sort === 'distance'
-              ? [{ value: 'distance', label: m.search_sort_distance({}, messageLocale) }]
-              : []),
-          ]}
-        />
-      </Field>
-      {picker ? (
-        <div className="min-w-0 max-sm:col-span-2">
-          <input type="hidden" name={RATING_POPULATION_FIELD} value={population?.realmId ?? ''} />
-          {showPicker && (
-            <RealmPicker
-              viewer={viewer}
-              label={m.search_population_label({}, messageLocale)}
-              emptyLabel={m.search_population_global({}, messageLocale)}
-              value={population}
-              disabled={disabled}
-              onEditingChange={setPicking}
-              onValueChange={setChoice}
-            />
-          )}
+        confirmed: props.confirmed,
+        disabled: props.disabled,
+      })}
+      {...props}
+      state={executed}
+    />
+  );
+}
+
+function OrderChoices({
+  state,
+  sort,
+  locale,
+  viewer,
+  confirmed,
+  ratingPopulations,
+  ratingReadiness,
+  disabled,
+  className,
+  formAction,
+  hrefForState,
+  onNavigate,
+}: SearchSortProps & { state: SearchLoaderDeps }) {
+  const hydrated = useHydrated();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const fallback = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+  const [initialPopulation, setInitialPopulation] = useState<string>();
+  const warning = useId();
+  const options = { locale: locale as Locale };
+  const label = m.search_sort_label({}, options);
+  const current = searchSortLabel(sort, options, state);
+  const action = new URL(formAction ?? `/${locale}/search`, 'https://rezics.invalid');
+  const blocked =
+    collectionBlocksApply(state) ||
+    action.searchParams.getAll('filter').some((filter) => collectionBlocksApply({ filter }));
+  const rating = !state.geo && state.resourceScope?.kind !== 'realm';
+  const mixed = mixedKinds(state);
+  const choices: RatingOrder[] = ['relevance'];
+  if (rating && !(state.ratingPopulation && mixed)) choices.push('rating');
+  if (state.geo?.window.kind === 'radius') choices.push('distance');
+  const picker = viewer !== undefined && !ratingPopulations && !ratingReadiness;
+  const hasPopulation = !!state.ratingPopulation || supportedRealmRatingPopulations(ratingPopulations).length > 0;
+  const canChoose = rating && !mixed && (picker || hasPopulation);
+  // Pick up a browser edit made in the native GET fallback before scripts arrived.
+  useLayoutEffect(() => {
+    const field = fallback.current?.querySelector<HTMLSelectElement>(`select[name="${RATING_POPULATION_FIELD}"]`);
+    if (!field || field.value === (state.ratingPopulation ?? '')) return;
+    setInitialPopulation(field.value);
+    setOpen(true);
+  }, [state.ratingPopulation]);
+
+  if (choices.length === 1 && sort === 'relevance' && !blocked) return null;
+  const button = (
+    <ToolbarButton
+      ref={trigger}
+      data-slot="sort-selector"
+      data-search-order={sort}
+      label={current}
+      aria-label={`${label} ${current}`}
+      aria-describedby={blocked ? warning : undefined}
+      disabled={!!disabled || blocked}
+      icon={<ArrowDownUp />}
+      disclosure
+      className={cn('ui-touch-target h-auto max-w-full gap-1 px-1 whitespace-normal', className)}
+    />
+  );
+  if (disabled || blocked)
+    return (
+      <>
+        {button}
+        {blocked && (
+          <span id={warning} className="sr-only">
+            {m.search_collection_apply_blocked({}, options)}
+          </span>
+        )}
+      </>
+    );
+
+  // Embedded catalogues retain their own path and shelf parameters independently of the Search cursor.
+  const hrefFor =
+    hrefForState ??
+    ((next: SearchLoaderDeps) => {
+      const params = new URLSearchParams([...action.searchParams, ...discoverySearchParams(next)]);
+      return `${action.pathname}${params.size ? `?${params}` : ''}`;
+    });
+  const href = (order: RatingOrder) => searchSortHref(locale, state, order, undefined, hrefFor);
+  const form = canChoose && (
+    <RatingForm
+      state={state}
+      locale={locale}
+      action={action}
+      restartHref={hrefFor({ ...state, cursor: undefined })}
+      initialPopulation={initialPopulation}
+      viewer={hydrated && picker ? viewer : undefined}
+      confirmed={confirmed}
+      ratingPopulations={ratingPopulations}
+      ratingReadiness={ratingReadiness}
+      apply={
+        onNavigate &&
+        ((population) => {
+          setOpen(false);
+          onNavigate(searchSortHref(locale, { ...state, cursor: undefined }, 'rating', population, hrefFor));
+        })
+      }
+    />
+  );
+  if (!hydrated)
+    return (
+      <details ref={fallback} className={cn('relative', className)}>
+        <NativeDisclosureSummary>
+          {label} · {current}
+        </NativeDisclosureSummary>
+        <div className="absolute end-0 z-20 grid max-h-[60dvh] w-max max-w-[80vw] gap-2 overflow-auto rounded-xl bg-popover p-3 shadow-lg">
+          {choices.map((order) => (
+            <a
+              key={order}
+              href={href(order)}
+              aria-current={sort === order ? 'page' : undefined}
+              className="ui-touch-target"
+            >
+              {searchSortLabel(order, options, state)}
+            </a>
+          ))}
+          {hasPopulation && form}
         </div>
-      ) : (
-        !state?.geo && (
-          <RatingPopulationControl
-            locale={locale}
-            helpId={conflictId ? `${populationHelpId} ${conflictId}` : populationHelpId}
-            populations={ratingPopulations}
-            selectedPopulationId={ratingPopulation}
-            readiness={ratingReadiness}
-            restartHref={hrefForState?.(firstPage) ?? searchSortHref(locale, firstPage, sort, ratingPopulation)}
-            disabled={disabled}
-          />
-        )
-      )}
-      {disabled && sort !== 'relevance' && <input type="hidden" name="sort" value={sort} />}
-      {state &&
-        searchFormFields({
-          syntax: state.syntax,
-          kinds: state.kinds,
-          language: state.languages,
-          filter: state.filter,
-          geo: state.geo ? JSON.stringify(state.geo) : undefined,
-          resourceScope: state.resourceScope,
-          condition: state.condition ? JSON.stringify(state.condition) : undefined,
-          ...Object.fromEntries(
-            Object.entries(state.ranges ?? {}).map(([property, range]) => [`r.${property}`, JSON.stringify(range)]),
-          ),
-        }).map(([name, value], occurrence) => (
-          <input key={JSON.stringify([name, occurrence])} type="hidden" name={name} value={value} />
+      </details>
+    );
+
+  return (
+    <>
+      <SortSelector label={label} current={current} trigger={button} navigationAddress={href(sort)} closeOnNavigation>
+        {choices.map((order) => (
+          <SortOption
+            key={order}
+            selected={sort === order}
+            link={
+              <a
+                href={href(order)}
+                onClick={(event) => {
+                  if (
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.altKey ||
+                    event.shiftKey
+                  )
+                    return;
+                  if (!onNavigate) return;
+                  event.preventDefault();
+                  if (sort !== order) onNavigate(event.currentTarget.getAttribute('href')!);
+                }}
+              />
+            }
+          >
+            {searchSortLabel(order, options, state)}
+          </SortOption>
         ))}
-      {query && <input type="hidden" name="q" value={query} />}
-      {type && <input type="hidden" name="type" value={type} />}
-      {Object.entries(facets).flatMap(([property, values]) =>
-        values.map((value, occurrence) => (
-          <input key={JSON.stringify([property, occurrence])} type="hidden" name={`f.${property}`} value={value} />
-        )),
+        {canChoose && (
+          <SortOption selected={false} onSelect={() => setOpen(true)}>
+            {m.search_population_label({}, options)} <ChevronRight aria-hidden className="inline size-4" />
+          </SortOption>
+        )}
+      </SortSelector>
+      {canChoose && (
+        <ResponsiveDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={m.search_sort_rating({}, options)}
+          description={null}
+          closeLabel={m.post_sections_close({}, options)}
+          className="sm:max-w-sm"
+          finalFocus={() => trigger.current ?? false}
+        >
+          {form}
+        </ResponsiveDialog>
       )}
-      <Button
-        type="submit"
-        variant="outline"
-        disabled={disabled || blocked || selecting}
-        aria-describedby={conflictId}
-        className={`col-start-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:mt-6 ${stacked ? 'row-start-3' : 'row-start-2'}`}
-      >
-        {m.search_sort_submit_button({}, messageLocale)}
-      </Button>
-      {order === 'rating' && (picker ? population : ratingPopulation) && (
-        <p className="col-span-full max-w-prose text-sm text-muted-foreground">
-          {m.search_population_order_help({}, messageLocale)}
-        </p>
-      )}
-      {!state?.geo && (
-        <details className="col-span-full min-w-0 self-center text-sm text-muted-foreground">
-          <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-            {m.search_reader_rating_help_title({}, messageLocale)}
-          </NativeDisclosureSummary>
-          <RatingOrderHelp
-            id={populationHelpId}
-            locale={locale}
-            ratingPopulation={picker ? population?.realmId : ratingPopulation}
-          />
-        </details>
-      )}
-      {blocked && (
-        <p id={conflictId} className="col-span-full max-w-prose text-sm text-muted-foreground">
-          {m.search_collection_apply_blocked({}, messageLocale)}
-        </p>
-      )}
-    </form>
+    </>
   );
 }

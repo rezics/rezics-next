@@ -1,6 +1,13 @@
 import { useRouter } from '@tanstack/react-router';
-import { FilterChip } from '@rezics/ui/filter-panel';
-import { ReleaseFilterDialog, ReleaseFilterTrigger } from '../release-filter-dialog';
+import {
+  FilterChip,
+  FilterLayout,
+  FilterRail,
+  FilterSummary,
+  FilterTrigger,
+  useFilterRail,
+} from '@rezics/ui/filter-panel';
+import { ReleaseFilterDialog } from '../release-filter-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Search } from 'lucide-react';
@@ -123,7 +130,8 @@ export function LinkedEditionSearch(props: Props) {
   const { query = '', cursor: _cursor, trail: _trail, ...filters } = search;
   const request = editionRequest(work, search);
   const [draft, edit] = useState<EditionFilters>();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const control = useFilterRail();
+  const trigger = control.triggerRef;
   const rail = useRef<HTMLElement>(null);
   const more = useRef<HTMLAnchorElement>(null);
   const { selected, pending, side, top, format, year, panel } = useEditionFacets(props, filters);
@@ -132,6 +140,11 @@ export function LinkedEditionSearch(props: Props) {
   const summary = selected.map((entry) => entry.text).join(' · ');
   const active = !!selected.length || !!query;
   const showFilters = side || top || !!selected.length;
+  const showRail = side && control.expanded;
+  const showTop = top && (showRail || (!side && control.desktop !== false));
+  const hidden = selected.filter(({ field }) => (field === 'format' || field === 'year' ? !showTop : !showRail));
+  const expand = side && control.desktop;
+  const reveal = () => (expand ? control.show() : edit(filters));
   const apply = (next: EditionFilters) => setSearch({ ...next, ...(query && { query }) });
   const submit = useCallback(
     (text: string) => {
@@ -206,19 +219,31 @@ export function LinkedEditionSearch(props: Props) {
     </a>
   );
 
+  const clearButton = selected.length > 0 && (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      className="ui-touch-target rounded-md px-1.5 text-[0.8125rem] text-muted-foreground sm:text-sm"
+      aria-label={clear}
+      onClick={() => apply({})}
+    >
+      {m.search_filter_clear_short({}, o)}
+    </Button>
+  );
   return (
     <div className="@container min-w-0 space-y-2" data-slot="edition-catalogue">
       {!mounted && <InlineSearch locale={locale} label={label} prompt={prompt} query={query} onSubmit={submit} />}
       <SubjectListSlot at="tools">{fullSearch}</SubjectListSlot>
-      {showFilters && (
+      {showFilters && !showRail && !showTop && (
         <SubjectListSlot at="controls">
-          <ReleaseFilterTrigger
-            ref={trigger}
-            locale={locale}
-            open={!!draft}
-            count={selected.length}
-            onOpen={() => edit(filters)}
-            compact
+          <FilterTrigger
+            control={control}
+            label={m.search_filter_short({}, o)}
+            aria-label={heading}
+            aria-haspopup={expand ? undefined : 'dialog'}
+            aria-expanded={!!draft}
+            onClick={reveal}
           />
         </SubjectListSlot>
       )}
@@ -236,85 +261,70 @@ export function LinkedEditionSearch(props: Props) {
       >
         {draft && panel(draft, 'stack', edit)}
       </ReleaseFilterDialog>
-      <div
-        className={
-          side ? 'grid min-w-0 items-start gap-2 @3xl:grid-cols-[16.5rem_minmax(0,1fr)] @3xl:gap-6' : 'min-w-0'
+      <FilterLayout
+        rail={
+          showRail && (
+            <FilterRail
+              ref={rail}
+              tabIndex={-1}
+              control={control}
+              title={heading}
+              collapseLabel={m.search_filters_collapse({}, o)}
+              clear={clearButton}
+            >
+              {panel(filters, 'side', apply)}
+            </FilterRail>
+          )
         }
       >
-        {side && (
-          <aside
-            ref={rail}
-            tabIndex={-1}
-            aria-label={heading}
-            className="hidden min-w-0 space-y-3 border-e pe-5 @3xl:block"
-          >
-            <div className="flex min-h-10 items-center justify-between gap-2">
-              <h3 className="font-semibold">{heading}</h3>
-              {selected.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="ui-control-sm text-muted-foreground"
-                  onClick={() => apply({})}
-                >
-                  {clear}
-                </Button>
-              )}
-            </div>
-            {panel(filters, 'side', apply)}
-          </aside>
+        {showTop && (
+          <div className="hidden min-h-12 min-w-0 flex-wrap items-center gap-2 border-b pb-1.5 lg:flex">
+            {format && panel(filters, 'top', apply)}
+            {year && (
+              <PublicationYear
+                locale={locale}
+                value={filters.year}
+                change={(value) => apply(changeEditionField(filters, 'year', value))}
+              />
+            )}
+            {!showRail && clearButton}
+          </div>
         )}
-        <div className="min-w-0">
-          {top && (
-            <div className="hidden min-h-10 min-w-0 flex-wrap items-center gap-2 border-b pb-3 @3xl:flex">
-              {format && panel(filters, 'top', apply)}
-              {year && (
-                <PublicationYear
-                  locale={locale}
-                  value={filters.year}
-                  change={(value) => apply(changeEditionField(filters, 'year', value))}
-                />
-              )}
-            </div>
-          )}
-          {selected.length > 0 && (
-            <div
-              className={'flex flex-wrap items-center gap-1.5 border-b pb-2 ' + (side ? '@3xl:hidden' : '@3xl:pt-2')}
-            >
-              {selected.map(({ field, label, text }) => (
-                <FilterChip
-                  key={field}
-                  aria-label={m.board_watch_remove_choice({ field: label, name: text }, o)}
-                  onClick={() => apply(changeEditionField(filters, field, ''))}
-                >
-                  {text}
-                </FilterChip>
-              ))}
-              {!side && (
-                <Button type="button" className="ui-control-sm" variant="ghost" onClick={() => apply({})}>
-                  {clear}
-                </Button>
-              )}
-            </div>
-          )}
-          {active ? (
-            <EditionResults
-              reader={reader}
-              revoke={revoke}
-              visit={visit}
-              request={request}
-              search={search}
-              change={setSearch}
-              returnTo={props.returnTo}
-              locale={locale}
-              renderEdition={props.renderEdition}
-            />
-          ) : (
-            props.children
-          )}
-        </div>
-      </div>
+        {hidden.length > 0 && (
+          <FilterSummary
+            label={heading}
+            moreLabel={(count) => m.search_filters_overflow({ count }, o)}
+            onMore={reveal}
+            clear={!showRail && !showTop && clearButton}
+            className="border-b pb-2"
+          >
+            {hidden.map(({ field, label, text }) => (
+              <FilterChip
+                key={field}
+                aria-label={m.board_watch_remove_choice({ field: label, name: text }, o)}
+                onClick={() => apply(changeEditionField(filters, field, ''))}
+              >
+                {text}
+              </FilterChip>
+            ))}
+          </FilterSummary>
+        )}
+        {active ? (
+          <EditionResults
+            reader={reader}
+            revoke={revoke}
+            visit={visit}
+            request={request}
+            search={search}
+            change={setSearch}
+            returnTo={props.returnTo}
+            locale={locale}
+            renderEdition={props.renderEdition}
+          />
+        ) : (
+          props.children
+        )}
+      </FilterLayout>
     </div>
   );
 }

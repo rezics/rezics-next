@@ -1,3 +1,4 @@
+import { WorkByline } from '../features/feed/work-byline';
 import type { ReactNode } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { KernelClient } from '@rezics/client';
@@ -13,10 +14,11 @@ import {
 import { resultDescription, resultTitles } from './result-titles';
 import { admittedCatalogueWorkId } from '../features/feed/home-work-library/catalogue';
 import { WorkLibraryAction } from '../features/feed/home-work-library/action';
-import { SearchResultRow } from '@rezics/ui/search-result';
+import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
+import { FeedRows } from '../features/feed/feed-results';
+import { ResourceMoreActions } from '../report/content-actions';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { ItemDescription } from '@rezics/ui/shadcn/item';
 import { BookLength } from './book-length';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
@@ -237,8 +239,8 @@ export function ResultRow({
   const label = localizedLabel(hit.labels, locale);
   const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
   const work = admittedCatalogueWorkId(hit);
-  const subjectLink =
-    subjectHrefFor?.({ id: hit.id, label: title }) ?? subjectHref({ id: hit.id, label: title }, locale).href;
+  const canonical = subjectHref({ id: hit.id, label: title }, locale).href;
+  const subjectLink = subjectHrefFor?.({ id: hit.id, label: title }) ?? canonical;
   const typeName = localizedLabel(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
   const description = resultDescription(hit, locale);
   const edition = hit.type === 'bf:Instance' ? titles?.editions.get(hit.id) : undefined;
@@ -306,7 +308,7 @@ export function ResultRow({
   const facts = asset?.version ? previewFacts.filter((fact) => fact.property !== 'rezics:versionLabel') : previewFacts;
   const format = asset?.format ? assetFormatName(asset.format) : undefined;
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
-  const factItems = facts.map((fact, index) => (
+  const factView = (fact: (typeof facts)[number], index: number) => (
     <span
       key={index}
       lang={fact.sameWorkTitle ? locale : fact.lang}
@@ -323,7 +325,9 @@ export function ResultRow({
       fact.propertyLabel.text ? (
         <span
           lang={fact.propertyLabel.lang}
-          className={literary && fact.id && fact.property === 'schema:author' ? 'sr-only' : undefined}
+          className={
+            literary && (fact.property === 'schema:author' || fact.property === 'schema:genre') ? 'sr-only' : undefined
+          }
         >
           {fact.propertyLabel.text}
           {': '}
@@ -337,7 +341,11 @@ export function ResultRow({
               ? m.library_entry_reading_open_work_named({ title }, { locale: locale as never })
               : undefined
           }
-          className="ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline decoration-destination/50 underline-offset-4 hover:decoration-current"
+          className={
+            literary && (fact.property === 'schema:author' || fact.property === 'schema:genre')
+              ? 'rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring'
+              : 'ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline decoration-destination/50 underline-offset-4 hover:decoration-current'
+          }
           href={
             subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
             subjectHref({ id: fact.id, label: fact.text }, locale).href
@@ -354,7 +362,14 @@ export function ResultRow({
         fact.text
       )}
     </span>
-  ));
+  );
+  const authors: { text: string; content: ReactNode }[] = [];
+  const factItems: ReactNode[] = [];
+  facts.forEach((fact, index) => {
+    const content = factView(fact, index);
+    if (literary && fact.property === 'schema:author') authors.push({ text: fact.text, content });
+    else factItems.push(content);
+  });
   const compactAsset = asset && !distinguish && !details && !short;
   if (compactAsset) factItems.unshift(<span key="asset">{identity}</span>);
   const pickedAliases = pickResultAliases(hit.aliases, locale);
@@ -376,9 +391,13 @@ export function ResultRow({
   const printing = repeated && edition?.description === description.text.trim();
   const descriptionText = descriptionMatch ? highlight(descriptionMatch) : description.text;
   const descriptionView = description.text ? (
-    <ItemDescription lang={description.lang} dir="auto" className="text-start">
+    <p
+      lang={description.lang}
+      dir="auto"
+      className="line-clamp-3 text-start text-[15px] leading-relaxed text-foreground"
+    >
       {descriptionText}
-    </ItemDescription>
+    </p>
   ) : null;
   const preview = printing ? null : descriptionView;
   const remaining = reasons.filter(
@@ -390,26 +409,21 @@ export function ResultRow({
       cover={cover}
       emptyVisual={
         hit.type === 'rezics:VideoWork' && hit.summary?.id === hit.id && hit.summary.type === hit.type && !cover ? (
-          <VideoListPoster subjectId={hit.id} />
+          <VideoListPoster compact subjectId={hit.id} />
         ) : undefined
       }
       src={coverSrc}
       size="fill"
+      frameClassName="rounded-sm"
       decorative
       {...(listPresentation ? { listPresentation } : {})}
     />
   );
+  const shape = listPresentation?.imageAspect;
   const visual = (
-    <div
-      data-slot="member-list-row-cover"
-      className={
-        listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : literary ? 'w-16 sm:w-20' : 'w-[72px] sm:w-24'
-      }
-    >
-      {artwork}
-    </div>
+    <FeedCardVisual shape={shape === 'landscape' || shape === 'square' ? shape : 'portrait'}>{artwork}</FeedCardVisual>
   );
-  const choose = literary ? m.library_workspace_shelf({}, messageOptions) : undefined;
+  const choose = literary ? m.feed_action_library({}, messageOptions) : undefined;
   const shelf =
     work && librarySignedIn !== undefined ? (
       <WorkLibraryAction
@@ -419,7 +433,7 @@ export function ResultRow({
             ? metaText([title, book?.cue, edition?.cue])
             : (choice ?? metaText([title, book?.author, edition?.cue]))
         }
-        href={librarySignedIn ? subjectLink : subjectHref({ id: work, label: title }, locale).href}
+        href={librarySignedIn ? subjectLink : canonical}
         locale={locale}
         signedIn={librarySignedIn}
         entry={entry}
@@ -430,15 +444,22 @@ export function ResultRow({
         }}
       />
     ) : null;
-  // Keep the same focus target mounted when the viewer's shelf status arrives.
-  const compactShelf = literary && !hit.figure && (!librarySignedIn || !shelfTarget);
   return (
-    <SearchResultRow
+    <FeedCard
       as={as}
-      title={titleMatch ? highlight(titleMatch) : title}
-      titleLabel={choice ?? (titleMatch ? title : undefined)}
-      titleAction={compactShelf ? shelf : null}
-      titleContext={
+      title={title}
+      titleContent={titleMatch ? highlight(titleMatch) : undefined}
+      {...(choice ? { primaryLinkLabel: choice } : {})}
+      menu={
+        <ResourceMoreActions
+          target={{ kind: 'subject', id: hit.id }}
+          canonicalHref={canonical}
+          contentTitle={choice ?? title}
+          shareTitle={title}
+        />
+      }
+      byline={authors.length ? <WorkByline authors={authors} locale={locale} /> : null}
+      context={
         distinguish ? (
           <div className="mb-1 text-sm font-medium text-muted-foreground">
             {identity}
@@ -446,21 +467,17 @@ export function ResultRow({
           </div>
         ) : null
       }
-      titleLang={label.lang}
+      {...(label.lang ? { titleLang: label.lang } : {})}
       href={subjectLink}
       forceOverlay={hit.storyOverlay ?? false}
       visual={asset ? <AssetVisual kind={asset.kind}>{cover && visual}</AssetVisual> : visual}
-      matchEvidence={
-        remaining.length ? (
-          <MatchReasons reasons={remaining} locale={locale} primaryInline={remaining[0] !== reasons[0]} />
-        ) : null
-      }
       metadata={
         printing ||
         (!distinguish && (rowType.text || date !== undefined || short)) ||
         details ||
         aliases?.length ||
-        facts.length > 0 ||
+        factItems.length > 0 ||
+        hit.figure ||
         lengths.length > 0 ? (
           <>
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 empty:hidden">
@@ -511,6 +528,7 @@ export function ResultRow({
               </p>
             ) : null}
             <BookLength lengths={lengths} />
+            {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
             {aliases?.length ? (
               <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
                 {aliases.map((alias, index) => {
@@ -528,23 +546,15 @@ export function ResultRow({
         ) : null
       }
       preview={
-        inspection ? (
-          <>
-            {preview}
-            {inspection}
-          </>
-        ) : (
-          preview
-        )
+        <>
+          {preview}
+          {inspection}
+          {remaining.length ? (
+            <MatchReasons reasons={remaining} locale={locale} primaryInline={remaining[0] !== reasons[0]} />
+          ) : null}
+        </>
       }
-      trailing={
-        (!compactShelf && shelf) || hit.figure ? (
-          <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-            {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
-            {!compactShelf && shelf}
-          </div>
-        ) : null
-      }
+      actions={shelf}
     />
   );
 }
@@ -558,13 +568,13 @@ export function ResultList({
   return (
     <>
       {analysis && <ResultAnalysis hits={hits} {...presentation} />}
-      <ul role="list" className="space-y-1">
+      <FeedRows>
         {hits.map((hit) => (
           <li key={`${hit.type}:${hit.id}`} tabIndex={-1} data-search-hit={hit.id}>
             <ResultRow hit={hit} {...presentation} as="div" titles={titles} />
           </li>
         ))}
-      </ul>
+      </FeedRows>
     </>
   );
 }

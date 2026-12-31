@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
+import type { ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../utils.ts';
 
 /** Position stretched links and isolate their controls without making the frame interactive. */
@@ -33,7 +33,7 @@ export function ListRow({ children, forceOverlay = false, className, ...element 
   return <Row {...props} {...surface} />;
 }
 
-export type ListRowLinkProps = AnchorHTMLAttributes<HTMLAnchorElement>;
+export type ListRowLinkProps = ComponentPropsWithRef<'a'>;
 
 /** Primary link; its transparent box stretches over the row while its accessible name comes from the title. */
 export function ListRowLink({ className, children, ...props }: ListRowLinkProps) {
@@ -46,7 +46,7 @@ export function ListRowLink({ className, children, ...props }: ListRowLinkProps)
         className,
       )}
     >
-      <span className="sr-only">{children}</span>
+      {children != null && <span className="sr-only">{children}</span>}
     </a>
   );
 }

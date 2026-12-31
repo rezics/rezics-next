@@ -114,7 +114,10 @@ test('the Home header carries the reader language chain through suggestions, res
         expect(called('/v1/subjects:facets')).toHaveLength(0);
         await page.goto(host + searchFacetStoryPaths.active, { waitUntil: 'domcontentloaded' });
         const genre = typedSearch.subjects[0]!.facts['schema:genre'][0]!;
-        await page.locator('[data-search-constraints]').getByText(genre.labels[locale], { exact: false }).waitFor();
+        await page
+          .locator('[data-filter-option][aria-current="true"], [data-search-constraints] a')
+          .filter({ hasText: genre.labels[locale] })
+          .waitFor();
         const facets = called('/v1/subjects:facets');
         expect(facets).toHaveLength(1);
         expect(facets[0]!.acceptLanguage).toBe(accept);

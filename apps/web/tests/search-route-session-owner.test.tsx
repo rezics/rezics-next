@@ -396,6 +396,9 @@ test('mounted Search refresh retires its page and restores focus after a sparse 
   )!;
   refresh.focus();
   await act(async () => user.keyboard('{Enter}'));
+  await act(async () => {
+    await window.happyDOM.waitUntilComplete();
+  });
   expect(host.querySelector('[data-search-coverage]')).toBeNull();
   expect(host.querySelector('[data-search-recovery="loading"]')).not.toBeNull();
   await settle(ready);

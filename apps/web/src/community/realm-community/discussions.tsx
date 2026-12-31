@@ -279,7 +279,6 @@ function RealmWindow({ realmId, search }: RealmList) {
               isCurrent={replyOrigin.isCurrent}
             />
           ) : null}
-          {pages && <DiscussionPages {...pages} top />}
         </DiscussionToolbar>
       </header>
       {page.state === 'loading' ? <p role="status">{m.realm_shelf_loading()}</p> : null}

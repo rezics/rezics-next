@@ -35,7 +35,7 @@ Choose **Later entries** and then episode 21. The list stays open and the return
 
 In `EpisodeWithVideo`, episodes 12 and 13 use the sample stream. Browse the same list beside the
 player and switch to chapters or transcript. Closing returns focus to the control that opened it.
-The series reuses its local landscape illustrations as sample episode artwork.
+The series reuses landscape illustrations from R2 as sample episode artwork.
 
 In `Season`, swipe the range choices on a phone. The first group lists episodes 1–5 vertically.
 Choose 16–20, open The Winter Triangle and go Back. The same range and row should be in view.

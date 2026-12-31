@@ -495,18 +495,6 @@ export function CharacterPersonSearchPage({
             : m.character_person_invalid({}, options)}
         </p>
       )}
-      {!dirty && facts.enabled && (
-        <SearchWindowControls
-          compact
-          window={windowNavigation}
-          cursor={facts.cursor}
-          query={parsed.search.name}
-          locale={locale}
-          next={next}
-          nextLabel={m.character_person_continue({}, options)}
-          enabled={state.status !== 'loading'}
-        />
-      )}
       <section
         ref={windowNavigation.regionRef}
         aria-label={m.character_person_results({}, options)}
@@ -514,7 +502,7 @@ export function CharacterPersonSearchPage({
         data-search-recovery={state.status === 'ready' ? undefined : state.status}
         tabIndex={-1}
         aria-busy={!dirty && state.status === 'loading'}
-        className="space-y-4"
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4"
       >
         {dirty ? (
           <p role="status" className="text-muted-foreground">
@@ -543,6 +531,19 @@ export function CharacterPersonSearchPage({
           </Button>
         )}
       </section>
+      {!dirty && facts.enabled && (
+        <SearchWindowControls
+          compact
+          restartInResults={state.status === 'restart'}
+          window={windowNavigation}
+          cursor={facts.cursor}
+          query={parsed.search.name}
+          locale={locale}
+          next={next}
+          nextLabel={m.character_person_continue({}, options)}
+          enabled={state.status !== 'loading'}
+        />
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { Button } from '../shadcn/button.tsx';
@@ -19,6 +20,7 @@ interface DrawerPanelProps {
   onOpenChange: NonNullable<DrawerPrimitive.Root.Props['onOpenChange']>;
   title: ReactNode;
   description?: ReactNode;
+  identity?: string | undefined;
   id?: string;
   children: ReactNode;
   closeLabel?: string;
@@ -40,6 +42,7 @@ export function DrawerPanel({
   onOpenChange,
   title,
   description,
+  identity,
   id,
   children,
   closeLabel,
@@ -72,18 +75,34 @@ export function DrawerPanel({
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
             {before}
-            <DrawerTitle className="min-w-0 flex-1 text-start [overflow-wrap:anywhere]">{title}</DrawerTitle>
+            {identity ? (
+              <>
+                <DrawerTitle className="sr-only">{title}</DrawerTitle>
+                <DrawerDescription className="line-clamp-3 min-w-0 flex-1 text-start text-base font-semibold text-foreground wrap-anywhere">
+                  <bdi>{identity}</bdi>
+                </DrawerDescription>
+              </>
+            ) : (
+              <DrawerTitle className="min-w-0 flex-1 text-start [overflow-wrap:anywhere]">{title}</DrawerTitle>
+            )}
             <DrawerClose
               render={
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size={identity ? 'icon-sm' : 'sm'}
                   className="ui-control-sm shrink-0"
                   data-responsive-control-id={closeControlId}
                 />
               }
             >
-              {label}
+              {identity ? (
+                <>
+                  <XIcon aria-hidden />
+                  <span className="sr-only">{label}</span>
+                </>
+              ) : (
+                label
+              )}
             </DrawerClose>
           </div>
           <div
@@ -91,7 +110,7 @@ export function DrawerPanel({
             tabIndex={0}
             className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${className ?? ''}`}
           >
-            {description ? (
+            {description && !identity ? (
               <DrawerDescription className="mb-4 min-w-0 [overflow-wrap:anywhere]">{description}</DrawerDescription>
             ) : null}
             {children}

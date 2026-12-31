@@ -304,7 +304,11 @@ export const ComparePassages: Story = {
     await userEvent.click(await button(m.library_passage_parallel_add()));
     const comparison = () => within(canvas.getByRole('region', { name: m.library_passage_parallel_title() }));
     await expect(await comparison().findByText(/He slipped the key/)).toBeVisible();
-    await userEvent.click(await button(`${m.library_window_number({ page: 2 })} · ${m.book_reader_bookmarks()}`));
+    await userEvent.click(
+      await button(
+        [m.search_window_next(), m.library_window_number({ page: 2 }), m.book_reader_bookmarks()].join(' · '),
+      ),
+    );
     await userEvent.click((await canvas.findAllByRole('button', { name: /^The key/ }))[1]!);
     await userEvent.click(await button(m.library_passage_parallel_add()));
     const side = () => within(comparison().getByRole('article', { name: 'B' }));
@@ -342,7 +346,9 @@ export const OpenEarlierPassage: Story = {
       shortcuts = within(sheet);
     }
     await userEvent.click(await shortcuts.findByRole('link', { name: label }));
-    await userEvent.click(await button(`${m.library_window_number({ page: 2 })} · ${label}`));
+    await userEvent.click(
+      await button([m.search_window_next(), m.library_window_number({ page: 2 }), label].join(' · ')),
+    );
     const names = () => canvas.findAllByRole('button', { name: /^The key/ });
     const [first, second] = await names();
     expect(fixture.reads).toBe(0);

@@ -1,3 +1,4 @@
+import { photos } from '../../../../fixtures/storybook/photos.ts';
 import {
   documentVersion,
   normalizeDocument,
@@ -16,7 +17,7 @@ import { DocumentBody } from './document-body.tsx';
 import type { DocumentImageRenderer } from './document-media.tsx';
 import { editorMediaRuntime } from './editor-media-runtime.ts';
 
-const asset = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#426a93"/><circle cx="175" cy="38" r="18" fill="#e2b875"/><path d="M0 120L70 35L140 120L180 80L240 120" fill="#264831"/></svg>')}`;
+const asset = photos[0]!.src;
 const payload = { data: [{ value: '漢字', future: [null, false, 4] }], unknown: { retained: '<literal>' } };
 const initial = normalizeDocument({
   version: documentVersion,

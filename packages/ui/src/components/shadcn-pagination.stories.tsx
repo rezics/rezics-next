@@ -1,107 +1,73 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from '@rezics/ui/shadcn/pagination';
+import { useState } from 'react';
+import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { withSurface } from '../stories/support.tsx';
 
 const meta = {
   title: 'Navigation/Pagination',
-  component: Pagination,
+  component: PageNavigation,
   tags: ['autodocs'],
   decorators: [withSurface],
-} satisfies Meta<typeof Pagination>;
+} satisfies Meta<typeof PageNavigation>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   render: () => (
-    <Pagination>
-      <PaginationContent>
-        <PaginationItem>
-          <PaginationPrevious href="#page-1" />
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLink href="#page-1">1</PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLink href="#page-2" isActive>
-            2
-          </PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLink href="#page-3">3</PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationEllipsis />
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationNext href="#page-3" />
-        </PaginationItem>
-      </PaginationContent>
-    </Pagination>
+    <PageNavigation aria-label="Result pages">
+      <PageLink href="#page-1" direction="previous">
+        Previous
+      </PageLink>
+      <PagePosition>Page 2</PagePosition>
+      <PageLink href="#page-3" direction="next">
+        Next
+      </PageLink>
+    </PageNavigation>
   ),
   async play({ canvasElement }) {
-    const nav = within(canvasElement).getByRole('navigation', { name: 'pagination' });
-    await expect(within(nav).getByRole('button', { name: '2' })).toHaveAttribute('aria-current', 'page');
-    await expect(within(nav).getByRole('button', { name: '1' })).not.toHaveAttribute('aria-current');
-    await expect(within(nav).getByRole('button', { name: 'Go to next page' })).toHaveAttribute('href', '#page-3');
+    const nav = within(within(canvasElement).getByRole('navigation', { name: 'Result pages' }));
+    await expect(nav.getByText('Page 2')).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Next' })).toHaveAttribute('href', '#page-3');
+    await expect(nav.getByRole('link', { name: 'Previous' })).toHaveAttribute('rel', 'prev');
   },
 };
 
 export const CJKLabels: Story = {
   render: () => (
-    <Pagination aria-label="分页">
-      <PaginationContent>
-        <PaginationItem>
-          <PaginationPrevious href="#page-1" text="上一页" aria-label="上一页" />
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLink href="#page-2" isActive>
-            第 2 页
-          </PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationNext href="#page-3" text="下一页" aria-label="下一页" />
-        </PaginationItem>
-      </PaginationContent>
-    </Pagination>
+    <PageNavigation aria-label="分页">
+      <PageLink href="#page-1">首页</PageLink>
+      <PageLink href="#page-3" direction="previous">
+        上一页
+      </PageLink>
+      <PagePosition>第 4 页</PagePosition>
+      <PageLink href="#page-5" direction="next">
+        下一页
+      </PageLink>
+    </PageNavigation>
   ),
-  async play({ canvasElement }) {
-    const nav = within(canvasElement).getByRole('navigation', { name: '分页' });
-    await expect(within(nav).getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page');
-    await expect(within(nav).getAllByRole('button')).toHaveLength(3);
-  },
 };
 
+function PrivatePages() {
+  const [page, setPage] = useState(1);
+  return (
+    <PageNavigation aria-label="Saved items">
+      <PageButton direction="previous" disabled={page === 1} onClick={() => setPage(page - 1)}>
+        Previous
+      </PageButton>
+      <PagePosition role="status">Page {page}</PagePosition>
+      <PageButton direction="next" disabled={page === 3} onClick={() => setPage(page + 1)}>
+        Next
+      </PageButton>
+    </PageNavigation>
+  );
+}
+
 export const FirstPage: Story = {
-  render: () => (
-    <Pagination>
-      <PaginationContent>
-        <PaginationItem>
-          <PaginationPrevious aria-disabled="true" tabIndex={-1} className="pointer-events-none opacity-50" />
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLink href="#page-1" isActive>
-            1
-          </PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLink href="#page-2">2</PaginationLink>
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationNext href="#page-2" />
-        </PaginationItem>
-      </PaginationContent>
-    </Pagination>
-  ),
+  render: () => <PrivatePages />,
   async play({ canvasElement }) {
-    await expect(within(canvasElement).getByLabelText('Go to previous page')).toHaveAttribute('aria-disabled', 'true');
+    const nav = within(within(canvasElement).getByRole('navigation', { name: 'Saved items' }));
+    await expect(nav.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await expect(nav.queryByRole('link')).toBeNull();
   },
 };

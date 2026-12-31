@@ -25,6 +25,7 @@ import {
   type DiscoveryHit,
 } from './discovery';
 import { useAssetInspection } from './asset-result';
+import { FeedRows } from '../features/feed/feed-results';
 import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
 import { RealmEntryControls } from './realm-entry/controls';
@@ -280,7 +281,7 @@ export function DiscoveryResults({
           subjectHrefFor={subjectHrefFor}
         />
       )}
-      <ul ref={list} role="list" className="space-y-1" data-slot="discovery-results">
+      <FeedRows ref={list} data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
@@ -426,7 +427,7 @@ export function DiscoveryResults({
             </li>
           );
         })}
-      </ul>
+      </FeedRows>
     </>
   );
 }

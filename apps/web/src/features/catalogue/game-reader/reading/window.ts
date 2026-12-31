@@ -2,12 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { advanceCheckpoint, type CursorCheckpoint } from '../../../../search/visited-pages';
 import type { GameReaderAddress, GameReaderRead, GameReaderReady, GameReaderTransport } from '../model';
 
+const historyLimit = 8;
+
 type Intent = 'next' | 'previous' | 'start' | 'section' | 'retry';
 type Request = { address: GameReaderAddress; intent: Intent };
-type Position = { address: GameReaderAddress; checkpoint: CursorCheckpoint | undefined };
+type Position = { page: number | undefined; address: GameReaderAddress; checkpoint: CursorCheckpoint | undefined };
 
 function position(address: GameReaderAddress, previous?: Position): Position {
-  return { address, checkpoint: address.cursor ? advanceCheckpoint(previous?.checkpoint, address.cursor) : undefined };
+  const page = !address.cursor ? 1 : previous?.page !== undefined ? previous.page + 1 : undefined;
+  return {
+    page,
+    address,
+    checkpoint: address.cursor ? advanceCheckpoint(previous?.checkpoint, address.cursor) : undefined,
+  };
 }
 
 /** Only addresses survive a successful replacement; no former response or row is retained. */
@@ -15,6 +22,7 @@ export function useEditionWindow(input: {
   address: GameReaderAddress;
   initial?: GameReaderRead | undefined;
   returnCursor?: string | undefined;
+  returnHistory?: readonly (string | null)[] | undefined;
   transport: GameReaderTransport;
   current: () => boolean;
   replaced: () => void;
@@ -80,11 +88,16 @@ export function useEditionWindow(input: {
     ) {
       if (intent === 'start') {
         history.current = [];
-        accepted.current = position(target);
+        if (target.cursor && input.returnHistory) {
+          for (const cursor of input.returnHistory.slice(-historyLimit)) {
+            history.current.push(position(cursor ? { ...address, cursor } : address, history.current.at(-1)));
+          }
+        }
+        accepted.current = position(target, history.current.at(-1));
       } else if (intent === 'previous') {
         accepted.current = history.current.pop();
       } else if (intent === 'next' && accepted.current) {
-        history.current = [...history.current, accepted.current].slice(-8);
+        history.current = [...history.current, accepted.current].slice(-historyLimit);
         accepted.current = position(target, accepted.current);
       } else if (intent !== 'retry') {
         accepted.current = position(target);
@@ -125,6 +138,12 @@ export function useEditionWindow(input: {
     busy,
     revision,
     requested,
+    history: history.current.map((prior) => prior.address.cursor ?? null),
+    pageNumber: !requested.cursor
+      ? 1
+      : accepted.current?.address.cursor === requested.cursor
+        ? accepted.current?.page
+        : undefined,
     previous: history.current.at(-1)?.address,
     start: () => read({ address, intent: 'start' }),
     next: (cursor: string) => read({ address: { ...address, cursor }, intent: 'next' }),

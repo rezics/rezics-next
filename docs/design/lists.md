@@ -28,13 +28,15 @@ An in-page find over loaded items must say what it covers. Never apply a hidden 
 a complete result or restore it when a complete search clears.
 
 Give each editable criterion one home. Use the [shared groups](../../packages/ui/src/components/filter-panel.tsx)
-for a desktop rail with longer lists and a row of short choices above results. On a narrow surface use one
-**Filters** control and compose those groups in one sheet. Keep the applied values visible and removable.
+for a collapsible right rail with longer lists and short choices above results. On a narrow surface use one
+**Filters** control and compose those groups in one sheet. Keep selected values in their groups. Summarize only hidden criteria with removable names, Clear and a route to the full set.
 Editing a draft never changes results until Apply. The owner decides whether dismissal discards the draft
 or retains an unfinished search. Clearing filters, clearing text and clearing a selection are separate actions.
 
-Keep per-item commands in the existing resource menu. Once selection begins, expose direct choices in the rows
-and mount one [selection bar](../../packages/ui/docs/lists.md#order-and-view) beside the list. Each product owns
+Use the [Feed card](../../packages/ui/docs/lists.md#feed-cards) wherever the same resource appears
+in a stream or a result set. Keep the item menu in the upper right and the immediate task below the
+summary. Keep **Add to comparison** and **Remove from comparison** in the same menu position, mark
+only the chosen items, and mount one [selection bar](../../packages/ui/docs/lists.md#order-and-view) beside the list. Each product owns
 identity, limits, actions and return behavior. Preserve eligible choices through paging, empty results and
 compatible filter changes. Recheck membership before using a retained choice.
 
@@ -69,6 +71,9 @@ revisiting known results. Short previews can link directly to the full list.
   or access to an arbitrary page. Use a bounded seek for a direct jump. Never fetch every intervening page.
   Keep private positions within their owner and retire them when identity or access changes.
 
+Put [page navigation](../../packages/ui/src/components/page-navigation.tsx) after the rows.
+Use previous and next labels with the known current position as quiet text. Keep ordering and filter
+changes above the rows. Give exact jump and retry controls their own names.
 Choose the shared implementation by the destinations the data source actually provides.
 
 - [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) supports indexed

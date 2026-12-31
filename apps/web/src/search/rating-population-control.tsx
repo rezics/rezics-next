@@ -60,6 +60,8 @@ export function RatingPopulationControl({
   helpId,
   populations,
   selectedPopulationId,
+  initialPopulation,
+  onValueChange,
   readiness,
   restartHref,
   disabled = false,
@@ -68,6 +70,9 @@ export function RatingPopulationControl({
   helpId?: string;
   populations?: readonly RealmRatingPopulationOption[] | undefined;
   selectedPopulationId?: string | undefined;
+  /** Carry a native choice across hydration without changing the committed readiness. */
+  initialPopulation?: string | undefined;
+  onValueChange(value: string): void;
   readiness?: RealmRatingReadiness | undefined;
   restartHref: string;
   disabled?: boolean;
@@ -90,7 +95,8 @@ export function RatingPopulationControl({
           className="ui-touch-target"
           name={disabled ? undefined : RATING_POPULATION_FIELD}
           disabled={disabled}
-          defaultValue={selected ?? ''}
+          defaultValue={initialPopulation ?? selected ?? ''}
+          onValueChange={onValueChange}
           items={[
             { value: '', label: m.search_population_global({}, options) },
             ...(selected && !selectedIsListed

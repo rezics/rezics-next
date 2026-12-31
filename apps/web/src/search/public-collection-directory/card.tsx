@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
+import { ResourceMoreActions } from '../../report/content-actions';
 import { Cover } from '@rezics/ui/cover';
 import type { PublicCollectionSummary } from '../discovery';
 import { discoveryCollectionHref } from '../discovery-public-links';
@@ -46,7 +47,7 @@ export function CollectionDiscoveryCard({
     />
   );
   return (
-    <ContentItem
+    <FeedCard
       as="div"
       data-discovery-collection={card.id}
       data-collection-kind={kind ?? 'mixed'}
@@ -54,16 +55,27 @@ export function CollectionDiscoveryCard({
       {...(handle ? { primaryLinkLabel: `${card.title} · ${handle}` } : {})}
       className={search ? '' : '[&_[data-content-item-slot=trailing]]:w-full'}
       href={href}
+      menu={
+        <ResourceMoreActions
+          target={{ kind: 'collection', id: card.id }}
+          canonicalHref={href}
+          contentTitle={card.title}
+          shareTitle={card.title}
+        />
+      }
       visual={
-        <div className="w-[72px] sm:w-24" data-collection-cover-source={card.coverSource}>
-          <Cover
-            subject={{ id: card.id, title: card.title, types: kind ? [kind] : [] }}
-            cover={card.cover}
-            src={coverSrc}
-            size="fill"
-            decorative
-          />
-        </div>
+        <FeedCardVisual>
+          <div data-collection-cover-source={card.coverSource}>
+            <Cover
+              subject={{ id: card.id, title: card.title, types: kind ? [kind] : [] }}
+              cover={card.cover}
+              src={coverSrc}
+              size="fill"
+              frameClassName="rounded-sm"
+              decorative
+            />
+          </div>
+        </FeedCardVisual>
       }
       metadata={
         <CollectionByline

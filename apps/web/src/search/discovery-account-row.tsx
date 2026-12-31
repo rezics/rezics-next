@@ -1,7 +1,8 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { UserRound } from 'lucide-react';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
+import { ResourceMoreActions } from '../report/content-actions';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -30,7 +31,7 @@ export function AccountResultRow({
     biography?.state === 'available' && biography.text ? biography.text + (biography.truncated ? '…' : '') : undefined;
   const avatarName = account.displayName || account.handle;
   const visual = (
-    <div className="flex w-[72px] justify-center sm:w-24">
+    <FeedCardVisual shape="square" className="overflow-hidden rounded-full">
       {account.avatar ? (
         <Cover
           subject={{ id: account.id, title, types: [] }}
@@ -41,19 +42,34 @@ export function AccountResultRow({
           decorative
         />
       ) : (
-        <AccountAvatar size="xl" accountId={account.id} organization={account.accountKind === 'organization'}>
+        <AccountAvatar size="default" accountId={account.id} organization={account.accountKind === 'organization'}>
           {avatarName ? initials(avatarName) : <UserRound aria-hidden className="size-6" />}
         </AccountAvatar>
       )}
-    </div>
+    </FeedCardVisual>
   );
   return (
-    <ContentItem
+    <FeedCard
       as="div"
       data-discovery-account={account.id}
       title={title}
       {...(href !== undefined ? { href } : {})}
       visual={visual}
+      menu={
+        href && (
+          <ResourceMoreActions
+            target={{ kind: 'account', id: account.id }}
+            canonicalHref={href}
+            contentTitle={title}
+            shareTitle={title}
+          />
+        )
+      }
+      byline={
+        account.handle && account.displayName && account.displayName !== `@${account.handle}` ? (
+          <bdi className="break-words">@{account.handle}</bdi>
+        ) : null
+      }
       linkPreview={{
         title,
         subtitle: account.handle ? `@${account.handle}` : kind,
@@ -68,9 +84,6 @@ export function AccountResultRow({
       metadata={
         <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span>{kind}</span>
-          {account.handle && account.displayName && account.displayName !== `@${account.handle}` ? (
-            <bdi className="break-words">@{account.handle}</bdi>
-          ) : null}
           {account.automated ? <span>{m.discovery_account_automated({}, options)}</span> : null}
           {verified && (
             <a

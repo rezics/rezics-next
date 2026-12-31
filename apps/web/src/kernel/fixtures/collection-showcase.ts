@@ -1,4 +1,5 @@
-import { archiveCover, illustratedCover } from '../../../../../fixtures/storybook/artwork';
+import { archiveCover } from '../../../../../fixtures/storybook/photos';
+import { illustratedCover } from '../../../../../fixtures/storybook/artwork';
 import type { SubjectRead } from '@rezics/client';
 import type { CollectionMember } from '../../library/reads';
 import definitions from '../recorded/definitions-release.json';

@@ -26,17 +26,15 @@ and [Drive](../../../apps/web/src/drive/files.tsx).
 ### Content items
 
 Import `ContentItem` and `ContentItemProps` from `@rezics/ui/content-item` for a shared content row. By default it renders an `li` inside a `ul` or `ol`. If the caller already
-owns the `li`, use `as="div"` as in [account discovery](../../../apps/web/src/search/discovery-account-row.tsx)
-and [public results](../../../apps/web/src/search/discovery-public-rows.tsx). With `href`, one stretched `ListRowLink` takes its accessible name from the visible heading by default. Without a destination the heading remains plain text.
+owns the `li`, use `as="div"`. With `href`, one stretched `ListRowLink` takes its accessible name from the visible heading by default. Without a destination the heading remains plain text.
 
 Use the [content item contract](../src/components/content-item.md) for slot order, reading hierarchy and
 [independent controls](../src/components/content-item.md#independent-controls-in-content-slots).
 Keep artwork widths with the caller and frame ratios with [Cover](covers.md#cover).
 
-`ContentItem` is also the supported composition for feed and post summaries. Put community or author links and age in
-`context`, the supplied title and destination in `title`/`href`, supplied media or text in `visual`/`preview`, and
-independent reactions, comments or sharing controls in `actions` or `trailing`. Use `previewPlacement="below"`
-when the body should span the whole row under a compact cover and heading.
+For streams and search, use the [Feed card](#feed-cards) composition. For a dedicated
+reading or editing row, `previewPlacement="below"` lets the body span the whole row
+under a compact cover and heading.
 
 Let titles, context, metadata and status wrap. Keep the control rail below text until the row itself reaches
 40 rem. At larger widths the rail takes at most 40% of the remaining content width. Preserve positioned cover
@@ -54,6 +52,18 @@ overflow menus, status, date, progress and stepper each have a single responsive
 Keep metadata visible on phones. Unknown progress retains its position label without a bar.
 Set only the cover wrapper width, including in table cells. Use `ShelfTable` for tabular data.
 
+### Feed cards
+
+[FeedCard](../src/components/feed-card.tsx) uses the same compact `ContentItem` for Feed, catalogue,
+Book and release results. Put an admitted decorative cover in `FeedCardVisual` with its actual aspect,
+a wrapping name and a linked byline in the heading row. The name remains a semantic heading.
+Use `menu` for the single overflow on its right, `metadata` for disambiguation,
+`preview` for the full-width excerpt with match evidence and `actions` for the primary task.
+A conversation can instead compose its author and heading with `FeedCardHeader`.
+Use `primaryLinkProps` to bind the exact return anchor. A stationary press follows it, dragging
+selects the underlying text, and author links keep their own keyboard targets. The caller owns the
+destination, eligibility, search evidence and any request for current data.
+
 ### List presentation
 
 The joint authority is [Collection presentation](../../../docs/capabilities/library/collection-presentation.md). Import `MemberListRow`
@@ -64,8 +74,7 @@ inherited hints or fact values. The caller supplies already available, localized
 
 Use `MemberListRow` for the [Library presentation preview](../../../apps/web/src/library/collections/editor/collection-presentation-review/loaded-preview.tsx).
 It composes `ContentItem` with a decorative cover, a linked heading, supplied metadata and an independent trailing
-control. The caller supplies localized facts and links. For search matches and credits use `SearchResultRow`
-from `@rezics/ui/search-result`. For other linked summaries see [Content items](#content-items).
+control. The caller supplies localized facts and links. Use `FeedCard` from `@rezics/ui/feed-card` for streams and search results with credited matches. For other linked summaries see [Content items](#content-items).
 
 `MemberReadingItem` is the compact Collection composition for either `list` or `grid`. It uses the same
 proportional thumbnail, semantic title and supplied summary. Horizontal reading rows have a bounded width and grow with their supplied content. The summary is limited to four lines. Full facts and secondary action evidence belong
@@ -102,17 +111,17 @@ Use `MetaLine` (or `metaText` for string props) for metadata separators; each se
 
 Use [ListToolbar](../src/components/toolbar.tsx) above the results it changes. Show the current
 field on its trigger. Use a short `triggerLabel` for a long field, keeping its full name and current
-direction in the accessible label. Keep active filter chips below the row. A view change preserves
+direction in the accessible label. Keep only hidden criteria in a measured `FilterSummary` below the row. A view change preserves
 the order, current window and selection.
 
-| Operation | Control | Caller |
-| --- | --- | --- |
-| Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/library/src/renderer/library/shelf/installed-games.tsx) |
-| Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/feed/home-feed.tsx) |
-| Switch between two views | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation. | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
-| Choose a view with multiple presets | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings. | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx) |
-| Commit order with dependent fields | Open one form in a dialog from the toolbar. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/design/components.md#expanding-in-place). | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
-| Reverse a visible column | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout. | [ShelfTable](../src/components/shelf-table.tsx) |
+| Operation                                | Control                                                                                                                                                                                                                                                             | Caller                                                                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Apply one order immediately              | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch.                        | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/library/src/renderer/library/shelf/installed-games.tsx)                                   |
+| Follow order links or mix scopes         | `SortSelector` and `SortOption` from the same entry. Keep anchors and modified clicks. Pass `closeOnNavigation` for flat link menus and `navigationAddress` when the displayed router address differs from `document.URL`. Keep explicit headings for local groups. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/feed/home-feed.tsx)                                                              |
+| Switch between two views                 | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation.                                                                 | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
+| Choose a view with multiple presets      | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings.                                                                      | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx)                                                                                                                       |
+| Choose the population for a rating order | Open a form from the dedicated rating source entry only. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/design/components.md#expanding-in-place).       | [Search](../../../apps/web/src/search/search-regions/results.tsx)                                                                                                                                |
+| Reverse a visible column                 | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout.                                                                                                                                                  | [ShelfTable](../src/components/shelf-table.tsx)                                                                                                                                                  |
 
 Commit a field with its default direction in one change. A direction alone is useful for title lookup.
 Omit direction for a complete preset such as Popular and omit the trigger for a fixed sequence.

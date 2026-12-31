@@ -10,6 +10,7 @@ import { readingHref } from '../../../books/reader/reading-destination';
 import { useChapterEntry } from '../../../books/reader/reading-link';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
+import { pillClass } from '../../feed/pill-class';
 import { EditionIdentity, type EditionIdentityScope } from './edition-identity';
 
 type Reading = { edition: string; locale: Locale; returnTo: string };
@@ -44,7 +45,7 @@ export function EditionReadingOptions({
     [],
   );
   const panel = titleId + '-reading';
-  const row = titleId + ' ' + infoId;
+  const row = [titleId, infoId].filter(Boolean).join(' ');
   const details = panel + '-identity';
   const options = (
     <EditionReading
@@ -61,8 +62,9 @@ export function EditionReadingOptions({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Button
           type="button"
-          variant="secondary"
-          className="ui-control-sm max-w-full justify-start gap-1.5 rounded-md whitespace-normal"
+          variant="ghost"
+          size="sm"
+          className={cn(pillClass, 'h-auto max-w-full justify-start whitespace-normal')}
           ref={trigger}
           aria-expanded={open}
           aria-controls={panel}
@@ -75,7 +77,7 @@ export function EditionReadingOptions({
         </Button>
         {actions}
       </div>
-      <div id={panel} hidden={!open} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+      <div id={panel} hidden={!open} className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1 pt-1">
         {open && (
           <>
             <EditionIdentity id={details} scope={identity} locale={reading.locale}>

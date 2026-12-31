@@ -1,6 +1,6 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentActions, ContentActionTrigger } from '@rezics/ui/content-actions';
+import { ContentActionLayout, ContentActions, ContentActionTrigger } from '@rezics/ui/content-actions';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -432,6 +432,9 @@ function ReportActionsVisit({
   showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
+  // A closed row menu must not issue a personal state request for every hit.
+  const inline = useContext(ContentActionLayout) === 'inline';
+  const [requestedFavorites, requestFavorites] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [activeReportEntry, setActiveReportEntry] = useState<ReportEntry>();
   // A new open also retires retained shared form handlers from the previous ceremony.
@@ -893,9 +896,6 @@ function ReportActionsVisit({
   };
 
   const entries = [...(extraEntries ?? [])];
-  if (target.kind !== 'manuscript' && canonicalHref && showCopyLink) {
-    entries.push(pathMenuEntry({ kind: target.kind, id: target.id }));
-  }
   if (shareTitle && canonicalHref && showCopyLink) {
     entries.unshift({
       type: 'item',
@@ -903,6 +903,9 @@ function ReportActionsVisit({
       icon: <Share2Icon />,
       onSelect: () => void sendLink(true),
     });
+  }
+  if (target.kind !== 'manuscript' && canonicalHref && showCopyLink) {
+    entries.push({ type: 'separator' }, pathMenuEntry({ kind: target.kind, id: target.id }));
   }
   if (showReport && reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit) {
     entries.push({
@@ -942,6 +945,7 @@ function ReportActionsVisit({
           target={target}
           triggerRef={copyTrigger}
           mode={favoriteMode}
+          readState={inline || requestedFavorites}
           source={favoriteSource ?? contentTitle ?? shareTitle}
           current={currentOwner}
           href={canonicalHref}
@@ -951,6 +955,9 @@ function ReportActionsVisit({
             <ContentActions
               key={ceremony}
               ownsContent={false}
+              onMenuOpenChange={(open) => {
+                if (open) requestFavorites(true);
+              }}
               contentTitle={contentTitle}
               extraEntries={favorite ? [...favorite, ...entries] : entries}
               onCopyLink={() => sendLink(false)}

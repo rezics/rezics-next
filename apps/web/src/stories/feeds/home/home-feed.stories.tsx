@@ -167,7 +167,11 @@ export const PaginatedInteraction: Story = {
     const label = m.home_feed_discovery();
     const turn = async (page: number) => {
       const link = await within(canvas.getByRole('navigation', { name: label })).findByRole('button', {
-        name: `${m.library_window_number({ page })} · ${label}`,
+        name: [
+          page === 2 ? m.search_window_next() : m.search_window_previous(),
+          m.library_window_number({ page }),
+          label,
+        ].join(' · '),
       });
       link.focus();
       await userEvent.keyboard('{Enter}');

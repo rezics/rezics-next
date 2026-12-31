@@ -4,7 +4,7 @@ import { Cover } from '@rezics/ui/cover';
 import type { CoverDensity } from '@rezics/ui/cover-card';
 import { ArrowRight, LibraryBig } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { coverSrc } from '../../media/cover-src';
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import classics from '../../../../../fixtures/literature/classics.json';
 import { BookCard, bookCoverProps } from '../../books/book-card';
 import { classicSummary } from '../../kernel/fixtures/classic-books';
@@ -57,7 +57,7 @@ const classicWorks = classics.works.map((work): SampleBookWork => {
     intents: work.topics,
     category: work.topics.map((topic) => topics[topic]).join(' · '),
     modes: [],
-    ...(cover ? { art: coverSrc(cover.media, 'webp', 320) } : {}),
+    ...(cover ? { art: variantUrl(cover.media, 320) } : {}),
   };
 });
 const redChamber = 'dream-of-the-red-chamber';
@@ -86,7 +86,7 @@ function reviewWork(entry: ReviewItem, intents: readonly string[]): SampleBookWo
     category: intents.map((topic) => topics[topic]).join(' · '),
     modes: [],
     cover,
-    ...(cover ? { art: coverSrc(cover.media, 'webp', 320) } : {}),
+    ...(cover ? { art: variantUrl(cover.media, 320) } : {}),
   };
 }
 
@@ -334,7 +334,13 @@ function bookDetailPath(work: SampleWork): string {
 
 function sampleBook(work: SampleWork) {
   const book = byId.get(work.id) ?? ('cover' in work && 'subjectId' in work ? (work as SampleBookWork) : undefined);
-  return { id: book?.subjectId ?? work.id, title: work.title, author: work.creator, cover: book?.cover ?? null };
+  return {
+    id: book?.subjectId ?? work.id,
+    title: work.title,
+    author: work.creator,
+    cover: book?.cover ?? null,
+    src: (media: string, _format: 'webp' | 'avif', width: number) => variantUrl(media, width),
+  };
 }
 
 function SampleBookCard({

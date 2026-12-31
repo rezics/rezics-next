@@ -1,3 +1,4 @@
+import type { CoverSummary } from '@rezics/ui/cover';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../../../session/browser-state';
@@ -26,7 +27,12 @@ type Visit = {
   account: string | null | undefined;
   current(): boolean;
 };
-type Handoff = EditionChoices & { arrivalKey?: string; destination: string; skipEntry?: string | undefined };
+type Handoff = EditionChoices & {
+  previews?: Map<string, CoverSummary>;
+  arrivalKey?: string;
+  destination: string;
+  skipEntry?: string | undefined;
+};
 
 // Explicit page turns and Change editions can arrive at a new history entry.
 const pending = new WeakMap<AnyRouter, Handoff>();
@@ -105,6 +111,9 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
   const arrival = explicit ?? back;
   const [search, setSearch] = useState<EditionSearch>(arrival?.search ?? {});
   const [picks, setPicks] = useState<EditionPick[]>(arrival?.picks ?? []);
+  // A native page turn can carry the selected, already visible thumbnails to this same reader.
+  // This map never enters history, bookmark data, a detail link or the evidence used in comparison.
+  const previews = useState(() => explicit?.previews ?? new Map<string, CoverSummary>());
   const preparingReader = visit?.preparingReader;
   useEffect(() => {
     if (!router || preparingReader === undefined) return;
@@ -175,12 +184,22 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     else element.scrollIntoView({ block: 'nearest' });
   }
 
-  function carry(href: string, selection?: EditionSelection, search?: EditionSearch, skipEntry?: string) {
+  function carry(
+    href: string,
+    selection?: EditionSelection,
+    { search, skipEntry, turning }: { search?: EditionSearch; skipEntry?: string | undefined; turning?: boolean } = {},
+  ) {
     if (!router || !visit?.current()) return;
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     pending.set(router, {
       destination: destination(params.get('cursor') ?? undefined, params.get('focus') ?? undefined),
       skipEntry,
+      ...(turning &&
+        visit.account !== undefined && {
+          previews: new Map(
+            [...previews[0]].filter(([id, cover]) => !cover.withheld && picks.some((pick) => pick.id === id)),
+          ),
+        }),
       picks,
       selection,
       // A link back to an exact native statement must reveal it, even after comparing across streams.
@@ -191,7 +210,7 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
   const next =
     router && visit
       ? (href: string, selection?: EditionSelection) => {
-          carry(href, selection);
+          carry(href, selection, { turning: true });
           void router.navigate({ href });
         }
       : undefined;
@@ -203,6 +222,7 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     setSearch,
     picks,
     setPicks,
+    previews,
     next,
     rememberSearch(element: HTMLElement | null) {
       rememberBack('more', undefined, element);
@@ -235,7 +255,7 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
       rememberBack(opener, selection, link);
       // A new Change editions entry needs the same picks. Browser Back uses the original row bookmark.
       const via = new URL(link.href).searchParams.get('via');
-      if (via) carry(via, selection, search, entry);
+      if (via) carry(via, selection, { search, skipEntry: entry });
       event.preventDefault();
       void router.navigate({ href });
     },
@@ -250,7 +270,7 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     remember(event: MouseEvent | undefined, returnTo?: string, selection?: EditionSelection) {
       if (event && !ordinaryLink(event)) return;
       if (event?.target instanceof Element && event.target.closest('a[data-edition-return]')) return;
-      if (returnTo) carry(returnTo, selection, search);
+      if (returnTo) carry(returnTo, selection, { search });
       // Chapter links and Cite return to the open comparison with Browser Back.
       else if (router && visit?.current() && entry)
         pending.set(router, {

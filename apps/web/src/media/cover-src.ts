@@ -1,6 +1,17 @@
-/** The site media route URL of one cover variant. */
-export const coverSrc = (media: string, format: 'avif' | 'webp', width: number): string =>
+// Only the Storybook build supplies a table of public example URLs.
+declare const __REZICS_STORY_IMAGES__: Readonly<Record<string, string>>;
+const examples = typeof __REZICS_STORY_IMAGES__ === 'undefined' ? undefined : __REZICS_STORY_IMAGES__;
+
+export function imageUrl(path: string) {
+  return examples?.[path] ?? path;
+}
+
+/** The site path is also the reference accepted by editors and contextual reads. */
+export const variantPath = (media: string, format: 'avif' | 'webp', width: number): string =>
   `/media/${media}/${format}-${width}`;
+
+export const coverSrc = (media: string, format: 'avif' | 'webp', width: number): string =>
+  imageUrl(variantPath(media, format, width));
 
 // Account summaries supply media derivatives. Never fall back to a stored profile URL.
 export function avatarSrc(

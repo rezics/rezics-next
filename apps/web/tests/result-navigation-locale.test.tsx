@@ -6,6 +6,7 @@ import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import { ResultKindNavigation } from '../src/search/result-kind-navigation';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { SearchSort } from '../src/search/sort';
+import { renderedDocument } from './support/rendered-document';
 
 const state: SearchLoaderDeps = {
   query: 'Reader',
@@ -38,25 +39,15 @@ test('search controls use their supplied locale for interface copy and preserve 
     expect(sortHtml).toContain(sortLabel);
     expect(sortHtml).toContain(m.search_sort_relevance({}, messageLocale));
     expect(sortHtml).toContain(m.search_sort_rating({}, messageLocale));
-    expect(sortHtml).toContain(m.search_reader_rating_help_title({}, messageLocale));
-    expect(sortHtml).toContain(m.rating_public_ordering({}, messageLocale));
-    expect(sortHtml).toContain(m.search_sort_submit_button({}, messageLocale));
-    expect(sortHtml).toContain('action="/zh-Hant/search"');
-    expect(sortHtml).toContain(`for="${sortHtml.match(/<select\b[^>]*\bid="([^"]+)"/)![1]}"`);
-    expect(
-      [...sortHtml.matchAll(/<input\b([^>]*type="hidden"[^>]*)>/g)].map(([, attrs]) => [
-        attrs!.match(/\bname="([^"]+)"/)![1],
-        attrs!.match(/\bvalue="([^"]*)"/)![1],
-      ]),
-    ).toEqual([
-      ['kinds', 'schema:Book'],
-      ['kinds', 'catalogue:Manga'],
-      ['language', 'ja'],
-      ['language', 'en'],
-      ['q', 'Reader'],
-      ['type', 'schema:Book'],
-      ['f.schema:genre', 'mystery'],
-    ]);
+    const link = renderedDocument(sortHtml).querySelector<HTMLAnchorElement>('a:not([aria-current])')!;
+    const url = new URL(link.getAttribute('href')!, 'https://search.test');
+    expect(url.pathname).toBe('/zh-Hant/search');
+    expect(url.searchParams.getAll('kinds')).toEqual(state.kinds!);
+    expect(url.searchParams.getAll('language')).toEqual(state.languages!);
+    expect(url.searchParams.get('q')).toBe(state.query);
+    expect(url.searchParams.get('type')).toBe(state.type);
+    expect(url.searchParams.get('f.schema:genre')).toBe('mystery');
+    expect(url.searchParams.has('cursor')).toBe(false);
 
     const navigationHtml = renderToStaticMarkup(
       createElement(ResultKindNavigation, {
