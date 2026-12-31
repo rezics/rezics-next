@@ -148,12 +148,18 @@ with indexed seeks per key. Each Context and root visits a vertex once, regardle
 number of paths to it. Two incoming prefix seeks of up to four rows each per identity input
 supply early hold hints only. No write depends on the catalogue-wide witness inventory.
 
+Every page reads the versions of the terminals it reaches. An edge addition advances the
+source original and its current terminal in the same transaction. This includes aliases that
+an earlier page skipped because they had no routed slot. Two opposing selections read each
+other's source before advancing their own. Serializable isolation forces one writer to retry.
+
 On overflow the command rolls back before [saving progress](../selected-follows-checkpoint.ts)
-and returns retryable `503 transaction_retry_exhausted`. Repeat the same command, head and key.
-Every retry checks current authority, receipt and eligibility. The checkpoint stores only native
-keys and cursors. It never publishes, retains a command receipt, or grants access. Pinning checks
-the observed vertex versions. A competing change advances its affected versions and invalidates
-the intersecting proof in its own transaction. Final use claims the exact proof step atomically.
+and returns retryable `503 transaction_retry_exhausted`. The original command deadline covers
+checkout, progress writes and cleanup. Repeat the same command, head and key. Every retry checks
+current authority, receipt and eligibility. The checkpoint stores only native keys and cursors.
+It never publishes, retains a command receipt, or grants access. Pinning checks the observed
+vertex versions. A competing change invalidates the intersecting proof in its own transaction.
+Final use claims the exact proof step atomically.
 A changed release, physical ownership generation or expired ten-minute lease restarts discovery.
 One partial proof may pin a vertex. A fixed proof order resolves contention between overlapping
 large walks. Each checkpoint drains up to 256 keys from an expired proof. Completed or expired

@@ -31,7 +31,10 @@ export async function reserveSelectedFollowsIdentity(
 ): Promise<readonly string[] | null> {
   // Mechanical verification reversal has its own required privacy completion.
   if (input.receipt.kind === 'account-agent.unverify') {
-    await touchFollowsVertices(tx, sources.flatMap((source) => [source.input_original, source.terminal]));
+    await touchFollowsVertices(
+      tx,
+      sources.flatMap((source) => [source.input_original, source.terminal]),
+    );
     return null;
   }
   const { intent } = input;
@@ -67,16 +70,28 @@ export async function reserveSelectedFollowsIdentity(
   // Retain the inputs even when every incident slot is still absent.
   const hold = new Set([...before.keys(), ...affected, ...destinations]);
   await assertSelectedFollowsHoldFree(tx, [...hold]);
-  const visited = await checkSelectedFollowsPaths(tx, {
-    kind: 'identity',
-    affected,
-    destinations,
-    transform: (original, previous) => identityEpochChangeTerminal(intent, remainder, original, previous),
-    basis: [intent.kind, [...before], [...destinations], remainder, intent.kind === 'merge' ? intent.survivor : intent.original],
-  }, () => {
-    if (!verification) return new EditorialConflictError();
-    return claim === 'bound' ? unavailable() : new AccountAgentVerificationError('Verification would create a selected Follows cycle');
-  });
+  const visited = await checkSelectedFollowsPaths(
+    tx,
+    {
+      kind: 'identity',
+      affected,
+      destinations,
+      transform: (original, previous) => identityEpochChangeTerminal(intent, remainder, original, previous),
+      basis: [
+        intent.kind,
+        [...before],
+        [...destinations],
+        remainder,
+        intent.kind === 'merge' ? intent.survivor : intent.original,
+      ],
+    },
+    () => {
+      if (!verification) return new EditorialConflictError();
+      return claim === 'bound'
+        ? unavailable()
+        : new AccountAgentVerificationError('Verification would create a selected Follows cycle');
+    },
+  );
 
   // Every new path into the affected groups must encounter a held endpoint during
   // its own forward walk. Keep nearby endpoints as early contention checks, without
@@ -84,10 +99,15 @@ export async function reserveSelectedFollowsIdentity(
   for (const id of visited) if (hold.size < 40) hold.add(id);
   for (const target of before.keys()) {
     if (hold.size >= 40) break;
-    const rows = await tx.query<{ subject: string; slot: string }>(incoming.sql, nativeQueryValues(incoming, { target }));
+    const rows = await tx.query<{ subject: string; slot: string }>(
+      incoming.sql,
+      nativeQueryValues(incoming, { target }),
+    );
     for (const { subject, slot } of rows.rows) {
       if (hold.size >= 39 || hold.has(subject)) continue;
-      const live = await withPublicStatementReader(() => selectedFollowsEdge(tx, subject, slot, GLOBAL_CONTEXT, {}, target));
+      const live = await withPublicStatementReader(() =>
+        selectedFollowsEdge(tx, subject, slot, GLOBAL_CONTEXT, {}, target),
+      );
       if (!live) continue;
       const { mappings } = await readReleasedIdentityMappingsInSnapshot(tx, [subject]);
       const mapped = mappings[0];

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { nativeQueryValues } from '../../../src/database/native-source-query.ts';
+import versions from '../../../src/semantic/selected-follows-versions.sql';
 import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
@@ -1124,6 +1126,38 @@ export async function runSelectedFollowsWitness(
           { requiredEdges: [[a, b]], forbiddenEdges: [[b, c]], canonicalTogether: [a, c] },
         ),
       );
+
+      if (options.reserveAdoptions) {
+        // A now redirects to C. Moderation still addresses the original candidate.
+        const moderate = async (action: 'hide' | 'restore') =>
+          requireStatus(
+            await driver.request(
+              'steward',
+              'POST',
+              `/v1/subjects/${a}/candidates/${pathAB.candidate}:${action}`,
+              { reason: 'Review original Follows after merge' },
+              idempotencyHeaders(),
+            ),
+            200,
+            action + ' the original selection',
+          );
+        const terminalRevision = async () => {
+          const result = await driver.fixtures.pool.query<{ revision: string }>(
+            versions.sql,
+            nativeQueryValues(versions, { vertices: [c] }),
+          );
+          return BigInt(result.rows[0]!.revision);
+        };
+        await moderate('hide');
+        const previous = await terminalRevision();
+        await moderate('restore');
+        if ((await terminalRevision()) <= previous)
+          throw new Error('Restoring an original alias left the canonical Follows proof current');
+        const closing = await adopt(pathBC, 'acceptor');
+        if (closing.status !== 409)
+          throw new Error('The restored original did not block the reverse edge at its terminal');
+        await drain();
+      }
 
       await driver.fixtures.stopIdentityWorker();
       const d = await createFollowsSubject('Selected follows independent merge endpoint');

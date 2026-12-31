@@ -33,40 +33,65 @@ async function reserve(
   options: { release?: string; restoredCandidate?: string; onCycle?: () => Error; mode?: string },
 ) {
   const route = routeOf(slot.subject)!;
-  const key = (await tx.query<{ target: string }>(readKey.sql, nativeQueryValues(readKey, {
-    route, subject_id: slot.subject, slot: slot.id,
-  }))).rows[0];
+  const key = (
+    await tx.query<{ target: string }>(
+      readKey.sql,
+      nativeQueryValues(readKey, {
+        route,
+        subject_id: slot.subject,
+        slot: slot.id,
+      }),
+    )
+  ).rows[0];
   // A literal unknown, no-value or external identity has no routed edge.
   if (!key) return;
   if (routeOf(key.target) === null) throw unavailable(tx);
   const { mappings } = await readReleasedIdentityMappingsInSnapshot(tx, [slot.subject, key.target]);
-  const vertices = new Set([slot.subject, key.target]);
-  for (const mapping of mappings) {
-    if (mapping.state !== 'mapped') throw unavailable(tx);
-    vertices.add(mapping.terminal);
-  }
-  await assertSelectedFollowsHoldFree(tx, [...vertices]);
+  const [source, target] = mappings;
+  if (
+    source?.state !== 'mapped' ||
+    source.original !== slot.subject ||
+    target?.state !== 'mapped' ||
+    target.original !== key.target
+  )
+    throw unavailable(tx);
+  await assertSelectedFollowsHoldFree(tx, [slot.subject, source.terminal, key.target, target.terminal]);
   await observers.get(currentCommandResources(tx).pool)?.(candidates);
   return async () => {
-    await checkSelectedFollowsPaths(tx, {
-      kind: 'selection',
-      context,
-      slot: { ...slot, target: key.target },
-      ...(options.release && { release: options.release }),
-      ...(options.restoredCandidate && { restoredCandidate: options.restoredCandidate }),
-      basis: [slot.subject, slot.id, key.target, options.mode, candidates, options.restoredCandidate],
-    }, options.onCycle ?? (() => new EditorialConflictError()));
-    await touchFollowsVertices(tx, [slot.subject]);
+    await checkSelectedFollowsPaths(
+      tx,
+      {
+        kind: 'selection',
+        context,
+        slot: { ...slot, target: key.target },
+        ...(options.release && { release: options.release }),
+        ...(options.restoredCandidate && { restoredCandidate: options.restoredCandidate }),
+        basis: [slot.subject, slot.id, key.target, options.mode, candidates, options.restoredCandidate],
+      },
+      options.onCycle ?? (() => new EditorialConflictError()),
+    );
+    // A previous walk can skip an original with no routed slot. It always observes
+    // the canonical group whose outgoing edges this addition can change.
+    await touchFollowsVertices(tx, [slot.subject, source.terminal]);
   };
 }
 
-export async function reserveSelectedFollowsAdoption(tx: CommandTransaction, change: CandidateAdoptionOptions, slot: string) {
+export async function reserveSelectedFollowsAdoption(
+  tx: CommandTransaction,
+  change: CandidateAdoptionOptions,
+  slot: string,
+) {
   if (change.property !== 'wdt:P155' || change.release.release.properties[change.property]?.relation?.acyclic !== true)
     return;
   if (change.mode === 'suppress' || (change.mode === 'replace' && change.selection.length === 0))
     return () => touchFollowsVertices(tx, [change.subject]);
-  return reserve(tx, { subject: change.subject, id: slot }, change.context,
-    change.selection.map(({ candidate }) => candidate), { release: change.release.digest, mode: change.mode });
+  return reserve(
+    tx,
+    { subject: change.subject, id: slot },
+    change.context,
+    change.selection.map(({ candidate }) => candidate),
+    { release: change.release.digest, mode: change.mode },
+  );
 }
 
 /** Reaccepting a rejected candidate can restore its inherited Global selection. */
@@ -110,8 +135,12 @@ export async function reserveSelectedFollowsCreation(
     if (fact.kind !== 'statement' || fact.operation !== 'assert' || fact.property !== 'wdt:P155' || !fact.statement_id)
       continue;
     const { rank, value } = fact.body as Pick<Statement, 'rank' | 'value'>;
-    if ((rank === 'normal' || rank === 'preferred') && value.type === 'value' &&
-        typeof value.content === 'string' && routeOf(value.content) !== null) {
+    if (
+      (rank === 'normal' || rank === 'preferred') &&
+      value.type === 'value' &&
+      typeof value.content === 'string' &&
+      routeOf(value.content) !== null
+    ) {
       candidates.push(fact.statement_id);
       targets.add(value.content);
     }

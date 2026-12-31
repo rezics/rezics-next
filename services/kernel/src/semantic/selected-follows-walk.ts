@@ -23,20 +23,22 @@ const NIL = '00000000-0000-0000-0000-000000000000';
 const PROPERTY = 'wdt:P155';
 const CONTEXT_PAGE = 4;
 type Slot = { subject: string; id: string; target: string };
-type Change = {
-  kind: 'selection';
-  context: string;
-  slot: Slot;
-  restoredCandidate?: string;
-  release?: string;
-  basis: unknown;
-} | {
-  kind: 'identity';
-  affected: Set<string>;
-  destinations: Set<string>;
-  transform: (original: string, previous: string) => string;
-  basis: unknown;
-};
+type Change =
+  | {
+      kind: 'selection';
+      context: string;
+      slot: Slot;
+      restoredCandidate?: string;
+      release?: string;
+      basis: unknown;
+    }
+  | {
+      kind: 'identity';
+      affected: Set<string>;
+      destinations: Set<string>;
+      transform: (original: string, previous: string) => string;
+      basis: unknown;
+    };
 type Directory = { terminal: string; epoch: bigint; home: number };
 type Group = { count: number; generation: string; home: number; epoch: bigint };
 type Defaults = Record<string, 'inherit' | 'suppress'>;
@@ -53,10 +55,13 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
   const definition = selected.release.properties[PROPERTY];
   if (
     (change.kind === 'selection' && change.release !== undefined && change.release !== selected.digest) ||
-    definition?.datatype !== 'wikibase-item' || definition.relation?.acyclic !== true ||
-    definition.relation.inverse !== 'wdt:P156' || definition.relation.slotKey !== undefined ||
+    definition?.datatype !== 'wikibase-item' ||
+    definition.relation?.acyclic !== true ||
+    definition.relation.inverse !== 'wdt:P156' ||
+    definition.relation.slotKey !== undefined ||
     definition.disclosure === 'sourceOrConsent'
-  ) throw invalid(tx);
+  )
+    throw invalid(tx);
 
   const visited = new Set<string>();
   const mappings = new Map<string, Directory>();
@@ -99,9 +104,14 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
     if (prior) return prior;
     const info = await directory(terminal);
     if (info.terminal !== terminal) throw invalid(tx);
-    const row = (await tx.query<IdentityScopeGroup>(identityScopeGroup('$1', '$2', '$3', '$4'), [
-      info.home, terminal, info.epoch.toString(), [terminal],
-    ])).rows[0];
+    const row = (
+      await tx.query<IdentityScopeGroup>(identityScopeGroup('$1', '$2', '$3', '$4'), [
+        info.home,
+        terminal,
+        info.epoch.toString(),
+        [terminal],
+      ])
+    ).rows[0];
     const count = Number(row?.observed_count);
     if (!row || !Number.isSafeInteger(count) || count < 1 || count > IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS)
       throw invalid(tx);
@@ -123,7 +133,7 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
   if (!topology?.generation) throw invalid(tx);
   const proof = fingerprint([topology.generation, selected.digest, context, change.kind, change.basis, roots]);
   const walk = await followsCheckpoint(tx, proof);
-  const start = (root: string) => change.kind === 'selection' ? NIL : root;
+  const start = (root: string) => (change.kind === 'selection' ? NIL : root);
   if (walk.fresh) for (const root of roots) await walk.enqueue(context, root, start(root));
 
   // A Context path distinct from Global first diverges at a slot registered on the
@@ -134,9 +144,16 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
     if (route === null || routeOf(target) === null || relationSlotId(subject, PROPERTY, target) !== id)
       throw invalid(tx);
     if (scope === GLOBAL) {
-      const registered = await tx.query<{ context_id: string }>(contexts.sql, nativeQueryValues(contexts, {
-        route, subject_id: subject, slot: id, after: cursor.afterContext ?? NIL, page_size: CONTEXT_PAGE + 1,
-      }));
+      const registered = await tx.query<{ context_id: string }>(
+        contexts.sql,
+        nativeQueryValues(contexts, {
+          route,
+          subject_id: subject,
+          slot: id,
+          after: cursor.afterContext ?? NIL,
+          page_size: CONTEXT_PAGE + 1,
+        }),
+      );
       for (const { context_id } of registered.rows.slice(0, CONTEXT_PAGE)) {
         if (routeOf(context_id) === null) throw invalid(tx);
         await walk.enqueue(context_id, root, start(root));
@@ -150,15 +167,28 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
       const contextRoute = routeOf(scope);
       if (contextRoute === null) throw invalid(tx);
       await owners([partitionOf(contextRoute)]);
-      policy = (await tx.query<{ defaults: Defaults }>(defaults.sql, nativeQueryValues(defaults, {
-        route: contextRoute, context_id: scope,
-      }))).rows[0]?.defaults;
+      policy = (
+        await tx.query<{ defaults: Defaults }>(
+          defaults.sql,
+          nativeQueryValues(defaults, {
+            route: contextRoute,
+            context_id: scope,
+          }),
+        )
+      ).rows[0]?.defaults;
       if (!policy) throw invalid(tx);
       policies.set(scope, policy);
     }
     const live = await withPublicStatementReader(() =>
-      selectedFollowsEdge(tx, subject, id, scope, policy, target,
-        first && change.kind === 'selection' ? change.restoredCandidate : undefined),
+      selectedFollowsEdge(
+        tx,
+        subject,
+        id,
+        scope,
+        policy,
+        target,
+        first && change.kind === 'selection' ? change.restoredCandidate : undefined,
+      ),
     );
     if (live) {
       const to = await canonical(target);
@@ -178,15 +208,23 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
     } else {
       // A merge combines original directories. A split or repoint filters each changed
       // directory through the exact same transform as identity publication.
-      const inputs = change.kind === 'identity' && change.destinations.has(vertex)
-        ? [...change.affected].sort()
-        : [vertex];
+      const inputs =
+        change.kind === 'identity' && change.destinations.has(vertex) ? [...change.affected].sort() : [vertex];
       const terminal = inputs[cursor.group ?? 0]!;
       const info = await group(terminal);
       const pageSize = cursor.afterSlot || cursor.afterContext ? 1 : 256;
-      const members = (await tx.query<{ original: string; linked: boolean }>(original.sql, nativeQueryValues(original, {
-        home: info.home, generation: info.generation, terminal, after: cursor.original ?? NIL, page_size: pageSize + 1,
-      }))).rows;
+      const members = (
+        await tx.query<{ original: string; linked: boolean }>(
+          original.sql,
+          nativeQueryValues(original, {
+            home: info.home,
+            generation: info.generation,
+            terminal,
+            after: cursor.original ?? NIL,
+            page_size: pageSize + 1,
+          }),
+        )
+      ).rows;
       const prior = cursor.seen ?? 0;
       if (!members.length || members.length !== Math.min(pageSize + 1, info.count - prior)) throw invalid(tx);
       const window = members.slice(0, pageSize);
@@ -202,9 +240,16 @@ export async function checkSelectedFollowsPaths(tx: CommandTransaction, change: 
         }
         const owner = await directory(holder);
         if (owner.terminal !== terminal || owner.epoch !== info.epoch || owner.home !== info.home) throw invalid(tx);
-        const edge = (await tx.query<{ slot: string; target: string }>(adjacent.sql, nativeQueryValues(adjacent, {
-          route: routeOf(holder)!, subject_id: holder, after: cursor.afterSlot ?? NIL,
-        }))).rows[0];
+        const edge = (
+          await tx.query<{ slot: string; target: string }>(
+            adjacent.sql,
+            nativeQueryValues(adjacent, {
+              route: routeOf(holder)!,
+              subject_id: holder,
+              after: cursor.afterSlot ?? NIL,
+            }),
+          )
+        ).rows[0];
         if (edge) {
           if (await visit({ subject: holder, id: edge.slot, target: edge.target }, scope, root, cursor, false))
             cursor.afterSlot = edge.slot;

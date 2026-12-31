@@ -20,20 +20,44 @@ test('ordinary Book edits ignore unrelated slots, retain a large path and invali
     await native.adopt(separate, discoveryStatement(property, previous.id));
     const source = await native.createSubject(book, 'Later sequel');
     const path = '/v1/subjects/' + source.id;
-    const proposal = await native.request('editor', 'POST', path + '/candidates', {
-      statement: discoveryStatement(property, hub.id),
-    }, discoveryKey());
+    const proposal = await native.request(
+      'editor',
+      'POST',
+      path + '/candidates',
+      {
+        statement: discoveryStatement(property, hub.id),
+      },
+      discoveryKey(),
+    );
     expect(proposal.status).toBe(201);
     const candidate = proposal.body.candidate as string;
-    const accepted = await native.request('acceptor', 'POST', path + '/candidates/' + candidate + ':accept', {
-      context: GLOBAL_CONTEXT, expected_head: null,
-    }, discoveryKey());
+    const accepted = await native.request(
+      'acceptor',
+      'POST',
+      path + '/candidates/' + candidate + ':accept',
+      {
+        context: GLOBAL_CONTEXT,
+        expected_head: null,
+      },
+      discoveryKey(),
+    );
     expect(accepted.status).toBe(200);
     const key = discoveryKey();
-    const attempt = () => native.request('acceptor', 'POST', path + ':adopt', {
-      context: GLOBAL_CONTEXT, property, target: hub.id, expected_head: null,
-      mode: 'replace', selection: [{ candidate, rank: 'normal' }],
-    }, key);
+    const attempt = () =>
+      native.request(
+        'acceptor',
+        'POST',
+        path + ':adopt',
+        {
+          context: GLOBAL_CONTEXT,
+          property,
+          target: hub.id,
+          expected_head: null,
+          mode: 'replace',
+          selection: [{ candidate, rank: 'normal' }],
+        },
+        key,
+      );
     const selected = async () => {
       const read = await native.read(source, 'anonymous');
       expect(read.status).toBe(200);
@@ -46,10 +70,20 @@ test('ordinary Book edits ignore unrelated slots, retain a large path and invali
     expect((await attempt()).status).toBe(409);
     expect(await selected()).toEqual([]);
 
-    const removed = await native.request('acceptor', 'POST', '/v1/subjects/' + hub.id + ':adopt', {
-      context: GLOBAL_CONTEXT, property, target: source.id, expected_head: reverse.adoptionHead,
-      mode: 'replace', selection: [],
-    }, discoveryKey());
+    const removed = await native.request(
+      'acceptor',
+      'POST',
+      '/v1/subjects/' + hub.id + ':adopt',
+      {
+        context: GLOBAL_CONTEXT,
+        property,
+        target: source.id,
+        expected_head: reverse.adoptionHead,
+        mode: 'replace',
+        selection: [],
+      },
+      discoveryKey(),
+    );
     expect(removed.status).toBe(200);
     expect((await attempt()).status).toBe(503);
     expect(await selected()).toEqual([]);
@@ -58,7 +92,9 @@ test('ordinary Book edits ignore unrelated slots, retain a large path and invali
     expect((await attempt()).body.adoption).toEqual(published.body.adoption);
     await native.catchUp([source, hub]);
     expect(await selected()).toEqual([hub.id]);
-    const inverse = await native.request('anonymous', 'GET',
+    const inverse = await native.request(
+      'anonymous',
+      'GET',
       '/v1/subjects/' + hub.id + '/links?property=wdt%3AP155&type=schema%3ABook&language=en',
     );
     expect(inverse.status).toBe(200);
