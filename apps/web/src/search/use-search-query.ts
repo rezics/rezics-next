@@ -110,7 +110,8 @@ export function useSearchQuery(
       admission.value.observation?.id,
     ],
   );
-  const initial = resume ? { ...params, cursor: resume.cursor ?? undefined } : params;
+  const [restart, setRestart] = useState<{ resume: typeof resume }>();
+  const initial = resume && resume !== restart?.resume ? { ...params, cursor: resume.cursor ?? undefined } : params;
   // The filtered Book fast path skips suggestions. A correction request reuses exactly the same predicate.
   const [spellingFor, setSpellingFor] = useState<string>();
   const addressKey = actual?.publicHref ?? discoverySearchHref(locale, params, routeOwner);
@@ -158,11 +159,12 @@ export function useSearchQuery(
   const key = JSON.stringify(queryKey);
   const readCount = () => client.getQueryState(queryKey)?.dataUpdateCount ?? 0;
   const revision = documentVisit.revision;
-  const identity = { owner, key, revision, denied: routeOwner?.denied };
+  const identity = { owner, key, revision, denied: routeOwner?.denied, restart };
   const lifetime = useRef({ ...identity, minimum: 0, refresh: false });
   if (lifetime.current.key !== key) lifetime.current = { ...identity, minimum: 0, refresh: false };
   // The exact public catalogue window has no viewer-dependent rows to retire during session enrollment.
   else if (
+    lifetime.current.restart !== restart ||
     lifetime.current.revision !== revision ||
     lifetime.current.denied !== identity.denied ||
     (scoped && lifetime.current.owner !== owner)
@@ -176,7 +178,7 @@ export function useSearchQuery(
     // exact request first so the replacement reader never joins an aborted search.
     void client.cancelQueries({ queryKey, exact: true });
     void query.refetch();
-  }, [client, owner, key, matches, enabled, documentVisit.suspended]);
+  }, [client, current, matches, enabled, documentVisit.suspended]);
   useEffect(() => {
     if (!router) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
@@ -263,6 +265,14 @@ export function useSearchQuery(
     readerOwner: owner,
     readWindow: {
       root,
+      // Scrolling keeps the original browser address. Restarting there still requires a fresh
+      // first read, even after Back restored a result from a later batch.
+      ...(params.cursor === undefined && {
+        restart() {
+          if (enabled && matches && !documentVisit.suspended && lifetime.current === current && address.isCurrent())
+            setRestart({ resume });
+        },
+      }),
       async read(cursor: string | undefined, signal: AbortSignal) {
         signal.throwIfAborted();
         if (!enabled || !matches || documentVisit.suspended || lifetime.current !== current || !address.isCurrent())

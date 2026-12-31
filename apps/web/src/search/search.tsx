@@ -764,7 +764,9 @@ export function SearchPage({
           data?.refinement?.properties.some((entry) => entry.property === property && entry.mode === 'values'),
     ),
   );
-  const stateKey = JSON.stringify([committedState, locale, session, projectCondition]);
+  // An appended batch has its own evidence and cursor, but the same filter editor.
+  const editorState = readWindow ? { ...committedState, cursor: undefined } : committedState;
+  const stateKey = JSON.stringify([editorState, locale, session, projectCondition]);
   const composition = useConditionComposition(stateKey);
   const latestStateKey = useRef(stateKey);
   latestStateKey.current = stateKey;
@@ -1612,7 +1614,7 @@ export function SearchPage({
   const revertStatus = useRef<HTMLParagraphElement>(null);
   const nativeObservation = discovery?.status === 'ready' ? discovery.page : result;
   const checkpoint = nativeObservation?.as_of;
-  const requestOwnerKey = JSON.stringify([stateKey, locale, session]);
+  const requestOwnerKey = JSON.stringify([stateKey, committedState.cursor, locale, session]);
   const recoveryOwnerKey = JSON.stringify([requestOwnerKey, readerOwner, checkpoint]);
   const retryFocus = useSearchRetryFocus(
     {
@@ -2832,7 +2834,7 @@ export function SearchPage({
     <SearchResultsRegion
       ratingViewer={advancedSearch && standalone && session ? searchSessionSubject(session) : undefined}
       subjectRestricted={standalone && hasSubjectType}
-      key={standalone ? undefined : JSON.stringify([stateKey, locale, session, readerOwner])}
+      key={standalone ? undefined : readWindow ? readerOwner : JSON.stringify([stateKey, locale, session, readerOwner])}
       query={query}
       result={result}
       locale={locale}

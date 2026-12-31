@@ -33,8 +33,10 @@ Trace a search from the submitted URL before changing its results.
    states. Each request keeps its exact criteria and cursor. For the same reader and scope,
    [the results region](search-regions/results.tsx) keeps the last successful rows visible and inert
    during a change. The latest submitted address owns the controls. Only its accepted response
-   can supply counts, row actions and continuation. Remove affected rows and labels on loss of
-   authority. Never turn a refusal into Global results. See [results and return](results.md).
+   can supply counts, row actions and continuation. Appending a batch keeps the filter editor.
+   Restart clears a restored cursor and requests a fresh first batch even when the address
+   already points there. Remove affected rows and labels on loss of authority. Never turn a
+   refusal into Global results. See [results and return](results.md).
 
 A localized GET uses empty `sort` for Relevance, `rating` for Top rated and `distance` only with a
 Geo radius. [Realm population](rating-population.md) changes the ranking basis independently
