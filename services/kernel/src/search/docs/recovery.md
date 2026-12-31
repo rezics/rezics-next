@@ -13,8 +13,10 @@ consumes all examined positions. Only `consumed === examined && exhausted` prove
 returned length, totals and repair settlement cannot establish it. An empty filtered window can
 still retain raw progress. Refill sends only `{execution, consumed, size}` to the native producer,
 which derives keys from retained execution state and preserves unconsumed suffixes.
-The first window on a new page for [indexed Book character bands](cost-filters.md#book-character-bands) or
-[scored literals](cost-filters.md#scored-book-literals) also supplies the signed parent spend.
+The first window of a new page also supplies the signed parent spend for
+[indexed Book character bands](cost-filters.md#book-character-bands),
+[scored literals](cost-filters.md#scored-book-literals), [name-ordered Type lists](#catalogue-continuation)
+and [retained scoped prefixes](#prefix-suggestions).
 The native plan must match the continuation kind and the last finished page.
 
 Only the current mixed execution may advance a signed cursor. A stale or competing continuation

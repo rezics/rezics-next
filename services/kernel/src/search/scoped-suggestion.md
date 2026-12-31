@@ -28,11 +28,19 @@ An empty intersection matches nothing. A Type inside a choice or negation cannot
 prefix on its own. The filter applies before taking the prefix window and the prefix determines
 the score. Person and every compound filter still require Search access.
 
-[Resource admission](suggestion-resource.ts) resolves the Realm with Content and checks its entire
-admitted predicate. Collection membership uses Library's native reader with a fresh authoritative
-time, the same actor and the same Collection observation. The residual catalogue predicate still
-requires current Subject checks. Recheck access and all examined memberships after hydration, even
-for an empty result. A concealed resource stays concealed as `404 not_found`.
+[Resource admission](suggestion-resource.ts) resolves a Realm with Content and checks the whole
+predicate. For a Collection, first request a [complete population](../library/direct-collection.ts)
+from Library. When the raw members and an end marker fit in one window, check candidates against
+that observation. After hydration, repeat the observation with fresh time and the same actor.
+Both the digest and access must still agree even for an empty result.
+
+Only a metered refusal of the complete read can select individual membership checks. Reopen that
+same Collection observation with fresh time before checking each batch and again for all examined
+candidates at closure. Both paths also require current Subject checks. A concealed resource stays
+concealed as `404 not_found`. Personal agents need separate Community approval for protected
+discussions and Collection approval for scoped lists. [Private reads](../library/collection-private-reads.ts)
+apply independently. State uses entries, Everything adds copies and sessions, and Liked has
+no personal grant.
 
 For an exact Type, a settled primary and current Subject
 publication can serve the ordered bool-prefix windows directly. START binds the source and physical reader.
@@ -89,9 +97,14 @@ tie-breaker.
   returns preparation. Reloading up to `s − 1` survivors spends one of those three requests and their
   raw slots. One [pending page](subject-page-progress.ts) on the observation uses at most 256 KiB,
   one indexed lookup, one conditional update and up to three reads of the 4,096 home cuts. At each
-  comparison all moving homes share a limit of 64 event envelopes. Scope work remains within the Search `ScopeWork` reservation (700 candidate keys and its
-  existing native row, point, statement and byte ceilings); no new permissions catalogue, fitted result cap or
-  refill protocol is introduced.
+  comparison all moving homes share a limit of 64 event envelopes.
+  Individual Collection checks get one new ranked window per turn. With `d` slots left,
+  the `s − d` restored candidates and `2d + 1` new candidates total at most `2s + 1`
+  before closure. Check these again before saving progress or returning a page.
+  The complete read, any refusal, individual probes and closing pass share the
+  [scope allowance](scope-work.ts) of 700 candidate keys, 65,536 native rows, 4,096 points,
+  8,192 statements, 4 MiB and the remaining identity, seek and witness limits.
+  Insufficient native evidence cannot establish absence.
 - [The mounted Book case](../../test/search/subject-literal-pages.test.ts) puts a matching Series alias
   behind 50, 51 and 500 Book names and checks withdrawal, no match and a Type switch.
 - **Growth check:** `test/search/scoped-suggestion.test.ts` checks that a denied first batch is consumed and refilled
