@@ -33,16 +33,10 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
     // The shared gallery thumbnail reader batches visible works independently of the selected player.
     if (url.origin === window.location.origin && url.pathname === '/media/video/api/summaries' && method === 'POST') {
       const request = requestForStory(input instanceof Request ? input : url, init);
-      const { targets } = (await request.json()) as VideoRequest['summaries'];
-      const { trailerStream } = await import('../src/stories/support/video-reader');
+      const selection = (await request.json()) as VideoRequest['summaries'];
+      const { recommendationSummaries } = await import('../src/stories/support/video-recommendations');
       request.signal.throwIfAborted();
-      const { tracks, featured, label, chapters, chapterPreview, ...summary } = trailerStream.source;
-      return Response.json({
-        items: targets.map(({ reference }) => ({
-          summary: reference.subjectId === summary.subjectId ? summary : null,
-          nextCursor: null,
-        })),
-      });
+      return Response.json(await recommendationSummaries(selection));
     }
     if (url.origin === window.location.origin && url.pathname === '/media/video/api/resolve' && method === 'POST') {
       init?.signal?.throwIfAborted();
