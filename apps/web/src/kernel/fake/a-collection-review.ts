@@ -122,7 +122,7 @@ function hasSubjectFixture() {
   return typeof activeBookList === 'object' && 'catalogue' in activeBookList && activeBookList.searchOnly;
 }
 
-// An isolated catalogue supplies its own identities and has no generated rating data.
+// Isolated catalogues carry their own identities. Only known books have fixture figures.
 function selectedCatalogue() {
   return typeof activeBookList === 'object' && 'catalogue' in activeBookList ? activeBookList.catalogue : undefined;
 }
@@ -475,6 +475,23 @@ function rating(entry: ReviewItem) {
     score,
   };
 }
+
+// The classics and other isolated titles have no published score. Match the invented
+// books by identity so copies with extra keywords keep their original Global figures.
+const bookFigures = new Map(reviewBooks.map((entry) => [entry.id, rating(entry)]));
+const byName = (a: ReviewItem, b: ReviewItem) =>
+  (a.labels.en ?? '').localeCompare(b.labels.en ?? '', 'en') || a.id.localeCompare(b.id);
+function byPublicRating(a: ReviewItem, b: ReviewItem) {
+  return (bookFigures.get(b.id)?.score ?? -1) - (bookFigures.get(a.id)?.score ?? -1) || byName(a, b);
+}
+
+// Two publications in the example Realm rank in the opposite order to Global.
+function byRealmRating(rows: ReviewItem[]) {
+  const published = [reviewBooks[4]!.id, reviewBooks[0]!.id];
+  const tail = rows.filter((row) => !published.includes(row.id));
+  return [...published.flatMap((id) => rows.filter((row) => row.id === id)), ...tail.sort(byName)];
+}
+
 type SearchInput = {
   properties?: string[];
   collectionDirectory?: { presentationKind?: string; curator?: string; subject?: string; order: 'recent' | 'popular' };
@@ -803,15 +820,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       return { status: 409, code: 'search_restart_required' };
     const locale = input.languages[0]!;
     const all = [...searchEntries(input)];
-    // Two synthetic publications in opposite order to Global. The other eligible Subjects follow by name.
-    const published = [reviewBooks[4]!, reviewBooks[0]!];
-    const tail = all.filter((row) => !published.includes(row));
-    const byName = (a: ReviewItem, b: ReviewItem) => a.labels.en!.localeCompare(b.labels.en!, 'en');
-    const ordered = ranked
-      ? [...published.filter((row) => all.includes(row)), ...tail.sort(byName)]
-      : input.sort || input.text
-        ? all
-        : all.sort(byName);
+    const ordered = ranked ? byRealmRating(all) : input.sort || input.text ? all : all.sort(byName);
     // Only the small protocol examples inject a short window. The prepared visit uses the full limit.
     const size = ranked && !!input.text && scoped.outcome === 'windowed' ? 1 : input.limit!;
     const page = input.cursor ? (prepared ? preparedCursors.indexOf(input.cursor) + 1 : 1) : 0;
@@ -864,7 +873,12 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     selected = result.selected;
     next = result.next;
   } else {
-    const rows = activeBookList === 'empty' ? [] : [...searchEntries(input)];
+    let rows = activeBookList === 'empty' ? [] : [...searchEntries(input)];
+    if (selectedCatalogue() && input.sort === 'rating') {
+      if (input.population && input.population.realm !== interfaceRealmId)
+        return { status: 422, code: 'unsupported_query' };
+      rows = input.population ? byRealmRating(rows) : rows.sort(byPublicRating);
+    }
     if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
       return { status: 409, code: 'search_restart_required' };
     const split =
@@ -901,6 +915,11 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         .map((key) => [key, facts[key]!]),
     );
   };
+  const catalogue = selectedCatalogue();
+  const figure = (entry: ReviewItem) => {
+    const value = catalogue ? bookFigures.get(entry.id) : activeBookList === 'ready' ? undefined : rating(entry);
+    return value ? { figure: value } : {};
+  };
   const subject = (entry: ReviewItem) => ({
     id: entry.id,
     type: entry.type,
@@ -908,6 +927,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     labels: entry.labels,
     descriptions: entry.description ? { en: entry.description } : {},
     facts: cardFacts(entry),
+    ...(catalogue ? figure(entry) : {}),
   });
   const atlas = reviewBooks[0]!;
   const title = atlas.labels.en!;
@@ -927,7 +947,6 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         }
       : {};
   if (!discovery) return { status: 200, subjects: selected.map(subject), next, as_of: reviewDate, ...recovery };
-  const catalogue = selectedCatalogue();
   const kinds =
     catalogue && catalogue.some((entry) => !['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(entry.type))
       ? [...new Set(catalogue.map((entry) => entry.type))]
@@ -950,7 +969,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       labels: entry.labels,
       descriptions: entry.description ? { en: entry.description } : {},
       facts: cardFacts(entry),
-      ...(activeBookList === 'ready' || selectedCatalogue() ? {} : { figure: rating(entry) }),
+      ...figure(entry),
       ...presentation(entry),
     })),
     kinds: {
