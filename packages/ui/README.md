@@ -41,10 +41,20 @@ checkbox operable while scripts load with [NativeCheckbox](https://storybook.rez
 
 ### Catalogue filters
 
-Use [FilterPanel](src/components/filter-panel.tsx) for labelled groups of visible choices above results,
-beside a catalogue or inside a sheet. Each [placement](https://storybook.rezics.com/ui/?path=/story/forms-filter-panel--catalogue-sidebar)
-uses the same groups. Use FilterLink for a new result address and FilterOption for a local change.
-The caller owns selection, labels, admission, paging and the decision to apply a draft.
+Use [FilterPanel](src/components/filter-panel.tsx) for labelled groups of visible choices.
+Place each group once. A short row can sit above the results while names or tags stay in a
+[side panel](https://storybook.rezics.com/ui/?path=/story/forms-filter-panel--catalogue-sidebar).
+Use `layout="list"` for long names. Keep a group action beside its heading with
+`labelAction` so the label remains a separate accessible name. On a phone bring the
+groups together in one sheet.
+See the [Books catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--catalogue-filters).
+
+Use FilterLink for a result address and FilterOption for a local change. Set `selected` on the
+current choice, including **Any** when nothing restricts the group. Mark **Any** with
+`unrestricted` so the tinted check identifies only real selections. FilterChip removes one
+criterion. Supply its localized removal label and either a destination or a local action.
+Use `activeFilterClass` for a selected menu trigger or native choice with its own indicator.
+The caller owns selection, labels, admission, paging and when to commit a draft.
 
 ### Bounded values
 

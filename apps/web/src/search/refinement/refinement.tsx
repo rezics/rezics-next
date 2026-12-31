@@ -1,6 +1,7 @@
 import { isBookCount } from '../../subject/book-count-properties';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
+import { activeFilterClass } from '@rezics/ui/filter-panel';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -825,12 +826,18 @@ function RefinementInstance({
                           'min-w-0 items-start gap-2',
                           deferNavigation && 'ui-touch-target items-center',
                           readingChoices
-                            ? 'max-w-full cursor-pointer rounded-full border px-3 py-1 has-checked:border-foreground has-checked:bg-muted'
+                            ? 'min-h-8 max-w-full cursor-pointer rounded-md bg-muted/80 px-2.5 py-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-destination'
                             : deferNavigation && 'w-full',
+                          readingChoices && selectedValues.includes(entry.value) && activeFilterClass,
                         )}
                       >
                         <NativeCheckbox
                           id={`${id}-${property}-${index}`}
+                          className={
+                            readingChoices
+                              ? 'checked:border-destination checked:bg-destination checked:after:border-background'
+                              : undefined
+                          }
                           name={`f.${property}`}
                           value={entry.value}
                           checked={selectedValues.includes(entry.value)}

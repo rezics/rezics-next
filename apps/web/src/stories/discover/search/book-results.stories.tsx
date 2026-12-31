@@ -57,6 +57,9 @@ export const CompleteBookList: Story = {
     },
   },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario={browseBooks} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-search-hit]')).toBeVisible(), { timeout: 15000 });
+  },
 };
 export const CharacterBands: Story = {
   name: 'Read a short novel or a long one',
@@ -672,15 +675,17 @@ export const EditionFilterReturn: Story = {
     await step('Combine a displayed language with a publisher absent from the card', async () => {
       await printings(0, 1, 2, 3, 4, 5);
       await userEvent.click(results.querySelector<HTMLButtonElement>('#search-filter-entry')!);
-      await userEvent.click(await page.findByRole('checkbox', { name: 'French' }));
-      await userEvent.click(page.getByRole('button', { name: m.search_book_facet_more() }));
-      await userEvent.click(await page.findByRole('checkbox', { name: 'Slate Press' }));
-      expect(page.getByRole('checkbox', { name: 'French' })).toBeChecked();
-      await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+      const dialog = within(await page.findByRole('dialog'));
+      await userEvent.click(await dialog.findByRole('button', { name: 'French' }));
+      await userEvent.click(dialog.getByRole('button', { name: m.search_advanced_filters() }));
+      await userEvent.click(await dialog.findByRole('checkbox', { name: 'Slate Press' }));
+      expect(dialog.getByRole('checkbox', { name: 'French' })).toBeChecked();
+      await userEvent.click(dialog.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
       await printings(2);
     });
     await step('Remove only the publisher and recover both French editions', async () => {
-      await userEvent.click(page.getByRole('link', { name: /Slate Press/ }));
+      const applied = within(await page.findByRole('list', { name: filterApplicationCopy(getLocale()).current }));
+      await userEvent.click(await applied.findByRole('link', { name: /Slate Press/ }));
       await printings(2, 3);
     });
   },

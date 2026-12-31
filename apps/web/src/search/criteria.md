@@ -70,23 +70,31 @@ leaves switching populations to the reader.
 
 ## Browse with filters
 
-[CatalogueFilters](catalogue-filters.tsx) maps admitted value choices into the shared
-[FilterPanel](../../../../packages/ui/src/components/filter-panel.tsx). Place the groups in the
-content sidebar for an empty typed query and above the list for a keyword search. Books keeps
-its directory address for local changes. Typing a title in the site header starts Search with
-the same Type and applied predicates, dropping only the hit cursor. Browser Back restores the
-catalogue visit. A private shelf, a Collection and a Realm keep their own scope rules.
+[CatalogueFilters](catalogue-filters.tsx) assigns each admitted group one place in the shared
+[FilterPanel](../../../../packages/ui/src/components/filter-panel.tsx). In the
+[Books catalogue](https://storybook.rezics.com/?path=/story/pages-books-catalogue--catalogue-filters)
+and [keyword results](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac),
+put character bands above results and genre and public tags beside them. Without bands a
+short group can use the row. Keep publisher and translator names in a list. Leave the rail
+out when the row covers all the choices. Show a quiet **Any** for an unrestricted group.
+Only a chosen value gets a check.
+
+Books keeps its directory address for local changes. Typing a title in the site header starts
+Search with the same Type and applied predicates, dropping only the hit cursor. Browser Back
+restores the catalogue visit. A private shelf, a Collection and a Realm keep their own scope rules.
 
 Use only the released fields applicable to the current request. The native Books result carries
 cards. Once admitted, its visible panel can request up to five relevant facets in one bounded
 read. Other public catalogues use the existing facet preview or released code choices.
 Keep full value paging and manual fields in the advanced editor. A desktop link changes results
-immediately. A sheet stages its selection until Apply. Reset preserves the keyword and Type.
+immediately. A narrow view brings all the groups into one draft sheet. Dismissal leaves the
+current results intact. Reopening resumes the draft. Apply starts at the first result window
+in the chosen order. Removing one applied chip preserves its siblings. Reset preserves the keyword and Type.
 
 ## Edit a Book search
 
 From Books → Catalogue, submit part of a title. Open **Length & tags** directly on the results
-when both are available. Otherwise the button reads **Filters**. To edit text and filters
+when both are available. The compact Catalogue toolbar and other searches use **Filters**. To edit text and filters
 together, choose **Edit search** in **Search options**. A title is ordinary search text.
 Keep the explicit ISBN lookup and Edition choice in Catalogue.
 

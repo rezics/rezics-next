@@ -89,6 +89,7 @@ export type SearchResultsRegionProps = {
   criteriaToolbar?:
     | {
         edit: (dismiss?: (then: () => void) => void) => ReactNode;
+        filters?: ReactNode;
         feed: ReactNode;
         bookTagNames?: Labels | undefined;
       }
@@ -334,6 +335,7 @@ export function SearchResultsRegion({
           className="gap-x-2 gap-y-1 border-b pb-2 sm:gap-x-4 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0"
           filters={
             <>
+              {criteriaToolbar?.filters}
               {originalTitle ? (
                 <OriginalOpeningDialog
                   key={JSON.stringify([locale, originalTitle])}

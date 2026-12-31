@@ -15,7 +15,7 @@ import { localizedLabel } from './results';
 
 type Values = FacetPage['facets'][number]['values'];
 type Choice = { value: string; name: string };
-type Group = { property: string; label: string; choices: Choice[] };
+type Group = { property: string; label: string; choices: Choice[]; list: boolean };
 type Facets = Record<string, string[]>;
 
 /** Only offer values from the active release, its matching facet window or validated page examples.
@@ -26,6 +26,8 @@ export function catalogueGroups({
   initial,
   examples,
   pageValues,
+  selected,
+  selectedLabel,
   labels,
   locale,
 }: {
@@ -34,6 +36,8 @@ export function catalogueGroups({
   initial: RefinementData['initial'];
   examples?: ReadonlyMap<string, Values> | undefined;
   pageValues?: ReadonlyMap<string, string[]> | undefined;
+  selected: Facets;
+  selectedLabel(property: string, value: string): string | undefined;
   labels(property: string): string | undefined;
   locale: Locale;
 }): Group[] {
@@ -53,6 +57,12 @@ export function catalogueGroups({
       if (name || field.datatype !== 'wikibase-item') values.set(entry.value, name);
     }
     for (const code of pageValues?.get(property) ?? codes) if (!values.has(code)) values.set(code, '');
+    // An applied value can be absent from this window. Keep it removable, without proposing an undisclosed item.
+    for (const value of selected[property] ?? []) {
+      if (values.has(value)) continue;
+      const label = selectedLabel(property, value);
+      if (label || field.datatype !== 'wikibase-item') values.set(value, label ?? '');
+    }
     if (!values.size) continue;
     const choices = [...values].map(([value, text]) => ({
       value,
@@ -73,6 +83,7 @@ export function catalogueGroups({
       if (peers.has(item.value)) item.name += ' · ' + shortenIdentifier(item.value, peers.get(item.value));
     groups.push({
       property,
+      list: property === 'schema:publisher' || property === 'schema:translator',
       label: labels(property) || localizedLabel(field.labels, locale).text || property,
       choices,
     });
@@ -80,7 +91,10 @@ export function catalogueGroups({
   return groups;
 }
 
-type Action = { facets: Facets } | { condition: FilterDocument | undefined } | { lengths: BookCharacterBand[] };
+export type CatalogueChange =
+  | { facets: Facets }
+  | { condition: FilterDocument | undefined }
+  | { lengths: BookCharacterBand[] };
 type Selection = { facets: Facets; condition?: FilterDocument | undefined };
 
 function changeFacet(facets: Facets, property: string, value?: string) {
@@ -92,45 +106,76 @@ function changeFacet(facets: Facets, property: string, value?: string) {
   return result;
 }
 
-type Props = {
-  placement: FilterPlacement;
-  locale: Locale;
+type Choices = {
   groups: Group[];
-  selection: Selection;
   lengths?: { selected: BookCharacterBand[]; custom: boolean } | undefined;
   tags?: ReadonlyMap<string, string> | undefined;
+};
+
+/** A finite row belongs beside the results toolbar. Keep growing vocabularies beside the list. */
+export function cataloguePanels({ groups, lengths, tags }: Choices) {
+  const tagChoices = tags ? groups.find((group) => group.property === bookKeywords)?.choices : undefined;
+  const regular = groups.filter((group) => !tags || group.property !== bookKeywords);
+  const visible = regular.slice(0, 4);
+  const row = !lengths && visible.find((group) => !group.list && group.choices.length <= 6);
+  const side = visible.filter((group) => group !== row);
+  return {
+    side: side.length || tags ? { groups: side, tags, tagChoices } : undefined,
+    top: lengths || row ? { groups: row ? [row] : [], lengths } : undefined,
+    stack: { groups: regular.slice(0, 6), lengths, tags, tagChoices },
+  };
+}
+
+type Props = Choices & {
+  placement: FilterPlacement;
+  locale: Locale;
+  selection: Selection;
+  tagChoices?: Choice[] | undefined;
   moreTags?: ReactNode;
-} & ({ hrefFor(change: Action): string | undefined } | { onChange(change: Action): void });
+} & ({ hrefFor(change: CatalogueChange): string | undefined } | { onChange(change: CatalogueChange): void });
 
 export function CatalogueFilters(props: Props) {
-  const { placement, locale, groups, selection, lengths, tags, moreTags } = props;
+  const { placement, locale, groups, selection, lengths, tags, tagChoices = [], moreTags } = props;
   const book = bookConditions(selection.condition);
   const [excluded, setExcluded] = useState(() => book.tags.length > 0 && book.tags.every((tag) => tag.excluded));
   const options = { locale };
-  function choice(key: string, name: string, selected: boolean, change: Action, disabled = false) {
+  function choice(key: string, name: string, selected: boolean, change: CatalogueChange, disabled = false) {
+    const unrestricted = key === 'any';
     if ('hrefFor' in props) {
       const href = disabled ? undefined : props.hrefFor(change);
       return (
-        <FilterLink key={key} selected={selected} href={href} aria-disabled={!href || undefined}>
+        <FilterLink
+          key={key}
+          selected={selected}
+          unrestricted={unrestricted}
+          href={href}
+          aria-disabled={!href || undefined}
+        >
           {name}
         </FilterLink>
       );
     }
     return (
-      <FilterOption key={key} selected={selected} disabled={disabled} onClick={() => props.onChange(change)}>
+      <FilterOption
+        key={key}
+        selected={selected}
+        unrestricted={unrestricted}
+        disabled={disabled}
+        onClick={() => props.onChange(change)}
+      >
         {name}
       </FilterOption>
     );
   }
-  function group({ property, label, choices }: Group) {
+  function group({ property, label, choices, list }: Group) {
     const picked = selection.facets[property] ?? [];
     const entries = [...choices].sort((a, b) => Number(picked.includes(b.value)) - Number(picked.includes(a.value)));
     return (
-      <FilterGroup key={property} label={label}>
+      <FilterGroup key={property} label={label} layout={list ? 'list' : 'auto'}>
         {choice('any', m.search_book_band_any({}, options), !picked.length, {
           facets: changeFacet(selection.facets, property),
         })}
-        {entries.slice(0, placement === 'stack' ? 15 : 8).map(({ value, name }) => {
+        {entries.slice(0, Math.max(picked.length, placement === 'stack' ? 15 : 8)).map(({ value, name }) => {
           const selected = picked.includes(value);
           return choice(
             'value:' + value,
@@ -144,19 +189,17 @@ export function CatalogueFilters(props: Props) {
     );
   }
 
-  const tagChoices = groups.find((item) => item.property === bookKeywords)?.choices ?? [];
   const selectedTags = book.tags.filter((item) => item.excluded === excluded);
   const availableTags = tagChoices.filter((item) => !book.tags.some((tag) => tag.id === item.value));
   const tagName = (tag: BookTag) =>
-    tags?.get(tag.id) || tagChoices.find((item) => item.value === tag.id)?.name || shortenIdentifier(tag.id);
+    tagChoices.find((item) => item.value === tag.id)?.name || tags?.get(tag.id) || shortenIdentifier(tag.id);
   const tagButton = (tag: BookTag, name: string, index?: number) =>
     choice('tag:' + (index ?? JSON.stringify(tag)), name, index !== undefined, {
       condition: index === undefined ? book.add(tag) : book.without(index),
     });
-  const regular = groups.filter((item) => !tags || item.property !== bookKeywords);
   return (
     <FilterPanel placement={placement}>
-      {regular.slice(0, placement === 'stack' ? 6 : 4).map(group)}
+      {groups.map(group)}
       {lengths && (
         <BookCharacterChoices
           locale={locale}
@@ -168,30 +211,34 @@ export function CatalogueFilters(props: Props) {
         />
       )}
       {tags && (
-        <FilterGroup label={m.search_book_tags({}, options)}>
-          <div className={placement === 'top' ? 'flex gap-2 me-2' : 'flex w-full gap-4'}>
-            {[false, true].map((negative) => {
-              const count = book.tags.filter((item) => item.excluded === negative).length;
-              return (
-                <button
-                  key={String(negative)}
-                  type="button"
-                  className="ui-touch-target min-h-8 border-b-2 border-transparent text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-foreground"
-                  aria-label={
-                    m.search_book_tags({}, options) +
-                    ' · ' +
-                    (negative ? m.search_book_exclude : m.search_book_require)({}, options) +
-                    (count ? ' ' + count : '')
-                  }
-                  aria-pressed={negative === excluded}
-                  onClick={() => setExcluded(negative)}
-                >
-                  {(negative ? m.search_book_exclude : m.search_book_require)({}, options)}
-                  {count ? ' ' + count : ''}
-                </button>
-              );
-            })}
-          </div>
+        <FilterGroup
+          label={m.search_book_tags({}, options)}
+          labelAction={
+            <div className={placement === 'stack' ? 'flex flex-wrap gap-x-4' : 'flex w-full flex-wrap gap-x-4'}>
+              {[false, true].map((negative) => {
+                const count = book.tags.filter((item) => item.excluded === negative).length;
+                return (
+                  <button
+                    key={String(negative)}
+                    type="button"
+                    className="ui-touch-target min-h-8 border-b-2 border-transparent text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destination aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-foreground"
+                    aria-label={
+                      m.search_book_tags({}, options) +
+                      ' · ' +
+                      (negative ? m.search_book_exclude : m.search_book_require)({}, options) +
+                      (count ? ' ' + count : '')
+                    }
+                    aria-pressed={negative === excluded}
+                    onClick={() => setExcluded(negative)}
+                  >
+                    {(negative ? m.search_book_exclude : m.search_book_require)({}, options)}
+                    {count ? ' ' + count : ''}
+                  </button>
+                );
+              })}
+            </div>
+          }
+        >
           {selectedTags
             .slice(0, placement === 'stack' ? FILTER_LIMITS.leaves : 4)
             .map((tag) => tagButton(tag, tagName(tag), tag.index))}

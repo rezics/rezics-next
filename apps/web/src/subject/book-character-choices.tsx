@@ -42,6 +42,7 @@ export function BookCharacterChoices(props: Props) {
       return (
         <FilterLink
           selected={active}
+          unrestricted={!band}
           key={key}
           href={href}
           aria-disabled={!href || undefined}
@@ -53,7 +54,13 @@ export function BookCharacterChoices(props: Props) {
       );
     }
     return (
-      <FilterOption key={key} selected={active} className="tabular-nums" onClick={() => props.onChange(next)}>
+      <FilterOption
+        key={key}
+        selected={active}
+        unrestricted={!band}
+        className="tabular-nums"
+        onClick={() => props.onChange(next)}
+      >
         {content}
       </FilterOption>
     );

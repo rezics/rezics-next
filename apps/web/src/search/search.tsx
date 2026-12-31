@@ -1,9 +1,10 @@
 import { bookCharacters, isBookCount } from '../subject/book-count-properties';
-import { CatalogueFilters, catalogueGroups } from './catalogue-filters';
+import { CatalogueFilters, catalogueGroups, cataloguePanels, type CatalogueChange } from './catalogue-filters';
 import { bookCharacterBandLabel } from '../subject/book-character-choices';
 import { useSubjectLabelPage } from '../subject/public-labels';
 import { referenceId } from '../subject/pasted-reference';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { FilterChip } from '@rezics/ui/filter-panel';
 import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
 import { SearchCriteria } from './search-context/coverage';
@@ -173,7 +174,7 @@ import {
 import { conditionConceptProperty, conditionConceptSuggestionFilter } from './condition-targets';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
-import { useFilterSurfaceFocus } from './filter-surface-focus';
+import { useFilterSurfaceFocus, type FilterSurface } from './filter-surface-focus';
 import { assetCodeLabel, assetCodeOptions, assetValueLabel, browseAssetKinds } from '../features/catalogue/asset-codes';
 import { sheetUnits } from '../features/catalogue/asset-grid';
 import {
@@ -590,8 +591,10 @@ export function SearchPage({
       invalidation && invalidation.owner === sourceData ? invalidation.state : data.recovery,
     );
   const initialOptionsPending = presentationPending || Boolean(data?.refinement?.deferred && !data.refinement.initial);
-  const [hydrated, setHydrated] = useState(false);
-  const [filterSurface, setFilterSurface] = useState<'desktop' | 'mobile' | undefined>();
+  const [viewport, setViewport] = useState<FilterSurface>();
+  const hydrated = viewport !== undefined;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterSurface = filtersOpen ? viewport : undefined;
   const router = useRouter({ warn: false });
   const typeControlId = useId();
   const applyDescriptionId = useId();
@@ -1387,7 +1390,16 @@ export function SearchPage({
     activeFilterCount > 0
       ? `${m.search_filters({}, options)} (${number.format(activeFilterCount)})`
       : m.search_filters({}, options);
-  useLayoutEffect(() => setHydrated(true), []);
+  useLayoutEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const resize = () => {
+      filterFocus.retire();
+      setViewport(media.matches ? 'desktop' : 'mobile');
+    };
+    resize();
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, [filterFocus]);
   const [advancedPanel, setAdvancedPanel] = useState<string>();
   const [collapsedPanel, setCollapsedPanel] = useState(false);
   const desktopPanel = useRef<HTMLDivElement>(null);
@@ -1404,7 +1416,7 @@ export function SearchPage({
       document,
       ...(desktop ? { resolveDestination: () => desktopPanel.current } : {}),
     });
-    setFilterSurface(surface);
+    setFiltersOpen(true);
     if (desktop) filterFocus.schedule(id, owner);
   }, [filterFocus]);
   const closeFilters = useCallback(() => {
@@ -1418,21 +1430,11 @@ export function SearchPage({
     });
     dismissTagSearch();
     setAdvancedPanel(undefined);
-    setFilterSurface(undefined);
+    setFiltersOpen(false);
     filterFocus.schedule(id, owner);
   }, [dismissTagSearch, filterFocus]);
   useEffect(() => {
     if (filterSurface === 'desktop') filterFocus.restoreOpen(latestStateKey.current, 'desktop');
-    if (!filterSurface) return;
-    const media = window.matchMedia('(min-width: 1024px)');
-    const resize = () => {
-      const next = media.matches ? 'desktop' : 'mobile';
-      if (next === filterSurface) return;
-      filterFocus.retire();
-      setFilterSurface(next);
-    };
-    media.addEventListener('change', resize);
-    return () => media.removeEventListener('change', resize);
   }, [filterFocus, filterSurface]);
   useEffect(() => {
     if (initiallyOpen) openFilters();
@@ -1849,11 +1851,7 @@ export function SearchPage({
     index: number,
   ) => (
     <li key={key} className="min-w-0 max-w-full">
-      <a
-        className={cn(
-          buttonVariants({ variant: 'outline', size: 'sm' }),
-          'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
-        )}
+      <FilterChip
         title={text}
         aria-describedby={description ? `${constraintId}-${index}` : undefined}
         aria-label={m.refinement_remove(
@@ -1864,11 +1862,8 @@ export function SearchPage({
         )}
         href={hrefFor(state)}
       >
-        <span lang={lang} className="min-w-0 text-start wrap-anywhere">
-          {chip && labelCounts.get(text) === 1 ? chip : chipLabel(text, index)}
-        </span>
-        <XIcon aria-hidden="true" />
-      </a>
+        <span lang={lang}>{chip && labelCounts.get(text) === 1 ? chip : chipLabel(text, index)}</span>
+      </FilterChip>
       {description && (
         <span hidden id={`${constraintId}-${index}`} lang={descriptionLang}>
           {description}
@@ -1961,6 +1956,7 @@ export function SearchPage({
     conditionDraftState.current = undefined;
     setRevertVersion((previous) => previous + 1);
   };
+  const inResultToolbar = criteriaToolbar && catalogueHost && !query && !activeFilterCount;
   const filterEntrance = (
     <div
       className={criteriaToolbar ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'min-w-0 flex-1 space-y-2'}
@@ -2001,7 +1997,7 @@ export function SearchPage({
               id="search-filter-entry"
               type="button"
               variant="outline"
-              className="ui-touch-target h-auto min-h-9 max-w-full self-start whitespace-normal wrap-anywhere"
+              className="ui-touch-target h-auto min-h-9 max-w-full self-start rounded-md whitespace-normal wrap-anywhere"
               aria-controls={filterSurface ? filterPanelId : undefined}
               aria-haspopup="dialog"
               aria-expanded={(!standalone && !hydrated) || filterSurface !== undefined}
@@ -2014,8 +2010,11 @@ export function SearchPage({
                 </span>
               ) : criteriaToolbar && fields?.tags && counts.length ? (
                 <>
-                  <span className="sr-only">{filterTitle} · </span>
-                  {m.search_book_length_tags({}, options)}
+                  <span className={inResultToolbar ? 'sm:sr-only' : 'sr-only'}>{filterTitle}</span>
+                  <span className="sr-only"> · </span>
+                  <span className={inResultToolbar ? 'sr-only sm:not-sr-only' : undefined}>
+                    {m.search_book_length_tags({}, options)}
+                  </span>
                 </>
               ) : (
                 <span className={!criteriaToolbar && feedAction ? 'sr-only sm:not-sr-only' : undefined}>
@@ -2180,6 +2179,7 @@ export function SearchPage({
         criteriaToolbar
           ? {
               edit: editAction,
+              filters: inResultToolbar ? filterEntrance : undefined,
               feed: feedAction,
               bookTagNames: bookType ? tagNames : undefined,
             }
@@ -2752,6 +2752,8 @@ export function SearchPage({
                 )
               : undefined,
           pageValues,
+          selected: draftFacets,
+          selectedLabel: readingName,
           labels: (property) =>
             readingLabel(property) ??
             (property === assetFormat
@@ -2769,75 +2771,75 @@ export function SearchPage({
       !draftFacets[bookKeywords]?.length &&
       !conditionEditorHasRawEdits(conditionDraftState.current) &&
       (groups.some((entry) => entry.property === bookKeywords) || draftBook.tags.length > 0));
-  const panelAvailable = typedCatalogue && Boolean(lengths || quickTags || groups.length || counts.length);
   const advanced = advancedPanel === stateKey || !!issues.length || editingResource || invalidRanges.length > 0;
-  const common = panelAvailable && !advanced;
   const selectedTags =
     draft.tagNames?.owner === conditionDraftOwner ? new Map([...tagNames, ...draft.tagNames.values]) : tagNames;
-  const rail = !!(catalogueHost || !query.trim());
+  const panels = cataloguePanels({ groups, lengths, tags: quickTags ? selectedTags : undefined });
+  const panelAvailable = typedCatalogue && !!(panels.side || panels.top);
+  const common = panelAvailable && !advanced;
   const compactProps = {
     locale: options.locale,
-    groups,
-    lengths,
-    tags: quickTags ? selectedTags : undefined,
     selection: { facets: draftFacets, condition: draft.condition },
   };
-  const showQuickPanel = !filtersOnly && standalone && panelAvailable && !editing && !localIssues.length;
-  const quickPanel = showQuickPanel && !collapsedPanel && (
-    <div
-      className={cn('hidden min-w-0 lg:block', rail ? 'border-e pe-5' : 'border-y py-3')}
-      onClick={follow}
-      data-catalogue-filters=""
-    >
-      <CatalogueFilters
-        placement={rail ? 'side' : 'top'}
-        {...compactProps}
-        hrefFor={(change) => {
-          const next: SearchLoaderDeps = { ...committedState, ...baseline, cursor: undefined };
-          if ('lengths' in change) {
-            next.condition = draftBook.withBands(change.lengths);
-            if (next.ranges?.[bookCharacters]) {
-              next.ranges = { ...next.ranges };
-              delete next.ranges[bookCharacters];
-            }
-          } else Object.assign(next, change);
-          if (admit?.(next.condition, next).length) return;
-          return hrefFor(next);
-        }}
-        moreTags={
-          showBookTags && (
-            <Button
-              variant="ghost"
-              type="button"
-              size="sm"
-              onClick={() => {
-                tagDraft.begin();
-                openFilters();
-              }}
-              className="ui-touch-target text-muted-foreground"
-            >
-              {m.search_book_add_tag({}, options)}
-            </Button>
-          )
-        }
-      />
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className={cn('ui-touch-target mt-2 text-muted-foreground', rail && 'w-full justify-start')}
-        onClick={() => {
-          setAdvancedPanel(stateKey);
-          openFilters();
-        }}
+  // Desktop links work before hydration. Drop the hidden panels once a narrow viewport is known.
+  const showQuickPanel =
+    viewport !== 'mobile' && !filtersOnly && standalone && panelAvailable && !editing && !localIssues.length;
+  const collapsible = showQuickPanel && !catalogueHost && !!query.trim();
+  function quickHref(change: CatalogueChange) {
+    const next: SearchLoaderDeps = { ...committedState, ...baseline, cursor: undefined };
+    if ('lengths' in change) {
+      next.condition = draftBook.withBands(change.lengths);
+      if (next.ranges?.[bookCharacters]) {
+        next.ranges = { ...next.ranges };
+        delete next.ranges[bookCharacters];
+      }
+    } else Object.assign(next, change);
+    if (admit?.(next.condition, next).length) return;
+    return hrefFor(next);
+  }
+  function quickPanel(placement: 'side' | 'top') {
+    const panel = panels[placement];
+    if (!showQuickPanel || (collapsible && collapsedPanel) || !panel) return null;
+    return (
+      <div
+        className={cn('hidden min-w-0 lg:block', placement === 'side' ? 'border-e pe-5' : 'border-b pb-2')}
+        onClick={follow}
+        data-catalogue-filters=""
       >
-        <SlidersHorizontalIcon aria-hidden />
-        {m.search_advanced_filters({}, options)}
-      </Button>
-    </div>
-  );
+        <CatalogueFilters
+          placement={placement}
+          {...compactProps}
+          {...panel}
+          hrefFor={quickHref}
+          moreTags={
+            showBookTags && (
+              <Button
+                variant="ghost"
+                type="button"
+                size="sm"
+                onClick={() => {
+                  tagDraft.begin();
+                  openFilters();
+                }}
+                className="ui-touch-target rounded-md text-muted-foreground"
+              >
+                {m.search_book_add_tag({}, options)}
+              </Button>
+            )
+          }
+        />
+      </div>
+    );
+  }
+  const rail = quickPanel('side');
   const filterContents = (surface: 'desktop' | 'mobile') => (
-    <div className={cn('min-w-0 space-y-4 pt-2', editingBookTag && 'min-h-[calc(85dvh-10rem)]')}>
+    <div
+      className={cn(
+        'min-w-0',
+        surface === 'mobile' && common ? 'space-y-2' : 'space-y-4 pt-2',
+        editingBookTag && 'min-h-[calc(85dvh-10rem)]',
+      )}
+    >
       <input type="hidden" name="q" value={editor?.query ?? query} />
       {embedded && fixedResourceScope?.kind === 'realm' && <input type="hidden" name="view" value="catalogue" />}
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
@@ -2853,7 +2855,7 @@ export function SearchPage({
           aria-label={m.search_book_switch({}, options)}
           onClick={() => {
             filterFocus.retire();
-            setFilterSurface(undefined);
+            setFiltersOpen(false);
             composer.current?.editFilters();
           }}
         >
@@ -2888,7 +2890,7 @@ export function SearchPage({
               type="button"
               variant={value === advanced ? 'outline' : 'ghost'}
               aria-pressed={advanced === value}
-              className="ui-touch-target h-auto min-h-9 min-w-0 flex-1 whitespace-normal wrap-anywhere"
+              className="ui-touch-target h-auto min-h-9 min-w-0 flex-1 rounded-md whitespace-normal wrap-anywhere"
               disabled={!value && (!!issues.length || editingResource || invalidRanges.length > 0)}
               onClick={() => setAdvancedPanel(value ? stateKey : undefined)}
             >
@@ -2901,6 +2903,7 @@ export function SearchPage({
         <CatalogueFilters
           placement="stack"
           {...compactProps}
+          {...panels.stack}
           onChange={(change) => {
             if ('lengths' in change) chooseLengths(change.lengths);
             else setDraft((previous) => ({ ...previous, ...change }));
@@ -2996,6 +2999,8 @@ export function SearchPage({
         aria-label={submitLabel}
         className={cn(
           'sticky bottom-0 z-10 flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
+          surface === 'mobile' &&
+            'gap-1.5 [&>button]:h-auto [&>button]:max-w-full [&>button]:px-2 [&>button]:whitespace-normal',
           editingBookTag ? 'hidden' : 'flex',
           (surface === 'mobile' || editor) && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
           !standalone && !editor && !compact && 'lg:static',
@@ -3243,21 +3248,23 @@ export function SearchPage({
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
       {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
-      <div className="flex min-w-0 items-start justify-between gap-2">
-        {hasFilterPanel ? filterEntrance : resultHeading}
-        {showQuickPanel && !rail && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="hidden shrink-0 lg:inline-flex"
-            type="button"
-            aria-expanded={!collapsedPanel}
-            onClick={() => setCollapsedPanel((current) => !current)}
-          >
-            {collapsedPanel ? m.search_basic_filters({}, options) : m.disclosure_less({}, options)}
-          </Button>
-        )}
-      </div>
+      {!inResultToolbar && (
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          {hasFilterPanel ? filterEntrance : resultHeading}
+          {collapsible && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hidden shrink-0 lg:inline-flex"
+              type="button"
+              aria-expanded={!collapsedPanel}
+              onClick={() => setCollapsedPanel((current) => !current)}
+            >
+              {collapsedPanel ? m.search_basic_filters({}, options) : m.disclosure_less({}, options)}
+            </Button>
+          )}
+        </div>
+      )}
       {suggestion && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-md bg-muted px-3 py-1.5 text-sm">
           {suggestion.type !== committedState.type && <span>{m.work_franchise_kind_book({}, options)}</span>}
@@ -3274,14 +3281,10 @@ export function SearchPage({
         <>
           {mountedPanel && createPortal(panelForm, mountedPanel.target)}
           {filterControls}
-          <div
-            className={cn(
-              'grid min-w-0 items-start gap-2',
-              quickPanel && rail && 'lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6',
-            )}
-          >
-            {quickPanel}
+          <div className={cn('grid min-w-0 items-start gap-2', rail && 'lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6')}>
+            {rail}
             <div className="min-w-0 space-y-2">
+              {quickPanel('top')}
               {standalone && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
                 <SearchMapHandoff
                   state={data.queryState}

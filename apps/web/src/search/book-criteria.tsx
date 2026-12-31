@@ -2,6 +2,7 @@ import { bookCharacters, bookChapters, type BookCount } from '../subject/book-co
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { bookCharacterRange, type BookCharacterBand, type FilterDocument, type FilterRange } from '@rezics/filter';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
+import { FilterChip } from '@rezics/ui/filter-panel';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
@@ -301,17 +302,12 @@ export function BookTagCriteria({
               const value = label(tag);
               return (
                 <li key={tag.index} className="min-w-0 max-w-full">
-                  <Button
-                    type="button"
-                    variant={tag.excluded ? 'outline' : 'secondary'}
-                    size="sm"
-                    className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
+                  <FilterChip
                     aria-label={m.refinement_remove({ value }, options)}
                     onClick={() => onCondition(selection.without(tag.index))}
                   >
-                    <span className="min-w-0 wrap-anywhere">{value}</span>
-                    <XIcon aria-hidden="true" />
-                  </Button>
+                    {value}
+                  </FilterChip>
                 </li>
               );
             })}

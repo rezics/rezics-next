@@ -1,8 +1,9 @@
 import type { PageFilter } from '@rezics/composition';
 import { BOOK_CHARACTER_BANDS, bookCharacterRange, type BookCharacterBand } from '@rezics/filter';
+import { FilterChip, FilterPanel } from '@rezics/ui/filter-panel';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -49,10 +50,12 @@ export function ZoneBookCharacters({ visit, node, title, filter, locale, bands, 
   if (!phone) {
     const extra = BOOK_CHARACTER_BANDS.find((band) => !bands.includes(band));
     return (
-      <BookCharacterChoices locale={locale} selected={bands} hrefFor={hrefFor}>
-        <ExactCounts bands={bands} locale={locale} />
-        {(limited || (extra && !hrefFor([...bands, extra]))) && limit}
-      </BookCharacterChoices>
+      <FilterPanel placement="top">
+        <BookCharacterChoices locale={locale} selected={bands} hrefFor={hrefFor}>
+          <ExactCounts bands={bands} locale={locale} />
+          {(limited || (extra && !hrefFor([...bands, extra]))) && limit}
+        </BookCharacterChoices>
+      </FilterPanel>
     );
   }
   const changed = draft.join() !== bands.join();
@@ -64,7 +67,7 @@ export function ZoneBookCharacters({ visit, node, title, filter, locale, bands, 
         side="right"
         label={m.bd_scope_controls({ title }, options)}
         trigger={
-          <Button variant="outline" className="ui-touch-target">
+          <Button variant="outline" className="ui-touch-target rounded-md">
             <SlidersHorizontal aria-hidden />
             {m.search_book_characters({}, options)}
             {changed && <span className="text-xs text-muted-foreground">{m.zone_words_draft({}, options)}</span>}
@@ -73,9 +76,11 @@ export function ZoneBookCharacters({ visit, node, title, filter, locale, bands, 
       >
         {(close) => (
           <div className="space-y-4 py-4">
-            <BookCharacterChoices locale={locale} selected={draft} onChange={setDraft}>
-              <ExactCounts bands={draft} locale={locale} />
-            </BookCharacterChoices>
+            <FilterPanel placement="stack">
+              <BookCharacterChoices locale={locale} selected={draft} onChange={setDraft}>
+                <ExactCounts bands={draft} locale={locale} />
+              </BookCharacterChoices>
+            </FilterPanel>
             {!apply && limit}
             <div className="flex flex-wrap items-center justify-end gap-2">
               {changed && (
@@ -98,16 +103,17 @@ export function ZoneBookCharacters({ visit, node, title, filter, locale, bands, 
       </ZoneDrawer>
       {bands.map((band) => {
         const value = bookCharacterBandLabel(band, locale);
+        const href = hrefFor(bands.filter((choice) => choice !== band));
+        if (!href)
+          return (
+            <bdi key={band} dir="ltr" className="text-sm">
+              {value}
+            </bdi>
+          );
         return (
-          <a
-            key={band}
-            className={buttonVariants({ size: 'sm', className: 'ui-touch-target' })}
-            href={hrefFor(bands.filter((choice) => choice !== band))}
-            aria-label={m.refinement_remove({ value }, options)}
-          >
+          <FilterChip key={band} href={href} aria-label={m.refinement_remove({ value }, options)}>
             <bdi dir="ltr">{value}</bdi>
-            <X aria-hidden />
-          </a>
+          </FilterChip>
         );
       })}
     </div>

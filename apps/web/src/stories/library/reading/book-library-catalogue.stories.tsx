@@ -57,18 +57,19 @@ export const CatalogueFilters: Story = {
   name: 'Choose genres, character ranges and public tags',
   render: () => <BookListVisit key={getLocale()} scenario={publicBooks} />,
   play: async ({ canvasElement, userEvent }) => {
-    const rail = await waitFor(
+    await waitFor(() => expect(canvasElement.querySelector(titles)).toBeVisible(), { timeout: 15000 });
+    const desktop = window.matchMedia('(min-width: 1024px)').matches;
+    if (!desktop) await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('#search-filter-entry')!);
+    await waitFor(
       () => {
-        const panel = canvasElement.querySelector<HTMLElement>('[data-filter-panel="side"]');
-        expect(panel).toHaveTextContent('Archives');
-        return panel!;
+        const stack = canvasElement.ownerDocument.querySelector('[role="dialog"] [data-filter-panel="stack"]');
+        const rail = desktop ? canvasElement.querySelector('[data-filter-panel="side"]') : stack;
+        const row = desktop ? canvasElement.querySelector('[data-filter-panel="top"]') : stack;
+        expect(rail).toHaveTextContent('Archives');
+        expect(row).toHaveTextContent(m.search_book_characters());
+        if (desktop) expect(rail).not.toHaveTextContent(m.search_book_characters());
       },
       { timeout: 15000 },
-    );
-    if (rail.getClientRects().length) return;
-    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('#search-filter-entry')!);
-    await waitFor(() =>
-      expect(canvasElement.ownerDocument.querySelector('[role="dialog"] [data-filter-panel="stack"]')).toBeVisible(),
     );
   },
 };
