@@ -9,7 +9,7 @@ import { discardConnection, withConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { enqueueWorkIntent, type WorkClient } from '../work/client.ts';
+import nextCapture from './scope-preparation-due.sql';
 import {
   scopeOrderedNameKey,
   validateScopeOrderedHit,
@@ -95,7 +95,6 @@ export function withScopePreparationTransaction<T>(
 
 export type ScopeOrdinalMembershipProgress = Readonly<{ row: NativeOrdinalKey; value: CollectionAliasProgress }>;
 
-export const SCOPE_PREPARATION_WORKFLOW = 'search.scopePreparation';
 export type ScopeCaptureDefinition = (
   | Readonly<{ kind: 'concept'; selection: ConceptDescendantSelection; binding: ConceptBrowseBinding }>
   | Readonly<{ kind: 'library'; identity: NativeSourceIdentity }>
@@ -138,7 +137,7 @@ const GEO_SCOPE_LIFETIME_MS = 15 * 60_000;
 const GEO_SCOPE_ACCOUNT_LIMIT = 32;
 
 /** Only native locators/frontiers; never Actor, Access, facts, allow lists or caller verdicts. */
-export function createScopePreparationStore(pool: Pool, prefix: string, work?: WorkClient) {
+export function createScopePreparationStore(pool: Pool, prefix: string) {
   function query<Row extends QueryResultRow = QueryResultRow>(deadline: number, sql: string, values: unknown[]) {
     return withScopePreparationConnection(pool, deadline, (client) => client.query<Row>(sql, values));
   }
@@ -601,8 +600,7 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
       });
       return rows.map((row) => JSON.parse(Buffer.from(row.hit).toString('utf8')) as SearchHit);
     },
-    async due(deadline = scopePreparationDeadline()): Promise<void> {
-      if (!work) return;
+    async cleanup(deadline = scopePreparationDeadline()): Promise<void> {
       await cleanupConceptBrowses(pool, prefix, Date.now(), deadline);
       await query(
         deadline,
@@ -613,23 +611,11 @@ export function createScopePreparationStore(pool: Pool, prefix: string, work?: W
          )`,
         [prefix, Date.now()],
       );
-      await withScopePreparationTransaction(pool, deadline, async (client) => {
-        const rows = await client.query<{ scope_id: string; revision: string }>(
-          `UPDATE search.scope_preparation
-          SET revision=revision+1,due_at=$2+30000 WHERE (partition_no,prefix,scope_id) IN
-          (SELECT partition_no,prefix,scope_id FROM search.scope_preparation WHERE partition_no=0 AND prefix=$1
-          AND state='capture' AND due_at<=$2 AND lease_until<=$2 ORDER BY due_at,scope_id LIMIT 16
-          FOR UPDATE SKIP LOCKED) RETURNING scope_id,revision::text`,
-          [prefix, Date.now()],
-        );
-        for (const row of rows.rows)
-          await enqueueWorkIntent(work, client, {
-            queue: 'maintenance',
-            workflowName: SCOPE_PREPARATION_WORKFLOW,
-            workflowId: `${SCOPE_PREPARATION_WORKFLOW}:${prefix}:${row.scope_id}:${row.revision}`,
-            input: { accounts: [], scopeId: row.scope_id, revision: row.revision },
-          });
-      });
+    },
+    async due(deadline = scopePreparationDeadline()) {
+      return withScopePreparationConnection(pool, deadline, (client) =>
+        nextCapture.run(client, { prefix, now: BigInt(Date.now()) }),
+      );
     },
   };
 }

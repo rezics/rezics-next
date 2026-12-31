@@ -33,7 +33,6 @@ import type { SearchGeoSource } from '../../../src/search/geo-contract.ts';
 import { readFreshness } from '../../../src/search/freshness.ts';
 import { subjectConsumer } from '../../../src/search/consumer-name.ts';
 import { createRatedSubjectSource } from '../../../src/search/rated-source.ts';
-import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { systemClock } from '../../../src/clock.ts';
 import type { SemanticOutcomeDriver } from '../../semantic/outcome-driver.ts';
 import type { CreatedSubject } from '../../support/released-discovery.ts';
@@ -153,7 +152,6 @@ export function releasedDiscoveryRuntime(
   const defaultServers: ReturnType<typeof startServer>[] = [];
   let nativePorts: SearchNativePorts | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
-  let preparationClient: Promise<WorkClient> | undefined;
   let databaseUrl: string | undefined;
   let started = false;
   let workerTail = Promise.resolve();
@@ -206,15 +204,13 @@ export function releasedDiscoveryRuntime(
   }
   async function retain(job: ReleasedNativeRepairJob, options?: Readonly<{ expiresAt: number }>): Promise<string> {
     if (!config || !databaseUrl) throw new Error('Released discovery preparation has not started');
-    preparationClient ??= createWorkClient(databaseUrl, config.pool);
-    const client = await preparationClient;
     const now = Date.now();
     const expiresAt = options === undefined ? now + 24 * 60 * 60 * 1000 : options.expiresAt;
     if (options !== undefined) {
       if (!Number.isSafeInteger(expiresAt) || expiresAt <= now || expiresAt > now + 24 * 60 * 60 * 1000)
         throw new RangeError('Preparation expiresAt must be a safe future instant within 24 hours');
     }
-    return createPublicPreparationStore(config.pool, client, prefix).retain(
+    return createPublicPreparationStore(config.pool, prefix).retain(
       { kind: 'repair', key: JSON.stringify(job), job },
       expiresAt,
     );
@@ -543,7 +539,6 @@ export function releasedDiscoveryRuntime(
         if (worker && !worker.exited)
           throw new AggregateError(errors, 'Released discovery worker exit was not confirmed');
         await attempt(async () => publicFilters?.close(deadline === undefined ? undefined : { deadline }));
-        await attempt(async () => (await preparationClient)?.close());
         // Runtime/IPC/transport handles are drained before any native state is removed.
         await attempt(async () => {
           await transport?.catch(() => {});

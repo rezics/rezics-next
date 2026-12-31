@@ -273,7 +273,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       if (extra) console.info('Capacity background originals', population, extra.writeMs, extra.analyzeMs);
       await fixtures.startIdentityWorker();
       const search = createOpenSearch(endpoint);
-      await waitForBookView(runtime.databaseUrl, pool, search, runtime.searchPrefix, preparationMs);
+      await waitForBookView(pool, search, runtime.searchPrefix, preparationMs);
       const out = join(scratch, 'listener.out');
       const profile = process.env.REZICS_CAPACITY_PROFILE === '1';
       const costs = process.env.REZICS_CAPACITY_COSTS === '1';
@@ -376,7 +376,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         // Time the live intake and all required recovery separately from the fixed offer.
         const activeMs = Math.round(performance.now() - started);
         const intake = await seedLiveBookPopulation(driver, origin, background, liveWidth);
-        await waitForBookView(runtime.databaseUrl, pool, search, runtime.searchPrefix, preparationMs);
+        await waitForBookView(pool, search, runtime.searchPrefix, preparationMs);
         await confirmPopulation(intake, activeMs);
       }
       const mod = new URL('../../../../scripts/performance/native-capacity.mjs', import.meta.url);

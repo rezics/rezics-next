@@ -1,4 +1,3 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { expect, spyOn, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
@@ -76,6 +75,11 @@ test.each([
             if (enabled && (sql === 'BEGIN' || sql === 'COMMIT')) return { command: sql, rows: [], rowCount: 0 };
             if (enabled && sql.startsWith('SELECT birth_tracking FROM search.book_rank_admission'))
               return { rows: [], rowCount: 0 };
+            if (
+              sql.includes('UPDATE search.public_preparation p SET') ||
+              sql.includes('UPDATE search.scope_preparation p SET')
+            )
+              return { rows: [], rowCount: 0 };
             if (sql !== DISCOVERY_LIVE_GENERATIONS_SQL) throw new Error('Unexpected generation query');
             const rows = [{ prefix, generation: 1, incarnation, uuid: null, kinds: [], state: 'allocated' }];
             return { rows, rowCount: rows.length };
@@ -122,7 +126,7 @@ test.each([
       await work.register({
         pool,
         clock: () => new Date(),
-        client: { applySchedules: async () => {} } as unknown as WorkContext['client'],
+        client: { getSchedule: async () => null } as unknown as WorkContext['client'],
         env: workerTestEnv({
           OPENSEARCH_URL: engine.url.href,
           KERNEL_SEARCH_PREFIX: prefix,
@@ -134,12 +138,15 @@ test.each([
           throw new Error('Unexpected authorization request');
         },
         addEffects() {},
-        addService(service, options) {
-          if (options?.servesOriginals) start = service;
+        addNativeEffects() {},
+        addService(service) {
+          // The configured runner starts after the independent native consumers.
+          start = service;
         },
       });
       if (!start) throw new Error('Search did not register its indexing service');
       runner = await start();
+      expect(runner).toHaveProperty('refresh');
       timeout = setTimeout(
         () => both.reject(new Error('Missing index allocation, received ' + [...allocations.keys()].join(', '))),
         2500,
@@ -162,7 +169,6 @@ test.each([
       await runner?.stop();
       await engine.stop(true);
       registry.mockRestore();
-      await DBOS.shutdown({ deregister: true });
     }
   },
 );

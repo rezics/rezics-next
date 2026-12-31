@@ -1,8 +1,6 @@
 import { matchVerifiedSubjectTotal } from '../../src/search/generation-publication-sparse.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, activeRelease } from '../../src/semantic/definitions.ts';
-import { createWorkClient } from '../../src/work/client.ts';
-import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { createPublicPreparation, type PublicPreparationOptions } from '../../src/search/public-preparation.ts';
 import { createPublicPreparationStore, type PopulationFrontier } from '../../src/search/public-preparation-store.ts';
 import type { DefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
@@ -728,9 +726,7 @@ test('scheduled preparation resumes its stored publication and advances four met
       };
     },
   });
-  const work = await createWorkClient(databaseUrl!);
-  await work.registerQueue('maintenance', WORK_QUEUES.maintenance);
-  const store = createPublicPreparationStore(pool, work, f.prefix);
+  const store = createPublicPreparationStore(pool, f.prefix);
   let prepares = 0;
   const runtime = {
     async preparePublication() {
@@ -750,7 +746,6 @@ test('scheduled preparation resumes its stored publication and advances four met
   const start = (selected = runtime) =>
     createPublicPreparation({
       pool,
-      work,
       prefix: f.prefix,
       search: schedulerSearch,
       source: {} as PublicPreparationOptions['source'],
@@ -804,22 +799,15 @@ test('scheduled preparation resumes its stored publication and advances four met
     const next = await read();
     expect(next.locator).toMatchObject({ publication: retained, phase: 'native' });
     expect(BigInt(next.revision)).toBe(BigInt(before.revision) + 8n);
-    const continuation = await pool.query('SELECT status,queue_name FROM dbos.workflow_status WHERE workflow_uuid=$1', [
-      `search.publicPreparation:${id}:${next.revision}:population`,
-    ]);
-    expect(continuation.rows).toEqual([{ status: 'ENQUEUED', queue_name: 'workflows' }]);
     expect(await readHome()).toBeGreaterThan(previousHome);
     expect((await subjectGenerations(search, f.prefix)).active).toBe(1);
 
     await maintenance.stop();
-    const claimed = await store.claim(id, next.revision, Date.now() + 30_000);
+    const claimed = await store.claimDue(Date.now() + 30_000);
+    expect(claimed?.id).toBe(id);
     if (!claimed) throw new Error('The original publication successor was not ready');
     await store.retain(state, Date.now() + 60_000);
-    await store.due();
-    const leased = await pool.query('SELECT 1 FROM dbos.workflow_status WHERE workflow_uuid=$1', [
-      `search.publicPreparation:${id}:${claimed.revision}:population`,
-    ]);
-    expect(leased.rows).toEqual([]);
+    expect(await store.claimDue(Date.now() + 30_000)).toBeNull();
     const activation = await store.advance(claimed, { ...next.locator, phase: 'activate' });
     if (!activation) throw new Error('The original publication activation could not be retained');
     const repaired: string[] = [];
@@ -839,11 +827,6 @@ test('scheduled preparation resumes its stored publication and advances four met
     const pending = await read();
     expect(BigInt(pending.revision)).toBe(BigInt(activation) + 8n);
     expect(pending.locator).toMatchObject({ phase: 'activate', publication: retained });
-    const ready = await pool.query('SELECT status,queue_name FROM dbos.workflow_status WHERE workflow_uuid=$1', [
-      `search.publicPreparation:${id}:${pending.revision}:population`,
-    ]);
-    expect(ready.rows).toEqual([{ status: 'ENQUEUED', queue_name: 'workflows' }]);
-
     await maintenance.stop();
     const durable = () =>
       pool.query('SELECT * FROM search.generation_publication WHERE partition_no=0 AND job=$1', [retained]);
@@ -858,20 +841,12 @@ test('scheduled preparation resumes its stored publication and advances four met
         },
       },
     });
-    await maintenance.run(id, pending.revision);
+    expect(await maintenance.run()).toBe(true);
     expect(await read()).toBeUndefined();
     expect((await durable()).rows).toEqual(originalPublication);
   } finally {
     await maintenance.stop();
     await pool.query('DELETE FROM search.public_preparation WHERE partition_no=0 AND id=$1', [id]);
-    const workflows = (
-      await pool.query<{ workflow_uuid: string }>(
-        'SELECT workflow_uuid FROM dbos.workflow_status WHERE workflow_uuid LIKE $1',
-        [`search.publicPreparation:${id}:%`],
-      )
-    ).rows.map((row) => row.workflow_uuid);
-    if (workflows.length) await work.deleteWorkflows(workflows, false);
-    await work.close();
     await f.operations.close();
   }
 });

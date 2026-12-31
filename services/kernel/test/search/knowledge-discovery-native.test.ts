@@ -3,7 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import { createKnowledgeDiscoverySource } from '../../src/content/index.ts';
 import {
   createKnowledgeDiscoveryStore,
-  knowledgeDiscoveryEffect,
+  createKnowledgeDiscoveryDelivery,
 } from '../../src/search/knowledge-discovery-native.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { postPublicationFixture } from '../content/support/post-publication-fixture.ts';
@@ -57,6 +57,19 @@ async function selectionEvent(documentId: string): Promise<CloudEvent> {
   };
 }
 
+function receiver(source: ReturnType<typeof createKnowledgeDiscoverySource>) {
+  const delivery = createKnowledgeDiscoveryDelivery({ pool: f.pool, source: () => source, deadlineNow: Date.now });
+  return async (event: CloudEvent) => {
+    const client = await f.pool.connect();
+    try {
+      await delivery.effect.admit(client, event);
+    } finally {
+      client.release();
+    }
+    expect(await delivery.advance()).toBe(true);
+  };
+}
+
 test('a public Subject lists only current Knowledge with Search closed, even during paused-index withdrawal', async () => {
   const { subject } = await f.command('/v1/subjects', {
     type: 'skos:Concept',
@@ -98,9 +111,9 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
   });
   const oldEvent = await selectionEvent(selected.documentId);
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
-  const effect = knowledgeDiscoveryEffect({ pool: f.pool, source: () => source, deadlineNow: Date.now });
-  await effect.run(oldEvent);
-  await effect.run(oldEvent); // exact native redelivery is idempotent
+  const deliver = receiver(source);
+  await deliver(oldEvent);
+  await deliver(oldEvent); // exact native redelivery is idempotent
   const store = createKnowledgeDiscoveryStore(f.pool);
   expect(await store.cut(subject.id)).toBe('1');
   expect(await store.cut(shared.id)).toBe('1');
@@ -157,9 +170,9 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
   expect((await f.call('GET', path, undefined, { anonymous: true })).value.documents).toEqual([]);
   expect(await forViewer(shared.id)).toEqual([]);
   expect(await forViewer(later.id)).toEqual([]);
-  await effect.run(oldEvent); // a delayed old add cannot resurrect that row
+  await deliver(oldEvent); // a delayed old add cannot resurrect that row
   const replacementEvent = await selectionEvent(selected.documentId);
-  await effect.run(replacementEvent);
+  await deliver(replacementEvent);
   expect(await store.cut(subject.id)).toBe('2');
   const firstKey = (await store.page(subject.id, null, 1))[0]!;
   const secondKey = (await store.page(subject.id, firstKey, 1))[0]!;
@@ -186,7 +199,7 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
     },
     200,
   );
-  await effect.run(replacementEvent);
+  await deliver(replacementEvent);
   expect(await forViewer(later.id)).toEqual([]);
   const withdrawn = await f.call('GET', path, undefined, { anonymous: true });
   expect(withdrawn.status).toBe(200);
@@ -225,9 +238,7 @@ test('a selected revision referencing a now-hidden Subject is omitted even for i
   expect(subjectIds).toEqual([subject.id, reference.id]);
   const current = (subjectId: string) => source.current({ ...identity, subjectId }, { deadline: Date.now() + 30_000 });
   expect(await current(crypto.randomUUID())).toEqual({ status: 'ready', value: null });
-  await knowledgeDiscoveryEffect({ pool: f.pool, source: () => source, deadlineNow: Date.now }).run(
-    await selectionEvent(selected.documentId),
-  );
+  await receiver(source)(await selectionEvent(selected.documentId));
   await operator(`/v1/subjects/${reference.id}:hide`, { reason: 'Knowledge reference admission' });
   const hidden = await f.call('GET', `/v1/subjects/${reference.id}/knowledgeDocuments`, undefined, { anonymous: true });
   expect(hidden.status).toBe(404);

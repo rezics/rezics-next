@@ -7,7 +7,6 @@ import { createKernel } from '../../../src/http/kernel.ts';
 import { composeSearchNativePorts } from '../../../src/composition/search-native.ts';
 import { systemClock } from '../../../src/clock.ts';
 import { receiptKeysFor } from '../../../src/command/receipt-key.ts';
-import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import {
   createDefaultPublicFilterRuntime,
   type DefaultPublicFilterRuntime,
@@ -107,7 +106,6 @@ function supervise(parent: OutcomeRpc) {
         accountId: string,
       ) => ReturnType<typeof readSubjectPublicationRoster>)
     | undefined;
-  let preparationClient: Promise<WorkClient> | undefined;
   let releasedBook: ReturnType<typeof createReleasedBookImport> | undefined;
   let proxy: Awaited<ReturnType<typeof searchProxy>> | undefined;
   let workerInitialization: WorkerInitialization | undefined;
@@ -289,7 +287,6 @@ function supervise(parent: OutcomeRpc) {
       // Never release bindings or pools while a process could still be accessing them.
       if (worker && !exited) throw new Error('Worker exit was not confirmed');
       await attempt(async () => publicFilters?.close());
-      await attempt(async () => (await preparationClient)?.close());
       await attempt(() => phase('auth', closeOwnedSemanticAuth));
     })());
   }
@@ -426,8 +423,7 @@ function supervise(parent: OutcomeRpc) {
                 return publicFilters;
               },
               async preparePublic(job) {
-                preparationClient ??= createWorkClient(semantic!.fixtures.runtime.databaseUrl, config.pool);
-                return retainPublicFilterRepair(config.pool, await preparationClient, prefix, job);
+                return retainPublicFilterRepair(config.pool, prefix, job);
               },
             }),
           });

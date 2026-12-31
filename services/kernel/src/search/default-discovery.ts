@@ -8,7 +8,6 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
-import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { openBookListPresentationOnSummary, prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import type { CopyWorkListOpening, PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/index.ts';
@@ -470,7 +469,6 @@ export function createDefaultDiscoverySearch(
   const retainedBookOwners = createBookOwnerReadiness((kinds) =>
     resolveDiscoveryOwnerAdapters(producers, kinds, 'population', 'overlap'),
   );
-  let work: ReturnType<typeof createWorkClient> | undefined;
   const pending = new Set<Promise<unknown>>();
   const retained = new Set<RetainedDiscoveryRead>();
   let closed = false;
@@ -971,9 +969,7 @@ export function createDefaultDiscoverySearch(
               }),
           }),
         async prepare(job) {
-          // Enqueue on the existing durable default-worker path. No executor is launched by a request.
-          work ??= createWorkClient(config.pool.options.connectionString ?? '', config.pool);
-          return retainPublicFilterRepair(config.pool, await work, config.prefix, job);
+          return retainPublicFilterRepair(config.pool, config.prefix, job);
         },
         // Book's provisional result stays behind the retained page finish, which
         // checks the live producer capability after all presentation reads.
@@ -1384,12 +1380,8 @@ export function createDefaultDiscoverySearch(
       return (closing ??= (async () => {
         await Promise.allSettled([...pending]);
         await Promise.all([firstBookOwners.drain(), retainedBookOwners.drain()]);
-        try {
-          await Promise.allSettled([...retained].map((read) => read.close()));
-          await runtime.close();
-        } finally {
-          if (work) await (await work).close();
-        }
+        await Promise.allSettled([...retained].map((read) => read.close()));
+        await runtime.close();
       })());
     },
   };

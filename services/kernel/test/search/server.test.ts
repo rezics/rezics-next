@@ -1,4 +1,3 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { readExposure } from '../../src/access/gates/catalogue.ts';
 import { createReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 import { afterAll, expect, test } from 'bun:test';
@@ -16,7 +15,7 @@ import { ConfigError, readConfig, startServer } from '../../src/server.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
-import type { Effect } from '../../src/events/effects.ts';
+import type { Effect, NativeEffect } from '../../src/events/effects.ts';
 import { testReceiptKeysEnv } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 
@@ -74,7 +73,7 @@ type WorkServiceStart = Parameters<WorkContext['addService']>[0];
 type SearchWorkHost = {
   context: WorkContext;
   services: WorkServiceStart[];
-  effects: Effect[];
+  effects: (Effect | NativeEffect)[];
   close(): Promise<void>;
 };
 
@@ -86,7 +85,7 @@ async function workHost(moduleEnv: Record<string, string | undefined>): Promise<
     throw error;
   });
   const services: WorkServiceStart[] = [];
-  const effects: Effect[] = [];
+  const effects: (Effect | NativeEffect)[] = [];
   let closing: Promise<void> | undefined;
   const context: WorkContext = {
     pool,
@@ -98,6 +97,9 @@ async function workHost(moduleEnv: Record<string, string | undefined>): Promise<
       throw new Error('Search module registration does not consume worker authorization');
     },
     addEffects(registered) {
+      effects.push(...registered);
+    },
+    addNativeEffects(registered) {
       effects.push(...registered);
     },
     addService(start) {
@@ -206,19 +208,21 @@ test('the search work module starts the indexing runner only when search is conf
   const disabled = await registered({});
   const disabledServices: WorkService[] = [];
   try {
-    expect(disabled.services).toHaveLength(1);
-    expect(disabled.effects.map(({ name }) => name)).toContain('search_account_erasure');
+    expect(disabled.services.length).toBeGreaterThan(0);
+    expect(disabled.effects.map((effect) => effect.name).sort()).toEqual([
+      'search_account_erasure',
+      'search_erasure',
+      'search_knowledge_publication',
+      'search_trending_withdrawal',
+    ]);
+    expect(disabled.effects.every((effect) => effect.delivery === 'native')).toBe(true);
     for (const start of disabled.services) disabledServices.push(await start());
     expect(disabledServices.every((service) => !('pause' in service))).toBe(true);
   } finally {
     try {
       for (const service of [...disabledServices].reverse()) await service.stop();
     } finally {
-      try {
-        await disabled.close();
-      } finally {
-        await DBOS.shutdown({ deregister: true });
-      }
+      await disabled.close();
     }
   }
   const { native, prefix } = await configured();

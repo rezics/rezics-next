@@ -13,7 +13,7 @@ import {
   withReadTransaction,
 } from './native-bindings.ts';
 import type { ReviewDiscoverySource } from '../content/review-discovery.ts';
-import { discoveryGenerations } from './generations.ts';
+import { readDiscoveryGenerations } from './generations.ts';
 import { withDiscoveryTarget, type DiscoveryProjection, type DiscoveryTarget } from './account-discovery.ts';
 
 /** Increment when the installed native read/Format2 projection meaning changes. */
@@ -252,24 +252,27 @@ export async function requestReviewDiscoveryReceiving(
   data: unknown,
   context?: ReviewReceivingContext,
 ): Promise<void> {
+  return turn(context, (deadline) =>
+    connection(pool, deadline, (client) => admitReviewDiscoveryReceiving(client, prefix, data)),
+  );
+}
+
+/** Fold the bounded high-water mark into each current receiver before the event receipt commits. */
+export async function admitReviewDiscoveryReceiving(client: PoolClient, prefix: string, data: unknown) {
   if (!lookupEventType(REVIEW_DISCOVERY_CHANGED)?.Check(data)) throw new TypeError('Invalid review receiving wakeup');
   const wake = data as { partition: number; through: string };
   if (BigInt(wake.through) > maxPosition) throw new RangeError('Review receiving wakeup exceeds native position');
-  return turn(context, (deadline) =>
-    connection(pool, deadline, async (client) => {
-      const targets = await onSession(pool, client, (session) => discoveryGenerations(session, prefix));
-      for (const target of targets) {
-        if (!target.uuid || ['retired', 'retiring', 'quarantined', 'allocated'].includes(target.state)) continue;
-        await ensure(client, target, wake.partition);
-        await client.query(
-          `UPDATE search.review_discovery_receiving SET requested=GREATEST(requested,$7::bigint),
+  const targets = await readDiscoveryGenerations(client, prefix);
+  for (const target of targets) {
+    if (!target.uuid || ['retired', 'retiring', 'quarantined', 'allocated'].includes(target.state)) continue;
+    await ensure(client, target, wake.partition);
+    await client.query(
+      `UPDATE search.review_discovery_receiving SET requested=GREATEST(requested,$7::bigint),
            pending=pending OR $7::bigint>acknowledged,
            status=CASE WHEN $7::bigint>acknowledged THEN 'preparing' ELSE status END WHERE ${where}`,
-          [...parameters(target), wake.partition, wake.through],
-        );
-      }
-    }),
-  );
+      [...parameters(target), wake.partition, wake.through],
+    );
+  }
 }
 
 const encode = (value: unknown) =>

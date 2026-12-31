@@ -99,16 +99,26 @@ fences and full participant proof.
 
 ### Native account participant
 
-Search must register a durable effect through the actual default `searchWorkModule` on
-`com.rezics.access.account-tombstoned.v1`, using validated `data.accountId`, including when no per-account data
-applies. Existing event validation, `effectWorkflowId` identities, retries and one-command/one-partition rules
-remain in force. Mechanical cleanup runs under narrow platform authority bound to the committed obligation;
-it never restores the deleted initiator. Search-disabled configuration alone cannot attest that no historical
-projection or prepared resource exists.
+The default Search worker registers two [native tombstone effects](../erasure-delivery.ts), even with
+public indexing disabled. For a fresh relay slot, [admission](../erasure-admit.sql) checks the original
+outbox position and payload, the terminal account, its authentication fence receipt and its versioned Access
+obligation. Both effects retain their requests in the same account-home progress row. The relay opens the
+Search locator, persists the obligation and [closes its own receipt](../native-handoff.sql) in one transaction.
+A rollback leaves no claim or completion. Previously committed open receipts and unproved SDK copies retain
+their independent obligations. An old header cannot schedule itself.
+
+The native worker selects the oldest due obligation and leases it for fifteen seconds. An attempt token
+fences rescheduling. A process loss leaves the last committed cursor recoverable by another worker.
+Personal cleanup latches applicability and removes the terminal account's recent state under its fence.
+A permanent contribution barrier precedes indexed pages of at most ten terms. The owner verifies the
+barrier and absence of both personal stores before accepting this part. The existing one-command,
+one-partition rules and current Source checks still apply. Disabled Search cannot establish absence
+of historical projections or prepared resources.
 
 Final cleanup commits **before** calling
 `acknowledgeErasure({ pool }, { accountId, participant: 'search', outcome: 'erased' | 'none' })`.
-That Access function opens its own command transaction in the account's partition. The permanent acknowledgement
+The Access command in the account's partition rechecks the immutable Source receipt and commits
+the Search acknowledgement marker with its own decision. The permanent acknowledgement
 is immutable and independent of effect dispatch, workflow history and checkpoint completion. `erased` means actual
 cleanup; `none` means actual no-data applicability. Known incomplete or unknown cleanup, unfinished Source
 minimization, unresolved custody or an external write keeps Search **pending** and permits neither false outcome.
@@ -127,9 +137,7 @@ minimized-source completion and the foreign drain. Current source suppression al
 physical deletion. The [late-write cases](../../../test/search/late-write-pruning.test.ts) require protection
 against physical resurrection after pruning, even where every public read already hides the candidate.
 `searchWorkModule` registers both tombstone effects and ordinary services. Receiving controls the indexing runner.
-After Search assertions the native harness reaps its owned worker. Production `startWorker` drain waits for other
-modules' pending erasure coordinators, including Semantic's durable 60s custody sleep, so fixture teardown does not
-use that drain as proof of Search completion. Shared-fixture native cases run one at a time.
+After Search assertions the native harness reaps its owned worker. The worker's drain and fixture teardown provide no proof of Search completion. Shared-fixture native cases run one at a time.
 Permission-check SQL keeps one `deadlineLive` alias plus the `live` column policy-core reads.
 
 The [native participant acceptance](../../../test/search/erasure-participant.test.ts) freezes default-module
@@ -155,6 +163,20 @@ no fake callbacks or manufactured locator/Source/ACK ABI fill it.
 - Growth check: native all-generation/current-disclosure/replay/barrier cases first. Actual three-scale locator,
   cleanup and shared-store costs remain mandatory after the real producer exists; a timing-only or bounded-output
   result supplies no cost proof.
+
+### Native maintenance
+
+Recent retention uses the UTC hour from the Kernel clock. The worker seeks the oldest due home
+and [deletes at most 100 still-expired keys](../recent-prune.sql) in that partition. A restart
+continues at the first remaining key without traversing empty homes. Only the matching prior
+hourly schedule is retired. Existing workflow history remains independently accountable.
+
+A hidden Subject retains its exact source ID for paged trending withdrawal. The permanent block
+and ten-term page commit before the worker removes the due key. For Knowledge, the native queue
+retains only document and publication IDs. The worker asks Content for the current selection,
+then consumes that exact attempt in the same transaction as any nominations. A replaced or withdrawn
+selection cannot authorize disclosure. Review wakeups advance the current receivers in the relay
+transaction. Late or duplicate events cannot rewind a receiver's high-water mark.
 
 ## Restore and physical retirement
 
@@ -186,10 +208,10 @@ It leaves the received frontier and independent Source proof untouched. Semantic
 terminal chain. Once configured, Search resumes the same obligation, including the exact physical inventory
 and both Source checks. A scheduled check or completed personal cleanup cannot supply the Search ACK.
 
-A new `search.erasure` segment yields after at most eight native steps. Two replay markers, eight steps,
-an attempted acknowledgement and a successor fit in twelve operation rows, within the
-[retention family limit](../../work/contract/bounds.ts). Earlier workflows retain their recorded step order
-and sleeps. The [native restart test](../../../test/search/erasure-participant.test.ts) follows one deletion from
+One worker turn consumes at most eight native copy pages under a shared five-second deadline.
+Unready Sources, personal pages, live readers and other temporary prerequisites preserve their retry.
+A fresh request sends no account identifier, payload, result or error to a workflow store. A new
+successful turn supplies no evidence for historical SDK copies. The [native restart test](../../../test/search/erasure-participant.test.ts) follows one deletion from
 disabled registration to configured acknowledgement. The [Source restart test](../../../test/search/erasure-source-restart.test.ts)
 checks that reconfiguration preserves the requirement for a fresh receiving receipt.
 
