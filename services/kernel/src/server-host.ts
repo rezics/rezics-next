@@ -367,10 +367,8 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   async function initialize() {
     await fillPool(healthPool);
     await fillPool(pool);
-    if (config.mainAuthority) {
-      await verifyMainDatabase(pool, Date.now() + config.poolAcquireTimeoutMillis);
-      bindMainAuthority(pool, connectMainAuthority(config.mainAuthority));
-    }
+    if (config.mainAuthority) await verifyMainDatabase(pool, Date.now() + config.poolAcquireTimeoutMillis);
+    const authority = config.mainAuthority && connectMainAuthority(config.mainAuthority);
     const searchNativePorts =
       config.searchNativePorts ?? (await import('./composition/search-native.ts')).composeSearchNativePorts();
     defaults = createKernelRuntimeDefaults({
@@ -387,6 +385,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     // Verify the stored body once before this listener can receive a burst.
     // Only the immutable body survives. Each request still reads its own head.
     if (!(await readRelease(pool, digest, { composed: false }))) throw new Error('Missing startup definition release');
+    // Only the fixed Global installers run before binding the split authority.
+    // Requests wait on boot, including while a fresh database has no grants.
+    await setupContent(pool);
+    if (authority) bindMainAuthority(pool, authority);
     if (searchConfig && (!listener?.placement || listener.placement === 'search')) {
       // Give this pool one chance to build the birth vector during startup.
       // Never wait for it or reuse a readiness verdict. Each request observes both live cuts.
@@ -394,7 +396,6 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         if (!classifyUnavailability(error)) console.warn('Search identity startup observation failed');
       });
     }
-    await setupContent(pool);
     await setupPresentation(pool);
     workClient = createWorkClient(config.databaseUrl, pool);
     // Observe startup rejection immediately; the webhook and stop still receive it.
