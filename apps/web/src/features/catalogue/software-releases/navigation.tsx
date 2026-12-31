@@ -1,6 +1,7 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { ConnectionWindowResume } from '../../pages/subject-connections-window';
+import type { PageActivation } from '../../../search/visited-page-navigation';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 
 declare module '@tanstack/react-router' {
@@ -119,10 +120,8 @@ export function useReleaseHistoryFocus(returnTo: string) {
     event.preventDefault();
     void router.navigate({ href: event.currentTarget.getAttribute('href')! });
   }
-  function move(event: MouseEvent<HTMLAnchorElement>) {
-    if (!router || event.detail !== 0 || !ordinaryClick(event)) return;
-    event.preventDefault();
-    const href = event.currentTarget.getAttribute('href')!;
+  function move({ href, keyboard }: PageActivation): void | false {
+    if (!router || !keyboard) return false;
     void router.navigate({ href, state: { softwareReleaseRow: { href: href + '#software-releases' } } });
   }
   return { list, missing, open, move, pair };

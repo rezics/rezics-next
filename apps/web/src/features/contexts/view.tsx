@@ -30,7 +30,7 @@ import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
-import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { VisitedPageNavigation, type PageActivation } from '../../search/visited-page-navigation';
 import type { PageMove } from '../../search/visited-pages';
 import type { DirectoryWindowNavigation } from './directory-window-navigation';
 import {
@@ -314,15 +314,15 @@ export function ContextDirectoryView({
     navigation?.handoff(heading.current);
     if (router && directoryScope) restoreDirectoryRow(router, directoryScope, directory, heading.current);
   }, [data, live, navigation, router, directoryScope, directory]);
-  const move = (event: React.MouseEvent<HTMLAnchorElement>, cursor: string | undefined, direction: PageMove) => {
-    if (!live()) {
-      event.preventDefault();
-      return;
-    }
-    if (!router || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    navigation?.stage(direction, cursor, event.detail === 0 ? event.currentTarget : undefined);
-    void router.navigate({ href: directoryHref(locale, { ...input, cursor }) });
+  const move = (
+    { href, trigger, keyboard }: PageActivation,
+    cursor: string | undefined,
+    direction: PageMove,
+  ): void | false => {
+    if (!live()) return;
+    if (!router) return false;
+    navigation?.stage(direction, cursor, keyboard ? trigger : undefined);
+    void router.navigate({ href });
   };
   const searchId = useId();
   const page = data?.page;

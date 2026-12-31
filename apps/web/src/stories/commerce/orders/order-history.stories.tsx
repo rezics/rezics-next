@@ -1,7 +1,7 @@
 import { historyCursor } from '../../../kernel/fake/commerce-history';
 import { showIssues } from '../../../kernel/fake/checkout';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { OrdersPage } from '../../../checkout/orders-page';
 import type { BuyerOrder, BuyerOrderPage } from '../../../checkout/orders';
 import { compareSimilarPurchases, prepareSimilarPurchases } from '../entitlements/purchased-reader';
@@ -255,4 +255,34 @@ export const SimilarPurchases: Story = {
 export const OlderIssues: Story = {
   name: 'Find a purchase in a monthly series',
   render: () => <PageStory visitor="Signed In" credentialMode="session" prepareFixture={showIssues} path="/orders" />,
+};
+
+export const ReturnToRetainedOrder: Story = {
+  ...OlderIssues,
+  name: 'Return to a receipt after page two leaves history',
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const pages = () => within(canvas.getByRole('navigation', { name: m.orders_pagination() }));
+    const current = (page: number) => pages().getByRole('status', { name: m.library_window_number({ page }) });
+    const receipt = () => canvasElement.querySelector('[data-order-row]')?.getAttribute('data-order-id');
+    await canvas.findByRole('navigation', { name: m.orders_pagination() });
+    let earlier: string | undefined | null;
+    for (let page = 2; page <= 11; page++) {
+      await userEvent.click(pages().getByRole('link', { name: pageLink(page) }));
+      await waitFor(() => expect(current(page)).toBeVisible());
+      if (page === 6) earlier = receipt();
+    }
+    await userEvent.click(pages().getByRole('button'));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const input = dialog.getByRole('textbox');
+    await userEvent.type(input, '2{Enter}');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await userEvent.clear(input);
+    await userEvent.type(input, '6{Enter}');
+    await waitFor(() => expect(current(6)).toBeVisible());
+    await expect(earlier).toBeTruthy();
+    await expect(receipt()).toBe(earlier);
+    await expect(canvas.getByRole('heading', { level: 1, name: m.orders_heading() })).toHaveFocus();
+  },
 };

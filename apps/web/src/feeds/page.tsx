@@ -70,7 +70,7 @@ import { activityGroups, offered, windowSize, type ActivityOrder, type Movement 
 import { useFeedTuning } from './use-tuning';
 import { useFeed, type ReadingOrigin } from './use-feed';
 import { useFeedContinuity } from './continuity';
-import { previousPosition, targetPosition } from './feed-trail';
+import { previousPosition, targetPosition, type Position } from './feed-trail';
 
 const icons = {
   channels: Radio,
@@ -584,6 +584,9 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
     if (busy || paging.current || !load(move)) return;
     paging.current = { scope, trigger, move, previous: data };
   }
+  function retryMovement(target: Position, trigger: HTMLButtonElement) {
+    navigate({ target, append: continuous && !!next && next === target.cursor }, trigger);
+  }
   function select(target: string | undefined, move: PageMove, trigger: HTMLButtonElement) {
     navigate({ target: targetPosition(position, target, move), append: continuous && move === 'next' }, trigger);
   }
@@ -661,15 +664,11 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
     const added = Array.from(panel.querySelectorAll<HTMLElement>('[data-entry]')).find(
       (row) => !seen.has(row.dataset.entry!),
     );
-    const target =
-      (previousFailed
-        ? upperEdge.current
-        : failed
-          ? edge.current
-          : (added?.querySelector<HTMLElement>('a') ?? recovery.current ?? edge.current)) ?? panel;
+    const retry = replaceFailed ? recovery.current : previousFailed ? upperEdge.current : failed ? edge.current : null;
+    const target = retry ?? added?.querySelector<HTMLElement>('a') ?? recovery.current ?? edge.current ?? panel;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
-  }, [busy, data, failed, previousFailed, scope, query.dataUpdatedAt]);
+  }, [busy, data, failed, previousFailed, replaceFailed, scope, query.dataUpdatedAt]);
 
   useLayoutEffect(() => {
     const root = list.current;
@@ -891,7 +890,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
                 aria-disabled={busy}
                 onClick={(event) => {
                   if (stalled) select(undefined, 'first', event.currentTarget);
-                  else if (replaceFailed) load({ target: replaceFailed, append: false });
+                  else if (replaceFailed) retryMovement(replaceFailed, event.currentTarget);
                   else if (unavailable) navigate({ target: position, append: false }, event.currentTarget);
                   else load();
                 }}
@@ -994,12 +993,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
             variant="outline"
             className="ui-control self-center"
             onClick={(event) =>
-              failed
-                ? navigate(
-                    { target: failed, append: continuous && !!next && next === failed.cursor },
-                    event.currentTarget,
-                  )
-                : select(next, 'next', event.currentTarget)
+              failed ? retryMovement(failed, event.currentTarget) : select(next, 'next', event.currentTarget)
             }
           >
             {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
