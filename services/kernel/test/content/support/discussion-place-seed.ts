@@ -179,7 +179,14 @@ export async function replayDiscussionEvents(pool: Pool, route: number, openingT
     }
     for (const event of events) {
       if (openingThreadId) {
-        if (event.type === 'com.rezics.content.thread.created.v1' && event.subject === openingThreadId)
+        // Native creation uses the opening Post as subject. The projection takes its Thread from data.
+        if (
+          event.type === 'com.rezics.content.thread.created.v1' &&
+          typeof event.data === 'object' &&
+          event.data &&
+          'threadId' in event.data &&
+          event.data.threadId === openingThreadId
+        )
           return effect.run(event);
       } else if (effect.types.includes(event.type)) {
         await effect.run(event);

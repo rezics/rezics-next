@@ -13,7 +13,7 @@ import { ProblemError } from '../../http/problem-error.ts';
 import type { AccountActor } from '../../request/access.ts';
 import { newId } from '../../route/route.ts';
 import { readCanonicalBody, validateContentDocument } from '../document.ts';
-import { readPostMetadata } from '../reads.ts';
+import { readNoticePostContexts, readPostMetadata } from '../reads.ts';
 import { epoch, query, read, videoCoverage } from '../video/database.ts';
 import { continuation, destination } from '../video/locator.ts';
 import { conflict, denied, invalid, missing, route, unavailable } from '../video/model.ts';
@@ -198,22 +198,29 @@ export function listSubmissions(
   return withTime(deps, deadline, undefined, async (time) => {
     const gate = await prepareInteractiveGates(deps, actor, roleGates(role), deadline, time);
     const places = new Map<string, Awaited<ReturnType<typeof preparePlace>>>();
-    {
-      const before = await read(deps.pool, deadline, select);
-      for (const row of before.rows.slice(0, INTERACTIVE_PAGE_SIZE)) {
-        const visible =
-          role === 'reviewer' ? row.state !== 'withdrawn' && row.author_id !== actor.accountId : !!row.post_id;
-        if (row.live && visible && !places.has(row.place_id))
-          places.set(row.place_id, await preparePlace(deps, actor, row.place_id, deadline, time, role === 'reviewer'));
-      }
+    const before = await read(deps.pool, deadline, select);
+    const window = before.rows.slice(0, INTERACTIVE_PAGE_SIZE);
+    // Apply the ordinary header and ancestry checks to released work in a batch.
+    // Sight of a submission never authorizes a hidden parent or Thread.
+    const published = await readNoticePostContexts(
+      deps,
+      window.filter((row) => row.live && row.post_id).map((row) => ({ threadId: row.thread_id, postId: row.post_id })),
+      { actor, deadline },
+    );
+    for (const row of window) {
+      const visible =
+        role === 'reviewer' ? row.state !== 'withdrawn' && row.author_id !== actor.accountId : !!row.post_id;
+      if (row.live && visible && !places.has(row.place_id))
+        places.set(row.place_id, await preparePlace(deps, actor, row.place_id, deadline, time, role === 'reviewer'));
     }
     return read(deps.pool, deadline, async (db) => {
       await gate(db);
       const { rows, generation } = await select(db);
+      if (generation !== before.generation) throw new ProblemError('stale_cursor');
       const items: InteractiveSummary[] = [];
       const placesAllowed = new Map<string, boolean>();
       for (const row of rows.slice(0, INTERACTIVE_PAGE_SIZE)) {
-        if (!row.live) continue;
+        if (!row.live || (row.post_id && !published.has(`${row.thread_id}/${row.post_id}`))) continue;
         if (role === 'reviewer' || row.post_id) {
           if (role === 'reviewer' && (row.state === 'withdrawn' || row.author_id === actor.accountId)) continue;
           const allow = places.get(row.place_id);

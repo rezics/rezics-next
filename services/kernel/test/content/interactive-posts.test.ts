@@ -14,7 +14,7 @@ import type { SelectionSearchPage } from '../../src/content/selection-search-sch
 import { routeOf } from '../../src/route/route.ts';
 import { replayDiscussionEvents } from './support/discussion-place-seed.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
-import { nativeOperator } from './support/native-system.ts';
+import { nativeGrantor } from './support/native-system.ts';
 import { postPublicationFixture, type PublicationPost } from './support/post-publication-fixture.ts';
 
 type Native = Awaited<ReturnType<typeof postPublicationFixture>>;
@@ -41,10 +41,13 @@ async function prepare(target: InteractiveTarget, label: string) {
   return { input, chunk, sealedOutput, runtime: { ...output, scriptHashes, styleHashes } };
 }
 
-function interactivePosts(f: Native) {
+async function interactivePosts(f: Native) {
   const { author, system } = f;
   const { other: reader, moderator: reviewer } = system.actors;
-  const operator = nativeOperator(system);
+  const clientId = 'interactive_approval_' + crypto.randomUUID();
+  const scopes = ['access:grant', 'gate:any', 'moderation:takedown'];
+  await system.nativeAuth.internal.registerClient({ clientId, firstParty: true, scopes });
+  const operator = await system.auth.issue({ accountId: nativeGrantor(system).actor.accountId, clientId, scopes });
   const placeId: string = f.realm.realmId;
 
   async function send<K extends keyof Requests>(actor: Native['author'], op: K, body: Requests[K], status = 200) {
@@ -137,7 +140,7 @@ test('only the approved text and interactive version publish together, and launc
   const f = await postPublicationFixture();
   try {
     const { author, reader, reviewer, placeId, send, upload, decide, search, grant, invite, revokeRead } =
-      interactivePosts(f);
+      await interactivePosts(f);
     const target = { kind: 'opening', placeId, idempotencyKey: crypto.randomUUID() } as const;
     const first = await prepare(target, 'first');
     await send(author, 'begin', first.input, 403);

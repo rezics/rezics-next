@@ -1086,7 +1086,7 @@ export async function createThread(
           if (!proof.allowed) throw new ContentForbiddenError();
           participation.set(attempt.time, proof);
         }
-        if (!comment && threadKind === 'discussion' && body.visibility === 'published') {
+        if (!comment && !publication?.presentation && threadKind === 'discussion' && body.visibility === 'published') {
           const original = await mediaParentSnapshot(dependencies.pool, board.route, context.deadline, (client) =>
             readDiscoveryBoard.run(client, {
               route: board.route,

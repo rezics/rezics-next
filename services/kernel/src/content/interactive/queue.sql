@@ -24,6 +24,7 @@ SELECT s.approval_id,s.package_version_id,s.thread_id,s.author_id,s.author_princ
        p.source_sha256,p.source_bytes,p.output_sha256,p.output_bytes,
        (p.expires_at IS NULL OR p.expires_at>statement_timestamp()) AND p.state='sealed'
          AND (s.post_id IS NULL OR (i.availability='available' AND i.visibility='published'
+           AND EXISTS (SELECT 1 FROM content.revision v WHERE v.route=s.route AND v.revision_id=s.revision_id AND v.availability='available')
            AND NOT EXISTS (SELECT 1 FROM content.post_revision_restriction r
              WHERE r.route=s.route AND r.revision_id=s.revision_id AND r.lifted_at IS NULL))) AS live
 FROM candidates c
