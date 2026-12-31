@@ -980,7 +980,8 @@ export const WatchPanelNavigation: Story = {
     const wait = { timeout: 15_000 };
     const chapter = { name: m.video_player_chapters() };
     const text = { name: m.video_player_transcript() };
-    await canvas.findByRole('button', playTrailer, wait);
+    // The cover and chapter images become available together after reader admission.
+    await waitFor(() => expect(canvas.getByRole('button', playTrailer).querySelector('img')).toBeVisible(), wait);
     const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
     const preview = await description.findByRole(
       'button',
