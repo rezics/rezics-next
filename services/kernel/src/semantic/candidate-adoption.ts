@@ -25,6 +25,7 @@ import { recordRelationPublication, type RelationRepairMarker } from './relation
 import registerRelationContext from './relation-context-register.sql';
 import changeCurrentFacts from './change-current-facts.sql';
 import readAdoptionSubject from './candidates-read-adoption-subject.sql';
+import { withPublicStatementReader } from './statement-reader.ts';
 import readHiddenIds from './candidates-read-hidden-ids.sql';
 import readSlotCandidate from './candidates-read-slot-candidate.sql';
 import {
@@ -34,6 +35,7 @@ import {
 import {
   currentAcceptance,
   expandSlot,
+  hiddenCandidateKeys,
   insertAdoption,
   resolveSlot,
   candidateSlot,
@@ -83,20 +85,6 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
 
       if (options.selection.length > MAX_SLOT_SELECTION)
         throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
-      const hiddenCandidates = new Set<string>();
-      const hiddenIds = [
-        ...new Set(options.selection.map((entry) => entry.candidate).filter((id) => routeOf(id) === route)),
-      ];
-      if (hiddenIds.length) {
-        const concealed = await readHiddenIds.run(tx, {
-          route,
-          subject_id: options.subject,
-          candidate_ids: hiddenIds,
-          viewer_account: '00000000-0000-0000-0000-000000000000',
-          viewer_moderator: false,
-        });
-        for (const candidateId of concealed) hiddenCandidates.add(candidateId);
-      }
       const state = await resolveSlot(tx, options.subject, options.property, options.context, slot);
       const compact = new Set(state.compact.map((candidate) => candidate.candidate_id));
       for (const [index, entry] of options.selection.entries()) {
@@ -110,12 +98,9 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           });
           supported = listed(result).length > 0;
         }
-        if (routeOf(entry.candidate) !== route || !supported || hiddenCandidates.has(entry.candidate))
+        if (routeOf(entry.candidate) !== route || !supported)
           throw new SubjectInputError([{ pointer: `/selection/${index}/candidate`, code: 'unsupported' }]);
       }
-      if (initialSourceSet)
-        for (const entry of options.selection)
-          await collectSemanticCandidateSource(tx, options.subject, entry.candidate);
       const seen = new Set<string>();
       for (const [index, entry] of options.selection.entries()) {
         if (seen.has(entry.candidate))
@@ -128,11 +113,31 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       if (!definition.multivalued && options.selection.length > 1)
         throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
 
+      // Acceptance survives withdrawal. Check the same public visibility predicate as the resulting slot.
+      const hidden = await withPublicStatementReader(() =>
+        hiddenCandidateKeys(
+          tx,
+          [...seen].map((candidate_id) => ({ route, subject_id: options.subject, candidate_id })),
+        ),
+      );
+      if (hidden.size) {
+        // Preserve the existing refusal for concealed and undisclosed ids, irrespective of their lifecycle.
+        const concealed = await readHiddenIds.run(tx, {
+          route,
+          subject_id: options.subject,
+          candidate_ids: [...seen],
+          viewer_account: '00000000-0000-0000-0000-000000000000',
+          viewer_moderator: false,
+        });
+        const index = options.selection.findIndex((entry) => concealed.includes(entry.candidate));
+        if (index >= 0)
+          throw new SubjectInputError([{ pointer: `/selection/${index}/candidate`, code: 'unsupported' }]);
+        throw new EditorialConflictError();
+      }
+
       const finishFollowsReservation = await reserveSelectedFollowsAdoption(tx, options, slot);
       const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
-      if (!initialSourceSet)
-        for (const entry of options.selection)
-          await collectSemanticCandidateSource(tx, options.subject, entry.candidate);
+      for (const candidate of seen) await collectSemanticCandidateSource(tx, options.subject, candidate);
       const publicationBefore =
         options.context === GLOBAL_CONTEXT
           ? await subjectPageSlot(
