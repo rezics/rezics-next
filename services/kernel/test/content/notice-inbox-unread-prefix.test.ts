@@ -94,7 +94,11 @@ test('Unread and its summary seek past acknowledged and bulk-seen history before
            VALUES ($1,$2,$3,'reply',$3,'2026-10-01T00:10:00.000628Z')`,
       [route, recipient, marker],
     );
-    await markNoticesSeen(native.db.pool, recipient, marker);
+    await markNoticesSeen(native.db.pool, recipient, marker, {
+      idempotencyKey: crypto.randomUUID(),
+      deadline: Date.now() + 3_000,
+      at: new Date(),
+    });
     await growHistory('seen');
 
     // No instant permits an empty count: the unread reply exists until the same

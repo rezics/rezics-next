@@ -8586,6 +8586,25 @@ CREATE TABLE content.notice_seen (
 
 
 --
+-- Name: notice_seen_command; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.notice_seen_command (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    operation text NOT NULL,
+    receipt_key text NOT NULL,
+    notice_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT notice_seen_command_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT notice_seen_command_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
+    CONSTRAINT notice_seen_command_operation_check CHECK ((operation = ANY (ARRAY['notifications.mark_seen'::text, 'notifications.mark_one_seen'::text]))),
+    CONSTRAINT notice_seen_command_receipt_key_check CHECK ((receipt_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'::text)),
+    CONSTRAINT notice_seen_command_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
 -- Name: operation; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -12185,6 +12204,14 @@ ALTER TABLE ONLY content.notice_seen
 
 
 --
+-- Name: notice_seen_command notice_seen_command_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.notice_seen_command
+    ADD CONSTRAINT notice_seen_command_pkey PRIMARY KEY (route, account_id, operation, receipt_key);
+
+
+--
 -- Name: operation operation_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -14704,6 +14731,20 @@ CREATE INDEX notice_route_created_idx ON content.notice USING btree (route, crea
 --
 
 CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice USING btree (route, kind, source_id, recipient_id);
+
+
+--
+-- Name: notice_seen_command_retention_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_seen_command_retention_due ON content.notice_seen_command USING btree (created_at, route);
+
+
+--
+-- Name: notice_seen_command_route_created_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_seen_command_route_created_idx ON content.notice_seen_command USING btree (route, created_at, account_id, operation, receipt_key);
 
 
 --

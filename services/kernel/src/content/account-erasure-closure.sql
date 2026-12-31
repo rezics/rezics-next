@@ -31,6 +31,7 @@ SELECT
   EXISTS(SELECT FROM content.notice WHERE route=:route::integer AND recipient_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.notice_finalization WHERE route=:route::integer AND recipient_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.notice_seen WHERE route=:route::integer AND account_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.notice_seen_command WHERE route=:route::integer AND account_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.thread_watch WHERE route=:route::integer AND watcher_account_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.publication_watch WHERE route=:route::integer AND watcher_account_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.publication_watch_choice WHERE route=:route::integer AND watcher_account_id=:account_id::uuid) OR

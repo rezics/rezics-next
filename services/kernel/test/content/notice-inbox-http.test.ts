@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { acknowledgeNotice } from '../../src/content/notice-inbox.ts';
+import { acknowledgeNotice, markNoticesSeen } from '../../src/content/notice-inbox.ts';
 import { deleteExpiredNoticesPage } from '../../src/content/notices.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -10,13 +10,13 @@ import { createContentNotificationDriver } from './notification-driver.ts';
 let fixture: Awaited<ReturnType<typeof reactionFixture>>;
 let kernel: ReturnType<typeof createKernel>;
 let db: GrowthDatabase;
-async function call(path: string, method = 'GET', body?: unknown) {
+async function call(path: string, method = 'GET', body?: unknown, key: string = crypto.randomUUID()) {
   const response = await kernel.handle(
     new Request(`http://kernel.test${path}`, {
       method,
       headers: {
         authorization: `Bearer ${fixture.bearer()}`,
-        ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(crypto.randomUUID()) }),
+        ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(key) }),
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -26,7 +26,7 @@ async function call(path: string, method = 'GET', body?: unknown) {
 }
 
 async function seed(count: number) {
-  await db.admin.query('TRUNCATE TABLE content.notice, content.notice_seen');
+  await db.admin.query('TRUNCATE TABLE content.notice, content.notice_seen, content.notice_seen_command');
   const recipient = fixture.accountId;
   const r = routeOf(recipient)!;
   const ids = Array.from({ length: count }, (_, i) => newId(r));
@@ -239,6 +239,67 @@ describe('viewer admission and notice frontiers', () => {
     });
   });
 
+  test('a seen key binds the selected notice separately for each operation, even on a no-op', async () => {
+    const [oldest, middle, newest] = await seed(3);
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    const key = 'inbox retry';
+    const bulk = (through: string, token = key) => call(`${base}:markSeen`, 'POST', { through }, token);
+    const single = (id: string, token = key) => call(`${base}/${id}:markSeen`, 'POST', undefined, token);
+    const unread = async () => (await call(`${base}/count`)).value.count;
+    expect((await bulk(oldest!)).response.status).toBe(204);
+    expect((await bulk(oldest!)).response.status).toBe(204);
+    const conflict = await bulk(middle!);
+    expect(conflict.response.status).toBe(422);
+    expect(conflict.value.code).toBe('idempotency_conflict');
+    expect(await unread()).toBe(2);
+    expect((await single(middle!)).response.status).toBe(204);
+    expect((await single(middle!)).response.status).toBe(204);
+    expect((await single(newest!)).response.status).toBe(422);
+    expect((await single(middle!, 'already read')).response.status).toBe(204);
+    expect((await single(newest!, 'already read')).response.status).toBe(422);
+    expect((await bulk(middle!, 'advance')).response.status).toBe(204);
+    expect((await bulk(oldest!, 'older point')).response.status).toBe(204);
+    expect((await bulk(newest!, 'older point')).response.status).toBe(422);
+    expect(await unread()).toBe(1);
+    expect((await single(newest!, 'fresh')).response.status).toBe(204);
+    expect(await unread()).toBe(0);
+    const priorMax = db.pool.options.max;
+    db.pool.options.max = 4;
+    try {
+      const raced = await Promise.all([single(middle!, 'concurrent'), single(newest!, 'concurrent')]);
+      expect(raced.map((result) => result.response.status).sort()).toEqual([204, 422]);
+    } finally {
+      db.pool.options.max = priorMax;
+    }
+  });
+
+  test('a notice row locked by cleanup cannot hold a seen command past its deadline', async () => {
+    const [oldest, newest] = await seed(2);
+    const account = fixture.accountId;
+    const key = crypto.randomUUID();
+    const blocker = await db.admin.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT notice_id FROM content.notice WHERE route=$1 AND recipient_id=$2 FOR UPDATE', [
+        routeOf(account),
+        account,
+      ]);
+      for (const mark of [markNoticesSeen, acknowledgeNotice]) {
+        await expect(
+          mark(db.pool, account, oldest!, { idempotencyKey: key, deadline: Date.now() + 200, at: new Date() }),
+        ).rejects.toMatchObject({ reason: 'deadline' });
+      }
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    const base = `/v1/accounts/${account}/notifications`;
+    expect((await call(`${base}/count`)).value.count).toBe(2);
+    expect((await call(`${base}/${newest}:markSeen`, 'POST', undefined, key)).response.status).toBe(204);
+    expect((await call(`${base}:markSeen`, 'POST', { through: oldest }, key)).response.status).toBe(204);
+    expect((await call(`${base}/count`)).value.count).toBe(0);
+  });
+
   test('one-item acknowledgement is exact, concurrent-safe and independent of the bulk frontier', async () => {
     const ids = await seed(3);
     const base = `/v1/accounts/${fixture.accountId}/notifications`;
@@ -269,7 +330,11 @@ describe('viewer admission and notice frontiers', () => {
       ).rows;
     const first = await receipt();
     expect(first).toEqual([{ notice_id: target, acknowledged_at: expect.any(String), version: expect.any(String) }]);
-    await acknowledgeNotice(db.pool, fixture.accountId, target, new Date('2040-01-01T00:00:00Z'));
+    await acknowledgeNotice(db.pool, fixture.accountId, target, {
+      idempotencyKey: crypto.randomUUID(),
+      deadline: Date.now() + 3_000,
+      at: new Date('2040-01-01T00:00:00Z'),
+    });
     expect(await receipt()).toEqual(first);
     expect((await call(`${base}/${target}`)).value.notice).toMatchObject({ id: target, unread: false });
     const page = await call(`${base}?limit=10`);
@@ -324,7 +389,8 @@ describe('viewer admission and notice frontiers', () => {
     expect(before.filter((item) => !item.unread).map((item) => item.id)).toEqual([ids[104]!, ids[103]!]);
     expect(await count()).toEqual({ count: 100, capped: true });
     expect((await exact()).response.status).toBe(204);
-    expect(await deleteExpiredNoticesPage(db.pool, r, new Date('2026-01-01T00:00:00.001Z'))).toBe(2);
+    // Two notices and the two operation keys bound to the selected point expire in the shared budget.
+    expect(await deleteExpiredNoticesPage(db.pool, r, new Date('2026-01-01T00:00:00.001Z'))).toBe(4);
     expect(await flags()).toEqual(before.filter((item) => item.unread));
     const delayed = newId(r);
     await db.admin.query(

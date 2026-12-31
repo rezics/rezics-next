@@ -5,11 +5,19 @@ notice command for one item. A bulk acknowledgement moves the seen frontier.
 
 ## Private Inbox operations
 
-`GET /v1/accounts/{accountId}/notifications?limit=&cursor=&selection=&kind=` lists the authenticated account's inbox;
-`GET /v1/accounts/{accountId}/notifications/count` returns its bounded current-visible unread summary,
-`POST /v1/accounts/{accountId}/notifications:markSeen` advances its seen marker with `{ through: <notice id> }` and an
-`Idempotency-Key`. `POST /v1/accounts/{accountId}/notifications/{noticeId}:markSeen` acknowledges exactly one
-owned item; it never advances the bulk marker. The inbox is private to its account. Naming another account returns 404
+`GET /v1/accounts/{accountId}/notifications?limit=&cursor=&selection=&kind=` lists the authenticated account's inbox.
+`GET /v1/accounts/{accountId}/notifications/count` returns its bounded current-visible unread summary.
+`POST /v1/accounts/{accountId}/notifications:markSeen` advances its seen marker with `{ through: <notice id> }`.
+`POST /v1/accounts/{accountId}/notifications/{noticeId}:markSeen` acknowledges exactly one owned item and leaves
+the bulk marker unchanged.
+
+Both POST operations require an `Idempotency-Key`. Each account and operation has its own key space.
+A retained key on the original owned notice returns 204 again. Reusing it for a different owned notice
+returns 422 `idempotency_conflict` without marking that notice. A fresh key binds even when the item is
+already read. The request deadline covers viewer checks, checkout, locks, writing and commit.
+Retry an uncertain result with the same key and notice.
+
+The inbox is private to its account. Naming another account returns 404
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
 index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
@@ -102,8 +110,15 @@ creation time: a delayed notice at or before the frontier is read even if its UU
 Concurrent marks atomically keep the greater tuple; replaying an equal or older mark leaves `seen_at` unchanged.
 One-item acknowledgement sets `notice.acknowledged_at` once on the owned row. Concurrent replay preserves
 the first timestamp. All and the exact read compute the flag from that field and the bulk tuple, without
-disclosing the timestamp. Deleting a notice removes its receipt. Only recipient erasure clears the bulk tuple.
-Unknown or foreign notice points remain concealed, including a formerly owned point removed by retention.
+disclosing the timestamp. Deleting a notice removes its acknowledgement. Only recipient erasure clears the bulk tuple.
+Unknown or foreign notice points remain concealed with 404 even when a previous command binding still exists.
+
+The [command binding](record-notice-seen-command.sql) keeps the owned point and a keyed token for the
+notice's 180-day retention window. Its age comes from the notice's immutable creation time. The cleanup worker
+[seeks expired bindings](delete-expired-notice-seen-commands.sql) within the same 1,000-row route budget as
+notice deletion. [Recipient erasure](delete-account-notice-seen-commands.sql) also drains bindings in its
+50-row pages. An unfinished page can leave a binding after its target disappears. The next hourly sweep
+[discovers its route](notice-retention-due.sql) even if no notices remain.
 
 Never infer unavailable history from UUIDs, scan an Inbox to reconstruct a boundary or rewrite a recipient
 range to acknowledge notices.
@@ -163,10 +178,20 @@ The unread summary retains up to 201 unacknowledged notices after the current bu
 
 ## Cost exact one-notice acknowledgement
 
-- After current `account:read` and account-state checks, lock one recipient-owned notice by primary key with [FOR NO KEY UPDATE](lock-notice-acknowledgement.sql). Only a pending row gets a [conditional update](acknowledge-notice.sql) at the same key. The writer lock serializes concurrent attempts and conflicts with deletion and the bulk target lock.
-- The first mark uses four local statements including BEGIN and COMMIT. Replay uses three and creates no new tuple. Failure rolls back. Neither path advances `notice_seen`. The first update changes partial-index membership, preventing a HOT update. Budget a new heap version, replacement entries in the other applicable indexes, WAL and vacuum of obsolete entries. Each new delivery adds two unread index entries.
-- Retention and erasure lock their existing ordered pages, then delete by stable `(route, notice_id)`. An acknowledgement during the lock wait can change the physical tuple address. No separate receipt deletion or cascade is needed.
-- [Exact command coverage](../../test/content/notice-inbox-http.test.ts) includes concurrent marks, unchanged receipt and row version on replay, foreign ownership and retention. [Recipient erasure](../../test/content/account-erasure-notices.test.ts) includes an acknowledged notice.
+- Current `account:read` and account-state checks precede each attempt. The local transaction checks the partition
+  and [bounds server waits](bound-notice-seen-waits.sql) by the remaining budget before taking the
+  [recipient lock](lock-notice-recipient.sql). This serializes a retained
+  key lookup with new bindings across receipt-key rotation.
+- Lock one owned notice by primary key with [FOR NO KEY UPDATE](lock-notice-acknowledgement.sql). The
+  [receipt lookup](read-notice-seen-command.sql) checks at most four keyed tokens. Only a pending notice
+  receives a [conditional update](acknowledge-notice.sql). The bulk frontier stays unchanged.
+- A new key uses at most nine local statements including BEGIN and COMMIT. An exact retry uses seven and
+  creates no tuple. Each fresh key adds one command row and three index entries. The first acknowledgement
+  changes partial-index membership, preventing a HOT update. Budget a new heap version, replacement entries
+  in the other applicable indexes, WAL and vacuum of obsolete entries.
+- [Command coverage](../../test/content/notice-inbox-http.test.ts) includes changed-target conflicts, operation
+  scope, lock expiry, concurrent marks, unchanged first timestamp, foreign ownership and retention.
+  [Recipient erasure](../../test/content/account-erasure-notices.test.ts) covers both command types.
 
 Drain old Inbox traffic before applying the [transactional migration](../../db/content/migrations/20261227091417_notice_unread.sql).
 It locks the notice and receipt tables, copies timestamps by matching route, recipient and notice, removes the
@@ -175,6 +200,11 @@ matching application version. The reverse migration reconstructs exact owned rec
 
 ## Cost bulk seen frontier
 
-- Touches: Current `account:read` and account-state/fence check before every attempt; one exact recipient-owned notice point locked `FOR SHARE` and one `notice_seen` upsert that copies the immutable `(created_at, notice_id)` tuple.
-- Bound: Fixed route admission and current authorization, then four local statements on success: BEGIN, the locked notice read, the upsert's second notice read plus frontier write, and COMMIT. It reads the selected notice twice and the current frontier once; tuple comparison keeps concurrent and replayed marks monotonic. Failure replaces COMMIT with ROLLBACK.
-- Growth check: `test/content/notice-inbox-http.test.ts` covers concurrent marks, older retries, delayed delivery and retention of the precise frontier.
+- Reuse the same account checks, partition fence, recipient lock and key lookup. The
+  [target read](lock-notice-frontier.sql) locks one owned notice `FOR SHARE` and returns its lossless
+  timestamp. The [frontier upsert](advance-notice-frontier.sql) compares the full creation time and notice
+  ID in PostgreSQL. A fresh key for an older tuple adds a binding and preserves the greater marker.
+- A new key uses nine local statements including transaction controls. A retained retry uses seven.
+  A conflict rolls back without updating the marker. Check lock waits and repeated-key cardinality per account.
+- [HTTP coverage](../../test/content/notice-inbox-http.test.ts) includes concurrent marks, conflicting targets,
+  older retries, delayed delivery, deadline expiry and retention of the precise frontier.

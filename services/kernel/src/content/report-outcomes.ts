@@ -25,7 +25,7 @@ import { derivedId, newId, partitionOf, routeOf } from '../route/route.ts';
 import { globalContextAnchor } from '../semantic/context.ts';
 import { admitWorkEventEnvelope } from './core/index.ts';
 import { CONTENT_EVENTS } from './events.ts';
-import { lockReportNoticeRecipient, withWritableNoticeRoute, writeNotices } from './notices.ts';
+import { lockNoticeRecipient, withWritableNoticeRoute, writeNotices } from './notices.ts';
 import {
   accountReportHumanReviewer,
   prepareReportRealmRead,
@@ -177,7 +177,7 @@ async function notify(pool: Pool, id: string) {
     pool,
     route,
     async (client) => {
-      await lockReportNoticeRecipient(client, recipient);
+      await lockNoticeRecipient(client, recipient);
       if (!(await notificationAllowed(client, { recipient, kind: 'moderation_decision' }))) return;
       if (await claimNotice.run(client, { route, recipient_id: recipient, report_id: id }))
         await writeNotices(client, [

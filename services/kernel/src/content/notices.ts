@@ -3,7 +3,12 @@ import type { Pool, PoolClient } from 'pg';
 import { systemClock, type KernelClock } from '../clock.ts';
 import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { beginTransaction, discardConnection, withConnection } from '../database/pool.ts';
+import { beginTransaction, discardConnection, withBoundedCommandConnection, withConnection } from '../database/pool.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { noticeConnectionBounds } from './notice-inbox-read-connection.ts';
+import recipientLock from './lock-notice-recipient.sql';
+import deleteAccountCommands from './delete-account-notice-seen-commands.sql';
+import deleteExpiredCommands from './delete-expired-notice-seen-commands.sql';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { notificationAllowed, readAccount, deadlineClient, within } from './access-port.ts';
 import { deleteDiscussionViews } from './discussion-view-store.ts';
@@ -86,31 +91,29 @@ export async function withWritableNoticeRoute<T>(
   action: (client: Pick<PoolClient, 'query'>) => Promise<T>,
   deadline?: number,
 ): Promise<T> {
-  const run = () =>
-    withConnection(pool, async (connection) => {
-      const client = deadline === undefined ? connection : deadlineClient(connection, deadline);
-      await beginTransaction(connection, client, 'BEGIN');
+  const run = async (client: PoolClient) => {
+    await beginTransaction(client, client, 'BEGIN');
+    try {
+      const partition = partitionOf(route);
+      const state = await noticePartitionState.run(client, { partition_no: partition });
+      if (!state) throw new CommandUnavailableError('deadline', partition);
+      if (state.write_state === 'moved') throw new CommandUnavailableError('moved', partition, state.moved_to);
+      if (state.write_state !== 'active') throw new CommandUnavailableError('fenced', partition);
+      const result = await action(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
       try {
-        const partition = partitionOf(route);
-        const state = await noticePartitionState.run(client, {
-          partition_no: partition,
-        });
-        if (!state) throw new CommandUnavailableError('deadline', partition);
-        if (state.write_state === 'moved') throw new CommandUnavailableError('moved', partition, state.moved_to);
-        if (state.write_state !== 'active') throw new CommandUnavailableError('fenced', partition);
-        const result = await action(client);
-        await client.query('COMMIT');
-        return result;
-      } catch (error) {
-        try {
-          await connection.query('ROLLBACK');
-        } catch (rollbackError) {
-          discardConnection(connection, rollbackError as Error);
-        }
-        throw error;
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        discardConnection(client, rollbackError as Error);
       }
-    });
-  return deadline === undefined ? run() : within(deadline, run);
+      throw error;
+    }
+  };
+  return deadline === undefined
+    ? withConnection(pool, run)
+    : withBoundedCommandConnection(pool, deadline, run, noticeConnectionBounds());
 }
 
 function requiredRoute(id: string, name: string): number {
@@ -447,16 +450,36 @@ export async function deleteExpiredNoticesPage(pool: Pool, route: number, cutoff
       [route, cutoff.toISOString(), NOTICE_PAGE_SIZE - deleted - finalized - work],
     );
     const removed = deleted + finalized + work + boardWork.rows.length;
-    return removed + (await deleteExpiredConversationMutes(client, route, cutoff, NOTICE_PAGE_SIZE - removed));
+    const total = removed + (await deleteExpiredConversationMutes(client, route, cutoff, NOTICE_PAGE_SIZE - removed));
+    if (total === NOTICE_PAGE_SIZE) return total;
+    const commands = await nativeSourceQuery(client, deleteExpiredCommands, {
+      route,
+      cutoff: cutoff.toISOString(),
+      limit: NOTICE_PAGE_SIZE - total,
+    });
+    return total + commands.length;
   });
 }
 
-// A delivery that already observed the pre-deletion account must commit before
-// the final recipient cleanup. Later replays recheck eligibility under this lock.
-export async function lockReportNoticeRecipient(client: QueryClient, recipientId: string) {
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended('content.report-notice:' || $1::text, 0))", [
-    recipientId,
-  ]);
+// Serialize report delivery with recipient erasure and bind seen keys across receipt-key rotation.
+export async function lockNoticeRecipient(client: Pick<PoolClient, 'query'>, recipientId: string) {
+  await nativeSourceQuery(client, recipientLock, { recipient_id: recipientId });
+}
+
+async function deleteRecipientReceipts(
+  client: Pick<PoolClient, 'query'>,
+  route: number,
+  accountId: string,
+  limit: number,
+) {
+  const deliveries = await deleteReportDeliveryPage(client, route, accountId, limit);
+  if (deliveries === limit) return deliveries;
+  const commands = await nativeSourceQuery(client, deleteAccountCommands, {
+    route,
+    account_id: accountId,
+    limit: limit - deliveries,
+  });
+  return deliveries + commands.length;
 }
 
 async function deleteReportDeliveryPage(client: QueryClient, route: number, recipientId: string, limit: number) {
@@ -477,7 +500,7 @@ async function deleteReportDeliveryPage(client: QueryClient, route: number, reci
 export async function deleteAccountNoticePage(pool: Pool, accountId: string): Promise<number> {
   const route = requiredRoute(accountId, 'notice account');
   return withWritableNoticeRoute(pool, route, async (client) => {
-    await lockReportNoticeRecipient(client, accountId);
+    await lockNoticeRecipient(client, accountId);
     const deleted = (
       await deleteAccountNoticePageSql.run(client, {
         route,
@@ -509,7 +532,7 @@ export async function deleteAccountNoticePage(pool: Pool, accountId: string): Pr
     const removed = deleted + finalized + watches + boards + views;
     const total =
       removed + (await deleteAccountConversationMutes(client, route, accountId, NOTICE_PAGE_SIZE - removed));
-    return total + (await deleteReportDeliveryPage(client, route, accountId, NOTICE_PAGE_SIZE - total));
+    return total + (await deleteRecipientReceipts(client, route, accountId, NOTICE_PAGE_SIZE - total));
   });
 }
 
@@ -625,7 +648,7 @@ export async function eraseAccountNoticesPage(
   const route = requiredRoute(accountId, 'notice account');
   const cursor = readNoticeErasureCursor(after, accountId);
   return withWritableNoticeRoute(deps.pool, route, async (client) => {
-    if (cursor.stage === 'notices' && cursor.noticeAfter === null) await lockReportNoticeRecipient(client, accountId);
+    if (cursor.stage === 'notices' && cursor.noticeAfter === null) await lockNoticeRecipient(client, accountId);
     if (cursor.stage === 'discussion-positions') {
       const result = await client.query(
         `WITH page AS MATERIALIZED (
@@ -662,7 +685,7 @@ export async function eraseAccountNoticesPage(
         removedWithLists + (remaining ? await deleteDiscussionViews(client, route, accountId, remaining) : 0);
       const removedWithMutes = total + (await deleteAccountConversationMutes(client, route, accountId, 50 - total));
       const found =
-        removedWithMutes + (await deleteReportDeliveryPage(client, route, accountId, 50 - removedWithMutes));
+        removedWithMutes + (await deleteRecipientReceipts(client, route, accountId, 50 - removedWithMutes));
       return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
     }
     if (cursor.stage === 'board-watches') {
