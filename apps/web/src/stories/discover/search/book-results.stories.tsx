@@ -1032,6 +1032,8 @@ export const BookPageReturn: Story = {
       canvas.queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
     await waitFor(() => expect(bookLink()).toBeVisible(), { timeout: 10000 });
     const original = await tabTo(bookLink, tab);
+    original.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const viewportTop = original.getBoundingClientRect().top;
     const title = original
       .closest('[data-search-hit]')!
       .querySelector('[data-content-item-slot="title"]')!
@@ -1051,6 +1053,7 @@ export const BookPageReturn: Story = {
     await waitFor(() => {
       expect(router.state.location.publicHref).toBe(origin);
       expect(bookLink()).toHaveFocus();
+      expect(Math.abs(bookLink()!.getBoundingClientRect().top - viewportTop)).toBeLessThan(2);
     });
 
     router.history.forward();
@@ -1059,6 +1062,8 @@ export const BookPageReturn: Story = {
     await waitFor(() => {
       expect(router.state.location.publicHref).toBe(origin);
       expect(bookLink()).toBeVisible();
+      expect(Math.abs(bookLink()!.getBoundingClientRect().top - viewportTop)).toBeLessThan(2);
+      expect(bookLink()).not.toHaveFocus();
       expect(canvas.queryByRole('dialog', { name: m.search_label() })).toBeNull();
     });
   },

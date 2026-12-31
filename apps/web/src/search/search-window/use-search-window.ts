@@ -121,8 +121,8 @@ export function useSearchWindow<Page = SearchPageData>({
     const envelope = historyEnabled && typeof window !== 'undefined' && window.history.state?.[SEARCH_WINDOW_STATE];
     return envelope?.request === request && envelope.entry === entry ? envelope : undefined;
   };
-  const persisted = () => {
-    const history = restoreSearchWindows(stored()?.history, firstHref);
+  const persisted = (saved = stored()) => {
+    const history = restoreSearchWindows(saved?.history, firstHref);
     // A clipped trail can no longer describe a return to an earlier address. Let the fresh read seed it.
     return searchWindowPosition(history, requestedCursor).current ? history : emptySearchWindows(firstHref);
   };
@@ -173,6 +173,15 @@ export function useSearchWindow<Page = SearchPageData>({
   };
   const authoritative = address.isCurrent() && readerCurrent() && isCurrent();
   const fresh = !readWindow || readWindow.root !== current.root;
+  // A router can mount the pending destination before the browser has traversed to
+  // its entry. Recheck that exact entry before the first successful read overwrites it.
+  if (ready && authoritative && enabled && historyEnabled && !pending.current && !current.history.windows.length) {
+    const saved = stored();
+    if (saved && (!checkpoint || !saved.checkpoint || checkpoint === saved.checkpoint)) {
+      current.history = persisted(saved);
+      if (typeof saved.checkpoint === 'string') current.checkpoint = saved.checkpoint;
+    }
+  }
   if (fresh && checkpoint && current.checkpoint && checkpoint !== current.checkpoint) {
     current.history = emptySearchWindows(firstHref);
     current.preparing = undefined;

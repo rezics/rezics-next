@@ -19,6 +19,7 @@ type ResultReturn = {
   cursor: string | null;
   identity: string;
   returning: boolean;
+  passive?: boolean;
   viewportTop: number;
   anchor?: HTMLElement;
   child?: boolean;
@@ -181,6 +182,16 @@ export function captureSearchResultReturn(
   const focusMoved = (event: FocusEvent) => {
     if (event.target !== pending.anchor && !restingFocus(document, event.target)) interacted(event);
   };
+  function releaseAnchor() {
+    pending.observer?.disconnect();
+    delete pending.observer;
+    delete pending.anchor;
+    document.removeEventListener('focusin', focusMoved, true);
+    document.removeEventListener('pointerdown', interacted, true);
+    document.removeEventListener('keydown', interacted, true);
+    document.removeEventListener('wheel', retire, true);
+    document.removeEventListener('touchstart', interacted, true);
+  }
   const stopNavigation = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
     const { opened, volume } = pending;
     if (sameEntry(origin, toLocation)) {
@@ -206,7 +217,15 @@ export function captureSearchResultReturn(
       }
       return;
     }
-    if (pending.returning) return retire();
+    if (pending.returning) {
+      // A Forward to the same detail can be reversed again. Keep the position, but
+      // never replay the original focus transfer or keep the old result DOM alive.
+      if (!opened || !sameEntry(opened, toLocation) || !pending.anchor) return retire();
+      releaseAnchor();
+      pending.returning = false;
+      pending.passive = true;
+      return;
+    }
     if (opened && sameEntry(opened, toLocation)) {
       delete pending.volume;
       return;
@@ -245,12 +264,7 @@ export function captureSearchResultReturn(
     viewportTop: anchor.getBoundingClientRect().top,
     stop() {
       stopNavigation();
-      pending.observer?.disconnect();
-      document.removeEventListener('focusin', focusMoved, true);
-      document.removeEventListener('pointerdown', interacted, true);
-      document.removeEventListener('keydown', interacted, true);
-      document.removeEventListener('wheel', retire, true);
-      document.removeEventListener('touchstart', interacted, true);
+      releaseAnchor();
     },
   };
   returns.set(router, pending);
@@ -356,17 +370,19 @@ export function settleSearchResultReturn(
       return;
     }
     retireSearchResultReturn(router);
-    region.focus();
+    if (!pending.passive) region.focus();
     return;
   }
   pending.observer?.disconnect();
   pending.anchor = target;
-  target.focus({ preventScroll: true });
+  if (!pending.passive) target.focus({ preventScroll: true });
   // Fresh labels or private actions can change preceding rows after focus. Keep the original
   // screen offset until the reader interacts or leaves, without fighting deliberate scrolling.
   const align = () => {
     if (currentReturn(router) !== pending) return;
-    if (!target.isConnected || target !== region.ownerDocument.activeElement) return retireSearchResultReturn(router);
+    const active = region.ownerDocument.activeElement;
+    if (!target.isConnected || (target !== active && !(pending.passive && restingFocus(region.ownerDocument, active))))
+      return retireSearchResultReturn(router);
     const top = target.getBoundingClientRect().top - pending.viewportTop;
     if (Math.abs(top) > 0.5) view?.scrollBy({ top, behavior: 'instant' });
     revealFocusedResult(region);

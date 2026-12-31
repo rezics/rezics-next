@@ -259,7 +259,8 @@ sparse batches. The address stays stable while reading. No ordinary scroll creat
   direction, focus, visibility and identity at commit. Keep the visible occurrence anchored. Reject
   overlapping identities, self links and repeated tokens. A direct cursor has no assumed predecessor
   or absolute page number. Return to the first results using the cursor-free address.
-- Browser return reads the selected native address with no-store. Restore at most the two adjacent
+- Browser return reads the selected native address with no-store. The first successful read
+  rechecks the exact browser entry if loading began before traversal completed. Restore at most the two adjacent
   batches that intersected the viewport when the link opened. An unfinished preparation
   gains no position. Each explicit Retry can follow another preparation token or retry the same one.
   The [cursor history](visited-pages.ts) keeps twelve recent tokens and a doubling checkpoint
@@ -301,7 +302,8 @@ the named discovery region. Passive reads never take focus.
 
 [Same-tab return](search-window/result-return.ts) retains one identity and viewport position
 in memory. Match the original browser entry, request, reader, locale and cursor. After a fresh
-read focus the unique surviving link once. Keep the shelf action distinct from the same Subject’s
+read focus the unique surviving link once. A Forward to that same detail and an immediate Back
+restore the screen position again without taking keyboard focus. Keep the shelf action distinct from the same Subject’s
 title. Leave the focused link clear of fixed navigation, including when personal rows appear.
 Allow space to see which printing the title opens. For linked facts combine the result, property and
 destination. For a Collection member combine the Collection, occurrence and Subject. A missing
