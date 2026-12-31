@@ -184,11 +184,17 @@ export async function createNativePublicationFixture() {
       name: string,
     ) => {
       const id = `fx:${epoch}:${partition}:${position}:${eventSeq}:${name}`;
-      const result = await database.admin.query<{ status: string }>(
-        'SELECT status FROM dbos.workflow_status WHERE workflow_uuid = $1',
-        [id],
+      const result = await database.admin.query(
+        `SELECT h.state,h.coordinate_only FROM core.history_event_consumer h
+         WHERE h.workflow_id=$1 AND h.consumer=$2 AND NOT EXISTS (
+           SELECT FROM rating.delivery d WHERE (d.partition_no,d.position,d.event_seq,d.consumer)=
+             (h.partition_no,h.position,h.event_seq,h.consumer)
+         )`,
+        [id, name],
       );
-      expect(result.rows, `Actual worker completion for ${id}`).toEqual([{ status: 'SUCCESS' }]);
+      expect(result.rows, `Actual worker completion for ${id}`).toEqual([
+        { state: 'completed', coordinate_only: true },
+      ]);
     };
 
     const applied = async (nativeVote: NativeVote) => {

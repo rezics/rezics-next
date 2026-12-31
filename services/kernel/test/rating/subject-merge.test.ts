@@ -5,13 +5,20 @@ import { createAccess } from '../../src/access/permission.ts';
 import type { Account } from '../../src/access/account-data.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { withConnection } from '../../src/database/pool.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
+import { readCommittedProjectionEnvelope, type CloudEvent } from '../../src/events/log.ts';
+import { ACCOUNT_ROLE_BITS, encodeLocator } from '../../src/history/contract/index.ts';
+import { createNativeRatingCapabilities } from '../../src/rating/adapters/native.ts';
 import { applyRatingChanges, applyRatingVoteEvent, readAggregate } from '../../src/rating/aggregate-effect.ts';
-import { processRatingSubjectMergePage, type RatingMergeCursor } from '../../src/rating/merge-job.ts';
+import { admitRatingDelivery, advanceDeliveryPage, type RatingDelivery } from '../../src/rating/delivery.ts';
+import { advanceRatingMerge } from '../../src/rating/merge-job.ts';
 import { createVoteCommands, STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
-import type { CloudEvent } from '../../src/events/log.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { SUBJECT_MERGED } from '../../src/semantic/events.ts';
 import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
 
@@ -62,7 +69,7 @@ async function applyVoteEvents(voterId: string): Promise<void> {
             to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
        FROM core.outbox
       WHERE subject = $1 AND type = 'com.rezics.rating.vote.changed.v1'
-      ORDER BY position, event_seq`,
+      ORDER BY core.outbox.position, event_seq`,
     [voterId],
   );
   for (const row of result.rows) {
@@ -87,25 +94,98 @@ async function putAndApply(actor: AccountActor, targetId: string, units: number 
   return result;
 }
 
-async function seedMergeVoters(sourceId: string, count: number, firstOrdinal: number): Promise<string[]> {
-  const ids = Array.from(
-    { length: count },
-    (_, index) => `00000000-0000-7000-8000-3a01${(firstOrdinal + index).toString(16).padStart(8, '0')}`,
+const consumer = 'rating_subject_merge_job';
+const advance: RatingDelivery['advance'] = (event, progress, turn) =>
+  advanceRatingMerge(database.pool, event, progress, undefined, turn);
+
+async function admitMerge(id: string, survivor: string) {
+  const command = await runCommand(
+    database.pool,
+    { maintenance: true, partition: partitionOf(routeOf(id)!) },
+    async () => ({
+      value: null,
+      events: [{ type: SUBJECT_MERGED, subject: id, data: { id, survivor } }],
+    }),
   );
+  const envelope = await readCommittedProjectionEnvelope(database.pool, command, 1);
+  const event = envelope?.events[0];
+  if (!envelope || !event) throw new Error('Missing original subject merge');
+  const { partition, position } = envelope;
+  const workflowId = effectWorkflowId(envelope, 0, consumer);
+  const keys = [partition, position.toString(), consumer];
+  await withConnection(database.pool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      await client.query(
+        `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)
+         VALUES($1,$2,0,$3,$4)`,
+        [...keys, workflowId],
+      );
+      await admitRatingDelivery(client, event, consumer, { envelope, eventSeq: 0, workflowId });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
+  return {
+    async next(worker = advance) {
+      let page!: Awaited<ReturnType<typeof advance>>;
+      const claimed = await advanceDeliveryPage(database.pool, [
+        {
+          name: consumer,
+          types: [SUBJECT_MERGED],
+          async advance(original, progress, turn) {
+            if (original.id !== event.id) throw new Error('Unexpected delivery');
+            page = await worker(original, progress, turn);
+            return page;
+          },
+        },
+      ]);
+      if (!claimed) throw new Error('Missing delivery');
+      return page;
+    },
+    async expire() {
+      await database.admin.query(
+        'UPDATE rating.delivery_lane SET next_run=clock_timestamp() WHERE partition_no=$1 AND consumer=$2',
+        [partition, consumer],
+      );
+    },
+    async close() {
+      await database.admin.query(
+        'DELETE FROM rating.delivery WHERE partition_no=$1 AND position=$2 AND event_seq=0 AND consumer=$3',
+        keys,
+      );
+      await database.admin.query(
+        `DELETE FROM rating.delivery_lane l WHERE partition_no=$1 AND consumer=$2
+         AND NOT EXISTS (SELECT FROM rating.delivery d WHERE d.partition_no=l.partition_no AND d.consumer=l.consumer)`,
+        [partition, consumer],
+      );
+      await database.admin.query(
+        `DELETE FROM core.history_event_consumer WHERE partition_no=$1 AND position=$2 AND event_seq=0 AND consumer=$3 AND state='open'`,
+        keys,
+      );
+    },
+  };
+}
+
+async function runSingleMerge(id: string, survivor: string) {
+  const scheduled = await admitMerge(id, survivor);
+  try {
+    expect(await scheduled.next()).toEqual({ done: true, progress: null });
+  } finally {
+    await scheduled.close();
+  }
+}
+
+async function seedMergeVoters(sourceId: string, count: number, voterRoute = route): Promise<string[]> {
+  const ids = Array.from({ length: count }, () => newId(voterRoute)).sort();
   await database.admin.query(
     `INSERT INTO rating.vote
        (route, voter_id, question_id, target_id, counted_target, units, revision, counted_revision, changed_at, transaction_id)
      SELECT $1, voter_id, $2, $3, $3, 8, 1, 1, '2026-10-27T10:00:00Z', transaction_id
        FROM unnest($4::uuid[], $5::uuid[]) AS seed(voter_id, transaction_id)`,
-    [
-      route,
-      STANDARD_QUESTION_ID,
-      sourceId,
-      ids,
-      ids.map(
-        (_, index) => `00000000-0000-7000-8000-3a01${(firstOrdinal + count + index).toString(16).padStart(8, '0')}`,
-      ),
-    ],
+    [voterRoute, STANDARD_QUESTION_ID, sourceId, ids, ids.map(() => newId(voterRoute))],
   );
   await database.admin.query(
     `INSERT INTO rating.population_vote
@@ -113,7 +193,7 @@ async function seedMergeVoters(sourceId: string, count: number, firstOrdinal: nu
      SELECT $1, $2, $3, $4, voter_id, counting_key, 8,
             '2026-10-27T10:00:00Z', 1
        FROM unnest($5::uuid[], $6::text[]) AS seed(voter_id, counting_key)`,
-    [route, STANDARD_QUESTION_ID, GLOBAL_CONTEXT.id, sourceId, ids, ids.map(countingKey)],
+    [routeOf(sourceId), STANDARD_QUESTION_ID, GLOBAL_CONTEXT.id, sourceId, ids, ids.map(countingKey)],
   );
   return ids;
 }
@@ -169,9 +249,7 @@ test('a subject merge counts each voter once, keeps cast targets, and lets a lat
     [routeOf(mergedId), mergedId, survivorId, newId(route)],
   );
 
-  const page = await processRatingSubjectMergePage(database.pool, { id: mergedId, survivor: survivorId, after: null });
-  expect(page.voters).toBe(3);
-  expect(page.done).toBe(true);
+  await runSingleMerge(mergedId, survivorId);
   for (const voter of voters) await applyVoteEvents(voter.accountId);
 
   expect(
@@ -226,34 +304,230 @@ test('a subject merge counts each voter once, keeps cast targets, and lets a lat
   ]);
 });
 
-test('a merge page handles at most 100 voters and resumes after its voter cursor', async () => {
+test('a single voter cannot exceed the row budget and deletion advances the real unprocessed pair', async () => {
   const sourceId = newId(route);
-  const targetId = newId(route);
-  const ids = await seedMergeVoters(sourceId, 205, 0x10000000);
-  let after: RatingMergeCursor | null = null;
-  const pages: number[] = [];
-  for (;;) {
-    const page = await processRatingSubjectMergePage(database.pool, { id: sourceId, survivor: targetId, after });
-    pages.push(page.voters);
-    if (page.done) break;
-    after = page.cursor;
-  }
-  expect(pages).toEqual([100, 100, 5]);
+  const voterId = newId(route);
+  const questions = Array.from({ length: 205 }, () => newId(route)).sort();
+  await database.admin.query(
+    `INSERT INTO rating.question(id,revision,label,grain,minimum_units,maximum_units,step_units)
+     SELECT q,1,'Book score','work',0,20,1 FROM unnest($1::uuid[]) q`,
+    [questions],
+  );
+  await database.admin.query(
+    `INSERT INTO rating.vote(route,voter_id,question_id,target_id,counted_target,units,revision,changed_at,transaction_id)
+     SELECT $1,$2,q,$3,$3,8,1,now(),q FROM unnest($4::uuid[]) q`,
+    [route, voterId, sourceId, questions],
+  );
+  await database.admin.query(
+    `INSERT INTO rating.population_vote(route,question_id,population_id,target_id,voter_id,counting_key,units,at,revision)
+     SELECT $1,q,$2,$3,$4,$5,8,now(),1 FROM unnest($6::uuid[]) q`,
+    [route, GLOBAL_CONTEXT.id, sourceId, voterId, countingKey(voterId), questions],
+  );
+  const pending = async () =>
+    (
+      await database.admin.query(
+        'SELECT count(*)::integer AS n FROM rating.vote WHERE voter_id=$1 AND counted_target=$2',
+        [voterId, sourceId],
+      )
+    ).rows[0]!.n;
+  const marker = async () =>
+    (
+      await database.admin.query(
+        'SELECT voter_id,question_id,done FROM rating.merge_anchor WHERE route=$1 AND target_id=$2',
+        [route, sourceId],
+      )
+    ).rows;
+  const dropPopulation = async (keys: string[]) => {
+    await database.admin.query(
+      `DELETE FROM rating.population_vote WHERE route=$1 AND population_id=$2 AND target_id=$3
+         AND voter_id=$4 AND question_id=ANY($5::uuid[])`,
+      [route, GLOBAL_CONTEXT.id, sourceId, voterId, keys],
+    );
+  };
+  const scheduled = await admitMerge(sourceId, newId(route));
+  try {
+    const first = await scheduled.next();
+    expect(first).toEqual({ done: false, progress: { token: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+    expect(await pending()).toBe(106);
+    expect(await marker()).toEqual([{ voter_id: voterId, question_id: questions[99], done: false }]);
+    await database.admin.query('DELETE FROM rating.vote WHERE voter_id=$1 AND question_id=$2', [
+      voterId,
+      questions[99],
+    ]);
+    await dropPopulation([questions[99]!]);
+    expect(await marker()).toEqual([{ voter_id: voterId, question_id: questions[100], done: false }]);
+    // Deleting a committed prefix in the middle of the next page must
+    // not cause the following page to revisit the rest of that prefix.
+    const projectFirst: typeof runCommand = async (pool, options, body) => {
+      const result = await runCommand(pool, options, body);
+      await dropPopulation([questions[100]!]);
+      return result;
+    };
+    expect(
+      await scheduled.next(async (event, progress, turn) => {
+        expect(progress).toEqual(first.progress);
+        await expect(advance(event, { token: randomUUID() }, turn)).rejects.toThrow('not current');
+        return advanceRatingMerge(
+          database.pool,
+          event,
+          progress,
+          { ...createNativeRatingCapabilities(), command: projectFirst },
+          turn,
+        );
+      }),
+    ).toEqual(first);
+    expect(await pending()).toBe(6);
+    expect(await marker()).toEqual([{ voter_id: voterId, question_id: questions[199], done: false }]);
 
-  const replay = await processRatingSubjectMergePage(database.pool, {
-    id: sourceId,
-    survivor: targetId,
-    after: null,
-  });
-  expect(replay.voters).toBe(100);
-  expect(replay.cursor?.voterId).toBe(ids.toSorted()[99]);
+    // A fast projection deletes the last six Global rows after the voter
+    // commit but before the worker saves. Lose the outer delivery ACK too.
+    const command: typeof runCommand = async (pool, options, body) => {
+      const result = await runCommand(pool, options, body);
+      await dropPopulation(questions.slice(199));
+      return result;
+    };
+    await expect(
+      scheduled.next(async (event, progress, turn) => {
+        const final = await advanceRatingMerge(
+          database.pool,
+          event,
+          progress,
+          { ...createNativeRatingCapabilities(), command },
+          turn,
+        );
+        expect(final).toEqual({ done: true, progress: null });
+        throw new Error('lost final reply');
+      }),
+    ).rejects.toThrow('lost final reply');
+    expect(await pending()).toBe(0);
+    expect(await marker()).toEqual([{ voter_id: null, question_id: null, done: true }]);
+    await scheduled.expire();
+    expect(
+      await scheduled.next((event, progress, turn) =>
+        advanceRatingMerge(
+          database.pool,
+          event,
+          progress,
+          {
+            ...createNativeRatingCapabilities(),
+            command: () => {
+              throw new Error('A completed delivery reopened an earlier voter prefix');
+            },
+          },
+          turn,
+        ),
+      ),
+    ).toEqual({ done: true, progress: null });
+    expect(await marker()).toEqual([]);
+  } finally {
+    await scheduled.close();
+  }
+});
+
+test('only a leased original can advance and a partial voter-home commit retries once with native history', async () => {
+  const id = newId(route);
+  const survivor = newId(route);
+  const otherRoute = route + 0x10;
+  const [first] = await seedMergeVoters(id, 1);
+  const [second] = await seedMergeVoters(id, 1, otherRoute);
+  const scheduled = await admitMerge(id, survivor);
+  const command: typeof runCommand = (pool, options, body) => {
+    if (options.partition === partitionOf(otherRoute)) throw new Error('second voter home unavailable');
+    return runCommand(pool, options, body);
+  };
+  try {
+    await expect(
+      scheduled.next(async (event, progress, turn) => {
+        await expect(advance(event, progress, { ...turn, lease: randomUUID() })).rejects.toThrow('not current');
+        await expect(advance({ ...event, data: { id, survivor: newId(route) } }, progress, turn)).rejects.toThrow(
+          'not current',
+        );
+        await expect(advance({ ...event, subject: survivor }, progress, turn)).rejects.toThrow(
+          'Invalid rating merge delivery',
+        );
+        await expect(advance(event, { voterId: first }, turn)).rejects.toThrow('Invalid rating merge progress');
+        return advanceRatingMerge(
+          database.pool,
+          event,
+          progress,
+          { ...createNativeRatingCapabilities(), command },
+          turn,
+        );
+      }),
+    ).rejects.toThrow('second voter home unavailable');
+    const remaining = async () =>
+      (await database.admin.query('SELECT voter_id FROM rating.vote WHERE counted_target=$1', [id])).rows;
+    expect(await remaining()).toEqual([{ voter_id: second }]);
+    await scheduled.expire();
+    expect(await scheduled.next()).toEqual({ done: true, progress: null });
+    expect(await remaining()).toEqual([]);
+    const { rows } = await database.admin.query(
+      `SELECT subject,partition_no,position,event_seq,history_roles FROM core.outbox
+       WHERE subject=ANY($1::text[]) AND type='com.rezics.rating.vote.changed.v1' ORDER BY partition_no`,
+      [[first, second]],
+    );
+    expect(rows.map((r) => r.subject)).toEqual([first, second]);
+    for (const row of rows) {
+      expect(row.history_roles).toBe(1);
+      const locator = encodeLocator({
+        artifactType: 'outbox-event/v1',
+        partitionNo: row.partition_no,
+        position: BigInt(row.position),
+        eventSeq: row.event_seq,
+      });
+      expect(
+        (
+          await database.admin.query(
+            `SELECT account_id,roles FROM core.history_locator WHERE partition_no=$1
+           AND artifact_type='outbox-event/v1' AND locator=$2`,
+            [row.partition_no, Buffer.from(locator)],
+          )
+        ).rows,
+      ).toEqual([{ account_id: row.subject, roles: ACCOUNT_ROLE_BITS.voter }]);
+    }
+    expect((await database.admin.query('SELECT 1 FROM core.receipt WHERE principal_id=$1', [id])).rows).toEqual([]);
+  } finally {
+    await scheduled.close();
+  }
+});
+
+test('sealed source votes fail closed until removed and replay then emits no personal history', async () => {
+  const id = newId(route);
+  const [voterId] = await seedMergeVoters(id, 1);
+  await database.admin.query(
+    `INSERT INTO access.account(route,account_id,kind,state,transaction_id,authn_fenced,minimum_authn_epoch)
+     VALUES($1,$2,'actor','deleted',$3,true,1)`,
+    [route, voterId, newId(route)],
+  );
+  await database.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
+    route,
+    voterId,
+  ]);
+  await database.admin.query(
+    `INSERT INTO core.history_seal(partition_no,account_route,account_id,barrier_id,phase)
+     VALUES($1,$2,$3,$3,'sealed')`,
+    [partitionOf(route), route, voterId],
+  );
+  const scheduled = await admitMerge(id, newId(route));
+  try {
+    await expect(scheduled.next()).rejects.toThrow('Account history is sealed');
+    expect(
+      (await database.admin.query('DELETE FROM rating.vote WHERE voter_id=$1 RETURNING counted_target', [voterId]))
+        .rows,
+    ).toEqual([{ counted_target: id }]);
+    await scheduled.expire();
+    expect(await scheduled.next()).toEqual({ done: true, progress: null });
+    expect((await database.admin.query('SELECT 1 FROM core.outbox WHERE subject=$1', [voterId])).rows).toEqual([]);
+  } finally {
+    await scheduled.close();
+  }
 });
 
 test('a later merge carries a previously merged vote forward without changing its cast target', async () => {
   const voterId = newId(route);
   const originalTarget = newId(route);
   const previousSurvivor = newId(route);
-  const survivor = newId(route);
+  const survivor = await createReadableSubject(voters[0]!, 'Terminal survivor of a second merge');
   await database.admin.query(
     `INSERT INTO rating.vote
        (route, voter_id, question_id, target_id, counted_target, units, revision, counted_revision, changed_at, transaction_id)
@@ -273,12 +547,7 @@ test('a later merge carries a previously merged vote forward without changing it
     },
   ]);
 
-  const page = await processRatingSubjectMergePage(database.pool, {
-    id: previousSurvivor,
-    survivor,
-    after: null,
-  });
-  expect(page).toMatchObject({ voters: 1, done: true });
+  await runSingleMerge(previousSurvivor, survivor);
   await applyVoteEvents(voterId);
 
   const vote = await database.admin.query<{ target_id: string; counted_target: string | null }>(
@@ -362,27 +631,52 @@ const growthPopulation: Population = {
 
 test('merge page has constant rows and statements as merged target voters grow', async () => {
   await seed(database, growthIndexPopulation, { from: 0, to: 4096 });
-  const report = await checkGrowth(database, {
-    name: 'rating subject merge page voters',
-    rule: 'series',
-    scales: [256, 1024, 4096],
-    bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
-    // Merge page Cost: one voter-page seek, then for each of 100 voters one question seek,
-    // three vote locks, one update lookup and two vote-index insertions (PK and counted target).
-    // The membership/state index population is fixed, as is the single-partition command envelope.
-    indexProbes: 1 + 100 * (1 + 3 + 1 + 2),
-    repetitions: 1,
-    warmups: 1,
-    grow: (db, scale, previous) => seed(db, growthPopulation, { from: previous, to: scale }),
-    operation: async (_db, _scale, repetition) => {
-      const page = await processRatingSubjectMergePage(database.pool, {
-        id: growthTargets[repetition]!,
-        survivor: growthId(900000 + repetition),
-        after: null,
-      });
-      expect(page).toMatchObject({ voters: 100, done: false });
-      return page;
-    },
-  });
-  expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
+  let scheduled: Awaited<ReturnType<typeof admitMerge>> | undefined;
+  async function closeScheduled() {
+    await scheduled?.close();
+    scheduled = undefined;
+  }
+  async function prepare(db: GrowthDatabase, _scale: number, repetition: number) {
+    await closeScheduled();
+    const target = growthTargets[repetition % growthTargets.length]!;
+    // A cold-backend discard can consume extra repetitions. Replenish
+    // exactly the bounded first page before reusing its test target.
+    if (repetition >= growthTargets.length) {
+      await db.admin.query(
+        `UPDATE rating.vote SET counted_target=target_id
+         WHERE route=$1 AND target_id=$2 AND question_id=$3 AND voter_id=ANY($4::uuid[])`,
+        [growthRoute, target, STANDARD_QUESTION_ID, Array.from({ length: 99 }, (_, index) => growthId(10000 + index))],
+      );
+    }
+    scheduled = await admitMerge(target, growthId(900000 + repetition));
+  }
+  async function operation() {
+    const page = await scheduled!.next();
+    expect(page).toEqual({ done: false, progress: { token: expect.any(String) } });
+    return page;
+  }
+  try {
+    const report = await checkGrowth(database, {
+      name: 'rating subject merge page voters',
+      rule: 'series',
+      scales: [256, 1024, 4096],
+      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+      // Global page, successor and checkpoint FK. Each vote uses three vote
+      // locks, one update lookup and two vote-index insertions. Membership,
+      // question, seal and delivery populations do not grow with target size.
+      indexProbes: 3 + 99 * (3 + 1 + 2),
+      repetitions: 1,
+      warmups: 1,
+      grow: (db, scale, previous) => seed(db, growthPopulation, { from: previous, to: scale }),
+      prepare,
+      warmup: async (db, scale, repetition) => {
+        await prepare(db, scale, repetition);
+        return operation();
+      },
+      operation,
+    });
+    expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
+  } finally {
+    await closeScheduled();
+  }
 });

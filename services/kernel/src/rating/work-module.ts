@@ -1,6 +1,8 @@
 import { createRatingCounter, type RatingCounter } from '../access/rating-counter.ts';
-import type { WorkContext, WorkModule, WorkService } from '../work/registry.ts';
-import type { Effect } from '../events/effects.ts';
+import type { Pool } from 'pg';
+import { startPageService, type WorkContext, type WorkModule, type WorkService } from '../work/registry.ts';
+import { SUBJECT_MERGED } from '../semantic/events.ts';
+import { advanceDeliveryPage, nativeRatingEffect, singleRatingDelivery, type RatingDelivery } from './delivery.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createNativeRatingCapabilities } from './adapters/native.ts';
 import { createRatingAggregateEffect } from './aggregate-effect.ts';
@@ -9,13 +11,9 @@ import { createClassificationBallotRelay } from './classification-ballot-project
 import { createVoterEligibilityEffect } from './eligibility.ts';
 import { createPopulationTotalEffect } from './population-total.ts';
 import { createPublicFigureDrainEffect, resumeRealmRankPublication } from './public-figure.ts';
-import { registerRatingSegmentWork, createRatingSegmentJobEffect, RATING_SEGMENT_WORKFLOW } from './segment-job.ts';
+import { advanceRatingSegment } from './segment-job.ts';
 import { createVoterRealmsEffect } from './voter-realms.ts';
-import {
-  registerRatingSubjectMergeWork,
-  createRatingSubjectMergeJobEffect,
-  RATING_SUBJECT_MERGE_WORKFLOW,
-} from './merge-job.ts';
+import { advanceRatingMerge } from './merge-job.ts';
 import { startRelays } from '../events/relays.ts';
 
 export { createRatingIdentityRepairCommands } from './identity-repair.ts';
@@ -28,77 +26,109 @@ export {
 export { createInstalledIdentityRepairCommands, createNativeIdentityRepairHost } from './adapters/identity-repair.ts';
 export const RATING_COUNTER_SECRET_ENV = 'KERNEL_RATING_COUNTER_SECRET';
 
-type Runtime = Readonly<{ context: WorkContext; counter: RatingCounter; capabilities: RatingCapabilities }>;
-type EffectDeclaration = Readonly<{ name: string; requiresClient?: boolean; create(runtime: Runtime): Effect }>;
-type WorkflowDeclaration = Readonly<{ name: string; register(runtime: Runtime): void }>;
-type ServiceDeclaration = Readonly<{ name: string; start(runtime: Runtime): WorkService | Promise<WorkService> }>;
+type Runtime = Readonly<{ pool: Pool; counter: RatingCounter; capabilities: RatingCapabilities }>;
+type EffectDeclaration = Readonly<{ name: string; create(runtime: Runtime): RatingDelivery }>;
+type ServiceDeclaration = Readonly<{
+  name: string;
+  servesOriginals?: true;
+  start(runtime: Runtime & { deliveries: readonly RatingDelivery[] }): WorkService | Promise<WorkService>;
+}>;
 
 /** Descriptions and factories are collected before the work host starts any service. */
 export function ratingWorkDeclarations() {
   const effects: readonly EffectDeclaration[] = [
     {
       name: 'rating_aggregate',
-      create: ({ context, counter, capabilities }) => createRatingAggregateEffect(context.pool, counter, capabilities),
+      create: ({ pool, counter, capabilities }) =>
+        singleRatingDelivery(createRatingAggregateEffect(pool, counter, capabilities)),
     },
     {
       name: 'rating_population_total',
-      create: ({ context, capabilities }) => createPopulationTotalEffect(context.pool, capabilities),
+      create: ({ pool, capabilities }) => singleRatingDelivery(createPopulationTotalEffect(pool, capabilities)),
     },
     {
       name: 'rating_public_figure',
-      create: ({ context, capabilities }) => createPublicFigureDrainEffect(context.pool, capabilities),
+      create: ({ pool, capabilities }) => createPublicFigureDrainEffect(pool, capabilities),
     },
     {
       name: 'rating_voter_realms',
-      create: ({ context, capabilities }) => createVoterRealmsEffect(context.pool, capabilities),
+      create: ({ pool, capabilities }) => singleRatingDelivery(createVoterRealmsEffect(pool, capabilities)),
     },
     {
       name: 'rating_voter_eligibility',
-      create: ({ context, capabilities }) => createVoterEligibilityEffect(context.pool, capabilities),
+      create: ({ pool, capabilities }) => singleRatingDelivery(createVoterEligibilityEffect(pool, capabilities)),
     },
     {
       name: 'rating_segment_job',
-      requiresClient: true,
-      create: ({ context, capabilities }) => createRatingSegmentJobEffect(context.pool, context.client, capabilities),
+      create: ({ pool, counter, capabilities }) => ({
+        name: 'rating_segment_job',
+        types: [
+          'com.rezics.rating.voter-realm.changed.v1',
+          'com.rezics.rating.eligibility.changed.v1',
+          'com.rezics.access.rating-counter.changed.v1',
+        ],
+        advance: (event, progress) => advanceRatingSegment(pool, event, progress, counter, capabilities),
+      }),
     },
     {
       name: 'rating_subject_merge_job',
-      requiresClient: true,
-      create: ({ context }) => createRatingSubjectMergeJobEffect(context.pool, context.client),
+      create: ({ pool, capabilities }) => ({
+        name: 'rating_subject_merge_job',
+        types: [SUBJECT_MERGED],
+        advance: (event, progress, turn) => advanceRatingMerge(pool, event, progress, capabilities, turn),
+      }),
     },
   ];
-  return {
-    effects,
-    workflows: [
-      {
-        name: RATING_SEGMENT_WORKFLOW,
-        register: ({ context, counter, capabilities }) =>
-          registerRatingSegmentWork(context, counter, capabilities, false),
+  const services: readonly ServiceDeclaration[] = [
+    {
+      name: 'rating.delivery',
+      servesOriginals: true,
+      start: ({ pool, deliveries }) =>
+        startPageService(pool, { consumer: 'rating.delivery', activeMs: 0, idleMs: 250 }, () =>
+          advanceDeliveryPage(pool, deliveries),
+        ),
+    },
+    {
+      name: 'rating.realm-rank-publication',
+      async start({ pool, capabilities }) {
+        await resumeRealmRankPublication(pool, capabilities);
+        return { async stop() {} };
       },
-      {
-        name: RATING_SUBJECT_MERGE_WORKFLOW,
-        register: ({ context, capabilities }) => registerRatingSubjectMergeWork(context, capabilities, false),
-      },
-    ] satisfies readonly WorkflowDeclaration[],
-    services: [
-      {
-        name: 'rating.realm-rank-publication',
-        async start({ context, capabilities }) {
-          await resumeRealmRankPublication(context.pool, capabilities);
-          return { async stop() {} };
-        },
-      },
-      {
-        name: 'rating.erasure',
-        start: ({ context, capabilities }) => startRatingErasure(context.pool, capabilities),
-      },
-      {
-        name: 'rating.classification-ballot-relay',
-        start: ({ context, capabilities }) =>
-          startRelays(context.pool, [createClassificationBallotRelay(context.pool, capabilities.clock, capabilities)]),
-      },
-    ] satisfies readonly ServiceDeclaration[],
-  };
+    },
+    {
+      name: 'rating.erasure',
+      start: ({ pool, capabilities, counter }) => startRatingErasure(pool, capabilities, counter),
+    },
+    {
+      name: 'rating.classification-ballot-relay',
+      start: ({ pool, capabilities }) =>
+        startRelays(pool, [createClassificationBallotRelay(pool, capabilities.clock, capabilities)]),
+    },
+  ];
+  return { effects, services };
+}
+
+function ratingDeliveries(runtime: Runtime, declarations = ratingWorkDeclarations()) {
+  return declarations.effects.map((declaration) => {
+    const delivery = declaration.create(runtime);
+    if (delivery.name !== declaration.name) throw new Error('Rating delivery declaration mismatch');
+    return delivery;
+  });
+}
+
+export function advanceRatingDelivery(
+  pool: Pool,
+  counter: RatingCounter,
+  capabilities = createNativeRatingCapabilities(),
+) {
+  return advanceDeliveryPage(pool, ratingDeliveries({ pool, counter, capabilities }));
+}
+
+/** The isolated owner can advance already admitted originals without starting a worker or a relay. */
+export function createRatingDeliveryStep(pool: Pool, env: WorkContext['env']) {
+  const counter = createRatingCounter({ secret: counterSecret(env[RATING_COUNTER_SECRET_ENV]) });
+  const deliveries = ratingDeliveries({ pool, counter, capabilities: createNativeRatingCapabilities() });
+  return () => advanceDeliveryPage(pool, deliveries);
 }
 
 function counterSecret(value: string | undefined): Uint8Array {
@@ -119,22 +149,20 @@ export function createRatingWorkModule(
   return {
     name: 'rating',
     register(context) {
+      if (!context.addNativeEffects) throw new Error('Native Rating admission is unavailable');
       const runtime: Runtime = {
-        context,
+        pool: context.pool,
         counter:
           ratingCounter ?? createRatingCounter({ secret: counterSecret(context.env[RATING_COUNTER_SECRET_ENV]) }),
         capabilities: capabilities ?? createNativeRatingCapabilities({ clock: context.clock }),
       };
-      context.addEffects(
-        declarations.effects
-          .filter((declaration) => !declaration.requiresClient || context.client)
-          .map((declaration) => declaration.create(runtime)),
-      );
-      // Direct adapter callers may collect only effects. Native composition supplies the work client.
-      if (context.client) {
-        for (const workflow of declarations.workflows) workflow.register(runtime);
-        for (const service of declarations.services) context.addService(() => service.start(runtime));
-      }
+      const deliveries = ratingDeliveries(runtime, declarations);
+      context.addNativeEffects(deliveries.map(nativeRatingEffect));
+      for (const service of declarations.services)
+        context.addService(
+          () => service.start({ ...runtime, deliveries }),
+          service.servesOriginals ? { servesOriginals: true } : undefined,
+        );
     },
   };
 }

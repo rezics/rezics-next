@@ -9,7 +9,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { createVoteCommands, STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { createVoterRealmsEffect, finishVoterRealmRemoval } from '../../src/rating/voter-realms.ts';
 import { createRatingWorkModule } from '../../src/rating/work-module.ts';
-import type { Effect } from '../../src/events/effects.ts';
+import type { NativeEffect } from '../../src/events/effects.ts';
 import type { WorkContext } from '../../src/work/registry.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
@@ -102,14 +102,15 @@ afterAll(async () => {
 });
 
 test('membership effect is registered with rating work', () => {
-  const effects: Effect[] = [];
+  const effects: NativeEffect[] = [];
   createRatingWorkModule(async () => '0'.repeat(64)).register({
     pool: database.pool,
     env: {},
-    addEffects: (added: typeof effects) => {
+    addService() {},
+    addNativeEffects: (added: typeof effects) => {
       effects.push(...added);
     },
-  } as WorkContext);
+  } as unknown as WorkContext);
   expect(effects.some(({ types }) => types.includes(membershipType))).toBe(true);
 });
 

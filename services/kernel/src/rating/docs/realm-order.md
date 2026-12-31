@@ -184,8 +184,8 @@ undo a rejoin or reinstatement. Segment additions preserve original vote times f
 
 The default worker receipts each source page by transition and cursor, replaying its exact committed data and
 source position after a crash. After releasing the voter command it invokes the same aggregate consumer used by
-the durable relay, including population-total receipt/acknowledgment. A page cannot complete its workflow step
-until this delivery succeeds. Terminal settlement therefore follows every page's component/total delivery; replaced
+the durable relay, including population-total receipt/acknowledgment. The native page checkpoint advances
+only after this delivery succeeds. Terminal settlement therefore follows every page's component/total delivery; replaced
 jobs retain the existing begin-before-finish pending accounting. Figure/prior publication remains asynchronous.
 Search must preserve each candidate's published `asOf`, revision and prior epoch during convergence: an eligible
 published snapshot can remain visible while updating. `population_pending`/aggregate `updating` describes segment

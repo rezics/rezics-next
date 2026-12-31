@@ -6,6 +6,7 @@ import { checkGrowth, measure, seed, type Population } from '../support/growth.t
 import {
   id,
   openTerminalGrowthFixture,
+  type PageObservation,
   type TerminalGrowthFixture,
 } from './support/growth-segment-terminal-fixture.ts';
 
@@ -76,13 +77,13 @@ function retainedCommandHistory(f: TerminalGrowthFixture, namespace: 'segment' |
   };
 }
 
-function assertTerminal(pages: readonly { votes: unknown[]; direction: string }[], direction: 'adding' | 'removing') {
-  expect(pages.map(({ votes }) => votes.length)).toEqual([100, 0]);
+function assertTerminal(pages: readonly PageObservation[], direction: 'adding' | 'removing') {
+  expect(pages.map(({ voteCount }) => voteCount)).toEqual([100, 0]);
   expect(pages.map(({ direction: value }) => value)).toEqual([direction, direction]);
 }
 
-async function assertAggregateEffects(f: TerminalGrowthFixture, pages: readonly { position: string }[]) {
-  for (const page of pages) expect(await f.registeredAggregateEffect(page.position)).toBe(true);
+async function assertAggregateEffects(f: TerminalGrowthFixture, pages: readonly PageObservation[]) {
+  for (const page of pages) expect(await f.aggregateDelivered(page)).toBe(true);
 }
 
 async function assertSettled(f: TerminalGrowthFixture, voterId: string, kind: 'realm' | 'eligibility') {
@@ -132,9 +133,10 @@ async function measureRealmAddition(
       await assertSettled(f, selected, 'realm');
       const neighbourhood = await f.selectedNeighbourhood(selected);
       expect(neighbourhood.memberships).toBe(1);
+      expect(neighbourhood.populations).toEqual([f.globalPopulationId, f.realmId]);
       const beforeReplay = await f.readAggregate(f.realmId, f.targetIds[0]!);
       expect(beforeReplay).toMatchObject({ count: 3n, sum: 3n, updating: false });
-      await f.replayFirstPage(selected, pages[0]!.position, f.realmId, f.targetIds[0]!, beforeReplay);
+      await f.replayFirstPage(pages[0]!, f.realmId, f.targetIds[0]!, beforeReplay);
       expect(await f.checkpoint()).toBeGreaterThanOrEqual(BigInt(pages[1]!.position));
       selectedJoined = true;
       return pages;
@@ -182,10 +184,10 @@ async function measureEligibilityRemoval(
       await assertSettled(f, selected, 'eligibility');
       const afterNeighborhood = await f.selectedNeighbourhood(selected);
       expect(afterNeighborhood.memberships).toBe(1);
-      expect(afterNeighborhood.populations).toEqual([f.globalPopulationId, f.realmId]);
+      expect(afterNeighborhood.populations).toEqual([]);
       const beforeReplay = await f.readAggregate(f.globalPopulationId, f.targetIds[0]!);
       expect(beforeReplay).toMatchObject({ count: 3n, sum: 3n, updating: false });
-      await f.replayFirstPage(selected, pages[0]!.position, f.globalPopulationId, f.targetIds[0]!, beforeReplay);
+      await f.replayFirstPage(pages[0]!, f.globalPopulationId, f.targetIds[0]!, beforeReplay);
       expect(await f.checkpoint()).toBeGreaterThanOrEqual(BigInt(pages[1]!.position));
       selectedEligible = false;
       return pages;
@@ -239,7 +241,7 @@ test('registered segment and eligibility terminal/replay work stays bounded as u
 
 test('an initially empty Realm voter settles with one empty page', async () => {
   const measured = await measure(fixture.database, () => fixture.addRealmMembership(fixture.ids.empty));
-  expect(measured.value.map(({ votes }) => votes.length)).toEqual([0]);
+  expect(measured.value.map(({ voteCount }) => voteCount)).toEqual([0]);
   expect(measured.value.map(({ direction }) => direction)).toEqual(['adding']);
   await assertAggregateEffects(fixture, measured.value);
   await assertSettled(fixture, fixture.ids.empty, 'realm');

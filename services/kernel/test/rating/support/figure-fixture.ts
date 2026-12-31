@@ -41,7 +41,22 @@ export async function createFigureFixture(
     const { system, kernel } = communityFixtureRuntime();
     const settle = async () => {
       try {
-        await driver.settle();
+        const deadline = Date.now() + 180_000;
+        for (;;) {
+          await driver.settle();
+          // A completed page may itself append events after the shared relay
+          // was observed. Check admission and native work in the same snapshot.
+          const pending = await system.database.pool.query(`
+            SELECT 1 WHERE EXISTS (SELECT FROM rating.delivery)
+              OR EXISTS (
+                SELECT FROM core.partition p LEFT JOIN core.consumer_checkpoint c
+                ON c.partition_no=p.partition_no AND c.consumer='effects' AND c.epoch=p.epoch
+                WHERE p.position>COALESCE(c.position,0)
+              )`);
+          if (!pending.rowCount) return;
+          if (Date.now() >= deadline) throw new Error('Native Rating sources did not drain');
+          await Bun.sleep(20);
+        }
       } catch (error) {
         throw new Error(`Native figure fixture did not settle:\n${communityWorkerOutput().slice(-12_000)}`, {
           cause: error,

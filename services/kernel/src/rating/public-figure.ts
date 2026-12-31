@@ -2,7 +2,7 @@ import { runCommand } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
-import type { Effect } from '../events/effects.ts';
+import type { RatingDelivery } from './delivery.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -32,7 +32,11 @@ import deletePriorRepublish from './population-prior-republish-delete.sql';
 import readPendingEpochPopulations from './population-total-epoch-pending.sql';
 import publicFigurePosition from './public-figure-next-position.sql';
 import markPriorRepublishPage from './public-figure-republish-mark-page.sql';
-import { flushPopulationTotalDeliveries, readPopulationTotalClock } from './population-total.ts';
+import {
+  advancePopulationTotalDeliveries,
+  flushPopulationTotalDeliveries,
+  readPopulationTotalClock,
+} from './population-total.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
 const FIGURE_CHANGED = 'com.rezics.rating.public_figure.changed.v1';
@@ -271,13 +275,17 @@ async function checkPopulationPriorEpoch(
   }
 }
 
+async function advancePriorEpochChecks(pool: Pool, capabilities?: RatingCapabilities): Promise<boolean> {
+  const populations = (await readPendingEpochPopulations.run(pool, {
+    limit: PRIOR_EPOCH_CHECK_BATCH,
+  })) as PendingPopulation[];
+  await Promise.all(populations.map((population) => checkPopulationPriorEpoch(pool, population, capabilities)));
+  return populations.length > 0;
+}
+
 async function drainPendingPriorEpochChecks(pool: Pool, capabilities?: RatingCapabilities): Promise<void> {
-  for (;;) {
-    const populations = (await readPendingEpochPopulations.run(pool, {
-      limit: PRIOR_EPOCH_CHECK_BATCH,
-    })) as PendingPopulation[];
-    if (populations.length === 0) return;
-    await Promise.all(populations.map((population) => checkPopulationPriorEpoch(pool, population, capabilities)));
+  while (await advancePriorEpochChecks(pool, capabilities)) {
+    // Foreground publication observes all pending epoch checks.
   }
 }
 
@@ -719,6 +727,10 @@ export async function drainPublicFigures(
 
   await flushPopulationTotalDeliveries(pool, partition, undefined, capabilities);
   await drainPendingPriorEpochChecks(pool, capabilities);
+  return publishFigurePage(pool, partition, limit, capabilities);
+}
+
+async function publishFigurePage(pool: Pool, partition: number, limit: number, capabilities?: RatingCapabilities) {
   let priorFigures = await drainPriorEpochPendingFigures(pool, limit, { partition }, capabilities);
   if (priorFigures === 0) {
     await markPriorEpochRepublishPage(pool, limit, capabilities);
@@ -746,14 +758,16 @@ function eventPartition(event: CloudEvent): number {
   return partition;
 }
 
-/** Drain the aggregate partition's pending figures after the aggregate-applied event commits. */
-export function createPublicFigureDrainEffect(pool: Pool, capabilities?: RatingCapabilities): Effect {
+// The population serials, pending epoch flags and pending figures each own
+// their cursor. Only an empty predecessor permits the next phase to publish.
+export function createPublicFigureDrainEffect(pool: Pool, capabilities?: RatingCapabilities): RatingDelivery {
+  const more = { done: false, progress: {} };
+  const complete = { done: true, progress: null };
   return {
     name: 'rating_public_figure',
     types: [AGGREGATE_APPLIED, PRIOR_EPOCH_WORK],
-    async run(event) {
+    async advance(event) {
       const partition = eventPartition(event);
-      await flushPopulationTotalDeliveries(pool, partition, undefined, capabilities);
       if (event.type === PRIOR_EPOCH_WORK) {
         if (!Value.Check(RATING_EVENTS()[PRIOR_EPOCH_WORK], event.data))
           throw new TypeError('Invalid rating prior epoch work event');
@@ -762,32 +776,29 @@ export function createPublicFigureDrainEffect(pool: Pool, capabilities?: RatingC
           questionId: string;
           populationId: string;
         };
+        if (await advancePopulationTotalDeliveries(pool, partition, undefined, capabilities)) return more;
         if (data.action === 'mark') {
-          while (
-            (await drainPriorEpochPendingFigures(
-              pool,
-              MAX_DRAIN_LIMIT,
-              {
-                questionId: data.questionId,
-                populationId: data.populationId,
-                partition,
-              },
-              capabilities,
-            )) === MAX_DRAIN_LIMIT
-          ) {
-            // A full page has a successor; each next page commits independently under the partition gate.
-          }
-          return;
+          const count = await drainPriorEpochPendingFigures(
+            pool,
+            MAX_DRAIN_LIMIT,
+            {
+              questionId: data.questionId,
+              populationId: data.populationId,
+              partition,
+            },
+            capabilities,
+          );
+          return count === MAX_DRAIN_LIMIT ? more : complete;
         }
         await markPriorEpochRepublishPage(pool, MAX_DRAIN_LIMIT, capabilities);
-        return;
+        return complete;
       }
-
       if (event.type !== AGGREGATE_APPLIED || !Value.Check(RATING_EVENTS()[AGGREGATE_APPLIED], event.data))
         throw new TypeError('Invalid rating aggregate applied event');
-      while ((await drainPublicFigures(pool, partition, undefined, capabilities)) === MAX_DRAIN_LIMIT) {
-        // A full page has a successor; durable prior-epoch work events drive pages on other partitions.
-      }
+      if (await advancePopulationTotalDeliveries(pool, partition, undefined, capabilities)) return more;
+      if (await advancePriorEpochChecks(pool, capabilities)) return more;
+      const count = await publishFigurePage(pool, partition, MAX_DRAIN_LIMIT, capabilities);
+      return count === MAX_DRAIN_LIMIT ? more : complete;
     },
   };
 }
