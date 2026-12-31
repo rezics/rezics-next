@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -65,7 +67,7 @@ function Chooser({
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [page, setPage] = useState<Page>();
+  const [page, setPage] = useState<Page & { pages: CursorPage[] }>();
   const [target, select] = useState<CollectionDestination>();
   const [position, move] = useState<End>(placement?.position ?? 'last');
   const [error, setError] = useState('');
@@ -101,13 +103,14 @@ function Chooser({
     }
   }
 
-  function browse(cursor: string | null = null) {
+  function browse(pages: CursorPage[] = firstCursorPage()) {
+    const cursor = pages.at(-1)?.cursor ?? null;
     void run(async (headers) => {
       select(undefined);
       setPage(undefined);
       const result = await planLists({ data: { viewer, title: title.trim(), cursor }, headers });
       if (!current()) return;
-      if (result) setPage(result);
+      if (result) setPage({ ...result, pages });
       else setError(m.library_collections_read_failed());
     });
   }
@@ -265,16 +268,12 @@ function Chooser({
                     {m.collection_discovery_retry()}
                   </Button>
                 )}
-                {page?.next && (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    className={control}
-                    variant="outline"
-                    onClick={() => browse(page.next)}
-                  >
-                    {m.collection_discovery_next()}
-                  </Button>
+                {page && (
+                  <VisitedPageNavigation
+                    section={m.library_collections_search()}
+                    busy={busy}
+                    {...cursorPageNavigation(page.pages, page.next, browse)}
+                  />
                 )}
                 {admission.current('collection.create') && (
                   <a

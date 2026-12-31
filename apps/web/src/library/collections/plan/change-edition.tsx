@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { PresentedReadingDestination, ReadingDestination } from '@rezics/operations/resource';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -25,14 +27,25 @@ export function ChangeEdition(props: Props) {
   return (
     <details className="text-sm" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <NativeDisclosureSummary className="w-fit font-medium">{planCopy[getLocale()].compare}</NativeDisclosureSummary>
-      {open && <Alternatives {...props} />}
+      {open && (
+        <Alternatives
+          key={JSON.stringify([
+            props.subjectId,
+            props.viewer,
+            getLocale(),
+            props.source.state === 'available' ? props.source.context : PAGE_GLOBAL_CONTEXT,
+          ])}
+          {...props}
+        />
+      )}
     </details>
   );
 }
 
 function Alternatives({ subjectId, viewer, source, busy, replace }: Props) {
   const locale = getLocale();
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const cursor = pages.at(-1)?.cursor ?? null;
   const [chosen, choose] = useState('');
   const current = source.state === 'available' ? source : null;
   const context = current?.context ?? PAGE_GLOBAL_CONTEXT;
@@ -44,9 +57,9 @@ function Alternatives({ subjectId, viewer, source, busy, replace }: Props) {
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) => readCatalogueChapterWindow({ data: options, signal }),
   });
-  const move = (next: string | null) => {
+  const move = (next: CursorPage[]) => {
     choose('');
-    setCursor(next);
+    setPages(next);
   };
   if (page.isPending) return <p role="status">{m.discovery_loading()}</p>;
   if (page.isError || !page.data)
@@ -113,18 +126,11 @@ function Alternatives({ subjectId, viewer, source, busy, replace }: Props) {
       ) : (
         <p>{m.manga_reader_window_empty()}</p>
       )}
-      <div className="flex flex-wrap items-center gap-x-2">
-        {cursor && (
-          <Button type="button" variant="ghost" className="ui-control" onClick={() => move(null)}>
-            {m.book_catalogue_start()}
-          </Button>
-        )}
-        {next && (
-          <Button type="button" variant="ghost" className="ui-control" onClick={() => move(next)}>
-            {m.manga_reader_next()}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation
+        section={m.manga_map_edition()}
+        busy={busy || page.isFetching}
+        {...cursorPageNavigation(pages, next, move)}
+      />
     </div>
   );
 }

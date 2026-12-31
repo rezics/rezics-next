@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -49,7 +51,7 @@ export function AppendPlan({
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [page, setPage] = useState<Page>();
+  const [page, setPage] = useState<Page & { pages: CursorPage[] }>();
   const [run, setRun] = useState<Run>();
   const [error, setError] = useState('');
   const permitted = () =>
@@ -81,13 +83,14 @@ export function AppendPlan({
     }
   }
 
-  function browse(cursor: string | null = null) {
+  function browse(pages: CursorPage[] = firstCursorPage()) {
+    const cursor = pages.at(-1)?.cursor ?? null;
     void perform(async () => {
       setPage(undefined);
       const result = await planLists({ data: { viewer, title: title.trim(), cursor }, headers: token() });
       if (!permitted()) return;
       if (!result) setError(m.library_collections_read_failed());
-      else setPage(result);
+      else setPage({ ...result, pages });
     });
   }
 
@@ -246,17 +249,11 @@ export function AppendPlan({
                   </li>
                 ))}
               </ul>
-              {page.next && (
-                <Button
-                  type="button"
-                  className="ui-control"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => browse(page.next)}
-                >
-                  {m.library_collection_move_more_destinations()}
-                </Button>
-              )}
+              <VisitedPageNavigation
+                section={m.library_collections_search()}
+                busy={busy}
+                {...cursorPageNavigation(page.pages, page.next, browse)}
+              />
             </>
           )}
           {run && (
