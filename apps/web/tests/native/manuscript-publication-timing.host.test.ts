@@ -1,3 +1,4 @@
+import { applyPlacementTitle, documentBar, reviewCommand } from './manuscript-controls.ts';
 import { expect } from 'bun:test';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { Locator, Page, Route } from 'playwright';
@@ -10,7 +11,7 @@ import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } 
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true });
 const editor = (page: Page) => page.locator('[data-slot="manuscript-editor"]');
 const text = (page: Page) => editor(page).getByRole('textbox', { name: 'Chapter text', exact: true });
-const saved = (page: Page) => editor(page).getByText('Draft saved privately.', { exact: true }).waitFor();
+const saved = (page: Page) => documentBar(page).getByText('Private · Saved', { exact: true }).waitFor();
 const opening = 'A field guide to the shoreline';
 const working = 'Notebook draft';
 const title = 'At the waterline';
@@ -63,7 +64,7 @@ async function lostRevision(page: Page, stack: NativeWebStack, path: string, ori
   try {
     const retry = button(editor(page), 'Retry the same operation');
     await measure('save-to-uncertain', async () => {
-      await button(editor(page), 'Save draft').click();
+      await button(documentBar(page), 'Save draft').click();
       await retry.waitFor();
       expect(bodies.length).toBe(1);
     });
@@ -119,7 +120,7 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await form.getByLabel('Book title', { exact: true }).fill(opening);
   await form.getByRole('textbox', { name: 'Opening text', exact: true }).fill('Observations on the coast.');
   await measure('private-book', async () => {
-    await button(form, 'Create private book').click();
+    await button(documentBar(page), 'Create private book').click();
     await open.waitFor();
   });
   await open.click();
@@ -139,7 +140,7 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await text(page).click();
   await page.keyboard.insertText(paragraph);
   await measure('chapter-save', async () => {
-    await button(form, 'Save draft').click();
+    await button(documentBar(page), 'Save draft').click();
     await saved(page);
   });
   const list = await stack.kernel(documents, {}, 'alice');
@@ -162,8 +163,7 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
     await hydrate(page);
     await edit();
   });
-  await form.locator('summary').filter({ hasText: 'Placement title' }).click();
-  await form.getByLabel('Placement title', { exact: true }).fill(title);
+  await applyPlacementTitle(page, title);
   await button(form, 'Review addition to outline').click();
   await measure('append', async () => {
     await button(form, 'Append this saved chapter').click();
@@ -174,7 +174,8 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await button(form, 'Review visibility').click();
   await measure('publish-opening', async () => {
     await button(form, 'Publish opening').click();
-    await button(form, published).waitFor();
+    await (await reviewCommand(page, published)).waitFor();
+    await page.keyboard.press('Escape');
   });
   const live = await ownerHead(stack, book, accountId);
   expect(
@@ -286,10 +287,10 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await page.goto(studio, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
   await button(page, 'Book opening').click();
-  await button(form, published).click();
+  await (await reviewCommand(page, published)).click();
   await measure('withdraw-opening', async () => {
     await button(form, 'Hide book and all releases').click();
-    await form.getByText('Book hidden. Your draft and releases are saved.', { exact: true }).waitFor();
+    await documentBar(page).getByText('Book hidden. Your draft and releases are saved.', { exact: true }).waitFor();
   });
   await measure('old-release-closed', async () => {
     expect((await stack.kernel(exact)).status).toBe(404);

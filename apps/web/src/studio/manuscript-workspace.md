@@ -1,15 +1,26 @@
 # Writing an original Book in Studio
 
 Choose **Create** → **New book** to go straight to the editor. Writers can also start a Book on the
-Studio overview or in **Works**. Enter a title and opening text. Open **Licence and optional references**
-below the text to change the licence or link a Subject. Choose **Create private book**, then
+Studio overview or in **Works**. Enter a title and opening text. Open **Document properties**
+to change the licence or link a Subject. Choose **Create private book**, then
 **New chapter** to begin writing.
 **Open book** leads to the confirmed owner entry and empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
 creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
-Select passage text and choose
+The header shows the current Book and save state. Use **Version history** to inspect a saved
+revision or compare it with the one used by the outline. **Preview** keeps the current draft in
+place. **File** holds imports, backups and recovery. Use **Review** for placement, review copies
+and playtesting. **Insert** opens the available media and chapter tools.
+
+Use **Chapter properties** for the chapter’s licence and Subject references. On a phone, open
+**Document actions** in the header for these controls. Formatting stays at the bottom of the screen.
+Closing a panel returns to the previous selection. If a licence is missing, Save reopens that field.
+The bottom bar shows the body count and whether the outline uses the saved version. Choose **Focus mode**
+to clear the sidebars and formatting strip. **Exit focus mode** or Escape restores them.
+
+Select passage text and choose **Tools** →
 [Ask assistant](../../../../docs/products/platform/agent-handoff.md#revise-part-of-a-draft)
 to compare editable replacements. Applying a selection returns to the same draft.
 Saving, placing a chapter and publishing remain separate decisions.
@@ -28,7 +39,7 @@ credit unchanged until you publish the new opening.
 
 ## Start a chapter from a scene
 
-In an untouched **New chapter**, choose **From chapter** beside **From file**. In the **Reference**
+In an untouched **New chapter**, choose **File** → **From chapter**. In the **Reference**
 list choose **Copy scene** beside a saved draft in this Book. You can also start while reading
 its latest save. The ordinary text reference includes spoilers. Choose directly from the list
 to avoid revealing them.
@@ -56,7 +67,7 @@ choice of a reviewed copy over splitting the original.
 
 ## Start from a file
 
-In **New book** or **New chapter**, choose **From file** before writing in the body.
+In **New book** or **New chapter**, choose **File** → **From file** before writing in the body.
 The opening is the introduction to the Book. Start a separate chapter for the first instalment.
 You can enter a title and choose a licence or Subject references first. The file cannot replace
 those choices, an edited body or a saved draft.
@@ -180,7 +191,7 @@ See [two crossings in one draft](../../../../docs/research/product-visits/sceneo
 
 ## Link a public work to the opening
 
-Open **Book opening** → **Licence and optional references**. Search by name, link or Subject ID.
+Open **Book opening** → **Document properties**. Search by name, link or Subject ID.
 For matching titles, compare the short identifiers and open the public entry to check your choice.
 
 If an entry is missing, choose **Add a public work**. The new tab starts with an empty public form.
@@ -262,14 +273,14 @@ An online reader can open an admitted video after publication. Offline reading k
 To follow a decision, return to **Write** and [play the draft](#play-an-unpublished-chapter).
 
 For a Gamebook, insert a [reader choice](book-structure.md#interactive-chapter-choices) with
-**Reader choice** or `/choice`. You can create a private destination while editing the choice.
+**Insert** → **Reader choice** or `/choice`. You can create a private destination while editing the choice.
 **Add to Book** places that destination at the end of the outline immediately. Save and place
 the chapter that contains the choice separately.
 [Conditional passage](book-structure.md#write-a-conditional-passage) lets you vary the next paragraph
 based on a remembered option, flag or counter. The chapter draft holds the text and rules together.
 
-After saving, choose **Review addition to outline** above the chapter text. This uses the saved title by default. Expand **Placement title** to give the
-chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
+After saving, the outline uses the saved title by default. To propose a different title,
+choose **Review** → **Placement title** and apply it. Choose **Review addition to outline**. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
 to compare the revision and digest before adding a new occurrence at the end of the outline. After confirmation, choose **Resume draft** to revise that occurrence, **New chapter** to continue
 writing or **Edit outline** to organize the Book. For a first release, review the opening’s visibility
 before [preparing the Book](release.md). Preparing a candidate keeps it private.
@@ -333,7 +344,7 @@ the same selection. Read each section, then check all the page breaks in **Print
 
 ## Ask for corrections to one chapter
 
-Open the saved draft in **Chapter drafts**. Under **Draft actions**, choose **Chapter review copy**.
+Open the saved draft in **Chapter drafts**. Choose **Review** → **Chapter review copy**.
 By default, every image stays hidden. Under **Include image descriptions**, check only the
 numbered lines you want to share. Each shows the exact text, even if a drawing appears
 more than once. Only visible top-level images with suitable single-line alt text appear.
@@ -358,7 +369,7 @@ before choosing **Compare returned file**. If the header differs, follow the
 Read each change. Check **Use this paragraph** or **Use this description** where you want
 the correction. Studio protects changed or deleted blocks and images that moved to another
 position. **Cancel** clears both sets of choices.
-**Apply to draft** brings the selected edits into the editor. Use **Undo** under **Draft actions**
+**Apply to draft** brings the selected edits into the editor. Use **Undo** in the confirmation
 immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
 [Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·
 [When to compare in another editor](../../../../docs/research/product-visits/returnproof.md) ·
@@ -399,7 +410,7 @@ keep them or **Discard edit** to fetch the latest version.
 Review the latest text before applying your changes again. Reopening does not retry the failed save
 or update any outline pins.
 
-To recover structured text, reopen the latest private draft and choose **Draft actions** → **Paste body JSON** before
+To recover structured text, reopen the latest private draft and choose **File** → **Restore text from JSON…** before
 editing. Preview the copy and choose **Use as unsaved body**. This replaces the working text and
 images, keeping the current title, licence and Subject references. Review the result before saving.
 Use a plain text copy for bodies over 1 MiB or with unsupported links, media or references.
@@ -410,7 +421,7 @@ Confirming removes just that occurrence from the draft. Earlier releases keep th
 
 ## Play an unpublished chapter
 
-Open a chapter from its placement in the table of contents. Choose **Play draft** →
+Open a chapter from its placement in the table of contents. Choose **Review** → **Play draft** →
 **Play from opening**. Studio uses the Book’s current Gamebook opening when that placement
 is still available, or the first accessible chapter. If Studio cannot reach the current
 release, choose **Retry the same operation** to check its opening again. To try a different opening, choose
@@ -439,7 +450,7 @@ led there.
   add an optional note and choose **Download JSON**. Check for `playtest.json`. If you cancelled
   or the file is missing, choose **Download again**. Leaving the review clears the note.
   Choose **Back to trial** to keep playing. Keep the file private. Open the same Book and
-  language, then **Play draft** → **Open playtest report**. Choose the file and review it
+  language, then **Review** → **Play draft** → **Open playtest report**. Choose the file and review it
   before **Replay**. A changed draft can stop at an earlier decision. Follow **Go to source**
   and use **Replay after edits** after applying a repair.
 - For several paths, choose up to four files together or add them one by one. **Check reports**
@@ -579,7 +590,7 @@ to check the public version. Readers keep the same introduction and chapters at 
   version. Full title lookup stays off while the opening has references, even if a name is unavailable.
   The opening link still works even if catalogue search has no result. You keep control of the original.
   The Wiki remains open to contributors and the references add no author credit.
-- **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
+- **Review** → **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
   The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
 - **Hide entire book…** shows the published title and identifies the current release when available. A
   different draft title appears separately. **Hide book and all releases** stops public access to the
@@ -692,7 +703,7 @@ unavailable chapter prevents editing the whole outline.
 
 ## Move a Book or chapter to Trash
 
-Use **Draft actions** to review the selected Book opening or chapter and confirm its current version.
+Open **File** in the Book opening or unplaced chapter. Review the removal and confirm the current version.
 Moving an opening to Trash hides the whole Book and its releases. Moving a chapter hides it everywhere
 it appears. Other chapters and reused Posts keep their own identities. To remove a single placement,
 edit the outline.

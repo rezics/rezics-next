@@ -1,5 +1,18 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEventHandler } from 'react';
-import { ArrowLeft, BookOpen, Files, LayoutDashboard, ListTree, NotebookTabs, Plus, SquarePen } from 'lucide-react';
+import { Menu } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
+import {
+  ArrowLeft,
+  Ellipsis,
+  BookOpen,
+  Files,
+  LayoutDashboard,
+  ListTree,
+  NotebookTabs,
+  Plus,
+  SquarePen,
+} from 'lucide-react';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
@@ -99,8 +112,9 @@ export function ManuscriptNavigation({
   }) {
   const { bookHref, locale } = book;
   const copy = manuscriptCopy[locale];
-  return (
-    <ShellContextNavigation workspace label={productName('studio', locale)}>
+  const phone = useIsMobile();
+  const destinationsMenu = (
+    <>
       <ManuscriptBookHome {...book} />
       <nav className="grid min-w-0 gap-0.5" aria-label={copy.manuscript}>
         <OverviewLink bookHref={bookHref} locale={locale} className={shellNavigationLinkClass} />
@@ -125,6 +139,28 @@ export function ManuscriptNavigation({
           {m.studio_draft_point_entry({}, { locale })}
         </ShellPathLink>
       </nav>
+    </>
+  );
+  return (
+    <ShellContextNavigation workspace label={productName('studio', locale)}>
+      {revision && placement && !phone ? (
+        <div className="studio-contents-heading flex min-w-0 items-center justify-between gap-2 ps-2 pe-1">
+          <h2 className="font-semibold">{m.studio_book_outline_heading({}, { locale })}</h2>
+          <Menu
+            title={copy.manuscript}
+            closeOnNavigation
+            navigationScope={placement}
+            trigger={
+              <Button type="button" variant="ghost" size="icon" aria-label={copy.manuscript} title={copy.manuscript}>
+                <Ellipsis />
+              </Button>
+            }
+            content={<div className="w-60 max-w-full">{destinationsMenu}</div>}
+          />
+        </div>
+      ) : (
+        destinationsMenu
+      )}
       {revision && placement && (
         <ChapterNavigation
           key={revision}
@@ -238,13 +274,6 @@ function ChapterNavigation({
           }}
         />
       )}
-      <PageActions
-        locale={locale}
-        pages={pages}
-        more={query ? authorCopy[locale].search : label}
-        error={choiceCopy[locale].failed}
-        {...(query ? { match } : {})}
-      />
       {!matches.length && !currentMatches && !pages.pending && !pages.error && (
         <p role="status" className="studio-help px-3">
           {choiceCopy[locale].noResults}
@@ -294,6 +323,13 @@ function ChapterNavigation({
           );
         })}
       </SidebarMenu>
+      <PageActions
+        locale={locale}
+        pages={pages}
+        more={query ? authorCopy[locale].search : label}
+        error={choiceCopy[locale].failed}
+        {...(query ? { match } : {})}
+      />
     </section>
   );
 }

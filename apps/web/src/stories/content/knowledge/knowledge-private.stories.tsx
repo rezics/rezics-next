@@ -339,6 +339,9 @@ type Story = StoryObj<typeof meta>;
 
 async function revealExact(canvasElement: HTMLElement, value: string) {
   const element = within(canvasElement).getAllByText(shortenIdentifier(value), { exact: true })[0]!;
+  if (element.closest('[hidden]')) {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: m.knowledge_workspace_metadata() }));
+  }
   const parents: HTMLDetailsElement[] = [];
   for (let node = element.parentElement; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement) parents.unshift(node);

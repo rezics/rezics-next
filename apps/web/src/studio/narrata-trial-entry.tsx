@@ -58,7 +58,7 @@ export function TryChoice({ markerId }: { markerId: string }) {
   );
 }
 
-export function TrialActions({ compact = false }: { compact?: boolean }) {
+export function useTrialMenu() {
   const trial = useContext(TrialContext);
   if (!trial) return null;
   const copy = trialMenuCopy(trial.locale);
@@ -72,17 +72,23 @@ export function TrialActions({ compact = false }: { compact?: boolean }) {
   entries.push({ type: 'item', label: copy.inspect, icon: <GitBranch />, onSelect: () => launch({ kind: 'inspect' }) });
   entries.push({ type: 'item', label: copy.audit, icon: <ListChecks />, onSelect: () => launch({ kind: 'audit' }) });
   entries.push({ type: 'item', label: copy.report, icon: <FileInput />, onSelect: () => launch({ kind: 'report' }) });
+  return { label: copy.menu, disabled: trial.disabled, entries };
+}
+
+export function TrialActions({ compact = false }: { compact?: boolean }) {
+  const menu = useTrialMenu();
+  if (!menu) return null;
   return (
     <Menu
-      title={copy.menu}
-      entries={entries}
+      title={menu.label}
+      entries={menu.entries}
       trigger={
         compact ? (
-          <ToolbarButton label={copy.menu} icon={<Play />} disclosure compact disabled={trial.disabled} />
+          <ToolbarButton label={menu.label} icon={<Play />} disclosure compact disabled={menu.disabled} />
         ) : (
-          <Button type="button" className="ui-control" variant="outline" disabled={trial.disabled}>
+          <Button type="button" className="ui-control" variant="outline" disabled={menu.disabled}>
             <Play aria-hidden />
-            {copy.menu}
+            {menu.label}
             <ChevronDown aria-hidden />
           </Button>
         )

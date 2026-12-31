@@ -294,7 +294,10 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
       sessionBound={false}
       navigationMessages={workbenchCopy[locale].departure}
       fallbackFocus={() => {
-        const title = workspace.current?.querySelector<HTMLElement>('.studio-manuscript-heading');
+        const name = workspace.current
+          ?.querySelector('[data-slot="manuscript-editor"]')
+          ?.getAttribute('aria-labelledby');
+        const title = name ? workspace.current?.ownerDocument.getElementById(name) : null;
         const menu = title?.querySelector('button');
         return menu?.getClientRects().length ? menu : (title ?? null);
       }}

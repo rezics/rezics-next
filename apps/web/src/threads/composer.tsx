@@ -1849,7 +1849,7 @@ function PostComposerContent<T, Context = undefined>({
             <Input
               ref={titleHost}
               id="thread-title"
-              className="h-12 min-w-0 max-w-full text-lg font-medium md:text-xl"
+              className="h-12 min-w-0 max-w-full text-lg font-medium focus-visible:border-input focus-visible:ring-0 md:text-xl"
               aria-invalid={title.length > threadTitleCodeUnitLimit}
               value={title}
               onChange={(event) => {
@@ -1878,7 +1878,6 @@ function PostComposerContent<T, Context = undefined>({
             </div>
           ) : null}
           <RichTextEditor
-            groupInserts={!!opening}
             allowVideo={!publishing.author.publishingAs}
             accountPreferencesActive={accountPreferencesActive}
             key={editorGeneration}

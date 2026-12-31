@@ -1,0 +1,61 @@
+.editor-draft-strip > [data-slot='editor-workbench'] {
+  margin: 0;
+}
+.editor-draft-strip [data-slot='editor-tool-strip'] {
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--muted) 52%, var(--background));
+}
+.editor-draft-strip:has([data-docked]) {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: max(var(--editor-keyboard-inset, 0px), var(--bottom-nav-height, 0px));
+  z-index: 40;
+  border-block-start: 1px solid var(--border);
+}
+.editor-draft-layout {
+  display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  align-items: start;
+  gap: 1rem;
+  container: draft / inline-size;
+}
+.editor-draft-panel {
+  order: 1;
+  min-inline-size: 0;
+  inline-size: min(35%, 21rem);
+  padding: 0.75rem 1rem 1rem;
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  outline: none;
+}
+.editor-draft-panel[hidden] {
+  display: none;
+}
+.editor-draft-panel input {
+  border-radius: var(--radius-md);
+}
+.editor-draft-page {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 1.5rem clamp(1.25rem, 5cqi, 3rem);
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background-color: var(--background);
+}
+@container draft (width < 46rem) {
+  .editor-draft-panel {
+    order: -1;
+    width: 100%;
+    max-height: 50dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .editor-draft-page {
+    flex-basis: 100%;
+    border: 0;
+    padding: 0.25rem 0;
+  }
+}

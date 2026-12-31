@@ -167,7 +167,7 @@ before you choose **Save draft**, which replaces the reviewed draft with your ed
 In a new book, open the first chapter from the table of contents. Write a scene in which a
 ferryman asks to borrow your lamp.
 
-1. Start a new paragraph after the ferryman’s question. Choose **Reader choice** or type
+1. Start a new paragraph after the ferryman’s question. Choose **Insert** → **Reader choice** or type
    `/choice`. Write “Lend him the lamp” and “Keep it”. Leave both on **Keep reading**.
    Expand **Keep reading** under “Lend him the lamp”, open **Reply and rules**, turn on
    **Remember this option** and choose **Apply**.
@@ -176,7 +176,7 @@ ferryman asks to borrow your lamp.
    choose **Previous choice**, **This chapter** and “Lend him the lamp”. Leave **Chosen**
    selected. Each alternative needs at least one condition. Readers see the first one
    whose conditions all hold. If none match, they see the default. Apply the passage.
-3. Choose **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
+3. Choose **Review** → **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
    water. Expand **Story state** on a phone. Choose **Rewind here** beside the decision. Keep the lamp and
    check for the default line. **Back to editing** returns to the chapter. Choose **Replay after
    edits** to check a changed rule.
@@ -223,7 +223,7 @@ outline and the published book.
 
 ## Start another chapter with a scene
 
-Before typing in **New chapter**, choose **From chapter**. In **Reference**, select **Copy scene**
+Before typing in **New chapter**, choose **File** → **From chapter**. In **Reference**, select **Copy scene**
 beside the saved chapter. Search for a heading or choose **Blocks** to find a line. Check the opening
 words and block numbers if two scenes share a title. Adjust the first and last block to leave
 out any flagged content. Review the title and formatted passage, then choose **Apply to draft**.
@@ -291,7 +291,7 @@ prepare and share a chat transcript.
 
 ## Check a returned chapter
 
-Open a saved chapter. Under **Draft actions → Chapter review copy**, select the ID beside
+Open a saved chapter. Under **Review → Chapter review copy**, select the ID beside
 **Current saved draft** to copy the full version ID. Keep it with the original download.
 Images stay out of the file. To share a description, check its numbered line under
 **Include image descriptions**. If a drawing appears twice, choose each use separately.

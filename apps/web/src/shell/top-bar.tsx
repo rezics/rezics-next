@@ -60,12 +60,13 @@ function useCompactSearchWidth(compact: boolean) {
 
 /** The same search mount serves the site, product workspaces and compact Zone toolbar. */
 export function TopBar({
+  documentSlot,
   skipNavigation,
   navigation,
   logo,
   search,
   actions,
-}: Record<'skipNavigation' | 'navigation' | 'logo' | 'search' | 'actions', ReactNode>) {
+}: Record<'skipNavigation' | 'navigation' | 'logo' | 'search' | 'actions', ReactNode> & { documentSlot?: ReactNode }) {
   const zoneHeader = useShellZoneHeader();
   const zone = zoneHeader?.origin;
   const state = zoneHeader?.state ?? 'normal';
@@ -137,7 +138,9 @@ export function TopBar({
           hidden={!compactZone}
           className="min-w-0 max-w-[calc(100%_-_2.75rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
         />
+        {documentSlot}
         <div
+          data-shell-search-space
           ref={space}
           className={
             product

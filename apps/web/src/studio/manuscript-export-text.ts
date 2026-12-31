@@ -1,4 +1,5 @@
-import { countDocumentText, documentText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import { writingWordCount } from './writing-word-count';
+import { documentText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { HostedDocumentTarget } from './hosted-contract';
 import type { ManuscriptView } from './manuscript-document';
 
@@ -110,13 +111,7 @@ function manuscriptText(body: DocumentSnapshot, format: ManuscriptFormat) {
     const text = documentText({ ...body, doc: project(body.doc) });
     if (!text.trim() || (media && !documentText(body).trim()) || !text.isWellFormed() || text.includes('\0'))
       throw new ExportStopped('unsupported');
-    const counts = countDocumentText(text);
-    let words = counts.runs;
-    if (counts.needsSegmentation && typeof Intl.Segmenter === 'function') {
-      words = 0;
-      for (const item of new Intl.Segmenter(format.locale, { granularity: 'word' }).segment(text))
-        if (item.isWordLike) words++;
-    }
+    const words = writingWordCount(text, format.locale);
     return { text, media, words };
   } catch {
     throw new ExportStopped('unsupported');

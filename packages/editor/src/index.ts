@@ -2,6 +2,7 @@ export type { ReviewedPassage } from './components/editor-section-range.ts';
 export type { PassageEdit, PassageEditReader } from './components/editor-passage-edit.ts';
 export { findSnapshotPassages, type EditorPassage } from './components/editor-find.tsx';
 export { RichTextEditor, type ReplyEditorMode, type RichTextEditorProps } from './components/rich-text-editor.tsx';
+export { productLabelsForLanguage } from './components/editor-upstream/reactjs-tiptap-editor/control-labels.ts';
 export { richTextEditorLabels, type RichTextEditorLabels } from './components/editor-labels.ts';
 export type {
   ImageUploader,
@@ -54,4 +55,5 @@ export type {
   EditorExtensionTools,
 } from './components/editor-extension-commands.ts';
 
+export { EditorExtensionAction } from './components/editor-extension-action.tsx';
 export type { InlineQuery } from './components/editor-inline-query.tsx';

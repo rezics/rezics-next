@@ -1,4 +1,4 @@
-/* The heading and prose share a page. Keep the editor's own reading width and focus outline. */
+/* The heading and prose share a page with the editor's own reading width. */
 .knowledge-writing > [data-editor-surface] {
   border: 0;
   border-radius: 0;
@@ -6,8 +6,16 @@
 
 .knowledge-writing [data-editor-surface] .ProseMirror {
   --editor-gutter: 0.25rem;
+  padding-block-start: 0.375rem;
 }
 
 .knowledge-writing [data-block-id] {
   scroll-margin-block: calc(var(--shell-header-height, 4rem) + 5rem) 7rem;
+}
+
+.editor-draft-layout:has(.knowledge-writing) .editor-draft-panel {
+  scroll-margin-top: calc(var(--shell-header-height, 4rem) + 10rem);
+}
+.editor-draft-layout:has(.knowledge-writing) .editor-draft-panel dl {
+  grid-template-columns: minmax(0, 1fr);
 }

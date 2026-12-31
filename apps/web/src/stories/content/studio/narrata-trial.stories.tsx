@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -31,10 +32,26 @@ export const Draft: StoryObj<typeof meta> = {
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareTrial} />,
 };
 
+async function trialActions(canvasElement: HTMLElement, name: string) {
+  const page = within(canvasElement.ownerDocument.body);
+  const controls = writingControlsCopy(getLocale());
+  const phone = await waitFor(
+    () => page.queryByRole('button', { name: controls.menu }) ?? page.getByRole('button', { name: controls.review }),
+    ready,
+  );
+  await userEvent.click(phone);
+  if (phone.getAttribute('aria-label') === controls.menu) {
+    await userEvent.click(await page.findByRole('button', { name: controls.review }, ready));
+    await userEvent.click(await page.findByRole('button', { name }, ready));
+  } else {
+    await userEvent.hover(await page.findByRole('menuitem', { name }, ready));
+  }
+}
+
 async function openTrial(canvasElement: HTMLElement) {
   const page = within(canvasElement.ownerDocument.body);
   const copy = trialCopy(getLocale());
-  await userEvent.click(await page.findByRole('button', { name: copy.menu }, ready));
+  await trialActions(canvasElement, copy.menu);
   await userEvent.click(await page.findByText(copy.play, {}, ready));
   const trial = within(await page.findByRole('dialog', { name: copy.trial }, ready));
   const choose = async (name: string) => {
@@ -82,7 +99,7 @@ export const DelayedOpening: StoryObj<typeof meta> = {
     const page = within(canvasElement.ownerDocument.body);
     const locale = getLocale();
     const copy = trialMenuCopy(locale);
-    await userEvent.click(await page.findByRole('button', { name: copy.menu }, ready));
+    await trialActions(canvasElement, copy.menu);
     await userEvent.click(await page.findByText(copy.play, {}, ready));
     const retry = await page.findByRole('button', { name: m.studio_workspace_retry({}, { locale }) }, ready);
     await userEvent.click(retry);

@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../src/studio/writing-controls-copy';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
@@ -470,7 +471,7 @@ test('native composer completion clears operands even when completion wording di
       const clipboardData = new dom.window.DataTransfer();
       clipboardData.setData('text/html', '<h2>New private body</h2>');
       editor.dispatchEvent(new dom.window.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-      (v.host.querySelector('.studio-native-create details:last-of-type summary') as HTMLElement).click();
+      v.button(writingControlsCopy('ja').properties).click();
     });
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
     await v.change(field(m.own_drafts_media()), 'media');
@@ -478,6 +479,7 @@ test('native composer completion clears operands even when completion wording di
     await waitFor(() => expect(v.title().value).toBe('Created <原稿>'));
     expect(v.host.textContent).toContain('Different safe receipt text');
     await v.click(workbenchCopy.ja.newDraft);
+    await v.click(writingControlsCopy('ja').properties);
     expect(getByRole(v.host, 'group', { name: m.studio_account_review_destination() }).textContent).toContain(
       m.ctxw_global(),
     );

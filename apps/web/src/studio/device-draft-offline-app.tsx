@@ -236,9 +236,18 @@ function OfflineDraftEditor({ entry, vault }: Opened) {
       <p role="status">
         {status === 'unavailable' ? copy.editorUnavailable : status === 'changed' ? copy.editorChanged : copy[status]}
       </p>
-      {status === 'unavailable' ? <Button className="ui-control" onClick={() => void save()}>{copy.retry}</Button> : null}
+      {status === 'unavailable' ? (
+        <Button className="ui-control" onClick={() => void save()}>
+          {copy.retry}
+        </Button>
+      ) : null}
       <label htmlFor="offline-draft-title">{copy.title}</label>
-      <Input id="offline-draft-title" value={local.title} onChange={(event) => change({ title: event.target.value })} />
+      <Input
+        className="focus-visible:border-input focus-visible:ring-0"
+        id="offline-draft-title"
+        value={local.title}
+        onChange={(event) => change({ title: event.target.value })}
+      />
       <RichTextEditor
         {...editorLanguage}
         value={local.body}

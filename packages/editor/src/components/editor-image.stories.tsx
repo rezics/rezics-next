@@ -85,10 +85,15 @@ async function caret(canvasElement: HTMLElement, offset = 7) {
   document.dispatchEvent(new Event('selectionchange'));
   return textbox;
 }
+async function openImagePicker(canvasElement: HTMLElement) {
+  await userEvent.click(within(canvasElement).getByRole('button', { name: 'Insert' }));
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Image' }));
+}
+
 async function choose(canvasElement: HTMLElement, alt = '') {
   const canvas = within(canvasElement);
   await caret(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: 'Image' }));
+  await openImagePicker(canvasElement);
   const panel = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Insert image' }));
   await userEvent.upload(panel.getByLabelText('Choose image file'), file());
   if (alt) await userEvent.type(panel.getByRole('textbox', { name: 'Alt text' }), alt);
@@ -453,7 +458,7 @@ async function chooseLifetimeFile(canvasElement: HTMLElement, name: string, alt:
     await waitFor(() => expect(textbox).toHaveAttribute('aria-activedescendant', option.id));
     await userEvent.keyboard('{Enter}');
   } else {
-    await userEvent.click(canvas.getByRole('button', { name: 'Image' }));
+    await openImagePicker(canvasElement);
   }
   const panel = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Insert image' }));
   await userEvent.upload(panel.getByLabelText('Choose image file'), file(name));
@@ -479,7 +484,7 @@ export const UploadImage: Story = {
     const makeReadOnly = canvas.getByRole('button', { name: 'Make read only' });
 
     await lifetimeCaret(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Image' }));
+    await openImagePicker(canvasElement);
     const chooser = within(await page.findByRole('dialog', { name: 'Insert image' }));
     const description = chooser.getByRole('textbox', { name: 'Alt text' });
     await userEvent.type(description, 'A lighthouse');
@@ -498,7 +503,7 @@ export const UploadImage: Story = {
     await waitFor(() => expect(page.queryByRole('dialog', { name: 'Insert image' })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Enable editor' }));
     await lifetimeCaret(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Image' }));
+    await openImagePicker(canvasElement);
     await page.findByRole('dialog', { name: 'Insert image' });
     makeReadOnly.click();
     await waitFor(() => expect(page.queryByRole('dialog', { name: 'Insert image' })).toBeNull());
@@ -695,7 +700,9 @@ export const UploadImage: Story = {
     expect(images(uploadLifetime.value.current)).toHaveLength(0);
 
     await userEvent.click(canvas.getByRole('button', { name: 'Use blocks profile' }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Image' })).toBeInTheDocument());
+    await userEvent.click(await canvas.findByRole('button', { name: 'Insert' }));
+    await expect(await page.findByRole('button', { name: 'Image' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     textbox = await lifetimeCaret(canvasElement, 0);
     paste(textbox, [file('fresh-profile.png')]);
     await waitFor(() => expect(uploadLifetime.calls).toHaveLength(47));

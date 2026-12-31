@@ -1,3 +1,4 @@
+import { productLabelsForLanguage } from '@rezics/editor';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -97,8 +98,15 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(within(toolbar).getByRole('button', { name: m.editor_bold() }));
   await userEvent.keyboard(' A new detail.');
   await userEvent.click(composer.getByRole('button', { name: m.thread_reply_full_editor() }));
-  await expect(composer.getByRole('button', { name: m.editor_workbench_command_palette() })).toBeVisible();
-  await expect(composer.getByRole('button', { name: m.board_preview_board() })).toBeVisible();
+  const labels = productLabelsForLanguage(getLocale());
+  if (!composer.queryByRole('button', { name: m.editor_workbench_command_palette() })) {
+    await userEvent.click(composer.getByRole('button', { name: labels.moreTools }));
+    await expect(await composer.findByRole('button', { name: m.editor_workbench_command_palette() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+  }
+  await userEvent.click(composer.getByRole('button', { name: labels.blockInsert }));
+  await expect(await screen.findByRole('button', { name: m.board_preview_board() })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(composer.getByRole('button', { name: m.thread_reply_quick() }));
   await expect(composer.queryByRole('toolbar')).toBeNull();
   await expect(composer.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
@@ -299,7 +307,8 @@ export const NewThreadLong: Story = {
     await longThreadPlay(context);
     const view = within(context.canvasElement);
     const attach = async (name: string) => {
-      await userEvent.click(view.getByRole('button', { name: m.editor_image() }));
+      await userEvent.click(view.getByRole('button', { name: productLabelsForLanguage(getLocale()).blockInsert }));
+      await userEvent.click(await screen.findByRole('button', { name: m.editor_image() }));
       const dialog = await screen.findByRole('dialog', { name: m.editor_insert_image() });
       await userEvent.upload(
         within(dialog).getByLabelText(m.editor_upload_file()),

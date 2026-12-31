@@ -351,7 +351,8 @@ function watchMedia(page: Page) {
   return hops;
 }
 async function chooseImage(page: Page, alt: string) {
-  await page.locator('main').getByRole('button', { name: 'Image', exact: true }).click();
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  await page.getByRole('button', { name: 'Image', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Insert image' });
   await dialog.getByLabel('Choose image file').setInputFiles({ name: 'chart.png', mimeType: 'image/png', buffer: png });
   await dialog.getByLabel('Alt text').fill(alt);

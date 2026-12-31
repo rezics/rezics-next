@@ -6,6 +6,7 @@ import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
 import { ProductHeader } from './product-header';
+import { DocumentBarHost, DocumentBarSlot } from './document-bar';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
@@ -727,6 +728,7 @@ function ShellContent({
   const product = useShellProduct();
   const workspace = useShellWorkspaceNavigation();
   const showNavigation = !product || workspace;
+  const [documentBar, setDocumentBar] = useState<HTMLDivElement | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
   useLayoutEffect(() => {
     setRailCollapsed(document.documentElement.dataset.nav === 'collapsed');
@@ -837,6 +839,9 @@ function ShellContent({
           >
             <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
             <TopBar
+              documentSlot={
+                product === 'studio' && <DocumentBarSlot target={setDocumentBar} navigation={showNavigation} />
+              }
               skipNavigation={
                 <a href="#main-content" className={skipLink}>
                   {m.shell_skip_to_content()}
@@ -895,7 +900,9 @@ function ShellContent({
                         : 'max-w-5xl',
                   )}
                 >
-                  <WithinMain value>{children}</WithinMain>
+                  <DocumentBarHost.Provider value={documentBar}>
+                    <WithinMain value>{children}</WithinMain>
+                  </DocumentBarHost.Provider>
                 </div>
               </SidebarInset>
             </div>

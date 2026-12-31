@@ -70,7 +70,7 @@ if you see a catalogue work with that name. Keep the same capitalization and pun
 Compare Book IDs and choose **Read opening**. Chapter availability depends on the current release.
 
 To check an existing catalogue record, choose **Check this title in Books** in the share dialog.
-Review the work and edition before adding a reference in **Book opening** → **Licence and optional references**.
+Review the work and edition before adding a reference in **Book opening** → **Document properties**.
 
 ## Publish the first chapters or replace the table of contents
 

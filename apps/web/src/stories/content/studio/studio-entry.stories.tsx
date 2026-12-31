@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -475,6 +476,7 @@ export const NewDraft: Story = {
     await expect(composer.getByRole('textbox', { name: m.studio_account_body() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeNull();
     await expect(composer.queryByRole('textbox', { name: m.realm_picker_input() })).toBeNull();
+    await userEvent.click(composer.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
     await expect(composer.getByRole('group', { name: m.studio_account_review_destination() })).toHaveTextContent(
       m.ctxw_global(),
     );

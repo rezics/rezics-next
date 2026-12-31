@@ -1,4 +1,5 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { BookMarked } from 'lucide-react';
+import { EditorExtensionAction } from './editor-extension-action.tsx';
 import type { Editor, EditorEvents } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { useEditorState } from '@tiptap/react';
@@ -179,12 +180,13 @@ export function EditorInlineQuery({
   }
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
+      <EditorExtensionAction
+        id="reference"
+        label={options.label}
+        icon={BookMarked}
+        hint={trigger}
         disabled={!available}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
+        onSelect={() => {
           if (!isCurrent() || editor.view.composing) return;
           const blockId = anchor(editor);
           if (!blockId) return;
@@ -194,9 +196,7 @@ export function EditorInlineQuery({
           const from = selection.from;
           update({ doc, selection, from, start: from, to: from, blockId, id: ++generation.current });
         }}
-      >
-        {options.label} <kbd className="text-muted-foreground">{trigger}</kbd>
-      </Button>
+      />
       {request && (
         <div
           ref={panel}

@@ -5,7 +5,10 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import type { Editor } from '@tiptap/core';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useState } from 'react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { BookA } from 'lucide-react';
+import { EditorExtensionAction } from './editor-extension-action.tsx';
 import {
   applyGlossaryPaste,
   glossaryPasteFits,
@@ -103,7 +106,6 @@ export function EditorGlossaryPasteControl({
   isCurrent: () => boolean;
 }) {
   const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<GlossaryPasteFormat>('terms');
   const [input, setInput] = useState('');
@@ -139,7 +141,6 @@ export function EditorGlossaryPasteControl({
     setResult(null);
     setSelected(new Set());
     setMessage(status);
-    trigger.current?.focus();
   }
 
   function review() {
@@ -173,28 +174,30 @@ export function EditorGlossaryPasteControl({
   }
 
   return (
-    <div className="mt-3 min-w-0 space-y-3 border-t border-border pt-3">
-      <Button
-        ref={trigger}
-        id={`${id}-trigger`}
-        type="button"
-        variant="outline"
-        className={buttonClass}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        disabled={disabled && !open}
-        onClick={() => {
-          if (open) close();
-          else {
-            setMessage('');
-            setOpen(true);
-          }
+    <>
+      <EditorExtensionAction
+        id="glossary"
+        icon={BookA}
+        label={labels.title}
+        disabled={!!disabled}
+        onSelect={() => {
+          if (!isCurrent() || editor.view.composing) return;
+          setMessage('');
+          setOpen(true);
         }}
+      />
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+        title={labels.title}
+        description={null}
+        closeLabel={labels.cancel}
+        finalFocus={() => (isCurrent() ? editor.view.dom : false)}
+        className="sm:max-w-2xl"
       >
-        {labels.title}
-      </Button>
-      {open ? (
-        <section id={id} aria-labelledby={`${id}-trigger`} className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3">
           <div
             className="grid min-w-0 gap-3 sm:grid-cols-2"
             onKeyDown={(event) => {
@@ -377,13 +380,18 @@ export function EditorGlossaryPasteControl({
               </Button>
             </div>
           ) : null}
-        </section>
-      ) : null}
-      {message ? (
+          {typeof message === 'string' && message && (
+            <p role="status" className="text-sm">
+              {message}
+            </p>
+          )}
+        </div>
+      </ResponsiveDialog>
+      {typeof message !== 'string' && (
         <p role="status" className="text-sm">
-          {typeof message === 'string' ? message : labels.added}
+          {labels.added}
         </p>
-      ) : null}
-    </div>
+      )}
+    </>
   );
 }
