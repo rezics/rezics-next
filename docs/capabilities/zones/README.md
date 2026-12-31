@@ -156,7 +156,10 @@ removes the covered text.
 The directory can include up to three section links in home-document order. Each comes from a
 top-level `Section` with a readable title and an explicit `moreRoute`. Its destination must appear in
 the public navigation and open without source reads. Only the route and the disclosed localized
-title are returned. A section link adds no source access.
+title are returned. A section link adds no source access. If a [withheld structural
+value](reading.md#static-configured-page-runtime-and-cost) conceals Home, skip that Zone.
+If it conceals a section destination, skip that link. Both cases keep the current window
+and its continuation usable. Other read failures still propagate.
 
 The directory seeks a partial public index in ascending Zone ID order, with the primary language as
 the leading key when requested. A page examines at most the
