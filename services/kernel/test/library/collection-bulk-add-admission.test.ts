@@ -1,8 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
-import { createGrantCommands } from '../../src/access/grant-commands.ts';
-import { readCollectionBulkInitiator } from '../../src/library/collection-bulk-operation.ts';
 import { runCollectionBulkPage } from '../../src/library/collection-bulk-work.ts';
 import { pageCollectionBulkManifest, readCollectionBulk } from '../../src/library/collection-bulk-store.ts';
 import { withConnection } from '../../src/database/pool.ts';
@@ -13,8 +10,9 @@ const key = () => randomUUID();
 const clock = () => new Date();
 
 beforeAll(async () => {
-  f = await createProfileEntryFixture();
-});
+  f = await createProfileEntryFixture({ ownerScopes: ['collection:create', 'collection:read', 'collection:update'] });
+  expect((await f.send('steward', 'POST', '/v1/platform/exposure/collections:open')).status).toBe(200);
+}, 120000);
 afterAll(async () => {
   await f?.close();
 });
@@ -40,8 +38,8 @@ async function preview(collectionId: string, subjectIds: string[], requestKey = 
   return { response, requestKey };
 }
 
-async function worker() {
-  const dependencies = {
+function worker(scopes = f.owner.actor.scopes) {
+  return {
     pool: f.pool,
     access: f.access,
     tokens: f.tokens,
@@ -49,13 +47,8 @@ async function worker() {
     readConsent: async () => ({
       actorAccountId: f.owner.actor.accountId,
       clientId: f.owner.actor.clientId,
-      scopes: f.owner.actor.scopes,
+      scopes,
     }),
-  };
-  return {
-    ...dependencies,
-    readInitiator: readCollectionBulkInitiator,
-    initiators: createInitiatorRestorer({ ...dependencies, readOperation: readCollectionBulkInitiator }),
   };
 }
 
@@ -126,7 +119,7 @@ test('explicit add preview stores native targets without membership effects; rep
   expect((await f.send('owner', 'POST', `/v1/libraryOperations/${operationId}:confirm`, {}, confirmKey)).status).toBe(
     200,
   );
-  const runtime = await worker();
+  const runtime = worker();
   await runCollectionBulkPage(runtime, { route, operationId });
   await runCollectionBulkPage(runtime, { route, operationId });
   const result = await outcomes(operationId);
@@ -155,13 +148,13 @@ test('represented subjects skip and capacity failures stay individual outcomes',
   const created = (await response.json()) as { operation: { id: string; route: number } };
   const { id: operationId, route } = created.operation;
   await withConnection(f.pool, (tx) =>
-    tx.query('UPDATE library.collection SET member_count=1000 WHERE route=$1 AND collection_id=$2', [
+    tx.query('UPDATE library.collection SET member_count=2147483647 WHERE route=$1 AND collection_id=$2', [
       route,
       collectionId,
     ]),
   );
   expect((await f.send('owner', 'POST', `/v1/libraryOperations/${operationId}:confirm`, {}, key())).status).toBe(200);
-  await runCollectionBulkPage(await worker(), { route, operationId });
+  await runCollectionBulkPage(worker(), { route, operationId });
   expect((await outcomes(operationId)).outcomes.map(({ state, reason }) => [state, reason])).toEqual([
     ['no_effect', null],
     ['failed', 'collection_full'],
@@ -172,7 +165,7 @@ test('represented subjects skip and capacity failures stay individual outcomes',
   ).toEqual([represented]);
 });
 
-test('a destination that loses authority remains the stored target through confirmation', async () => {
+test('loss of current Collection write consent cannot redirect or apply a confirmed addition', async () => {
   const destination = await collection('Original destination');
   const otherDestination = await collection('Replacement destination');
   const subjectId = await f.createSubject('game', 'Authority target');
@@ -180,30 +173,6 @@ test('a destination that loses authority remains the stored target through confi
   expect(response.status).toBe(201);
   const created = (await response.json()) as { operation: { id: string; route: number } };
   const { id: operationId, route } = created.operation;
-  const ownerRole = await withConnection(f.pool, (tx) =>
-    tx.query<{ valid: string }>(
-      `SELECT valid::text AS valid FROM access.resource_role_grant
-       WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_id=$3
-         AND grant_role='library.collection.owner'`,
-      [route, destination, f.owner.actor.accountId],
-    ),
-  );
-  expect(ownerRole.rows).toHaveLength(1);
-  await createGrantCommands({
-    pool: f.pool,
-    access: f.access,
-    managementAction: 'access:grant',
-    clock,
-  }).transferRealmOwner(
-    { pool: f.pool, actor: f.steward.actor, deadline: Date.now() + 30_000 },
-    {
-      resource: { route, id: destination },
-      fromAccountId: f.owner.actor.accountId,
-      toAccountId: f.other.actor.accountId,
-      previousValid: ownerRole.rows[0]!.valid,
-      key: key(),
-    },
-  );
   const confirmKey = key();
   expect((await f.send('owner', 'POST', `/v1/libraryOperations/${operationId}:confirm`, {}, confirmKey)).status).toBe(
     200,
@@ -222,8 +191,12 @@ test('a destination that loses authority remains the stored target through confi
   if (stored.operation?.request.action !== 'add_to_collection') throw new Error('Expected stored add intent');
   expect(stored.operation.request.collectionId).toBe(destination);
   expect(stored.targets.map(({ target }) => target.collectionId)).toEqual([destination]);
-  await runCollectionBulkPage(await worker(), { route, operationId });
-  expect((await outcomes(operationId)).outcomes[0]).toMatchObject({ state: 'cancelled', reason: 'authority_lost' });
-  const replacementMembers = await f.send('owner', 'GET', `/v1/collections/${otherDestination}/members`);
-  expect(((await replacementMembers.json()) as { members: unknown[] }).members).toHaveLength(0);
+  const reduced = worker(f.owner.actor.scopes.filter((action) => action !== 'collection:update'));
+  await runCollectionBulkPage(reduced, { route, operationId });
+  expect((await outcomes(operationId)).outcomes[0]).toMatchObject({ state: 'denied', reason: 'authority_lost' });
+  for (const id of [destination, otherDestination]) {
+    const members = await f.send('owner', 'GET', `/v1/collections/${id}/members`);
+    expect(members.status).toBe(200);
+    expect((await members.json()).members).toHaveLength(0);
+  }
 });
