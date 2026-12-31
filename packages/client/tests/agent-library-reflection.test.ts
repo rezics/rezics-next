@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { rezicsAgent } from '@rezics/client/agent';
+import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { json } from './recording-client.ts';
 
 function paired(replies: Response[], { allowDiscard = false, deny = '' } = {}) {
@@ -440,4 +441,260 @@ test('assessments retain zero, absent, explicit null and historical unknown in t
   const url = new URL(sent[0]!.url);
   expect(url.pathname).toBe('/v1/libraryReadingInsightsAssessments');
   expect(url.search).toBe('');
+});
+
+test('paired bookmark discovery lists only release labels and cannot fetch a body or switch branches under a partial grant', async () => {
+  const edition = { catalogueId: Bun.randomUUIDv7(), publicationRevisionId: Bun.randomUUIDv7() };
+  const label = { id: Bun.randomUUIDv7(), name: 'Private label' };
+  const cursor = 'next?+/=';
+  const first = { items: [{ ...edition, rows: [label] }], nextCursor: cursor };
+  const tool = 'library_hosted_bookmarks';
+  const directory = paired([json(200, first), json(200, { items: [], nextCursor: null })], {
+    deny: 'passage_bookmarks.list',
+  });
+  await expect(directory.agent.call(tool, {})).rejects.toThrow('directory');
+  await expect(directory.agent.call(tool, { edition })).rejects.toThrow('host grant');
+  expect(await directory.agent.call(tool, { directory: true })).toEqual({ items: first.items, next: cursor });
+  expect(await directory.agent.call(tool, { directory: true, cursor })).toEqual({ items: [], next: null });
+  expect(directory.sent).toHaveLength(2);
+  expect(new URL(directory.sent[1]!.url).searchParams.get('cursor')).toBe(cursor);
+
+  const address = {
+    ...edition,
+    occurrenceId: Bun.randomUUIDv7(),
+    targetPostId: Bun.randomUUIDv7(),
+    targetRevisionId: Bun.randomUUIDv7(),
+    targetSha256: 'a'.repeat(64),
+    documentPosition: { blockId: 'withheld', offset: 0 },
+  };
+  const exact = paired([json(200, { state: 'ready', rows: [{ ...label, address }] })], {
+    deny: 'hosted_catalogue.occurrence_body',
+  });
+  expect(await exact.agent.call(tool, { edition })).toEqual({ items: first.items, next: null });
+  await expect(exact.agent.call('library_hosted_bookmark_open', { ...edition, id: label.id })).rejects.toThrow(
+    'disabled',
+  );
+  expect(exact.sent).toHaveLength(1);
+});
+
+const goalTool = 'library_yearly_goal';
+const saveGoal = 'library_yearly_goal_save';
+type GoalPreview = { preview: { command: { key: string; review: Record<string, unknown> } } };
+const targetYear = 2026;
+function goal(metric: string, target: number | null, revision: string | null) {
+  return {
+    year: targetYear,
+    metric,
+    viewer: {
+      state: 'owner',
+      actions: {
+        editTarget: { allowed: true },
+        clearTarget: target === null ? { allowed: false, reason: 'no_target' } : { allowed: true },
+        navigateYear: { allowed: true },
+      },
+    },
+    target: target === null ? { state: 'none', revision } : { state: 'set', target, revision },
+    progress:
+      metric === 'completed_consumption_occurrences'
+        ? { state: 'unavailable', reason: 'summary_unavailable' }
+        : { state: 'reading_report' },
+  };
+}
+
+test('preview preserves a cleared goal revision and exact playback seconds, then separates a replayed receipt from another device’s clear', async () => {
+  const selection = { year: targetYear, metric: 'seconds' };
+  const expectedRevision = '9007199254740993';
+  const target = 91800;
+  const receipt = { ...selection, target, revision: '9007199254740994' };
+  const newer = goal(selection.metric, null, '9007199254740995');
+  const { agent, sent } = paired([
+    json(200, goal(selection.metric, null, expectedRevision)),
+    json(503, {}),
+    json(200, receipt),
+    json(200, newer),
+  ]);
+  await expect(agent.call(goalTool, { ...selection, metric: 'pages', proposedTarget: 1000001 })).rejects.toThrow(
+    'target',
+  );
+  const { preview } = (await agent.call(goalTool, { ...selection, proposedTarget: target })) as GoalPreview;
+  const input = { ...preview.command, confirmed: true };
+  expect(input.review).toEqual({ ...selection, target, expectedRevision, previous: null });
+  await expect(agent.call(saveGoal, { ...input, review: { ...input.review, expectedRevision: null } })).rejects.toThrow(
+    'reviewed',
+  );
+  expect(sent).toHaveLength(1);
+  await expect(agent.call(saveGoal, input)).rejects.toThrow();
+  expect(await agent.call(saveGoal, input)).toEqual({ receipt, verification: 'changed', current: newer.target });
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'PUT', 'PUT', 'GET']);
+  for (const request of sent.slice(1, 3)) {
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(input.key));
+    expect(await request.json()).toEqual({ ...selection, target, expectedRevision });
+  }
+});
+
+test('a denied goal or an empty clear yields no command and an independent progress failure does not block guarded edits', async () => {
+  const metric = 'completed_consumption_occurrences',
+    selection = { metric, year: targetYear };
+  const current = goal(metric, 28, '8');
+  const denied = {
+    ...current,
+    viewer: {
+      ...current.viewer,
+      actions: {
+        ...current.viewer.actions,
+        editTarget: { allowed: false, reason: 'not_authorized' },
+        clearTarget: { allowed: false, reason: 'not_authorized' },
+      },
+    },
+  };
+  const { agent, sent } = paired([
+    json(200, denied),
+    json(200, goal(metric, null, '7')),
+    json(200, current),
+    json(409, {
+      ...PROBLEMS.conflict,
+      type: PROBLEM_TYPE_BASE + 'conflict',
+      code: 'conflict',
+      request_id: 'fixture',
+      effect_status: 'not_applied',
+    }),
+  ]);
+  const proposed = { ...selection, proposedTarget: 40 };
+  expect(await agent.call(goalTool, proposed)).toMatchObject({ preview: { state: 'blocked', command: null } });
+  expect(await agent.call(goalTool, { ...selection, proposedTarget: null })).toMatchObject({
+    preview: { state: 'unchanged', command: null },
+  });
+  const result = (await agent.call(goalTool, proposed)) as GoalPreview;
+  expect(result).toMatchObject({
+    progress: { state: 'unavailable' },
+    preview: { command: { review: { expectedRevision: '8', previous: 28 } } },
+  });
+  await expect(agent.call(saveGoal, { ...result.preview.command, confirmed: true })).rejects.toThrow('conflict');
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'GET', 'GET', 'PUT']);
+});
+
+test('clearing one set target requires discard approval and returns its tombstone without altering the other metrics', async () => {
+  const clear = 'library_yearly_goal_clear';
+  const selection = { year: targetYear, metric: 'books' };
+  const { agent, sent } = paired(
+    [
+      json(200, goal('books', 25, '2')),
+      json(200, { ...selection, target: null, revision: '3' }),
+      json(200, goal('books', null, '3')),
+    ],
+    { allowDiscard: true },
+  );
+  const { preview } = (await agent.call(goalTool, { ...selection, proposedTarget: null })) as GoalPreview;
+  const request = { ...preview.command, confirmed: true };
+  await expect(paired([]).agent.call(clear, request)).rejects.toThrow('disabled');
+  await expect(agent.call(saveGoal, request)).rejects.toThrow();
+  expect(await agent.call(clear, request)).toMatchObject({
+    verification: 'current',
+    current: { state: 'none', revision: '3' },
+  });
+  expect(await sent[1]!.json()).toEqual({ ...selection, target: null, expectedRevision: '2' });
+  expect(sent).toHaveLength(3);
+});
+
+test('a book goal counts every activity page and preserves missing measures, unsupported history and a changed report', async () => {
+  const selection = { year: targetYear, metric: 'pages' };
+  const tool = 'library_yearly_goal_progress';
+  const base = { year: targetYear, cohort: 'read', detail: 'activity', revision: 'a', unsupported: 0 };
+  const first = { ...base, examined: 64, rows: [], next: 'more', unsupported: 1 };
+  const row = {
+    month: null,
+    day: null,
+    key: 'book',
+    title: null,
+    editionCaption: null,
+    purchased: null,
+    repetition: null,
+    comparison: null,
+    score: null,
+    pages: null,
+    seconds: null,
+    percent: null,
+    totalPages: null,
+    dimensions: null,
+    feedback: null,
+  };
+  const last = { ...base, examined: 2, rows: [row, { ...row, pages: '0' }], next: null };
+  const { agent, sent } = paired([
+    json(200, first),
+    json(200, last),
+    json(200, first),
+    json(200, { ...last, revision: 'b' }),
+  ]);
+  const pending = (await agent.call(tool, selection)) as { next: string };
+  expect(pending).toMatchObject({ state: 'pending', examined: '64' });
+  expect(pending).not.toHaveProperty('amount');
+  await expect(agent.call(tool, { ...selection, metric: 'books', cursor: pending.next })).rejects.toThrow(
+    'without a cursor',
+  );
+  expect(await agent.call(tool, { ...selection, cursor: pending.next })).toMatchObject({
+    state: 'complete',
+    reportRevision: 'a',
+    examined: '66',
+    books: '2',
+    amount: '0',
+    missingPages: '1',
+    unsupported: '1',
+    next: null,
+  });
+  expect(Object.fromEntries(new URL(sent[1]!.url).searchParams)).toEqual({
+    year: String(targetYear),
+    detail: 'activity',
+    cohort: 'read',
+    cursor: 'more',
+  });
+  const { next: cursor } = (await agent.call(tool, selection)) as { next: string };
+  await expect(agent.call(tool, { ...selection, cursor })).rejects.toThrow('without a cursor');
+  expect(sent).toHaveLength(4);
+});
+
+test('a yearly goal includes year-only finishes while rejecting a mismatched monthly breakdown', async () => {
+  const selection = { year: targetYear, metric: 'completed_consumption_occurrences' };
+  const empty = {
+    completedOccurrences: '0',
+    distinctCompletedSubjects: '0',
+    repeatOccurrences: '0',
+    completedOccurrencesWithUnknownProfile: '0',
+    finishPrecision: { year: '0', month: '0', day: '0' },
+  };
+  const yearOnly = {
+    ...empty,
+    completedOccurrences: '1',
+    distinctCompletedSubjects: '1',
+    finishPrecision: { ...empty.finishPrecision, year: '1' },
+  };
+  const summary = {
+    ...yearOnly,
+    scope: 'retained_native_sessions',
+    year: targetYear,
+    calendar: 'gregorian',
+    dateSource: 'explicitly_reported_journal_finish',
+    months: Array.from({ length: 12 }, (_, index) => ({ ...empty, month: index + 1 })),
+    monthUnallocated: yearOnly,
+    coverage: {
+      nativeSessions: 'complete',
+      otherHistory: 'unavailable',
+      unitMeaning: 'not_evaluated',
+      initializedSessions: '2',
+      retainedSessions: '2',
+      completedOccurrencesWithMissingFinish: '1',
+      completedOccurrencesWithUnsupportedFinish: '0',
+    },
+    currentness: { state: 'snapshot', revision: 'report-version' },
+  };
+  const target = goal(selection.metric, 12, '8');
+  const { agent, sent } = paired([
+    json(200, { ...target, progress: { state: 'available', summary } }),
+    json(200, { ...target, progress: { state: 'available', summary: { ...summary, monthUnallocated: empty } } }),
+  ]);
+  expect(await agent.call(goalTool, selection)).toMatchObject({ target: target.target, progress: { summary } });
+  await expect(agent.call(goalTool, selection)).rejects.toThrow('selection');
+  expect(sent.map((request) => new URL(request.url).pathname)).toEqual([
+    '/v1/libraryYearlyCompletionGoal',
+    '/v1/libraryYearlyCompletionGoal',
+  ]);
 });

@@ -1,6 +1,7 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import type { KernelClient } from '../index.ts';
+import { bookmarkTools } from './hosted-bookmarks.ts';
 import {
   chapterTools,
   checkAddress,
@@ -68,6 +69,7 @@ export function hostedReadingTools(context: AgentContext) {
 
   return [
     ...chapterTools(context),
+    ...bookmarkTools(context),
     tool(
       'library_hosted_list',
       'Page private saved checkpoints in activity order, without chapter bytes. Keep the address and string revision of each save. Follow next as cursor with the same limit.',

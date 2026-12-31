@@ -679,3 +679,149 @@ test('a hosted session start binds the edition and exact Post while a later prog
   expect(Object.fromEntries(new URL(sent[3]!.url).searchParams)).toEqual({ view: 'FULL', presentation: 'FULL' });
   expect(sent).toHaveLength(4);
 });
+
+function passage() {
+  const { source, address, metadata, document } = chapter();
+  const { catalogueId, publicationRevisionId, bodyLanguage } = source;
+  const book = { catalogueId, publicationRevisionId };
+  const blockId = address.documentPosition.blockId;
+  const bookmark = {
+    id: Bun.randomUUIDv7(),
+    name: 'My place',
+    address: { ...source, documentPosition: { blockId, offset: 0 } },
+  };
+  const selection = { ...book, id: bookmark.id };
+  const body = {
+    catalogueId,
+    revisionId: publicationRevisionId,
+    kind: 'publication',
+    document,
+    occurrence: { ...metadata, selectedLanguage: bodyLanguage },
+    selectedLanguage: bodyLanguage,
+  };
+  return { source, book, blockId, bookmark, selection, body, edition: { state: 'ready', rows: [bookmark] } };
+}
+
+test('a bookmark follows its own block and rechecks its exact publication on every window without sending private positions to Content', async () => {
+  const { book, selection, source, blockId, body, edition } = passage();
+  const missing = { state: 'ready', rows: [] };
+  const { agent, sent } = host(
+    [json(200, edition), json(200, body), json(200, edition), json(200, body), json(200, missing)],
+    libraryWriter,
+  );
+  const open = 'library_hosted_bookmark_open';
+  const firstWindow = (await agent.call(open, selection)) as { next: unknown };
+  expect(firstWindow).toMatchObject({
+    state: 'ready',
+    source,
+    documentPosition: { blockId, offset: 0 },
+    blocks: [{ blockId, offset: 0, text: 'x'.repeat(8191) }],
+  });
+  const position = firstWindow.next;
+  await expect(agent.call(open, { ...selection, id: Bun.randomUUIDv7(), position })).rejects.toThrow('bookmark');
+  expect(sent).toHaveLength(2);
+  expect(await agent.call(open, { ...selection, position })).toMatchObject({
+    state: 'ready',
+    blocks: [{ blockId, offset: 8191, text: '📚' }],
+    next: null,
+  });
+  expect(await agent.call(open, { ...selection, position })).toEqual({ ...selection, state: 'missing', next: null });
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'GET', 'GET', 'GET', 'GET']);
+  const { catalogueId, publicationRevisionId, occurrenceId, bodyLanguage, ...target } = source;
+  for (const request of sent) {
+    const url = new URL(request.url);
+    if (url.pathname === '/v1/libraryPassageBookmarks') expect(Object.fromEntries(url.searchParams)).toEqual(book);
+    else {
+      expect(url.pathname).toContain(catalogueId);
+      expect(url.pathname).toContain(occurrenceId);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        kind: 'publication',
+        revisionId: publicationRevisionId,
+        language: bodyLanguage,
+        ...target,
+      });
+    }
+  }
+});
+
+test('a withheld bookmark discloses no position and neither a new language nor a different digest can supply a continuation', async () => {
+  const { selection, bookmark, source, body, edition } = passage();
+  const withdrawn = { ...body, document: null, occurrence: { ...body.occurrence, availability: 'unavailable' } };
+  const other = { ...bookmark, address: { ...bookmark.address, bodyLanguage: 'it' } };
+  const changed = { ...bookmark, address: { ...bookmark.address, targetSha256: 'a'.repeat(64) } };
+  const { agent, sent } = host(
+    [
+      json(200, edition),
+      json(200, withdrawn),
+      json(200, { state: 'ready', rows: [other] }),
+      json(200, { state: 'ready', rows: [changed] }),
+      json(200, edition),
+      json(403, {}),
+    ],
+    libraryWriter,
+  );
+  const open = 'library_hosted_bookmark_open';
+  expect(await agent.call(open, selection)).toEqual({ ...selection, state: 'withheld', next: null });
+  const position = {
+    source,
+    paragraph: 1,
+    offset: 8191,
+    bookmarkId: selection.id,
+    blockId: bookmark.address.documentPosition.blockId,
+  };
+  for (let i = 0; i < 2; i++)
+    expect(await agent.call(open, { ...selection, position })).toEqual({ ...selection, state: 'changed', next: null });
+  expect(sent).toHaveLength(4);
+  await expect(agent.call(open, { ...selection, position })).rejects.toThrow();
+  expect(sent).toHaveLength(6);
+});
+
+test('a reviewed bookmark retries its exact block start after a lost reply and never promises to rename a duplicate', async () => {
+  const { source, blockId, bookmark, body, edition } = passage();
+  const preview = 'library_hosted_bookmark_preview',
+    save = 'library_hosted_bookmark_save';
+  const input = { source, blockId, name: 'Second label' };
+  const { agent, sent } = host(
+    [
+      json(200, body),
+      json(200, { state: 'ready', rows: [] }),
+      json(503, {}),
+      json(200, { state: 'ready' }),
+      json(200, edition),
+      json(200, body),
+      json(200, edition),
+    ],
+    libraryWriter,
+  );
+  await expect(agent.call(preview, { ...input, offset: 4 })).rejects.toThrow();
+  const { command } = (await agent.call(preview, input)) as { command: { key: string; review: typeof input } };
+  const approved = { ...command, confirmed: true };
+  await expect(agent.call(save, { ...approved, review: { ...input, name: 'changed' } })).rejects.toThrow('reviewed');
+  expect(sent).toHaveLength(2);
+  await expect(agent.call(save, approved)).rejects.toThrow();
+  const current = { id: bookmark.id, nameMatches: false };
+  expect(await agent.call(save, approved)).toEqual({ receipt: { state: 'ready' }, verification: 'present', current });
+  expect(await agent.call(preview, input)).toEqual({ state: 'already_saved', current, command: null });
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'GET', 'POST', 'POST', 'GET', 'GET', 'GET']);
+  for (const request of sent.slice(2, 4)) {
+    expect(new URL(request.url).pathname).toBe('/v1/libraryPassageBookmarks');
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(command.key));
+    expect(await request.json()).toEqual({ name: input.name, address: bookmark.address });
+  }
+});
+
+test('a concurrent full release stops the bookmark command without removing or replacing anything', async () => {
+  const { source, blockId, body } = passage();
+  const { agent, sent } = host(
+    [json(200, body), json(200, { state: 'ready', rows: [] }), json(200, { state: 'limit' })],
+    withDiscard,
+  );
+  const { command } = (await agent.call('library_hosted_bookmark_preview', { source, blockId, name: 'Start' })) as {
+    command: object;
+  };
+  expect(await agent.call('library_hosted_bookmark_save', { ...command, confirmed: true })).toEqual({
+    receipt: { state: 'limit' },
+    next: 'stop',
+  });
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'GET', 'POST']);
+});

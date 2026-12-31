@@ -156,6 +156,32 @@ function months(rows: readonly { month: number }[]) {
   );
 }
 
+function checkCompletions(value: Panel<'allTime'>) {
+  if (
+    value.scope !== 'retained_native_sessions' ||
+    value.coverage.nativeSessions !== 'complete' ||
+    value.coverage.otherHistory !== 'unavailable' ||
+    value.currentness.state !== 'snapshot' ||
+    !value.currentness.revision
+  )
+    unexpected();
+}
+
+// The all-media goal and the overview use the same independent reported-year snapshot.
+export function checkReportedYear(value: Panel<'reportedYear'>, year: number) {
+  checkCompletions(value);
+  if (
+    value.year !== year ||
+    value.calendar !== 'gregorian' ||
+    value.dateSource !== 'explicitly_reported_journal_finish' ||
+    !months(value.months)
+  )
+    unexpected();
+  const allocated = value.months.reduce((total, row) => total + quantity(row.completedOccurrences), 0n);
+  if (allocated + quantity(value.monthUnallocated.completedOccurrences) !== quantity(value.completedOccurrences))
+    unexpected();
+}
+
 // The overview is a composition of independent snapshots. A failed panel can coexist with useful results.
 function overview(value: Overview, year: number, diary: boolean) {
   if (value.scope !== 'private_reading_insights' || value.year !== year) unexpected();
@@ -163,25 +189,8 @@ function overview(value: Overview, year: number, diary: boolean) {
   const { allTime, reportedYear, profiles, assessments, currentProgress } = panels;
   for (const panel of [allTime, reportedYear, profiles, assessments, currentProgress])
     if (panel.status !== 'received' && !Value.Check(failed, panel)) unexpected();
-  for (const panel of [allTime, reportedYear]) {
-    if (
-      panel.status === 'received' &&
-      (panel.value.scope !== 'retained_native_sessions' ||
-        panel.value.coverage.nativeSessions !== 'complete' ||
-        panel.value.coverage.otherHistory !== 'unavailable' ||
-        panel.value.currentness.state !== 'snapshot' ||
-        !panel.value.currentness.revision)
-    )
-      unexpected();
-  }
-  if (
-    reportedYear.status === 'received' &&
-    (reportedYear.value.year !== year ||
-      reportedYear.value.calendar !== 'gregorian' ||
-      reportedYear.value.dateSource !== 'explicitly_reported_journal_finish' ||
-      !months(reportedYear.value.months))
-  )
-    unexpected();
+  if (allTime.status === 'received') checkCompletions(allTime.value);
+  if (reportedYear.status === 'received') checkReportedYear(reportedYear.value, year);
   if (profiles.status === 'received') checkProfiles(profiles.value, year);
   if (assessments.status === 'received') checkAssessments(assessments.value);
   if (currentProgress.status === 'received') checkProgress(currentProgress.value);
