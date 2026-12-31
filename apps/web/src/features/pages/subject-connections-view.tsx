@@ -14,6 +14,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { defaultReader } from '../../subject/reader';
 import {
@@ -407,6 +408,11 @@ function ConnectionsReading({
               : statementItems(section, current!.stream.property, 12, value)
             : undefined;
           const next = section?.ok && typeof section.body.next === 'string' ? section.body.next : undefined;
+          const position = snapshot.pages?.[group];
+          const previous = position && position.index > 0;
+          const boundary =
+            position?.index === 0 &&
+            (position.page === undefined ? Boolean(position.history[0]?.cursor) : position.page > 1);
           const works =
             group === 'relations' && current && section?.ok
               ? (directedWorkRelations(
@@ -462,15 +468,6 @@ function ConnectionsReading({
                   }}
                 />
               </div>
-              {snapshot.pages?.[group] ? (
-                snapshot.pages[group]!.page !== undefined ? (
-                  <p role="status">{m.subject_connections_page_status({ page: snapshot.pages[group]!.page! }, o)}</p>
-                ) : (
-                  <p role="status">{m.subject_connections_current_page({}, o)}</p>
-                )
-              ) : current && !busy ? (
-                <p role="status">{m.subject_connections_current_page({}, o)}</p>
-              ) : null}
               {busy ? (
                 <p role="status">{m.subject_relation_loading({}, o)}</p>
               ) : listed ? (
@@ -572,41 +569,30 @@ function ConnectionsReading({
                     </p>
                   )}
                   {characterKind && <p className="text-sm text-muted-foreground">{m.character_work_window({}, o)}</p>}
-                  {snapshot.pages?.[group] && snapshot.pages[group]!.index > 0 && (
-                    <Button
-                      variant="outline"
-                      className={actionClass}
-                      disabled={busy}
-                      onClick={(event) => act(event, () => window.previous(group))}
-                    >
-                      {m.subject_connections_previous({}, o)}
-                    </Button>
-                  )}
-                  {snapshot.pages?.[group]?.index === 0 &&
-                    (snapshot.pages[group]!.page === undefined
-                      ? Boolean(snapshot.pages[group]!.history[0]?.cursor)
-                      : snapshot.pages[group]!.page! > 1) && (
-                      <div className="space-y-2">
-                        <p role="status">{m.subject_connections_history_boundary({}, o)}</p>
-                        <Button
-                          variant="outline"
-                          className={actionClass}
-                          disabled={busy}
-                          onClick={(event) => act(event, () => window.restartGroup(group))}
-                        >
+                  {boundary && <p role="status">{m.subject_connections_history_boundary({}, o)}</p>}
+                  {(previous || boundary || (next && current)) && (
+                    <PageNavigation aria-labelledby={`connections-${group}`}>
+                      {boundary && (
+                        <PageButton onClick={(event) => act(event, () => window.restartGroup(group))}>
                           {m.subject_relation_restart({}, o)}
-                        </Button>
-                      </div>
-                    )}
-                  {next && current && (
-                    <Button
-                      variant="outline"
-                      className={actionClass}
-                      disabled={busy}
-                      onClick={(event) => act(event, () => window.next(group))}
-                    >
-                      {m.subject_connections_next({}, o)}
-                    </Button>
+                        </PageButton>
+                      )}
+                      {previous && (
+                        <PageButton direction="previous" onClick={(event) => act(event, () => window.previous(group))}>
+                          {m.subject_connections_previous({}, o)}
+                        </PageButton>
+                      )}
+                      <PagePosition role="status">
+                        {position?.page === undefined
+                          ? m.subject_connections_current_page({}, o)
+                          : m.subject_connections_page_status({ page: position.page }, o)}
+                      </PagePosition>
+                      {next && current && (
+                        <PageButton direction="next" onClick={(event) => act(event, () => window.next(group))}>
+                          {m.subject_connections_next({}, o)}
+                        </PageButton>
+                      )}
+                    </PageNavigation>
                   )}
                 </>
               ) : (

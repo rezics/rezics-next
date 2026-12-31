@@ -1,7 +1,7 @@
 import { Cover } from '@rezics/ui/cover';
 import { LibraryRailItem } from '@rezics/ui/library-rail';
-import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronFirst, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { PageButton } from '@rezics/ui/page-navigation';
+import { ChevronFirst, FileText } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
@@ -94,11 +94,6 @@ export function RailMembers({
     host.current?.focus({ preventScroll: true });
     action();
   };
-  const controls = [
-    [model.first, m.library_window_first(), ChevronFirst],
-    [model.previous, m.library_window_previous(), ChevronLeft],
-    [model.next, m.search_window_next(), ChevronRight],
-  ] as const;
   return (
     <div ref={host} tabIndex={-1} className="min-w-0 outline-none">
       {status && (
@@ -141,32 +136,30 @@ export function RailMembers({
         );
       })}
       <div className="flex min-w-0 flex-wrap items-center gap-0.5 empty:hidden">
-        {model.retry && (
-          <Button
-            className="ui-control-sm h-auto max-w-full py-2 text-start whitespace-normal"
-            variant="ghost"
-            size="sm"
-            onClick={() => move(model.retry!)}
-            type="button"
+        {model.retry && <PageButton onClick={() => move(model.retry!)}>{m.library_window_retry()}</PageButton>}
+        {model.first && (
+          <PageButton
+            title={m.library_window_first()}
+            aria-label={m.library_window_first()}
+            onClick={() => move(model.first!)}
           >
-            {m.library_window_retry()}
-          </Button>
+            <ChevronFirst aria-hidden className="size-4 rtl:rotate-180" />
+          </PageButton>
         )}
-        {controls.map(([action, label, Icon]) =>
-          action ? (
-            <Button
-              key={label}
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              className="max-sm:size-11 pointer-coarse:size-11"
-              onClick={() => move(action)}
-              aria-label={label}
-              title={label}
-            >
-              <Icon aria-hidden className="size-4 rtl:rotate-180" />
-            </Button>
-          ) : null,
+        {model.previous && (
+          <PageButton
+            direction="previous"
+            compact
+            title={m.library_window_previous()}
+            onClick={() => move(model.previous!)}
+          >
+            {m.library_window_previous()}
+          </PageButton>
+        )}
+        {model.next && (
+          <PageButton direction="next" compact title={m.search_window_next()} onClick={() => move(model.next!)}>
+            {m.search_window_next()}
+          </PageButton>
         )}
       </div>
     </div>

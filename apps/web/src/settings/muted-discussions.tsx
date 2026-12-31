@@ -11,6 +11,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
   ContentSection,
@@ -343,6 +344,8 @@ function OwnedMutedDiscussions({
   if (state.kind === 'retired') return null;
 
   const busy = state.kind === 'loading' || state.kind === 'clearing';
+  const trail = state.kind === 'ready' ? state.window : undefined;
+  const pageNumber = trail?.cursor === null ? 1 : trail?.previous[0] === null ? trail.previous.length + 1 : null;
   const moveFocus = (event: MouseEvent<HTMLButtonElement>) => {
     if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) return;
     if (returnTo.current) heading.current?.focus({ preventScroll: true });
@@ -533,24 +536,19 @@ function OwnedMutedDiscussions({
               </ul>
             )}
             {state.window.cursor !== null || state.page.next !== null ? (
-              <div className="flex flex-wrap gap-2">
-                {state.window.cursor !== null && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={controlClass}
+              <PageNavigation aria-label={m.settings_muted_discussions_heading()}>
+                {state.window.cursor !== null && state.window.previous.at(-1) !== null && (
+                  <PageButton
                     onClick={(event) => {
                       moveFocus(event);
                       void controller.first();
                     }}
                   >
                     {m.settings_watches_first()}
-                  </Button>
+                  </PageButton>
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={controlClass}
+                <PageButton
+                  direction="previous"
                   disabled={!state.window.previous.length}
                   onClick={(event) => {
                     moveFocus(event);
@@ -558,11 +556,14 @@ function OwnedMutedDiscussions({
                   }}
                 >
                   {m.settings_watches_previous()}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={controlClass}
+                </PageButton>
+                <PagePosition>
+                  {pageNumber === null
+                    ? m.subject_connections_current_page()
+                    : m.library_window_number({ page: pageNumber })}
+                </PagePosition>
+                <PageButton
+                  direction="next"
                   disabled={state.page.next === null}
                   onClick={(event) => {
                     moveFocus(event);
@@ -570,8 +571,8 @@ function OwnedMutedDiscussions({
                   }}
                 >
                   {m.settings_muted_discussions_next()}
-                </Button>
-              </div>
+                </PageButton>
+              </PageNavigation>
             ) : null}
           </>
         ) : null}

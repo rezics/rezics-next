@@ -1,6 +1,6 @@
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
+import { PageLink, PageNavigation } from '@rezics/ui/page-navigation';
+import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { useRouter } from '@tanstack/react-router';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { VisitedPages } from '../library/shelf/shelf-pagination';
 import { m } from '../paraglide/messages.js';
 import type { useDiscussionTrail } from './discussion-trail';
@@ -30,10 +30,9 @@ export function DiscussionPages({
     const target = href(position ?? undefined);
     return (
       <PaginationItem>
-        <PaginationLink
-          role="link"
-          size="default"
-          className="ui-control-sm gap-1 px-2 text-sm"
+        <PageLink
+          direction={forward ? 'next' : position === previous ? 'previous' : undefined}
+          compact={top && !!number}
           href={target}
           aria-label={name}
           onClick={(event) => {
@@ -51,22 +50,16 @@ export function DiscussionPages({
             void router.navigate({ href: target });
           }}
         >
-          {!forward && position === previous && <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />}
-          <span className={number && position === previous ? 'sr-only' : undefined}>{name}</span>
-          {forward && <ChevronRightIcon aria-hidden className="rtl:rotate-180" />}
-        </PaginationLink>
+          {name}
+        </PageLink>
       </PaginationItem>
     );
   }
   return (
-    <Pagination
+    <PageNavigation
       aria-label={top ? m.rw_discussion_pages() : m.rw_discussion_pages_after_list()}
       className={
-        top
-          ? ranked
-            ? 'mx-0 ms-auto w-auto'
-            : 'mx-0 ms-auto flex-wrap items-center gap-x-3 sm:w-auto'
-          : 'flex-wrap items-center gap-x-3 border-t py-3'
+        top ? (ranked ? 'mx-0 ms-auto w-auto py-0' : 'mx-0 ms-auto gap-x-3 py-0 sm:w-auto') : 'gap-x-3 border-t py-3'
       }
     >
       {count > 0 && !(top && ranked) && (
@@ -90,6 +83,6 @@ export function DiscussionPages({
         )}
         {next && link(next, nextLabel, trail.onNext, true)}
       </PaginationContent>
-    </Pagination>
+    </PageNavigation>
   );
 }
