@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
+import { synchronizeAccountAgent } from '../../src/access/account-agent-effect.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { SEMANTIC_ERASURE_SCHEDULED } from '../../src/semantic/account-erasure.ts';
-import { readSemanticErasureCustody } from '../../src/semantic/account-erasure-custody.ts';
+import { advanceSemanticErasureCustody } from '../../src/semantic/account-erasure-custody.ts';
 import { accountErasureFixture } from './support/account-erasure-fixture.ts';
 import { erasureWorkId } from '../../src/semantic/account-erasure-owner.ts';
 import { accountErasureWorker } from './support/account-erasure-worker.ts';
@@ -52,6 +53,13 @@ test('eight pending custody homes release ordinary effects and a late owner reop
     }
     expect(homes.size).toBe(8);
     const accounts = [former.accountId, ...others.map((other) => other.accountId)];
+    // Hold back the final original-slot receipt in this isolated database. Every account has a
+    // real account-agent transaction. Without its custody the owner must release its worker seat.
+    for (const accountId of accounts) await synchronizeAccountAgent(f.db.pool, accountId);
+    await f.db.admin.query(`CREATE FUNCTION public.hold_final_semantic_copy() RETURNS trigger LANGUAGE plpgsql AS
+      $$BEGIN RETURN NULL; END$$;
+      CREATE TRIGGER hold_final_semantic_copy BEFORE UPDATE ON semantic.erasure_shared_custody
+      FOR EACH ROW WHEN (NEW.state='verified') EXECUTE FUNCTION public.hold_final_semantic_copy()`);
     const inspectRole = () =>
       f.db.admin.query<{ position: string; minimized: boolean; resolved: boolean }>(
         `SELECT l.delivery_position::text AS position,l.state='minimized' AS minimized,
@@ -81,9 +89,10 @@ test('eight pending custody homes release ordinary effects and a late owner reop
     // next page or releasing the earlier grant lock after this observation.
     await holder.query('SAVEPOINT observed_owner');
     const observed = await until('active local work', async () => {
-      const { rows } = await holder.query<{ workflow_id: string; at: string }>(
-        `SELECT p.workflow_id,p.at::text FROM semantic.erasure_progress p
+      const { rows } = await holder.query<{ workflow_id: string; job_id: string; inputs: string }>(
+        `SELECT p.workflow_id,p.job_id,i.inputs::text FROM semantic.erasure_progress p
          JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
+         JOIN dbos.workflow_input i ON i.workflow_uuid=w.workflow_uuid
          WHERE p.route=$1 AND p.account_id=$2 AND p.state='local'
            AND w.name='semantic.erasure.local' AND w.queue_name='effects'
            AND w.queue_partition_key=$3 AND w.status='PENDING' FOR SHARE OF p SKIP LOCKED`,
@@ -91,13 +100,16 @@ test('eight pending custody homes release ordinary effects and a late owner reop
       );
       return rows[0];
     });
-    const workflow = erasureWorkId(former.accountId, observed.at, 0);
+    expect(observed.inputs).toContain(observed.job_id);
+    expect(observed.inputs).not.toContain(former.accountId);
+    expect(observed.workflow_id).not.toContain(former.accountId);
+    const workflow = erasureWorkId(observed.job_id, 0);
     // A different claimant cannot convert the same pending signal into another local pass.
-    expect(await readSemanticErasureCustody(f.db.pool, former.accountId, observed.workflow_id + ':other')).toEqual({
+    expect(await advanceSemanticErasureCustody(f.db.pool, observed.job_id, observed.workflow_id + ':other')).toEqual({
       state: 'pending',
       reason: 'local-cleanup',
     });
-    expect(await readSemanticErasureCustody(f.db.pool, former.accountId, observed.workflow_id)).toEqual({
+    expect(await advanceSemanticErasureCustody(f.db.pool, observed.job_id, observed.workflow_id)).toEqual({
       state: 'pending',
       reason: 'local-cleanup',
       resumeLocal: true,
@@ -172,10 +184,11 @@ test('eight pending custody homes release ordinary effects and a late owner reop
         `SELECT 1 FROM core.outbox o JOIN dbos.workflow_status w
            ON w.workflow_uuid='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':semantic_erasure_local'
          WHERE o.partition_no=$1 AND o.subject=$2 AND o.type=$3 AND o.position>$4
+           AND o.data=jsonb_build_object('jobId',o.subject)
            AND w.name='effect' AND w.queue_name='effects' AND w.queue_partition_key=$5 AND w.status='SUCCESS' LIMIT 1`,
         [
           partition,
-          former.accountId,
+          observed.job_id,
           SEMANTIC_ERASURE_SCHEDULED,
           receipt!.position,
           `semantic_erasure_local:${partition}`,
@@ -185,10 +198,10 @@ test('eight pending custody homes release ordinary effects and a late owner reop
     });
     // A replayed wake must not authorize the right counter with the wrong schedule.
     expect(
-      await readSemanticErasureCustody(
+      await advanceSemanticErasureCustody(
         f.db.pool,
-        former.accountId,
-        erasureWorkId(former.accountId, first.at, first.turn, 'ready'),
+        observed.job_id,
+        erasureWorkId(observed.job_id, first.turn, 'ready'),
       ),
     ).toEqual({ state: 'pending', reason: 'local-cleanup' });
     // A legitimate replay can now span several turns. Follow only the exact
@@ -203,8 +216,8 @@ test('eight pending custody homes release ordinary effects and a late owner reop
       const ids: string[] = [];
       for (let turn = next; turn <= through; turn++) {
         ids.push(
-          erasureWorkId(former.accountId, owner.at, turn),
-          erasureWorkId(former.accountId, owner.at, turn, 'ready'),
+          erasureWorkId(observed.job_id, turn),
+          erasureWorkId(observed.job_id, turn, 'ready'),
         );
       }
       const { rows } = await f.db.admin.query<{
@@ -223,8 +236,8 @@ test('eight pending custody homes release ordinary effects and a late owner reop
         [ids, first.queue_partition_key],
       );
       while (next <= through) {
-        const delayed = erasureWorkId(former.accountId, owner.at, next);
-        const ready = erasureWorkId(former.accountId, owner.at, next, 'ready');
+        const delayed = erasureWorkId(observed.job_id, next);
+        const ready = erasureWorkId(observed.job_id, next, 'ready');
         const paid = rows.filter((r) => r.workflow_uuid === ready || r.workflow_uuid === delayed);
         if (!paid.length) return;
         expect(new Set(paid.map((r) => r.workflow_uuid)).size).toBe(1);
@@ -285,6 +298,12 @@ test('eight pending custody homes release ordinary effects and a late owner reop
     expect(status?.at).toBe(deletion.status!.at);
     expect(status?.participants.semantic).toEqual({ outcome: 'pending', retained: [] });
     expect(status?.completedAt).toBeNull();
+    await f.db.admin.query(`DROP TRIGGER hold_final_semantic_copy ON semantic.erasure_shared_custody;
+      DROP FUNCTION public.hold_final_semantic_copy()`);
+    await until('custody after the missing native receipt becomes available', async () => {
+      const state = await f.status(others[0]!.accountId);
+      if (state?.participants.semantic?.outcome === 'erased') return true;
+    });
   } finally {
     try {
       if (held) holder.release(true);

@@ -7,7 +7,7 @@ import {
   type CommandResult,
   type CommandTransaction,
 } from '../command/command.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
+import { declareRevisionHistory } from './account-erasure-roles.ts';
 import type { AccessCheck } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { StaleRevisionAuthorshipError } from './authorship.ts';
@@ -220,10 +220,7 @@ async function writeCount(
   const after = await subjectPageSlot(tx, subject, property, slot, release.release, routeKey);
   await recordSubjectPageDiff(tx, subject, transactionId, before, after, events);
   await sealSemanticRecordSourceSet(tx, sources);
-  await declareCommandHistory(tx, maintenance ? MAINTAIN_WORD_COUNT : EDIT_BOOK_COUNT, {
-    response: { artifactType: 'command-receipt/v1', accounts: [] },
-    events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-  });
+  await declareRevisionHistory(tx, maintenance ? MAINTAIN_WORD_COUNT : EDIT_BOOK_COUNT, events);
   const value = { subject, property, candidate: selection[0]?.candidate ?? null, revision };
   return {
     value: maintenance

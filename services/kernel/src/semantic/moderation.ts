@@ -1,3 +1,4 @@
+import { declareAuthoredHistory } from './account-erasure-roles.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import { subjectPageSlot, recordSubjectPageDiff, invalidateSubjectPage } from './subject-page-publication-native.ts';
 import type { Pool } from 'pg';
@@ -228,13 +229,14 @@ export async function moderateSubject(
 ) {
   const route = routeOf(options.subject);
   if (route === null) throw new ModerationSubjectNotFoundError();
+  const kind = `subject.${options.action}`;
   const command = await runCommand(
     pool,
     {
       partition: partitionOf(route),
       deadline: options.deadline,
       receipt: {
-        kind: `subject.${options.action === 'take_down' ? 'take_down' : options.action}`,
+        kind,
         key: options.idempotencyKey,
         digest: options.digest,
       },
@@ -317,6 +319,7 @@ export async function moderateSubject(
         await invalidateSubjectPage(tx, options.subject, transactionId, events);
         events.push(...(await advanceLinkDate(tx, options.subject)));
       }
+      await declareAuthoredHistory(tx, kind, events.length, 'operator');
       return {
         value: { subject: options.subject, visibility: nextVisibility, security_revision: securityRevision },
         events,
@@ -509,6 +512,7 @@ export async function moderateStatement(
           : new Map(),
         events,
       );
+      await declareAuthoredHistory(tx, kind, events.length, 'operator');
       return {
         value: {
           subject: options.subject,

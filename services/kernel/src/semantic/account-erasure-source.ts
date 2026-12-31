@@ -998,7 +998,7 @@ function sourceFactory(
               hold(tx, next.source_partition, output);
               return {
                 value: { ready: true as const, record: output },
-                events: semanticErasureProgressEvents(barrier.accountId),
+                events: semanticErasureProgressEvents(),
               };
             });
             if (!held.value.ready) {
@@ -1019,7 +1019,7 @@ function sourceFactory(
                 hold(tx, originalHome, output);
                 return {
                   value: { ready: true as const, record: output },
-                  events: semanticErasureProgressEvents(barrier.accountId),
+                  events: semanticErasureProgressEvents(),
                 };
               });
               if (!sourceHeld.value.ready) return pendingPage(budget);
@@ -1075,7 +1075,7 @@ function sourceFactory(
                   [sourceHome, id, barrier.accountId, barrier.version, barrier.at, transactionId],
                 );
               });
-              return subjectErasureSourceAdvanced(barrier.accountId);
+              return subjectErasureSourceAdvanced();
             });
             if (!held.value) return pendingPage(budget);
             custody = roleCustody = { epoch: held.epoch, position: held.position, transactionId: held.transactionId };
@@ -1188,7 +1188,7 @@ function sourceFactory(
                 [barrier.accountRoute, barrier.accountId, transactionId, id],
               );
             });
-            return subjectErasureSourceAdvanced(barrier.accountId);
+            return subjectErasureSourceAdvanced();
           });
           if (!accepted.value) return pendingPage(budget);
           const records = record ? [record] : [];

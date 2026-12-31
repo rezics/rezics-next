@@ -1,3 +1,4 @@
+import { bindDirectSemanticAuthority } from './account-erasure-roles.ts';
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
 import { hasQueryAccounting } from '../database/pool.ts';
@@ -130,6 +131,7 @@ export async function createContext(
         denied: () => new ContextAccessDeniedError(),
         async authorize(tx, attempt) {
           if (!options.authorize || !(await options.authorize(tx, attempt.time))) throw new ContextAccessDeniedError();
+          bindDirectSemanticAuthority(tx, attempt, options.actor.accountId);
           return 'execute';
         },
       },
@@ -145,16 +147,16 @@ export async function createContext(
         defaults,
         transaction_id: transactionId,
       });
-      await enrollResourceRecordSources(tx, [{ kind: 'context', contextId: id }], {
-        kind: CREATE_CONTEXT,
-        birth: true,
-      });
       if (options.authorization)
         await (accessPort ?? contextAccess()).initializeResourceGrants(tx, {
           resource: options.target,
           type: 'semantic.context',
           creator: options.actor.accountId,
         });
+      await enrollResourceRecordSources(tx, [{ kind: 'context', contextId: id }], {
+        kind: CREATE_CONTEXT,
+        birth: true,
+      });
       return {
         value: { id, kind: 'community' as const, labels, settings, defaults },
         events: [{ type: 'com.rezics.semantic.context.created.v1', data: { id } }],

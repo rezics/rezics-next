@@ -22,7 +22,7 @@ import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
 import { candidateSources, fencedIds, fenceKey, sourceTuple, readRelationFencePage } from './fences.ts';
-import { runSemanticCopyCommand, type SemanticCopyRole } from './erasure-producer.ts';
+import { runSemanticCopyCommand, SemanticCopyScopeOverflow, type SemanticCopyRole } from './erasure-producer.ts';
 import {
   inPublicStatementScope,
   privateLinks,
@@ -429,6 +429,50 @@ async function applyChanges(
     await applyChangesAtHome(pool, partition, grouped.get(partition)!, publication, ordinary, undefined, reconcile);
 }
 
+/** Keep the normal 100-key plan. An unusually diverse page is bisected
+ * before any write. A committed left child forces the same split on replay,
+ * even if the original candidates have since changed. Child receipts use a
+ * distinct decimal suffix with a leading zero, disjoint from parent offsets. */
+async function receiveLinkPages<T>(
+  changes: T[],
+  prefix: string,
+  ordinary: OrdinaryLinkPages | undefined,
+  receive: (page: T[], pageKey: string) => Promise<void>,
+) {
+  async function deliver(start: number, end: number, key: string): Promise<void> {
+    if (ordinary && !wantsOrdinaryLinkPage(ordinary, key)) return;
+    // Subpages have a start and end, both fixed within this delivery.
+    const childKey = (from: number, to: number) => `${prefix}:0${from}0${String(to).padStart(10, '0')}`;
+    const mid = Math.floor((start + end) / 2);
+    let split = false;
+    if (ordinary) {
+      for (let through = mid; through > start; through = Math.floor((start + through) / 2)) {
+        if (ordinary.pages.has(childKey(start, through))) {
+          split = true;
+          break;
+        }
+      }
+    }
+    if (!split) {
+      try {
+        await receive(changes.slice(start, end), key);
+        ordinary?.pages.add(key);
+        return;
+      } catch (error) {
+        if (!(error instanceof SemanticCopyScopeOverflow) || end - start < 2) throw error;
+      }
+    }
+    if (ordinary) {
+      ordinary.expected.pop();
+      ordinary.remaining++;
+    }
+    await deliver(start, mid, childKey(start, mid));
+    await deliver(mid, end, childKey(mid, end));
+  }
+  for (let start = 0; start < changes.length; start += 100)
+    await deliver(start, Math.min(changes.length, start + 100), `${prefix}:${start}`);
+}
+
 async function applyChangesAtHome(
   pool: Pool,
   partition: number,
@@ -453,10 +497,7 @@ async function applyChangesAtHome(
   }
   changes = [...newest.values()];
   // A command checks each target under the same partition fence as its upserts.
-  for (let offset = 0; offset < changes.length; offset += 100) {
-    const page = changes.slice(offset, offset + 100);
-    const pageKey = `in:${partition}:${offset}`;
-    if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
+  await receiveLinkPages(changes, `in:${partition}`, ordinary, async (page, pageKey) => {
     const dated = page.filter((change) => change.present && !change.refreshKeys && change.outboundOrder === 'date');
     if (dated.length) {
       const dates = await readLinkDates(pool, dated.map((change) => change.sourceSubjectId));
@@ -590,8 +631,7 @@ async function applyChangesAtHome(
       };
     });
     await applyChanges(pool, command.value, publication);
-    ordinary?.pages.add(pageKey);
-  }
+  });
 }
 
 async function applyOutboundChanges(
@@ -611,10 +651,7 @@ async function applyOutboundChanges(
     routes.set(change.route, group);
   }
   for (const [route, routeChanges] of routes) {
-    for (let offset = 0; offset < routeChanges.length; offset += 100) {
-      const page = routeChanges.slice(offset, offset + 100);
-      const pageKey = `out:${route}:${offset}`;
-      if (ordinary && !wantsOrdinaryLinkPage(ordinary, pageKey)) continue;
+    await receiveLinkPages(routeChanges, `out:${route}`, ordinary, async (page, pageKey) => {
       const dated = page.filter((change) => change.present && !change.refreshKeys && change.outboundOrder === 'date');
       if (dated.length) {
         const dates = await readLinkDates(
@@ -733,8 +770,7 @@ async function applyOutboundChanges(
       const writing = initial && namedTarget ? receiveInitialHolder(pool, initial, namedTarget, receive) : receive();
       if (join) await join(writing);
       else await writing;
-      ordinary?.pages.add(pageKey);
-    }
+    });
   }
 }
 

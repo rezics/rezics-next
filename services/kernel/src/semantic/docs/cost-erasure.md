@@ -52,10 +52,11 @@ Use the [shared notation and operation bounds](cost-model.md) when composing the
   Empty sealed homes charge a page/seek read then one hold and one transfer command; the independent terminal
   proof is walked after the page cursor. Permanent applicability,
   per-home receipts and delivery cursors survive process loss and workflow replay. Native growth captures all SQL
-  and pools. The default account-and-T workflow uses one persisted DBOS step per native page on the existing
-  effects queue and partition key; no queue settings change or nested page loop is involved. Its actual workflow
-  ID remains a pending shared-copy locator in native progress. Pending shared custody is observable and idle,
-  and never authorizes a Semantic ACK.
+  and pools. A native job ID selects the account and T. A DBOS step advances one local page, a
+  bounded Source transfer or one consecutive custody slot on the existing effects queue.
+  Receipt, role, source, effect and late probes use exact keys. Partial indexes locate the first pending
+  slot and distinguish grant and authored-field coverage without replaying the account's entire history.
+  The separate ACK rechecks those proofs at the account fence.
 - Growth check: `test/semantic/growth-account-erasure-local.test.ts` and
   `test/semantic/account-erasure-local-runtime.test.ts`; default composition is covered by `work-module.test.ts`.
   The owning contract retains historical-coverage, full shared-custody and final-ACK launch requirements.

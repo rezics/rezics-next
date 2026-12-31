@@ -70,6 +70,7 @@ export function registerZoneHistoryConsumers({ history }: ZoneHistoryConsumerDep
       name: kind,
       artifactType: 'command-receipt/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       readiness,
     });
   }
@@ -78,6 +79,7 @@ export function registerZoneHistoryConsumers({ history }: ZoneHistoryConsumerDep
       name: eventType,
       artifactType: 'outbox-event/v1',
       version: 1,
+      selectedReceiver: 'account-copy/v1',
       readiness,
     });
   }

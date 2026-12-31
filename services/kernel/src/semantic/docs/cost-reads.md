@@ -63,6 +63,8 @@ forward withdrawal. A retry before that final commit still has the original addr
 older membership, including an absence, advances its negative clock. This fences a delayed restore
 that read the old absence before another worker passed its checkpoint. Charge up to 100 forward and
 200 inverse proposals per page, split by receiving home in batches of at most 100 plus redirect work.
+A batch exceeding 64 distinct History accounts splits before claiming delivery. Each half keeps its own
+delivery key. At most seven divisions along any path reduce a 100-key batch to individual keys.
 Current or newer negatives incur no writes. No slot or holder-label read is required for hide.
 
 [Restore](../link-visibility.ts) reads the visible holder, original release, current holder keys,

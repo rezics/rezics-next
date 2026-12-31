@@ -10,7 +10,7 @@ import { GLOBAL_CONTEXT, readRelease } from '../../src/semantic/definitions.ts';
 import { effectiveRelease } from '../../src/semantic/extensions.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
 import { createCanonicalGenerationWakeEffect } from '../../src/semantic/canonical-generation-delivery.ts';
-import { CANONICAL_GENERATION_COMMITTED, SEMANTIC_ERASURE_PROGRESS } from '../../src/semantic/events.ts';
+import { CANONICAL_GENERATION_COMMITTED, SEMANTIC_ERASURE_CHECKPOINT, SEMANTIC_ERASURE_PROGRESS } from '../../src/semantic/events.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { accountErasureFixture, type AccountErasureFixture } from './support/account-erasure-fixture.ts';
 import {
@@ -831,6 +831,7 @@ test('default native relation copies retain indexed source roles after an adopti
 test('erasing a hidden label announces its native canonical generation without subscribing to erasure checkpoints', async () => {
   const wake = createCanonicalGenerationWakeEffect(f.db.pool);
   expect(wake.types).not.toContain(SEMANTIC_ERASURE_PROGRESS);
+  expect(wake.types).not.toContain(SEMANTIC_ERASURE_CHECKPOINT);
   const author = await f.author();
   await f.grant(GLOBAL_CONTEXT, author, ['moderation:hide']);
   // Exercise the real account cursor without spending the page budget on
@@ -910,10 +911,11 @@ test('erasing a hidden label announces its native canonical generation without s
       await f.db.admin.query(
         `SELECT notice.data FROM core.outbox notice JOIN core.outbox progress USING(partition_no,position)
          JOIN semantic.partition_subjects home USING(partition_no)
-         WHERE notice.partition_no=$1 AND notice.type=$2 AND progress.type=$3 AND progress.subject=$4
+         WHERE notice.partition_no=$1 AND notice.type=$2 AND progress.type=$3 AND progress.data='{}'::jsonb
+           AND progress.subject=(SELECT job_id::text FROM semantic.erasure_progress WHERE route=$5 AND account_id=$4)
            AND (notice.data->>'generation')::bigint=home.canonical_generation
            AND home.canonical_announced_generation=home.canonical_generation`,
-        [partition, CANONICAL_GENERATION_COMMITTED, SEMANTIC_ERASURE_PROGRESS, author.accountId],
+        [partition, CANONICAL_GENERATION_COMMITTED, SEMANTIC_ERASURE_CHECKPOINT, author.accountId, routeOf(author.accountId)],
       )
     ).rows,
   ).toHaveLength(1);

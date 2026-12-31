@@ -1,3 +1,4 @@
+import { declareAuthoredHistory } from './account-erasure-roles.ts';
 import { t } from 'elysia';
 import { Value } from 'typebox/value';
 import type { Source } from '@rezics/definitions/bulk';
@@ -179,6 +180,7 @@ export async function writeSourceRecordMetadata(
       if (!current || current.conflict) throw new SourceRecordMetadataConflictError();
       const record = current.record as SourceRecord;
       const revision = current.metadata_revision as number;
+      await declareAuthoredHistory(tx, SOURCE_RECORD_METADATA, current.changed ? 1 : 0);
       if (!current.changed)
         return noEffect({
           status: 200 as const,

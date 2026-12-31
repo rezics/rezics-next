@@ -1,3 +1,4 @@
+import { semanticBootstrapTypes } from './effect-types.ts';
 import { storedReleaseValidator } from '@rezics/definitions';
 import { registerDefinitionCatalogueWork } from './register.ts';
 import {
@@ -17,14 +18,9 @@ import {
   identityBootstrapWake,
 } from './identity-epoch-bootstrap.ts';
 import {
-  IDENTITY_EPOCH_BOOTSTRAP,
-  IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
   IDENTITY_EPOCH_ADMITTED,
   IDENTITY_EPOCH_HOME_AVAILABLE,
   IDENTITY_RATING_REPAIR_CONTINUATION,
-  SUBJECT_MERGED,
-  SUBJECT_REVISED,
-  LINKS_MOVING,
 } from './events.ts';
 import { wakeIdentityEpochAdmissionWaiters } from './identity-epoch-admission.ts';
 import { registerIdentityEpochCoordinator, resumeIdentityEpochJob } from './identity-epoch-coordinator.ts';
@@ -40,7 +36,7 @@ import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
 import { installIdentityEpochBootstrap } from './identity-epoch-bootstrap-install.ts';
 import type { SearchNativePorts } from '../search/composition.ts';
-import type { CloudEvent } from '../events/log.ts';
+import { coordinateSemanticEffect } from './effect-source.ts';
 import { beginSemanticErasure, createSemanticLocatorEffect, SEMANTIC_ERASURE_SCHEDULED } from './account-erasure.ts';
 import { registerSemanticErasureWork } from './account-erasure-work.ts';
 
@@ -60,16 +56,16 @@ type SynchronizeAccountAgent = (pool: Pool, accountId: string) => Promise<void>;
  * The scheduled local workflow performs owned cleanup; shared custody and final acknowledgement remain separate.
  */
 export function createSemanticErasureEffect(pool: Pool, synchronizeAccountAgent: SynchronizeAccountAgent) {
-  return {
+  return coordinateSemanticEffect(pool, {
     name: 'semantic_erasure',
     types: [ACCOUNT_TOMBSTONED],
-    async run(event: CloudEvent) {
+    async run(event) {
       const accountId = (event.data as { accountId?: unknown } | null)?.accountId;
       if (typeof accountId !== 'string') throw new TypeError('Invalid account tombstone event');
       await synchronizeAccountAgent(pool, accountId);
       await beginSemanticErasure(pool, accountId);
     },
-  };
+  });
 }
 
 /** Process composition supplies the domain or the fixed identity participants. Null leaves identity unavailable. */
@@ -123,14 +119,7 @@ export function createSemanticWorkModule(
       if (domain) bindDefaultSemanticDomain(domain);
       registerIdentityEpochCoordinator(context, participants, domain?.ports.searchCurrentness.prepareCanonicalWriter);
       await registerContextDirectoryWork(context);
-      const bootstrapWakeTypes = [
-        IDENTITY_EPOCH_BOOTSTRAP,
-        IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
-        SUBJECT_MERGED,
-        SUBJECT_REVISED,
-        LINKS_MOVING,
-        'com.rezics.subject.created.v1',
-      ];
+      const bootstrapWakeTypes = semanticBootstrapTypes();
       const wakeBootstrap = () => runIdentityEpochBootstrapBatch(context.pool);
       context.addEffects([
         createBookCardPublicationEffect(binding, bookCardEvidence),
@@ -142,8 +131,8 @@ export function createSemanticWorkModule(
           name: 'semantic_erasure_local',
           types: [SEMANTIC_ERASURE_SCHEDULED],
           async run(event) {
-            const accountId = (event.data as { accountId: string }).accountId;
-            await scheduleErasure(accountId);
+            const jobId = (event.data as { jobId: string }).jobId;
+            await scheduleErasure(jobId);
           },
         },
         {

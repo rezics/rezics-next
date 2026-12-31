@@ -1,3 +1,4 @@
+import { declareAuthoredHistory } from './account-erasure-roles.ts';
 import type { Pool } from 'pg';
 import { requestDigest } from '../http/request.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -102,8 +103,10 @@ async function changeContribution(
       if (!current || current.visibility !== 'visible' || (await redirectOf(tx, input.subject)))
         throw new ContributionLifecycleNotFoundError();
       const state = await readState.run(tx, { route, subject_id: input.subject, candidate_id: input.candidate });
-      if (input.action === 'delete' && state?.state === 'deleted')
+      if (input.action === 'delete' && state?.state === 'deleted') {
+        await declareAuthoredHistory(tx, kind, 0);
         return noEffect({ subject: input.subject, candidate: input.candidate, deleted: true });
+      }
       if (input.action === 'restore' && state?.state !== 'deleted') throw new ContributionLifecycleConflictError();
       const release = await readRelease(tx, current.release);
       if (!release) throw new Error('Subject release is missing');
@@ -211,6 +214,7 @@ async function changeContribution(
         await subjectPageSlot(tx, input.subject, located.property, located.slot_id, release, input.routeKey),
         events,
       );
+      await declareAuthoredHistory(tx, kind, events.length);
       return {
         value: { subject: input.subject, candidate: input.candidate, deleted: input.action === 'delete' },
         events,

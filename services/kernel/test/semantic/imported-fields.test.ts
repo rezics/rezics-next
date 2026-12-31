@@ -518,7 +518,8 @@ test('a cover proposal claims an available cover media object in its own transac
   );
   expect(removed.status).toBe(403);
   expect(await eraseAccountUploadItem({ pool, storage }, importerId, 'media', mediaId)).toBe('retained');
-  expect(await usage()).toEqual({ ...adopted, contributor_id: null });
+  // The importer is still active. No committed erasure obligation authorizes removal of the credit.
+  expect(await usage()).toEqual(adopted);
   expect(storage.objects.has(`m/${mediaId}/original`)).toBe(true);
   const shown = requireStatus('read', await call('GET', `/v1/subjects/${book.id}`, { token: importer }), 200);
   expect(shown.subject.statements['schema:image'][0].value.content).toBe(mediaId);

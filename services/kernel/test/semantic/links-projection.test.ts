@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { withQueryAccounting } from '../../src/database/pool.ts';
-import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
+import { LINKS_PROJECTED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
+import readSource from '../../src/semantic/effect-source.sql';
 import { applyRelationProjection, LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -58,6 +60,51 @@ async function append(partition: number, events: Draft[]): Promise<bigint> {
     client.release();
   }
 }
+
+test('coordinate delivery reads each sibling revision by its exact consumer receipt', async () => {
+  const partition = nextPartition++;
+  const consumer = 'semantic_book_card_publication';
+  const subjects = [newId(partition * 16), newId(partition * 16 + 1)];
+  const position = await append(
+    partition,
+    subjects.map((subject) => ({ type: SUBJECT_REVISED, subject, data: { id: subject, revision: 2, kind: 'terms' } })),
+  );
+  const tx = await admin.connect();
+  try {
+    await tx.query('BEGIN');
+    const { rows } = await tx.query<{ epoch: number }>('SELECT epoch FROM core.partition WHERE partition_no=$1', [
+      partition,
+    ]);
+    const address = { epoch: rows[0]!.epoch, partition, position };
+    const source = `urn:rezics:log:${partition}.${address.epoch}`;
+    for (const seq of subjects.keys()) {
+      await tx.query(
+        `INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)
+         VALUES($1,$2,$3,$4,$5)`,
+        [partition, position, seq, consumer, effectWorkflowId(address, seq, consumer)],
+      );
+    }
+    for (const seq of [1, 0]) {
+      const input = {
+        workflow_id: effectWorkflowId(address, seq, consumer),
+        consumer,
+        source,
+        position: position.toString().padStart(19, '0'),
+        event_type: SUBJECT_REVISED,
+      };
+      expect(await readSource.run(tx, input)).toMatchObject({
+        target: subjects[seq],
+        subject: subjects[seq],
+        state: 'open',
+      });
+      expect(await readSource.run(tx, { ...input, consumer: 'semantic_erasure_locator' })).toBeNull();
+      expect(await readSource.run(tx, { ...input, source: `${source}0` })).toBeNull();
+    }
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+  }
+});
 
 test("a batch's link changes apply out of order and twice and keep the newest state", async () => {
   const sourcePartition = nextPartition++;

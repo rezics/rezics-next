@@ -3351,8 +3351,50 @@ END; $$;
 CREATE FUNCTION semantic.capture_zone_erasure() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  scope jsonb;
 BEGIN
- IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN NEW; END IF;
+ IF current_setting('semantic.erasure_cleanup',true)='on' THEN
+  -- A terminal owner transition is irreversible. Preserve the admitted branch
+  -- before the Zone head loses the account, in this same native command.
+  IF TG_OP='UPDATE' AND OLD.owner_id IS NOT NULL AND NEW.owner_id IS NULL THEN
+   scope:=OLD.withholding#>'{grants,scope}';
+   INSERT INTO semantic.erasure_zone_terminal(partition_no,record_key,job_id,version,at,epoch,
+     owner_transaction,owner_revision,owner_lifecycle,deletion_generation,protection_revision,
+     terminal_transaction,terminal_position,terminal_revision,terminal_lifecycle)
+   SELECT b.partition_no,NEW.erasure_key,w.job_id,e.version,e.at,b.epoch,
+     CASE WHEN scope IS NULL THEN OLD.transaction_id ELSE (scope#>>'{terminal,primaryOwner,transactionId}')::uuid END,
+     CASE WHEN scope IS NULL THEN OLD.revision ELSE (scope->>'revision')::bigint END,
+     CASE WHEN scope IS NULL THEN OLD.lifecycle_revision ELSE (scope->>'lifecycleRevision')::bigint END,
+     CASE WHEN scope IS NULL THEN coalesce(OLD.deletion_generation,OLD.transaction_id) ELSE (scope->>'generation')::uuid END,
+     CASE WHEN scope IS NULL THEN OLD.lifecycle_revision ELSE (scope->>'protectionRevision')::bigint END,
+     b.transaction_id,b.position,NEW.revision,NEW.lifecycle_revision
+   FROM access.erasure e
+   JOIN semantic.erasure_progress w USING(route,account_id,at)
+   JOIN semantic.erasure_home h ON (h.partition_no,h.account_id,h.at)=(NEW.route/16,e.account_id,e.at)
+   JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(h.partition_no,NEW.transaction_id)
+   JOIN core.partition p ON (p.partition_no,p.epoch,p.position)=(b.partition_no,b.epoch,b.position)
+   WHERE (e.route,e.account_id)=(NEW.route,OLD.owner_id)
+     AND e.account_id=nullif(current_setting('semantic.erasure_account',true),'')::uuid
+     AND b.principal_kind='account' AND b.principal_id='00000000-0000-8000-8000-000000000001'
+     AND b.client_id='internal-semantic-erasure' AND b.xmin::text=pg_current_xact_id()::text
+     AND p.write_state='active' AND NOT OLD.held AND NOT NEW.held AND NEW.write_fenced
+     AND NEW.deleted_at IS NULL AND NEW.restore_until IS NULL AND NOT (NEW.withholding ? 'grants')
+     AND NEW.revision=OLD.revision+1 AND NEW.lifecycle_revision=OLD.lifecycle_revision+1
+     AND (NEW.state='purged' OR (NEW.state='active' AND NEW.visibility='public' AND NEW.public_ever))
+     AND (scope IS NULL OR (
+       scope->>'kind'='terminal-account-subject' AND scope->>'branch'='terminal-account'
+       AND scope#>>'{zone,zoneId}'=NEW.zone_id::text AND scope#>>'{zone,route}'=NEW.route::text
+       AND scope#>>'{zone,home,partition}'=p.partition_no::text AND scope#>>'{zone,home,epoch}'=p.epoch::text
+       AND scope#>>'{terminal,accountId}'=OLD.owner_id::text
+       AND scope#>>'{terminal,barrierVersion}'=e.version::text AND scope#>>'{terminal,barrierAt}'=e.at::text
+       AND scope#>>'{terminal,primaryOwner,accountId}'=OLD.owner_id::text
+       AND scope#>>'{terminal,primaryOwner,revision}'=scope->>'revision'
+       AND scope#>>'{terminal,primaryOwner,lifecycleRevision}'=scope->>'lifecycleRevision'));
+   IF NOT FOUND THEN RAISE EXCEPTION 'Missing terminal Zone owner authority' USING ERRCODE='23514'; END IF;
+  END IF;
+  RETURN NEW;
+ END IF;
  PERFORM semantic.capture_erasure_roles(NEW.route/16,'zone',NEW.erasure_key,NEW.transaction_id);
  PERFORM semantic.record_erasure_locator(NEW.route/16,NEW.owner_id,'owner','zone',NEW.erasure_key,NEW.transaction_id,NULL);
  RETURN NEW;
@@ -10195,6 +10237,16 @@ CREATE FUNCTION semantic.validate_erasure_source_commit() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+ IF NEW.agent_event AND (
+   NOT EXISTS (SELECT FROM editorial.write_basis b
+     JOIN semantic.erasure_source_role r ON (r.partition_no,r.transaction_id,r.account_id,r.role)=
+       (b.partition_no,b.transaction_id,b.principal_id,'subject')
+     JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.event_seq)=(b.partition_no,b.epoch,b.position,0)
+     WHERE (b.partition_no,b.transaction_id,b.epoch,b.position)=(NEW.partition_no,NEW.transaction_id,NEW.epoch,NEW.position)
+       AND b.client_id='semantic-account-agent' AND b.principal_kind='account'
+       AND b.xmin::text=pg_current_xact_id()::text AND r.xmin=b.xmin AND o.xmin=b.xmin)
+   OR EXISTS (SELECT FROM core.receipt r WHERE (r.partition_no,r.transaction_id)=(NEW.partition_no,NEW.transaction_id))
+ ) THEN RAISE EXCEPTION 'Invalid event-only account agent Source' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM editorial.write_basis b
    WHERE b.partition_no=NEW.partition_no AND b.transaction_id=NEW.transaction_id
      AND b.epoch=NEW.epoch AND b.position=NEW.position AND b.xmin::text=pg_current_xact_id()::text) THEN
@@ -11930,7 +11982,7 @@ CREATE TABLE semantic.erasure_inbox (
     delivery_position bigint NOT NULL,
     late boolean NOT NULL,
     state text DEFAULT 'pending'::text NOT NULL,
-    CONSTRAINT erasure_inbox_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'minimized'::text, 'resolved'::text])))
+    CONSTRAINT erasure_inbox_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'minimized'::text, 'custody'::text, 'resolved'::text])))
 );
 
 
@@ -11990,6 +12042,8 @@ CREATE TABLE semantic.erasure_progress (
     partition_no integer DEFAULT 0 NOT NULL,
     state text DEFAULT 'local'::text NOT NULL,
     applied boolean DEFAULT false NOT NULL,
+    job_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    custody_complete boolean DEFAULT false NOT NULL,
     workflow_id text,
     source_protocol integer DEFAULT 0 NOT NULL,
     source_version integer,
@@ -12020,8 +12074,13 @@ CREATE TABLE semantic.erasure_shared_custody (
     role text NOT NULL,
     transaction_id uuid NOT NULL,
     outbox_position bigint,
+    next_event integer DEFAULT 0 NOT NULL,
+    event_count integer,
+    access_origin boolean DEFAULT false NOT NULL,
+    field_origin boolean DEFAULT false NOT NULL,
     state text DEFAULT 'pending'::text NOT NULL,
-    CONSTRAINT erasure_shared_custody_state_check CHECK ((state = 'pending'::text))
+    CONSTRAINT erasure_shared_custody_next_event_check CHECK (((next_event >= 0) AND (next_event <= 1000))),
+    CONSTRAINT erasure_shared_custody_state_check CHECK ((((state = 'pending'::text) AND (((next_event = 0) AND (event_count IS NULL)) OR ((next_event > 0) AND (event_count IS NOT NULL) AND (next_event < event_count) AND (event_count <= 1000)))) OR ((state = 'verified'::text) AND (event_count IS NOT NULL) AND (event_count = next_event) AND (event_count > 0))))
 );
 
 
@@ -12033,7 +12092,8 @@ CREATE TABLE semantic.erasure_source_commit (
     partition_no integer NOT NULL,
     transaction_id uuid NOT NULL,
     epoch integer NOT NULL,
-    "position" bigint NOT NULL
+    "position" bigint NOT NULL,
+    agent_event boolean DEFAULT false NOT NULL
 );
 
 
@@ -12229,6 +12289,29 @@ CREATE TABLE semantic.erasure_source_terminal (
     origin_key text,
     numeric_cursor_id uuid,
     CONSTRAINT erasure_source_page_disposition_check CHECK ((disposition = ANY (ARRAY['remove'::text, 'replace'::text, 'retain_deidentified'::text])))
+);
+
+
+--
+-- Name: erasure_zone_terminal; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.erasure_zone_terminal (
+    partition_no integer NOT NULL,
+    record_key bigint NOT NULL,
+    job_id uuid NOT NULL,
+    version integer NOT NULL,
+    at timestamp with time zone NOT NULL,
+    epoch integer NOT NULL,
+    owner_transaction uuid NOT NULL,
+    owner_revision bigint NOT NULL,
+    owner_lifecycle bigint NOT NULL,
+    deletion_generation uuid NOT NULL,
+    protection_revision bigint NOT NULL,
+    terminal_transaction uuid NOT NULL,
+    terminal_position bigint NOT NULL,
+    terminal_revision bigint NOT NULL,
+    terminal_lifecycle bigint NOT NULL
 );
 
 
@@ -16749,6 +16832,14 @@ ALTER TABLE ONLY semantic.erasure_source_terminal
 
 
 --
+-- Name: erasure_zone_terminal erasure_zone_terminal_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.erasure_zone_terminal
+    ADD CONSTRAINT erasure_zone_terminal_pkey PRIMARY KEY (partition_no, record_key);
+
+
+--
 -- Name: external_claim external_claim_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -18906,6 +18997,27 @@ CREATE INDEX definition_type_member_page ON semantic.definition_catalogue_member
 
 
 --
+-- Name: erasure_copy_role_origin; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_copy_role_origin ON semantic.erasure_copy_role USING btree (partition_no, transaction_id, account_id, role);
+
+
+--
+-- Name: erasure_home_open; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_home_open ON semantic.erasure_home USING btree (account_id, partition_no) WHERE (state = 'local'::text);
+
+
+--
+-- Name: erasure_inbox_custody; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_inbox_custody ON semantic.erasure_inbox USING btree (route, account_id, source_partition, store, record_key, role, delivery_position) WHERE (late AND (state = 'custody'::text));
+
+
+--
 -- Name: erasure_inbox_source_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -18916,7 +19028,7 @@ CREATE INDEX erasure_inbox_source_page ON semantic.erasure_inbox USING btree (ro
 -- Name: erasure_inbox_unsettled; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX erasure_inbox_unsettled ON semantic.erasure_inbox USING btree (route, account_id, source_partition, store, record_key, role, delivery_position) WHERE (late AND (state <> 'resolved'::text));
+CREATE INDEX erasure_inbox_unsettled ON semantic.erasure_inbox USING btree (route, account_id, source_partition, store, record_key, role, delivery_position) WHERE (late AND (state = ANY (ARRAY['pending'::text, 'minimized'::text])));
 
 
 --
@@ -18945,6 +19057,34 @@ CREATE INDEX erasure_locator_work ON semantic.erasure_locator USING btree (parti
 --
 
 CREATE INDEX erasure_original_actor ON semantic.erasure_original USING btree (partition_no, account_id, "position");
+
+
+--
+-- Name: erasure_progress_job; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE UNIQUE INDEX erasure_progress_job ON semantic.erasure_progress USING btree (job_id);
+
+
+--
+-- Name: erasure_shared_access; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_shared_access ON semantic.erasure_shared_custody USING btree (account_id) WHERE access_origin;
+
+
+--
+-- Name: erasure_shared_field; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_shared_field ON semantic.erasure_shared_custody USING btree (account_id) WHERE field_origin;
+
+
+--
+-- Name: erasure_shared_pending; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX erasure_shared_pending ON semantic.erasure_shared_custody USING btree (account_id, partition_no, role, transaction_id, outbox_position) WHERE (state = 'pending'::text);
 
 
 --
@@ -21620,6 +21760,13 @@ CREATE CONSTRAINT TRIGGER erasure_source_removed AFTER DELETE ON semantic.statem
 --
 
 CREATE CONSTRAINT TRIGGER erasure_source_removed AFTER DELETE ON semantic.subject DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_erasure_source_removal();
+
+
+--
+-- Name: erasure_zone_terminal erasure_zone_terminal_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER erasure_zone_terminal_immutable BEFORE DELETE OR UPDATE ON semantic.erasure_zone_terminal FOR EACH ROW EXECUTE FUNCTION core.history_receiving_proof_immutable();
 
 
 --

@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory, declareRevisionHistory, bindDirectSemanticAuthority } from './account-erasure-roles.ts';
 import { requireChapterKindClaims } from './chapter-kind-claims.ts';
 import {
   birthFields,
@@ -85,7 +86,6 @@ import {
 import { initializeIdentitySubject } from './identity-adapters/subject-creation.ts';
 import { initializeRevisionAuthorship, revisionResource } from './authorship.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import { hasVerifiedReleaseDigest, type DefinitionReleaseSelection } from './definition-release-read.ts';
 
@@ -173,6 +173,7 @@ export async function createSubject(
         denied: () => new SubjectAccessDeniedError(),
         async authorize(tx, attempt) {
           if (!options.authorize || !(await options.authorize(tx, attempt.time))) throw new SubjectAccessDeniedError();
+          bindDirectSemanticAuthority(tx, attempt, options.actor.accountId);
           return 'execute';
         },
       },
@@ -191,10 +192,7 @@ export async function createSubject(
       { validated, routeKey: options.routeKey },
     );
     // Access supplies the admitted identity; bind every actual event, including publication events.
-    await declareCommandHistory(tx, CREATE_SUBJECT, {
-      response: { artifactType: 'command-receipt/v1', accounts: [] },
-      events: result.events.map(() => ({ artifactType: 'outbox-event/v1' as const, accounts: [] })),
-    });
+    await declareRevisionHistory(tx, CREATE_SUBJECT, result.events);
     return result;
   };
   if (
@@ -792,7 +790,7 @@ export async function updateSubjectIdentity(
             }))
           : []),
       ];
-      await declareCommandHistory(tx, UPDATE_SUBJECT_IDENTITY, {
+      await declareSemanticCommandHistory(tx, UPDATE_SUBJECT_IDENTITY, {
         response: { artifactType: 'command-receipt/v1', accounts: [] },
         events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
       });

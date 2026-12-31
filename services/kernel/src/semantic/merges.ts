@@ -1,3 +1,4 @@
+import { declareAuthoredHistory } from './account-erasure-roles.ts';
 import { guardReviewedPersonIdentity, type ReviewedPersonExpectation } from './reviewed-person-identity.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { retainSubjectPageContinuation } from './subject-page-publication-store.ts';
@@ -89,11 +90,13 @@ export async function mergeSubjects(
       if (options.expectedIdentity) {
         await guardReviewedPersonIdentity(tx, options.expectedIdentity, options.routeKey, options.release.release);
       }
-      return mergeSubjectsInCommand(tx, transactionId, {
+      const result = await mergeSubjectsInCommand(tx, transactionId, {
         survivor,
         redirected,
         release: options.release,
       });
+      await declareAuthoredHistory(tx, 'subject.merge', result.events.length);
+      return result;
     },
   );
   return {
@@ -178,10 +181,11 @@ export async function admitMergeSubjects(
       authorization: options.authorization,
       ...(options.clock === undefined ? {} : { clock: options.clock }),
     },
-    async () => {
+    async (tx) => {
       // HTTP admission retains the identity job. Mapping applies the catalogue
       // redirect. A persist-command redirect against the admission hold raises
       // identity_epoch_unavailable, including for still-legacy birth rows.
+      await declareAuthoredHistory(tx, 'subject.merge', 0);
       return noEffect({ operation: { id: job.jobId } });
     },
   );

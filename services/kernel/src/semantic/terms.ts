@@ -1,3 +1,4 @@
+import { declareSemanticCommandHistory, declareRevisionHistory } from './account-erasure-roles.ts';
 import type { Pool } from 'pg';
 import type { Source } from '@rezics/definitions/bulk';
 import {
@@ -17,7 +18,6 @@ import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { labelOrderKey } from './link-keys.ts';
 import { publicState, recordSubjectPageTransition } from './subject-page-publication-store.ts';
 import { FACT_LIMIT } from './write-facts.ts';
-import { declareCommandHistory } from '../history/application/index.ts';
 import {
   beginSemanticRecordSourceSet,
   appendSemanticRecordSourceSet,
@@ -209,7 +209,7 @@ export async function correctTerms(
       const terms = termsOf(current);
       const patched = patchTerms(terms, patch);
       if (!patched.changes.length) {
-        await declareCommandHistory(tx, 'subject.terms', {
+        await declareSemanticCommandHistory(tx, 'subject.terms', {
           response: { artifactType: 'command-receipt/v1', accounts: [] },
           events: [],
         });
@@ -318,10 +318,7 @@ export async function correctTerms(
             },
           });
       }
-      await declareCommandHistory(tx, 'subject.terms', {
-        response: { artifactType: 'command-receipt/v1', accounts: [] },
-        events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-      });
+      await declareRevisionHistory(tx, 'subject.terms', events);
       return { value: { subject: input.subject, revision }, events };
     },
   );

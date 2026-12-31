@@ -139,10 +139,12 @@ test('a Book missing local enrollment delivers all its open-fence roles once acr
   const counts = async () =>
     (
       await single.query<{ enrolled: number; next: number; done: number }>(
-        `SELECT count(*) FILTER (WHERE type=$1 AND subject=$4)::int AS enrolled,
+        `SELECT count(*) FILTER (WHERE type=$1 AND subject IS NULL AND data='{}'::jsonb
+         AND EXISTS (SELECT FROM semantic.erasure_inbox i WHERE i.account_id=$4
+           AND i.source_partition=$5 AND i.delivery_position=$6::text::bigint AND i.xmin=o.xmin))::int AS enrolled,
        count(*) FILTER (WHERE type=$2 AND partition_no=$5 AND data->>'position'=$6)::int AS next,
        count(*) FILTER (WHERE type=$3 AND partition_no=$5 AND data->>'position'=$6)::int AS done
-     FROM core.outbox WHERE partition_no=ANY($7::int[])`,
+     FROM core.outbox o WHERE partition_no=ANY($7::int[])`,
         [
           SEMANTIC_LOCATOR_ADMITTED,
           SEMANTIC_LOCATOR_SCHEDULED,

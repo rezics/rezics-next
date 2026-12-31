@@ -23,13 +23,13 @@ retention exception needs actual store, fields, purpose and expiry or the materi
 
 `account-erasure.ts` exports `beginSemanticErasure(pool, accountId)`, `stepSemanticErasure(pool, accountId, continuation = 'event')` and
 `readSemanticErasure(pool, accountId)`. Begin closes `(routeOf(accountId), accountId)` against the actual committed
-Access obligation and preserves its native T without timestamp arithmetic. Read returns `{at, state, partition,
-applied}`. A step returns `{changed, localComplete, rawKeys, bytes}`; `localComplete` is local discovery only,
+Access obligation and preserves its native T without timestamp arithmetic. Read returns `{jobId, at, state, partition,
+applied, sourceProtocol, sourceVersion}`. A step returns `{changed, localComplete, rawKeys, bytes}`; `localComplete` is local discovery only,
 never custody, participant or global completion. Applicability survives outside workflow history.
 The sole default WorkModule registers `registerSemanticErasureWork(context)`. The returned scheduler records the
 exact work ID in native progress before enqueueing with `return-existing`; enqueue failure remains retryable by
-the original effect. This is a pending shared-work locator, never custody. The stable ID binds the account and
-the unchanged native T. A step processes one original or locator page in one home. A protocol 1 workflow that
+the original effect. This is a pending shared-work locator, never custody. A random job ID selects a single native account and
+its unchanged T. DBOS and wake events carry only technical coordinates. A step processes one original or locator page in one home. A protocol 1 workflow that
 finds no pending work can close a contiguous prefix of up to ten empty homes in that step. Each seal, local
 completion and any empty Source hold still commit under the actual home gate. Release its checkout before
 entering the next home. Stop before the first original, pending locator or unsettled late receipt. Under the
@@ -141,8 +141,8 @@ absence and cost evidence is to be run after integration, separately from the lo
 
 When all local homes have completed, progress is durable `pending-shared-custody`. The registered
 `semantic.erasure.local` workflow reads the native account fence, progress, late inbox and current owner
-with `readSemanticErasureCustody`. This observation stays pending until the receiving producers can
-confirm their work. A missing, reopened or differently bound terminal home at partition 4095 still owes
+with `advanceSemanticErasureCustody`. Each turn can transfer a Source page, verify one
+original event slot or commit a participant acknowledgement. A missing, reopened or differently bound terminal home at partition 4095 still owes
 local cleanup even when the cursor reached 4096. Only a matching version, barrier T, fence, recorded owner
 and executing workflow can resume a cursor moved back to `local` below 4096 by a new role. That owner
 continues its bounded pages and checks custody again. The terminal home alone cannot certify role coverage.
@@ -151,7 +151,7 @@ Context role delivery can enroll a former owner after a home has closed. The loc
 `com.rezics.access.context-role-delivery-advanced.v1` as well as direct grant changes. It uses the
 enrollment's native position and the same late inbox and custody checks when Access retries delivery.
 
-The first work ID binds the account and T. A new turn spends at most eight page credits. Every local
+The first work ID contains only the opaque job ID. A new turn spends at most eight page credits. Every local
 step costs one, including a terminal page. A custody call reporting `source-progress` also costs one.
 A rewind may resume local work but cannot replenish the budget. The owner posts `:ready:<turn>` at the
 limit or `:custody:<turn>` on a producer wait. Ready work goes to the back of the same home queue and
@@ -171,21 +171,11 @@ handoffs before any further Source work. Every handoff costs one account command
 its short effect and owner lookup, one successor admission and its receipts. Add producer waits, retries,
 nonempty pages and reopened homes separately. No queue seat, polling interval or creation command changes.
 
-The available local exports remain `readSemanticErasure` and `stepSemanticErasure`; neither certifies historical
-role coverage or receiving minimization. The adopted Accounts receiving boundary is
-[History receiving](../../history/application/receiving.ts): `HistoryReceivingDependencies`, `HistoryReceivingContext`, opaque `HistoryOwnerCoverage`
-and `HistoryReceivingReceipt`, `HistoryOwnerCoverageResult`, `readHistoryOwnerCoverage`,
-`verifyHistoryOwnerCoverage`, `readHistoryReceivingReceipt` and `verifyHistoryReceivingReceipt`. Reads use
-`(dependencies, barrier, family | artifact, {deadline})`; native verification uses
-`(transaction, barrier, family | artifact, coverage | receipt)` on the same final account-home ACK transaction.
-Semantic requires both `semantic` and `zones` producer coverage and receiving receipts for exact original copied
-artifacts, including editorial receiving copies. Coverage and receipts never replace local payload minimization.
-
-[The current custody reader](../account-erasure-custody.ts) checks the original Scope and both
-History coverage families. Even complete coverage does not enumerate every receiving artifact or
-prove its minimization. The exact Accounts artifact list is still required. Until it is available
-the reader returns `producer-contract-unavailable`. Empty local probes cannot produce a final ACK
-or `none`.
+The [native custody step](../account-erasure-custody.ts) requires the independent, consumed Source
+terminal at partition 4095. It reads opaque [History coverage](../../history/application/receiving.ts)
+for both Semantic and Zones. Access role grants and Content authored fields require additional
+coverage when an exact original carries one of those copies. Each coverage proof is checked again
+in the final account-home command, including its current registry, placement and fence generation.
 
 `erasure_shared_custody` keys each account role by source partition, transaction and outbox position. Separate positions
 for a transaction remain independently recoverable. Repeated capture of the same nullable position is
@@ -194,13 +184,29 @@ delivery. Earlier delivery keys stay replayable. Their transfer requires custody
 position, even if another obligation exists at the delivery position. Refresh restores only the missing
 original and leaves independent custody intact.
 
-Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role
-encoders do not supply an actual receiving minimizer/commit receipt; current native receipt keys also differ from the future
-versioned history locator key. No future callback or successful receipt is inferred. Local cleanup neither
-throws because that export is absent nor calls `acknowledgeErasure`.
+The [slot verifier](../account-erasure-copy.sql) locks the original home, Source seal, native
+transaction and consecutive event sequence. A receipt requires an exact physical key, including
+its principal and idempotency token. Every personal outbox slot needs its own locator, account
+role bit and receiving proof at the exact barrier and active epoch. The verified cursor advances
+one slot per command. Unknown roles, positions, receipt owners and missing consumer dispositions
+leave durable pending work. A service copy without a receipt must prove its enrolled native origin.
+An agent label retirement can emit a singleton technical checkpoint with an empty payload and
+no subject. The same transaction must prove the service writer and no command receipt.
 
-The native producer migration does not invent a historical backfill or attest absence of pre-migration roles.
-Historical coverage remains a launch prerequisite, as do full participant/shared-custody/final-ACK schedules.
-Registration, queued work and a local empty page do not certify historical or foreign custody. Required media,
-Library and backup/delivery obligations remain with their actual owners. Their pending status is independent of
-local payload minimization and does not weaken full-account deletion.
+The separate `acknowledgeErasure` command verifies the terminal and coverage generations, locks
+the native fence and progress row, checks the indexed late inbox, open items, Book cards and
+pending custody, and commits `custody_complete` with the ACK. A genuine absence across all
+applicable sources and roles yields `none`. Any actual local or covered copy yields `erased`.
+New roles reopen local work under the same fence. After an ACK, local minimization moves the
+exact late inbox item to `custody`. Its Access late item remains open through Source and History
+verification. Each step resolves one such coordinator item, then commits the inbox settlement.
+Redelivery between those commits uses the same key. The previous ACK stays immutable.
+
+The primary Zone owner branch drains up to two 32-grant pages per step. An owner-removal trigger
+records the exact admitted generation, original revision, terminal revision, command and epoch
+against the native job and record key. History rechecks the current fenced head and its native
+source disposition under lock. A nonowner editor loses attribution without changing the Zone.
+A missing branch, outstanding hold, replacement row or mismatched generation leaves custody pending.
+
+Historical enrollment, effect retirement, media, Library and backup obligations remain with
+their owners. A registered consumer or an empty local page alone cannot certify them.

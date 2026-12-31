@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { synchronizeAccountAgent } from '../../src/access/account-agent-effect.ts';
+import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { accountErasureFixture } from './support/account-erasure-fixture.ts';
 import { accountErasureWorker } from './support/account-erasure-worker.ts';
@@ -14,8 +15,8 @@ test('actual Semantic and Zone minimization plus shared receiving custody permit
   try {
     const author = await f.author();
     const acceptor = await f.author();
-    await f.grant(GLOBAL_CONTEXT, acceptor, ['context:accept', 'context:adopt']);
-    await f.grant(GLOBAL_CONTEXT, author, ['zone:create']);
+    await f.grant(GLOBAL_CONTEXT, acceptor, ['context:accept', 'context:adopt', 'zone:create']);
+    await f.grant(GLOBAL_CONTEXT, author, ['zone:create', 'moderation:takedown']);
     const created = await f.call(author, 'POST', '/v1/subjects', {
       type: 'schema:Person',
       labels: { en: 'Communal person' },
@@ -90,22 +91,88 @@ test('actual Semantic and Zone minimization plus shared receiving custody permit
         expect(removed.status, JSON.stringify(removed.body)).toBe(200);
       }
     }
+    // The last editor of a surviving owner's private Zone has provenance
+    // to retire, but the Zone itself belongs to that separate owner.
+    const survivorInput = createBody();
+    survivorInput.configuration.scope = [];
+    const survivor = await f.call(acceptor, 'POST', '/v1/zones', survivorInput);
+    expect(survivor.status, JSON.stringify(survivor.body)).toBe(201);
+    const survivingId = survivor.body.zone.id as string;
+    let revision = survivor.body.zone.revision;
+    for (const action of ['takedown', 'releaseTakedown']) {
+      const changed = await f.call(
+        author,
+        'POST',
+        `/v1/zones/${survivingId}:${action}`,
+        { pointers: ['/labels/en'] },
+        { 'if-match': JSON.stringify(revision) },
+      );
+      expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+      revision = changed.body.zone.revision;
+    }
     const before = await f.call(undefined, 'GET', `/v1/subjects/${subject}`);
     expect(before.status, JSON.stringify(before.body)).toBe(200);
     expect(JSON.stringify(before.body)).toContain(publicValue);
+    // The worker has never run for this person. A late activation must observe the tombstone
+    // and must not create a derived agent or turn an unused family into an applied role.
+    const unused = await f.person();
+    const unusedDeletion = await f.tombstone(unused);
     const deletion = await f.tombstone(author);
     // The supplied default worker must perform every mutation and the separate native ACK.
     // No test-generated acknowledgement, custody receipt or progress row can satisfy this case.
     worker = await accountErasureWorker(f.db.url);
     const deadline = Date.now() + 180_000;
     let status = await f.status(author.accountId);
-    while (status?.participants.semantic?.outcome === 'pending' && Date.now() < deadline) {
+    let empty = await f.status(unused.accountId);
+    while (
+      (status?.participants.semantic?.outcome === 'pending' || empty?.participants.semantic?.outcome === 'pending') &&
+      Date.now() < deadline
+    ) {
       await Bun.sleep(100);
       status = await f.status(author.accountId);
+      empty = await f.status(unused.accountId);
     }
+    expect(empty?.at).toBe(unusedDeletion.result.at);
+    expect(empty?.participants.semantic).toEqual({ outcome: 'none', retained: [] });
+    const absence = await f.db.admin.query(
+      `SELECT p.applied,p.custody_complete,t.complete,t.consumed
+       FROM semantic.erasure_progress p JOIN semantic.erasure_source_terminal t USING(route,account_id,at)
+       WHERE p.route=$1 AND p.account_id=$2 AND t.source_partition=4095
+         AND NOT EXISTS (SELECT FROM semantic.erasure_shared_custody c WHERE c.account_id=p.account_id)`,
+      [routeOf(unused.accountId), unused.accountId],
+    );
+    expect(absence.rows).toEqual([{ applied: false, custody_complete: true, complete: true, consumed: true }]);
     expect(status?.at).toBe(deletion.result.at);
     expect(status?.participants.semantic).toEqual({ outcome: 'erased', retained: [] });
     expect(status?.participants).not.toHaveProperty('zones');
+    // Match both physical roles to every original slot and History's exact receiving scope.
+    const copies = await f.db.admin.query(
+      `SELECT c.role,o.event_seq FROM semantic.erasure_shared_custody c
+       JOIN core.outbox o ON (o.partition_no,o.position)=(c.partition_no,c.outbox_position)
+       JOIN core.history_family_watch w ON w.partition_no=c.partition_no AND w.artifact_type='outbox-event/v1'
+         AND w.source_key=jsonb_build_array(c.outbox_position::text,o.event_seq)
+       JOIN core.history_locator l ON (l.partition_no,l.artifact_type,l.locator)=(w.partition_no,w.artifact_type,w.locator)
+       JOIN core.history_receiving_proof r ON (r.partition_no,r.account_route,r.account_id,r.artifact_type,r.locator)=
+         (l.partition_no,l.account_route,l.account_id,l.artifact_type,l.locator)
+       JOIN access.erasure e ON (e.route,e.account_id)=(r.account_route,r.account_id)
+       WHERE c.partition_no=$1 AND c.account_id=$2 AND c.transaction_id=$3 AND c.outbox_position=$4
+         AND c.state='verified' AND c.next_event=c.event_count AND c.event_count=o.event_count
+         AND o.payload_state='minimized' AND l.account_id=c.account_id AND l.state='minimized'
+         AND r.barrier_version=e.version AND r.barrier_at=e.at::text
+         AND ((c.role='actor' AND l.roles & $5::integer <> 0) OR (c.role='operator' AND l.roles & $6::integer <> 0))
+       ORDER BY c.role,o.event_seq`,
+      [
+        partition,
+        author.accountId,
+        source.rows[0]!.recorded_transaction_id,
+        privateEvents.rows[0]!.position,
+        ACCOUNT_ROLE_BITS.actor,
+        ACCOUNT_ROLE_BITS.operator,
+      ],
+    );
+    expect(copies.rows).toEqual(
+      ['actor', 'operator'].flatMap((role) => privateEvents.rows.map(({ event_seq }) => ({ role, event_seq }))),
+    );
     const privateRow = await f.db.admin.query(
       `SELECT statement FROM semantic.candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3`,
       [routeOf(subject), subject, privateCandidate],
@@ -134,6 +201,25 @@ test('actual Semantic and Zone minimization plus shared receiving custody permit
         { configuration: null, mounts: [], owner_id: null, state: 'purged', restore_until: null },
       ]);
     }
+    const branches = await f.db.admin.query(
+      `SELECT z.zone_id FROM zones.zone z
+       JOIN semantic.erasure_zone_terminal t ON (t.partition_no,t.record_key)=(z.route/16,z.erasure_key)
+       JOIN semantic.erasure_progress p ON p.job_id=t.job_id AND p.at=t.at AND p.source_version=t.version
+       WHERE p.route=$1 AND p.account_id=$2 AND z.zone_id=ANY($3::uuid[]) AND z.route=p.route
+         AND (z.transaction_id,z.revision,z.lifecycle_revision,z.xmin)=
+           (t.terminal_transaction,t.terminal_revision,t.terminal_lifecycle,t.xmin)
+         AND t.terminal_revision>t.owner_revision AND z.write_fenced
+       ORDER BY z.zone_id`,
+      [routeOf(author.accountId), author.accountId, zones],
+    );
+    expect(branches.rows.map(({ zone_id }) => zone_id)).toEqual([...zones].sort());
+    const stillOwned = await f.db.admin.query(
+      `SELECT state,owner_id,configuration,write_fenced FROM zones.zone WHERE route=$1 AND zone_id=$2`,
+      [routeOf(survivingId), survivingId],
+    );
+    expect(stillOwned.rows).toEqual([
+      { state: 'active', owner_id: acceptor.accountId, configuration: survivorInput.configuration, write_fenced: false },
+    ]);
     const retained = await f.call(undefined, 'GET', `/v1/subjects/${subject}`);
     expect(retained.status, JSON.stringify(retained.body)).toBe(200);
     expect(JSON.stringify(retained.body)).toContain(publicValue);
@@ -146,6 +232,15 @@ test('actual Semantic and Zone minimization plus shared receiving custody permit
       );
     const original = await ack();
     expect(original.rows).toHaveLength(1);
+    const owner = await f.db.admin.query(
+      `SELECT p.workflow_id,p.job_id,p.custody_complete,p.xmin::text AS commit,i.inputs::text
+       FROM semantic.erasure_progress p JOIN dbos.workflow_input i ON i.workflow_uuid=p.workflow_id
+       WHERE p.route=$1 AND p.account_id=$2`,
+      [routeOf(author.accountId), author.accountId],
+    );
+    expect(owner.rows[0]).toMatchObject({ custody_complete: true, commit: original.rows[0].commit });
+    expect(owner.rows[0].inputs).toContain(owner.rows[0].job_id);
+    expect(JSON.stringify(owner.rows)).not.toContain(author.accountId);
     await worker.crash();
     worker = undefined;
     await synchronizeAccountAgent(f.db.pool, author.accountId);

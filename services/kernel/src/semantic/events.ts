@@ -51,6 +51,7 @@ export const SEMANTIC_LOCATOR_SCHEDULED = 'com.rezics.semantic.erasure.locator-s
 // membership. Payload minimization commits separately. A mixed envelope cannot certify a search cut.
 export const SEMANTIC_LOCATOR_ADVANCED = 'com.rezics.semantic.erasure.locator-advanced.v1';
 
+export const SEMANTIC_ERASURE_CHECKPOINT = 'com.rezics.semantic.erasure.checkpoint.v1' as const;
 export const SEMANTIC_ERASURE_PROGRESS = 'com.rezics.semantic.erasure.progress.v1' as const;
 export const CANONICAL_GENERATION_COMMITTED = 'com.rezics.semantic.canonical-generation.committed.v1' as const;
 export const CANONICAL_GENERATION_CONTINUATION = 'com.rezics.semantic.canonical-generation.continuation.v1' as const;
@@ -257,16 +258,17 @@ export const SEMANTIC_EVENTS = {
     { context: UUID, digest: Type.String() },
     { additionalProperties: false },
   ),
-  'com.rezics.semantic.erasure.scheduled.v1': Type.Object({ accountId: UUID }, { additionalProperties: false }),
+  'com.rezics.semantic.erasure.scheduled.v1': Type.Object({ jobId: UUID }, { additionalProperties: false }),
   [SEMANTIC_LOCATOR_SCHEDULED]: Type.Object(
     { position: Type.String({ pattern: '^[0-9]+$' }) },
     { additionalProperties: false },
   ),
-  [SEMANTIC_LOCATOR_ADMITTED]: Type.Object({ accountId: UUID }, { additionalProperties: false }),
+  [SEMANTIC_LOCATOR_ADMITTED]: Type.Object({}, { additionalProperties: false }),
   [SEMANTIC_LOCATOR_ADVANCED]: Type.Object(
     { position: Type.String({ pattern: '^[0-9]+$' }) },
     { additionalProperties: false },
   ),
+  [SEMANTIC_ERASURE_CHECKPOINT]: Type.Object({}, { additionalProperties: false }),
   [SEMANTIC_ERASURE_PROGRESS]: Type.Object({ accountId: UUID }, { additionalProperties: false }),
   [IDENTITY_EPOCH_HOME_AVAILABLE]: Type.Object(
     { partition: Type.Integer({ minimum: 0, maximum: 4095 }), after: UUID },

@@ -1,3 +1,4 @@
+import { declareAuthoredHistory, recordDisclosureHistory } from './account-erasure-roles.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
 import type { Pool } from 'pg';
 import type { Release } from '@rezics/definitions';
@@ -93,6 +94,7 @@ export async function keepStatementPrivate(
     source_order_key: holderKeys(identity.facts, identity.type).name,
     target_order_key: labelOrderKey(labels),
   });
+  recordDisclosureHistory(tx, input.account);
   const acceptance = await currentAcceptance(tx, input.subject, input.candidate, GLOBAL_CONTEXT);
   await insertAcceptance(
     tx,
@@ -281,6 +283,7 @@ export async function changeStatementDisclosure(
 ) {
   const route = routeOf(options.candidate);
   if (route === null) throw new StatementDisclosureNotFoundError();
+  const kind = options.retract ? 'statement.retract' : 'statement.disclose';
   const command = await runCommand(
     pool,
     {
@@ -288,7 +291,7 @@ export async function changeStatementDisclosure(
       deadline: options.deadline,
       clock: options.clock,
       receipt: {
-        kind: options.retract ? 'statement.retract' : 'statement.disclose',
+        kind,
         key: options.idempotencyKey,
         digest: options.digest,
       },
@@ -296,6 +299,10 @@ export async function changeStatementDisclosure(
       authorization: options.authorization,
     },
     async (tx, { transactionId }) => {
+      const finish = async (disclosed: boolean, events: { type: string; subject: string; data: unknown }[]) => {
+        await declareAuthoredHistory(tx, kind, events.length, 'subject');
+        return { value: { candidate: options.candidate, disclosed }, events };
+      };
       const row = await readDisclosure.run(tx, { route, candidate_id: options.candidate });
       if (!row) throw new StatementDisclosureNotFoundError();
       if (!(await targetOwnedBy(tx, row.target_id, options.actor.accountId)))
@@ -315,7 +322,7 @@ export async function changeStatementDisclosure(
             data: { candidate: options.candidate, revision },
           },
         ];
-        if (priorRetraction) return { value: { candidate: options.candidate, disclosed: row.disclosed }, events };
+        if (priorRetraction) return finish(row.disclosed, events);
         const release = await readRelease(tx, row.release);
         if (!release) throw new Error('Disclosure release is missing');
         const publicationBefore = await subjectPageSlot(
@@ -383,7 +390,7 @@ export async function changeStatementDisclosure(
           await subjectPageSlot(tx, row.subject_id, row.property, row.slot_id, release, options.routeKey),
           events,
         );
-        return { value: { candidate: options.candidate, disclosed: row.disclosed }, events };
+        return finish(row.disclosed, events);
       }
       const publicationRelease = await readRelease(tx, row.release);
       if (!publicationRelease) throw new Error('Disclosure release is missing');
@@ -406,7 +413,7 @@ export async function changeStatementDisclosure(
           data: { id: subject, candidate: options.candidate },
         },
       ];
-      if (!updated) return { value: { candidate: options.candidate, disclosed: true }, events };
+      if (!updated) return finish(true, events);
       const visibility = await readVisibility.run(tx, { route, subject_id: subject });
       if (!visibility) throw new StatementDisclosureNotFoundError();
       const security = await bumpSecurity.run(tx, {
@@ -426,13 +433,8 @@ export async function changeStatementDisclosure(
       );
       const changes =
         visibility.visibility === 'visible' && before ? await disclosureChanges(tx, row, release, before) : [];
-      return {
-        value: { candidate: options.candidate, disclosed: true },
-        events: [
-          ...events,
-          ...linkChangeEvents(subject, row.latest_revision, Number(security.security_revision), changes),
-        ],
-      };
+      events.push(...linkChangeEvents(subject, row.latest_revision, Number(security.security_revision), changes));
+      return finish(true, events);
     },
   );
   return {

@@ -1,3 +1,4 @@
+import { semanticLocatorTypes, subjectCreated } from './effect-types.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { canonicalGenerationAnnouncement } from './canonical-generation-delivery.ts';
 import { minimizeSemanticRecordPayload } from './retention-payload.ts';
@@ -18,12 +19,9 @@ import { recordLateErasureItem, resolveLateErasureItem } from '../access/erasure
 import { minimizeAccountErasureZone } from '../zones/account-erasure-zone.ts';
 import { erasureRecordPredicate, isKnownErasureStore } from './account-erasure-stores.ts';
 import {
-  CANONICAL_GENERATION_COMMITTED,
-  CANONICAL_GENERATION_CONTINUATION,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
-  LINKS_CHANGED,
+  SEMANTIC_ERASURE_CHECKPOINT,
   SEMANTIC_ERASURE_PROGRESS,
-  SEMANTIC_EVENTS,
 } from './events.ts';
 import {
   SEMANTIC_LOCATOR_ADMITTED,
@@ -42,7 +40,7 @@ import { transferLocatorSources } from './erasure-locator-admission.ts';
 export const SEMANTIC_ERASURE_SCHEDULED = 'com.rezics.semantic.erasure.scheduled.v1';
 export { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED };
 export { SEMANTIC_ERASURE_PROGRESS };
-const subjectCreated = 'com.rezics.subject.created.v1';
+
 const platform = {
   principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
   basis: { clientId: 'internal-semantic-erasure', requestedBy: null },
@@ -53,6 +51,7 @@ export const SEMANTIC_ERASURE_LIMITS = Object.freeze({
   locatorBytes: 1024,
 });
 export type SemanticErasureProgress = {
+  jobId: string;
   at: string;
   state: 'local' | 'pending-shared-custody';
   partition: number;
@@ -122,6 +121,7 @@ async function prepareOriginal(
   partition: number,
   accountId: string,
   transactionId: string,
+  jobId: string,
   continuation: 'event' | 'workflow',
 ): Promise<SemanticErasureStep> {
   const result = await runCommand<SemanticErasureStep>(pool, { partition, ...platform }, async (tx) => {
@@ -138,7 +138,7 @@ async function prepareOriginal(
       throw new TypeError('Semantic original role bound exceeded');
     return {
       value: { changed: true, localComplete: false, rawKeys, bytes: expanded.bytes },
-      events: continuation === 'event' ? wake(accountId) : event(accountId),
+      events: continuation === 'event' ? wake(jobId) : event(jobId),
     };
   });
   return result.value;
@@ -151,7 +151,7 @@ async function unsettledLocator(pool: Pool, partition: number, accountId: string
     await indexedRead(pool, (client) =>
       client.query<Pick<Locator, 'store' | 'record_key' | 'role' | 'delivery_position'>>(
         `SELECT store,record_key::text,role,delivery_position::text FROM semantic.erasure_inbox
-    WHERE route=$1 AND account_id=$2 AND source_partition=$3 AND late AND state<>'resolved'
+    WHERE route=$1 AND account_id=$2 AND source_partition=$3 AND late AND state IN ('pending','minimized')
     ORDER BY store,semantic.erasure_inbox.record_key,role,semantic.erasure_inbox.delivery_position LIMIT 1`,
         [route, accountId, partition],
       ),
@@ -176,21 +176,24 @@ function home(accountId: string) {
   if (route === null) throw new TypeError('Erasure requires a routed account id');
   return { route, partition: partitionOf(route) };
 }
-const wake = (accountId: string) => [{ type: SEMANTIC_ERASURE_SCHEDULED, subject: accountId, data: { accountId } }];
-const event = (accountId: string) => [{ type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } }];
+const wake = (jobId: string) => [{ type: SEMANTIC_ERASURE_SCHEDULED, subject: jobId, data: { jobId } }];
+const event = (jobId?: string) => [
+  { type: SEMANTIC_ERASURE_CHECKPOINT, ...(jobId ? { subject: jobId } : {}), data: {} },
+];
 export { event as semanticErasureProgressEvents };
 
 export async function readSemanticErasure(pool: Pool, accountId: string): Promise<SemanticErasureProgress | null> {
   const { route } = home(accountId);
   const result = await indexedRead(pool, (client) =>
     client.query(
-      `SELECT at::text,state,partition_no,applied,source_protocol,source_version FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2`,
+      `SELECT job_id,at::text,state,partition_no,applied,source_protocol,source_version FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2`,
       [route, accountId],
     ),
   );
   const row = result.rows[0];
   return row
     ? {
+        jobId: row.job_id,
         at: row.at,
         state: row.state,
         partition: row.partition_no,
@@ -220,11 +223,11 @@ export async function beginSemanticErasure(pool: Pool, accountId: string): Promi
       ON CONFLICT(route,account_id) DO UPDATE SET at=EXCLUDED.at`,
       [route, accountId, obligation.rows[0].at],
     );
-    await tx.query(
-      'INSERT INTO semantic.erasure_progress(route,account_id,at,source_protocol,source_version) VALUES($1,$2,$3,1,$4)',
+    const created = await tx.query<{ job_id: string }>(
+      'INSERT INTO semantic.erasure_progress(route,account_id,at,source_protocol,source_version) VALUES($1,$2,$3,1,$4) RETURNING job_id',
       [route, accountId, obligation.rows[0].at, obligation.rows[0].version],
     );
-    return { value: null, events: wake(accountId) };
+    return { value: null, events: wake(created.rows[0]!.job_id) };
   });
 }
 
@@ -284,7 +287,7 @@ async function minimizePayload(
   retain: boolean,
   nativePresent: boolean,
   events: CommandEvent[],
-): Promise<{ defer: true; rawKeys: number; bytes: number } | undefined> {
+): Promise<{ defer: boolean; rawKeys: number; bytes: number } | undefined> {
   const { store, record_key: key, role } = locator;
   if (!isKnownErasureStore(store)) throw new TypeError('Unknown Semantic erasure store');
   // These copies still protect native retry/undo custody. Without an owning
@@ -350,9 +353,11 @@ async function minimizePayload(
   }
   if (store === 'zone') {
     const found = await tx.query<{ route: number; zone_id: string }>(
+      // A moderator or delegated actor can be the latest editor of another
+      // owner's Zone. Only its primary owner may trigger the terminal branch.
       `SELECT route, zone_id FROM zones.zone
-       WHERE route BETWEEN $1 AND $2 AND erasure_key=$3 AND (transaction_id=$5 OR owner_id=$4)`,
-      [...values, accountId, locator.source_transaction_id],
+       WHERE route BETWEEN $1 AND $2 AND erasure_key=$3 AND owner_id=$4 FOR UPDATE`,
+      [...values, accountId],
     );
     if (!found.rowCount) return;
     const command = currentCommand(tx);
@@ -362,9 +367,12 @@ async function minimizePayload(
       accountId,
       at: authoritativeTimeValue(command.time),
       transactionId: command.transactionId,
+      limit: 32,
+      pages: 2,
     });
-    if (outcome === 'held') return { defer: true, rawKeys: 1, bytes: 0 };
-    return;
+    // At most two grant pages plus their lookahead, leaving room for the
+    // parent, cursor, branch evidence and locator within a single step.
+    return { defer: outcome !== 'minimized', rawKeys: 67, bytes: 0 };
   }
   const where = 'route BETWEEN $1 AND $2 AND erasure_key=$3';
   if (store === 'candidate') {
@@ -616,7 +624,7 @@ async function minimize(
   locator: Locator,
   retain: boolean,
   events: CommandEvent[],
-): Promise<{ defer: true; rawKeys: number; bytes: number } | undefined> {
+): Promise<{ defer: boolean; rawKeys: number; bytes: number } | undefined> {
   const { store, record_key: key } = locator;
   if (!isKnownErasureStore(store)) throw new TypeError('Unknown Semantic erasure store');
   // This source has accepted only a retention obligation, not an exhaustive native terminal
@@ -718,7 +726,7 @@ export async function refreshSemanticErasureSourceRecord(
       "UPDATE semantic.erasure_locator SET state='pending' WHERE partition_no=$1 AND account_id=$2 AND store=$3 AND record_key=$4 AND role=$5",
       [partition, accountId, locator.store, locator.record_key, locator.role],
     );
-    const events: CommandEvent[] = event(accountId);
+    const events: CommandEvent[] = event();
     const child = await minimize(tx, partition, accountId, locator, retain, events);
     if (!child?.defer) {
       await tx.query(
@@ -752,7 +760,15 @@ export async function stepSemanticErasure(
     const removed = await runCommand(pool, { partition: home(accountId).partition, ...platform }, async (tx) => {
       const count = await eraseBookCardPublicationPage(tx, accountId);
       if (!count) return noEffect(0);
-      return { value: count, events: continuation === 'workflow' ? event(accountId) : wake(accountId) };
+      // A publication can be the only applicable copy. Its removal and the
+      // permanent account proof must survive a lost reply to this command.
+      const { route } = home(accountId);
+      const recorded = await tx.query(
+        'UPDATE semantic.erasure_progress SET applied=true WHERE route=$1 AND account_id=$2 AND job_id=$3',
+        [route, accountId, progress.jobId],
+      );
+      if (recorded.rowCount !== 1) throw new Error('Missing publication erasure obligation');
+      return { value: count, events: continuation === 'workflow' ? event(progress.jobId) : wake(progress.jobId) };
     });
     if (removed.value) return { changed: true, localComplete: false, rawKeys: removed.value, bytes: 0 };
   }
@@ -765,7 +781,7 @@ export async function stepSemanticErasure(
     return { changed: true, localComplete: false, rawKeys: 1, bytes: recoveredBytes };
   }
   const inspected = await inspectHome(pool, partition, accountId);
-  if (inspected.original) return prepareOriginal(pool, partition, accountId, inspected.original, continuation);
+  if (inspected.original) return prepareOriginal(pool, partition, accountId, inspected.original, progress.jobId, continuation);
   const probe = inspected.locator;
   if (!probe && !unsettled) return advanceEmptyHome(pool, accountId, progress, inspected.applied, continuation);
   // Local discovery can outrun the source relay. Commit this exact child's late obligation before its payload.
@@ -828,7 +844,7 @@ export async function stepSemanticErasure(
           rawKeys: 0,
           bytes: 0,
         },
-        events: event(accountId),
+        events: event(progress.jobId),
       };
     }
     const bytes = Buffer.byteLength(JSON.stringify(locator));
@@ -846,7 +862,7 @@ export async function stepSemanticErasure(
         rawKeys: 1,
         bytes,
       });
-    const events: CommandEvent[] = event(accountId);
+    const events: CommandEvent[] = event(progress.jobId);
     const child = await minimize(tx, partition, accountId, locator, retain, events);
     if (!child?.defer)
       await tx.query(
@@ -901,10 +917,11 @@ async function advanceLocalProgress(
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     const current = await tx.query(
-      'SELECT partition_no,applied,at::text,source_protocol,source_version,state FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2 FOR UPDATE',
+      'SELECT job_id,partition_no,applied,at::text,source_protocol,source_version,state FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2 FOR UPDATE',
       [route, accountId],
     );
     if (current.rows[0].partition_no !== from) return noEffect(false);
+    const jobId = current.rows[0].job_id;
     if (sealed) {
       const basis = current.rows[0];
       if (
@@ -918,7 +935,7 @@ async function advanceLocalProgress(
       // Recheck while owning the cursor. Losing the race leaves every seal replayable.
       const pending = await tx.query(
         `SELECT 1 FROM semantic.erasure_inbox WHERE route=$1 AND account_id=$2
-         AND source_partition >= $3 AND source_partition < $4 AND late AND state<>'resolved'
+         AND source_partition >= $3 AND source_partition < $4 AND late AND state IN ('pending','minimized')
          ORDER BY source_partition,store,record_key,role,delivery_position LIMIT 1`,
         [route, accountId, from, to],
       );
@@ -933,7 +950,7 @@ async function advanceLocalProgress(
     );
     return {
       value: true,
-      events: to === 4096 || continuation === 'workflow' ? event(accountId) : wake(accountId),
+      events: to === 4096 || continuation === 'workflow' ? event(jobId) : wake(jobId),
     };
   });
   return advanced.value;
@@ -995,7 +1012,7 @@ async function sealEmptyHome(
       [partition, accountId, progress.at, applied],
     );
     if (!completed.rowCount) throw new TypeError('Semantic cleanup home does not match the local barrier');
-    return { value: completed.rows[0]!.applied, events: event(accountId) };
+    return { value: completed.rows[0]!.applied, events: event(progress.jobId) };
   });
   return sealed.value;
 }
@@ -1021,7 +1038,7 @@ async function advanceEmptyHome(
     const late = await indexedRead(pool, (client) =>
       client.query<{ source_partition: number }>(
         `SELECT source_partition FROM semantic.erasure_inbox WHERE route=$1 AND account_id=$2
-         AND source_partition >= $3 AND source_partition < $4 AND late AND state<>'resolved'
+         AND source_partition >= $3 AND source_partition < $4 AND late AND state IN ('pending','minimized')
          ORDER BY source_partition,store,record_key,role,delivery_position LIMIT 1`,
         [route, accountId, partition, limit],
       ),
@@ -1049,7 +1066,9 @@ async function advanceEmptyHome(
   return { changed, localComplete: changed && partition === 4095, rawKeys: 1, bytes: 0 };
 }
 
-function lateKey(partition: number, locator: Locator) {
+type LateKey = Pick<Locator, 'store' | 'record_key' | 'role' | 'delivery_position'>;
+
+function lateKey(partition: number, locator: LateKey) {
   return `semantic:${partition}:${locator.store}:${locator.record_key}:${locator.role}:${locator.delivery_position}`;
 }
 
@@ -1104,7 +1123,7 @@ async function recordLocatorObligations(
           if (missing.rowCount) throw new TypeError('Missing native Semantic locator admission');
         }
         return admitted.rowCount
-          ? { value: false, events: [{ type: SEMANTIC_LOCATOR_ADMITTED, subject: accountId, data: { accountId } }] }
+          ? { value: false, events: [{ type: SEMANTIC_LOCATOR_ADMITTED, data: {} }] }
           : noEffect(false);
       }
       // A closed fence admits just the first role. Its late receipt and child minimization
@@ -1137,13 +1156,15 @@ async function recordLocatorObligations(
           accountId,
         ]);
         await tx.query('DELETE FROM semantic.erasure_source_page WHERE route=$1 AND account_id=$2', [route, accountId]);
-        await tx.query(
+        const reopened = await tx.query<{ job_id: string }>(
           `UPDATE semantic.erasure_progress SET partition_no=least(partition_no,$3),state='local'
-           WHERE route=$1 AND account_id=$2`,
+           WHERE route=$1 AND account_id=$2 RETURNING job_id`,
           [route, accountId, partition],
         );
+        if (!reopened.rows[0]) throw new Error('Missing late Semantic erasure obligation');
+        return { value: true, events: wake(reopened.rows[0].job_id) };
       }
-      return { value: true, events: admission.rowCount ? wake(accountId) : event(accountId) };
+      return { value: true, events: event() };
     })
   ).value;
 }
@@ -1159,7 +1180,7 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
   if (!progress) throw new TypeError('Closed Semantic fence without native progress');
   const { original, locator: probe } = await inspectHome(pool, partition, accountId);
   if (original) {
-    await prepareOriginal(pool, partition, accountId, original, 'workflow');
+    await prepareOriginal(pool, partition, accountId, original, progress.jobId, 'workflow');
     return false;
   }
   // A parent's relay may minimize an earlier child. That child's real account-home obligation must commit first;
@@ -1229,7 +1250,7 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
         [partition, accountId, child.role, child.store, child.record_key, child.delivery_position],
       );
       if (locked.rowCount !== 1) throw new TypeError('Missing locked native Semantic locator');
-      const events: CommandEvent[] = event(accountId);
+      const events: CommandEvent[] = event(progress.jobId);
       const deferred = await minimize(tx, partition, accountId, child, retain, events);
       if (!deferred?.defer)
         await tx.query(
@@ -1264,15 +1285,37 @@ async function settleLocatorObligation(
   resumeLocal = false,
 ) {
   const { route, partition: accountHome } = home(accountId);
-  await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
+  const disposition = await runCommand(pool, { partition: accountHome, ...platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
-    await tx.query(
-      `UPDATE semantic.erasure_inbox SET state='minimized' WHERE route=$1 AND account_id=$2 AND source_partition=$3 AND store=$4 AND record_key=$5 AND role=$6 AND delivery_position=$7 AND state='pending'`,
+    const receipt = await tx.query<{ state: string }>(
+      `UPDATE semantic.erasure_inbox i SET state=CASE
+         WHEN i.state IN ('resolved','custody') THEN i.state
+         WHEN EXISTS(SELECT FROM access.erasure_acknowledgement a WHERE (a.route,a.account_id)=(i.route,i.account_id)
+                     AND a.participant='semantic') THEN 'custody'
+         ELSE 'minimized' END
+       WHERE route=$1 AND account_id=$2 AND source_partition=$3 AND store=$4 AND record_key=$5
+         AND role=$6 AND delivery_position=$7 AND late RETURNING state`,
       [route, accountId, partition, locator.store, locator.record_key, locator.role, locator.delivery_position],
     );
-    return { value: null, events: event(accountId) };
+    const state = receipt.rows[0]?.state;
+    if (!state) throw new TypeError('Missing native Semantic late admission');
+    return { value: state, events: event() };
   });
+  // Before the first ACK the participant itself holds completion. Afterwards
+  // the coordinator's exact late item must stay open through shared custody.
+  if (disposition.value !== 'minimized') return;
+  await resolveMinimizedLocator(pool, partition, accountId, locator, resumeLocal);
+}
+
+async function resolveMinimizedLocator(
+  pool: Pool,
+  partition: number,
+  accountId: string,
+  locator: LateKey,
+  resumeLocal = false,
+) {
+  const { route, partition: accountHome } = home(accountId);
   await resolveLateErasureItem(
     { pool },
     {
@@ -1285,15 +1328,53 @@ async function settleLocatorObligation(
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     await tx.query(
-      `UPDATE semantic.erasure_inbox SET state='resolved' WHERE route=$1 AND account_id=$2 AND source_partition=$3 AND store=$4 AND record_key=$5 AND role=$6 AND delivery_position=$7`,
+      `UPDATE semantic.erasure_inbox SET state='resolved' WHERE route=$1 AND account_id=$2 AND source_partition=$3 AND store=$4 AND record_key=$5 AND role=$6 AND delivery_position=$7 AND state IN ('minimized','custody')`,
       [route, accountId, partition, locator.store, locator.record_key, locator.role, locator.delivery_position],
     );
-    await tx.query('UPDATE semantic.erasure_progress SET applied=true WHERE route=$1 AND account_id=$2', [
-      route,
-      accountId,
-    ]);
-    return { value: null, events: resumeLocal ? wake(accountId) : event(accountId) };
+    const marked = await tx.query<{ job_id: string }>(
+      'UPDATE semantic.erasure_progress SET applied=true WHERE route=$1 AND account_id=$2 RETURNING job_id',
+      [route, accountId],
+    );
+    if (!marked.rows[0]) throw new Error('Missing Semantic erasure obligation');
+    const jobId = marked.rows[0].job_id;
+    return { value: null, events: resumeLocal ? wake(jobId) : event(jobId) };
   });
+}
+
+/** A post-ACK delivery can close only after its new native generation and every
+ * shared slot have been verified. A crash after coordinator resolution replays
+ * this same inbox key until the local resolution commit also succeeds. */
+export async function resolveSemanticCustodyItem(
+  pool: Pool,
+  accountId: string,
+  jobId: string,
+  workflowId: string,
+  verify: (tx: CommandTransaction) => Promise<void>,
+) {
+  const { route, partition } = home(accountId);
+  const item = await runCommand(pool, { partition, maintenance: true }, async (tx) => {
+    await verify(tx);
+    const { rows } = await tx.query<LateKey & { source_partition: number }>(
+      `SELECT i.source_partition,i.store,i.record_key::text,i.role,i.delivery_position::text
+       FROM semantic.erasure_progress p
+       JOIN semantic.erasure_fence f USING(route,account_id,at)
+       JOIN access.erasure_acknowledgement a USING(route,account_id)
+       JOIN semantic.erasure_inbox i USING(route,account_id)
+       WHERE p.route=$1 AND p.account_id=$2 AND p.job_id=$3 AND p.workflow_id=$4
+         AND a.participant='semantic' AND p.partition_no=4096 AND p.state='pending-shared-custody'
+         AND NOT p.custody_complete AND i.late AND i.state='custody'
+         AND NOT EXISTS(SELECT FROM semantic.erasure_shared_custody c WHERE c.account_id=p.account_id
+                        AND c.state='pending')
+       ORDER BY i.source_partition,i.store,i.record_key,i.role,i.delivery_position
+       LIMIT 1 FOR UPDATE OF p,f,i`,
+      [route, accountId, jobId, workflowId],
+    );
+    return noEffect(rows[0]);
+  });
+  const key = item.value;
+  if (!key) return false;
+  await resolveMinimizedLocator(pool, key.source_partition, accountId, key);
+  return true;
 }
 
 /** One source page per registered effect. Continuation and checkpoint share a native commit.
@@ -1302,33 +1383,7 @@ async function settleLocatorObligation(
 export function createSemanticLocatorEffect(pool: Pool): Effect {
   const effect = {
     name: 'semantic_erasure_locator',
-    types: [
-      ...Object.keys(SEMANTIC_EVENTS).filter(
-        (type) =>
-          !type.startsWith('com.rezics.semantic.erasure.') &&
-          // These Source commands only schedule delivery. The receiving commands
-          // still have locator coverage for any work committed by the receiver.
-          type !== CANONICAL_GENERATION_COMMITTED &&
-          type !== CANONICAL_GENERATION_CONTINUATION,
-      ),
-      SEMANTIC_LOCATOR_SCHEDULED,
-      'com.rezics.access.role-grant.create.v1',
-      'com.rezics.access.role-grant.change.v1',
-      'com.rezics.access.role-grant.revoke.v1',
-      'com.rezics.access.context-role-delivery-advanced.v1',
-      subjectCreated,
-      'com.rezics.semantic.context.created.v1',
-      'com.rezics.semantic.context-directory.changed.v1',
-      'com.rezics.definitions.published.v1',
-      'com.rezics.definitions.activated.v1',
-      'com.rezics.subject.visibility_changed.v1',
-      'com.rezics.subject.statement_visibility_changed.v1',
-      'com.rezics.zone.created.v1',
-      'com.rezics.zone.configured.v1',
-      'com.rezics.zone.published.v1',
-      'com.rezics.zone.deleted.v1',
-      'com.rezics.zone.restored.v1',
-    ],
+    types: semanticLocatorTypes(),
     async run(envelope: EffectCoordinates | CloudEvent) {
       const match = /^urn:rezics:log:(\d+)\.(\d+)$/.exec(envelope.source);
       if (!match) throw new TypeError('Invalid native Semantic envelope source');
@@ -1435,5 +1490,9 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       });
     },
   };
-  return { ...effect, coordinateInput: { types: [LINKS_CHANGED], run: effect.run }, transferLocatorSources };
+  return {
+    ...effect,
+    coordinateInput: { types: effect.types.filter((type) => type !== SEMANTIC_LOCATOR_SCHEDULED), run: effect.run },
+    transferLocatorSources,
+  };
 }

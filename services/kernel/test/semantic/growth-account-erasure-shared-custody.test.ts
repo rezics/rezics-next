@@ -370,11 +370,24 @@ test('Original Semantic and Zone shared-erasure custody growth artifact counts r
           ).toBe(true);
         }
         if (copy.outbox_position) {
-          const events = await f.db.admin.query<{ event_seq: number }>(
-            'SELECT event_seq FROM core.outbox WHERE partition_no=$1 AND position=$2 ORDER BY event_seq',
-            [home, copy.outbox_position],
+          const events = await f.db.admin.query<{ event_seq: number; technical: boolean }>(
+            `SELECT o.event_seq,
+                    o.type='com.rezics.semantic.erasure.checkpoint.v1' AND o.event_count=1
+                      AND o.subject IS NULL AND o.data='{}'::jsonb
+                      AND EXISTS(SELECT FROM semantic.erasure_source_commit c
+                        WHERE (c.partition_no,c.transaction_id,c.epoch,c.position)=
+                          (o.partition_no,$3,o.epoch,o.position) AND c.agent_event) AS technical
+             FROM core.outbox o WHERE o.partition_no=$1 AND o.position=$2 ORDER BY o.event_seq`,
+            [home, copy.outbox_position, copy.transaction_id],
           );
-          for (const event of events.rows)
+          expect(events.rows.length).toBeGreaterThan(0);
+          for (const event of events.rows) {
+            if (event.technical) {
+              expect(receipts.rows).toHaveLength(0);
+              expect(events.rows).toHaveLength(1);
+              expect(event.event_seq).toBe(0);
+              continue;
+            }
             expect(
               native.artifacts.some(
                 ({ partition, locator }) =>
@@ -385,6 +398,7 @@ test('Original Semantic and Zone shared-erasure custody growth artifact counts r
               ),
               `Missing native outbox producer coverage: ${home}:${copy.outbox_position}:${event.event_seq}`,
             ).toBe(true);
+          }
         }
       }
     }
