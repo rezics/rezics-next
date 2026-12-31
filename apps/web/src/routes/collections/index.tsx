@@ -18,7 +18,7 @@ import { pageHead, productHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { ReadingPlanPage, planCopy } from '../../library/reading-plan';
+import { ReadingPlanPage, SeriesReviewPage, planCopy } from '../../library/reading-plan';
 import { FicPage } from '../../library/fic';
 import { ficAddress, type FicStart } from '../../library/fic/address';
 import { ListsStart } from '../../library/collections/collection-lists-start';
@@ -33,13 +33,15 @@ import {
 
 type CollectionRouteSearch = PublicCollectionDirectoryAddress &
   FicStart & {
-    view?: 'plan' | 'fic';
+    view?: 'plan' | 'fic' | 'series';
     invalidCursor?: true;
     invalidSelection?: true;
   };
 
 function validateCollectionSearch(search: Record<string, unknown>): CollectionRouteSearch {
   if (search.view === 'fic') return ficAddress(search) ?? { invalidSelection: true };
+  if (search.view === 'series')
+    return Object.keys(search).length === 1 ? { view: 'series' } : { invalidSelection: true };
   const parsed = parsePublicCollectionDirectoryAddress(search);
   if (parsed.state === 'invalid')
     return parsed.field === 'cursor' ? { invalidCursor: true } : { invalidSelection: true };
@@ -61,12 +63,18 @@ export const Route = createFileRoute('/collections/')({
   head: ({ match }) =>
     match.search.view === 'fic'
       ? pageHead({ title: 'REZICS Fic', robots: 'noindex, nofollow' }, pageHeadContext(match.pathname))
-      : match.search.view === 'plan'
-        ? pageHead({ title: planCopy[getLocale()].plan, robots: 'noindex, nofollow' }, pageHeadContext(match.pathname))
-        : productHead('lists', pageHeadContext(match.pathname), { description: m.collection_discovery_intro() }),
+      : match.search.view === 'series'
+        ? pageHead({ title: m.series_review_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname))
+        : match.search.view === 'plan'
+          ? pageHead(
+              { title: planCopy[getLocale()].plan, robots: 'noindex, nofollow' },
+              pageHeadContext(match.pathname),
+            )
+          : productHead('lists', pageHeadContext(match.pathname), { description: m.collection_discovery_intro() }),
   component: () => {
     const search = Route.useSearch();
     if (search.view === 'fic') return <FicPage />;
+    if (search.view === 'series') return <SeriesReviewPage />;
     return search.view === 'plan' ? <ReadingPlanPage /> : <Directory />;
   },
 });

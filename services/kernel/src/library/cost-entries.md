@@ -106,6 +106,30 @@ Trace one private entry from its active slot through clear, Undo and collection.
   Public selection and taste review perform no paid requests. A reader starts
   [hosted inference](../ai/README.md) separately.
 
+### Personal series review
+
+- [The full walk](../../../../packages/client/src/agent/series-window.ts) keeps a native
+  `wdt:P179` inverse key for one BookSeries in Global, ordered by position, holder and
+  statement. The first known volume after a gap or empty disclosure window remains reachable.
+  Keep that one member key while draining `schema:exampleOfWork` inverse windows of four.
+  Forward evidence must identify a unique work. Then advance the outer continuation, including
+  ties. Empty windows advance their own index. Exhaustion describes visible results only.
+- Each step reads the series head twice, one outer window, at most one edition window,
+  four edition assertions, and the selected shelf for up to five Subjects at seven reads
+  each. Recheck the current membership and any cited previous boundary with up to two
+  exact position seeks of two records each. For M membership windows and E additional
+  edition windows the walk takes M + E bounded steps. The continuation holds up to two
+  native cursors and one placement, capped at 32,768 characters. No earlier key range or
+  whole Library is replayed. Live permissions, release, series revision and resumed
+  placement checks precede use. Restart on change.
+- [A proposal](../../../../packages/client/src/agent/series-review.ts) has one to five
+  distinct Subjects. Check the series twice, seek at most five exact memberships and
+  check at most five edition assertions plus the same selected shelf. The Web reviewer
+  can also read a queue header and current actions. Each confirmed step rechecks one
+  choice and destination before the [ordinary Read next command](../../../../packages/client/src/read-next.ts).
+  Preserve the exact revision, key and payload on an unknown response. Stop on change or
+  interruption. The reader can review the unsaved suffix. No measured throughput claim.
+
 ## Entry put
 
 - Touches: One subject resolve, then own-account `library_entry:update`. A missing revision inserts one `entry`

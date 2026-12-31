@@ -57,6 +57,28 @@ including [linked edition evidence](reading-shelf.md#caller-and-continuation). T
 may have read elsewhere. Unknown personal evidence earns no preference. For a required
 filter it moves the candidate to **Needs checking**.
 
+## Check a whole series
+
+A personal agent can [walk one chosen series](../../../apps/web/public/agents/skills/rezics-reading/SKILL.md#check-the-gaps-in-one-book-series)
+with the reader’s permission. The next-volume picker answers a different question. In a
+catalogue with books numbered 2 and 4 it must stop when looking for 3. A series check must
+reach 4, show both sources and flag a possible gap without offering a guessed volume.
+Keep ties and unnumbered placements. A verified edition has its own citation to its work.
+
+**Recorded** means this exact Subject has a status, a recorded start or an owned copy.
+**Unrecorded** requires a complete negative check on that Subject. A planned, unread copy
+can already be recorded. A work can be finished while one edition has no recorded start.
+Unknown facts, withheld rows and unfinished windows cannot establish absence. No catalogue
+statement or Library answer in this review establishes permission to read the text.
+
+The [review file](../../../packages/client/src/agent/series-contract.ts) holds a series
+revision and release and up to five selected catalogue references. Each identifies a
+Global statement by holder, property, statement ID, assertion revision and release. A native
+position also travels with the membership. No label, cursor, reader ID, session, private
+answer or model recommendation becomes trusted evidence. A file is a selection and may
+skip arbitrary volumes. Only a fresh catalogue neighbor can support a new gap notice.
+[Open and edit a proposal in Lists](../../products/personal/collections.md#review-a-series).
+
 ## Read, compare and act
 
 The two lists each show up to five results. Fewer missing requirements come first. At

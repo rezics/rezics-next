@@ -23,6 +23,14 @@ Open [Fic](../fic/README.md) in Lists at `/collections?view=fic`. The shelf stor
 version and progress. A reader can also place an exact protected Post in a manual private
 Collection, with a separate audience check. Opening the Post still requires current access.
 
+## Book series
+
+[Review a series](../series-review/page.tsx) opens at `/collections?view=series` from Reading plan.
+Keep the address free of files, titles and Library answers. A [series proposal](../../../../../docs/capabilities/library/reading-choice.md#check-a-whole-series)
+uses book or edition Subjects. The [reviewer](../series-review/view.tsx) shares the local file
+control and [selection order](plan/order.tsx) with chapter plans. It appends only confirmed
+Subjects to the private Read next Collection. A chapter plan needs a specific chapter placement.
+
 ## Chapter plans
 
 The [reader walkthrough](../../../../../docs/products/personal/collections.md#pick-up-a-story-in-your-edition)

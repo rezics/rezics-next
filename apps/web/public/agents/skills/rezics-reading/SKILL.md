@@ -74,6 +74,36 @@ reader before reconnecting. Keep the original source and conditions.
    draft access. Review the exact edition and queue revision first. After a lost response reuse the original
    key and arguments and check current state. Never infer consent from a recommendation.
 
+## Check the gaps in one book series
+
+Choose the exact BookSeries with the reader. Use a trusted account-bound host and ask before
+checking Library records. For a next installment alone use `reading_choices`. For the whole
+visible order start `reading_series` with the chosen ID in place of this example.
+
+~~~json
+{"seriesId":"0193b000-0000-7000-8000-000000000001","language":"en","includeLibrary":true}
+~~~
+
+1. Keep the other fields unchanged and pass `next` as `cursor` until null, including empty
+   windows. A repeated work anchors another edition page. Keep the latest work observation
+   per membership statement and each exact edition separately. Stop and report partial coverage
+   if interrupted. Respect retry delays. On a changed source or repeated continuation restart.
+2. Cite the exact `row.item.work` membership and optional `row.item.edition` fact. Keep each
+   `row.library` on its own Subject. Unread means no recorded start. Absence of an owned copy
+   says nothing about a purchase or reading rights. Report unavailable counts and unknown
+   order, editions, history and access. A null `volume` means unknown order. A work without
+   `item.edition` establishes no particular edition. A jump from 2 to 4 is a suspected gap
+   between two cited placements. Never invent a third book. Keep ties and namesakes separate.
+3. Group suggestions locally. For each group call `reading_series_proposal` with `language`,
+   `includeLibrary: true`, the returned `series` and one to five different `row.item` objects as
+   `items` in the proposed order. Inspect the fresh `review` with the reader. The list of choices
+   is editable. Neither tool writes to the account.
+4. With permission give the reader only the returned `proposal` object as a private JSON file.
+   The chosen catalogue references can reveal interests. In **Lists → Reading plan → Review a
+   series**, open the file and check the current evidence. The reader explicitly selects and
+   orders entries before adding them to their private **Read next** list. Do not issue Library
+   commands on the strength of a suggestion or a proposal file.
+
 ## Exact character ranges
 
 `reading_choices` accepts an inclusive `maxCharacters`. For fewer than 200,000 characters
