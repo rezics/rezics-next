@@ -58,11 +58,18 @@ function options({ authorization, signal }: ReadNextViewer) {
 }
 
 /** The native selector identifies one private Collection, even after a rename or a duplicate title. */
-export async function readNextHeader(client: KernelClient, viewer: ReadNextViewer) {
+async function selectReadNext(client: KernelClient, viewer: ReadNextViewer, subjectId?: string) {
   const { accountId } = viewer;
-  if (!uuid.test(accountId) || viewer.authorization?.trim() === '') throw new ReadNextError(400);
+  if (!uuid.test(accountId) || viewer.authorization?.trim() === '' || (subjectId !== undefined && !uuid.test(subjectId)))
+    throw new ReadNextError(400);
   const result = await client.collections.get({
-    query: { curatorAccountId: accountId, ownerManagement: true, readNext: true, limit: 1 },
+    query: {
+      curatorAccountId: accountId,
+      ownerManagement: true,
+      readNext: true,
+      limit: 1,
+      ...(subjectId && { readNextSubjectId: subjectId }),
+    },
     ...options(viewer),
   });
   checkBookRead(viewer, result);
@@ -77,7 +84,15 @@ export async function readNextHeader(client: KernelClient, viewer: ReadNextViewe
     data.collections.length > 1
   )
     throw new ReadNextError(502);
-  if (data.collections.length === 0) return { collectionId: null, revision: 0 };
+  const membership = data.readNextMembership;
+  if (
+    subjectId &&
+    (membership?.subjectId !== subjectId ||
+      typeof membership.present !== 'boolean' ||
+      (membership.present && !data.collections.length))
+  )
+    throw new ReadNextError(502);
+  if (data.collections.length === 0) return { collectionId: null, revision: 0, membership };
   const row = data.collections[0];
   if (
     !row ||
@@ -88,7 +103,19 @@ export async function readNextHeader(client: KernelClient, viewer: ReadNextViewe
     !revision(row.revision)
   )
     throw new ReadNextError(502);
-  return { collectionId: row.id, revision: row.revision };
+  return { collectionId: row.id, revision: row.revision, membership };
+}
+
+export async function readNextHeader(client: KernelClient, viewer: ReadNextViewer) {
+  const { collectionId, revision } = await selectReadNext(client, viewer);
+  return { collectionId, revision };
+}
+
+/** Check an exact book independently of queue length, visible summaries or repeated occurrences. */
+export async function readNextMembership(client: KernelClient, viewer: ReadNextViewer, subjectId: string) {
+  const { collectionId, revision, membership } = await selectReadNext(client, viewer, subjectId);
+  if (!membership) throw new ReadNextError(502);
+  return { collectionId, revision, subjectId, present: membership.present };
 }
 
 export async function readNextPage(

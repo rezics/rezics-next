@@ -10,6 +10,7 @@ import destinationPage from './collection-reads-destinations.sql';
 import curatorPage from './collection-reads-curator.sql';
 import publicPage from './collection-reads-curator-public.sql';
 import collectionRead from './collection-reads-collection.sql';
+import readNextMembership from './read-next-membership.sql';
 import membersRead from './collection-preview-members.sql';
 import fencesRead from './collection-preview-fences.sql';
 
@@ -155,6 +156,16 @@ export function collectionDirectoryRowPlan(input: Parameters<typeof collectionRe
     input,
     { candidateKeys: 1, nativeRows: 2, nativePoints: 1, emptySeeks: 1 },
     storedCollectionBytes(),
+    1,
+  );
+}
+
+export function readNextMembershipPlan(input: Parameters<typeof readNextMembership.run>[1]) {
+  return statement(
+    readNextMembership,
+    input,
+    { candidateKeys: 1, nativeRows: 2, nativePoints: 1, emptySeeks: 1 },
+    jsonBytes({ subjectId: uuid }),
     1,
   );
 }

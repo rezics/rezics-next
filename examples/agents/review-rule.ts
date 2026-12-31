@@ -1,0 +1,100 @@
+import { writeFile } from 'node:fs/promises';
+import { AgentError, previewRule, rezicsAgent, type RuleSelection } from '@rezics/client/agent';
+import { personalConnection } from './cli.ts';
+import { errorData } from './stdio.ts';
+
+const limit = 256 * 1024;
+
+function show(value: unknown) {
+  // Keep untrusted names, titles and excerpts inside quoted fields, including direction controls.
+  console.log(
+    JSON.stringify(value, null, 2).replace(
+      /[\p{Bidi_Control}\u0080-\u009f]/gu,
+      (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
+    ),
+  );
+}
+
+async function save(destination: string, value: unknown) {
+  const text = JSON.stringify(value, null, 2) + '\n';
+  if (Buffer.byteLength(text) > limit) throw new AgentError('This private record exceeds 256 KiB.');
+  await writeFile(destination, text, { flag: 'wx', mode: 0o600 });
+}
+
+// The person runs this in a private terminal. No tool can choose a path, issue approval or advance a visit.
+async function review() {
+  const [source, destination] = process.argv.slice(2);
+  if (!source || !destination || !process.stdin.isTTY || !process.stdout.isTTY)
+    throw new AgentError('Use an authenticated terminal with one request and one new private output file.');
+  const personalSession = await personalConnection();
+  const origin = personalSession?.origin ?? process.env.REZICS_ORIGIN;
+  const accountId = personalSession?.accountId ?? process.env.REZICS_ACCOUNT_ID;
+  const token = process.env.REZICS_ACCESS_TOKEN;
+  if (!origin || !accountId || (!personalSession && !token))
+    throw new AgentError('Connect your personal session or supply one site, account and token.');
+  const host = rezicsAgent({
+    topics: ['rules'],
+    ...(personalSession ? { personalSession } : { origin, accountId, token: token! }),
+  });
+  const file = Bun.file(source);
+  if (file.size > limit) throw new AgentError('Rule request exceeds 256 KiB.');
+  const input: Parameters<typeof previewRule>[1] = await file.json();
+  const description = await host.call('rule_describe', { rule: input.rule });
+  show({ origin, accountId, description, resuming: !!input.checkpoint });
+  if (prompt('Type preview to read this private step.') !== 'preview') return;
+  const page = await previewRule(host, input);
+  show(page);
+  if (page.kind === 'read_next' && page.effects.length) {
+    const subject = prompt(
+      'Enter one proposed book ID to prepare approval, or press Enter to skip this page’s changes.',
+    );
+    if (subject === null) return;
+    if (subject) {
+      const effect = page.effects.find((candidate) => candidate.subjectId === subject);
+      if (!effect) throw new AgentError('Choose an exact proposed book ID.');
+      const match = page.matches.find((item) => item.book.subjectId === subject);
+      show({ origin, accountId, rule: page.request.rule, match, effect });
+      if (effect.revision === 0) console.log('This also authorizes creating the private Read next queue.');
+      if (prompt('Type approve to authorize this append for 10 minutes.') !== 'approve') return;
+      const selection: RuleSelection = {
+        origin: new URL(origin).origin,
+        accountId,
+        ...(personalSession && { sessionId: personalSession.sessionId }),
+        key: crypto.randomUUID(),
+        request: page.request,
+        effect,
+        expiresAt: Date.now() + 600_000,
+      };
+      await save(destination, selection);
+      console.log('Saved one private selection. No command sent. Reopen this input after reconciliation.');
+      return;
+    }
+  }
+  if ('state' in page && page.state === 'review') {
+    console.log('A gap needs review. Keep the previous completed visit. No position saved.');
+    return;
+  }
+  if (page.kind === 'curate' && page.proposal) {
+    const choice = prompt('Type propose for a separate Collections preview, or press Enter to continue.');
+    if (choice === null) return;
+    if (choice === 'propose') {
+      await save(destination, { key: crypto.randomUUID(), change: page.proposal });
+      console.log('Saved a request for library_operation_preview. Check the current destination and audience there.');
+      return;
+    }
+  }
+  if (page.checkpoint) {
+    const kind = page.end ? 'next visit' : 'next step';
+    if (prompt('Type save after reviewing these results to record the ' + kind + '.') === 'save') {
+      await save(destination, { rule: input.rule, checkpoint: page.checkpoint });
+      console.log('Saved the ' + kind + '. Keep the last completed visit until this pass is complete.');
+    }
+  } else console.log('End of this selection. For a new visit use the original recipe without a checkpoint.');
+}
+
+try {
+  await review();
+} catch (error) {
+  console.error(JSON.stringify(errorData(error)));
+  process.exitCode = 1;
+}

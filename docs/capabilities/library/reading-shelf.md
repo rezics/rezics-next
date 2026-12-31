@@ -40,6 +40,11 @@ Remove only the reviewed occurrence and its note.
 The next read starts at the first page after a change. Recheck a stale queue before editing.
 Collection membership neither requires nor creates a reading status.
 
+For a [personal recipe](../../../examples/agents/rules.md), `readNextMembership` checks one exact
+Subject anywhere in this queue at the returned revision. The preview skips an existing placement.
+Review the finished volume, series, position and proposed book before granting one append.
+Repeating a recommendation after a lost reply cannot establish who added the book.
+
 ## Caller and continuation
 
 Use one authorized Kernel client per reader. Keep private results, opaque cursors and retry

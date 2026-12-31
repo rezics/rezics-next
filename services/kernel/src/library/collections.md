@@ -32,8 +32,11 @@ its usual authority. The Collections gate, scopes and target disclosure still ap
 person's list cannot grant queue access.
 
 `GET /v1/collections?curatorAccountId={owner}&ownerManagement=true&readNext=true` returns a marked
-owner page with at most one header. No other filters, preview or cursor apply. Missing permission or
-failed revalidation leaves the answer unknown. On first use, `POST /v1/collections` accepts
+owner page with at most one header. Add `readNextSubjectId` to check one exact stored Subject at
+that revision. For a readable target the response includes `readNextMembership: {subjectId, present}`,
+false before creation or after the last occurrence is removed. The same member disclosure applies
+to a hit and a miss. No title, preview or cursor applies. Missing permission,
+an omitted answer or failed revalidation leaves membership unknown. On first use, `POST /v1/collections` accepts
 `{title, visibility: "private", readNextFor: owner}` only for that account. Concurrent creation with
 a different key conflicts. The [typed client](../../../../packages/client/src/read-next.ts) keeps
 creation and append as separate authorized commands. If append fails the queue can exist empty.

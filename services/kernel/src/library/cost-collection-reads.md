@@ -29,6 +29,16 @@ queue of N raw placements the reader needs max(1, ceil(N / limit)) pages, at mos
 page. Each edited list can invalidate a visit and require a fresh read. The client never loops on a
 moving target. Native positioning and [repair](collections.md) retain the Collection limits.
 
+For an exact duplicate check the first match may be placement 101 or occur many times. Repeating a
+queue walk for C continuation candidates would cost up to C × N placements. On the owner selector
+`readNextSubjectId` adds [one live point](read-next-membership.sql) per candidate against
+`collection_member_identity_original` in the same repeatable-read snapshot as the revision. Count
+one statement, at most one returned UUID and logarithmic index blocks even for a negative. No membership
+point is needed before creation. Every probe also pays the ordinary [target disclosure](member-target.ts)
+for one Subject, including misses. The response echoes the selected ID and presence only. A different edition
+or a removed occurrence never counts. An append still needs the original revision or the unique
+creation receipt. [Personal rules](../../../../examples/agents/rules.md) recheck before and after a write.
+
 ## Direct Collection Search
 
 [Visitor admission](direct-collection.ts) derives a separate window for public and unlisted curated Collections

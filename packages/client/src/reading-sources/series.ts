@@ -170,6 +170,7 @@ export async function seriesReferences(
     next: next ? encodeChoiceCursor({ ...selection, memberships: next }, seriesCursorLimit) : null,
   };
   if (!anchor || anchor.position > 9999) return result;
+  if (selected) result.installment = { seriesId: anchor.series, position: anchor.position };
 
   const response = await client.subjects({ id: anchor.series }).links.get({
     query: {
