@@ -23,6 +23,9 @@ const agentPermissions = {
   'agent_studio:read': m.auth_agent_studio_read,
   'agent_studio:write': m.auth_agent_studio_write,
   'agent_subjects:read': m.auth_agent_subjects_read,
+  'agent_tables:create': m.auth_agent_tables_create,
+  'agent_tables:read': m.auth_agent_tables_read,
+  'agent_tables:revise': m.auth_agent_tables_revise,
 } satisfies Record<PersonalAgentScope, () => string>;
 
 // Keep grant administration distinct from the corresponding hosted media operation.

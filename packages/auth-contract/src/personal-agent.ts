@@ -18,6 +18,9 @@ export const PERSONAL_AGENT_SCOPES = Object.freeze([
   'agent_notes:read',
   'agent_notes:create',
   'agent_notes:revise',
+  'agent_tables:read',
+  'agent_tables:create',
+  'agent_tables:revise',
   'agent_library:read',
   'agent_library:write',
   'agent_progress:read',
@@ -97,6 +100,10 @@ allow(
   'knowledge_notebook.rename',
   'knowledge_notebook.move_placement',
 );
+// A private research table can contain material from outside a notebook.
+allow('agent_tables:read', ['account:read'], 'knowledge_table.list', 'knowledge_table.read');
+allow('agent_tables:create', ['account:update'], 'knowledge_table.create');
+allow('agent_tables:revise', ['account:update'], 'knowledge_table.revise');
 allow('agent_chats:read', ['account:read'], 'conversation.list', 'conversation.draft');
 allow('agent_chats:write', ['account:update'], 'conversation.create', 'conversation.append', 'conversation.replace');
 
@@ -116,7 +123,13 @@ allow(
   'copy.list',
   'copy.get',
 );
-allow('agent_library:write', ['library_entry:update'], 'library_entry.put', 'library_entry_annotation.put');
+allow(
+  'agent_library:write',
+  ['library_entry:update'],
+  'library_entry.put',
+  'library_entry_annotation.put',
+  'library_entry_state_history.restore',
+);
 allow('agent_library:write', ['copy:create'], 'copy.create');
 allow('agent_library:write', ['copy:update'], 'copy.update');
 allow(
@@ -151,11 +164,20 @@ allow(
 allow(
   'agent_progress:read',
   ['post:read'],
+  'hosted_catalogue.get',
+  'hosted_catalogue.resolve_metadata',
   'hosted_catalogue.for_subject',
   'hosted_catalogue.children',
   'hosted_catalogue.navigate',
   'hosted_catalogue.occurrence_languages',
   'hosted_catalogue.occurrence_body',
+);
+allow(
+  'agent_progress:read',
+  ['progress_session:list'],
+  'passage_bookmarks.directory',
+  'passage_bookmarks.list',
+  'library_yearly_goal.read',
 );
 allow('agent_progress:write', ['progress_session:create'], 'progress_session.create');
 allow(
@@ -168,6 +190,8 @@ allow(
   'progress_session.abandon',
   'progress_session_journal.update',
   'hosted_reading.save',
+  'passage_bookmarks.save',
+  'library_yearly_goal.update',
   'reading_feedback.put',
   'library_reading_day.update',
 );
@@ -361,7 +385,17 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
   }
   const actions = new Set(operations.get(operation)!.actions);
   // Optional source filters and edit advice are also bounded by explicit approvals.
-  if (operation.startsWith('knowledge_') && scopes.includes('agent_subjects:read')) actions.add('subject:read');
+  if (
+    scopes.includes('agent_subjects:read') &&
+    ((operation.startsWith('knowledge_') && !operation.startsWith('knowledge_table.')) ||
+      [
+        'library_entry.get',
+        'library_entry.put',
+        'library_entry_state_history.review',
+        'library_entry_state_history.restore',
+      ].includes(operation))
+  )
+    actions.add('subject:read');
   if (
     (operation === 'collection.get' || operation === 'collection.list' || operation === 'collection_member.list') &&
     scopes.includes('agent_collections:write')
@@ -369,7 +403,9 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     actions.add('collection:update');
   if (operation === 'account.read_preferences' && scopes.includes('agent_feeds:write')) actions.add('account:update');
   if (
-    (operation.startsWith('progress_session.') || operation === 'library_reading_day.list') &&
+    (operation.startsWith('progress_session.') ||
+      operation === 'library_reading_day.list' ||
+      operation === 'library_yearly_goal.read') &&
     scopes.includes('agent_progress:write')
   )
     actions.add('progress_session:update');

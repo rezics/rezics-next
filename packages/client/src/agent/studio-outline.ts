@@ -89,7 +89,7 @@ export function studioOutlineTools(context: AgentContext) {
     ),
     tool(
       'studio_placement',
-      'Read back one occurrence at an exact outline or release revision. Check its parent, sibling position and saved version without fetching a chapter body.',
+      'Read one occurrence and its parent, position and saved version without a body. Paired connections read exact published revisions with progress access. Use studio_outline for a paired draft.',
       t.Object(point, closed),
       async (selection) => {
         const { catalogueId, occurrenceId, kind, revisionId } = selection;

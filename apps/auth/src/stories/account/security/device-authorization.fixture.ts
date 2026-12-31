@@ -75,7 +75,15 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
           clientName: PERSONAL_AGENT_NAME,
           accountLabel,
           deviceName: 'Reading desk',
-          scopes: ['agent_library:read', 'agent_library:write', 'agent_progress:read', 'agent_progress:write'],
+          scopes: [
+            'agent_library:read',
+            'agent_library:write',
+            'agent_progress:read',
+            'agent_progress:write',
+            'agent_tables:read',
+            'agent_tables:create',
+            'agent_tables:revise',
+          ],
           lifetimes: PERSONAL_AGENT_LIFETIMES,
         });
       const advice: DeviceReview = {

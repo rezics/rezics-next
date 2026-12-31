@@ -33,6 +33,11 @@ test('private Studio owner checks leave the exact draft commands behind write ap
   const languages = 'hosted_catalogue.occurrence_languages';
   expect(personalAgentActions(['agent_progress:read'], languages)).toEqual(['post:read']);
   expect(personalAgentActions([...read, 'agent_progress:read'], languages)).toEqual(opening);
+  // Reading a public release never adds author actions on the head or point-read routes.
+  for (const id of ['hosted_catalogue.get', 'hosted_catalogue.resolve_metadata']) {
+    expect(personalAgentActions(read, id)).toBeUndefined();
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, id)).toEqual(['post:read']);
+  }
 });
 
 test('additional private reads and edit advice follow independent approvals on the selected operation', () => {
@@ -95,6 +100,38 @@ test('first-reading history guards require a progress read on each authorized wr
     expect(personalAgentActions([...read, ...write], id)).toContain('progress_session:list');
   }
   expect(personalAgentActions([...read, ...write], 'progress_session.record')).not.toContain('progress_session:list');
+});
+
+test('research tables require their own read, creation and revision decisions', () => {
+  const notes = ['agent_notes:read', 'agent_notes:create', 'agent_notes:revise'];
+  const read = ['agent_tables:read'];
+  for (const id of ['knowledge_table.read', 'knowledge_table.list', 'knowledge_table.create', 'knowledge_table.revise'])
+    expect(personalAgentAllows(notes, id)).toBe(false);
+  expect(personalAgentActions([...read, 'agent_subjects:read'], 'knowledge_table.read')).toEqual(['account:read']);
+  expect(personalAgentAllows(read, 'knowledge_document.private_read')).toBe(false);
+  expect(personalAgentAllows(read, 'knowledge_table.revise')).toBe(false);
+  expect(personalAgentAllows(['agent_tables:create'], 'knowledge_table.revise')).toBe(false);
+  expect(personalAgentActions(['agent_tables:revise'], 'knowledge_table.revise')).toEqual(['account:update']);
+  expect(personalAgentAllows(PERSONAL_AGENT_SCOPES, 'knowledge_table.delete')).toBe(false);
+});
+
+test('restoring a status can use a separate catalogue grant and never restores a removed entry', () => {
+  const write = ['agent_library:write'];
+  const restore = 'library_entry_state_history.restore';
+  expect(personalAgentActions(['agent_library:read'], restore)).toBeUndefined();
+  expect(personalAgentActions(write, restore)).toEqual(['library_entry:update']);
+  expect(personalAgentActions([...write, 'agent_subjects:read'], restore)).toContain('subject:read');
+  expect(personalAgentAllows(PERSONAL_AGENT_SCOPES, 'library_entry.restore')).toBe(false);
+});
+
+test('goal edit advice depends on write approval and bookmark reads stay separate from removal', () => {
+  const read = ['agent_progress:read'];
+  const edit = [...read, 'agent_progress:write'];
+  expect(personalAgentActions(read, 'library_yearly_goal.read')).toEqual(['progress_session:list']);
+  expect(personalAgentActions(edit, 'library_yearly_goal.read')).toContain('progress_session:update');
+  expect(personalAgentActions(read, 'passage_bookmarks.save')).toBeUndefined();
+  expect(personalAgentActions(edit, 'passage_bookmarks.list')).toEqual(['progress_session:list']);
+  expect(personalAgentAllows(PERSONAL_AGENT_SCOPES, 'passage_bookmarks.remove')).toBe(false);
 });
 
 test('even all personal scopes exclude public endorsements and inbox-wide acknowledgements', () => {

@@ -119,6 +119,11 @@ Use `studio_outline` with `catalogueId`, `kind: "structure"` and the **Book's**
 including repeated uses of one document. Use `studio_placement` for a single position
 and `studio_languages` for all its translations. An unavailable position remains unknown.
 
+For a paired connection, `studio_placement` needs `agent_progress:read` and reads
+published positions only. Check a draft through `studio_outline` with `agent_studio:read`.
+A draft language page needs both permissions. A publication watch can confirm a change
+of release or of a selected chapter. It cannot date the chapter's first publication.
+
 For author edits supply `catalogueId`, the reviewed structure as `expectedRevisionId`
 and a new `key`. Read back the returned revision before the next edit.
 
