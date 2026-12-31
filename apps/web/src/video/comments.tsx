@@ -74,7 +74,7 @@ export function VideoComments(props: Omit<ComponentProps<typeof VideoCommentList
           return;
         return reference.startMs / 1000;
       },
-      seek: time.seek,
+      seek: (seconds: number) => time.seek(seconds, 'comment'),
     };
   }, [time, subjectId, placeId, title, locale]);
   return (

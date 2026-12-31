@@ -312,6 +312,7 @@ function Viewer(props: ViewProps) {
     stage && props.description
       ? {
           key: owner + stage,
+          stage: focus,
           source: !file && selected?.mode === 'stream' ? selected.source : undefined,
           images: props.showPoster !== false,
           video: work?.video,

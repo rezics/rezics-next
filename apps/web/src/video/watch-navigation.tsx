@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { m } from '../paraglide/messages.js';
 import { Chapters } from './chapters';
@@ -23,6 +24,7 @@ const Transcript = lazy(() => import('./player/transcript').then(({ Transcript }
 
 type Media = {
   key: string;
+  stage: RefObject<HTMLDivElement | null>;
   source: VideoSource | undefined;
   images: boolean;
   start: number;
@@ -59,6 +61,7 @@ export function useWatchNavigation(media: Media | undefined) {
   }, [reading, current]);
 
   const source = media?.source;
+  const stage = media?.stage;
   const video = media?.video;
   const start = media?.start ?? 0;
   const time = useMemo<WatchPanel['time']>(() => {
@@ -68,13 +71,21 @@ export function useWatchNavigation(media: Media | undefined) {
       timelineId: source.timelineId,
       duration,
       current: () => video?.currentTime ?? start,
-      seek(seconds) {
+      seek(seconds, origin) {
         if (!Number.isFinite(seconds) || seconds < 0 || seconds >= duration) return;
         if (video) video.currentTime = seconds;
         else prepare.current?.(seconds);
+        // Only a link in the conversation may need to bring an off-screen picture back.
+        const root = stage?.current;
+        if (origin !== 'comment' || !root) return;
+        const inset = parseFloat(getComputedStyle(root).scrollMarginBlockStart) || 0;
+        if (root.getBoundingClientRect().top < inset) {
+          root.scrollIntoView({ block: 'start' });
+          (root.querySelector<HTMLElement>('[data-slot="video-player"]') ?? root).focus({ preventScroll: true });
+        }
       },
     };
-  }, [source, video, start]);
+  }, [source, video, start, stage]);
 
   const panel = useMemo<WatchPanel>(
     () => ({

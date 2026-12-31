@@ -25,7 +25,7 @@ export type WatchPanel = {
         timelineId: string;
         duration: number;
         current: () => number;
-        seek: (seconds: number) => void;
+        seek: (seconds: number, origin?: 'comment') => void;
       }
     | undefined;
   show: (tab: WatchTab, trigger: HTMLButtonElement) => void;
