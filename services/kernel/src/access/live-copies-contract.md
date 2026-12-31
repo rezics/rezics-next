@@ -40,12 +40,22 @@ preceded that role's hold. Account deletion/operator responsibility changes reta
 hold trigger; physical account deletion also refuses these holds. No timer, dispatch, absent row, cache or queue
 completion releases them. A pending hold yields the existing truthful lifecycle blocked outcome before native T.
 
-The ordinary `erasureWorkModule` registers `access.liveCopy.recover` on the existing maintenance queue/schedule.
-A maintained partial `(route,next_run,transition_id)` index supplies one exact pending effect per step. Up to 4096
-fixed native homes are visited with locator-only durable continuations. A reservation survives a dead enqueuer;
-a receiver-commit/source-consume crash reads its original terminal result without rewriting the copy or restoring
-an initiating principal. Retry dispatch time controls scheduling only. Transport ambiguity leaves the original
-transition/holds pending. Migration frontiers additionally revisit one existing native Library pair/version and one
+The ordinary `erasureWorkModule` starts [native recovery](live-copy-work.ts). It spreads 4,096 fixed home
+visits across each ten-minute UTC period. Each turn processes one page. A productive visit can take up to
+eight pages before yielding. Every page checks current operational authority and lineage. The pending
+`(route,next_run,transition_id)` index supplies at most one candidate from each of the home's 16 routes.
+The worker claims one due transition by advancing its retry time under the original key. It also advances
+the independent Library, creator-sale and sale-intent inventories.
+
+The poll order and short retry delays are local to the process. A restart resumes at the current UTC slot
+and continues around the ring. The native transition, holds, results and coverage frontiers survive.
+A continuous stream of retries leaves at least every second turn available to the sweep. After a receiver
+commit and a lost reply, recovery reads the original terminal result before consuming the source hold.
+It never rewrites the copy or restores an initiating principal. Transport ambiguity leaves the original
+transition and holds pending. The worker retires the exact old `access.liveCopy.every-10-minutes`
+schedule outside drain and schedule-preserving modes. This does not settle any prior SDK work.
+
+Migration frontiers additionally revisit one existing native Library pair/version and one
 creator-sale row per step. Two independent primary-key seeks return at most two raw candidate keys and select one
 Library key; both positive rows and zero version markers require genuine role coverage. Native source proof and role enrollment precede their coverage checkpoint. Old Library
 observation cuts beyond the available original business-role basis remain an exact historical gap, as do missing
