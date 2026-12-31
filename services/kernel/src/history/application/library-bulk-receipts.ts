@@ -2,6 +2,7 @@ import type {
   LibraryBulkReceiptBinding,
   LibraryBulkReceiptDisposition,
   LibraryBulkReceiptDispositionPort,
+  LibraryBulkReceiptPage,
 } from '../contract/index.ts';
 import type { HistoryPool, HistoryTransaction } from '../contract/transaction.ts';
 
@@ -16,6 +17,15 @@ export function installLibraryBulkReceiptDispositionPort(port: LibraryBulkReceip
 function port(): LibraryBulkReceiptDispositionPort {
   if (!installed) throw new TypeError('Library bulk receipt disposition is unavailable');
   return installed;
+}
+
+/** The map binds ordinals to destination transactions in this source command.
+ * It cannot create receiving proof or authorize an acknowledgement marker. */
+export async function observeRetiredLibraryBulkReceipts(
+  tx: HistoryTransaction,
+  page: LibraryBulkReceiptPage,
+): Promise<ReadonlyMap<bigint, string>> {
+  return installed ? installed.observeRetired(tx, page) : new Map();
 }
 
 export function settleLibraryBulkReceiptDisposition(

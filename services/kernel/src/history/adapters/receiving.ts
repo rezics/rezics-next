@@ -389,16 +389,18 @@ export function scopeDigest(artifact: HistoryArtifact): Buffer {
     .digest();
 }
 
+export type NativeScopeRow = {
+  account_route: number;
+  account_id: string;
+  roles: number;
+  minimizer_version: number;
+  state: string;
+  proof_barrier: string | null;
+};
+
 async function nativeScope(tx: CommandTransaction, partition: number, type: string, locator: Buffer) {
   const rows = (
-    await tx.query<{
-      account_route: number;
-      account_id: string;
-      roles: number;
-      minimizer_version: number;
-      state: string;
-      proof_barrier: string | null;
-    }>(
+    await tx.query<NativeScopeRow>(
       `SELECT account_route,account_id,roles,minimizer_version,state,proof_barrier FROM core.history_locator
      WHERE partition_no=$1 AND artifact_type=$2 AND locator=$3
      ORDER BY account_route,account_id LIMIT 65 FOR SHARE`,
@@ -804,6 +806,33 @@ function sameBarrier(left: HistoryBarrier, right: HistoryBarrier): boolean {
   );
 }
 
+/** Match the complete locked role union and the exact minimized participant.
+ * A batched observer must retain pending roles when it reads this union. */
+export function receivedRoleScope(
+  artifact: HistoryArtifact,
+  barrier: HistoryBarrier,
+  rows: readonly NativeScopeRow[] | null,
+) {
+  if (!rows || rows.some((row) => row.minimizer_version !== 1)) return null;
+  const digest = scopeDigest(artifact);
+  const own = rows.find((row) => row.account_id === barrier.accountId && row.account_route === barrier.accountRoute);
+  if (
+    !own ||
+    own.state !== 'minimized' ||
+    own.proof_barrier !== barrier.accountId ||
+    !scopeDigest({
+      ...artifact,
+      accounts: rows.map((row) => ({
+        accountRoute: row.account_route,
+        accountId: row.account_id,
+        roles: row.roles,
+      })),
+    }).equals(digest)
+  )
+    return null;
+  return { own, digest };
+}
+
 async function nativeReceipt(
   tx: CommandTransaction,
   barrier: HistoryBarrier,
@@ -848,24 +877,11 @@ async function nativeReceipt(
           context,
         );
   if (gap) return null;
-  const digest = scopeDigest(artifact);
   const encoded = Buffer.from(encodeLocator(artifact.locator));
   const rows = await nativeScope(tx, artifact.partition, artifact.locator.artifactType, encoded);
-  const own = rows?.find((row) => row.account_id === barrier.accountId && row.account_route === barrier.accountRoute);
-  if (
-    !own ||
-    own.state !== 'minimized' ||
-    own.proof_barrier !== barrier.accountId ||
-    !scopeDigest({
-      ...artifact,
-      accounts: rows!.map((row) => ({
-        accountRoute: row.account_route,
-        accountId: row.account_id,
-        roles: row.roles,
-      })),
-    }).equals(digest)
-  )
-    return null;
+  const received = receivedRoleScope(artifact, barrier, rows);
+  if (!received) return null;
+  const { own, digest } = received;
   const native = (
     await tx.query('SELECT epoch,write_state FROM core.partition WHERE partition_no=$1 FOR SHARE', [artifact.partition])
   ).rows[0];

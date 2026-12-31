@@ -101,6 +101,7 @@ export type {
   LibraryBulkReceiptDisposition,
   LibraryBulkReceiptDispositionPort,
   LibraryBulkReceiptLocator,
+  LibraryBulkReceiptPage,
 } from './library-bulk-receipts.ts';
 export type {
   CommittedOperationalWork,

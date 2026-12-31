@@ -29,6 +29,7 @@ import { lockHistoryBarrier, recordHistoryReceivingProof, verifyCurrentHistoryRe
 import { minimizeHistoryReceipt } from './receipt.ts';
 import { nativePool } from './handles.ts';
 import { bulkTargetLocator, bulkTargetWriter } from './library-bulk-receipt-owner.ts';
+import { observeRetiredBulkTargets } from './library-bulk-retired.ts';
 import receiptProof from './library-bulk-receipt-proof.sql';
 
 type SourceRow = Readonly<{
@@ -452,6 +453,7 @@ function unusedPreview(row: SourceRow): boolean {
 
 export function createLibraryBulkReceiptDispositionPort(history: HistoryRegistry): LibraryBulkReceiptDispositionPort {
   return {
+    observeRetired: observeRetiredBulkTargets,
     async settle(poolHandle, source) {
       if (!validBinding(source)) return null;
       const pool = nativePool(poolHandle);
