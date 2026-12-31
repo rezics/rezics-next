@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { syncReadingTotals } from '../../src/library/reading-totals.ts';
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
@@ -14,7 +15,8 @@ import wakeOwner from '../../src/library/owner-index-wake.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
-import { testTokens } from '../support/test-kernel.ts';
+import { firstPartyAuth, firstPartyCredentials } from '../support/first-party-credentials.ts';
+import { testKernel, testTokens } from '../support/test-kernel.ts';
 import { createOwnedErasureFixture, waitForLibraryErasure } from './support/erasure-worker.ts';
 
 let f: Awaited<ReturnType<typeof createOwnedErasureFixture>>;
@@ -52,11 +54,21 @@ test('reading feedback only contributes shared answers and replaces each report 
     dnfReason: 'translation',
   };
   const draft = { revision: null, shared: false, feedback };
-  const first = await f.json(as, 'PUT', path, 200, draft);
+  const credential = firstPartyCredentials(testKernel({ pool: f.db.pool, auth: firstPartyAuth }));
+  const client = await credential(as.accountId, 'agent_progress:write', PERSONAL_AGENT_CLIENT_ID);
+  const paired = client.libraryReadingFeedback({ id: subjectId });
+  const command = () => ({ headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } });
+  const saved = await paired.put({ revision: null, shared: false, feedback: { pace: 'steady' } }, command());
+  expect(saved.status).toBe(200);
+  if (!saved.data) throw new Error('Expected a private reading feedback receipt');
+  const first = await f.json(as, 'PUT', path, 200, { ...draft, revision: saved.data.revision });
   expect((await f.json(as, 'GET', path, 200)).item).toEqual({ ...first, shared: false, feedback });
   expect(await f.json(f.people.alice, 'GET', path, 200)).toEqual({ item: null });
   expect(await summary()).toMatchObject({ readers: 0, moods: [], warnings: [], noWarnings: 0, creator: null });
   const share = { revision: first.revision, shared: true, feedback };
+  expect(
+    (await paired.put({ revision: first.revision, shared: true, feedback: { pace: 'steady' } }, command())).status,
+  ).toBe(403);
   await f.json(as, 'PUT', path, 403, {
     ...share,
     creatorCreditId: newId(routeOf(subjectId)!),
@@ -68,6 +80,9 @@ test('reading feedback only contributes shared answers and replaces each report 
     feedback: { warnings: [warning, { ...warning, intensity: 'graphic' }] },
   });
   const opened = await f.json(as, 'PUT', path, 200, share);
+  expect(
+    (await paired.put({ revision: opened.revision, shared: false, feedback: { pace: 'steady' } }, command())).status,
+  ).toBe(403);
   await sync();
   expect(await summary()).toMatchObject({
     readers: 1,

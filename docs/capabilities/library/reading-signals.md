@@ -16,6 +16,11 @@ available slot and starts it privately. Sharing and creator credit need fresh co
 
 ## Privacy and public evidence
 
+A [personal connection](../../../examples/agents/personal.md) with reading access can read
+your own answer. Progress writes can save new private answers and replace private revisions.
+Only the owner in the regular editor can choose to share or withdraw a contribution through
+this workflow. Even saving a private replacement for an already shared answer requires that choice.
+
 New feedback starts private. **Include my answers in public totals** shares every answered
 question on that record. Earlier private saves stay out of the totals until this choice is
 saved. To withdraw a contribution, reopen the editor and save privately, or remove the

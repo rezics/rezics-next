@@ -1,3 +1,4 @@
+import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
 import {
   isReadingFeedback,
   ReadingFeedbackChangeSchema,
@@ -114,6 +115,8 @@ export function createReadingFeedback(deps: SignalDependencies & { clock?: Kerne
       const route = requireRoute(viewer.accountId);
       const key = { route, account_id: viewer.accountId, subject_id: subjectId };
       const next = 'feedback' in edit ? edit : null;
+      const privateOnly = viewer.clientId === PERSONAL_AGENT_CLIENT_ID;
+      if (privateOnly && (!next || next.shared || next.creatorCreditId)) throw new ProblemError('forbidden');
       if (
         next &&
         (!Value.Check(ReadingFeedbackChangeSchema, next) ||
@@ -147,6 +150,8 @@ export function createReadingFeedback(deps: SignalDependencies & { clock?: Kerne
           if (!admitted) throw new ProblemError('forbidden');
           const previous = await nativeSourceQuery(tx, get, key);
           if ((previous?.revision ?? null) !== edit.revision) throw new ProblemError('conflict');
+          // Replacing a shared answer would withdraw a public contribution or a creator declaration.
+          if (privateOnly && (previous?.shared || previous?.creator_credit_id)) throw new ProblemError('forbidden');
           const values = next
             ? {
                 ...key,
