@@ -711,7 +711,7 @@ export class ManuscriptEditorVisit {
     };
   };
 
-  canSave = () => {
+  canRequestSave = () => {
     const { phase, dirty, working, snapshot, error } = this.state;
     return (
       phase === 'editing' &&
@@ -720,12 +720,13 @@ export class ManuscriptEditorVisit {
       snapshot === 'ready' &&
       error?.kind !== 'stale' &&
       validManuscriptTitle(working.title) &&
-      Boolean(working.licence.trim()) &&
       working.licence.length <= 128 &&
       working.subjectIds.length <= 128 &&
       hasDocumentContent(working.body)
     );
   };
+
+  canSave = () => this.canRequestSave() && Boolean(this.state.working.licence.trim());
 
   save = async () => {
     if (!this.isCurrent() || !this.canSave()) return;

@@ -1,9 +1,10 @@
 import { documentVersion, videoInterval, type DocumentSnapshot } from '@rezics/document/snapshot';
-import type {
-  DocumentVideoOccurrence,
-  EditorExtensionTools,
-  EditorVideoRenderer,
-  RichTextEditorProps,
+import {
+  EditorExtensionAction,
+  type DocumentVideoOccurrence,
+  type EditorExtensionTools,
+  type EditorVideoRenderer,
+  type RichTextEditorProps,
 } from '@rezics/editor';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -286,19 +287,14 @@ export function VideoInsert({ tools }: { tools: EditorExtensionTools }) {
   }, [shortcut]);
   return (
     <>
-      <Button
-        type="button"
+      <EditorExtensionAction
+        id="video"
+        icon={Clapperboard}
+        label={m.subject_gallery_video()}
+        hint="/video"
         ref={trigger}
-        variant="ghost"
-        size="sm"
-        className="ui-control-sm"
-        aria-haspopup="dialog"
-        title={m.document_video_insert() + ' · /video'}
-        onClick={begin}
-      >
-        <Clapperboard aria-hidden />
-        {m.subject_gallery_video()}
-      </Button>
+        onSelect={begin}
+      />
       {failed && (
         <span role="alert" className="text-sm">
           {m.document_video_stale()}

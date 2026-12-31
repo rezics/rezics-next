@@ -41,7 +41,7 @@ authorization epoch, project, Post and exact starting revision. A confirmation i
 settled. On this device an unlocked draft can continue in the shared Editor after connection loss. Its dedicated
 offline Studio page can reopen an enrolled copy using its local passphrase after the browser page closes.
 
-Under **Draft on this device**, choose **Unlock device drafts**. Choose a recovery passphrase of at least
+Open **Draft actions**. Under **Draft on this device**, choose **Unlock device drafts**. Choose a recovery passphrase of at least
 12 characters the first time. Use the same passphrase to reopen the copy in this browser. Make an edit and
 wait for the device write to settle. When preparation finishes, bookmark **Open or bookmark the offline draft**.
 Use **Save draft** to update the private account draft separately.
@@ -170,7 +170,7 @@ keystroke. Write and private preview retain one editor lifetime; pending or inva
 an older body. Global is the initial destination. Choose a Realm from the current account’s memberships or look one
 up by address, site link or exact reference. Choosing a destination pauses the first save until confirmed or canceled.
 The selected title and address stay with the submitted draft during replay. The native write checks publishing rights.
-Open **Licence and optional references** to select Subjects by title, link or reference. The first save includes
+Open **Document properties** to select Subjects by title, link or reference. The first save includes
 image references from the structured body and any additional supplied media references. Saving remains private and
 publication requires its separate review. The first save and later edits use the same writing width. Actions keep the workspace's wrapping, focus and minimum
 touch-target styles.

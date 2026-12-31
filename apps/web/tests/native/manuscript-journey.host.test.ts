@@ -1,3 +1,4 @@
+import { applyPlacementTitle, documentBar, reviewCommand } from './manuscript-controls.ts';
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
@@ -62,7 +63,7 @@ async function createBook(page: Page, title: string, introduction = 'A journal f
   await button(inventory, 'New book').click();
   await editor(page).getByLabel('Book title', { exact: true }).fill(title);
   await editor(page).getByRole('textbox', { name: 'Opening text', exact: true }).fill(introduction);
-  await button(editor(page), 'Create private book').click();
+  await button(documentBar(page), 'Create private book').click();
   await openBook(page).click();
   await button(page, 'New chapter').waitFor();
   const url = new URL(page.url());
@@ -87,7 +88,8 @@ async function publishOpening(page: Page, id: string) {
   await button(page, 'Book opening').click();
   await button(editor(page), 'Review visibility').click();
   await button(editor(page), 'Publish opening').click();
-  await button(editor(page), 'Hide entire book…').waitFor();
+  await (await reviewCommand(page, 'Hide entire book…')).waitFor();
+  await page.keyboard.press('Escape');
   const head = await read<ManuscriptView>(`${documents(id)}/${id}`);
   expect(head).toMatchObject({ visibility: 'published', publishedRevisionId: head.revisionId, openingChanged: false });
   expect(await read(`${catalogue(id)}/opening`, 'anonymous')).toMatchObject({
@@ -109,13 +111,12 @@ async function newChapter(page: Page, title: string, paragraphs: string[]) {
     if (index > 0) await page.keyboard.press('Enter');
     await page.keyboard.insertText(paragraph);
   }
-  await button(editor(page), 'Save draft').click();
-  await editor(page).getByText('Draft saved privately.', { exact: true }).waitFor();
+  await button(documentBar(page), 'Save draft').click();
+  await documentBar(page).getByText('Private · Saved', { exact: true }).waitFor();
 }
 
 async function append(page: Page, title: string) {
-  await editor(page).locator('summary').filter({ hasText: 'Placement title' }).click();
-  await editor(page).getByLabel('Placement title', { exact: true }).fill(title);
+  await applyPlacementTitle(page, title);
   await button(editor(page), 'Review addition to outline').click();
   await button(editor(page), 'Append this saved chapter').click();
   await openBook(page).waitFor();
@@ -211,22 +212,24 @@ nativeTest(
       await editor(page).getByRole('link', { name: 'Edit outline', exact: true }).click();
       await button(page, `Edit chapter “${title}”`).click();
       await chapterText(page).fill(replacement);
-      await button(editor(page), 'Save draft').click();
+      await button(documentBar(page), 'Save draft').click();
       await button(editor(page), 'Review outline change').waitFor();
-      await editor(page).locator('summary').filter({ hasText: 'Draft actions' }).click();
-      await editor(page).getByText(`Pinned version: ${revisionId}`, { exact: true }).waitFor();
+      await button(editor(page), 'Outline uses another version').click();
+      const pinned = editor(page)
+        .locator('p')
+        .filter({ hasText: /^Pinned version:/ });
+      await pinned.getByRole('button').hover();
+      await page.getByRole('tooltip').getByText(revisionId, { exact: true }).waitFor();
       const newer = await read<ManuscriptView>(path);
       expect(newer).toMatchObject({ catalogueId: id, documentId, visibility: 'draft' });
       expect(newer.revisionId).not.toBe(revisionId);
       expect(newer.sha256).not.toBe(sha256);
       expect(documentText(newer.body)).toContain(replacement);
       expect(await outline()).toEqual(placed);
-      await button(editor(page), 'Version history').click();
-      const previous = editor(page).getByRole('listitem').filter({ hasText: revisionId });
-      await button(previous, 'Inspect version').click();
       await editor(page).getByRole('article').getByText(paragraph, { exact: true }).waitFor();
 
-      await button(editor(page), 'Return to draft changes').click();
+      await button(editor(page), 'Close history').click();
+      await button(documentBar(page), 'Return to draft changes').click();
       await page.getByRole('link', { name: 'Open full outline', exact: true }).click();
       await newChapter(page, omitted, [omittedText]);
       await append(page, omitted);
@@ -365,7 +368,7 @@ nativeTest(
       expect(items[0]).toEqual(pinned);
       // Creating the destination advanced the outline while this editor stayed open.
       // Only an explicit review may replace the source, and it must keep the new destination.
-      await button(editor(page), 'Save draft').click();
+      await button(documentBar(page), 'Save draft').click();
       await button(editor(page), 'Review outline change').click();
       expect((await outline()).items).toEqual(items);
       const { documentId } = pinned.target;

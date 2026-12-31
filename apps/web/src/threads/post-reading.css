@@ -690,10 +690,6 @@
     overflow-x: auto;
   }
 
-  [data-reply-dock] .rezics-editor[data-reply-mode]:has(.tiptap:focus-visible) {
-    outline: none;
-  }
-
   [data-reply-dock] .rezics-editor:is([data-reply-mode='quick'], [data-reply-mode='formatting']) .ProseMirror {
     padding-inline-end: 3.25rem;
   }

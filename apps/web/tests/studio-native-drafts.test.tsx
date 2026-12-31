@@ -22,10 +22,11 @@ const dom = installPostReadingDom();
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
 const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
-const { getByRole, getByText, queryByRole, waitFor } = await import('@testing-library/dom');
+const { getByRole, queryByRole, waitFor } = await import('@testing-library/dom');
 const { StudioWorkspace } = await import('../src/studio/workspace');
 const { m } = await import('../src/paraglide/messages.js');
 const { workbenchCopy } = await import('../src/studio/workbench-copy');
+const { writingControlsCopy } = await import('../src/studio/writing-controls-copy');
 const { getLocale } = await import('../src/paraglide/runtime.js');
 setAuthoringFixtureLocale('en');
 afterAll(async () => {
@@ -408,7 +409,9 @@ test('a saved text opening exposes the native image tool in the mounted account 
     createElement(StudioWorkspace, { input: input(opening), port: port().value }),
   );
   try {
-    await waitFor(() => expect(getByRole(mounted.host, 'button', { name: 'Image', exact: true })).toBeTruthy());
+    const insert = await waitFor(() => getByRole(mounted.host, 'button', { name: 'Insert', exact: true }));
+    await act(async () => insert.click());
+    await waitFor(() => expect(getByRole(document.body, 'button', { name: 'Image', exact: true })).toBeTruthy());
   } finally {
     await mounted.close();
   }
@@ -603,6 +606,7 @@ async function mountComposer(fixture = port(), initialInput = input()) {
       });
     },
     fill: async () => {
+      await act(async () => button(writingControlsCopy(getLocale()).properties).click());
       await act(async () => button(m.realm_picker_choose()).click());
       await change(m.realm_picker_input(), boardId);
       await act(async () => button(m.home_realm_lookup()).click());
@@ -695,7 +699,7 @@ test('real initial composer previews and creates one structured snapshot with al
     expect(editor.querySelector('table')).toBeNull();
     await v.history('historyRedo');
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
-    await act(async () => getByText(v.form(), m.studio_native_metadata()).click());
+    expect(v.button(writingControlsCopy(getLocale()).properties).getAttribute('aria-expanded')).toBe('true');
     await v.change(m.own_drafts_licence(), licence);
     for (const title of ['alpha', 'beta']) {
       await v.change(m.own_drafts_subjects(), title);
@@ -911,6 +915,7 @@ test('visit and locale replacement retire the unsent editor, old creation result
       expect(signal.aborted).toBe(false);
       await v.replace(replacement);
       expect(signal.aborted).toBe(true);
+      await v.click(writingControlsCopy(getLocale()).properties);
       const destination = v.button(m.realm_picker_choose());
       await act(async () => {
         destination.focus();

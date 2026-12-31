@@ -28,13 +28,14 @@ type Props = {
   hasRelease: boolean;
   current: () => boolean;
   locale: Locale;
+  compact?: boolean;
 };
 
 export function ShareOpening(props: Props) {
   return <OpeningLink key={JSON.stringify([props.catalogueId, props.openingRevisionId, props.locale])} {...props} />;
 }
 
-function OpeningLink({ catalogueId, openingRevisionId, hasRelease, current, locale }: Props) {
+function OpeningLink({ catalogueId, openingRevisionId, hasRelease, current, locale, compact = false }: Props) {
   const copy = manuscriptCopy[locale];
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState<string | null>();
@@ -82,9 +83,18 @@ function OpeningLink({ catalogueId, openingRevisionId, hasRelease, current, loca
         else request.current?.abort();
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" className="ui-control" />}>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant={compact ? 'ghost' : 'outline'}
+            className={compact ? 'ui-touch-target' : 'ui-control'}
+            size={compact ? 'icon' : 'default'}
+          />
+        }
+      >
         <Share2Icon data-icon="inline-start" />
-        {copy.shareOpening}
+        <span className={compact ? 'sr-only' : undefined}>{copy.shareOpening}</span>
       </DialogTrigger>
       <DialogContent
         initialFocus={() => copyButton.current ?? status.current}

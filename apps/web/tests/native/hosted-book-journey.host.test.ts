@@ -494,6 +494,7 @@ async function saveChapterDraft(
       (response) =>
         /^\/media\/[0-9a-f-]+$/i.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
     );
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
     await page.getByRole('button', { name: 'Image', exact: true }).click();
     await page.getByLabel('Choose image file', { exact: true }).setInputFiles({
       name: 'lantern-ferry-cover.png',
@@ -1279,6 +1280,7 @@ nativeTest(
       expect(unlinkedBook.item.publicationId).toBeNull();
 
       const write = page.getByRole('region', { name: m.studio_workspace_write_region({}, options), exact: true });
+      await page.getByRole('button', { name: 'Draft actions', exact: true }).click();
       const subjectLabel = m.own_drafts_subjects({}, options);
       const subjectField = write.getByRole('group', { name: subjectLabel, exact: true });
       await subjectField.getByRole('combobox', { name: subjectLabel, exact: true }).fill(subjectTitle);
@@ -1351,8 +1353,6 @@ nativeTest(
           state: 'visible',
         });
         const draftActions = write.getByRole('region', { name: 'Draft actions', exact: true });
-        const actionsToggle = draftActions.getByRole('button', { name: 'Draft actions', exact: true });
-        if ((await actionsToggle.getAttribute('aria-expanded')) === 'false') await actionsToggle.click();
         await revealExactVersion(draftActions, bound);
       } catch (cause) {
         const [browser, writes, head] = await Promise.all([

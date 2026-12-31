@@ -1,8 +1,13 @@
-import { useContext, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useState, type ComponentProps } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { BookOpen, ChevronDown, LayoutGrid, Map as MapIcon, FolderOpen } from 'lucide-react';
-import type { DocumentExtensionOccurrence, EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
+import { BookOpen, LayoutGrid, Map as MapIcon, FolderOpen } from 'lucide-react';
+import {
+  EditorExtensionAction,
+  type DocumentExtensionOccurrence,
+  type EditorExtensionControls,
+  type EditorExtensionTools,
+} from '@rezics/editor';
 import type { SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
 import { AtlasEdit, AtlasInsert } from '../../atlas/embed-editor';
 import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor';
@@ -51,26 +56,26 @@ function BoardTools({ tools, upload }: { tools: EditorExtensionTools; upload: Pr
   const subject = tools.shortcut === '[[' || tools.shortcut === '/subject' || picker === 'subject';
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        type="button"
-        className={actionSize}
-        title={m.board_preview_shortcut()}
-        onClick={() => setPicker('subject')}
-      >
-        <BookOpen aria-hidden />
-        {m.home_card_kind_subject()}
-      </Button>
-      <Button variant="ghost" size="sm" type="button" className={actionSize} onClick={() => setPicker('board')}>
-        <LayoutGrid aria-hidden />
-        {m.board_preview_board()}
-      </Button>
+      <EditorExtensionAction
+        id="subject"
+        label={m.home_card_kind_subject()}
+        hint="/subject"
+        icon={BookOpen}
+        onSelect={() => setPicker('subject')}
+      />
+      <EditorExtensionAction
+        id="board"
+        label={m.board_preview_board()}
+        icon={LayoutGrid}
+        onSelect={() => setPicker('board')}
+      />
       {upload ? (
-        <Button variant="ghost" size="sm" type="button" className={actionSize} onClick={() => setPicker('map')}>
-          <MapIcon aria-hidden />
-          {m.subject_map_title()}
-        </Button>
+        <EditorExtensionAction
+          id="map"
+          label={m.subject_map_title()}
+          icon={MapIcon}
+          onSelect={() => setPicker('map')}
+        />
       ) : null}
       {picker === 'map' && upload ? (
         <MapWorkshop
@@ -330,66 +335,6 @@ function EditBoard({
   );
 }
 
-// Keep shortcut listeners and their portalled pickers mounted even with the phone controls closed.
-function PostInserts({ children }: { children: ReactNode }) {
-  const id = useId();
-  const opener = useRef<HTMLButtonElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <div
-      className="relative min-w-0 flex-auto sm:contents"
-      onKeyDown={(event) => {
-        if (
-          !expanded ||
-          event.key !== 'Escape' ||
-          event.defaultPrevented ||
-          !event.currentTarget.contains(event.target as Node)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        setExpanded(false);
-        opener.current?.focus();
-      }}
-      onBlur={(event) => {
-        // A portalled picker still needs its initiating command on return.
-        const next = event.relatedTarget;
-        if (
-          expanded &&
-          next instanceof Element &&
-          !event.currentTarget.contains(next) &&
-          !next.closest('[role="dialog"]')
-        )
-          setExpanded(false);
-      }}
-    >
-      <Button
-        ref={opener}
-        type="button"
-        className="min-h-11 max-w-full whitespace-normal sm:hidden"
-        variant="ghost"
-        aria-expanded={expanded}
-        aria-controls={id}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <BookOpen aria-hidden />
-        {m.board_preview_tools()}
-        <ChevronDown aria-hidden className={expanded ? 'rotate-180' : undefined} />
-      </Button>
-      <div
-        id={id}
-        className={
-          expanded
-            ? 'absolute inset-x-0 bottom-full z-30 mb-1 flex max-h-[50dvh] min-w-0 flex-wrap gap-1 overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-foreground/10 sm:contents [&>button]:whitespace-normal'
-            : 'hidden sm:contents'
-        }
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
 const shortcuts = ['[[', '/subject'];
 // Template definitions also mount this editor, but only Posts support Atlas blocks.
 const postShortcuts = [...shortcuts, '/atlas'];
@@ -398,9 +343,8 @@ const videoShortcuts = [...postShortcuts, '/video'];
 const allShortcuts = [...templateShortcuts, '/video'];
 export function BoardEditor({
   Launch,
-  groupInserts = false,
   ...props
-}: ComponentProps<typeof PreferredRichTextEditor> & { Launch?: typeof TemplateLaunch; groupInserts?: boolean }) {
+}: ComponentProps<typeof PreferredRichTextEditor> & { Launch?: typeof TemplateLaunch }) {
   const mode = useTemplateMode();
   const enabledShortcuts = props.renderVideo
     ? mode === 'active'
@@ -415,17 +359,14 @@ export function BoardEditor({
         {...props}
         extensionShortcuts={Launch ? enabledShortcuts : shortcuts}
         resolveExtensionPaste={pastedSubject}
-        renderExtensionTools={(tools) => {
-          const inserts = (
-            <>
-              <Tools tools={tools} upload={props.upload} />
-              {Launch ? <AtlasInsert tools={tools} /> : null}
-              {Launch ? <Launch tools={tools} /> : null}
-              {props.renderExtensionTools?.(tools)}
-            </>
-          );
-          return groupInserts ? <PostInserts>{inserts}</PostInserts> : inserts;
-        }}
+        renderExtensionTools={(tools) => (
+          <>
+            <Tools tools={tools} upload={props.upload} />
+            {Launch ? <AtlasInsert tools={tools} /> : null}
+            {Launch ? <Launch tools={tools} /> : null}
+            {props.renderExtensionTools?.(tools)}
+          </>
+        )}
         renderExtension={(occurrence, controls) => {
           const atlas = Launch && readAtlasInput(occurrence);
           if (atlas) return <AtlasEdit view={atlas} controls={controls} />;

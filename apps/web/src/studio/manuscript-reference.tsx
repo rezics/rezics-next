@@ -220,7 +220,7 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
           }}
         />
       )}
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="studio-reference-header flex flex-wrap items-center gap-1">
         <strong className="me-auto">{copy.title}</strong>
         {!denied && recent.length > 0 && (
           <RecentReferences

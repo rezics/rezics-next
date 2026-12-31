@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   documentVersion,
@@ -99,6 +100,7 @@ import {
   type EditorExtensionTools,
 } from './editor-extension-commands.ts';
 import { EditorInlineQuery, type InlineQueryOptions } from './editor-inline-query.tsx';
+import { ExtensionActions, useExtensionActions } from './editor-extension-action.tsx';
 import { ExtensionTools, type ExtensionShortcutHandler } from './editor-extension-tools.tsx';
 import { EditorUploadControls, EditorUploadLocation } from './editor-upload-controls.tsx';
 import type { DocumentImageRenderer, DocumentMediaRenderer } from './document-media.tsx';
@@ -143,6 +145,10 @@ export interface RichTextEditorProps {
   autoFocus?: boolean;
   toolbar?: 'auto' | 'always' | 'never';
   preset?: EditorPreset;
+  /** Full-page hosts can hold one fixed toolbar outside the scrolling document. */
+  toolbarStart?: ReactNode;
+  toolbarEnd?: ReactNode;
+  toolbarHost?: HTMLElement | null;
   /** Switch the tools around the same editor without replacing the document or its selection. */
   replyControls?: {
     docked?: boolean;
@@ -360,6 +366,9 @@ export function RichTextEditor({
   autoFocus = false,
   toolbar,
   preset,
+  toolbarStart,
+  toolbarEnd,
+  toolbarHost,
   replyControls,
   preferences,
   preferencesPanelValue,
@@ -1434,7 +1443,9 @@ export function RichTextEditor({
         const toolbars = ['editor-table-controls', 'editor-selection-menu', 'editor-touch-bar'];
         const entry = toolbars
           .flatMap((slot) => {
-            const toolbar = container?.querySelector(`[data-slot="${slot}"]`);
+            const toolbar = (slot === 'editor-touch-bar' && toolbarHost ? toolbarHost : container)?.querySelector(
+              `[data-slot="${slot}"]`,
+            );
             return toolbar
               ? [
                   ...toolbar.querySelectorAll<HTMLButtonElement>(
@@ -1447,7 +1458,7 @@ export function RichTextEditor({
         const target =
           entry ??
           container?.querySelector<HTMLButtonElement>('[data-reply-formatting]') ??
-          container?.querySelector<HTMLButtonElement>('[data-editor-commands]');
+          (toolbarHost ?? container)?.querySelector<HTMLButtonElement>('[data-editor-commands]');
         if (target) {
           event.preventDefault();
           target.focus();
@@ -1461,7 +1472,7 @@ export function RichTextEditor({
         if (isCurrent() && lastPublishedDoc.current === editor.state.doc) latest.current.onSave?.();
       }
     },
-    [editor, editable, isCurrent, ownsWorkbench],
+    [editor, editable, isCurrent, ownsWorkbench, toolbarHost],
   );
 
   const handleCompositionEnd = useCallback(() => {
@@ -1480,6 +1491,7 @@ export function RichTextEditor({
   const showPrimaryToolbar = editable && toolbarMode !== 'hidden' && (toolbarMode !== 'floating' || coarsePointer);
   const touchBarDocked =
     !reply?.docked && showPrimaryToolbar && coarsePointer && (editorFocused || toolbarFocused || touchSheetOpen);
+  const extensions = useExtensionActions();
   const extensionTools =
     editor && editable && renderExtensionTools && value.profile === 'blocks' ? (
       <ExtensionTools
@@ -1502,18 +1514,18 @@ export function RichTextEditor({
       />
     ) : null;
   const imageControl =
-    editor && editable && upload && availableCommands([imageCommand], editor).length > 0 ? (
+    simpleReply && editor && editable && upload && availableCommands([imageCommand], editor).length > 0 ? (
       <Button
         type="button"
-        variant={reply ? 'ghost' : 'outline'}
-        size={reply ? 'icon' : 'default'}
-        className={reply ? 'ui-touch-target' : undefined}
-        title={reply ? resolvedLabels.image : undefined}
+        variant="ghost"
+        size="icon"
+        className="ui-touch-target"
+        title={resolvedLabels.image}
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => runEditorCommand(imageCommand, editor, openLink, openImage, isCurrent)}
       >
         <ImageIcon aria-hidden="true" />
-        <span className={reply ? 'sr-only' : undefined}>{resolvedLabels.image}</span>
+        <span className="sr-only">{resolvedLabels.image}</span>
       </Button>
     ) : null;
 
@@ -1523,6 +1535,7 @@ export function RichTextEditor({
           <EditorTouchBar
             key={`touch-${visit}`}
             moves={moves}
+            extensions={extensions.actions}
             editor={editor}
             labels={resolvedLabels}
             onLink={openLink}
@@ -1532,7 +1545,7 @@ export function RichTextEditor({
             docked={touchBarDocked && !simpleReply}
             keyboardVisible={touchBarDocked}
             preset={selectedPreset}
-            embedded={!!reply}
+            dockingHost={toolbarHost}
             onFocusChange={setToolbarFocused}
             onSheetOpenChange={(open) => {
               if (isCurrent()) setTouchSheetOpen(open);
@@ -1548,33 +1561,87 @@ export function RichTextEditor({
     focusEditor();
   }
 
-  const replyToolbar =
-    reply && editor && reply.mode !== 'quick' ? (
-      <div
-        className={cn(
-          '@container/reply flex min-w-0 items-center gap-1 pe-1',
-          !simpleReply && 'border-b border-border',
-        )}
+  const replyToggle =
+    reply && editor && (!simpleReply || !reply.docked) ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11"
+        aria-label={simpleReply ? reply.fullEditor : reply.quickReply}
+        title={simpleReply ? reply.fullEditor : reply.quickReply}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => changeReplyMode(simpleReply ? 'full' : 'quick')}
       >
-        <div className="min-w-0 flex-1">{primaryToolbar?.([])}</div>
-        {(!simpleReply || !reply.docked) && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11"
-            aria-label={simpleReply ? reply.fullEditor : reply.quickReply}
-            title={simpleReply ? reply.fullEditor : reply.quickReply}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => changeReplyMode(simpleReply ? 'full' : 'quick')}
-          >
-            {simpleReply ? <Maximize2 aria-hidden /> : <Minimize2 aria-hidden />}
-            <span className="hidden @min-[32rem]/reply:inline">
-              {simpleReply ? reply.fullEditor : reply.quickReply}
-            </span>
-          </Button>
-        )}
-      </div>
+        {simpleReply ? <Maximize2 aria-hidden /> : <Minimize2 aria-hidden />}
+        <span className="hidden @min-[32rem]/reply:inline @min-[54rem]/utilities:inline">
+          {simpleReply ? reply.fullEditor : reply.quickReply}
+        </span>
+      </Button>
+    ) : null;
+
+  const controls =
+    editor && (editable || readOnly) ? (
+      <EditorWorkbench
+        key={`workbench-${visit}-${editable}`}
+        ref={workbench}
+        primaryToolbar={simpleReply ? null : primaryToolbar}
+        toolbarStart={toolbarStart}
+        toolbarEnd={reply ? replyToggle : toolbarEnd}
+        extensions={extensions.actions}
+        adjacentMoves={adjacentMoves}
+        docked={touchBarDocked && !toolbarHost}
+        editor={editor}
+        profile={value.profile}
+        labels={resolvedLabels}
+        {...(workbenchLabels ? { workbenchLabels } : {})}
+        {...(emojiPicker ? { emojiPicker } : {})}
+        preferences={preferenceValue}
+        resolvedPreferences={resolvedPreferences}
+        onPreferencesChange={changePreferences}
+        {...(preferencesPanelValue ? { preferencesPanelValue } : {})}
+        upload={hasUpload}
+        onLink={openLink}
+        onImage={openImage}
+        onTable={openTable}
+        isCurrent={ownsWorkbench}
+        inspection={inspection}
+        outlineWordTarget={outlineWordTarget}
+        outlineSections={outlineSections}
+        preset={selectedPreset}
+        readOnly={readOnly}
+        onInvalidContent={rejectContent}
+        toolsCollapsed={simpleReply}
+        toolbarHidden={toolbarMode === 'hidden'}
+        preferencesPanel={{
+          scope: preferencesScope,
+          ...(preferencesScopes ? { availableScopes: preferencesScopes } : {}),
+          ...(onPreferencesScopeChange
+            ? {
+                onScopeChange: (scope) => {
+                  if (isCurrent()) onPreferencesScopeChange(scope);
+                },
+              }
+            : {}),
+          ...(preferencesStatus ? { status: preferencesStatus } : {}),
+          ...(preferencesDisabled === undefined ? {} : { disabled: preferencesDisabled }),
+          ...(onPreferencesRetry
+            ? {
+                onRetry: () => {
+                  if (isCurrent()) onPreferencesRetry();
+                },
+              }
+            : {}),
+          ...(onPreferencesReload
+            ? {
+                onReload: () => {
+                  if (isCurrent()) onPreferencesReload();
+                },
+              }
+            : {}),
+          ...(preferencesLabels ? { labels: preferencesLabels } : {}),
+        }}
+      />
     ) : null;
 
   return (
@@ -1585,7 +1652,7 @@ export function RichTextEditor({
       data-reply-mode={reply?.mode}
       className={cn(
         'rezics-editor relative min-w-0',
-        reply && 'rounded-2xl border border-input bg-background focus-within:border-ring',
+        reply && 'rounded-2xl border border-border bg-background',
         className,
       )}
       style={
@@ -1604,66 +1671,7 @@ export function RichTextEditor({
         } as CSSProperties
       }
     >
-      {!simpleReply && replyToolbar}
-      {editor && (editable || readOnly) ? (
-        <EditorWorkbench
-          key={`workbench-${visit}-${editable}`}
-          ref={workbench}
-          primaryToolbar={reply ? null : primaryToolbar}
-          adjacentMoves={adjacentMoves}
-          docked={touchBarDocked}
-          editor={editor}
-          profile={value.profile}
-          labels={resolvedLabels}
-          {...(workbenchLabels ? { workbenchLabels } : {})}
-          {...(emojiPicker ? { emojiPicker } : {})}
-          preferences={preferenceValue}
-          resolvedPreferences={resolvedPreferences}
-          onPreferencesChange={changePreferences}
-          {...(preferencesPanelValue ? { preferencesPanelValue } : {})}
-          upload={hasUpload}
-          onLink={openLink}
-          onImage={openImage}
-          onTable={openTable}
-          isCurrent={ownsWorkbench}
-          inspection={inspection}
-          outlineWordTarget={outlineWordTarget}
-          outlineSections={outlineSections}
-          preset={selectedPreset}
-          readOnly={readOnly}
-          onInvalidContent={rejectContent}
-          toolsCollapsed={simpleReply}
-          toolbarHidden={toolbarMode === 'hidden'}
-          preferencesPanel={{
-            scope: preferencesScope,
-            ...(preferencesScopes ? { availableScopes: preferencesScopes } : {}),
-            ...(onPreferencesScopeChange
-              ? {
-                  onScopeChange: (scope) => {
-                    if (isCurrent()) onPreferencesScopeChange(scope);
-                  },
-                }
-              : {}),
-            ...(preferencesStatus ? { status: preferencesStatus } : {}),
-            ...(preferencesDisabled === undefined ? {} : { disabled: preferencesDisabled }),
-            ...(onPreferencesRetry
-              ? {
-                  onRetry: () => {
-                    if (isCurrent()) onPreferencesRetry();
-                  },
-                }
-              : {}),
-            ...(onPreferencesReload
-              ? {
-                  onReload: () => {
-                    if (isCurrent()) onPreferencesReload();
-                  },
-                }
-              : {}),
-            ...(preferencesLabels ? { labels: preferencesLabels } : {}),
-          }}
-        />
-      ) : null}
+      {toolbarHost && controls ? createPortal(controls, toolbarHost) : controls}
       {editor && editable && toolbarMode !== 'hidden' ? (
         <TableControls
           key={`table-${visit}`}
@@ -1687,6 +1695,23 @@ export function RichTextEditor({
           <Maximize2 aria-hidden />
         </Button>
       ) : null}
+      <ExtensionActions.Provider value={extensions.register}>
+        {extensionTools || inlineMenu ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">
+            {inlineMenu}
+            {extensionTools}
+          </div>
+        ) : null}
+        {editor && editable && value.profile === 'blocks' && glossaryPaste ? (
+          <EditorGlossaryPasteControl
+            key={`glossary-paste-${visit}`}
+            editor={editor}
+            labels={glossaryPaste.labels}
+            disabled={glossaryPaste.disabled ?? false}
+            isCurrent={isCurrent}
+          />
+        ) : null}
+      </ExtensionActions.Provider>
       <EditorSurface
         editor={editor}
         label={label}
@@ -1701,21 +1726,6 @@ export function RichTextEditor({
       />
       {reply ? (
         <>
-          {/* Keep shortcut handlers and their portalled pickers mounted in every reply mode. */}
-          {extensionTools ? (
-            <div
-              className={
-                simpleReply
-                  ? 'hidden'
-                  : cn(
-                      'flex min-w-0 items-center gap-1 border-t p-2',
-                      reply.docked ? 'overflow-x-auto [&>*]:shrink-0' : 'flex-wrap',
-                    )
-              }
-            >
-              {extensionTools}
-            </div>
-          ) : null}
           <div
             className={cn(
               'flex min-w-0 flex-wrap items-center gap-1 px-2 pb-2',
@@ -1754,7 +1764,10 @@ export function RichTextEditor({
                   initialFocus={false}
                   finalFocus={false}
                 >
-                  {replyToolbar}
+                  <div className="@container/reply flex min-w-0 items-center gap-1 pe-1">
+                    <div className="min-w-0 flex-1">{primaryToolbar?.([])}</div>
+                    {replyToggle}
+                  </div>
                 </LocalPopoverContent>
               </Popover>
             ) : null}
@@ -1768,26 +1781,10 @@ export function RichTextEditor({
             </div>
           </div>
         </>
-      ) : imageControl || inlineMenu || extensionTools || (!readOnly && actions) ? (
-        <div className="mt-3 flex w-full min-w-0 flex-wrap items-center gap-2">
-          {imageControl}
-          {inlineMenu}
-          {extensionTools}
-          {!readOnly && actions ? (
-            <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 overflow-x-auto sm:ms-auto sm:w-auto sm:flex-1 sm:justify-end">
-              {actions}
-            </div>
-          ) : null}
+      ) : !readOnly && actions ? (
+        <div className="mt-3 flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 overflow-x-auto sm:justify-end">
+          {actions}
         </div>
-      ) : null}
-      {editor && editable && value.profile === 'blocks' && glossaryPaste ? (
-        <EditorGlossaryPasteControl
-          key={`glossary-paste-${visit}`}
-          editor={editor}
-          labels={glossaryPaste.labels}
-          disabled={glossaryPaste.disabled ?? false}
-          isCurrent={isCurrent}
-        />
       ) : null}
       {editor && editable ? (
         <>

@@ -4,6 +4,7 @@ import { revisionAudience } from './revision-audience';
 import { verifyWritingBase } from './draft-file';
 import { DraftRecovery } from './draft-recovery';
 import { ActionBar } from '@rezics/ui/toolbar';
+import { DraftPanel, useDraftTools } from '../editor/draft-tools';
 import { matchesSectionCopy, type SectionChange } from './extract-page-section';
 import { sectionLabels } from './extract-page-labels';
 import { ExtractPage } from './extract-page-panel';
@@ -893,6 +894,7 @@ function PrivateKnowledgeEditor({
   const saveStatus = useRef<HTMLParagraphElement>(null);
   const previewArticle = useRef<HTMLElement>(null);
   const writingField = useRef<HTMLElement | null>(null);
+  const [formattingHost, setFormattingHost] = useState<HTMLDivElement | null>(null);
   const backToDocument = useRef<HTMLButtonElement>(null);
   const [jump, setJump] = useState<{
     panel: 'knowledge-revisions' | 'knowledge-publication' | 'knowledge-references';
@@ -3298,6 +3300,28 @@ function PrivateKnowledgeEditor({
       ? localReferences(head.notebookId, head.documentId)
       : undefined;
   const localSource = preview ? undefined : referenceSource;
+  const documentDetails = (
+    <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+      {createdAddress && (
+        <a className={knowledgeActionLink} href={privateDocumentHref(locale, head.notebookId, head.documentId)}>
+          {m.knowledge_private_open_document({}, options)}
+        </a>
+      )}
+      <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <KnowledgeIdentity
+          locale={locale}
+          label={m.knowledge_private_notebook_id({}, options)}
+          value={head.notebookId}
+        />
+        <KnowledgeIdentity
+          locale={locale}
+          label={m.knowledge_private_document_id({}, options)}
+          value={head.documentId}
+        />
+        <KnowledgeIdentity locale={locale} label={m.knowledge_private_revision({}, options)} value={head.revisionId} />
+      </dl>
+    </KnowledgeDetails>
+  );
   function returnToDocument() {
     const form = workspace.current?.querySelector('form');
     if (!form || !active.current) return;
@@ -3852,6 +3876,9 @@ function PrivateKnowledgeEditor({
                 </Button>
               </div>
             )}
+            {!readOnly && (
+              <div ref={setFormattingHost} hidden={preview} className="editor-draft-strip rezics-editor w-full" />
+            )}
           </ActionBar>
           {section && (
             <div ref={sectionNotice} tabIndex={-1} className="space-y-1 text-sm [overflow-wrap:anywhere]">
@@ -4151,6 +4178,9 @@ function PrivateKnowledgeEditor({
                   ? { head, binding: access.navigationBinding } : undefined}
                 preview={preview}
                 previewArticle={previewArticle}
+                formattingHost={formattingHost}
+                documentDetails={!preview && documentDetails}
+                returnToDocument={returnToDocument}
                 appendBlocks={appendBlocks}
                 passage={passage}
                 replaceBlock={replaceBlock}
@@ -4194,30 +4224,7 @@ function PrivateKnowledgeEditor({
             </div>
           )}
         </form>
-        <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
-          {createdAddress && (
-            <a className={knowledgeActionLink} href={privateDocumentHref(locale, head.notebookId, head.documentId)}>
-              {m.knowledge_private_open_document({}, options)}
-            </a>
-          )}
-          <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <KnowledgeIdentity
-              locale={locale}
-              label={m.knowledge_private_notebook_id({}, options)}
-              value={head.notebookId}
-            />
-            <KnowledgeIdentity
-              locale={locale}
-              label={m.knowledge_private_document_id({}, options)}
-              value={head.documentId}
-            />
-            <KnowledgeIdentity
-              locale={locale}
-              label={m.knowledge_private_revision({}, options)}
-              value={head.revisionId}
-            />
-          </dl>
-        </KnowledgeDetails>
+        {(readOnly || preview) && documentDetails}
         {showHistory && jump?.panel === 'knowledge-revisions' && returnControl}
         {showHistory && (
           <KnowledgeHistoryPanel
@@ -4353,6 +4360,9 @@ function DocumentDraftFields({
   appendBlocks,
   arrival,
   referenceReturn,
+  formattingHost,
+  documentDetails,
+  returnToDocument,
   previewArticle,
   replaceBlock,
   passage,
@@ -4377,6 +4387,9 @@ function DocumentDraftFields({
   appendBlocks?: React.RefObject<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>;
   arrival?: { head: KnowledgePrivateHead; binding: string } | undefined;
   referenceReturn?: React.ReactNode;
+  formattingHost?: HTMLDivElement | null;
+  documentDetails?: React.ReactNode;
+  returnToDocument?: () => void;
   previewArticle?: React.RefObject<HTMLElement | null>;
   passage?: React.RefObject<PassageReader | null>;
   replaceBlock?: React.RefObject<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>;
@@ -4403,6 +4416,13 @@ function DocumentDraftFields({
   const [referencePending, setReferencePending] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);
   const [openedMetadata, setOpenedMetadata] = useState(false);
+  const tools = useDraftTools(m.knowledge_workspace_metadata({}, options), ids.documentTitle, () => {
+    if (returnToDocument) returnToDocument();
+    else document.getElementById(ids.documentTitle)?.focus();
+  });
+  useEffect(() => {
+    if (tools.panel.open) setOpenedMetadata(true);
+  }, [tools.panel.open]);
   const [editorVersion, setEditorVersion] = useState(0);
   const [imageBusy, setImageBusy] = useState(false);
   const pending = useRef({ snapshot: false, reference: false, image: false, quick: false });
@@ -4440,7 +4460,7 @@ function DocumentDraftFields({
   const title = (
     <Input
       id={ids.documentTitle}
-      className="peer col-start-1 row-start-1 h-full min-h-11 min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-3xl font-semibold tracking-tight text-transparent shadow-none transition-none placeholder:text-transparent hover:border-border focus:h-auto focus:text-foreground focus:placeholder:text-muted-foreground disabled:opacity-0 md:text-4xl dark:bg-transparent"
+      className="peer col-start-1 row-start-1 h-full min-h-11 min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-3xl font-semibold tracking-tight text-transparent shadow-none transition-none placeholder:text-transparent focus:h-auto focus:text-foreground focus:placeholder:text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-0 md:text-4xl dark:bg-transparent"
       value={draft.title}
       placeholder={m.knowledge_private_default_document({}, options)}
       maxLength={512}
@@ -4458,155 +4478,163 @@ function DocumentDraftFields({
   );
   return (
     <div className="min-w-0 space-y-3">
-      <PageHeading
-        tabIndex={-1}
-        aria-label={draft.title || m.knowledge_private_default_document({}, options)}
-        className="grid grid-cols-[minmax(0,1fr)] text-3xl sm:text-3xl md:text-4xl"
-      >
-        <Label htmlFor={ids.documentTitle} className="sr-only">
-          {m.knowledge_private_document_title({}, options)}
-        </Label>
-        {title}
-        {/* Keep one labelled, single-line field. Its resting title can use as many lines as it needs. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none col-start-1 row-start-1 flex min-w-0 items-start gap-2 px-1 py-2 peer-focus:hidden"
-        >
-          <bdi className="min-w-0 whitespace-pre-wrap wrap-anywhere">
-            {draft.title || m.knowledge_private_default_document({}, options)}
-          </bdi>
-          {(!disabled || keepWriting) && <Pencil className="mt-1.5 size-4 shrink-0 text-muted-foreground" />}
-        </span>
-      </PageHeading>
-      <div className="min-w-0 space-y-2">
-        {arrival && <BodyArrival {...arrival} editor={revealEdit} locale={locale} />}
-        <RichTextEditor
-          preset="knowledge"
-          adjacentMoves={{
-            moveBlockUp: m.knowledge_page_item_up({}, options),
-            moveBlockDown: m.knowledge_page_item_down({}, options),
-          }}
-          {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
-          key={editorVersion}
-          {...(appendBlocks ? { appendBlocksRef: appendBlocks } : {})}
-          {...(passage ? {passageRef: passage} : {})}
-          {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
-          {...quick.editor}
-          {...(draft.body.profile === 'blocks' && !preview ? videoDraftEditor : {})}
-          {...(preview === undefined
-            ? {}
-            : {
-                editPositionRef: revealEdit,
-                onEditPosition: (position: EditorEditPosition) => {
-                  lastEdit.current = position;
-                },
-              })}
-          onSnapshotPending={() => {
-            setPendingSnapshot(true);
-            updatePending('snapshot', true);
-          }}
-          onSnapshotError={() => {
-            setSnapshotError(true);
-            setPendingSnapshot(true);
-            updatePending('snapshot', true);
-          }}
-          onChange={(body) => {
-            setSnapshotError(false);
-            setPendingSnapshot(false);
-            onChange({ ...draft, ...quick.snapshot(body) });
-            updatePending('snapshot', false);
-          }}
-          label={m.knowledge_private_body({}, options)}
-          placeholder={m.knowledge_note_placeholder({}, options)}
-          labels={labels}
-          {...(media.upload ? { upload: media.upload } : {})}
-          renderImage={renderImage}
-          mediaVisitKey={uploadBinding?.lifetime}
-          onUploadState={(state, _count, attachments) => {
-            const busy = state !== 'ready' || (attachments ?? 0) > 0;
-            setImageBusy(busy);
-            updatePending('image', busy);
-          }}
-          {...(onSave ? { onSave } : {})}
-          {...(glossaryPaste
-            ? {
-                glossaryPaste: {
-                  labels: knowledgeGlossaryCopy[locale as Locale] ?? knowledgeGlossaryCopy.en,
-                  disabled: pendingSnapshot || referencePending || imageBusy,
-                },
-              }
-            : {})}
-          {...(draft.language ? { lang: draft.language } : {})}
-          toolbar="always"
-          disabled={(disabled && !keepWriting) || referencePending}
-          className="knowledge-writing min-w-0 [overflow-wrap:anywhere]"
-        />
-      </div>
-      {preview === undefined && !uploadBinding ? (
-        <p className="text-sm text-muted-foreground">{m.knowledge_media_save_first({}, options)}</p>
-      ) : null}
-      {snapshotError ? (
-        <div className="space-y-3" role="alert">
-          <p>{m.knowledge_reference_repairReview({}, options)}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className={controlClass}
-            onClick={() => {
-              lastEdit.current = null;
-              setEditorVersion(editorVersion + 1);
-              setSnapshotError(false);
-              setPendingSnapshot(false);
-              updatePending('snapshot', false);
-            }}
+      {formattingHost === undefined && tools.ribbon}
+      <div className="editor-draft-layout">
+        <DraftPanel {...tools.panel}>
+          <div className="grid min-w-0 gap-4">
+            <Field id={ids.language} label={m.knowledge_private_language({}, options)}>
+              <Input
+                id={ids.language}
+                className={inputClass}
+                value={draft.language ?? ''}
+                maxLength={64}
+                autoComplete="off"
+                disabled={disabled}
+                onChange={(event) => onChange({ ...draft, language: event.currentTarget.value || null })}
+              />
+            </Field>
+            <Field id={ids.licence} label={m.knowledge_private_licence({}, options)}>
+              <Input
+                id={ids.licence}
+                className={inputClass}
+                value={draft.licence}
+                maxLength={128}
+                autoComplete="off"
+                disabled={disabled}
+                onChange={(event) => onChange({ ...draft, licence: event.currentTarget.value })}
+              />
+            </Field>
+          </div>
+          {anchorSubjectId ? (
+            <dl>
+              <KnowledgeIdentity
+                locale={locale}
+                label={m.knowledge_private_subject({}, options)}
+                value={anchorSubjectId}
+              />
+            </dl>
+          ) : null}
+          <KnowledgeSubjectPicker
+            resolve={openedMetadata}
+            ids={draft.subjectIds}
+            anchorId={anchorSubjectId}
+            label={m.knowledge_private_subject({}, options)}
+            disabled={disabled}
+            onChange={(subjectIds) => onChange({ ...draft, subjectIds })}
+          />
+          {documentDetails}
+        </DraftPanel>
+        <div className="editor-draft-page space-y-2">
+          <PageHeading
+            tabIndex={-1}
+            aria-label={draft.title || m.knowledge_private_default_document({}, options)}
+            className="grid grid-cols-[minmax(0,1fr)] text-3xl sm:text-3xl md:text-4xl"
           >
-            {m.knowledge_reference_restore({}, options)}
-          </Button>
+            <Label htmlFor={ids.documentTitle} className="sr-only">
+              {m.knowledge_private_document_title({}, options)}
+            </Label>
+            {title}
+            {/* Keep one labelled, single-line field. Its resting title can use as many lines as it needs. */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none col-start-1 row-start-1 flex min-w-0 items-start gap-2 px-1 py-2 peer-focus:hidden"
+            >
+              <bdi className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+                {draft.title || m.knowledge_private_default_document({}, options)}
+              </bdi>
+              {(!disabled || keepWriting) && <Pencil className="mt-1.5 size-4 shrink-0 text-muted-foreground" />}
+            </span>
+          </PageHeading>
+          <div className="min-w-0 space-y-2">
+            {arrival && <BodyArrival {...arrival} editor={revealEdit} locale={locale} />}
+            <RichTextEditor
+              preset="knowledge"
+              toolbarHost={formattingHost === undefined ? tools.toolbarHost : formattingHost}
+              toolbarEnd={tools.trigger}
+              adjacentMoves={{
+                moveBlockUp: m.knowledge_page_item_up({}, options),
+                moveBlockDown: m.knowledge_page_item_down({}, options),
+              }}
+              {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
+              key={editorVersion}
+              {...(appendBlocks ? { appendBlocksRef: appendBlocks } : {})}
+              {...(passage ? { passageRef: passage } : {})}
+              {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
+              {...quick.editor}
+              {...(draft.body.profile === 'blocks' && !preview ? videoDraftEditor : {})}
+              {...(preview === undefined
+                ? {}
+                : {
+                    editPositionRef: revealEdit,
+                    onEditPosition: (position: EditorEditPosition) => {
+                      lastEdit.current = position;
+                    },
+                  })}
+              onSnapshotPending={() => {
+                setPendingSnapshot(true);
+                updatePending('snapshot', true);
+              }}
+              onSnapshotError={() => {
+                setSnapshotError(true);
+                setPendingSnapshot(true);
+                updatePending('snapshot', true);
+              }}
+              onChange={(body) => {
+                setSnapshotError(false);
+                setPendingSnapshot(false);
+                onChange({ ...draft, ...quick.snapshot(body) });
+                updatePending('snapshot', false);
+              }}
+              label={m.knowledge_private_body({}, options)}
+              placeholder={m.knowledge_note_placeholder({}, options)}
+              labels={labels}
+              {...(media.upload ? { upload: media.upload } : {})}
+              renderImage={renderImage}
+              mediaVisitKey={uploadBinding?.lifetime}
+              onUploadState={(state, _count, attachments) => {
+                const busy = state !== 'ready' || (attachments ?? 0) > 0;
+                setImageBusy(busy);
+                updatePending('image', busy);
+              }}
+              {...(onSave ? { onSave } : {})}
+              {...(glossaryPaste
+                ? {
+                    glossaryPaste: {
+                      labels: knowledgeGlossaryCopy[locale as Locale] ?? knowledgeGlossaryCopy.en,
+                      disabled: pendingSnapshot || referencePending || imageBusy,
+                    },
+                  }
+                : {})}
+              {...(draft.language ? { lang: draft.language } : {})}
+              toolbar="always"
+              disabled={(disabled && !keepWriting) || referencePending}
+              className="knowledge-writing min-w-0 [overflow-wrap:anywhere]"
+            />
+          </div>
+          {preview === undefined && !uploadBinding ? (
+            <p className="text-sm text-muted-foreground">{m.knowledge_media_save_first({}, options)}</p>
+          ) : null}
+          {snapshotError ? (
+            <div className="space-y-3" role="alert">
+              <p>{m.knowledge_reference_repairReview({}, options)}</p>
+              <Button
+                type="button"
+                variant="outline"
+                className={controlClass}
+                onClick={() => {
+                  lastEdit.current = null;
+                  setEditorVersion(editorVersion + 1);
+                  setSnapshotError(false);
+                  setPendingSnapshot(false);
+                  updatePending('snapshot', false);
+                }}
+              >
+                {m.knowledge_reference_restore({}, options)}
+              </Button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      <KnowledgeDetails label={m.knowledge_workspace_metadata({}, options)} onReveal={() => setOpenedMetadata(true)}>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <Field id={ids.language} label={m.knowledge_private_language({}, options)}>
-            <Input
-              id={ids.language}
-              className={inputClass}
-              value={draft.language ?? ''}
-              maxLength={64}
-              autoComplete="off"
-              disabled={disabled}
-              onChange={(event) => onChange({ ...draft, language: event.currentTarget.value || null })}
-            />
-          </Field>
-          <Field id={ids.licence} label={m.knowledge_private_licence({}, options)}>
-            <Input
-              id={ids.licence}
-              className={inputClass}
-              value={draft.licence}
-              maxLength={128}
-              autoComplete="off"
-              disabled={disabled}
-              onChange={(event) => onChange({ ...draft, licence: event.currentTarget.value })}
-            />
-          </Field>
-        </div>
-        {anchorSubjectId ? (
-          <dl>
-            <KnowledgeIdentity
-              locale={locale}
-              label={m.knowledge_private_subject({}, options)}
-              value={anchorSubjectId}
-            />
-          </dl>
-        ) : null}
-        <KnowledgeSubjectPicker
-          resolve={openedMetadata}
-          ids={draft.subjectIds}
-          anchorId={anchorSubjectId}
-          label={m.knowledge_private_subject({}, options)}
-          disabled={disabled}
-          onChange={(subjectIds) => onChange({ ...draft, subjectIds })}
-        />
-      </KnowledgeDetails>
+      </div>
       {referenceReturn}
       <KnowledgeReferenceAuthoring
         citation={citation}

@@ -61,6 +61,7 @@ type Listing = Context & { catalogueId: string } & (
         heading: 'h2' | 'h3';
         documentId: string;
         pinned?: HostedDocumentTarget | undefined;
+        inspectPinned?: boolean;
         head: ManuscriptView;
         stale: boolean;
         observeHistoryHead: (head: ManuscriptView, revisionId: string) => void;
@@ -203,7 +204,16 @@ export function ManuscriptList(props: Listing) {
   }>(() =>
     props.kind === 'chapters' && props.returnTo
       ? { navigation: props.returnTo.navigation, focusChapter: props.returnTo.documentId }
-      : { navigation: initialVersionNavigation() },
+      : {
+          navigation: initialVersionNavigation(),
+          ...(props.kind === 'history' &&
+          props.inspectPinned &&
+          props.pinned &&
+          props.pinned.catalogueId === catalogueId &&
+          props.pinned.documentId === documentId
+            ? { target: props.pinned }
+            : {}),
+        },
   );
   const [loading, setLoading] = useState(!find);
   const returningToList = useRef(false);
@@ -415,7 +425,7 @@ export function ManuscriptList(props: Listing) {
       tabIndex={-1}
     >
       {props.kind === 'chapters' && props.standalone ? null : (
-        <ListHeading ref={heading} tabIndex={-1}>
+        <ListHeading ref={heading} tabIndex={-1} className={props.kind === 'history' ? 'sr-only' : undefined}>
           {title}
         </ListHeading>
       )}
@@ -510,7 +520,19 @@ export function ManuscriptList(props: Listing) {
           head.revisionId === head.headRevisionId &&
           exact.headRevisionId === head.revisionId &&
           exact.revisionId !== head.revisionId ? (
-            <ManuscriptComparison key={exact.revisionId} source={exact} head={head} locale={locale} current={current} />
+            <ManuscriptComparison
+              key={exact.revisionId}
+              source={exact}
+              head={head}
+              locale={locale}
+              current={current}
+              initiallyOpen={
+                props.kind === 'history' &&
+                !!props.inspectPinned &&
+                !!props.pinned &&
+                sameHostedTarget(exact, props.pinned)
+              }
+            />
           ) : null}
           {props.kind === 'history' &&
             props.scene &&

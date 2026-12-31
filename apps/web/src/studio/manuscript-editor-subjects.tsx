@@ -230,7 +230,7 @@ export function ManuscriptSubjects({
           multiple
           label={m.own_drafts_subjects({}, options)}
           search={searchSubjectChoices}
-          {...(creation ? { placeholder: m.geography_review_search({}, options) } : {})}
+          placeholder={creation ? m.geography_review_search({}, options) : m.search_label({}, options)}
           src={coverSrc}
           disabled={disabled}
           value={selected.map((item) =>

@@ -17,6 +17,20 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 The static reader never imports the editing entry. Editor depends on UI primitives and Document; UI has no
 editor dependency or re-exports. Preference consumers may import the pure leaf without React or browser APIs.
 
+## Place the writing controls
+
+Use the [shared writing controls](../../docs/capabilities/creation/editor.md#complete-authoring) with one
+mounted editor per draft. Embedded editors render their controls in place. Full pages pass a stable
+`toolbarHost` above the writing surface. Give its container the `rezics-editor` class and keep it
+mounted when preview hides the draft. `toolbarStart` and `toolbarEnd` hold document menus and inspector
+triggers. Alt+F10 reaches the same controls when the strip is outside the draft.
+
+Return `EditorExtensionAction` from `renderExtensionTools` for each host picker. Use a stable ID,
+localized label, icon and optional shortcut hint. The default group is **Insert**. Set `group="tools"`
+for an operation on the current text. The palette and menus share each registered action. Keep the
+dialog and its selection with the editing visit so closing a menu cannot discard work. Keep metadata,
+version IDs and recovery actions in the host's document controls.
+
 ## Find in the open draft
 
 By default, Ctrl/Cmd+F opens **Find and replace** without scrolling the draft. Enter and Shift+Enter move

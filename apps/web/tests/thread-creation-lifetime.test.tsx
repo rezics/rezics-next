@@ -209,6 +209,8 @@ async function mountPage(initial: PageConfig) {
       (node) => (node.getAttribute('aria-label') ?? node.textContent)?.trim() === name,
     )!;
   const attach = async (name: string) => {
+    await act(async () => user.click(button('Insert')));
+    await settle(() => !!button(m.editor_image()));
     await act(async () => user.click(button(m.editor_image())));
     const fileInput = () => document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]');
     await settle(() => !!fileInput());

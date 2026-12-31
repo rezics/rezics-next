@@ -69,17 +69,19 @@ A reply starts with a single writing field, admitted image insertion, **Aa** and
 keyboard shortcuts. They leave saved toolbar preferences unchanged. Writing a new article starts with
 the writing tools directly.
 
-The primary row starts with block style and common marks. Compact replies start with marks. History and
-lists follow, with checklists in Knowledge. The row scrolls within its available width, including in a narrow
-desktop pane. **Insert** stays visible beside it and opens the available image, table and divider choices
-directly. On touch the row docks above the keyboard and keeps its space in the layout.
+Keep document actions together. A full writing page places its save state, preview, history and save
+in the header, with a single strip for editing just outside the scrolling page. The host provides
+document menus and access to properties. An embedded editor keeps the strip with its field. The writing
+area can have a quiet background and a static edge. Focusing the title or body leaves that edge unchanged.
+The caret, selection and selected object identify the editing position. Keep visible keyboard focus on
+controls, on a focusable read-only document and in forced colors.
 
-Document utilities occupy a second row on wide editors. In a narrow writing or Knowledge pane,
-**More tools** beside **Insert** reveals the utilities. When formatting docks above the keyboard,
-the utilities take its place. A keyboard opening of the folded row focuses **Find and replace**.
-**More tools** also expands block Markdown, annotations, block actions, formatting and media controls
-below the row so authors can still see and select their text. Pinned commands stay visible in a
-separate group. Tab moves through its available actions and Escape returns to the draft. **Commands**
+The strip combines block style, history, common marks, lists and **Insert**. The middle can scroll
+independently in a narrow pane. **Insert** includes available images, tables, dividers and host insertions.
+On touch, formatting docks above the keyboard. Compact replies lead with marks. The utility actions fit
+beside formatting when there is room and move into **More tools** when space is limited. The popover
+also offers annotations, block actions, formatting, media controls and block Markdown. Pinned commands
+stay in their own group. Tab visits the available actions and Escape returns to the draft. **Commands**
 searches available actions. Selecting text in automatic or floating mode exposes inline formatting and block
 conversion when the touch bar is undocked. The writing surface accepts clicks across its full width while
 the text keeps the configured line measure.
@@ -119,8 +121,8 @@ service or wire node. Unknown implementations remain opaque and preserve their o
 cropping services and executable user plugins do not become prerequisites for this repair.
 
 Hosts can supply insertion tools and registered renderers for the existing Blocks extension atoms.
-The full editor exposes these tools near attachment actions. Quick replies retain the same insertion
-shortcuts while the controls are collapsed. A literal shortcut such as `[[` or
+Register the picker once to surface it in **Insert** and **Commands**. Put operations on the current
+selection in **More tools**. Quick replies retain the same insertion shortcuts while the controls are collapsed. A literal shortcut such as `[[` or
 `/subject` stays in the text until a choice replaces its exact range. Account mentions keep their own trigger.
 A host can recognize a plain pasted link. Explicit plain-text mode and structured clipboard input keep their
 existing behavior. Inline components inherit the surrounding spoiler. The reader waits for disclosure before

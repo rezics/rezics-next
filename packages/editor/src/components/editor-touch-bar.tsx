@@ -37,6 +37,7 @@ import { canInsertSizedTable } from './editor-table-commands.ts';
 import { ActionButton } from './editor-upstream/reactjs-tiptap-editor/action-button.tsx';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
 import { shortcutLabel, type EditorProductCommand } from './editor-command-palette.tsx';
+import type { ExtensionAction } from './editor-extension-action.tsx';
 import type { EditorPreset } from './editor-workbench.tsx';
 
 const icons = {
@@ -80,7 +81,7 @@ function useKeyboardInset(active: boolean): number {
 }
 
 function scrollSelectionAboveBar(editor: Editor, bar: HTMLElement | null) {
-  if (!bar || editor.isDestroyed) return;
+  if (!bar?.getClientRects().length || editor.isDestroyed) return;
 
   let selectionBottom: number;
   try {
@@ -125,7 +126,8 @@ export function EditorTouchBar({
   keyboardVisible = docked,
   preset,
   moves = [],
-  embedded = false,
+  extensions = [],
+  dockingHost,
   onFocusChange,
   onSheetOpenChange,
   isCurrent,
@@ -140,7 +142,8 @@ export function EditorTouchBar({
   keyboardVisible?: boolean;
   preset: EditorPreset;
   moves?: readonly EditorProductCommand[];
-  embedded?: boolean;
+  extensions?: readonly ExtensionAction[];
+  dockingHost?: HTMLElement | null | undefined;
   onFocusChange: (focused: boolean) => void;
   onSheetOpenChange: (open: boolean) => void;
   isCurrent: () => boolean;
@@ -150,6 +153,13 @@ export function EditorTouchBar({
   const [tabStop, setTabStop] = useState(defaultTabStop);
   const bar = useRef<HTMLDivElement>(null);
   const inset = useKeyboardInset(docked);
+  useLayoutEffect(() => {
+    if (!dockingHost || !docked) return;
+    dockingHost.style.setProperty('--editor-keyboard-inset', inset + 'px');
+    return () => {
+      dockingHost.style.removeProperty('--editor-keyboard-inset');
+    };
+  }, [dockingHost, docked, inset]);
   const selectedBlock = state.blocks.find(({ active }) => active)?.command;
   const blockLabel = selectedBlock ? editorCommandLabel(labels, selectedBlock.label) : labels.blocks;
   const insertLabel = labels.blockInsert ?? productControlLabels.blockInsert;
@@ -161,7 +171,8 @@ export function EditorTouchBar({
       (command.id !== 'image' || upload) && (command.id !== 'table' || (onTable && canInsertSizedTable(editor))),
   );
   const blockCommands = state.blocks.map(({ command }) => command);
-  const showInsert = insertion.length > 0;
+  const inserts = extensions.filter((action) => action.group === 'insert');
+  const showInsert = insertion.length > 0 || inserts.length > 0;
   const formatCommands = state.marks
     .map(({ command }) => command)
     .filter((command) => touchBarFormatCommands.includes(command));
@@ -172,13 +183,15 @@ export function EditorTouchBar({
   );
   // Keep undo beside movement so correcting a tap doesn't scroll the arrows out of reach.
   const historyFirst = moves.length > 0;
+  const leadingHistory = !!dockingHost && !historyFirst;
   const historyStops = [...(!compact && state.canUndo ? ['undo'] : []), ...(!compact && state.canRedo ? ['redo'] : [])];
   const availableTabStops = [
+    ...(leadingHistory ? historyStops : []),
     ...(!compact && blockCommands.length ? ['blocks'] : []),
     ...moves.filter((command) => !command.disabled).map((command) => command.id),
     ...(historyFirst ? historyStops : []),
     ...formatCommands.map((command) => command.id),
-    ...(historyFirst ? [] : historyStops),
+    ...(historyFirst || leadingHistory ? [] : historyStops),
     ...listCommands.map((command) => command.id),
     ...(compact && blockCommands.length ? ['blocks'] : []),
     ...(showInsert ? ['insert'] : []),
@@ -310,6 +323,7 @@ export function EditorTouchBar({
         labels={labels}
         title={title}
         insertion={insert}
+        extensions={insert ? inserts : []}
         commands={insert ? insertion : blockCommands}
         selectedBlock={insert ? undefined : selectedBlock?.id}
         isCurrent={menuIsCurrent}
@@ -325,15 +339,15 @@ export function EditorTouchBar({
             data-editor-block-trigger
             tabIndex={activeTabStop === kind ? 0 : -1}
             title={insert ? title : blockLabel}
-            className="size-9 shrink-0 gap-0 px-0 @min-[38rem]/tools:w-auto @min-[38rem]/tools:gap-1 @min-[38rem]/tools:px-2"
+            className="size-9 shrink-0 gap-0 px-0 @min-[32rem]/tools:w-auto @min-[32rem]/tools:gap-1 @min-[32rem]/tools:px-2"
             onFocus={() => {
               if (isCurrent()) setTabStop(kind);
             }}
             {...focusPreservingPointer}
           >
             <Icon aria-hidden="true" />
-            <span className="hidden max-w-24 truncate @min-[38rem]/tools:inline">{insert ? title : blockLabel}</span>
-            <ChevronDown aria-hidden="true" className="hidden size-3 @min-[38rem]/tools:block" />
+            <span className="hidden max-w-24 truncate @min-[32rem]/tools:inline">{insert ? title : blockLabel}</span>
+            <ChevronDown aria-hidden="true" className="hidden size-3 @min-[32rem]/tools:block" />
           </Button>
         }
       />
@@ -341,7 +355,13 @@ export function EditorTouchBar({
   }
 
   const historyButtons = compact ? null : (
-    <div className={cn('flex shrink-0 items-center gap-0.5 border-s ps-1', historyFirst && dockSpacing)}>
+    <div
+      className={cn(
+        'flex shrink-0 items-center gap-0.5',
+        leadingHistory ? 'border-e pe-1' : 'border-s ps-1',
+        historyFirst && dockSpacing,
+      )}
+    >
       {commandButton(undoCommand, !state.canUndo)}
       {commandButton(redoCommand, !state.canRedo)}
     </div>
@@ -349,7 +369,7 @@ export function EditorTouchBar({
 
   return (
     <TooltipProvider delay={600}>
-      <div className={cn('min-w-0', docked && 'min-h-[3.25rem]')}>
+      <div className={cn('min-w-0', docked && !dockingHost && 'min-h-[3.25rem]')}>
         <div
           ref={bar}
           role="toolbar"
@@ -358,7 +378,7 @@ export function EditorTouchBar({
           data-slot="editor-touch-bar"
           data-docked={docked || undefined}
           style={
-            docked
+            docked && !dockingHost
               ? {
                   bottom: `max(${inset}px, var(--bottom-nav-height, 0px))`,
                   // The shell's navigation height already includes its safe area.
@@ -378,11 +398,9 @@ export function EditorTouchBar({
           className={cn(
             '@container/tools flex min-h-10 min-w-0 items-center gap-1 bg-popover px-1 text-popover-foreground',
             'pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11',
-            docked
+            docked && !dockingHost
               ? 'fixed inset-x-0 z-40 border-t border-border max-[22rem]:gap-0 max-[22rem]:px-0.75'
-              : embedded
-                ? 'rounded-t-2xl bg-transparent'
-                : 'rounded-lg border border-border',
+              : 'bg-transparent',
           )}
         >
           <div
@@ -391,6 +409,7 @@ export function EditorTouchBar({
               dockSpacing,
             )}
           >
+            {leadingHistory && historyButtons}
             {!compact && blockCommands.length ? blockPicker('blocks') : null}
             {moves.length ? (
               <div className={cn('flex shrink-0 items-center gap-0.5 border-s ps-1', dockSpacing)}>
@@ -416,7 +435,7 @@ export function EditorTouchBar({
             <div className={cn('flex shrink-0 items-center gap-0.5', !compact && 'border-s ps-1', dockSpacing)}>
               {formatCommands.map((command) => commandButton(command))}
             </div>
-            {historyFirst ? null : historyButtons}
+            {historyFirst || leadingHistory ? null : historyButtons}
             {listCommands.length ? (
               <div className="flex shrink-0 items-center gap-0.5 border-s ps-1">
                 {listCommands.map((command) => commandButton(command))}

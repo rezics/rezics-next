@@ -89,8 +89,7 @@
 .studio-stack > button {
   align-self: start;
 }
-.studio-section-heading,
-.studio-document-toolbar {
+.studio-section-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -148,8 +147,24 @@
   z-index: 5;
   background: var(--background);
   border-block: 1px solid var(--border);
-  padding-block: 0.5rem;
-  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.studio-document-toolbar button {
+  border-radius: var(--radius-md);
+}
+.studio-document-toolbar button[aria-expanded='true'] {
+  background-color: var(--muted);
+}
+.editor-draft-page .studio-rich-text > [data-editor-surface] {
+  border: 0;
+  background: transparent;
+}
+.editor-draft-page .studio-rich-text .tiptap {
+  --editor-gutter: 0px;
+  padding-block-start: 0.5rem;
+}
+.studio-workspace .editor-draft-page textarea.studio-writing-title {
+  padding-inline: 0;
 }
 .studio-manuscript {
   padding-block: 0.25rem 1rem;
@@ -177,50 +192,8 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.studio-manuscript-toolbar {
-  border-block-start: 0;
-  padding-block: 0.25rem;
-  gap: 0.25rem;
-}
-.studio-manuscript-toolbar > :first-child {
-  flex: 1 1 8rem;
-}
-.studio-manuscript-toolbar > button {
-  min-inline-size: 2.25rem;
-}
-.studio-manuscript-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.8125rem;
-}
-.studio-manuscript-state > :empty {
-  display: none;
-}
-.studio-manuscript-pin::before {
-  content: '·';
-  margin-inline-end: 0.5rem;
-}
-.studio-manuscript-page {
-  gap: 0.5rem;
-}
-.studio-manuscript-page textarea.studio-writing-title,
 .studio-manuscript .studio-preview > :is(h2, h3) {
   font-family: var(--font-work-serif);
-}
-.studio-manuscript-page .studio-rich-text {
-  min-block-size: 0;
-}
-.studio-manuscript-page .studio-rich-text .tiptap {
-  min-block-size: clamp(12rem, 31dvh, 23rem);
-  padding-block-end: 2rem;
-}
-.studio-manuscript-page .studio-written > [data-editor-surface] {
-  border-color: transparent;
-}
-.studio-manuscript-page [data-editor-surface] .ProseMirror {
-  --editor-gutter: 0.5rem;
 }
 @media (max-width: 47.999rem) {
   /* On a placed chapter the book menu already contains the return to the table of contents. */
@@ -228,32 +201,8 @@
   .studio-manuscript-heading:has(button) > span {
     display: none;
   }
-  .studio-manuscript-toolbar {
-    gap: 0.125rem;
-  }
-  .studio-manuscript-toolbar > :first-child {
-    flex-basis: 6rem;
-  }
-  .studio-manuscript-toolbar > button {
-    min-inline-size: 2.75rem;
-    min-block-size: 2.75rem;
-  }
   .studio-manuscript-context {
     gap: 0;
-  }
-  .studio-manuscript-state {
-    gap: 0.125rem 0.5rem;
-  }
-  .studio-manuscript > [data-slot='manuscript-editor'] > form {
-    gap: 0.5rem;
-  }
-}
-@media (max-width: 22.5rem) {
-  .studio-manuscript-toolbar > :first-child {
-    flex-basis: 100%;
-  }
-  .studio-manuscript-toolbar {
-    justify-content: end;
   }
 }
 @media (max-height: 32rem) {
@@ -556,9 +505,8 @@
   border-radius: var(--radius-md);
   box-shadow: none;
 }
-.studio-workspace textarea.studio-writing-title:hover,
-.studio-workspace textarea.studio-writing-title:focus-visible {
-  border-color: var(--ring);
+.studio-workspace textarea.studio-writing-title[aria-invalid='true'] {
+  border-color: var(--destructive);
 }
 .studio-workbench-region {
   border-block-start: 1px solid var(--border);

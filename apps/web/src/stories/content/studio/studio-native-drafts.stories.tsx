@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { draftChoices } from './draft-choices';
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
@@ -314,11 +315,13 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
+  await userEvent.click(form.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.click(form.getByRole('button', { name: m.realm_picker_choose() }));
   const picker = within(canvasElement.ownerDocument.body);
   await userEvent.click(await picker.findByRole('button', { name: m.realms_more() }));
   await chooseSelectOptionByName(await picker.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
   await userEvent.click(picker.getByRole('button', { name: m.home_realm_select() }));
+  await userEvent.click(form.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
   const editor = form.getByRole('textbox', { name: m.studio_account_body() });
   const clipboardData = new DataTransfer();
@@ -443,6 +446,7 @@ export const UncertainIntent: Story = {
     const canvas = within(canvasElement);
     const locale = getLocale();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
+    await userEvent.click(await canvas.findByRole('button', { name: writingControlsCopy(getLocale()).properties }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
     const picker = within(canvasElement.ownerDocument.body);
     await userEvent.type(await picker.findByRole('textbox', { name: m.realm_picker_input() }), 'fiction{Enter}');

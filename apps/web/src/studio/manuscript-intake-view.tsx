@@ -1,8 +1,9 @@
+import type { WritingDialog } from './manuscript-controls';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ChevronRight, FileText, Undo2 } from 'lucide-react';
+import { ChevronRight, Undo2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -27,18 +28,16 @@ type Props = {
   locale: Locale;
 };
 
-export function ManuscriptIntake({ state, visit, locale }: Props) {
-  const [origin, setOrigin] = useState<Props['state']>();
+export function ManuscriptIntake({ dialog, ...props }: Props & { dialog: WritingDialog }) {
+  const { visit, state, locale } = props;
   const [receipt, setReceipt] = useState<ReturnType<ManuscriptEditorVisit['startFromFile']>>();
-  const trigger = useRef<HTMLButtonElement>(null);
   const undo = useRef<HTMLButtonElement>(null);
-  const open = origin === state;
+  const { open, close, target, restore } = dialog;
   const applied = receipt?.staged === state;
   const copy = intakeCopy[locale];
   useLayoutEffect(() => {
-    if (!open) setOrigin(undefined);
     if (!applied) setReceipt(undefined);
-  }, [open, applied]);
+  }, [applied]);
   if (!applied && !visit.canStartFromFile()) return null;
   return (
     <>
@@ -52,34 +51,22 @@ export function ManuscriptIntake({ state, visit, locale }: Props) {
             type="button"
             onClick={() => {
               receipt.undo();
-              requestAnimationFrame(() => trigger.current?.focus());
+              requestAnimationFrame(restore);
             }}
           >
             <Undo2 />
             {m.editor_undo({}, { locale })}
           </Button>
         </div>
-      ) : (
-        <Button
-          ref={trigger}
-          className="ui-control text-foreground"
-          variant="outline"
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setOrigin(state)}
-        >
-          <FileText />
-          {copy.entry}
-        </Button>
-      )}
+      ) : null}
       <ResponsiveDialog
         open={open}
-        onOpenChange={(next) => !next && setOrigin(undefined)}
+        onOpenChange={(next) => !next && close()}
         title={copy.entry}
         description={copy.private}
         className="sm:max-w-2xl"
         closeLabel={m.editor_workbench_close({}, { locale })}
-        finalFocus={() => undo.current ?? trigger.current ?? false}
+        finalFocus={() => undo.current ?? target()}
       >
         {open && (
           <PickFile
@@ -87,7 +74,7 @@ export function ManuscriptIntake({ state, visit, locale }: Props) {
             title={state.working.title}
             apply={(draft) => {
               setReceipt(visit.startFromFile(state, draft));
-              setOrigin(undefined);
+              close();
             }}
           />
         )}

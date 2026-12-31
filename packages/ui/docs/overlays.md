@@ -24,11 +24,14 @@ can receive focus through a portal. Moving focus there keeps the parent open. Ca
 picker trigger, while a choice that navigates out of both surfaces gives focus to its destination.
 
 [ResponsiveDialog](../src/components/responsive-dialog.tsx) keeps one form when
-the display switches between dialog and sheet. Attach its portal before
+the display switches between dialog and sheet. A wide workspace can pass `inline` to mount
+that form in a side panel. The workspace owns the panel heading and dismissal. Attach its portal before
 running control layout effects. A radio group needs connected options to
 register its first Tab stop. A detached form keeps its local state through
 [Activity](https://react.dev/reference/react/Activity). Keep work that must
-continue after dismissal in the owner outside the popup.
+continue after dismissal in the owner outside the popup. A [ChoiceField](../src/patterns/choice-field.tsx)
+inside this form places its options in the same portal. The list stays in the active dialog when
+the author reopens it or switches to the sheet.
 
 In a [BottomSheet](../src/components/bottom-sheet.tsx), the title and close action stay
 above the scroll area. The description scrolls with the controls. This keeps a wrapped

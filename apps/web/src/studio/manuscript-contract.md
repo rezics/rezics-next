@@ -416,7 +416,7 @@ a missing pin, interruption, 521 chapters, a multi-page proof and an order chang
 
 ## Chapter backup
 
-Choose **Chapter backup** next to the writing status, then **Download backup**.
+Choose **File** → **Chapter backup**, then **Download backup**.
 This private JSON file contains the current chapter title and structured prose,
 including concealed writing. The file is unencrypted. Store it somewhere private
 that will survive losing this device. Check the browser's downloads. This is a

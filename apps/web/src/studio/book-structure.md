@@ -165,7 +165,7 @@ remain explicit author actions; every published selection retains its exact froz
 ## Interactive chapter choices
 
 Open an original manuscript chapter or an editable Post chapter in a Book. Put the caret in a top-level
-paragraph and choose **Reader choice** beside Atlas, or type `/choice`. A choice between two sentences
+paragraph and choose **Insert** → **Reader choice** or type `/choice`. A choice between two sentences
 splits the paragraph. An existing selection, list, quote or table cannot be replaced with a choice.
 
 Write each option in the chapter language. Open the next step under the option to choose what follows.
@@ -215,7 +215,7 @@ throughout the story and start at zero.
 
 ### Write a conditional passage
 
-Choose **Conditional passage** or type `/variant` at the caret. Selecting plain paragraphs first
+Choose **Insert** → **Conditional passage** or type `/variant` at the caret. Selecting plain paragraphs first
 uses them as the default text. Write each alternative and its conditions. Leave a blank line
 between paragraphs. Put the most specific alternative first. The reader sees the first alternative
 whose conditions all hold, or the default when none match.

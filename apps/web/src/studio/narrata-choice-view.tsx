@@ -1,7 +1,7 @@
 import { Copy, ArrowDown, ArrowUp, GitBranch, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { documentVersion, type DocumentSnapshot } from '@rezics/document';
-import type { EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
+import { EditorExtensionAction, type EditorExtensionControls, type EditorExtensionTools } from '@rezics/editor';
 import {
   choiceBlock,
   choiceLimits,
@@ -517,18 +517,13 @@ export function ChoiceInsert({ host, tools }: { host: ChoiceHost; tools: EditorE
   const copy = choiceCopy[host.locale];
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="ui-control-sm"
-        aria-haspopup="dialog"
-        title={copy.insert + ' · /choice'}
-        onClick={() => setOpen(true)}
-      >
-        <GitBranch aria-hidden />
-        {copy.title}
-      </Button>
+      <EditorExtensionAction
+        id="choice"
+        icon={GitBranch}
+        label={copy.title}
+        hint="/choice"
+        onSelect={() => setOpen(true)}
+      />
       {open || tools.shortcut === '/choice' ? (
         <ChoiceDialog
           key={tools.request}

@@ -1,8 +1,9 @@
+import type { WritingDialog } from './manuscript-controls';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Download, FileDiff, Undo2, Upload } from 'lucide-react';
+import { Download, Undo2, Upload } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -24,21 +25,19 @@ type Props = {
 type Receipt = ReturnType<ManuscriptEditorVisit['stageChapter']>;
 const descriptionsPerPage = 4;
 
-export function ChapterReturn({ state, visit, locale }: Props) {
-  const [origin, setOrigin] = useState<Props['state']>();
+export function ChapterReturn({ dialog, ...props }: Props & { dialog: WritingDialog }) {
+  const { visit, state, locale } = props;
   const [receipt, setReceipt] = useState<Receipt>();
-  const trigger = useRef<HTMLButtonElement>(null);
   const undo = useRef<HTMLButtonElement>(null);
   const copy = returnCopy[locale];
   const applied = receipt?.staged === state;
-  const open = origin === state;
+  const { open, close, target, restore } = dialog;
   useLayoutEffect(() => {
-    if (!open) setOrigin(undefined);
     if (!applied) setReceipt(undefined);
-  }, [open, applied]);
+  }, [applied]);
   if (!state.saved) return null;
   return (
-    <div className="grid justify-items-start gap-2">
+    <>
       {applied && (
         <div className="studio-action-row">
           <p role="status" className="max-w-prose">
@@ -52,7 +51,7 @@ export function ChapterReturn({ state, visit, locale }: Props) {
             type="button"
             onClick={() => {
               receipt.undo();
-              trigger.current?.focus();
+              restore();
             }}
           >
             <Undo2 />
@@ -60,29 +59,18 @@ export function ChapterReturn({ state, visit, locale }: Props) {
           </Button>
         </div>
       )}
-      <Button
-        ref={trigger}
-        className="ui-control"
-        type="button"
-        variant="outline"
-        aria-haspopup="dialog"
-        onClick={() => setOrigin(state)}
-      >
-        <FileDiff />
-        {copy.entry}
-      </Button>
       <ResponsiveDialog
         open={open}
         title={copy.entry}
         description={state.saved.title}
         className="sm:max-w-2xl"
         closeLabel={m.editor_workbench_close({}, { locale })}
-        finalFocus={() => undo.current ?? trigger.current ?? false}
-        onOpenChange={(next) => !next && setOrigin(undefined)}
+        finalFocus={() => undo.current ?? target()}
+        onOpenChange={(next) => !next && close()}
       >
         {open && <Review visit={visit} state={state} locale={locale} done={setReceipt} />}
       </ResponsiveDialog>
-    </div>
+    </>
   );
 }
 

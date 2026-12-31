@@ -1,5 +1,6 @@
 import { Activity, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { ResponsiveDialogHost } from './responsive-dialog-host';
 import { BottomSheet } from './bottom-sheet';
 import { useIsMobile } from '../hooks/use-mobile';
 import { Button } from '../shadcn/button';
@@ -19,6 +20,7 @@ export function ResponsiveDialog({
   description,
   closeLabel,
   finalFocus,
+  inline,
   id,
   className,
   children,
@@ -30,12 +32,15 @@ export function ResponsiveDialog({
   description: ReactNode;
   closeLabel: string;
   finalFocus: ResponsiveFocus;
+  /** Dock the same form in a non-modal panel when the workspace has room. */
+  inline?: ((mount: (node: HTMLDivElement | null) => void) => ReactNode) | undefined;
   id?: string;
   className?: string;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
-  const mobileRef = useRef(mobile);
+  const presentation = inline ? 'inline' : mobile ? 'sheet' : 'dialog';
+  const presentationRef = useRef(presentation);
   const openRef = useRef(open);
   const episode = useRef(0);
   const previousOpen = useRef(open);
@@ -59,7 +64,7 @@ export function ResponsiveDialog({
   );
   const [portalReady, setPortalReady] = useState(false);
 
-  mobileRef.current = mobile;
+  presentationRef.current = presentation;
   openRef.current = open;
   finalFocusRef.current = finalFocus;
   if (previousOpen.current !== open) {
@@ -76,9 +81,8 @@ export function ResponsiveDialog({
   }
   const renderedEpisode = episode.current;
 
-  // mobileRef is updated during render, so compare against the last rendered presentation separately.
-  const previousMobile = useRef(mobile);
-  if (previousMobile.current !== mobile) {
+  const previousPresentation = useRef(presentation);
+  if (previousPresentation.current !== presentation) {
     // Read before React removes the outgoing primitive. Input types without text selection
     // return null; native date/number controls keep their own installed behavior.
     const focused = typeof document === 'undefined' ? null : document.activeElement;
@@ -94,7 +98,7 @@ export function ResponsiveDialog({
               direction: control.selectionDirection,
             };
     } else textSelection.current = null;
-    previousMobile.current = mobile;
+    previousPresentation.current = presentation;
     switching.current = true;
     transferSequence.current += 1;
   }
@@ -111,7 +115,9 @@ export function ResponsiveDialog({
       const surface = mountRef.current?.closest<HTMLElement>('[role="dialog"]');
       const focusedSurface = element.closest<HTMLElement>('[role="dialog"]');
 
-      if (surface && focusedSurface === surface) {
+      if (
+        presentationRef.current === 'inline' ? portalHost?.contains(element) : surface && focusedSurface === surface
+      ) {
         if (switching.current && !portalHost?.contains(element)) return;
         let identity = element.getAttribute('data-responsive-control-id');
         if (!identity) {
@@ -151,9 +157,10 @@ export function ResponsiveDialog({
     const transferId = transferSequence.current;
     const restore = () => {
       if (transferId !== transferSequence.current) return;
-      if (openRef.current && mobileRef.current === mobile && renderedEpisode === episode.current) {
+      if (openRef.current && presentationRef.current === presentation && renderedEpisode === episode.current) {
         const identity = focusedControlId.current;
-        const surface = mountRef.current?.closest<HTMLElement>('[role="dialog"]');
+        const surface =
+          presentation === 'inline' ? mountRef.current : mountRef.current?.closest<HTMLElement>('[role="dialog"]');
         const control = identity
           ? [...(surface?.querySelectorAll<HTMLElement>('[data-responsive-control-id]') ?? [])].find(
               (element) => element.getAttribute('data-responsive-control-id') === identity,
@@ -176,10 +183,10 @@ export function ResponsiveDialog({
     return () => {
       if (portalHost.parentElement === mount) portalHost.remove();
     };
-  }, [mount, mobile, open, portalHost, renderedEpisode]);
+  }, [mount, presentation, open, portalHost, renderedEpisode]);
 
   function isCurrentShell(shellMobile: boolean, shellEpisode: number) {
-    return shellMobile === mobileRef.current && shellEpisode === episode.current;
+    return (shellMobile ? 'sheet' : 'dialog') === presentationRef.current && shellEpisode === episode.current;
   }
 
   function changeOpen(next: boolean, shellMobile: boolean, shellEpisode: number) {
@@ -214,7 +221,9 @@ export function ResponsiveDialog({
     };
   }
 
-  const shell = mobile ? (
+  const shell = inline ? (
+    inline(setContentMount)
+  ) : mobile ? (
     <BottomSheet
       {...(id === undefined ? {} : { id })}
       open={open}
@@ -268,7 +277,12 @@ export function ResponsiveDialog({
     <>
       {shell}
       {portalHost
-        ? createPortal(<Activity mode={portalReady ? 'visible' : 'hidden'}>{children}</Activity>, portalHost)
+        ? createPortal(
+            <ResponsiveDialogHost.Provider value={portalHost}>
+              <Activity mode={portalReady ? 'visible' : 'hidden'}>{children}</Activity>
+            </ResponsiveDialogHost.Provider>,
+            portalHost,
+          )
         : null}
     </>
   );

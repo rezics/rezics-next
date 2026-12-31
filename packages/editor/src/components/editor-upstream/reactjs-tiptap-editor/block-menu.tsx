@@ -13,6 +13,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactElement,
 } from 'react';
+import type { ExtensionAction } from '../../editor-extension-action.tsx';
 import type { EditorCommand } from '../../editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from '../../editor-labels.ts';
 import { Menu, dismissMenuForNavigation } from '@rezics/ui/menu';
@@ -26,11 +27,12 @@ interface BlockMenuProps {
   title: string;
   trigger: ReactElement;
   commands: readonly EditorCommand[];
+  extensions?: readonly ExtensionAction[];
   insertion?: boolean;
   selectedBlock?: string | undefined;
   isCurrent: () => boolean;
   onSelect: (command: EditorCommand) => void;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function BlockMenuContent({
@@ -38,6 +40,7 @@ function BlockMenuContent({
   labels,
   title,
   commands,
+  extensions = [],
   insertion,
   selectedBlock,
   isCurrent,
@@ -55,12 +58,12 @@ function BlockMenuContent({
   useLayoutEffect(() => {
     const host = root.current;
     const stopObserving = host && !insertion ? observeCommandActiveDescendants(host) : undefined;
-    latestOpenChange.current(true);
+    latestOpenChange.current?.(true);
     return () => {
       stopObserving?.();
       const document = host?.ownerDocument;
       const heldFocus = host?.contains(document?.activeElement ?? null);
-      latestOpenChange.current(false);
+      latestOpenChange.current?.(false);
       // An automatic toolbar can disappear before Menu restores its trigger. Respect any outside focus.
       if (heldFocus && document)
         requestAnimationFrame(() => {
@@ -70,17 +73,18 @@ function BlockMenuContent({
     };
   }, [editor, insertion]);
 
-  function select(command: EditorCommand) {
+  function select(command: EditorCommand | ExtensionAction) {
     if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return;
     if (editor.state.doc !== admitted.current.doc || !editor.state.selection.eq(admitted.current.selection)) return;
     dismissMenuForNavigation(root.current);
-    onSelect(command);
+    if ('group' in command) command.run();
+    else onSelect(command);
   }
 
-  // Insertion offers at most three choices. Keep the keyboard closed until an action needs text.
+  // Keep the keyboard closed until an insertion needs text.
   if (insertion)
     return (
-      <div ref={root} className="grid w-56 max-w-full gap-1">
+      <div ref={root} className="grid w-60 max-w-full gap-0.5">
         {commands.map((command) => {
           const Icon = blockCommandIcons[command.id as keyof typeof blockCommandIcons];
           return (
@@ -96,6 +100,25 @@ function BlockMenuContent({
             </Button>
           );
         })}
+        {extensions.length && commands.length ? <hr className="my-1" /> : null}
+        {extensions.map((action) => (
+          <Button
+            key={action.id}
+            type="button"
+            variant="ghost"
+            disabled={action.disabled}
+            className="h-auto min-h-10 min-w-0 justify-start text-start whitespace-normal pointer-coarse:min-h-11"
+            onClick={() => select(action)}
+          >
+            <action.icon aria-hidden />
+            {action.label}
+            {action.hint && (
+              <span aria-hidden className="ms-auto text-xs text-muted-foreground">
+                {action.hint}
+              </span>
+            )}
+          </Button>
+        ))}
       </div>
     );
 

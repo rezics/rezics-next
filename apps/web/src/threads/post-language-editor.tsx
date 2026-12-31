@@ -157,6 +157,7 @@ function TranslationDraft({ post, author, initial, close }: Props) {
           <Input
             disabled={locked}
             dir="auto"
+            className="focus-visible:border-input focus-visible:ring-0"
             value={title}
             maxLength={1024}
             onChange={(e) => {

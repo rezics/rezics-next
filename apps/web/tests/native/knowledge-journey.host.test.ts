@@ -195,6 +195,7 @@ async function uploadKnowledgeImageInEditor(page: Page, documentId: string): Pro
   const reserved = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
   await page.getByRole('button', { name: 'Image', exact: true }).click();
   await page
     .getByLabel('Choose image file', { exact: true })

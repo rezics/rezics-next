@@ -1,3 +1,4 @@
+import type { WritingDialog } from './manuscript-controls';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,32 +30,18 @@ type Props = {
 type Receipt = Awaited<ReturnType<ManuscriptEditorVisit['restoreChapter']>>;
 const control = 'ui-control max-w-full h-auto whitespace-normal';
 
-export function ChapterCheckpoint(props: Props) {
-  const { visit, state, locale } = props;
+export function ChapterCheckpoint({ dialog, ...props }: Props & { dialog: WritingDialog }) {
+  const { state, locale } = props;
   const copy = checkpointCopy(locale);
-  const [origin, setOrigin] = useState<Props['state']>();
   const [receipt, setReceipt] = useState<Receipt>();
-  const trigger = useRef<HTMLButtonElement>(null);
   const undo = useRef<HTMLButtonElement>(null);
-  const open = origin === state;
+  const { open, close, target, restore } = dialog;
   const applied = receipt?.staged === state;
   useLayoutEffect(() => {
-    if (!open) setOrigin(undefined);
     if (!applied) setReceipt(undefined);
-  }, [open, applied]);
+  }, [applied]);
   return (
     <>
-      <Button
-        ref={trigger}
-        type="button"
-        variant="link"
-        className="ui-control px-0"
-        aria-haspopup="dialog"
-        disabled={state.snapshot !== 'ready' || state.uploading}
-        onClick={() => setOrigin(state)}
-      >
-        {copy.entry}
-      </Button>
       {applied && (
         <div className="studio-action-row basis-full">
           <p role="status" className="max-w-prose">
@@ -67,7 +54,7 @@ export function ChapterCheckpoint(props: Props) {
             variant="outline"
             onClick={() => {
               receipt.undo();
-              trigger.current?.focus();
+              restore();
             }}
           >
             <Undo2 />
@@ -81,8 +68,8 @@ export function ChapterCheckpoint(props: Props) {
         description={props.book}
         className="sm:max-w-2xl"
         closeLabel={m.editor_workbench_close({}, { locale })}
-        finalFocus={() => undo.current ?? trigger.current ?? false}
-        onOpenChange={(next) => !next && setOrigin(undefined)}
+        finalFocus={() => undo.current ?? target()}
+        onOpenChange={(next) => !next && close()}
       >
         {open && <BackupDialog {...props} done={setReceipt} />}
       </ResponsiveDialog>
