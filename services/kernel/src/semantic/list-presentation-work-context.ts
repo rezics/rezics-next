@@ -7,7 +7,13 @@ import {
 import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
 import { pickLanguage, subjectOriginalLanguage } from '@rezics/composition';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
-import { bookCardFactOrder, readNativeCalendarDate, searchFactKind, WORK_EDITION_FACTS } from '@rezics/filter';
+import {
+  bookCardFactOrder,
+  EDITION_CARD_PROPERTIES,
+  readNativeCalendarDate,
+  searchFactKind,
+  WORK_EDITION_FACTS,
+} from '@rezics/filter';
 import { BOOK_TOPIC_PROPERTIES } from './book-topics.ts';
 import { isPointQuantity } from './search-quantity.ts';
 import type {
@@ -91,15 +97,15 @@ function bookConcept(release: Release, type: string, id: string) {
   );
 }
 
-/** The Work is already fixed. Each clue must be a public facet of the Edition in the current release. */
-function workEditionFacts(release: Release) {
+/** Each clue must be a public facet of the Edition in the current release. */
+function editionFacts(release: Release, candidates: readonly string[]) {
   const definition = release.types['bf:Instance']!;
-  return WORK_EDITION_FACTS.filter((id) => {
+  return candidates.filter((id) => {
     if (id === 'wdt:P437') return bookConcept(release, 'bf:Instance', id);
     const field = release.properties[id];
     if (!definition.properties.includes(id) || !definition.facets.includes(id) || !field || field.disclosure)
       return false;
-    if (id === 'schema:publisher')
+    if (id === 'schema:publisher' || id === 'schema:translator')
       return field.datatype === 'wikibase-item' && field.relation?.group === 'credit' && !!field.targets?.length;
     return !field.relation && searchFactKind(field) === (id === 'schema:inLanguage' ? 'code' : 'time');
   });
@@ -160,10 +166,19 @@ export function createListWorkPlanner(
   const plans = new Map<string, ListPlan>();
   const plan = (type: string): ListPlan => {
     const definition = release.types[type]!;
-    if (options.bookTopics) {
+    if (options.bookCardDetails) {
+      if (
+        options.bookCardDetails.kind === 'results' &&
+        type === 'bf:Instance' &&
+        definition.listPresentation?.keyFacts.length
+      ) {
+        const properties = editionFacts(release, EDITION_CARD_PROPERTIES);
+        return { properties, bookFacts: properties, workEdition: true };
+      }
       if (type !== 'schema:Book') return { properties: [], bookFacts: [] };
       const properties = BOOK_TOPIC_PROPERTIES.filter(
-        (id) => (options.bookTopics?.kind === 'preview' || id === 'schema:keywords') && bookConcept(release, type, id),
+        (id) =>
+          (options.bookCardDetails?.kind === 'preview' || id === 'schema:keywords') && bookConcept(release, type, id),
       );
       return { properties, bookFacts: properties };
     }
@@ -186,7 +201,7 @@ export function createListWorkPlanner(
       options.bookChoices === 'workEditions' &&
       definition.listPresentation?.keyFacts.length
     ) {
-      const bookFacts = workEditionFacts(release);
+      const bookFacts = editionFacts(release, WORK_EDITION_FACTS);
       // Read each item field independently without pushing a later publisher ahead of the first credits.
       return {
         properties: work ? [...new Set([...work.creators, ...work.relations, ...work.dates, ...bookFacts])] : bookFacts,
@@ -207,7 +222,7 @@ export function createListWorkPlanner(
     if (!plans.has(type)) plans.set(type, plan(type));
     return plans.get(type)!;
   }
-  return Object.assign(lookup, { bookTopics: options.bookTopics, bookChoices: Boolean(options.bookChoices) });
+  return Object.assign(lookup, { bookCardDetails: options.bookCardDetails, bookChoices: Boolean(options.bookChoices) });
 }
 
 /** Only a selected global placement supplies a pin. A mention or thread cannot substitute for it. */

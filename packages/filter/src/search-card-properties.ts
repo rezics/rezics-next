@@ -3,6 +3,7 @@ import { facetProperties, searchFactKind, type DiscoveryFilterDocument, type Fil
 const YEAR_LIMIT = 4;
 const FACTS_PER_TYPE = 2;
 export const BOOK_TAG_LIMIT = 3;
+export const EDITION_CARD_PROPERTIES = ['schema:translator', 'schema:publisher', 'wdt:P437'] as const;
 
 /** Selection priority only. A tag still needs an independently disclosed link on this Book. */
 export function directBookTagIds(filter: DiscoveryFilterDocument | undefined): string[] {

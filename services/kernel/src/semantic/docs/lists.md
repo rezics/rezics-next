@@ -36,13 +36,16 @@ genre locator can supply one current, labelled, unredirected Concept. Apply the 
 stale or unlabelled first value never triggers a replacement seek. Keep the four-property limit
 after disclosure. Exclude this live profile from prepared cards and the sampled preview.
 
-Search can request `bookTopics` independently, pinned to its release digest and activation head.
+Search can request `bookCardDetails` independently, pinned to its release digest and activation head.
 The public Zone preview takes one locator each for keywords and genre on up to four sampled Books.
 [Book result tags](../../search/docs/requests.md#book-result-tags) take a short keyword prefix
-on up to 20 original Books. For target-keyed relations only, additional exact addresses can put
+in one batch of up to 20 original Books and Editions. For target-keyed relations only, additional exact addresses can put
 a selected tag before the prefix. Read its current Global slot in the same batch and require the
 statement itself to name the requested Concept. Apply the same provenance, visibility, spoiler
 level zero and label checks to every candidate. Redirected holders or Concepts cannot supply tags.
+For an Edition take the first raw locator for each released translator, publisher and distribution
+format. Require the exact visible target and its admitted Type. Apart from an explicit spoiler level
+of zero, qualified statements stay in the full context. Never refill a missing or withheld property.
 Neither mode contributes to stored cards or changes the card's ordinary fact selection.
 
 For [one Work’s Editions](../../search/docs/works-and-credits.md#editions-of-one-work), the

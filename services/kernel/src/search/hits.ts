@@ -1,4 +1,4 @@
-import { searchFactKind, type CalendarDate, type FilterRelease } from '@rezics/filter';
+import { searchFactKind, type CalendarDate, type FilterRelease, type EDITION_CARD_PROPERTIES } from '@rezics/filter';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 import { chooseTexts } from './disclosure/admission.ts';
 export { chooseTexts } from './disclosure/admission.ts';
@@ -17,14 +17,16 @@ export type Fact =
   | ({ kind: 'time' } & CalendarDate)
   | { kind: 'quantity'; amount: string; unit: string }
   | { kind: 'code'; value: string };
-export type BookTag = Extract<Fact, { kind: 'item' }>;
+export type CardItem = Extract<Fact, { kind: 'item' }>;
+export type EditionDetails = Partial<Record<(typeof EDITION_CARD_PROPERTIES)[number], CardItem>>;
 export type SearchHit = {
   id: string;
   type: string;
   labels: Record<string, string>;
   descriptions?: Record<string, string>;
   facts?: Record<string, Fact[]>;
-  bookTags?: BookTag[];
+  bookTags?: CardItem[];
+  editionDetails?: EditionDetails;
   matchEvidence?: MatchEvidence;
 };
 

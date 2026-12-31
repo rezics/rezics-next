@@ -120,6 +120,7 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
         'schema:contributor': author,
         'schema:editor': author,
         'schema:illustrator': author,
+        'schema:translator': author,
         'wdt:P437': paperback,
         'schema:datePublished': date,
         'rezics:characterCount': quantity('+1250000'),
@@ -204,7 +205,7 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
     const { digest, head } = (await activeRelease(f.pool))!;
     const tagOptions = (preferred: string[]) => ({
       languages: ['fr'],
-      bookTopics: { kind: 'tags' as const, digest, head, preferred },
+      bookCardDetails: { kind: 'results' as const, digest, head, preferred },
     });
     const prefix = await readListPresentationFacts(
       { ...(await f.deps()), coLocatedHomes: true },
@@ -212,6 +213,16 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
       tagOptions([]),
     );
     const firstTags = prefix.get(tagged)!.facts['schema:keywords']!;
+    // The same batch can identify a printing. A qualified credit needs its full context.
+    const details = await readListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, [edition, tagged], {
+      ...tagOptions([]),
+      languages: ['en'],
+    });
+    expect(details.get(edition)?.facts).toEqual({
+      'schema:translator': [{ kind: 'item', id: author, labels: { en: 'Public author' } }],
+      'wdt:P437': [{ kind: 'item', id: paperback, labels: { en: 'Paperback' } }],
+    });
+    expect(details.get(tagged)?.facts['schema:translator']).toBeUndefined();
     const outside = [...topics.keys()].find((id) => !firstTags.some((tag) => tag.kind === 'item' && tag.id === id))!;
     const selectedTags = await prepareListPresentationFacts(
       { ...(await f.deps('reader')), coLocatedHomes: true },

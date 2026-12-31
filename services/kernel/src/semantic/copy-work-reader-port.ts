@@ -34,8 +34,8 @@ export type CopyWorkListPresentationOptions = Readonly<{
   /** Live Search can distinguish printings of one Work within the ordinary four-property limit. */
   bookChoices?: 'catalogue' | 'workEditions';
   /** Independent live observation at Search's admitted release. Preferred targets are addresses, never evidence. */
-  bookTopics?: Readonly<
-    { digest: string; head: number } & ({ kind: 'preview' } | { kind: 'tags'; preferred: readonly string[] })
+  bookCardDetails?: Readonly<
+    { digest: string; head: number } & ({ kind: 'preview' } | { kind: 'results'; preferred: readonly string[] })
   >;
   /** Read Subject placements independently from optional creative work credits. */
   recommendation?: 'introductions' | 'authors';

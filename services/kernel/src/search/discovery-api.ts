@@ -10,7 +10,7 @@ import type {
 import type { PublicFigureView } from '../rating/index.ts';
 import type { SummaryReaderDependencies, SubjectSummary } from '../semantic/index.ts';
 import type { RealmDiscoveryDependencyReadiness, RealmEntryPage, RealmEntryPresentation } from '../community/index.ts';
-import type { BookTag, Fact } from './hits.ts';
+import type { CardItem, EditionDetails, Fact } from './hits.ts';
 import type { MatchEvidence, MatchEvidenceQuery } from './match-evidence.ts';
 import type { SearchRequest } from './service-contract.ts';
 import type { BookOwnerAdmission } from './book-owner-readiness.ts';
@@ -72,7 +72,8 @@ export type DiscoveryHit = {
   aliases?: Record<string, string[]>;
   descriptions?: Record<string, string>;
   facts?: Record<string, Fact[]>;
-  bookTags?: BookTag[];
+  bookTags?: CardItem[];
+  editionDetails?: EditionDetails;
   figure?: PublicFigureView;
   listPresentation?: { imageAspect: 'portrait' | 'landscape' | 'square'; keyFacts: string[] };
   contexts?: CharacterPersonDiscoveryContexts;
@@ -234,8 +235,8 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   }>;
   /** Mounted Book requests can share an opening owner observation and yield while waiting. */
   bookOwnerAdmission?: BookOwnerAdmission;
-  /** Mounted Search only. Optional tags must yield to waiting work. */
-  bookTagCapacity?: () => boolean;
+  /** Mounted Search only. Optional Book and Edition details yield to waiting work. */
+  bookCardCapacity?: () => boolean;
   bookStockRank?: StockBookRankOpening;
   languages?: readonly string[];
   collectionQuery?: import('../library/collection-discovery-source.ts').CollectionDiscoveryQuery;

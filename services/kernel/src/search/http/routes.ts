@@ -87,7 +87,7 @@ import type { BookTurn } from './book-turn.ts';
 import { createPublicBookIssuers, type BookHandoff, type BookIssue } from './public-book-issuers.ts';
 import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
-import { withDiscoveryBookTags } from '../book-topic-cards.ts';
+import { withDiscoveryBookDetails } from '../book-card-details.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import { geoClusterPageSchema, validateGeoScopedClusterRequest } from '../../geo/http-schema.ts';
 
@@ -169,7 +169,11 @@ export function searchRoutes<App>(
   }: {
     pool: Pool;
     routeKey: Uint8Array;
-    issueBookDetailAdmission: (admission: Admission, cursor: string, originals: readonly string[]) => string | undefined;
+    issueBookDetailAdmission: (
+      admission: Admission,
+      cursor: string,
+      originals: readonly string[],
+    ) => string | undefined;
     search?: SearchService;
     discovery?: DiscoverySearch;
     discoveryKinds?: DiscoveryKindDirectoryRead;
@@ -453,7 +457,8 @@ export function searchRoutes<App>(
                   schema: { type: 'string', enum: ['collection', 'visitor'] },
                 },
                 'Retry-After': {
-                  description: 'Minimum retry delay in seconds. Committed visitor progress can allow immediate continuation.',
+                  description:
+                    'Minimum retry delay in seconds. Committed visitor progress can allow immediate continuation.',
                   schema: { type: 'integer', minimum: 0 },
                 },
               },
@@ -477,7 +482,7 @@ export function searchRoutes<App>(
         const hasSpareCapacity = () =>
           !job.signal?.aborted && admission.waiting === 0 && admission.running.normal < admission.normalConcurrency;
         const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
-        const showBookTags = body.descriptions && !body.properties && !body.prepareShare;
+        const showBookDetails = body.descriptions && !body.properties && !body.prepareShare;
         const characterSearch = hasBookCharacterSearchShape(body);
         const collection = hasCollectionScope(body.filter);
         const visit = collection ? httpRequest.headers.get('search-visit') : null;
@@ -840,7 +845,7 @@ export function searchRoutes<App>(
                   access: ownerAccess,
                   actor,
                   deadline: job.deadline,
-                  ...(showBookTags && { bookTagCapacity: hasSpareCapacity }),
+                  ...(showBookDetails && { bookCardCapacity: hasSpareCapacity }),
                   ...(recoveryPreference !== false &&
                     body.text &&
                     !body.cursor &&
@@ -1051,8 +1056,8 @@ export function searchRoutes<App>(
                     if (held)
                       return {
                         page:
-                          showBookTags && held.tags
-                            ? await withDiscoveryBookTags(
+                          showBookDetails && held.tags
+                            ? await withDiscoveryBookDetails(
                                 held.page,
                                 { pool, routeKey, access, actor, deadline: held.tags.deadline },
                                 held.tags.activation,
@@ -1202,9 +1207,9 @@ export function searchRoutes<App>(
                 scopeAccess === installedAccess?.(),
               ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
               ...(!composed &&
-                showBookTags &&
+                showBookDetails &&
                 body.bookPreviewDay === undefined &&
-                hasPublicCatalogueShape(nativeBody) && { bookTagCapacity: hasSpareCapacity }),
+                hasPublicCatalogueShape(nativeBody) && { bookCardCapacity: hasSpareCapacity }),
               context: {
                 emptyRecovery: !collection && !characterSearch && !gameGenre && body.geo === undefined,
                 ...(visit !== null && {

@@ -54,7 +54,7 @@ import {
 import type { DiscoverySubjectRefusal, SubjectHomePositionObservation } from './discovery-current.ts';
 import type { BookRankDisclosureRefusal } from './book-rank-window-reader.ts';
 import { openPreparedBookCardPage, type PreparedBookCardOpening } from './book-card-opening.ts';
-import { withDiscoveryBookTags } from './book-topic-cards.ts';
+import { withDiscoveryBookDetails } from './book-card-details.ts';
 import type { ReleaseActivation } from './source.ts';
 import type { BookCardPublicationReader } from './native-ports.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
@@ -1347,8 +1347,8 @@ export function createDefaultDiscoverySearch(
             follows.state === 'current'
               ? { ...follows, rows: follows.rows.filter((row) => row.targetType === 'subject') }
               : follows;
-          const displayed = context.bookTagCapacity
-            ? await withDiscoveryBookTags(
+          const displayed = context.bookCardCapacity
+            ? await withDiscoveryBookDetails(
                 enriched.page,
                 {
                   pool: config.pool,
@@ -1360,7 +1360,7 @@ export function createDefaultDiscoverySearch(
                 read.release,
                 languages,
                 request.filter,
-                context.bookTagCapacity,
+                context.bookCardCapacity,
               )
             : enriched.page;
           // Recheck public Account context after private preparation without changing eligibility/counts.

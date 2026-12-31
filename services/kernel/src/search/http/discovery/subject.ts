@@ -9,7 +9,7 @@ import { PublicFigureSchema } from '../../../rating/public-figure-schema.ts';
 import { STANDARD_QUESTION_ID } from '../../../rating/standard-question.ts';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from '../../global-context.ts';
 import { MatchEvidenceSchema } from '../match-evidence-schema.ts';
-import { BookTagsSchema } from '../book-tags.ts';
+import { BookTagsSchema, EditionDetailsSchema } from '../book-card-details.ts';
 import { closed, id, key, unavailable, evidenceOrDefault, admitIdentity } from './primitives.ts';
 function characterPersonContexts() {
   return memoizedValue(characterPersonContexts, () =>
@@ -126,6 +126,7 @@ export function SubjectHitSchema() {
         descriptions: t.Optional(t.Record(t.String(), t.String())),
         facts: t.Optional(t.Record(t.String(), t.Array(discoveryFact(), { maxItems: 3 }), { maxProperties: 4 })),
         bookTags: t.Optional(BookTagsSchema),
+        editionDetails: t.Optional(EditionDetailsSchema),
         figure: t.Optional(PublicFigureSchema),
         listPresentation: t.Optional(listPresentation()),
         contexts: t.Optional(characterPersonContexts()),
@@ -151,6 +152,7 @@ export function admitSubjectHit(value: unknown): asserts value is SubjectHit {
   const { key, summary, matchEvidence } = hit;
   if (summary.kind === 'subject') {
     if (key.owner !== 'semantic' || key.kind !== summary.value.type) unavailable();
+    if (hit.editionDetails && key.kind !== 'bf:Instance') unavailable();
     if (
       hit.bookTags &&
       (key.kind !== 'schema:Book' || new Set(hit.bookTags.map((tag) => tag.id)).size !== hit.bookTags.length)

@@ -138,8 +138,10 @@ function publicPage(page: DiscoveryHttpPage, ids: readonly string[]) {
   // No visitor token, signed envelope, Access outcome or viewer state belongs to the shared bytes.
   return JSON.stringify({
     ...page,
-    // The independent topic observation is outside the shared rank's FINAL snapshot.
-    hits: page.hits.map((hit) => ('bookTags' in hit ? { ...hit, bookTags: undefined } : hit)),
+    // Independent card observations are outside the shared rank's FINAL snapshot.
+    hits: page.hits.map((hit) =>
+      'bookTags' in hit || 'editionDetails' in hit ? { ...hit, bookTags: undefined, editionDetails: undefined } : hit,
+    ),
     next: null,
     kinds: { ...page.kinds, next: null },
     bookDisclosureChecked: undefined,

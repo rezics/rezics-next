@@ -1,6 +1,6 @@
 import { hasOrdinaryGuestSubjectReader } from '../../access/subject-read-observation.ts';
-import { BOOK_TAG_WINDOW, BOOK_TOPIC_PROPERTIES } from '../../semantic/book-topics.ts';
-import { bookTagsFor, readBookTopics } from '../book-topic-cards.ts';
+import { BOOK_CARD_WINDOW, BOOK_TOPIC_PROPERTIES } from '../../semantic/book-topics.ts';
+import { bookCardDetailsFor, readBookCardDetails } from '../book-card-details.ts';
 import type { CopyWorkListOpening, CopyWorkListPresentationResult } from '../../semantic/index.ts';
 import { hasQueryAccounting, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import { composedBookSummaries } from '../composed-book-reads.ts';
@@ -29,7 +29,7 @@ import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import type { PublicSearchPage } from '../service-contract.ts';
 import { EmptyRecoverySchema } from './empty-recovery-schemas.ts';
-import { BookTagsSchema } from './book-tags.ts';
+import { BookTagsSchema, EditionDetailsSchema } from './book-card-details.ts';
 import { MatchEvidenceSchema } from './match-evidence-schema.ts';
 
 const object = { additionalProperties: false } as const;
@@ -101,6 +101,7 @@ export function searchHit() {
         descriptions: t.Optional(t.Record(t.String(), t.String())),
         facts: t.Optional(t.Record(t.String(), t.Array(ListFactSchema))),
         bookTags: t.Optional(BookTagsSchema),
+        editionDetails: t.Optional(EditionDetailsSchema),
         figure: t.Ref('PublicFigure'),
       },
       object,
@@ -194,7 +195,7 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       /** Only the standalone native Books route can opt into this Summary observation. */
       shareBookOpening?: boolean;
       topicSample?: () => boolean;
-      bookTagCapacity?: () => boolean;
+      bookCardCapacity?: () => boolean;
     } = {},
   ): Promise<Omit<T, 'subjects'> & { subjects: (T['subjects'][number] & { summary: SubjectSummary | null })[] }> {
     return completeCatalogue(options.deadline, async (original) => {
@@ -314,11 +315,11 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
       }
       const identities = await readIdentities();
       let topics: CopyWorkListPresentationResult | undefined;
-      const capacity = options.topicSample ?? options.bookTagCapacity;
-      if (capacity && !options.bookPage && list && release && identities && page.subjects.length <= BOOK_TAG_WINDOW) {
+      const capacity = options.topicSample ?? options.bookCardCapacity;
+      if (capacity && !options.bookPage && list && release && identities && page.subjects.length <= BOOK_CARD_WINDOW) {
         const eligible = page.subjects.flatMap((subject) => {
           const identity = identities.get(subject.id);
-          return subject.type === 'schema:Book' &&
+          return (subject.type === 'schema:Book' || (!options.topicSample && subject.type === 'bf:Instance')) &&
             !('facts' in subject) &&
             identity?.id === subject.id &&
             (!options.topicSample || Object.keys(identity.facts).length < 4)
@@ -326,11 +327,11 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
             : [];
         });
         const { digest, head } = release;
-        topics = await readBookTopics(
+        topics = await readBookCardDetails(
           list,
           eligible,
           languages,
-          options.topicSample ? { kind: 'preview', digest, head } : { kind: 'tags', digest, head, preferred: [] },
+          options.topicSample ? { kind: 'preview', digest, head } : { kind: 'results', digest, head, preferred: [] },
           capacity,
         );
       }
@@ -361,8 +362,8 @@ export function createCatalogueResponseAdapter({ pool, routeKey }: { pool: Pool;
               if (value?.kind === 'item') facts[property] = [value];
             }
           }
-          const bookTags = !options.topicSample && bookTagsFor(topics, subject.id);
-          return { ...row, ...(Object.keys(facts).length && { facts }), ...(bookTags && { bookTags }) };
+          const details = options.topicSample ? {} : bookCardDetailsFor(topics, subject.id, subject.type, facts);
+          return { ...row, ...(Object.keys(facts).length && { facts }), ...details };
         }),
       };
     });
