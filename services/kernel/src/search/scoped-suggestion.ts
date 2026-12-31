@@ -151,6 +151,8 @@ export async function executeScopedSuggestions(options: {
     return current;
   }
   async function verifyBinding() {
+    const revalidate = options.resource?.revalidate;
+    if (revalidate) await options.readSource(revalidate);
     if (!(await options.releaseIsCurrent())) restart();
     if ((await options.freshGeneration()) !== options.generation) restart();
   }

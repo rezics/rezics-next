@@ -119,6 +119,8 @@ export async function collectRetainedUsefulPage<T>(options: {
   spent?: SearchWindowWork;
   /** Independently reloaded originals from one unpublished, finished prefix. */
   carried?: readonly T[];
+  /** Individual Library membership probes must also fit the closing pass. */
+  singleWindow?: true;
   frontier?: SearchFrontier;
   read: (
     size: number,
@@ -150,7 +152,7 @@ export async function collectRetainedUsefulPage<T>(options: {
   // The private prefix pays for reloading its survivors within this turn's raw bound.
   const candidateLimit = (options.prepared ? 2 * limit + 2 : Math.min(600, 6 * limit + 3)) - values.length;
   // A PIT reload uses one of the three engine dispatches. A sealed title lookup is a keyed SQL read.
-  const roundLimit = options.prepared || values.length ? 2 : 3;
+  const roundLimit = options.singleWindow ? 1 : options.prepared || values.length ? 2 : 3;
   let candidates = options.spent?.candidates ?? 0;
   let rounds = options.spent?.rounds ?? 0;
   if (

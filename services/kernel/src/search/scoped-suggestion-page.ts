@@ -14,6 +14,7 @@ export async function readScopedSuggestionPage<T>(options: {
   runtime: DefaultPublicFilterRuntime;
   context: { deadline: number };
   plan: PublicSuggestionCaptureInput & { pageSize: number };
+  individualMembership?: true;
   release: string;
   binding: unknown;
   viewer?: string;
@@ -54,6 +55,7 @@ export async function readScopedSuggestionPage<T>(options: {
           canonicalId: (subject) => subject.id,
           pendingPage: {
             ids: pending.prior?.ids ?? [],
+            ...(options.individualMembership && { singleWindow: true as const }),
             ...(pending.complete && { complete: pending.complete }),
             async restore(hits) {
               const current = await check(hits);
