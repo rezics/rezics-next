@@ -26,6 +26,7 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     'withdraw',
     'appeal',
     'trash',
+    'retire',
     'moderate',
     'master',
   ] as const satisfies readonly VideoAction[];
@@ -46,11 +47,13 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     },
     closed,
   );
+  const occurrence = t.Object({ subjectId: id, statementId: id }, closed);
   const draft = t.Object(
     {
       title: t.String({ minLength: 1, maxLength: 240 }),
       context: id,
       subjectId: t.Optional(id),
+      galleryStorage: t.Optional(occurrence),
       timelineId: t.Optional(id),
       rights,
     },
@@ -59,6 +62,22 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
   const change = t.Object({ id, revision }, closed);
   // Return a receipt without resending the draft on a cancellation or withdrawal.
   const trashed = t.Object({ ...change.properties, state: t.Literal('trashed') }, closed);
+  const retired = t.Object({ ...change.properties, state: t.Literal('retired') }, closed);
+  const amount = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+  const eligibility = t.Union([
+    t.Object({ eligible: t.Literal(false) }, closed),
+    t.Object(
+      {
+        eligible: t.Literal(true),
+        purpose: t.Enum(['trailer', 'gameplay']),
+        limitBytes: amount,
+        availableBytes: amount,
+        maxFileBytes: amount,
+        availableFiles: amount,
+      },
+      closed,
+    ),
+  ]);
   const visibleStates: readonly VideoSubmissionState[] = ['draft', 'uploading', 'verifying', 'failed', 'ready'];
   const workTarget = { subjectId: id, context: id, realmId: t.Optional(id) };
   const moderation = { reason, suspended: t.Boolean() };
@@ -119,6 +138,7 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
   const submissionRequests = {
     // TypeBox represents an empty shape as object. The closed schema accepts no keys.
     capabilities: t.Unsafe<Record<string, never>>(t.Object({}, closed)),
+    eligibility: t.Object({ subjectId: id, occurrence }, closed),
     list: t.Object({ queue, subjectId: t.Optional(id), cursor: t.Optional(cursor) }, closed),
     read: t.Object({ id }, closed),
     create: draft,
@@ -137,6 +157,7 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     ),
     appeal: t.Object({ ...change.properties, reason }, closed),
     trash: change,
+    retire: t.Object({ ...change.properties, subjectId: id, digest, reason }, closed),
     policy: t.Object(workTarget, closed),
     restrict: t.Object({ ...moderation, ...workTarget, workRevision }, closed),
     moderate: t.Object({ ...moderation, ...change.properties, subjectId: id }, closed),
@@ -147,5 +168,5 @@ export function buildSubmissionSchemas(media: VideoMediaSchemas) {
     closed,
   );
   const submissionPage = t.Object({ items: t.Array(submission, { maxItems: 12 }), nextCursor }, closed);
-  return { trashed, policy, submission, submissionRequests, capabilities, submissionPage };
+  return { trashed, retired, eligibility, policy, submission, submissionRequests, capabilities, submissionPage };
 }

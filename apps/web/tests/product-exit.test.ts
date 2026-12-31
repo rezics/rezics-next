@@ -108,6 +108,7 @@ test('Main preserves public book and video entry choices while leaving private d
   const book = '/fr/studio?books=new';
   const draft = '/fr/studio?section=create';
   const intake = '/fr/studio/video?subjectId=' + id;
+  const placement = intake + '&galleryId=' + revision + '&statementId=' + publication;
   const work = '/fr/catalogue/new?type=rezics%3AVideoWork';
   for (const [path, expected] of [
     [lookup, lookup],
@@ -115,6 +116,7 @@ test('Main preserves public book and video entry choices while leaving private d
     [book, book],
     [draft, draft],
     [intake, intake],
+    [placement, placement],
     [work, work],
     ['/fr/studio/video?submissionId=' + revision + '&queue=managed', '/fr/studio/video'],
     ['/fr/studio', '/fr/studio'],
@@ -224,6 +226,9 @@ test('malformed exact selectors never turn into latest or partially selected res
     '/fr/books?isbn=9780306406157&%69sbn=9780306406157',
     '/fr/studio/video?subjectId=' + id + '&submissionId=' + revision,
     '/fr/studio/video?subjectId=' + id + '&subjectId=' + revision,
+    '/fr/studio/video?subjectId=' + id + '&galleryId=' + revision,
+    '/fr/studio/video?galleryId=' + revision + '&statementId=' + publication,
+    '/fr/studio/video?subjectId=' + id + '&galleryId=' + revision + '&statementId=unknown',
     '/fr/studio?books=new&books=new',
     '/fr/studio?books=new&section=create',
     '/fr/studio?section=create&postId=' + id,

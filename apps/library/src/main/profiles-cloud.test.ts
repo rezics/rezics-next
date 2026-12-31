@@ -286,7 +286,15 @@ test('recovering a cleared profile verifies the local game family and surviving 
     storage,
     'local',
     Object.assign(
-      async () => Response.json({ snapshots: [backup], next: null, quotaBytes: null, reservedBytes: 0, usedBytes: 5 }),
+      async () =>
+        Response.json({
+          snapshots: [backup],
+          next: null,
+          quotaBytes: null,
+          reservedBytes: 0,
+          usedBytes: 5,
+          chargedBytes: 2,
+        }),
       {
         preconnect: fetch.preconnect,
       },

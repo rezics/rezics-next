@@ -62,6 +62,7 @@ function client(host: VideoHost): VideoClient {
   }
   return {
     capabilities: operation('capabilities', 'read'),
+    eligibility: operation('eligibility', 'read'),
     list: operation('list', 'read'),
     read: operation('read', 'read'),
     create: operation('create', 'write'),
@@ -78,6 +79,7 @@ function client(host: VideoHost): VideoClient {
     withdraw: operation('withdraw', 'write'),
     appeal: operation('appeal', 'write'),
     trash: operation('trash', 'write'),
+    retire: operation('retire', 'write'),
     moderate: operation('moderate', 'write'),
     policy: operation('policy', 'read'),
     restrict: operation('restrict', 'write'),

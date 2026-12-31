@@ -117,7 +117,13 @@ async function prepare(
       return async (db, at) => {
         if (s.expires_at && s.expires_at.getTime() > Date.parse(at))
           await scheduleVideo(db, s, 'expire', s.expires_at.toISOString());
-        else if (s.state === 'failed' || s.state === 'uploading' || s.state === 'draft') await trashVideo(db, s, at);
+        else if (
+          s.state === 'failed' ||
+          s.state === 'uploading' ||
+          s.state === 'draft' ||
+          (s.state === 'ready' && s.draft.galleryStorage && s.review !== 'approved')
+        )
+          await trashVideo(db, s, at);
         else throw new Error('Unexpected video expiry state');
         return 'continue';
       };
@@ -177,7 +183,9 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
   const verifying = job.phase === 'verify' || job.phase === 'playlists';
   if (
     (verifying && s.state !== 'verifying') ||
-    (!verifying && job.phase !== 'expire' && (s.state !== 'erased' || s.owner_id || !job.erasure_account_id))
+    (!verifying &&
+      job.phase !== 'expire' &&
+      (s.state !== 'erased' || s.owner_id || (!job.erasure_account_id && !s.gallery_purpose)))
   )
     throw new Error('Video job outside custody state');
   let batch: CommitBatch;

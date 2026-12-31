@@ -13,8 +13,11 @@ and byte-integrity evidence.
 | apps/web/src/routes/drive.tsx | Browse a project, a save or a package, then continue to the second page | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Browse |
 | apps/web/src/routes/drive.tsx | Select a range and change pages without carrying hidden targets into a batch | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#MultiSelect |
 | apps/web/src/routes/drive.tsx | Return from a long file name on page two without losing the selected row | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#ReturnToSecondPage |
-| apps/web/src/routes/drive.tsx | Separate owned storage from Wiki and Realm contributions and inspect a category warning | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Storage |
-| apps/web/src/routes/drive.tsx | Compare an account override with the default and inspect both ceilings before applying | administrator | apps/web/src/stories/library/private-data/drive.stories.tsx#AdminPolicy |
+| apps/web/src/routes/drive.tsx | Compare quota use, file sizes, platform coverage and contributions, then inspect a category warning | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Storage |
+| apps/web/src/routes/drive.tsx | Review account and default limits or charging rules before applying a change | administrator | apps/web/src/stories/library/private-data/drive.stories.tsx#AdminPolicy |
+| apps/web/src/routes/drive.tsx | Check a visible game's remaining media allowance and return to the member's account without admin tools | member | apps/web/src/stories/library/private-data/drive.stories.tsx#SubjectAllowance |
+| apps/web/src/routes/drive.tsx | Adjust the game's media allowance, compare it with the type default and restore that default | administrator | apps/web/src/stories/library/private-data/drive.stories.tsx#SubjectPolicy |
+| apps/web/src/routes/drive.tsx | Open an ineligible subject and verify that its media limits cannot be edited | administrator | apps/web/src/stories/library/private-data/drive.stories.tsx#SubjectIneligible |
 | apps/web/src/routes/drive.tsx | Choose the exact version to share or submit for review | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#Versions |
 | apps/web/src/routes/drive.tsx | Locate the project trash and start its first upload | owner | apps/web/src/stories/library/private-data/drive.stories.tsx#EmptyProject |
 | apps/web/src/routes/drive.tsx | Inspect progress and expiry before reselecting a file | uploader | apps/web/src/stories/library/private-data/drive.stories.tsx#Resume |

@@ -34,6 +34,7 @@ export const inventory = t.Object(
     snapshots: t.Array(snapshot, { maxItems: pageSize }),
     next: t.Union([t.Integer({ minimum: 1, maximum: 2147483647 }), t.Null()]),
     usedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    chargedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
     reservedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
     quotaBytes: t.Union([t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }), t.Null()]),
   },

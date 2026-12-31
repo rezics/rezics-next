@@ -4,6 +4,7 @@ import { Ellipsis, ExternalLink } from 'lucide-react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { studioVideoHref } from '../../../studio/video/address';
 import type { Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { subjectHref } from '../../../subject/subject-href';
@@ -15,7 +16,6 @@ import { candidateContext } from '../candidate-context';
 import { StatementCorrectionLink } from '../statement-editor-link';
 import { ArtworkReaderContext } from '../subject-artwork/session';
 import { videoType, watchProperty } from './model';
-import { studioVideoHref } from './contribute';
 import style from './gallery.module.css';
 
 type Props = {

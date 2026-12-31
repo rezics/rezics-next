@@ -18,6 +18,8 @@ import { moderationLinks } from './moderation.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { readRelease } from './definition-release-read.ts';
 import { redirectOf } from './subject-redirect.ts';
+import { isArtworkProperty } from './subject-artwork.ts';
+import { reconcileWikiArtwork } from './wiki-storage.ts';
 import { writeContributionRetentionLifecycle } from './retention-lifecycle.ts';
 import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adoption-reservation.ts';
 import readSubject from './moderation-read-subject.sql';
@@ -176,6 +178,8 @@ async function changeContribution(
         expected_security_revision: current.securityRevision,
       });
       if (!updated) throw new ContributionLifecycleConflictError();
+      if (isArtworkProperty(located.property))
+        await reconcileWikiArtwork(tx, input.subject, current.type, release);
       const after = (await slotView(tx, input.subject, located.property, GLOBAL_CONTEXT, {}, located.slot_id)).facts;
       for (const [context, facts] of contexts)
         facts.after = (

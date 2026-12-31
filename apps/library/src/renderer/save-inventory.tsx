@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { saveKindNames } from '../shared/saves-cloud';
 import { Failure, useAction } from './actions';
 import type { CloudProps } from './cloud-props';
-import { formatSaveUsage } from './saves';
+import { SaveUsageLine } from './saves';
 import { ConfirmAction } from './confirm-action';
 
 function summary(row: PrivateFileSnapshot) {
@@ -223,9 +223,9 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
       <Failure error={action.error} />
       {inventory && (
         <>
-          <p role="status">
+          <p role="status" className="text-balance">
             {inventory.snapshots.length} {inventory.snapshots.length === 1 ? 'backup' : 'backups'} ·{' '}
-            {formatSaveUsage(inventory)}
+            <SaveUsageLine usage={inventory} />
           </p>
           {inventory.snapshots.map((row) => (
             <div key={row.snapshotId} className="grid gap-2 rounded-lg border p-3 wrap-anywhere">
@@ -239,7 +239,7 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
                     summary(row).join(' · ') +
                     ' · ' +
                     shortenIdentifier(row.snapshotId, peers.get(row.snapshotId)) +
-                    ' will move to account Trash for 30 days. Local files stay on this computer.'
+                    ' will move to account Trash for 30 days. Trash reserves the full backup size. Local files stay on this computer.'
                   }
                   confirm={async () => {
                     await api.removeAccountSave(inventory.review, row.snapshotId);

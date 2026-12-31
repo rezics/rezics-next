@@ -17,6 +17,7 @@ import musicRoles from '../music/roles.sql';
 import scrubMusic from '../music/scrub.sql';
 import { getCustody, query } from './database.ts';
 import lock from './erasure-lock.sql';
+import detachUploader from './erase-gallery-uploader.sql';
 import owned from './erasure-owned.sql';
 import proof from './erasure-proof.sql';
 import roles from './erasure-roles.sql';
@@ -97,6 +98,11 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
         for (const { id } of targets) {
           const item = await getCustody(tx, id, true);
           if (item.owner_id !== account || item.route !== owner.route) throw new Error('Video owner changed');
+          if (item.gallery_purpose) {
+            const detached = await query(tx)(detachUploader, { ...owner, id, at });
+            if (detached.rowCount !== 1) throw new Error('Lost Gallery custody');
+            continue;
+          }
           reserved ||= item.reserved_parts > 0;
           await retireVideo(tx, item, at);
           const linked = await query(tx)(wait, { ...owner, id });

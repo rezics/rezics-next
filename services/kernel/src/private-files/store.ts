@@ -55,7 +55,7 @@ export async function listFiles(db: Db, owner: Owner, before = 2147483647) {
   const { rows } = await db.query<Row>(list.sql, nativeQueryValues(list, { ...owner, before }));
   const policy = await storagePolicy(db, owner.id, 'save');
   const totals = (
-    await db.query<{ used_bytes: string; reserved_bytes: string }>(
+    await db.query<{ used_bytes: string; charged_bytes: string; reserved_bytes: string }>(
       usage.sql,
       nativeQueryValues(usage, { id: owner.id }),
     )
@@ -64,6 +64,7 @@ export async function listFiles(db: Db, owner: Owner, before = 2147483647) {
     snapshots: rows.slice(0, pageSize).map(snapshot),
     next: rows[pageSize]?.generation ?? null,
     usedBytes: Number(totals?.used_bytes ?? 0),
+    chargedBytes: Number(totals?.charged_bytes ?? 0),
     reservedBytes: Number(totals?.reserved_bytes ?? 0),
     quotaBytes: policy.mode === 'enforce' ? policy.limitBytes : null,
   };

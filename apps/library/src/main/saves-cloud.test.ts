@@ -17,6 +17,7 @@ const profileId = randomUUID();
 function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
   const snapshots: PrivateFileSnapshot[] = [];
   const profile = { generation: 0, revision: 1 };
+  const capacity = { quotaBytes: 8 * 1024 ** 3, trashBytes: 0 };
   const chunks: { sha256: string; base64: string }[] = [];
   const sent: number[] = [];
   const received: number[] = [];
@@ -40,9 +41,16 @@ function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
           return Response.json({
             snapshots,
             usedBytes: snapshots.reduce((sum, s) => sum + (s.state === 'complete' ? s.bytes : 0), 0),
-            reservedBytes: snapshots.reduce((sum, s) => sum + (s.state === 'complete' ? 0 : s.bytes), 0),
+            chargedBytes: snapshots.reduce(
+              (sum, s) => sum + (s.state === 'complete' ? Math.ceil(s.bytes * 0.4) : 0),
+              0,
+            ),
+            reservedBytes: snapshots.reduce(
+              (sum, s) => sum + (s.state === 'complete' ? 0 : s.bytes),
+              capacity.trashBytes,
+            ),
             next: null,
-            quotaBytes: 8 * 1024 ** 3,
+            quotaBytes: capacity.quotaBytes,
           });
         const body = (await request.json()) as PrivateFileInput;
         if (!snapshots.length)
@@ -80,7 +88,7 @@ function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
     },
     { preconnect: fetch.preconnect },
   );
-  return { snapshots, chunks, sent, received, fetcher, profile };
+  return { snapshots, chunks, sent, received, fetcher, profile, capacity };
 }
 
 test('an interrupted VN upload and download resume on the bound edition, with separate restore and deletion', async () => {
@@ -151,6 +159,16 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     expect(bytes.includes('not part of the save')).toBeFalse();
     const remote = storage.snapshots[0]!;
     expect(digest(bytes)).toBe(remote.sha256);
+    // A different profile uses discounted space. A new backup still needs its entire reservation.
+    storage.snapshots[0] = { ...remote, profileId: randomUUID() };
+    const chargedBytes = Math.ceil(remote.bytes * 0.4);
+    storage.capacity.quotaBytes = chargedBytes + remote.bytes;
+    storage.capacity.trashBytes = 1;
+    expect(await api.listCloudSaves(id)).toMatchObject({ remote: [], usedBytes: remote.bytes, chargedBytes });
+    await expect(upload()).rejects.toThrow('not enough space');
+    storage.capacity.quotaBytes++;
+    expect(await upload()).toMatchObject({ action: 'upload', bytes: remote.bytes });
+    storage.snapshots[0] = remote;
     await writeFile(slot, 'later play');
     const download = async () =>
       api.applyCloudSave((await api.previewCloudSave(id, profileId, 'download', remote.snapshotId)).ticket, null);

@@ -18,13 +18,19 @@ import {
 } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
-import { formatSaveUsage, formatSize, RestoreReview, saveFolderNames, SnapshotDetails } from './saves';
+import { formatSize, RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
 
 function details(save: StoredSave) {
   const scope = save.worldId
     ? 'World ' + (save.worldName ?? shortenIdentifier(save.worldId))
     : saveKindNames[save.kind];
-  return [scope, new Date(save.createdAt).toLocaleString(), formatSize(save.bytes)];
+  return [
+    scope,
+    new Date(save.createdAt).toLocaleString(),
+    <span key="bytes" className="inline-block">
+      {formatSize(save.bytes)}
+    </span>,
+  ];
 }
 
 function TransferReview({
@@ -139,7 +145,7 @@ function TransferReview({
           <MetaLine items={['#' + review.remote.generation, ...details(review.remote)]} />
           <p>
             {remove
-              ? 'You can restore this generation from account Trash for 30 days unless you clear it sooner. Other generations, local backups and live saves stay in place.'
+              ? 'You can restore this generation from account Trash for 30 days unless you clear it sooner. Trash reserves the full backup size. Other generations, local backups and live saves stay in place.'
               : 'Verify this copy and add it to local Save history. Preview the destinations separately before replacing live saves.'}
           </p>
         </>
@@ -282,9 +288,11 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
       {data && !review && !preview && !inventory.error && (
         <>
           <div className="section-heading">
-            <div>
+            <div className="min-w-0 flex-1">
               <h3>Account save storage</h3>
-              <p className="muted">{formatSaveUsage(data)}</p>
+              <p className="muted text-balance">
+                <SaveUsageLine usage={data} />
+              </p>
             </div>
             <Button variant="ghost" disabled={disabled} onClick={inventory.reload}>
               Refresh

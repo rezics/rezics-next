@@ -21,16 +21,50 @@ determine the visible actions. Removing an entry point leaves Kernel authorizati
 | `/drive?link={id}` | Resolve an account share or release after sign-in. |
 | `/files/{linkId}` | Resolve one approved release authorized for guest downloads. Even signed-in visits use the guest delivery contract. |
 | `/drive?view=review` | Inspect the attribution, license, dependencies and SHA-256 for the submitted version. Read the file before deciding. |
-| `/drive?view=storage` | Read owned totals and separate contributions. Expand a category for resources with files or reservations. |
+| `/drive?view=storage` | Compare quota use with file sizes, see reservations and inspect contributions to other collections. |
+| `/drive?view=storage&subject={id}` | Read a visible subject's shared media allowance. Administrators can inspect resources and review policy changes. |
 | `/drive?view=traffic` | Inspect one UTC day of aggregate activity as an administrator. |
 
+## Read and manage storage
+
 The [storage ledger](../../../../services/kernel/src/content/files/README.md#ownership) determines whose
-storage changes. An item count can include authored books and posts with no files. The item detail list shows
-only resources with file activity. The [usage surface](usage.tsx) never sums contributions into owned totals.
-An administrator can inspect a specific account, Realm, Zone or platform. Other owners' file names stay hidden.
-In an account category, explicitly select the account override or all-accounts default, then review the target,
-mode and both ceilings before confirming. [Measurement and policy](../../../../services/kernel/src/content/files/README.md#measurement-and-policy)
+quota changes. [Storage](usage.tsx) shows the amount charged under the applicable policies, reservations
+for uploads in progress and the original file sizes. Reservations reduce available space in full.
+Contributions to other collections stay outside the owner's totals. The platform's separate release and
+archive pools can cover part of a resource. Expanding a category reveals its stored copies and derivatives,
+and loads one page of resources with files or reservations. An item count can include books or posts with
+no files. Other owners' file names stay hidden.
+
+Members with Drive read access can switch between their own account and a visible subject. The subject
+view requests only `subjectCapacity` and the public title. Administrators can also select a specific
+account, Realm, Zone or the platform and inspect the subject's resources through scoped usage.
+
+For [account limits](quota-policy.tsx), select one account or the category default. The editor reads the
+current values for that target. Compare the mode and both ceilings before confirming. A category change
+leaves account overrides in place. **Restore default** resumes inheritance on a single account. Limits
+apply immediately to new uploads and restores. Pending gallery uploads always enforce both limits.
+Posts, books, knowledge documents and avatars can measure or warn. Realm, Zone and Wiki have no account
+editor. [Measurement and policy](../../../../services/kernel/src/content/files/README.md#measurement-and-policy)
 covers how existing data behaves when limits change.
+
+Use [Quota calculation](charge-policy.tsx) on a supported account category to review the current rule
+or change its default. Account overrides take precedence. Only published versions can draw on the
+platform release and archive pools. Each item is charged the selected percentages of the account's
+share, less one allowance. Existing items keep their rule until an explicit recalculation.
+**Restore default** lets you compare the rules before removing the override.
+
+Select **Subject** under **Storage owner** and choose a result by name or identifier. An ineligible subject has no media allowance
+or policy editor. Eligible games and visual novels have a [shared media limit](subject-storage.tsx).
+Covers, screenshots, trailers and gameplay each have a byte limit, a file count and a maximum size per file.
+Subject sizes use decimal MB and GB to match Studio. Ordinary account totals use binary MiB and GiB.
+Pending gallery offers reserve the submitting account's staging allowance. An approved video uses
+the subject allowance. Game builds and software packages cannot use it. A zero limit stops new uploads
+at that scope. Lowering a limit keeps existing files in place.
+
+Administrators use **Storage policy** to edit one subject, change the default for its type or restore the type default.
+Type changes leave existing overrides intact. Review the subject identifier or the affected type and exact
+limits before confirming. Back returns to the draft. A change to either policy revision invalidates a stale
+review. **Discard and reload** gets the current rule for another review.
 
 ## Restore an item or version
 

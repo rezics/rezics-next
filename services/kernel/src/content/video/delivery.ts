@@ -11,7 +11,7 @@ import {
 import type { AccountActor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { recordDownload } from '../files/objects.ts';
-import { isActiveKnowledgeAccount } from '../access-port.ts';
+import { activeContentActors, isActiveKnowledgeAccount } from '../access-port.ts';
 import { canReadVideoTarget, requireHostedMedia } from './authority.ts';
 import { epoch, getSubmission, query, read } from './database.ts';
 import { destination } from './locator.ts';
@@ -101,13 +101,13 @@ async function admitted<T>(
     const s = await getSubmission(db, id);
     if (
       s.state !== 'ready' ||
+      (s.expires_at && s.expires_at.getTime() <= deps.clock().getTime()) ||
       s.work_suspended ||
       s.suspended ||
-      !s.owner_id ||
       !s.digest ||
       s.subject_id !== point.subjectId ||
       !videoTerritoryMatches(s.draft.rights.territories, deps.territoryHint) ||
-      !(await isActiveKnowledgeAccount(db, s.route, s.owner_id))
+      (!s.gallery_purpose && (!s.owner_id || !(await isActiveKnowledgeAccount(db, s.route, s.owner_id))))
     )
       missing();
     const workEpoch = await epoch(db, point.subjectId);
@@ -151,10 +151,17 @@ export function beginVideo(
   intent: PlaybackIntent,
   deadline: number,
 ): Promise<VideoPlayback> {
-  return admitted(deps, actor, intent, deadline, async (_db, { s, handle }) => {
+  return admitted(deps, actor, intent, deadline, async (db, { s, handle }) => {
     const { baseUrl, expiresAt } = address(deps, actor, handle);
     const tracks = visibleTracks(s);
     const poster = tracks.find((t) => t.kind === 'poster');
+    // Public custody survives an erasure fence. The original contributor's
+    // credit must close before the asynchronous de-identification pass.
+    let credit = s.draft.rights.credit;
+    if (credit && s.gallery_purpose) {
+      const ids = [...new Set([s.owner_id, s.contributor_principal].filter((id) => id !== null))];
+      if (!ids.length || (await activeContentActors(db, ids)).size !== ids.length) credit = undefined;
+    }
     const url = (track: (typeof tracks)[number]) =>
       baseUrl + videoPartName({ trackId: track.id, kind: track.kind, index: 1 });
     return {
@@ -166,7 +173,7 @@ export function beginVideo(
       tracks,
       expiresAt,
       ...(s.plan!.chapters ? { chapters: s.plan!.chapters } : {}),
-      ...(s.draft.rights.credit ? { credit: s.draft.rights.credit } : {}),
+      ...(credit ? { credit } : {}),
       ...(poster ? { posterUrl: url(poster) } : {}),
       subtitles: tracks
         .filter((t) => t.kind === 'subtitle')

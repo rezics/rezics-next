@@ -15,7 +15,7 @@ const Workspace = lazy(() => import('../drive/workspace'));
 
 export const Route = createFileRoute('/drive')({
   beforeLoad: requireSignedIn,
-  staticData: { publicCache: false, readingWindowSearch: /^(item|folder|view|link)$/ },
+  staticData: { publicCache: false, readingWindowSearch: /^(item|folder|view|link|subject)$/ },
   staleTime: 0,
   gcTime: 0,
   validateSearch: parseDriveAddress,

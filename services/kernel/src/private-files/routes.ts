@@ -9,7 +9,8 @@ import {
   runCommand,
   type CommandAuthorization,
 } from '../command/command.ts';
-import { fetchChunk, quotaError, recordDownload, stageChunk, type FileStore } from '../content/files/objects.ts';
+import { fetchChunk, recordDownload, stageChunk, type FileStore } from '../content/files/objects.ts';
+import { quotaError } from '../content/files/policy.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';

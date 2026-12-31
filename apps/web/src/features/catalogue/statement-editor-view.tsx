@@ -4,7 +4,7 @@ import { CorrectionEntry } from './correction-entry';
 import type { CorrectionSubjectIdentity } from './correction-subject';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
-import { galleryItemHref } from './subject-gallery/return';
+import { galleryItemHref } from './subject-gallery/placement';
 import { defaultReader } from '../../subject/reader';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';

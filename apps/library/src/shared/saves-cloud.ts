@@ -1,4 +1,4 @@
-import type { PrivateFileSnapshot } from '@rezics/client';
+import type { PrivateFileList, PrivateFileSnapshot } from '@rezics/client';
 import type { Instance, MinecraftWorld, Snapshot } from '@rezics/launcher-contract';
 
 export function privateSaveKind(game: Instance): PrivateFileSnapshot['kind'] | undefined {
@@ -14,11 +14,9 @@ export const saveKindNames = {
 } satisfies Record<PrivateFileSnapshot['kind'], string>;
 
 export type StoredSave = PrivateFileSnapshot & { worldName?: string; diverged: boolean };
-export type SaveInventory = {
+export type SaveUsage = Omit<PrivateFileList, 'snapshots'>;
+export type SaveInventory = SaveUsage & {
   profileId: string;
-  usedBytes: number;
-  reservedBytes: number;
-  quotaBytes: number | null;
   folder?: string;
   excluded?: number;
   local: Snapshot[];

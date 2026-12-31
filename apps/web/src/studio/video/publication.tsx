@@ -75,6 +75,7 @@ function Replacement({ record, choose }: { record: VideoSubmission; choose: (rel
               (release) =>
                 release.subjectId === subjectId &&
                 release.context === record.context &&
+                (!record.galleryStorage || (release.audience === 'public' && !release.realmId)) &&
                 release.packageRevisionId !== record.packageRevisionId &&
                 (release.state === 'active' || release.state === 'scheduled'),
             )
@@ -120,7 +121,9 @@ export function Publication({
   const { client, copy, dirty, accountId, realms, releaseRealm } = useStudio();
   const [realm, chooseRealm] = useState<RealmChoice | null>(null);
   const [selecting, editing] = useState(false);
-  const [audience, chooseAudience] = useState<VideoPublication['audience']>('members');
+  const [audience, chooseAudience] = useState<VideoPublication['audience']>(
+    record.galleryStorage ? 'public' : 'members',
+  );
   const [target, select] = useState(intent.release);
   const [invalid, fail] = useState(false);
   const [proposal, review] = useState<VideoRequest['publish']>();
@@ -136,7 +139,9 @@ export function Publication({
   const requiresRealm = context !== PAGE_GLOBAL_CONTEXT || scope === 'members';
   const mismatch = point && (point.viewer !== accountId || point.realmId !== realmId || point.contextId !== context);
   const protectedRealm = scope === 'public' && point?.visibility === 'protected';
-  const incomplete = selecting || (requiresRealm && !realmId) || (!!realmId && !point) || !!mismatch || protectedRealm;
+  const outsideGallery = !!record.galleryStorage && (requiresRealm || !!realmId);
+  const incomplete =
+    outsideGallery || selecting || (requiresRealm && !realmId) || (!!realmId && !point) || !!mismatch || protectedRealm;
   if (!digest || !subjectId) return null;
   const replacing = intent.kind === 'replace';
   const label = copy[intent.kind];
@@ -185,7 +190,12 @@ export function Publication({
             }}
           >
             <fieldset className="video-group" disabled={command.locked}>
-              {!target && (
+              {record.galleryStorage && (
+                <p>
+                  {copy.global} · {copy.public} · {copy.gameGallery}
+                </p>
+              )}
+              {!target && !record.galleryStorage && (
                 <div className="video-columns">
                   <ChoiceField
                     label={copy.scope}

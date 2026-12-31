@@ -3,6 +3,7 @@ import type { RealmPickerSource } from '../../../community/realm-picker';
 import type { VideoServices } from '../../../studio/video/session';
 import type {
   VideoClient,
+  VideoDraft,
   VideoPart,
   VideoPublication,
   VideoQueue,
@@ -24,7 +25,17 @@ const work = {
 };
 const external = { ...work, id: videoId(57), title: 'Offshore Wind' };
 export const lastSubmission = { ...work, id: videoId(58), title: 'The last ferry' };
-const works = [work, external, lastSubmission];
+const trailer = { ...work, id: videoId(4), title: 'Observatory Signal · A light above the sea' };
+const game = {
+  ...work,
+  id: videoId(1),
+  title: 'Observatory Signal',
+  type: 'schema:VideoGame',
+  types: ['schema:VideoGame'],
+  typeLabel: 'Game',
+};
+export const galleryVisit = { subjectId: trailer.id, galleryId: game.id, statementId: videoId(9) };
+const works = [work, external, lastSubmission, trailer, game];
 async function lookup(text: string, _signal: AbortSignal, type?: string | readonly string[]) {
   return works.filter(
     (item) =>
@@ -113,10 +124,12 @@ export function videoExample({
   interrupt,
   moderatorOnly,
   savedTransfer,
+  contributor,
 }: {
   interrupt: boolean;
   moderatorOnly: boolean;
   savedTransfer: boolean;
+  contributor?: boolean;
 }): VideoClient {
   let freshCut = 340;
   function transferReply(record: VideoSubmission) {
@@ -124,6 +137,19 @@ export function videoExample({
     return record;
   }
   const items = Array.from({ length: 14 }, (_, i) => fixture(i + 1));
+  const gallery = { subjectId: game.id, statementId: galleryVisit.statementId };
+  for (const item of items.slice(7, 10)) {
+    item.galleryStorage = gallery;
+    item.subjectId = trailer.id;
+    item.title = trailer.title;
+    item.timelineId = videoId(303);
+  }
+  items[7]!.expiresAt = items[9]!.expiresAt = '2027-01-07T19:36:00Z';
+  items[8]!.review = 'approved';
+  items[8]!.actions = ['publish', 'moderate'];
+  items[9]!.review = 'rejected';
+  items[9]!.reason = 'The trailer credit is missing.';
+  items[9]!.actions = ['appeal', 'trash'];
   const first = items[0]!;
   first.review = 'approved';
   first.actions = ['publish', 'withdraw', 'moderate'];
@@ -200,7 +226,14 @@ export function videoExample({
       workSuspended || value.suspended
         ? value.actions.filter((action) => !['publish', 'review', 'preview', 'master'].includes(action))
         : value.actions;
-    return { ...value, workRevision, workSuspended, actions };
+    const next = { ...value, workRevision, workSuspended, actions };
+    if (
+      value.galleryStorage &&
+      value.review === 'approved' &&
+      !value.publications.some((item) => item.state === 'active' || item.state === 'scheduled')
+    )
+      next.actions = [...actions, 'retire'];
+    return next;
   }
   function changed(): never {
     throw Object.assign(new Error('Changed video'), { status: 409 });
@@ -216,15 +249,44 @@ export function videoExample({
     drafts.set(id, next);
     return present(next);
   };
-  const queues: VideoQueue[] = moderatorOnly ? ['managed'] : ['mine', 'review', 'managed'];
+  function checkOffer(draft: VideoDraft) {
+    if (!draft.galleryStorage) return;
+    if (
+      draft.galleryStorage.subjectId !== game.id ||
+      draft.galleryStorage.statementId !== gallery.statementId ||
+      draft.subjectId !== trailer.id ||
+      draft.context !== PAGE_GLOBAL_CONTEXT ||
+      draft.rights.retainMaster ||
+      !draft.rights.allowEmbed
+    )
+      changed();
+  }
+  const queues: VideoQueue[] = moderatorOnly ? ['managed'] : contributor ? ['mine'] : ['mine', 'review', 'managed'];
   const receipts = new Map<string, VideoSubmission>();
   const restrictions = new Map<string, VideoWorkPolicy>();
   return {
     capabilities: async () => ({
       accountId: videoId(56),
-      actions: moderatorOnly ? ['moderate'] : ['create', 'moderate'],
+      actions: moderatorOnly ? ['moderate'] : contributor ? ['create', 'master'] : ['create', 'moderate'],
       queues,
     }),
+    eligibility: async ({ subjectId, occurrence }) => {
+      const full = occurrence.statementId === videoId(10);
+      if (
+        subjectId !== trailer.id ||
+        occurrence.subjectId !== game.id ||
+        (!full && occurrence.statementId !== gallery.statementId)
+      )
+        return { eligible: false };
+      return {
+        eligible: true,
+        purpose: full ? 'gameplay' : 'trailer',
+        limitBytes: 1_000_000_000,
+        availableBytes: full ? 0 : 384_000_000,
+        maxFileBytes: 256_000_000,
+        availableFiles: full ? 0 : 2,
+      };
+    },
     policy: async ({ subjectId }) => policy(subjectId),
     restrict: async ({ subjectId, workRevision, suspended, reason }, options) => {
       const key = options?.idempotencyKey;
@@ -254,6 +316,7 @@ export function videoExample({
     },
     read: async ({ id }) => present(get(id)),
     create: async (draft) => {
+      checkOffer(draft);
       const id = videoId(101 + drafts.size);
       const value: VideoSubmission = {
         ...draft,
@@ -279,11 +342,24 @@ export function videoExample({
       return present(value);
     },
     edit: async ({ id, draft }) => {
-      if (draft.rights.retainMaster) throw Object.assign(new Error('Retention unavailable'), { status: 403 });
-      if (!draft.subjectId) delete get(id).subjectId;
+      checkOffer(draft);
+      if (draft.rights.retainMaster && !contributor)
+        throw Object.assign(new Error('Retention unavailable'), { status: 403 });
+      const current = get(id);
+      if (current.state !== 'draft' && !!draft.galleryStorage !== !!current.galleryStorage) changed();
+      if (!draft.galleryStorage) delete current.galleryStorage;
+      if (!draft.subjectId) delete current.subjectId;
       const changes: Partial<VideoSubmission> = { ...draft, timelineId: draft.timelineId ?? videoId(freshCut++) };
       if (get(id).state === 'draft') changes.actions = ['start', 'edit', 'cancel'];
       return update(id, changes);
+    },
+    retire: async (request) => {
+      const record = ready(request);
+      if (!present(record).actions.includes('retire') || record.digest !== request.digest || !request.reason.trim())
+        changed();
+      drafts.delete(record.id);
+      inventory.delete(record.id);
+      return { id: record.id, revision: record.revision + 1, state: 'retired' };
     },
     cancel: async ({ id, revision }) => {
       drafts.delete(id);
@@ -311,6 +387,11 @@ export function videoExample({
     publish: async (request) => {
       const record = ready(request);
       if (record.digest !== request.digest || !present(record).actions.includes('publish')) changed();
+      if (
+        record.galleryStorage &&
+        (request.context !== PAGE_GLOBAL_CONTEXT || request.audience !== 'public' || request.realmId)
+      )
+        changed();
       const release: VideoPublication = {
         id: videoId(270 + record.publications.length),
         revision: 1,

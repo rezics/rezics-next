@@ -2254,6 +2254,7 @@ function subjectRoutes(
           403: problemSchema('forbidden'),
           404: problemSchema('not_found'),
           409: problemSchema('conflict'),
+          413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),
           503: problemSchema(
             'semantic_not_ready',
@@ -2628,6 +2629,7 @@ function subjectRoutes(
           403: problemSchema('forbidden'),
           404: problemSchema('not_found'),
           409: problemSchema('conflict'),
+          413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),
           503: problemSchema('overloaded', 'partition_unavailable', 'transaction_retry_exhausted', 'deadline_exceeded'),
         },
@@ -2703,6 +2705,7 @@ function subjectRoutes(
           403: problemSchema('forbidden'),
           404: problemSchema('not_found'),
           409: problemSchema('conflict', 'stale_editorial_head'),
+          413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),
           503: problemSchema(
             'semantic_not_ready',

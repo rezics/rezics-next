@@ -5,7 +5,7 @@ import { jsonArrayParameter, jsonObjectParameter } from '../../database/json.ts'
 import type { CommandTransaction } from '../../command/command.ts';
 import { query, read } from './database.ts';
 import { scheduleVideo } from './lifecycle.ts';
-import { partValue, trackOf, type Part, type Submission } from './model.ts';
+import { DAY, partValue, trackOf, type Part, type Submission } from './model.ts';
 import { videoKey, VideoObjectConflict, type VideoStorage } from './storage/index.ts';
 import {
   videoVerificationReadSize,
@@ -151,8 +151,20 @@ export async function playlistBatch(
       }),
     };
     const digest = hashRecord(hash, [verified.durationMs, verified.target]);
-    if (!(await query(db)(ready, { id: s.id, route: s.route, at, digest, plan: jsonObjectParameter(plan) })).rowCount)
-      throw new VideoObjectConflict();
+    const expires = s.draft.galleryStorage ? new Date(Date.parse(at) + 7 * DAY).toISOString() : null;
+    const readyPackage = await query(db)(ready, {
+      id: s.id,
+      route: s.route,
+      at,
+      digest,
+      expires,
+      plan: jsonObjectParameter(plan),
+    });
+    if (!readyPackage.rowCount) throw new VideoObjectConflict();
+    if (expires) {
+      await scheduleVideo(db, s, 'expire', expires);
+      return 'continue';
+    }
     return 'done';
   };
 }

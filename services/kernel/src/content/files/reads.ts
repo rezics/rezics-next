@@ -15,11 +15,15 @@ import { authoritativeTimeValue, type CommandTransaction } from '../../command/c
 import { jsonObjectParameter } from '../../database/json.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import type { AccountActor } from '../../request/access.ts';
+import { prepareSubjectStorageType } from '../../semantic/references.ts';
 import { requireHostedMedia, withTime } from '../video/authority.ts';
 import { query, read, videoCoverage } from '../video/database.ts';
 import { continuation, destination } from '../video/locator.ts';
 import { denied, invalid, missing, route, type VideoDependencies } from '../video/model.ts';
 import { fetchChunk, recordDownload, type HeldChunk } from './objects.ts';
+import { readChargeRule } from './charges.ts';
+import { reviewCharges } from './repricing.ts';
+import { readSubjectCapacity, readSubjectRules } from './subject.ts';
 import changes from './changes.sql';
 import clock from './clock.sql';
 import credits from './credits.sql';
@@ -28,6 +32,8 @@ import page from './page.sql';
 import part from './part.sql';
 import traffic from './traffic.sql';
 import usage from './usage.sql';
+import publicCost from './public-cost.sql';
+import quotaRule from './quota-rule.sql';
 
 export type Read = (typeof DRIVE_READS)[number];
 export type DriveInput<K extends keyof DriveRequest> = { [P in K]: { op: P; input: DriveRequest[P] } }[K];
@@ -152,19 +158,25 @@ async function storage(
   deadline: number,
 ) {
   const { ownerId: owner, ownerKind: kind } = scope ?? { ownerId: actor.accountId, ownerKind: 'account' };
+  const type = kind === 'subject' ? await prepareSubjectStorageType(deps, actor, owner, deadline) : null;
   return snapshot(deps, deadline, async (db) => {
+    const subject = type ? await readSubjectCapacity(db, owner, (await type(db)) ?? missing()) : null;
     const rows = await query<{ item: DriveResponse['usage']['items'][number] }>(db)(usage, {
       owner,
       kind,
-      categories: [...DRIVE_CATEGORIES],
+      categories: kind === 'subject' ? ['wiki', 'video'] : [...DRIVE_CATEGORIES],
     });
     const contribution =
       kind === 'account' && owner === actor.accountId
         ? (await query<{ category: string; files: number; bytes: string }>(db)(credits, { owner })).rows
         : [];
+    const costs =
+      kind === 'platform' ? (await query<{ distribution: string; archive: string }>(db)(publicCost, {})).rows[0] : null;
     return {
       ownerKind: kind,
       ownerId: owner,
+      subject,
+      platformPools: costs ? { distributionBytes: costs.distribution, archiveBytes: costs.archive } : null,
       items: rows.rows.map((row) => row.item),
       contributions: contribution.map((row) => ({ ...row, bytes: Number(row.bytes) })),
     };
@@ -173,11 +185,16 @@ async function storage(
 
 type PageOp = 'list' | 'links' | 'resources' | 'uploads' | 'versions';
 async function list(deps: VideoDependencies, actor: AccountActor, { op, input }: DriveInput<PageOp>, deadline: number) {
+  const holder =
+    op === 'resources' && input.scope?.ownerKind === 'subject'
+      ? await prepareSubjectStorageType(deps, actor, input.scope.ownerId, deadline)
+      : null;
   const { cursor, ...filter } = input;
   const data = jsonObjectParameter({ ...filter, principal: actor.requestedBy ?? actor.accountId });
   const binding = 'drive/' + op + '/' + createHash('sha256').update(JSON.stringify(data)).digest('hex');
   const after = cursor ? destination<{ generation: string; boundary: object }>(deps, actor, binding, cursor) : null;
   return snapshot(deps, deadline, async (db, at, generation) => {
+    if (holder && !(await holder(db))) missing();
     if (after && after.generation !== generation) throw new ProblemError('stale_cursor');
     const { rows } = await query<{ item: unknown; boundary: object }>(db)(page, {
       owner: actor.accountId,
@@ -219,8 +236,14 @@ export async function readDrive(deps: VideoDependencies, actor: Viewer, command:
     if (scope.ownerKind !== 'platform') route(scope.ownerId);
   }
   let action: DriveAction = 'read';
-  if (op === 'traffic' || (scope && (scope.ownerKind !== 'account' || scope.ownerId !== owner))) action = 'admin';
-  if ((op === 'usage' || op === 'resources') && action === 'read' && !(await can(deps, actor, 'read', deadline)))
+  if (
+    op === 'traffic' ||
+    op === 'quotaRule' ||
+    op === 'subjectRules' ||
+    op === 'chargeRule' ||
+    op === 'chargeReview' ||
+    (scope && (scope.ownerKind !== 'account' || scope.ownerId !== owner))
+  )
     action = 'admin';
   if (op === 'uploads' || op === 'status') action = 'upload';
   if (op === 'links') {
@@ -228,7 +251,14 @@ export async function readDrive(deps: VideoDependencies, actor: Viewer, command:
     if (input.queue === 'published') action = 'download';
     if (input.queue === 'received') action = (await can(deps, actor, 'download', deadline)) ? 'download' : 'transfer';
   }
-  await requireHostedMedia(deps, actor, `drive:${action}`, deadline);
+  if ((op === 'usage' || op === 'resources' || op === 'subjectCapacity') && action === 'read') {
+    if (!(await can(deps, actor, 'read', deadline))) {
+      await requireHostedMedia(deps, actor, 'drive:admin', deadline);
+      action = 'admin';
+    }
+  } else {
+    await requireHostedMedia(deps, actor, `drive:${action}`, deadline);
+  }
   if (op === 'list') {
     if (input.trash && (input.search || (input.sort && input.sort !== 'modified'))) invalid();
     if (input.search && input.sort && input.sort !== 'name') invalid();
@@ -244,6 +274,31 @@ export async function readDrive(deps: VideoDependencies, actor: Viewer, command:
     }
     case 'usage':
       return storage(deps, actor, scope, deadline);
+    case 'subjectCapacity': {
+      const type = await prepareSubjectStorageType(deps, actor, input.subjectId, deadline);
+      return snapshot(deps, deadline, async (db) => ({
+        subject: await readSubjectCapacity(db, input.subjectId, (await type(db)) ?? missing()),
+      }));
+    }
+    case 'subjectRules':
+      return snapshot(deps, deadline, (db) => readSubjectRules(db, input));
+    case 'quotaRule':
+      if (input.accountId) route(input.accountId);
+      return snapshot(
+        deps,
+        deadline,
+        async (db) =>
+          (
+            await query<{ item: DriveResponse['quotaRule'] }>(db)(quotaRule, {
+              category: input.category,
+              account: input.accountId,
+            })
+          ).rows[0]!.item,
+      );
+    case 'chargeRule':
+      return snapshot(deps, deadline, (db) => readChargeRule(db, actor.accountId, input));
+    case 'chargeReview':
+      return reviewCharges(deps, actor, input, deadline);
     case 'traffic': {
       const date = Date.parse(input.day);
       if (

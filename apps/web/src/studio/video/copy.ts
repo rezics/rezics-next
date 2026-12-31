@@ -2,6 +2,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { videos } from './title';
 import { productionCopy } from './production-copy';
+import { galleryCopy } from './gallery-copy';
 
 export function videoCopy(locale: Locale) {
   const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
@@ -9,6 +10,7 @@ export function videoCopy(locale: Locale) {
   const o = { locale };
   return {
     ...productionCopy(locale),
+    ...galleryCopy(locale),
     title: videos[locale],
     new: t(
       'New video',

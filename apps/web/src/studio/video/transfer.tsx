@@ -3,12 +3,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { hashKey } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { VideoProgress, VideoTransfer } from '../../video/producer';
+import { freshVideoSession } from '../../video/producer/session';
 import { size } from './format';
 import { Pages } from './pages';
 import { failureStatus, useStudio, type Command } from './session';
 import type { Prepared } from './source';
 
-type TransferProblem = 'retryInfo' | 'missing' | 'noAccess' | 'interrupted' | 'stale';
+type TransferProblem = 'retryInfo' | 'missing' | 'noAccess' | 'interrupted' | 'stale' | 'capacityError';
 
 type Start = { draft: VideoSubmission; prepared: Prepared };
 
@@ -34,18 +35,7 @@ export function useTransfer(
   );
 
   function opened(session: VideoSubmission, { draft, prepared }: Start) {
-    // A successful start consumes exactly one revision. Never mix a new encode with previously reserved bytes.
-    if (
-      session.id !== draft.id ||
-      session.packageRevisionId !== draft.packageRevisionId ||
-      session.revision !== draft.revision + 1 ||
-      session.subjectId !== draft.subjectId ||
-      session.timelineId !== draft.timelineId ||
-      session.context !== draft.context ||
-      session.reservedParts !== 0 ||
-      session.confirmedParts !== 0 ||
-      hashKey([session.plan]) !== hashKey([prepared.plan])
-    ) {
+    if (!freshVideoSession(draft, session) || hashKey([session.plan]) !== hashKey([prepared.plan])) {
       replace(session);
       report('stale');
       return;
@@ -124,7 +114,10 @@ export function useTransfer(
       complete(parts);
     } catch (error) {
       const status = failureStatus(error);
-      if (live()) report(status === 401 || status === 403 ? 'noAccess' : status === 409 ? 'stale' : 'interrupted');
+      if (live()) {
+        if (status === 413) report('capacityError');
+        else report(status === 401 || status === 403 ? 'noAccess' : status === 409 ? 'stale' : 'interrupted');
+      }
     } finally {
       if (controller.current === job && current()) {
         if (signal.aborted) report('interrupted');

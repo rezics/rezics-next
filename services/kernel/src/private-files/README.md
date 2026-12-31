@@ -18,10 +18,10 @@ Kernel and no public object, sharing token or download URL exists.
 
 Each archive contains 1 byte to 2 GiB. The default `save` policy enforces 128 snapshots and 8 GiB
 per account across all profiles. An account override can observe, warn or enforce different limits.
-Completed snapshots count as owned bytes. Outstanding uploads reserve one slot and the full declared
-size. Partial deletions retain that reservation until finished. The player chooses which completed saves
-to remove. After seven days from creation, maintenance reclaims unfinished uploads and finishes
-interrupted deletions. It never evicts a completed save. Each reservation creates a new account-wide generation. A snapshot ID is a random lowercase UUID
+The [storage policy](../content/files/README.md#measurement-and-policy) determines how many bytes of each
+completed snapshot count toward the limit. A new upload reserves one slot and its full declared size.
+After seven days from creation, maintenance reclaims unfinished active uploads. The player chooses which
+completed saves to remove. Each reservation creates a new account-wide generation. A snapshot ID is a random lowercase UUID
 within the account. Multiple children may point to a completed parent in the identical profile, game
 family and world. A null parent starts an independent branch. Deleting a parent leaves the children and
 their original parent references intact. Each snapshot stores its own complete bytes.
@@ -49,8 +49,12 @@ hex of the entire archive). Profile and world IDs have 1 to 128 ASCII letters, d
 underscores. Both `vn-save` and `local-save` require a null world ID and have independent ancestry,
 even under the same profile ID. A `minecraft-world` requires a world ID. Inventory and
 successful begin and completion responses add `generation`, `createdAt`, `state` and `nextChunk`.
-Inventory reports account-wide `usedBytes`, `reservedBytes` and the enforced byte limit `quotaBytes`.
-The latter is null without a hard byte limit. A reduced limit may be lower than existing usage.
+Every inventory page reports account-wide totals. `usedBytes` equals the sum of all available completed
+archive sizes across pages. `chargedBytes` is the portion that counts toward the quota, between zero
+and `usedBytes`. `reservedBytes` includes pending transfers and retained snapshots in Trash. A new
+upload fits the byte budget if `chargedBytes + reservedBytes + bytes` stays within `quotaBytes`.
+Resuming the same upload needs no extra reservation. A null `quotaBytes` means there is no enforced
+byte limit. A reduced limit may be lower than existing usage. Refresh if any total changes between pages.
 
 Resume an `uploading` file at `nextChunk`. The final append verifies the full archive digest before
 committing. Resume a download at the first missing local chunk and verify the assembled file against
@@ -79,7 +83,8 @@ independent implementation when updating it.
 
 Retirement registers the Trash item and removes a snapshot from active inventory in one transaction.
 Both retention stages preserve the identity, metadata, checkpoint and all claimed objects. The storage ledger
-keeps the slot and bytes reserved. Recovery rechecks the private file gate and current write authority and
+reserves the slot and full declared size, even for a previously discounted save. A lower limit cannot
+prevent retirement. Recovery rechecks the private file gate and current write authority and
 restores the same snapshot. Only incomplete, active uploads older than seven days enter the expiration worker.
 Once the first page retires an abandoned transfer, its remaining parts stay unreadable. Each worker step
 can release at most 64 parts. A spent identity prevents delayed retries from reusing the ID. Command

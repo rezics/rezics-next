@@ -1,3 +1,4 @@
+import { videoGalleryPurpose } from '@rezics/definitions/video';
 import type { GalleryExpansion } from '@rezics/ui/gallery';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useRouter } from '@tanstack/react-router';
@@ -13,12 +14,12 @@ import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { candidateContext } from '../candidate-context';
 import { ArtworkReaderContext } from '../subject-artwork/session';
 import { SubjectArtwork } from '../subject-artwork/view';
-import { galleryItemHref, useZoneGalleryOrigin } from './return';
+import { useZoneGalleryOrigin } from './return';
 import type { GalleryDelivery } from './delivery';
 import { videoProperty, type SubjectGalleryEntry } from './model';
 import { AddGalleryVideo, GalleryTools, StudioVideoLink } from './contribute';
 import { StatementCorrectionLink } from '../statement-editor-link';
-import { galleryPurpose } from './copy';
+import { galleryItemHref, galleryPurpose } from './placement';
 import { VideoCaption, VideoView } from '../../../video/view';
 import { CopyLink } from '../../../media/copy-link';
 
@@ -128,7 +129,14 @@ export function GalleryMember({
     const tools = (editing || copyHref) && (
       <GalleryTools locale={locale}>
         {copyHref && <CopyLink key={copyHref} href={copyHref} />}
-        {editing && <StudioVideoLink subjectId={id} statement={member.id} locale={locale} />}
+        {editing && (
+          <StudioVideoLink
+            subjectId={id}
+            galleryId={videoGalleryPurpose(subject.type, member.purpose) ? holder.id : undefined}
+            statement={member.id}
+            locale={locale}
+          />
+        )}
         {editing && canPlaceVideo && member.placement && (
           <StatementCorrectionLink
             gallery

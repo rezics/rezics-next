@@ -29,8 +29,9 @@ import {
   independentContributor,
   type VideoAuthorityAction,
 } from './authority.ts';
-import { epoch, getCustody, getSubmission, query, read, requireVideoHomes } from './database.ts';
-import { trashVideo, scheduleVideo } from './lifecycle.ts';
+import { epoch, getCustody, getSubmission, query, read, requireVideoHomes, selectedSubmissions } from './database.ts';
+import { prepareGalleryStorage, type GalleryCheck, type GalleryClass } from './gallery.ts';
+import { retireVideo, trashVideo, scheduleVideo } from './lifecycle.ts';
 import {
   DAY,
   MEDIA,
@@ -46,6 +47,7 @@ import {
   type VideoDependencies,
 } from './model.ts';
 import { isOpen, moderateVideo, publishVideo, releasesFor, withdrawVideo, restrictWork } from './publication.ts';
+import { rightsUnexpired } from './playback-selection.ts';
 import { assertOwner, checkDraft, checkPlan, checkRights, requireTransfer, text } from './rules.ts';
 import { confirmVideo, reserveVideo, verifyCompletion } from './transfer.ts';
 import insert from './insert.sql';
@@ -74,6 +76,7 @@ const actions = {
   publish: 'video:publish',
   withdraw: 'video:publish',
   moderate: 'video:moderate',
+  retire: 'video:moderate',
   restrict: 'video:moderate',
 } as const satisfies Record<string, VideoAuthorityAction>;
 type Op = keyof typeof actions;
@@ -184,6 +187,7 @@ async function reviewVideo(
   s: Submission,
   input: VideoRequest['review'],
   at: string,
+  gallery?: GalleryClass,
 ) {
   if (
     s.state !== 'ready' ||
@@ -195,6 +199,10 @@ async function reviewVideo(
   )
     conflict();
   if (input.decision === 'approved') {
+    if (s.draft.galleryStorage) {
+      if (!gallery || !rightsUnexpired(s, Date.parse(at))) conflict('No current Gallery clearance');
+      checkRights(s.plan, s.draft.rights);
+    }
     // A reviewer attests to editorial equivalence. An existing cut can
     // rule out mismatches here. Publication also checks concurrent approvals.
     await requireVideoHomes(db, s.id, s.subject_id);
@@ -206,13 +214,22 @@ async function reviewVideo(
     id: s.id,
     route: s.route,
     decision: input.decision,
+    gallery_type: gallery?.type ?? null,
+    gallery_purpose: gallery?.purpose ?? null,
     reviewer: actor.accountId,
     at,
     reason: text(input.reason, 2000),
   });
 }
 
-async function change(db: CommandTransaction, actor: AccountActor, s: Submission, cmd: Existing, at: string) {
+async function change(
+  db: CommandTransaction,
+  actor: AccountActor,
+  s: Submission,
+  cmd: Existing,
+  at: string,
+  gallery?: GalleryClass,
+) {
   const now = Date.parse(at);
   const { op, input } = cmd;
   if (actions[op] === 'video:upload') assertOwner(s, actor.accountId);
@@ -220,6 +237,8 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
   const subject = directorySubject(cmd);
   if (subject && (s.subject_id !== subject || s.state !== 'ready')) missing();
   if ('revision' in input && input.revision !== s.revision) stale();
+  if ((op === 'review' || op === 'appeal') && s.expires_at && s.expires_at.getTime() <= now)
+    conflict('The Gallery review period has ended');
   if (op === 'reserve' || op === 'confirm' || op === 'seal') requireTransfer(s, now);
   if ((op === 'publish' || op === 'review') && !independentContributor(actor, s)) denied();
   if (op === 'confirm') return confirmVideo(db, s, input);
@@ -228,8 +247,19 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
   let result: object = {};
   switch (op) {
     case 'edit': {
-      if (!s.expires_at || s.expires_at.getTime() <= now) conflict();
+      if ((s.state !== 'draft' && s.state !== 'uploading') || !s.expires_at || s.expires_at.getTime() <= now)
+        conflict();
       checkDraft(input.draft);
+      const before = s.draft.galleryStorage;
+      const after = input.draft.galleryStorage;
+      if (
+        s.state !== 'draft' &&
+        (before || after) &&
+        (before?.subjectId !== after?.subjectId ||
+          before?.statementId !== after?.statementId ||
+          s.subject_id !== input.draft.subjectId)
+      )
+        conflict('The upload already has a storage destination');
       if (s.plan) checkRights(s.plan, input.draft.rights);
       const timelineId = input.draft.timelineId ?? newId(s.route);
       await query(db)(edit, {
@@ -244,7 +274,7 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       if (s.state !== 'draft' || !s.expires_at || s.expires_at.getTime() <= now) conflict();
       checkPlan(input.plan, s.draft.rights);
       const expires = new Date(now + DAY).toISOString();
-      await query(db)(start, { ...key, plan: jsonObjectParameter(input.plan), expires });
+      await query(db)(start, { ...key, principal: actor.requestedBy, plan: jsonObjectParameter(input.plan), expires });
       await scheduleVideo(db, s, 'expire', expires);
       break;
     }
@@ -256,18 +286,29 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       await trashVideo(db, s, at);
       break;
     case 'trash':
-      if (s.suspended || (await releasesFor(db, [s])).some((p) => isOpen(p, now)))
+      if (s.gallery_purpose || s.suspended || (await releasesFor(db, [s])).some((p) => isOpen(p, now)))
         conflict('A protected release still uses this package');
       await trashVideo(db, s, at);
+      break;
+    case 'retire':
+      if (!s.gallery_purpose || s.state !== 'ready' || s.review !== 'approved' || s.subject_id !== input.subjectId)
+        missing();
+      if (s.digest !== input.digest) stale();
+      if ((await releasesFor(db, [s])).some((p) => isOpen(p, now))) conflict('Withdraw the open releases first');
+      text(input.reason, 2000);
+      result = { galleryStorage: s.draft.galleryStorage, purpose: s.gallery_purpose };
+      await retireVideo(db, s, at);
       break;
     case 'appeal':
       if (s.state !== 'ready' || s.review !== 'rejected' || s.appealed) conflict();
       await query(db)(appeal, { ...key, reason: text(input.reason, 2000) });
       break;
     case 'review':
-      await reviewVideo(db, actor, s, input, at);
+      await reviewVideo(db, actor, s, input, at, gallery);
       break;
     case 'publish':
+      if (s.draft.galleryStorage && (gallery?.type !== s.gallery_holder_type || gallery?.purpose !== s.gallery_purpose))
+        conflict('The approved Gallery placement has changed');
       result = await publishVideo(db, s, input, at);
       break;
     case 'withdraw':
@@ -278,7 +319,7 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       break;
   }
   if (subject) await auditWork(db, actor, subject, op, { ...input, ...result }, at);
-  else if (op === 'review' || op === 'appeal') {
+  else if (op === 'review' || op === 'appeal' || op === 'retire') {
     await query(db)(decision, {
       id: s.id,
       revision: s.revision + 1,
@@ -299,15 +340,24 @@ async function validateSelection(
   prior: Submission | undefined,
   deadline: number,
   time: AuthoritativeTime,
+  gallery: boolean,
 ) {
   if (cmd.op === 'restrict') return canReadVideoTarget(deps, actor, cmd.input, deadline, time);
-  if (cmd.op === 'cancel' || cmd.op === 'trash' || cmd.op === 'withdraw' || cmd.op === 'moderate') return true;
+  if (
+    cmd.op === 'cancel' ||
+    cmd.op === 'trash' ||
+    cmd.op === 'withdraw' ||
+    cmd.op === 'moderate' ||
+    cmd.op === 'retire'
+  )
+    return true;
   const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : prior?.draft;
   if (!draft || !draft.rights) return false;
   if (cmd.op !== 'appeal' && draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
     await requireHostedMedia(deps, actor, 'video:master', deadline, time);
   if ((cmd.op === 'create' || cmd.op === 'edit') && draft.timelineId)
     return admitsCut(deps, actor, draft, prior, deadline, time);
+  if (gallery) return true;
   if (cmd.op === 'publish') {
     if (!draft.subjectId) return false;
     return canReadVideoTarget(deps, actor, { ...cmd.input, subjectId: draft.subjectId }, deadline, time);
@@ -337,16 +387,35 @@ export async function changeVideo(
   const kind = 'content.video.' + cmd.op;
   const action = actions[cmd.op];
   let snapshot: Submission | undefined;
+  let checkGallery: GalleryCheck | undefined;
   const authorization = hostedMediaAuthorization(deps, actor, action, partition, ctx.deadline, async (time) => {
+    checkGallery = undefined;
     if (id) {
       // A retry may confirm its opaque receipt after the draft has moved to Trash.
       // Fresh commands still lock an active submission below.
-      snapshot = await read(deps.pool, ctx.deadline, (db) =>
-        cmd.op === 'trash' || cmd.op === 'cancel' ? getCustody(db, id) : getSubmission(db, id),
-      );
+      snapshot = await read(deps.pool, ctx.deadline, async (db) => {
+        if (cmd.op !== 'trash' && cmd.op !== 'cancel' && cmd.op !== 'retire') return getSubmission(db, id);
+        const row = await getCustody(db, id);
+        if (row.deleted_at || row.state === 'erased') return row;
+        return (await selectedSubmissions(db, [row]))[0]!;
+      });
       if (actions[cmd.op] === 'video:upload') assertOwner(snapshot, actor.accountId);
     }
-    return validateSelection(deps, actor, cmd, snapshot, ctx.deadline, time);
+    const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : snapshot?.draft;
+    if (
+      draft?.galleryStorage &&
+      (cmd.op === 'create' ||
+        cmd.op === 'edit' ||
+        cmd.op === 'start' ||
+        cmd.op === 'seal' ||
+        cmd.op === 'publish' ||
+        (cmd.op === 'review' && cmd.input.decision === 'approved'))
+    ) {
+      if (cmd.op === 'publish' && (cmd.input.audience !== 'public' || cmd.input.realmId !== undefined))
+        invalid('Gallery packages may only be released publicly on Global');
+      checkGallery = await prepareGalleryStorage(deps, actor, draft, ctx.deadline, time);
+    }
+    return validateSelection(deps, actor, cmd, snapshot, ctx.deadline, time, !!checkGallery);
   });
   const outcome = await runCommand<Changed>(
     deps.pool,
@@ -360,7 +429,7 @@ export async function changeVideo(
     },
     async (db, { time }) => {
       const at = authoritativeTimeValue(time);
-      const owner = snapshot?.owner_id ?? actor.accountId;
+      const owner = snapshot?.gallery_purpose ? actor.accountId : (snapshot?.owner_id ?? actor.accountId);
       await requireVideoHomes(db, owner, home);
       if ((await lockKnowledgeRevisionAccounts(db, actor.accountId, owner, route(owner))) !== 'active') missing();
       if (actor.requestedBy && actor.requestedBy !== actor.accountId) {
@@ -368,8 +437,10 @@ export async function changeVideo(
         await shareAccount(db, actor.requestedBy);
       }
       let value: Changed;
-      if (cmd.op === 'create') value = await createVideo(db, actor, cmd.input, at);
-      else if (cmd.op === 'restrict') {
+      if (cmd.op === 'create') {
+        await checkGallery?.(db, home);
+        value = await createVideo(db, actor, cmd.input, at);
+      } else if (cmd.op === 'restrict') {
         const revision = await restrictWork(db, cmd.input);
         await auditWork(db, actor, home, cmd.op, cmd.input, at);
         value = { id: home, revision };
@@ -377,7 +448,8 @@ export async function changeVideo(
         const current = await getSubmission(db, id!, true);
         if (!snapshot || snapshot.revision !== current.revision || snapshot.owner_id !== current.owner_id) stale();
         if (cmd.op === 'review' && current.work_suspended) conflict('Video work suspended');
-        const changed = await change(db, actor, current, cmd, at);
+        const gallery = await checkGallery?.(db, home);
+        const changed = await change(db, actor, current, cmd, at, gallery);
         const revision = current.revision + (cmd.op === 'reserve' || cmd.op === 'confirm' ? 0 : 1);
         value = { id: current.id, revision };
         if (!changed) return noEffect(value);

@@ -40,6 +40,11 @@ per browser origin, each with counts and at most one pending upload window. Subs
 older than 24 hours. No local encoder state survives a closed page. The optional retained master uses its own
 grant and 16 MiB chunks. Never infer retention from permission to upload delivery tracks.
 
+The browser and batch producer both [check the upload session](session.ts) before sending
+bytes. The work, gallery occurrence, embedding and retention settings must still match
+the selected draft. A [game gallery offer](../../studio/video/README.md#offer-a-game-gallery-copy)
+uses an existing cleared draft without a master track.
+
 ## Headless batches
 
 Use [the native entry](native.ts) in a host with disk-backed blobs and an authorized implementation of

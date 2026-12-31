@@ -17,6 +17,8 @@ WITH cleared AS (
 ), revised AS (
   UPDATE content.video_submission s SET reviewed_by=nullif(s.reviewed_by,:account),
     contributor_principal=nullif(s.contributor_principal,:account),
+    draft=CASE WHEN s.gallery_purpose IS NOT NULL AND s.contributor_principal=:account
+      THEN jsonb_set(s.draft #- '{rights,credit}','{rights,evidence}','"[removed]"'::jsonb) ELSE s.draft END,
     reason=CASE WHEN s.reviewed_by=:account OR m.review THEN NULL ELSE s.reason END,
     appeal=CASE WHEN m.appeal THEN NULL ELSE s.appeal END
   FROM mirrors m

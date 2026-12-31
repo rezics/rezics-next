@@ -8,6 +8,8 @@ import {
 } from '@rezics/definitions/video';
 import { LOCAL_MEDIA_MAX_OBJECT_BYTES, LOCAL_MEDIA_ROOT } from '../../src/content/local-media.ts';
 import { canReadVideoScope, canReadVideoTarget, readVideoTarget } from '../../src/content/video/authority.ts';
+import { eraseVideoAccountPage } from '../../src/content/video/erasure.ts';
+import { runVideoOperation } from '../../src/content/video/operations.ts';
 import { createVideoStorage, videoKey, videoPrefix } from '../../src/content/video/storage/index.ts';
 import { startVideoVerification } from '../../src/content/video/verification/index.ts';
 import type { VerificationJob } from '../../src/content/video/verification-work.ts';
@@ -41,6 +43,19 @@ async function trailer(native: Publication, timelineId?: string) {
   return { id: subject.id as string, statementId: subject.statements['rezics:watchUrl'][0].id as string };
 }
 
+async function placement(native: Publication, work: string, title: string, purpose: string, type = 'schema:VideoGame') {
+  const { subject } = await native.command('/v1/subjects', {
+    type,
+    labels: { en: title },
+    statements: {
+      'rezics:galleryVideo': [
+        { ...part('rezics:galleryVideo', work), qualifiers: [part('rezics:galleryVideoPurpose', purpose)] },
+      ],
+    },
+  });
+  return { subjectId: subject.id as string, statementId: subject.statements['rezics:galleryVideo'][0].id as string };
+}
+
 test('removing one gallery statement leaves the work, a second placement and its cited destination readable', async () => {
   const native = await postPublicationFixture();
   try {
@@ -53,28 +68,14 @@ test('removing one gallery statement leaves the work, a second placement and its
       'moderation:hide',
     ]);
     const work = await trailer(native);
-    const placement = async (title: string, purpose: string) => {
-      const { subject } = await native.command('/v1/subjects', {
-        type: 'schema:VideoGame',
-        labels: { en: title },
-        statements: {
-          'rezics:galleryVideo': [
-            {
-              ...part('rezics:galleryVideo', work.id),
-              qualifiers: [part('rezics:galleryVideoPurpose', purpose)],
-            },
-          ],
-        },
-      });
-      return { subjectId: subject.id, statementId: subject.statements['rezics:galleryVideo'][0].id };
-    };
-    const first = await placement('Harbour', 'trailer');
-    const second = await placement('Harbour collection', 'promo');
+    const first = await placement(native, work.id, 'Harbour', 'trailer');
+    const second = await placement(native, work.id, 'Harbour collection', 'promo');
     const target = { subjectId: work.id, context, audience: 'public' } as const;
     const select = (occurrence: typeof first) => readVideoTarget(deps, guest, { ...target, occurrence }, deadline());
     expect(await select(first)).toEqual({
       type: 'rezics:VideoWork',
       purpose: 'trailer',
+      holderType: 'schema:VideoGame',
       watch: [{ statementId: work.statementId, url }],
     });
     expect(await select({ ...first, subjectId: second.subjectId })).toBeNull();
@@ -140,9 +141,10 @@ async function queueEncode(native: Publication, id: string, seconds: number, { d
   const parts = tracks.length + 1;
   await pool.query(
     `UPDATE content.video_submission SET state='verifying',plan=$3,counts=$4,
-       revision=revision+2,expires_at=NULL,reserved_parts=$5,confirmed_parts=$5,verified_parts=$6,
+       revision=revision+CASE WHEN state='draft' THEN 2 ELSE 1 END,
+       expires_at=NULL,reserved_parts=$5,confirmed_parts=$5,verified_parts=$6,
        reserved_bytes=$7,confirmed_bytes=$7
-     WHERE id=$1 AND owner_id=$2 AND state='draft'`,
+     WHERE id=$1 AND owner_id=$2 AND state IN ('draft','uploading')`,
     [
       id,
       system.actors.other.actor.accountId,
@@ -196,11 +198,8 @@ async function studio(native: Publication) {
   await grantAccountActions(system.kernel, grantor, global, owner.accountId, ['gate:video_upload', 'video:upload']);
   const video = <K extends keyof VideoOperationRequest>(op: K, input: VideoOperationRequest[K], status = 200) =>
     native.command('/v1/videos/' + op, input, status);
-  const upload = async <K extends 'create' | 'edit' | 'read' | 'master' | 'playback-admission' | 'cancel' | 'trash'>(
-    op: K,
-    input: VideoOperationRequest[K],
-    status = 200,
-  ) => {
+  type Upload = 'eligibility' | 'create' | 'edit' | 'read' | 'master' | 'playback-admission' | 'cancel' | 'trash';
+  const upload = async <K extends Upload>(op: K, input: VideoOperationRequest[K], status = 200) => {
     const result = await native.call('POST', '/v1/videos/' + op, input, { other: true });
     expect(result.status, JSON.stringify(result.value)).toBe(status);
     return result.value;
@@ -234,6 +233,184 @@ async function studio(native: Publication) {
   }
   return { storage, owner, video, upload, queue, finish, review, cleanup };
 }
+
+test('Gallery review transfers one package to one game and only staff retire it after release withdrawal', async () => {
+  const native = await postPublicationFixture();
+  let client: Awaited<ReturnType<typeof studio>> | undefined;
+  try {
+    client = await studio(native);
+    const { pool, system } = native;
+    const { storage, owner, video, upload, queue, finish, review } = client;
+    const { id: subjectId } = await trailer(native);
+    const occurrence = await placement(native, subjectId, 'Harbour', 'promo');
+    const second = await placement(native, subjectId, 'Harbour collection', 'demo', 'wd:Q689445');
+    const interview = await placement(native, subjectId, 'Harbour stories', 'interview');
+    const check = (entry: typeof occurrence) => upload('eligibility', { subjectId, occurrence: entry });
+    const before = await check(occurrence);
+    expect(before).toMatchObject({ eligible: true, purpose: 'trailer' });
+    expect(await check(second)).toMatchObject({ eligible: true, purpose: 'gameplay' });
+    expect(await check(interview)).toEqual({ eligible: false });
+    const draft = { ...draftFor(subjectId), galleryStorage: occurrence };
+    await upload('create', { ...draft, galleryStorage: interview }, 404);
+    await upload('create', { ...draft, rights: { ...draft.rights, retainMaster: true } }, 400);
+    await upload('create', { ...draft, rights: { ...draft.rights, allowEmbed: false } }, 400);
+    // The HTTP fixture lacks an upload backend. Start through the same operation with local storage.
+    const launch = async (input: VideoDraft) => {
+      const { id, revision } = await upload('create', input);
+      const deadline = Date.now() + 15_000;
+      return runVideoOperation(
+        {
+          pool,
+          storage,
+          tokens: system.tokenKeys,
+          access: system.access,
+          routeKey: system.routeKey,
+          clock: () => new Date(),
+        },
+        await native.authenticate('other', deadline),
+        'start',
+        { id, revision, plan: { durationMs: 4000, tracks: [{ id: 1, kind: 'video', width: 640, height: 360 }] } },
+        { deadline, idempotencyKey: crypto.randomUUID() },
+      );
+    };
+    const ordinary = await launch(draftFor(subjectId));
+    await upload('edit', { id: ordinary.id, revision: ordinary.revision, draft }, 409);
+    await upload('cancel', { id: ordinary.id, revision: ordinary.revision });
+    const { id, revision } = await launch(draft);
+    await upload('edit', { id, revision, draft: { ...draft, galleryStorage: second } }, 409);
+    const { id: pending } = await launch(draft);
+    const binding = async (key: string) =>
+      (
+        await pool.query(
+          `SELECT r.owner_kind,r.owner_id,r.purpose,b.category,b.contributor_id,b.files,
+                   b.reserved_bytes::integer,b.used_bytes::integer,b.physical_bytes::integer
+           FROM content.file_binding b JOIN content.file_resource r USING(route,category,resource_id)
+           WHERE b.route=$1 AND b.source='video' AND b.id=$2`,
+          [routeOf(key), key],
+        )
+      ).rows[0];
+    await queue(id, 4);
+    await queue(pending, 4);
+    const staged = {
+      owner_kind: 'account',
+      owner_id: owner.accountId,
+      category: 'gallery_pending',
+      contributor_id: null,
+    };
+    expect(await binding(id)).toMatchObject({ ...staged, reserved_bytes: 5000, used_bytes: 0, files: 0 });
+    await finish();
+    const awaiting = await upload('read', { id });
+    expect(awaiting.actions).not.toContain('edit');
+    expect(awaiting.expiresAt).toBeDefined();
+    await upload('edit', { id, revision: awaiting.revision, draft: draftFor(subjectId) }, 409);
+    expect(await check(occurrence)).toEqual(before);
+
+    // A lower allowance at the decision boundary must roll back both approval and its expiry cancellation.
+    await pool.query(
+      `INSERT INTO content.file_subject_policy(subject_type,subject_id,limit_bytes,limits)
+       SELECT subject_type,$1,4999,limits FROM content.file_subject_policy
+       WHERE subject_type='schema:VideoGame' AND subject_id='00000000-0000-0000-0000-000000000000'`,
+      [occurrence.subjectId],
+    );
+    await review(id, 413);
+    expect(await binding(id)).toMatchObject({ ...staged, used_bytes: 5000, files: 1, reserved_bytes: 0 });
+    // The total alone cannot authorize a package above its role's single-file ceiling.
+    await pool.query(
+      `UPDATE content.file_subject_policy SET limit_bytes=1000000000,
+          limits=jsonb_set(limits,'{trailer,maxFileBytes}','4999') WHERE subject_id=$1`,
+      [occurrence.subjectId],
+    );
+    expect(await check(occurrence)).toMatchObject({ maxFileBytes: 4999 });
+    await review(id, 413);
+    await pool.query('DELETE FROM content.file_subject_policy WHERE subject_id=$1', [occurrence.subjectId]);
+    const approved = await review(id);
+    expect(approved).toMatchObject({ subjectId, galleryStorage: occurrence, review: 'approved' });
+    expect(approved).not.toHaveProperty('expiresAt');
+    const accepted = { owner_kind: 'subject', owner_id: occurrence.subjectId, purpose: 'trailer', category: 'video' };
+    expect(await binding(id)).toMatchObject({ ...accepted, contributor_id: owner.accountId, used_bytes: 5000 });
+    expect(await check(occurrence)).toMatchObject({
+      availableBytes: before.availableBytes - 5000,
+      availableFiles: before.availableFiles - 1,
+    });
+    await upload('trash', { id, revision: approved.revision }, 409);
+    const slot = { id, subjectId, context, digest: approved.digest, featured: true, revision: approved.revision };
+    await video('publish', { ...slot, audience: 'members', realmId: native.realm.realmId }, 400);
+    const published = await video('publish', { ...slot, audience: 'public' });
+    const [release] = published.publications;
+    const retire = { id, subjectId, digest: approved.digest, reason: 'End the agreed exhibition' };
+    await video('retire', { ...retire, revision: published.revision }, 409);
+
+    // Losing the original placement blocks new approvals. It never charges the other game or the uploader.
+    await grantAccountActions(system.kernel, nativeOperator(system), { id: context, route: 0 }, owner.accountId, [
+      'moderation:hide',
+    ]);
+    const hidden = await native.call(
+      'POST',
+      `/v1/subjects/${occurrence.subjectId}/candidates/${occurrence.statementId}:hide`,
+      { reason: 'Remove this placement' },
+      { other: true },
+    );
+    expect(hidden.status).toBe(200);
+    expect(await check(occurrence)).toEqual({ eligible: false });
+    await review(pending, 404);
+    await pool.query(
+      `WITH expired AS (
+         UPDATE content.video_submission SET expires_at=now()-interval '1 minute' WHERE id=$1
+         RETURNING id,expires_at
+       ) UPDATE content.video_job j SET available_at=e.expires_at FROM expired e WHERE j.package_id=e.id`,
+      [pending],
+    );
+    expect((await video('read', { id: pending })).actions).not.toContain('review');
+    await finish();
+    expect(await binding(pending)).toMatchObject({ ...staged, used_bytes: 0, files: 0 });
+    expect((await binding(pending)).physical_bytes).toBeGreaterThan(5000);
+    const target = { reference: { subjectId }, context, use: 'embed', occurrence: second } as const;
+    expect((await video('resolve', target)).sources).toMatchObject([{ packageRevisionId: id }]);
+    expect(await binding(id)).toMatchObject(accepted);
+
+    const runtime = accountDeletionRuntime(system);
+    const route = routeOf(owner.accountId)!;
+    await deletePersona({ version: 1, pool, auth: runtime.auth }, owner);
+    await pool.query(
+      `INSERT INTO content.erasure_fence(route,account_id,closed_at) VALUES ($1,$2,now())
+       ON CONFLICT (route,account_id) DO UPDATE SET closed_at=now()`,
+      [route, owner.accountId],
+    );
+    await pool.query(
+      `INSERT INTO content.account_erasure_progress(route,account_id,phase,step,erased_at)
+       VALUES ($1,$2,'video',1,(SELECT at FROM access.erasure WHERE route=$1 AND account_id=$2))`,
+      [route, owner.accountId],
+    );
+    await eraseVideoAccountPage(pool, owner.accountId, 1);
+    expect(await binding(id)).toMatchObject({ ...accepted, contributor_id: null, used_bytes: 5000 });
+    const detached = await video('read', { id });
+    expect(detached.rights.evidence).not.toContain(draft.rights.evidence);
+    expect(await video('begin', { ...target, publicationId: release.id, revision: release.revision })).toMatchObject({
+      subjectId,
+      packageRevisionId: id,
+    });
+    const withdrawn = await video('withdraw', {
+      id,
+      subjectId,
+      revision: detached.revision,
+      publicationId: release.id,
+      publicationRevision: release.revision,
+      reason: retire.reason,
+    });
+    expect(withdrawn.actions).toContain('retire');
+    expect(await video('retire', { ...retire, revision: withdrawn.revision })).toMatchObject({ id, state: 'retired' });
+    expect(await binding(id)).toMatchObject({ owner_kind: 'staging', files: 0, used_bytes: 0 });
+    await runVideoWorkPage(pool, storage, () => new Date());
+    for (let n = 0; n < 2; n++) await runVideoWorkPage(pool, storage, () => new Date(Date.now() + 7_200_000));
+    expect(await binding(id)).toBeUndefined();
+  } finally {
+    try {
+      await client?.cleanup();
+    } finally {
+      await native.close();
+    }
+  }
+}, 180_000);
 
 test('draft expiry pauses storage work and restores the same submission with a fresh revision', async () => {
   const native = await postPublicationFixture();

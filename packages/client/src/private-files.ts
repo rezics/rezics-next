@@ -22,6 +22,7 @@ export type PrivateFileSnapshot = PrivateFileInput & {
 export type PrivateFileList = {
   snapshots: PrivateFileSnapshot[];
   usedBytes: number;
+  chargedBytes: number;
   reservedBytes: number;
   quotaBytes: number | null;
 };
@@ -129,6 +130,7 @@ export async function listPrivateFilePage(
     !object(result) ||
     (result.quotaBytes !== null && !count(result.quotaBytes, Number.MAX_SAFE_INTEGER)) ||
     !count(result.usedBytes, Number.MAX_SAFE_INTEGER) ||
+    !count(result.chargedBytes, result.usedBytes) ||
     !count(result.reservedBytes, Number.MAX_SAFE_INTEGER) ||
     !Array.isArray(result.snapshots) ||
     result.snapshots.length > pageSize ||
@@ -148,6 +150,7 @@ export async function listPrivateFilePage(
     snapshots,
     next: result.next,
     usedBytes: result.usedBytes,
+    chargedBytes: result.chargedBytes,
     reservedBytes: result.reservedBytes,
     quotaBytes: result.quotaBytes,
   };
@@ -160,13 +163,14 @@ export async function listPrivateFiles(
   signal?: AbortSignal,
 ): Promise<PrivateFileList> {
   const first = await listPrivateFilePage(client, accountId, undefined, signal);
-  const { snapshots, quotaBytes, usedBytes, reservedBytes } = first;
+  const { snapshots, quotaBytes, usedBytes, chargedBytes, reservedBytes } = first;
   let next = first.next;
   while (next !== null) {
     if (snapshots.length >= usedBytes + reservedBytes) throw new PrivateFileError(502);
     const page = await listPrivateFilePage(client, accountId, next, signal);
     if (
       page.usedBytes !== usedBytes ||
+      page.chargedBytes !== chargedBytes ||
       page.reservedBytes !== reservedBytes ||
       page.quotaBytes !== quotaBytes ||
       page.snapshots[0]?.generation !== next
@@ -188,7 +192,7 @@ export async function listPrivateFiles(
     new Set(snapshots.map((file) => file.snapshotId)).size !== snapshots.length
   )
     throw new PrivateFileError(502);
-  return { snapshots, usedBytes, reservedBytes, quotaBytes };
+  return { snapshots, usedBytes, chargedBytes, reservedBytes, quotaBytes };
 }
 
 export async function beginPrivateFile(

@@ -14,7 +14,7 @@ import { authority, cacheControl, commandHeaders, hostedMediaFailures, success }
 import { strictContentSchema } from '../schema-validation.ts';
 import type { VideoDependencies } from '../video/model.ts';
 import { runMusicOperation } from './operations.ts';
-import { quotaError } from '../files/objects.ts';
+import { quotaError } from '../files/policy.ts';
 import { musicSchemas } from './schemas.ts';
 
 type Verb = keyof MusicRequest;

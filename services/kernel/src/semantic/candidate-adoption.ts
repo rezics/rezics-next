@@ -15,9 +15,9 @@ import { redirectOf } from './subject-redirect.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { SUBJECT_REVISED } from './events.ts';
 import { recordPrivacyReduction } from './public-filter-source.ts';
-import { adoptWikiImages } from '../content/cover-reference.ts';
+import { reconcileWikiArtwork } from './wiki-storage.ts';
 import { isArtworkProperty } from './subject-artwork.ts';
-import { factDataTypes, isRelationProperty, SubjectInputError, type Statement } from './item.ts';
+import { factDataTypes, isRelationProperty, SubjectInputError } from './item.ts';
 import { holderFacts } from './link-keys.ts';
 import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
 import { contextSnapshot } from './context.ts';
@@ -231,12 +231,10 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           const afterFacts = (await slotView(tx, options.subject, options.property, options.context, defaults, slot))
             .facts;
           if (options.context === GLOBAL_CONTEXT && isArtworkProperty(options.property)) {
-            const adopted = afterFacts.flatMap((fact) => {
-              if (!fact.statement_id || !seen.has(fact.statement_id)) return [];
-              const value = (fact.body as Statement).value;
-              return value.type === 'value' && typeof value.content === 'string' ? [value.content] : [];
+            await reconcileWikiArtwork(tx, options.subject, subject.type, options.release.release, {
+              property: options.property,
+              candidates: seen,
             });
-            await adoptWikiImages(tx, options.subject, adopted);
           }
           if (isPostPlacement(options.property) && options.mode === 'replace') {
             // The existing slot read also carries rejected history. Check only the exact replacement.

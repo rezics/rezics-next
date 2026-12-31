@@ -102,7 +102,7 @@ Use account:read for current capabilities and reads whose role depends on the se
 
 | Scope and action | Direct Global gate | Capability |
 | --- | --- | --- |
-| `drive:read` | `gate:drive_read` | Browse private files, storage, sent links and changes |
+| `drive:read` | `gate:drive_read` | Browse private files, storage, visible Subject allowances, sent links and changes |
 | `drive:write` | `gate:drive_write` | Organize, restore, retire and revoke |
 | `drive:upload` | `gate:drive_upload` | Reserve, resume, settle or cancel uploads |
 | `drive:transfer` | `gate:drive_transfer` | Offer, receive or decline ownership |
@@ -111,12 +111,13 @@ Use account:read for current capabilities and reads whose role depends on the se
 | `drive:publish` | `gate:drive_publish` | Create project roots and submit releases |
 | `drive:review` | `gate:drive_review` | Inspect pending bytes and review a specific digest |
 | `drive:anonymous` | `gate:drive_anonymous` | Request guest delivery in addition to publishing |
-| `drive:admin` | `gate:drive_admin` | Inspect storage across scopes, review traffic and set quota policies |
+| `drive:admin` | `gate:drive_admin` | Inspect storage and traffic, set limits and calculation rules, review and apply repricing |
 
 Start with private storage for a pilot group. Add named recipients and transfers independently.
 Enable publishers and reviewers before admitting signed-in downloads. Issue guest distribution to selected
 publishers last. Remove the relevant direct grants to stop subsequent deliveries. A quota change never opens
-a gate. Native music, video, image and save workflows keep their own operation authority.
+a gate. [Display capacity](../../content/files/capacity.md) also checks the current Subject read.
+Native music, video, image and save workflows keep their own operation authority.
 
 ### Hosted music
 

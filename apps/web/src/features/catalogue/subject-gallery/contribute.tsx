@@ -3,10 +3,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
 import { Ellipsis, ExternalLink } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
+import { studioVideoHref } from '../../../studio/video/address';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { videoProperty } from './model';
-import { galleryItemHref } from './return';
+import { galleryItemHref } from './placement';
 
 const action =
   'ui-control inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-destination underline-offset-4 hover:underline';
@@ -59,22 +60,24 @@ export function AddGalleryVideo({
   );
 }
 
-export function studioVideoHref(locale: string, subjectId?: string) {
-  return '/' + locale + '/studio/video' + (subjectId ? '?' + new URLSearchParams({ subjectId }) : '');
-}
-
-/** The original tab keeps the selected appearance. Only an admitted work ID goes to Studio. */
+/** Keep the original selection. A public placement lets Studio check eligibility but never opts the uploader in. */
 export function StudioVideoLink({
   subjectId,
   locale,
   statement,
+  galleryId,
 }: {
   subjectId?: string | undefined;
   locale: string;
   statement?: string | undefined;
+  galleryId?: string | undefined;
 }) {
   const options = { locale: locale as never };
-  const href = studioVideoHref(locale, subjectId);
+  const href = studioVideoHref(
+    locale,
+    subjectId,
+    galleryId && statement ? { subjectId: galleryId, statementId: statement } : undefined,
+  );
   function retainSelection() {
     if (!statement) return;
     const address = galleryItemHref(window.location.href, statement);

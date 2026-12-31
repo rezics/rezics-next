@@ -10,6 +10,7 @@ import {
   type VideoTrackCount,
   type VideoRights,
 } from '@rezics/definitions/video';
+import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import { MEDIA, conflict, invalid, missing, route, trackOf, type Submission } from './model.ts';
 import { startVideoVerification, VideoVerificationError } from './verification/index.ts';
 
@@ -30,6 +31,8 @@ export function checkDraft(draft: VideoDraft) {
   text(r.evidence, 4096);
   if (r.credit !== undefined) text(r.credit, 512);
   if (draft.timelineId && !draft.subjectId) invalid('A timeline needs a work');
+  if (draft.galleryStorage && (!draft.subjectId || draft.context !== GLOBAL_CONTEXT || !r.allowEmbed || r.retainMaster))
+    invalid('Gallery storage requires an embeddable Global video without a retained master');
   if (draft.subjectId) route(draft.subjectId);
   if (r.startsAt) timestamp(r.startsAt);
   if (r.endsAt) timestamp(r.endsAt);

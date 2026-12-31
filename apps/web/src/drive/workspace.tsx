@@ -203,7 +203,7 @@ function WorkspaceBody({ call, address, go, grants, check }: Visit & { grants: C
           ) : view === 'uploads' ? (
             <Uploads />
           ) : view === 'storage' ? (
-            <Storage account={grants.accountId} />
+            <Storage account={grants.accountId} subjectId={address.subject} go={go} />
           ) : view === 'traffic' ? (
             <Traffic />
           ) : (

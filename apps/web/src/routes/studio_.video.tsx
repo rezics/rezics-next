@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import * as v from 'valibot';
-import { routedIdSchema } from '../kernel/routed-id';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime/index';
@@ -10,27 +9,18 @@ import { requireSignedIn } from '../session/guard';
 import { useSession } from '../session/query';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
+import { videoAddress } from '../studio/video/address';
 import { videos } from '../studio/video/title';
 import { StudioMessage, StudioPreparing } from '../studio/visit-state';
 
 const VideoVisit = lazy(() => import('../studio/video/visit'));
-const id = routedIdSchema();
-const address = v.pipe(
-  v.strictObject({
-    queue: v.exactOptional(v.picklist(['mine', 'review', 'managed'])),
-    submissionId: v.exactOptional(id),
-    subjectId: v.exactOptional(id),
-    create: v.exactOptional(v.literal('1')),
-  }),
-  v.check((value) => !value.submissionId || (!value.subjectId && !value.create)),
-);
 
 export const Route = createFileRoute('/studio_/video')({
   beforeLoad: requireSignedIn,
   staticData: { publicCache: false },
   staleTime: 0,
   gcTime: 0,
-  validateSearch: (input: unknown) => v.parse(address, input),
+  validateSearch: (input: unknown) => v.parse(videoAddress, input),
   head: ({ match }) =>
     pageHead({ title: videos[getLocale()], robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: VideoRoute,

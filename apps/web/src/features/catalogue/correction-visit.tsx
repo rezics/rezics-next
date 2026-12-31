@@ -8,7 +8,7 @@ import type { CorrectionSubjectIdentity } from './correction-subject';
 import { EditorFailure } from './statement-editor-view';
 import { subjectChangesReturnForCorrection, subjectChangesReturnForReview } from './subject-changes-navigation';
 import { SubjectEditHeading } from './subject-edit-layout';
-import { galleryItemHref } from './subject-gallery/return';
+import { galleryItemHref } from './subject-gallery/placement';
 
 type CorrectionSelection = {
   reviewProperty: string | undefined;

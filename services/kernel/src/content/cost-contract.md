@@ -9,7 +9,11 @@ citation names its exact producer case. Keep `Missing:` for operations that stil
 media key. It reads at most 12 derivative slots, the exact native owner and one prior binding. Moving an
 image changes at most two resource rows, two owner totals and one contributor credit. A post or book
 owner change, deletion or restoration updates one inventory entry per owner and one resource total.
-The work is independent of attachment and revision history. A Global adoption checks at most 32 selected images.
+The work is independent of attachment and revision history. Each Global artwork change checks up to 32 entries in each of two slots and the active images on one holder.
+A [display charge](files/capacity.md) updates one shared total and one purpose. A [release change](files/releases.md)
+locks the exact version and its file, plus the project if present. A [repricing preview](files/repricing.md)
+reads at most 25 resource keys and fixed rule lookups per key. A commit updates one resource, its owner
+and at most one of 128 public stripes. A complete run costs O(resources) such steps.
 
 Derivations use the implemented adapters and SQL in `db/content/migrations/` and `db/content/schema.sql`. At fixed admitted input, unique-key B-tree probes examine constant rows and use O(log N) shared blocks; changing k indexed rows uses O(k log N) blocks. Rows include filtered candidates; blocks include bounded body access but exclude dead tuples, vacuum debt and lock waits. `C` is the command envelope (receipt/partition/outbox and bounded write-basis inserts), adding constant rows/statements and logarithmic blocks. `A` is an authenticated Access check, derived in [Access Cost](../access/cost-contract.md#cost). Transactions, settings, catalogue checks and time reads add fixed statement constants. Body and metadata byte caps bound read/write bytes.
 

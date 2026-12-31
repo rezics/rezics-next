@@ -17,6 +17,7 @@ SELECT placement.ready
   AND NOT EXISTS (SELECT 1 FROM content.drive_change WHERE owner_id=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.drive_clock WHERE owner_id=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.file_policy_rule WHERE account_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.file_charge_policy WHERE scope='account' AND scope_id=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.file_object WHERE owner_id=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.video_job WHERE erasure_account_id=:account::uuid) AS ready
 FROM core.partition_coverage placement WHERE placement.singleton;

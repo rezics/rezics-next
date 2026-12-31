@@ -30,11 +30,13 @@ also depend on the selected queue, record and current video grants. A visible sc
 | --- | --- | --- |
 | Find citations | `appearances` | Public or reader-admitted work and current published Post. Keep its exact node and pin. |
 | Choose a source | `summaries`, `resolve`, `begin` | Check current Subject disclosure. Hosted playback requires `video:view` and an eligible publication. |
+| Check display capacity | `eligibility` | `video:upload`. Send the video work ID and the exact Global Gallery occurrence. Read the purpose, remaining allowance and file limits. |
 | Prepare or stop a submission | `create`, `edit`, `start`, `reserve`, `inventory`, `seal`, `cancel`, `trash` | `video:upload` and authority over the submission. Reopen by ID to check progress or terminal state. |
 | Inspect the frozen package | `preview`, `review` | `video:review` on the exact digest. Verify the decision, reviewer, time and reason. |
 | Appeal a rejection | `appeal` | Submit the reason with `video:upload`. A reviewer can decide the appealed revision. |
 | Change availability | `publish`, `withdraw` | `video:publish`. Pass `subjectId` and the package ID and revision. Read each affected publication ID, revision, audience, dates and state. |
 | Suspend a package | `moderate` | `video:moderate`. Use the work ID and package revision. Suspension withdraws active and scheduled releases. Restoring the package leaves them withdrawn. |
+| Retire a Gallery package | `retire` | `video:moderate`. Confirm the work ID, package ID, revision, digest and reason after every open release closes. |
 | Restrict a work | `policy`, `restrict` | `video:moderate`. Read the work in its Context. Pass the returned `workRevision`, requested state and reason. This also works with no package. |
 | Retrieve a retained original | `master` | `video:master`, ownership and the package digest. The owner receives a short-lived chunk location and count. |
 
@@ -129,7 +131,7 @@ Keep handles, watch positions and private evidence out of citations and logs.
    After an uncertain PUT, consult the slot again or page through `inventory` before resending.
 4. Send `seal` with each track's count excluding init. Follow `read` through verification, including
    confirmed and verified part counts and any failure. Cancellation cannot recall in-flight bytes.
-   Use `cancel` for an unfinished transfer or `trash` after all releases have expired or been withdrawn.
+   Use `cancel` for an unfinished transfer or `trash` for a personally owned package after all releases close.
    Both return the ID, revision and `trashed` acknowledgement. Remove the draft from private views.
    Restore through account Trash. Recovery renews the draft or transfer deadline and resumes an
    interrupted verification at its checkpoint. It never publishes a release.
@@ -158,9 +160,40 @@ unknown effect, reconcile by ID or repeat the same input and key. On an applied 
 readback, reread current state. A conflict or failed precondition needs another read and review.
 Stop on denied authority. Restart a stale cursor from the first page.
 
+## Choose display custody
+
+A Gallery citation has two independent identities. `subjectId` names the video work for playback,
+cuts and publications. The optional `galleryStorage: { subjectId, statementId }` on a draft names
+one display holder and its exact statement. Leaving it out keeps the upload in ordinary Studio
+storage, including a studio's trailer that already appears in several galleries.
+
+Call `video.eligibility({ subjectId, occurrence })` before offering this destination. A false result
+discloses no holder details. An eligible result gives the holder's total `limitBytes`, the normalized
+purpose, `availableFiles`, `availableBytes` and `maxFileBytes`. The available amount respects both
+the shared balance and the selected purpose, including reservations. A package must also fit the
+single-file ceiling. A read reserves no bytes.
+
+| Stage | Capacity and authority |
+| --- | --- |
+| Select | An independently readable `rezics:VideoWork` must be the exact target of a public, selected Global `rezics:galleryVideo` on a game or visual novel. Trailer, teaser and promo share the trailer limit. Gameplay, demo and showcase share the gameplay limit. The cleared package must allow embedding and exclude master tracks. |
+| Transfer | Choose the placement before `start`. Starting freezes the choice and, for a Gallery proposal, the work and occurrence. Each reserved part counts once against the uploader's separate `gallery_pending` allowance. This staging area grants no contribution credit. |
+| Review | Verification converts reservations to staged bytes and opens a seven-day review window shown in `expiresAt`. Rejection and appeal retain the original deadline. Expiry moves the proposal to Trash. Restoring a ready proposal opens a new seven-day window with its prior decision intact. Active bytes and slots are released in Trash. A separate ceiling on retained physical bytes limits new reservations. |
+| Accept | An independent reviewer approves one verified digest. The same transaction moves the measured package from staging to the holder's `video` usage, accounts for the contributor and cancels the expiry job. A full allowance rejects the decision with `content_too_large` and leaves the proposal staged. |
+| Publish | A publisher checks the exact placement again. Only a public Global release without a Realm is allowed. Other gallery statements, standalone watches and later releases create no new storage charges. |
+| Retire | A contributor cannot move an approved Gallery package to personal Trash. Staff withdraw active and scheduled releases, read the latest revision and call `retire` with a reason. It returns the ID, revision and `retired` state, releases the display balance and queues physical cleanup. |
+
+Selection, transfer start, seal, approval and publication check current disclosure for both the
+caller and a public viewer. [Gallery admission](gallery.ts) locks just the named work and holder
+before checking the exact [semantic placement](../../semantic/video.ts) again. Per-part transfers
+do not scan the Gallery. Losing or hiding this placement blocks fresh approval and publication.
+Playback through the removed occurrence fails its own selection check. A separately valid citation
+or standalone publication can continue. No background search chooses another payer. The original
+holder remains charged until staff explicitly retire the package. Authorized staff can find the
+package by its resource ID under the holder's `video` usage even if the placement has disappeared.
+
 ## Capacity and recovery
 
-Each reserved part counts once on its package owner's account. Confirmation measures physical
+For ordinary submissions each reserved part counts once on the owner's account. Confirmation measures physical
 bytes. Reaching ready converts the reservation to owned bytes. Generated playlists contribute only
 to physical storage. Publications, references and repeated playback leave the package charge unchanged.
 A delegated creator receives contribution credit. Review and publication require an account and a
@@ -179,15 +212,16 @@ cache hits or an interrupted response can change the number of bytes actually tr
 | Scheduled work | The maintenance workflow `content.video.process` runs every minute for up to 32 pages of eight due jobs. Each worker admits one pair at a time during the first 45 seconds of the scheduled minute. An admitted pair may finish later. A busy worker skips overlapping runs. |
 | Closed partitions | When the entire due prefix is blocked, each step checks up to 128 homes with an indexed seek for eight jobs per home and selects at most eight. The first window rotates each scheduled minute. |
 | Inspection | Read up to 24 parts per step, three in flight. [Verification](verification/README.md) inspects bounded conditional ranges, records timing and checkpoints the inventory digest. One playlist step reads at most one track of up to 32,768 durations or builds the master. |
-| Terminal account erasure | Purge up to 16 objects at a time. A later sweep checks for late writes before closing storage custody. Retire up to 256 part records and 128 decision records per step. |
+| Terminal account erasure or Gallery retirement | Purge up to 16 objects at a time. A later sweep checks for late writes before closing storage custody. Retire up to 256 part records and 128 decision records per step. |
 
 Queue and release readers close the original twelve keys after disclosure, retaining the original
 continuation even if the page changes. An unserved custody home returns a retryable failure. A closed
 hosted viewing grant still permits independently disclosed external choices.
 
-The work home owns publication, restrictions and cut duration. The uploader's home owns submission,
-inventory, private decisions and quota. A command writes one home. Where the two must interact,
-establish current co-location under the topology lock. Stop on uncertainty. A release change
+The work home owns publication, restrictions and cut duration. The original upload route stores
+submission, inventory and private decisions. The current ledger binding determines who pays.
+Where these records interact, establish current co-location under the topology lock.
+Stop on uncertainty. A release change
 increments the work-side counter for each affected package. Studio combines that counter with the
 custody revision. A work hold has its own revision even if the last package has been erased.
 
@@ -197,8 +231,11 @@ Invalid structure or changed bytes move the submission to failed. Repeated stora
 verifying can also fail it. Failed submissions expire after seven days. Expiry, cancellation and
 moving to Trash immediately stop reads, pause the job and release logical quota. Physical bytes
 remain accounted for. Restoration checks current quotas before resuming the transfer or verification.
-Clearing or expiring the Trash item keeps the objects, draft and evidence. Storage cleanup requires an
-erased, detached submission and a terminal erasure account on the job. It retries with backoff
+Clearing or expiring the Trash item keeps the objects, draft and evidence. Erasing the uploader
+detaches an approved Gallery contribution and removes its private evidence and credit. The reviewed
+package, release restrictions, display charge and work identity remain. For private and pending
+submissions, terminal erasure closes custody. Storage cleanup requires an erased, detached submission
+and either a terminal account obligation or an explicit Gallery retirement. It retries with backoff
 up to an hour and checks from the start
 after the writer window. Never mark a storage purge complete on a listing error. Follow the
 [storage contract](../../../docs/content.md#video-object-storage) for private bucket configuration.

@@ -8,6 +8,7 @@ const address = v.strictObject({
   folder: v.exactOptional(id),
   item: v.exactOptional(id),
   link: v.exactOptional(id),
+  subject: v.exactOptional(id),
 });
 export type Address = v.InferOutput<typeof address>;
 

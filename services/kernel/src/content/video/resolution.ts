@@ -30,7 +30,10 @@ const first = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const empty = (blocked: boolean): VideoResolution => ({ sources: [], watch: [], nextCursor: null, blocked });
 type Page = { id: string; epoch: number };
 
-type Candidate = Pick<Submission, 'id' | 'route' | 'owner_id' | 'subject_id' | 'timeline_id' | 'draft' | 'plan'> & {
+type Candidate = Pick<
+  Submission,
+  'id' | 'route' | 'owner_id' | 'gallery_purpose' | 'subject_id' | 'timeline_id' | 'draft' | 'plan'
+> & {
   epoch: number;
 };
 function targetScope(target: VideoRequest['resolve'], country?: string | null) {
@@ -196,13 +199,14 @@ async function resolvePage(
       ids.filter((id) => !packages.has(id)),
     );
     const controls = loaded.length ? await readDirectory(db, loaded) : undefined;
-    const people = [...new Set(loaded.flatMap((s) => (s.owner_id ? [s.owner_id] : [])))];
+    const people = [...new Set(loaded.flatMap((s) => (s.owner_id && !s.gallery_purpose ? [s.owner_id] : [])))];
     const owners = people.length ? await activeContentActors(db, people) : new Set<string>();
     const sources: VideoResolution['sources'] = [];
     for (const p of eligible) {
       const s = packages.get(p.package_id);
       if (
-        !s?.owner_id ||
+        !s ||
+        (!s.gallery_purpose && (!s.owner_id || !owners.has(s.owner_id))) ||
         controls?.get(s.id)?.suspended !== false ||
         !fitsTarget(s, input) ||
         s.timeline_id !== p.timeline_id ||
@@ -210,7 +214,6 @@ async function resolvePage(
         !rightsCurrent(s, deps.clock().getTime())
       )
         continue;
-      if (!owners.has(s.owner_id)) continue;
       const poster = mode !== 'duration' && s.plan!.tracks.find((t) => t.kind === 'poster');
       const { cursor: _cursor, spoilerLevel: _spoilerLevel, ...target } = input;
       const selection = { ...target, publicationId: p.id, revision: p.revision };

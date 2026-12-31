@@ -1,8 +1,11 @@
 import { authoritativeTimeValue, currentCommand, type CommandTransaction } from '../command/command.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type { ClaimMediaInput } from './media.ts';
+import { quotaError } from './files/policy.ts';
 import adoptWikiMedia from './adopt-wiki-media.sql';
+import releaseWikiMedia from './release-wiki-media.sql';
 import claimCoverMediaStatement from './claim-cover-media.sql';
 import { coverReferenceSource } from './cover-reference-read.ts';
 
@@ -70,17 +73,38 @@ export async function claimCoverMedia(
     throw new TypeError('Cover media is unavailable for this reference');
 }
 
-/** The Global adoption command supplies its selected native facts after acceptance.
- * Only matching, already claimed assets can move from staging to the public catalogue.
- */
-export async function adoptWikiImages(
+/** Semantic supplies both current public slots under the holder's command lock.
+ * Only the exact Global replacement can acquire custody. A merge retains neither slot. */
+export async function reconcileWikiImages(
   tx: CommandTransaction,
   subjectId: string,
-  mediaIds: readonly string[],
+  selection: {
+    type: string;
+    visible: boolean;
+    covers: readonly string[];
+    screenshots: readonly string[];
+    adopted: readonly string[];
+  } | null,
 ): Promise<void> {
   const route = routeOf(subjectId);
   if (route === null || currentCommand(tx).partition !== partitionOf(route))
     throw new TypeError('Invalid Wiki image adoption context');
-  const ids = [...new Set(mediaIds.filter((id) => routeOf(id) === route))];
-  if (ids.length) await adoptWikiMedia.run(tx, { route, subject_id: subjectId, media_ids: ids });
+  const local = (ids: readonly string[]) => [...new Set(ids.filter((id) => routeOf(id) === route))];
+  const covers = local(selection?.covers ?? []);
+  const screenshots = local(selection?.screenshots ?? []);
+  const retained = [...covers, ...screenshots];
+  await releaseWikiMedia.run(tx, { route, subject_id: subjectId, retained, covers });
+  if (!selection || !retained.length) return;
+  const denied = await adoptWikiMedia
+    .run(tx, {
+      route,
+      subject_id: subjectId,
+      subject_type: selection.type,
+      visible: selection.visible,
+      covers,
+      screenshots,
+      adopted: local(selection.adopted),
+    })
+    .catch(quotaError);
+  if (denied.length) throw new ProblemError('conflict');
 }

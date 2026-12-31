@@ -38,6 +38,13 @@ resuming an upload and check the final digest. A transfer changes the storage ow
 existing shares. Confirm the intended recipient and amount before accepting. Publication requires an
 independent review. Use `drive.public_resolve` and `drive.public_read` for guest-enabled releases.
 
+Use `chargedBytes` plus reservations for capacity and `usedBytes` for measured content.
+Read `drive.subject_capacity` for an eligible catalogue entry. Use `video.eligibility` for a specific
+work and Gallery occurrence. Confirm the intended display holder before submitting the package.
+A game build belongs in a Drive project. Administrators can inspect `drive.charge_rule` and
+preview existing resources with `drive.charge_review`. Obtain approval for the exact changes before
+applying a rule or a reviewed charge. A stale preview needs a fresh read.
+
 ## Navigate or choose a local host
 
 Call `rezics_destinations({})` offline. Resolve a `web` path against the configured main Website.

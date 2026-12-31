@@ -63,7 +63,7 @@ export async function videoCapabilities(
   if (grants.has('video:upload')) actions.push(...transferActions(CONTRIBUTOR, deps));
   if (grants.has('video:review')) actions.push('preview', 'review');
   if (grants.has('video:publish')) actions.push('publish', 'withdraw');
-  if (grants.has('video:moderate')) actions.push('moderate');
+  if (grants.has('video:moderate')) actions.push('moderate', 'retire');
   if (grants.has('video:master')) actions.push('master');
   return { accountId: actor.accountId, actions, queues: queuesFor(grants) };
 }
@@ -83,9 +83,10 @@ function available(
   const actions: VideoAction[] = [];
   const own = actor.accountId === s.owner_id;
   const independent = independentContributor(actor, s);
+  const expired = s.expires_at !== null && s.expires_at.getTime() <= now;
   if (own && grants.has('video:upload')) {
     const mayRetain = !s.draft.rights.retainMaster || grants.has('video:master');
-    if (s.expires_at && s.expires_at.getTime() > now) {
+    if ((s.state === 'draft' || s.state === 'uploading') && !expired) {
       if (mayRetain || !s.plan) actions.push('edit');
       if (mayRetain && s.state === 'draft') actions.push('start');
       if (mayRetain && s.state === 'uploading') {
@@ -93,9 +94,9 @@ function available(
         if (s.subject_id && s.reserved_parts > 0 && s.confirmed_parts === s.reserved_parts) actions.push('seal');
       }
     }
-    if (!s.suspended && !open) actions.push('trash');
+    if (!s.gallery_purpose && !s.suspended && !open) actions.push('trash');
     if (s.state !== 'ready') actions.push('cancel');
-    if (s.state === 'ready' && s.review === 'rejected' && !s.appealed) actions.push('appeal');
+    if (s.state === 'ready' && s.review === 'rejected' && !s.appealed && !expired) actions.push('appeal');
   }
   if (s.state === 'ready') {
     if (!s.suspended && !s.work_suspended) {
@@ -103,7 +104,7 @@ function available(
       const playable = unexpired && videoTerritoryMatches(s.draft.rights.territories, country);
       if (playable && own && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master'))
         actions.push('master');
-      if (grants.has('video:review')) {
+      if (grants.has('video:review') && !expired) {
         if (playable) actions.push('preview');
         if (independent && (s.review === 'pending' || s.review === 'appealed')) actions.push('review');
       }
@@ -111,6 +112,7 @@ function available(
     }
     if (grants.has('video:publish') && open) actions.push('withdraw');
     if (grants.has('video:moderate')) actions.push('moderate');
+    if (grants.has('video:moderate') && s.gallery_purpose && !open) actions.push('retire');
   }
   return actions;
 }
@@ -178,17 +180,20 @@ async function closeDisclosure(db: Parameters<typeof epoch>[0], entries: Entry[]
   const ids = entries.filter((s) => s.reviewed_by || s.reason || s.appeal).map((s) => s.id);
   const decisions = ids.length ? (await query<Decision>(db)(parties, { ids })).rows : [];
   const actors = new Set<string>();
-  for (const s of entries) if (s.owner_id) actors.add(s.owner_id);
+  for (const s of entries) {
+    if (s.owner_id) actors.add(s.owner_id);
+    if (s.gallery_purpose && s.contributor_principal) actors.add(s.contributor_principal);
+  }
   for (const d of decisions) {
     if (d.actor_id) actors.add(d.actor_id);
     if (d.principal_id) actors.add(d.principal_id);
   }
-  if (!actors.size) return [];
-  await readSnapshotPartitions(
-    db,
-    [...actors].map((id) => partitionOf(route(id))),
-  );
-  const active = await activeContentActors(db, [...actors]);
+  if (actors.size)
+    await readSnapshotPartitions(
+      db,
+      [...actors].map((id) => partitionOf(route(id))),
+    );
+  const active = actors.size ? await activeContentActors(db, [...actors]) : new Set<string>();
   function admitted(s: Entry, kind: Decision['operation'], author: string | null) {
     const row = decisions.find((d) => d.package_id === s.id && d.operation === kind);
     return (
@@ -199,7 +204,8 @@ async function closeDisclosure(db: Parameters<typeof epoch>[0], entries: Entry[]
     );
   }
   return entries
-    .filter((s) => s.owner_id && active.has(s.owner_id))
+    .filter((s) => (s.owner_id ? active.has(s.owner_id) : !!s.gallery_purpose))
+    .filter((s) => !s.gallery_purpose || !s.contributor_principal || active.has(s.contributor_principal))
     .map((s) => ({
       ...s,
       ...(!admitted(s, 'review', s.reviewed_by) ? { reviewed_by: null, reason: null } : {}),

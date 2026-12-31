@@ -13,7 +13,7 @@ export function videoSchemas() {
 function buildVideoSchemas() {
   const media = buildMediaSchemas();
   const { appearances, deliveryRequests, master, playback, resolution, summaries } = buildDeliverySchemas(media);
-  const { capabilities, trashed, policy, submission, submissionPage, submissionRequests } =
+  const { capabilities, trashed, retired, eligibility, policy, submission, submissionPage, submissionRequests } =
     buildSubmissionSchemas(media);
   const { transportRequests, transportResponses } = buildTransportSchemas(media);
 
@@ -25,6 +25,7 @@ function buildVideoSchemas() {
 
   const videoResponses = {
     capabilities,
+    eligibility,
     list: submissionPage,
     read: submission,
     create: submission,
@@ -37,6 +38,7 @@ function buildVideoSchemas() {
     withdraw: submission,
     appeal: submission,
     trash: trashed,
+    retire: retired,
     policy,
     restrict: policy,
     moderate: submission,

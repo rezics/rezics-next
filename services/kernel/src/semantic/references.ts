@@ -1,9 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
-import { readPartition } from '../partition/partition.ts';
+import type { AuthoritativeTime } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { partitionReadClient } from '../database/read-snapshot.ts';
+import { readPartition } from '../partition/partition.ts';
+import { accessCheck, type Access, type AccessClient, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
+import { subjectReadEligibility } from './eligibility.ts';
 import { withReadTransaction } from './read.ts';
+import { redirectOf } from './subject-redirect.ts';
 import readClaim from './bulk-read-claim.sql';
 import readReference from './read-subject-reference.sql';
 import readVisibility from './read-visibility.sql';
@@ -64,4 +69,30 @@ export async function readSubjectReferenceVersion(client: Pick<PoolClient, 'quer
   return state?.visibility === 'visible' && typeof state.type === 'string' && typeof state.securityRevision === 'string'
     ? { acceptingType: state.type, securityRevision: state.securityRevision }
     : null;
+}
+
+/** Resolve the original holder on the same snapshot as its usage, including before the first upload.
+ * Following a redirect would both disclose the survivor and lend it the old holder's allowance.
+ */
+export async function prepareSubjectStorageType(
+  deps: { pool: Pool; access: Access },
+  actor: Actor,
+  id: string,
+  deadline: number,
+): Promise<(client: AccessClient, time?: AuthoritativeTime) => Promise<string | null>> {
+  const route = routeOf(id);
+  if (route === null) return async () => null;
+  const subject = { route, id };
+  const check = await accessCheck(
+    deps.access,
+    actor,
+    'subject:read',
+    { ...subject, eligibility: subjectReadEligibility(subject) },
+    { pool: deps.pool, deadline },
+  );
+  return async (client, time) => {
+    await partitionReadClient(client, partitionOf(route));
+    if (!(await check(client, time)) || (await redirectOf(client, id))) return null;
+    return (await readSubjectReferenceVersion(client, id))?.acceptingType ?? null;
+  };
 }
