@@ -5,7 +5,6 @@ import type { EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import readSource from './effect-source.sql';
-import { IDENTITY_RATING_REPAIR_CONTINUATION, SEMANTIC_LOCATOR_SCHEDULED } from './events.ts';
 
 export type SemanticWake = Pick<CloudEvent, 'source' | 'sequence' | 'type' | 'subject' | 'data'>;
 
@@ -21,35 +20,35 @@ export function coordinateSemanticEffect(
     coordinateInput: {
       types: effect.types,
       async run(event: EffectCoordinates) {
-        // Book creation cannot invalidate an earlier rendition.
-        if (event.type === emptyType) return;
         const workflowId = DBOS.workflowID;
         if (!workflowId) throw new TypeError('Missing Semantic delivery workflow');
-        const row = await withBoundedReadConnection(pool, deadlineFor(15_000), (client) =>
-          readSource.run(client, {
-            workflow_id: workflowId,
-            consumer: effect.name,
-            position: event.sequence,
-            event_type: event.type,
-            source: event.source,
-          }),
-        );
-        if (row?.state === 'completed' && row.coordinateOnly) return;
-        if (row?.state !== 'open' || row.payloadState !== 'present')
-          throw new TypeError('Missing original Semantic delivery slot');
-        if (event.type === SEMANTIC_LOCATOR_SCHEDULED) {
-          if (!row.locatorPosition) throw new TypeError('Missing original Semantic locator delivery');
-          return effect.run({ ...event, data: { position: row.locatorPosition } });
+        try {
+          const row = await withBoundedReadConnection(pool, deadlineFor(15_000), (client) =>
+            readSource.run(client, {
+              workflow_id: workflowId,
+              consumer: effect.name,
+              position: event.sequence,
+              event_type: event.type,
+              source: event.source,
+            }),
+          );
+          if (row?.state === 'completed' && row.coordinateOnly) return;
+          if (row?.state !== 'open' || row.payloadState !== 'present') throw new Error('Missing original delivery');
+          // A birth cannot invalidate an earlier Book card. Its slot still needs the original receipt.
+          if (event.type === emptyType) return;
+          await effect.run({
+            ...event,
+            ...(row.subject === null ? {} : { subject: row.subject }),
+            data: row.continuation ?? {
+              ...(row.target === null ? {} : { id: row.target }),
+              ...(row.kind === null ? {} : { kind: row.kind }),
+              ...(row.accountId === null ? {} : { accountId: row.accountId }),
+            },
+          });
+        } catch {
+          // The SDK persists thrown values, including native query details and nested causes.
+          throw new Error('Semantic delivery did not complete');
         }
-        await effect.run({
-          ...event,
-          ...(row.subject === null ? {} : { subject: row.subject }),
-          data: event.type === IDENTITY_RATING_REPAIR_CONTINUATION ? row.repair : {
-            ...(row.target === null ? {} : { id: row.target }),
-            ...(row.kind === null ? {} : { kind: row.kind }),
-            ...(row.accountId === null ? {} : { accountId: row.accountId }),
-          },
-        });
       },
     },
   };

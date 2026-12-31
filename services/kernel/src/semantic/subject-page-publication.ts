@@ -67,7 +67,7 @@ export function createSubjectPagePublication({
         await enqueueSubjectPageRepair(tx, { subject, cause: 'explicit' });
         return {
           value: null,
-          events: [{ type: SUBJECT_PAGE_REPAIR_QUEUED, subject: subject.id, data: { subject, cause: 'explicit' } }],
+          events: [{ type: SUBJECT_PAGE_REPAIR_QUEUED, data: { subject, cause: 'explicit' } }],
         };
       });
     },

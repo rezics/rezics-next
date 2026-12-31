@@ -5,6 +5,8 @@ import { createKernel } from '../../src/http/kernel.ts';
 import type { Access } from '../../src/request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { resumeCanonicalGenerationDelivery } from '../../src/semantic/canonical-generation-delivery.ts';
+import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/events.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -246,6 +248,26 @@ test('default worker registers semantic publication and Relay once and shuts dow
   await nativeSubject();
   const subject = await coldSource();
   expect((await feed()).subjectPages.map((s) => s.id)).not.toContain(subject.id);
+  const initial = await db.admin.query(
+    `SELECT type,subject,history_roles FROM core.outbox
+      WHERE partition_no=0 AND type IN ('com.rezics.definitions.published.v1','com.rezics.definitions.activated.v1')
+        AND data->>'digest'=$1 ORDER BY position,event_seq LIMIT 2`,
+    [bundledDigest],
+  );
+  expect(initial.rows).toEqual([
+    { type: 'com.rezics.definitions.published.v1', subject: null, history_roles: 0 },
+    { type: 'com.rezics.definitions.activated.v1', subject: null, history_roles: 0 },
+  ]);
+  // A one-home page yields an actual restart continuation at the known first home.
+  await resumeCanonicalGenerationDelivery(db.pool, { after: null, limit: 1, unannouncedOnly: true });
+  const wake = await db.admin.query<{ id: string }>(
+    `SELECT 'fx:'||epoch||':'||partition_no||':'||position||':'||event_seq||':semantic_canonical_generation' AS id
+       FROM core.outbox WHERE partition_no=0 AND type=$1 AND subject IS NULL AND history_roles=0
+         AND data='{"after":0,"limit":1,"unannouncedOnly":true}'::jsonb
+       ORDER BY position DESC,event_seq DESC LIMIT 1`,
+    [CANONICAL_GENERATION_CONTINUATION],
+  );
+  expect(wake.rows).toHaveLength(1);
   const program = `
     import assert from 'node:assert/strict';
     import { spyOn } from 'bun:test';
@@ -313,12 +335,28 @@ test('default worker registers semantic publication and Relay once and shuts dow
         if (result.rows[0]?.readiness === 'ready') {
           assert.equal(result.rows[0].evidence, 'missing');
           assert.equal(result.rows[0].public_effective_at, null);
-          ready = true; break;
+          const delivery = await pool.query(
+            "SELECT h.coordinate_only,i.inputs::jsonb->'json' = jsonb_build_array(h.consumer,jsonb_build_object(" +
+            "'source','urn:rezics:log:'||o.partition_no||'.'||o.epoch,'sequence',lpad(o.position::text,19,'0'),'type',o.type)) AS exact " +
+            "FROM core.history_event_consumer h JOIN core.outbox o USING(partition_no,position,event_seq) " +
+            "JOIN dbos.workflow_status w ON w.workflow_uuid=h.workflow_id JOIN dbos.workflow_input i USING(workflow_uuid) " +
+            "WHERE h.workflow_id=$1 AND h.state='completed' AND w.status='SUCCESS'",
+            [process.env.PUBLICATION_WAKE],
+          );
+          if (delivery.rows.length) {
+            assert.deepEqual(delivery.rows, [{ coordinate_only: true, exact: true }]);
+            ready = true; break;
+          }
         }
         await new Promise(resolve => setTimeout(resolve, 25));
       }
-      assert.ok(ready, 'default worker actually bootstraps and repairs native data');
+      assert.ok(ready, 'default worker repairs native data and completes the coordinate-only continuation');
       await worker.stop(); await worker.stop();
+      const copies = await pool.query(
+        'SELECT name FROM dbos.workflow_status WHERE name=ANY($1::text[]) LIMIT 1',
+        [['semantic.subjectPagePublication', 'semantic.bookCards.warm', 'semantic.contextDirectory.prepare', 'semantic.identityScopes.repair']],
+      );
+      assert.deepEqual(copies.rows, [], 'native maintenance must not create SDK copies');
       assert.equal(shutdowns, 1);
       assert.deepEqual(stops, [...starts].reverse());
       assert.equal(input.pool.ended, true);
@@ -338,6 +376,7 @@ test('default worker registers semantic publication and Relay once and shuts dow
       }),
       DATABASE_URL: db.url,
       PUBLICATION_SUBJECT: JSON.stringify(subject),
+      PUBLICATION_WAKE: wake.rows[0]!.id,
       PUBLICATION_CLOCK: now.toISOString(),
     },
     stdout: 'pipe',

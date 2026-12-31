@@ -239,12 +239,7 @@ export function recordIdentityScopeNativeAssociation(
   });
   return {
     type: IDENTITY_SCOPE_NATIVE_ASSOCIATED,
-    data: {
-      sourceKey: address.source,
-      scope: address.scope,
-      phase,
-      transactionId: command.transactionId,
-    },
+    data: { phase, transactionId: command.transactionId },
   };
 }
 
@@ -260,11 +255,12 @@ export function recordIdentityScopeDirectoryEnrollment(
   const binding = bindings.get(token)!;
   if (binding.enrollment || binding.queued) throw new TypeError('Scope association already queued');
   binding.queued = true;
-  const address = identityScopeAddress(key);
+  // Validate the real native address without copying its caller's scope into the event.
+  identityScopeAddress(key);
   registerCommandCallback(tx, () => bindIdentityScopeNativeAssociation(tx, token));
   recordIdentityEpochNativeCommit(tx, 'identity-scope-enrollment');
   return {
     type: IDENTITY_SCOPE_DIRECTORY_ENROLLED,
-    data: { sourceKey: address.source, scope: address.scope, transactionId: currentCommand(tx).transactionId },
+    data: { transactionId: currentCommand(tx).transactionId },
   };
 }

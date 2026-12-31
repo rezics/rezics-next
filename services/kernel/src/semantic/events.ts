@@ -71,7 +71,6 @@ const canonicalGenerationOriginal = Type.Object(
     id: UUID,
     source: Type.String({ pattern: '^urn:rezics:log:[0-9]{1,4}\\.[1-9][0-9]{0,9}$' }),
     type: Type.Literal(CANONICAL_GENERATION_COMMITTED),
-    subject: Type.Optional(UUID),
     time: Type.String({ minLength: 1, maxLength: 40 }),
     datacontenttype: Type.Literal('application/json'),
     sequence: Type.String({ pattern: '^[0-9]{19}$' }),
@@ -181,8 +180,6 @@ export const SEMANTIC_EVENTS = {
   ),
   [IDENTITY_SCOPE_RETIREMENT]: Type.Object(
     {
-      sourceKey: Type.String({ minLength: 1, maxLength: 256 }),
-      scope: Type.String({ minLength: 1, maxLength: 256 }),
       registration: UUID,
       captureId: UUID,
       phase: Type.Union(
@@ -193,8 +190,6 @@ export const SEMANTIC_EVENTS = {
   ),
   [IDENTITY_SCOPE_NATIVE_ASSOCIATED]: Type.Object(
     {
-      sourceKey: Type.String({ minLength: 1, maxLength: 256 }),
-      scope: Type.String({ minLength: 1, maxLength: 256 }),
       phase: Type.Union(
         ['registration', 'capture', 'enrollment', 'ready', 'progress', 'finish'].map((p) => Type.Literal(p)),
       ),
@@ -203,11 +198,7 @@ export const SEMANTIC_EVENTS = {
     { additionalProperties: false },
   ),
   [IDENTITY_SCOPE_DIRECTORY_ENROLLED]: Type.Object(
-    {
-      sourceKey: Type.String({ minLength: 1, maxLength: 256 }),
-      scope: Type.String({ minLength: 1, maxLength: 256 }),
-      transactionId: UUID,
-    },
+    { transactionId: UUID },
     { additionalProperties: false },
   ),
   'com.rezics.semantic.public-output.capture.v1': Type.Object({ captureId: UUID }, { additionalProperties: false }),

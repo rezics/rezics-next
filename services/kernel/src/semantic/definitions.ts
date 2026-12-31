@@ -263,12 +263,10 @@ export async function bootstrapRelease(pool: Pool, release: Release, clock: () =
           events: [
             {
               type: 'com.rezics.definitions.published.v1',
-              subject: GLOBAL_CONTEXT,
               data: { digest },
             },
             {
               type: 'com.rezics.definitions.activated.v1',
-              subject: GLOBAL_CONTEXT,
               data: { digest, head: 1 },
             },
           ],

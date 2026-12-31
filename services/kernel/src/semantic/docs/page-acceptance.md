@@ -50,6 +50,10 @@ representation, optional UTC time and strict limit. A direct store case cannot p
 | Mounted kernel runtime    | `createKernel` mounts deferred publication construction. The first feed or `subjectPagePublicationFor(app)` use constructs the actual runtime with the real factory, pool, resolved native Access, route key and clock; later calls and the omission scheduler share that instance.                                                                             | `subject-page-default-composition.test.ts` wraps the actual factory while delegating construction, observes no construction before first use and one native construction at first use, checks every constructor argument, object identity, durable omission enqueue and real bounded step/restart convergence on historical source rows with absent time.                               |
 | Default worker            | `startWorker(config)` registers one Semantic module in the live list and owns the DBOS lifecycle. Subject pages and Book Cards share the native Access root of this worker. The dependency Relay receives its pool and clock.                                                                                                                                   | `subject-page-default-composition.test.ts` decorates the real default module list and delegates registration, factories, services and the DBOS lifecycle. It checks publication and Book Card Access against the worker root, waits for a historical subject to converge and observes shutdown of the started Semantic services.                                                        |
 
+The default worker fixture also checks both trusted definition notices, the committed original and exact
+SDK input for a one-home canonical generation continuation, and the absence of SDK runs for the four
+[native maintenance tasks](runtime.md#worker-lifecycle).
+
 Twelve independent native targets and ten imported fence homes exceeding the
 witness budget stay in the original native/full API coverage. The direct Relay
 file proves durable event binding and late delivery; it does not certify the

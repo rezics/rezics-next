@@ -58,8 +58,32 @@ Buffer is Uint8Array; bulk response casts stay type-only.
 community and before search. Registration adds publication maintenance and one relay starter through
 `WorkContext.addService`. After the single DBOS launch, the relay starter runs `linkProjection` and the publication
 Relay through `startRelays` on the same native worker pool, retaining the `semantic_links` consumer, event handling,
-checkpoints, freshness and relation disclosure. Publication repair uses the existing maintenance queue and drains
-in-flight work on service shutdown.
+checkpoints, freshness and relation disclosure.
+
+[Subject page repair](../publication-work.ts) runs one native page of up to 32 items at a time. The worker
+returns to pending pages after 1 ms, idle work after 100 ms and a failed page after one second. A restart
+uses the stored claims, leases and checkpoints. Shutdown waits for the current page.
+
+[Periodic maintenance](../maintenance-work.ts) retires the three previous SDK schedules on current executors.
+Originals-only executors preserve them. Each task claims the current UTC interval against the database clock
+with one keyed write to `semantic.maintenance_slot`. The table holds at most three rows. The worker releases
+the connection before processing a page and skips missed intervals. Only the domain cursors record progress.
+
+| Task | Interval | Work per interval | Attempts per page |
+| --- | --- | --- | --- |
+| Book Cards | 10 seconds | One sweep of up to 256 keys and four cards | 1 |
+| Context directory | 1 minute | Up to 100 pages from unfinished homes | 3 |
+| [Identity scopes](identity.md) | 1 minute | One pending scope at each of up to 16 homes | 3 |
+
+Retries wait one second after the first failure and two seconds after the second. The worker leaves unfinished work
+on the native frontier. A slot cannot satisfy a History obligation or retire a prior workflow.
+
+Canonical generation recovery dispatches up to 32 homes per page. Its continuation carries only the original
+coordinates through the SDK. The [effect reader](../effect-source.sql) matches the consumer, workflow ID and
+event sequence to the original outbox row before reading the page boundary. The receiver checks the original
+home, page limit and optional announcement flag. A missing original leaves the delivery pending, even for a
+Book creation that needs no card invalidation.
+
 The module registers `semantic_erasure` for native tombstones, `semantic_erasure_local` for bounded local
 continuation and `semantic_erasure_locator` for native source delivery. Tombstones synchronize the real agent
 and close the participant fence before discovery. Source-home role locators, payload minimization and permanent

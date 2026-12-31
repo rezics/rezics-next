@@ -130,7 +130,7 @@ export async function withdrawLibraryScopeBeforeDispatch(
     receipt: LibraryScopeWithdrawalReceipt;
   }>,
 ) {
-  const { job, sourceIdentity, registration, captureId, scope } = ticket;
+  const { job, sourceIdentity, registration, captureId } = ticket;
   const { sourceKey, planKey, original, receipt } = proof;
   const withdrawn = await tx.query(withdrawBeforeDispatch.sql, [
     ticket.preparation.native.partition,
@@ -153,6 +153,6 @@ export async function withdrawLibraryScopeBeforeDispatch(
   recordIdentityEpochNativeCommit(tx, 'identity-scope-cancellation');
   return {
     type: IDENTITY_SCOPE_RETIREMENT,
-    data: { sourceKey, scope, registration, captureId, phase: 'retiring' },
+    data: { registration, captureId, phase: 'retiring' },
   };
 }

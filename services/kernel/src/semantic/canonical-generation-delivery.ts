@@ -5,6 +5,7 @@ import { AccessUnavailableError, requireAccessDeadline } from '../access/unavail
 import { type CommandTransaction, DEFAULT_REQUEST_DEADLINE_MS, noEffect, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
+import { coordinateSemanticEffect } from './effect-source.ts';
 import {
   nativeHome,
   validGeneration,
@@ -229,7 +230,7 @@ export function createCanonicalGenerationSource(pool: Pool, coverEmpty?: EmptyCa
 /** Startup replays unacknowledged generations, including those already
  * announced. Only its explicit continuation requires an outbox subscription. */
 export function createCanonicalGenerationWakeEffect(pool: Pool, coverEmpty?: EmptyCanonicalReceiver): Effect {
-  return {
+  return coordinateSemanticEffect(pool, {
     name: 'semantic_canonical_generation',
     types: [CANONICAL_GENERATION_CONTINUATION],
     async run(event) {
@@ -242,5 +243,5 @@ export function createCanonicalGenerationWakeEffect(pool: Pool, coverEmpty?: Emp
         throw new TypeError('Invalid canonical generation continuation');
       await resumeCanonicalGenerationDelivery(pool, event.data as CanonicalGenerationPageRequest, coverEmpty);
     },
-  };
+  });
 }
