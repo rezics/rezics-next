@@ -22,6 +22,7 @@ import {
   releaseOperationalTime,
   principalCommandIdentity,
   noEffect,
+  type CommandOutcome,
   type CommandTransaction,
 } from '../command/command.ts';
 import { nativeReceiptKeyCandidates } from '../command/receipt-key.ts';
@@ -313,6 +314,13 @@ export async function collectionBulkView(tx: CommandTransaction, key: Collection
 export function createCollectionBulkOperations(deps: CollectionBulkDependencies) {
   const { pool, access, clock, tokens } = deps;
   const runner = createLibraryCommandRunner({ pool, access, clock });
+  // A receipt can outlive its public operation. Exact retries skip the fresh body,
+  // so enforce the same disclosure cutoff before returning the original view.
+  function retained<T extends CommandOutcome<OperationResult>>(result: T): T {
+    if (result.replayed && !(Date.parse(result.value?.operation?.resultsExpireAt) > clock().getTime()))
+      throw new LibraryNotFoundError();
+    return result;
+  }
   async function read<T>(
     actor: Actor,
     operationId: string,
@@ -351,7 +359,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
         )
           throw new GrantDeniedError();
         const operation = await readCollectionBulk(tx, key);
-        if (!operation || Date.parse(operation.resultsExpireAt) <= Date.parse(authoritativeTimeValue(time)))
+        if (!operation || !(Date.parse(operation.resultsExpireAt) > Date.parse(authoritativeTimeValue(time))))
           throw new LibraryNotFoundError();
         const result = await body(tx, key, operation);
         await tx.query('COMMIT');
@@ -624,7 +632,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
             events: [{ type: BULK_CHANGED_EVENT, subject: owner.accountId, data: { operationId } }],
           };
         },
-      );
+      ).then(retained);
     },
     get(actor: Actor, operationId: string) {
       return read(actor, operationId, collectionBulkView);
@@ -694,7 +702,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
         },
         async (tx, command) => {
           const operation = await readCollectionBulk(tx, key);
-          if (!operation || Date.parse(operation.resultsExpireAt) <= Date.parse(authoritativeTimeValue(command.time)))
+          if (!operation || !(Date.parse(operation.resultsExpireAt) > Date.parse(authoritativeTimeValue(command.time))))
             throw new LibraryNotFoundError();
           if (
             operation.phase === 'preview' &&
@@ -715,7 +723,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
             ? { value, events: [{ type: BULK_CONFIRMED_EVENT, subject: owner.accountId, data: { operationId } }] }
             : noEffect(value);
         },
-      );
+      ).then(retained);
     },
     async cancel(actor: Actor, operationId: string, requestKey: string) {
       const owner = bulkOwner(actor, 'library_entry:update'),
@@ -731,7 +739,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
         },
         async (tx, command) => {
           const operation = await readCollectionBulk(tx, key);
-          if (!operation || Date.parse(operation.resultsExpireAt) <= Date.parse(authoritativeTimeValue(command.time)))
+          if (!operation || !(Date.parse(operation.resultsExpireAt) > Date.parse(authoritativeTimeValue(command.time))))
             throw new LibraryNotFoundError();
           // This is the same root lock as target effects. Completed-with-pending is a durable stop marker.
           const changed = await tx.query(
@@ -744,7 +752,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
             ? { value, events: [{ type: BULK_CONFIRMED_EVENT, subject: owner.accountId, data: { operationId } }] }
             : noEffect(value);
         },
-      );
+      ).then(retained);
     },
   };
 }
