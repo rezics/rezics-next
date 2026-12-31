@@ -5,6 +5,7 @@ import { acceptLanguage, kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { captureEntryRestoreCredential, originalEntryRestoreCredential } from './entry-restore-credential';
+import { sameDestination } from './bulk-collection-destination';
 import { loadCollectionDestination } from './collections/reader/collection-read';
 import { captureFilteredAdd, type FilteredAddCapture, type FilteredAddPort } from './bulk-filtered-add';
 import { sendFilteredAdd, type FilteredAddCommand, type FilteredAddResult } from './bulk-filtered-add-native';
@@ -54,7 +55,7 @@ const captureNative = createServerFn({ method: 'POST', strict: false })
         sessionEnv(),
         capture.destination.id,
       );
-      if (!destination || destination.revision !== capture.destination.revision) return { state: 'changed' };
+      if (!sameDestination(capture.destination, destination)) return { state: 'changed' };
       const credential = await captureEntryRestoreCredential(request, sessionEnv());
       if (!credential) return { state: 'forbidden' };
       return {

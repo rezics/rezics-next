@@ -7,10 +7,12 @@ import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
 import { libraryFullQuery } from '../../read-query';
 import { readLibraryResult } from '../../read-result';
+import { visibilityOf } from '../collection-records';
+import type { CollectionVisibility } from '../../settings-contract';
 
-export type CollectionDestination = { id: string; title: string; revision: number };
+export type CollectionDestination = { id: string; title: string; revision: number; visibility: CollectionVisibility };
 
-/** Capture a current authorized destination revision, never infer it from navigation or member rows. */
+/** Capture a current authorized destination revision and audience, never infer it from navigation or member rows. */
 export async function loadCollectionDestination(
   client: KernelClient,
   request: Request,
@@ -28,7 +30,9 @@ export async function loadCollectionDestination(
       headers: { authorization },
     }),
   );
+  const audience = visibilityOf(collection.visibility);
   if (
+    !audience ||
     collection.id !== id ||
     collection.curatorAccountId !== viewer ||
     collection.membershipKind !== 'curated' ||
@@ -38,7 +42,7 @@ export async function loadCollectionDestination(
     collection.revision < 1
   )
     return null;
-  return { id: collection.id, title: collection.title, revision: collection.revision };
+  return { id: collection.id, title: collection.title, revision: collection.revision, visibility: audience };
 }
 
 export const readCollectionDestination = createServerFn({ method: 'GET' })

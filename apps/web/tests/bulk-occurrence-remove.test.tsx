@@ -31,6 +31,7 @@ const operation = (phase: BulkStatusOperation['phase'] = 'preview'): BulkStatusO
   selectionKind: 'occurrences',
   state: null,
   collectionId: collection.collection.id,
+  destinationVisibility: 'public',
   phase,
   selectionComplete: true,
   occurrencesComplete: true,
@@ -107,8 +108,13 @@ test('captures two selected occurrences of one Subject, retaining source and sel
   expect(review).not.toContain(source.id);
   source.id = 'later-source';
   source.title = 'Later title';
+  source.visibility = 'private';
   loaded.reverse();
-  expect(capture.source).toEqual({ id: collection.collection.id, title: collection.collection.title });
+  expect(capture.source).toEqual({
+    id: collection.collection.id,
+    title: collection.collection.title,
+    visibility: collection.collection.visibility,
+  });
   expect(Object.isFrozen(capture.targets[0])).toBe(true);
   expect(Object.isFrozen(capture.targets)).toBe(true);
   expect(Object.isFrozen(capture.source)).toBe(true);
@@ -117,6 +123,12 @@ test('captures two selected occurrences of one Subject, retaining source and sel
 test('never adds an unselected duplicate or silently drops an unavailable selected occurrence', () => {
   const first = members.members[0]!;
   const duplicate = { ...first, id: members.members[1]!.id };
+  expect(
+    captureBulkOccurrenceRemove({ ...collection.collection, visibility: null }, [first], new Set([first.id])),
+  ).toEqual({
+    ok: false,
+    reason: 'unavailable',
+  });
   const capture = captureBulkOccurrenceRemove(collection.collection, [first, duplicate], new Set([first.id]));
   expect(capture.ok && capture.targets.map((target) => target.memberId)).toEqual([first.id]);
   for (const loaded of [[], [{ ...first, subject: null }], [{ ...first, subjectId: 'different' }], [first, first]]) {
@@ -182,6 +194,39 @@ test('native preview sends only the captured occurrence IDs and waits for a sepa
   expect(previewCalls).toEqual([manifest.preview]);
   expect(confirmCalls).toHaveLength(0);
   expect(journey.state.phase).toBe('previewed');
+});
+
+test('a selected removal cannot reuse the same operation ID for another audience', async () => {
+  const capture = captureSelection();
+  const changed = { ...operation('queued'), destinationVisibility: 'unlisted' as const };
+  const calls: Parameters<BulkOccurrenceRemoveSender['confirm']>[0][] = [];
+  const manifest = createBulkOccurrenceRemoveManifest(
+    capture,
+    {},
+    {
+      preview: async () => operation(),
+      confirm: async (call) => {
+        calls.push(call);
+        return calls.length === 1 ? changed : operation('queued');
+      },
+    },
+  );
+  const journey = new BulkOccurrenceRemoveJourney(
+    capture,
+    manifest,
+    'viewer',
+    { context: () => true, read: () => true, preview: () => true, confirm: () => true },
+    async () => ({ state: 'ready', operation: changed, page: { outcomes: [outcome()], next: null } }),
+    () => {},
+  );
+  expect(await journey.preview()).toBe(true);
+  expect(await journey.confirm()).toBe(false);
+  expect(await journey.read()).toBe(false);
+  expect(journey.state.phase).toBe('confirmation_uncertain');
+  expect(journey.state.operation?.destinationVisibility).toBe(capture.source.visibility);
+  expect(journey.state.read?.state).toBe('unavailable');
+  expect(await journey.confirm(true)).toBe(true);
+  expect(calls[1]).toBe(calls[0]);
 });
 
 test('unknown confirmation retries its original command after read recovery', async () => {
@@ -373,6 +418,9 @@ test('Undo requires an applied selected occurrence and its original unexpired na
       { ...native, state: 'failed' },
       Date.parse('2099-11-02T00:00:00.000Z'),
     ),
+  ).toBeUndefined();
+  expect(
+    bulkOccurrenceRemoveUndoReceipt(capture, { ...operation(), destinationVisibility: 'private' }, native),
   ).toBeUndefined();
   expect(bulkOccurrenceRemoveUndoReceipt(capture, operation(), { ...native, memberDeletion: null })).toBeUndefined();
   expect(bulkOccurrenceRemoveUndoReceipt(capture, operation(), { ...native, memberId: 'unselected' })).toBeUndefined();

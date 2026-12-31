@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { OperationDetailsLink } from './bulk-operation-presentation';
+import { CollectionAudience } from './bulk-collection-audience';
 import { CollectionMoveChooser } from './collections/editor/collection-move-chooser';
 import type { CollectionDestination } from './collections/reader/collection-read';
 import { useCollectionOwnerCurrent } from './collections/collection-owner-current';
@@ -152,7 +153,7 @@ function FilteredAddLifetime({
   const reviewCurrent = useRef<() => boolean>(() => false);
   const [journey, setJourney] = useState<FilteredAddJourney | null>(null);
   const [destination, setDestination] = useState<CollectionDestination | null>(null);
-  const [issue, setIssue] = useState<'limit' | 'unsupported' | null>(null);
+  const [issue, setIssue] = useState<'limit' | 'unsupported' | 'changed' | null>(null);
   const [chooserEpoch, setChooserEpoch] = useState(0);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   const destinationHeading = useRef<HTMLHeadingElement>(null);
@@ -303,9 +304,17 @@ function FilteredAddLifetime({
             current={current}
             disabled={!previewAllowed()}
             onChange={(choice) => {
-              if (current()) setDestination(choice?.destination ?? null);
+              if (!current()) return;
+              setIssue(null);
+              setDestination(choice?.destination ?? null);
             }}
           />
+          {destination ? (
+            <p role="status" className="flex flex-wrap items-baseline gap-x-3 [overflow-wrap:anywhere]">
+              {m.library_filtered_add_destination({ title: destination.title })}
+              <CollectionAudience visibility={destination.visibility} previewed={false} />
+            </p>
+          ) : null}
           <Button
             className="ui-control"
             type="button"
@@ -322,6 +331,9 @@ function FilteredAddLifetime({
               title: journey.capture.destination.title,
             })}
           </h3>
+          <p>
+            <CollectionAudience visibility={journey.capture.destination.visibility} previewed={!!state?.operation} />
+          </p>
           {operation ? (
             <>
               <p>{m.library_filtered_add_count({ count: operation.counts.targets })}</p>

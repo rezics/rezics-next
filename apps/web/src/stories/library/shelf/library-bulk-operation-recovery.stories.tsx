@@ -469,6 +469,7 @@ export const CollectionMemberResults: Story = {
       action: 'remove_from_collection',
       state: null,
       collectionId: sourceId,
+      destinationVisibility: 'private',
       selectionKind: 'occurrences',
     };
     const outcomes = [0, 1].map((index) => ({

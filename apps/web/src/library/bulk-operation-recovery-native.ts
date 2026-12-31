@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { hasOperationDestination } from './bulk-collection-destination';
 
 type NativeOperation = ReturnType<KernelClient['libraryOperations']>;
 export type BulkOperation = NonNullable<Awaited<ReturnType<NativeOperation['get']>>['data']>['operation'];
@@ -44,7 +45,8 @@ export async function readNativeOperation(
     const options = { headers: { authorization } };
     const result = await native.get(options);
     if (result.error || !result.data) return { state: failure(result.status) };
-    if (result.data.operation.id !== id) return { state: 'unavailable' };
+    if (result.data.operation.id !== id || !hasOperationDestination(result.data.operation))
+      return { state: 'unavailable' };
     if (Date.parse(result.data.operation.resultsExpireAt) <= Date.now()) return { state: 'expired' };
     const page = await native.outcomes.get({
       ...options,
@@ -69,7 +71,8 @@ export async function cancelNativeOperation(
     const headers = { authorization, 'idempotency-key': JSON.stringify(command.key) };
     const result = await client.libraryOperations({ operationId: command.id }).$cancel.post({}, { headers });
     if (result.error || !result.data) return { state: result.status >= 500 ? 'uncertain' : failure(result.status) };
-    if (result.data.operation.id !== command.id) return { state: 'uncertain' };
+    if (result.data.operation.id !== command.id || !hasOperationDestination(result.data.operation))
+      return { state: 'uncertain' };
     return { state: 'ready', operation: result.data.operation };
   } catch {
     return { state: 'uncertain' };
@@ -129,7 +132,7 @@ export async function readBulkOperationFromNative(
   if (operationResult.status !== 200 || operationResult.error || !operationResult.data?.operation)
     return { state: failureState(operationResult.status), operationId };
   const operation = operationResult.data.operation;
-  if (operation.id !== operationId) return { state: 'unavailable', operationId };
+  if (operation.id !== operationId || !hasOperationDestination(operation)) return { state: 'unavailable', operationId };
 
   const resultPage = await client.libraryOperations({ operationId }).outcomes.get({
     query: { limit: 20, ...(cursor === undefined ? {} : { cursor }) },

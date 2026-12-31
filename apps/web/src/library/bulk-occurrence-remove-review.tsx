@@ -1,4 +1,5 @@
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { CollectionAudience } from './bulk-collection-audience';
 import { OperationReference } from './bulk-operation-presentation';
 import { OutcomeTitle } from './bulk-operation-item';
 import { LibraryDisclosureSummary } from './disclosure-summary';
@@ -117,6 +118,7 @@ function resultLabel(outcome: BulkUndoOutcome) {
 
 type JourneyProps = {
   state: BulkOccurrenceRemoveJourneyState;
+  source?: BulkOccurrenceRemoveCapture['source'];
   canPreview: boolean;
   canConfirm: boolean;
   canRead: boolean;
@@ -131,6 +133,7 @@ type JourneyProps = {
 /** The native preview and stored outcomes stay with the Collection selection that created them. */
 export function BulkOccurrenceRemoveJourneyControls({
   state,
+  source,
   canPreview,
   canConfirm,
   canRead,
@@ -149,6 +152,11 @@ export function BulkOccurrenceRemoveJourneyControls({
   const readFailure = read && read.state !== 'ready';
   return (
     <section className="space-y-3" aria-live="polite" data-bulk-occurrence-remove-operation>
+      <CollectionAudience
+        visibility={operation ? operation.destinationVisibility : source?.visibility}
+        previewed={!!operation}
+      />
+      {state.phase === 'changed' ? <p role="alert">{m.library_bulk_collection_changed()}</p> : null}
       {state.phase === 'review' ? (
         <Button
           className="ui-control"

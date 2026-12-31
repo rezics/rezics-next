@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
   readNativeOperation,
+  readBulkOperationFromNative,
   cancelNativeOperation,
   type BulkOperation,
   type CancelCommand,
@@ -61,6 +62,23 @@ function native(handler: (request: Request) => Response | Promise<Response>) {
   });
 }
 const json = (body: unknown, status = 200) => Response.json(body, { status });
+
+test('a stored Collection action without a destination and audience cannot expose outcomes', async () => {
+  for (const fields of [
+    { collectionId: other },
+    { collectionId: other, destinationVisibility: 'unknown' },
+    { collectionId: null, destinationVisibility: 'public' },
+  ]) {
+    const paths: string[] = [];
+    const client = native((request) => {
+      paths.push(new URL(request.url).pathname);
+      return json({ operation: { ...operation, state: null, action: 'add_to_collection', ...fields } });
+    });
+    expect((await readNativeOperation(client, 'Bearer viewer', { id, viewer: 'viewer' })).state).toBe('unavailable');
+    expect((await readBulkOperationFromNative(client, id, 'Bearer viewer')).state).toBe('unavailable');
+    expect(paths).toEqual([`/v1/libraryOperations/${id}`, `/v1/libraryOperations/${id}`]);
+  }
+});
 
 test('authorized GET reads captured action, progress and native bounded cursor pages without commands', async () => {
   const requests: Request[] = [];

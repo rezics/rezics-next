@@ -14,7 +14,7 @@ import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 
 const review: CollectionTransferReview = {
-  destination: { id: 'dest', title: 'Later shelf', revision: 4 },
+  destination: { id: 'dest', title: 'Later shelf', revision: 4, visibility: 'unlisted' },
   after: 'anchor-1',
   anchor: { id: 'anchor-1', title: 'Repeated work', page: 2, position: 3 },
   sourceId: 'source',

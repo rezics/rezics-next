@@ -1,3 +1,4 @@
+import { hasAudience, matchesDestination, type BulkCollection } from './bulk-collection-destination';
 import type { KernelClient } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
 import type { BulkOperation, BulkOutcomes, BulkRead, OperationAddress } from './bulk-operation-recovery-native';
@@ -24,12 +25,13 @@ export type RemovalSender = {
   confirm: (call: RemovalCall & Readonly<{ operationId: string }>) => Promise<RemovalResult>;
 };
 export function filteredOccurrenceRemovalManifest(
-  source: Readonly<{ id: string; title: string }>,
+  source: BulkCollection,
   filter: FilterDocument | undefined,
   viewer: string,
   headers: Readonly<Record<string, string>>,
   sender: RemovalSender,
 ) {
+  if (!source.id || !hasAudience(source.visibility)) throw new Error('Missing Collection destination');
   const request: RemovalRequest = {
     action: 'remove_from_collection',
     collectionId: source.id,
@@ -45,7 +47,7 @@ export function filteredOccurrenceRemovalManifest(
   const capturedHeaders = Object.freeze({ ...headers });
   const basis = { viewer, headers: capturedHeaders };
   return Object.freeze({
-    source: Object.freeze({ ...source }),
+    source: Object.freeze({ id: source.id, title: source.title, visibility: source.visibility }),
     preview: Object.freeze({ ...basis, body, idempotencyKey: crypto.randomUUID() }),
     confirm: Object.freeze({ ...basis, body: '{}', idempotencyKey: crypto.randomUUID() }),
     sender: Object.freeze({ ...sender }),
@@ -59,6 +61,7 @@ type Phase =
   | 'preparing'
   | 'unavailable'
   | 'refused'
+  | 'changed'
   | 'preview_uncertain'
   | 'confirming'
   | 'confirmation_uncertain'
@@ -133,7 +136,7 @@ export class FilteredOccurrenceRemoval {
       !manifest ||
       operation.action !== 'remove_from_collection' ||
       operation.selectionKind !== 'query' ||
-      operation.collectionId !== manifest.source.id ||
+      !matchesDestination(operation, manifest.source) ||
       !source ||
       source.id !== manifest.source.id ||
       source.sort !== 'id' ||
@@ -196,6 +199,10 @@ export class FilteredOccurrenceRemoval {
       this.publish({ phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state });
       return false;
     }
+    if (!matchesDestination(result.operation, manifest.source)) {
+      this.publish({ phase: 'changed' });
+      return false;
+    }
     if (!this.matches(result.operation) || result.operation.phase !== 'preview') {
       this.publish({ phase: 'preview_uncertain' });
       return false;
@@ -209,14 +216,12 @@ export class FilteredOccurrenceRemoval {
       if (this.state.phase !== 'confirmation_uncertain' || !this.confirmCall) return false;
     } else {
       const operation = this.state.operation;
-      if (
-        this.state.phase !== 'previewed' ||
-        !operation ||
-        !this.matches(operation) ||
-        operation.counts.targets === 0 ||
-        !(Date.parse(operation.expiresAt) > Date.now())
-      )
+      if (this.state.phase !== 'previewed' || !operation) return false;
+      if (!this.matches(operation)) {
+        this.publish({ phase: 'changed' });
         return false;
+      }
+      if (operation.counts.targets === 0 || !(Date.parse(operation.expiresAt) > Date.now())) return false;
       this.confirmCall = Object.freeze({
         ...this.manifest.confirm,
         operationId: operation.id,
@@ -256,8 +261,13 @@ export class FilteredOccurrenceRemoval {
       this.publish({ ...this.state, reading: false });
       return false;
     }
-    if (read.state === 'ready' && (read.operation.id !== id || !this.matches(read.operation)))
+    if (read.state === 'ready' && (read.operation.id !== id || !this.matches(read.operation))) {
+      if (this.state.phase === 'previewed' && !matchesDestination(read.operation, this.manifest.source)) {
+        this.publish({ phase: 'changed' });
+        return false;
+      }
       read = { state: 'unavailable' };
+    }
     // A read cannot turn a lost confirmation into a newly prepared command or change its original deadline.
     this.publish({ ...this.state, reading: false, read });
     return read.state === 'ready';

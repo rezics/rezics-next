@@ -45,6 +45,7 @@ let nativeRevision = 7,
   unsupported = false,
   destinationKind: 'curated' | 'dynamic' = 'curated',
   destinationIdentity = 'destination',
+  audience: string | undefined = recording.collection.visibility,
   emptyCatalogue = false;
 const calls: Request[] = [];
 const saved = savedCollectionFrom(recording.collection);
@@ -108,6 +109,7 @@ const client = createKernelClient('https://kernel.test', {
       collection: {
         ...(destinationKind === 'dynamic' ? saved : recording.collection),
         id: destinationIdentity,
+        visibility: audience,
         curatorAccountId: 'owner',
         revision: nativeRevision,
       },
@@ -169,7 +171,12 @@ test('bounded deep destination and placement browsing preserves duplicate occurr
     expect(host.querySelectorAll('[data-move-destination]')).toHaveLength(1);
     await settle(() => host.querySelector<HTMLButtonElement>('[data-move-destination="destination"]')!.click());
     expect(choice).toEqual({
-      destination: { id: 'destination', title: recording.collection.title, revision: 7 },
+      destination: {
+        id: 'destination',
+        title: recording.collection.title,
+        revision: 7,
+        visibility: recording.collection.visibility,
+      },
       after: null,
       anchor: null,
     });
@@ -225,6 +232,9 @@ test('bounded deep destination and placement browsing preserves duplicate occurr
     destinationKind = 'dynamic';
     expect(await destinationReads.loadCollectionDestination(client, request, {}, 'destination')).toBeNull();
     destinationKind = 'curated';
+    audience = undefined;
+    expect(await destinationReads.loadCollectionDestination(client, request, {}, 'destination')).toBeNull();
+    audience = recording.collection.visibility;
     destinationIdentity = 'different-identity';
     expect(await destinationReads.loadCollectionDestination(client, request, {}, 'destination')).toBeNull();
     destinationIdentity = 'destination';
@@ -255,7 +265,7 @@ test('bounded deep destination and placement browsing preserves duplicate occurr
     const beforeRetirement = calls.length;
     await settle(() => host.querySelector<HTMLButtonElement>('[data-move-destination="destination"]')!.click());
     current = false;
-    await settle(() => resolve({ id: 'destination', title: 'Destination', revision: 8 }));
+    await settle(() => resolve({ id: 'destination', title: 'Destination', revision: 8, visibility: 'private' }));
     expect(calls).toHaveLength(beforeRetirement);
     expect(choice).toBeNull();
     current = true;

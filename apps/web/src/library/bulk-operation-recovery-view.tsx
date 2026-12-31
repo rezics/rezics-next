@@ -9,6 +9,7 @@ import { PageHeading } from '../shell/page-heading';
 import { bulkOperationUndoHref } from './bulk-operation-undo';
 import { operationAction, OperationDates, operationLayout, OperationReturn } from './bulk-operation-presentation';
 import { OperationItem, stateLabels, isIssue } from './bulk-operation-item';
+import { hasOperationDestination } from './bulk-collection-destination';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { searchWindowFocus } from '../search/search-window/focus';
 import {
@@ -187,7 +188,7 @@ export function LibraryBulkOperationRecoveryView({
     run();
   }
   const matchesAddress = (read.state === 'available' ? read.operation.id : read.operationId) === addressOperationId;
-  if (!authorized || !matchesAddress || read.state !== 'available') {
+  if (!authorized || !matchesAddress || read.state !== 'available' || !hasOperationDestination(read.operation)) {
     const message = !authorized
       ? m.library_bulk_recovery_forbidden()
       : matchesAddress && read.state !== 'available'

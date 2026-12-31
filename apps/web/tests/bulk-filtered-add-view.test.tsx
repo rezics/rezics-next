@@ -4,7 +4,7 @@ import collection from '../src/kernel/recorded/library-collection.json';
 import type { FilteredAddOperation } from '../src/library/bulk-filtered-add-native';
 import { captureFilteredAdd } from '../src/library/bulk-filtered-add';
 
-const destination = collection.collection;
+const destination = { ...collection.collection, visibility: 'unlisted' as const };
 let authority = true;
 let preparing = true;
 let confirmations = 0;
@@ -45,6 +45,7 @@ const native = {
   action: 'add_to_collection',
   selectionKind: 'query',
   collectionId: destination.id,
+  destinationVisibility: destination.visibility,
   selectionSource: { id: source.id, filter: null, sort: 'id', sourceDigest: 'a'.repeat(64), selectedSubjects: 42 },
   phase: 'preview',
   selectionComplete: true,
@@ -114,6 +115,9 @@ test('explicit destination and exact whole-population preview precede confirmati
   preparing = false;
   await settle(() => button(m.library_filtered_add_retry())!.click());
   expect(host.textContent).toContain(m.library_filtered_add_destination({ title: destination.title }));
+  expect(host.textContent).toContain(
+    m.library_bulk_collection_preview_audience({ visibility: m.library_visibility_unlisted() }),
+  );
   expect(host.textContent).toContain(m.library_filtered_add_count({ count: 42 }));
   expect(confirmations).toBe(0);
   await settle(() => button(m.library_filtered_add_confirm())!.click());

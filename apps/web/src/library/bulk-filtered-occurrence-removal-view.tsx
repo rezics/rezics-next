@@ -1,4 +1,5 @@
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { CollectionAudience } from './bulk-collection-audience';
 import { OccurrenceRemovalResult } from './bulk-occurrence-remove-review';
 import { OperationReference } from './bulk-operation-presentation';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -117,7 +118,10 @@ export function FilteredOccurrenceRemovalReview({
       <h3 id={`${id}-heading`} className="font-medium">
         {m.library_filtered_occurrence_remove_title()}
       </h3>
-      <p>{m.library_bulk_occurrence_remove_source({ title: source.title })}</p>
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        {m.library_bulk_occurrence_remove_source({ title: source.title })}
+        <CollectionAudience visibility={source.visibility} previewed={!!operation} />
+      </p>
       <p className="text-sm text-muted-foreground">{m.library_filtered_occurrence_remove_scope()}</p>
       {operation ? (
         <>
@@ -136,6 +140,7 @@ export function FilteredOccurrenceRemovalReview({
         </>
       ) : null}
       {state.phase === 'previewing' ? <p role="status">{m.library_filtered_occurrence_remove_preparing()}</p> : null}
+      {state.phase === 'changed' ? <p role="alert">{m.library_bulk_collection_changed()}</p> : null}
       {state.phase === 'preparing' ? (
         <p role="status">{m.library_filtered_occurrence_remove_source_preparing()}</p>
       ) : null}

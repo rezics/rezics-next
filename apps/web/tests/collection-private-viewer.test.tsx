@@ -107,6 +107,7 @@ const moveReads = await import('../src/library/collections/editor/collection-mov
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 setLocale('en', { reload: false });
+const moveDestination = { ...collectionRecording.collection, visibility: 'public' as const };
 const moveChoicesRead = spyOn(moveReads, 'readCollectionMoveChoices').mockResolvedValue({
   collections: [{ id: collectionRecording.collection.id, title: 'Destination' }],
   next: null,
@@ -576,7 +577,7 @@ test('originating member saves stop their continuation on viewer, admission, add
         undo: [],
       });
       const note = spyOn(edits, 'updateMemberNote').mockResolvedValue({ ok: true, id: 'member' });
-      const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(collectionRecording.collection);
+      const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(moveDestination);
       try {
         await ui.show();
         await ui.answer();
@@ -646,7 +647,7 @@ test('retirement during transfer, batch or member IO keeps its native outcome wi
       pending === 'batch' ? batchResult.promise : Promise.resolve({ ok: true, revision: 4, undo: [] }),
     );
     const note = spyOn(edits, 'updateMemberNote').mockImplementation(() => memberResult.promise);
-    const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(collectionRecording.collection);
+    const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(moveDestination);
     try {
       await ui.show();
       await ui.answer();
@@ -1028,7 +1029,7 @@ test('the real Collection editor keeps and retries one exact duplicate-preservin
     filters: { 'f.schema:genre': ['one', 'two'] },
   });
   const destinationRead = spyOn(reads, 'readCollectionDestination').mockImplementation(({ data }) =>
-    Promise.resolve({ id: data, title: 'Deep Destination', revision: 31 }),
+    Promise.resolve({ id: data, title: 'Deep Destination', revision: 31, visibility: 'unlisted' as const }),
   );
   const move = spyOn(commands, 'transferCollectionMembers')
     .mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
@@ -1136,7 +1137,7 @@ test('abandoned transfer review is inert and a capacity refusal keeps review unt
   });
   movePlacementsRead.mockClear();
   movePlacementsRead.mockResolvedValue({ members: [], next: null });
-  const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(collectionRecording.collection);
+  const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(moveDestination);
   const transfer = spyOn(commands, 'transferCollectionMembers').mockResolvedValue({ ok: false, reason: 'full' });
   try {
     await ui.show();
@@ -1191,7 +1192,7 @@ test('source revision conflict keeps the captured transfer review until an expli
   });
   movePlacementsRead.mockClear();
   movePlacementsRead.mockResolvedValue({ members: [], next: null });
-  const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(collectionRecording.collection);
+  const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(moveDestination);
   const transfer = spyOn(commands, 'transferCollectionMembers').mockResolvedValue({
     ok: false,
     reason: 'conflict',
