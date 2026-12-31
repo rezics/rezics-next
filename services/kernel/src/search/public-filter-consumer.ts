@@ -6306,6 +6306,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 !config.discoveryTarget &&
                 hasNativePublicFilterRepair(binding) &&
                 publicFilterSourceOrigin(config.source)?.pool === config.pool));
+        const scoreOperand = work.scoredLiteral ? subjectScoreOperand(plan) : undefined;
+        if (work.scoredLiteral && !scoreOperand) return m.unavailable('observation_lost');
         const checked = scoreOperand
           ? await subjectScoreOwners({
               hits: raw as SearchResult['hits'],

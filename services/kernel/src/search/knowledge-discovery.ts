@@ -80,8 +80,13 @@ function positionFromKeys(subjectId: string, limit: number, keys: readonly Searc
     if (!Array.isArray(tuples) || tuples.length > 10 || candidates.length + tuples.length >= limit) invalidCursor();
     for (const tuple of tuples) {
       if (!Array.isArray(tuple) || tuple.length !== 4 || !tuple.every((v) => typeof v === 'string')) invalidCursor();
-      const [publishedAt, documentId, publicationId, revisionId] = tuple;
-      candidates.push({ subjectId, publishedAt, documentId, publicationId, revisionId });
+      candidates.push({
+        subjectId,
+        publishedAt: tuple[0]!,
+        documentId: tuple[1]!,
+        publicationId: tuple[2]!,
+        revisionId: tuple[3]!,
+      });
     }
   }
   return { through, after: { publishedAt, documentId, publicationId }, candidates };
