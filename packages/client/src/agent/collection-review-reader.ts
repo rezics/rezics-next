@@ -140,8 +140,8 @@ async function windowAt(context: AgentContext, request: ReviewRequest, state: Re
     } else {
       if (request.scope !== 'all-occurrences' || !('id' in member)) changed();
       const match = request.returnEntries.find(({ memberId }) => memberId === member.id);
-      // Owner management can return a slot without a readable target. Preserve its position
-      // and page boundary without retaining its identity or treating it as evidence.
+      // A management read can include placeholders omitted from a read-only page.
+      // Count only those returned and retain no identity for them.
       if (member.target === null) {
         if (match || member.subjectId !== null || member.subject != null || member.resource != null) changed();
         rows.push('unavailable');

@@ -217,8 +217,8 @@ export function inspectCollectionReview(store: CollectionReviewStore) {
               : 'reading',
     expiresAt: state.expiresAt,
     pages: state.pages,
-    rows: state.rows,
-    unavailableRows: state.unavailableRows,
+    visibleRows: state.rows,
+    returnedUnavailableRows: state.unavailableRows,
   };
 }
 
