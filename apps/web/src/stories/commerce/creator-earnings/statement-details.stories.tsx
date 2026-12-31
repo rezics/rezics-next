@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -131,13 +132,13 @@ export const NegativeAdjustment: Story = {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     const options = statementLanguage(context.canvasElement);
-    await userEvent.click(await view.findByRole('link', { name: m.statements_next_lines({}, options) }));
+    await userEvent.click(await view.findByRole('link', { name: visitedPageName('next', options) }));
     await inspectLine(view, 'txn_creatorRefund', options);
     await expect(view.getByRole('heading', { name: m.statements_refund({}, options) })).toBeVisible();
     const amount = new Intl.NumberFormat(options.locale, { style: 'currency', currency: 'USD' }).format(-11);
     await expect(view.getByText(amount, { normalizer: (value) => value })).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.statements_restart_lines({}, options) })).toBeNull();
-    await userEvent.click(view.getByRole('link', { name: m.statements_previous_lines({}, options) }));
+    await expect(view.getAllByRole('link', { name: visitedPageName(1, options) })).toHaveLength(1);
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('previous', options) }));
     await inspectLine(view, 'txn_creatorCharge', options);
   },
 };
@@ -162,16 +163,16 @@ export const BoundedJourney: Story = {
     const options = statementLanguage(context.canvasElement);
     const body = within(context.canvasElement.ownerDocument.body);
     const confirmDeparture = async () => {
-      await userEvent.click(await view.findByRole('link', { name: m.statements_next_lines({}, options) }));
+      await userEvent.click(await view.findByRole('link', { name: visitedPageName('next', options) }));
       const dialog = await body.findByRole('alertdialog', {
         name: m.payment_reference_draft_navigation_title({}, options),
       });
       await waitFor(() => expect(dialog).toBeVisible());
       return within(dialog);
     };
-    await userEvent.click(await view.findByRole('link', { name: m.statements_next({}, options) }));
+    await userEvent.click(await view.findByRole('link', { name: visitedPageName('next', options) }));
     await expect(await view.findByText(m.statements_paid({}, options))).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_previous({}, options) }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('previous', options) }));
     await expect(await view.findAllByText(m.statements_open({}, options))).toHaveLength(2);
     const statementHref = `/${options.locale}/creator/statements/${creatorStatementFixture.id}`;
     const usdStatement = await view.findByRole('link', { name: /USD/ });
@@ -198,11 +199,11 @@ export const BoundedJourney: Story = {
     );
     await inspectLine(view, 'txn_creatorRefund', options);
     await expect(view.getByLabelText(m.payment_attestation_reference({}, options))).toHaveValue('');
-    const previous = view.getByRole('link', { name: m.statements_previous_lines({}, options) });
+    const previous = view.getByRole('link', { name: visitedPageName('previous', options) });
     await expect(previous).toBeVisible();
     await userEvent.click(previous);
     await inspectLine(view, 'txn_creatorCharge', options);
-    await userEvent.click(view.getByRole('link', { name: m.statements_next_lines({}, options) }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('next', options) }));
     await inspectLine(view, 'txn_creatorRefund', options);
     await userEvent.click(view.getByRole('link', { name: m.statements_back({}, options) }));
     await expect(await view.findByRole('heading', { name: m.statements_heading({}, options) })).toBeVisible();
@@ -272,8 +273,8 @@ export const LongText: Story = {
     const main = within(context.canvasElement).getByRole('main');
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await inspectLine(view, 'txn_creatorRefund', options);
-    await expect(view.getByRole('link', { name: m.statements_restart_lines() })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.statements_next_lines() })).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 export const ExternalPayment: Story = {
@@ -326,7 +327,7 @@ export const LaterStaleLines: Story = {
     const provenance = await openResourceDetails(context.canvasElement, m.statements_provenance());
     await expect(provenance.getByText(paidCreatorStatementFixture.id, { exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('first') }));
     await inspectLine(view, 'txn_septemberCharge', statementLanguage(context.canvasElement));
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
     await expect(view.queryByText(m.statements_stale())).not.toBeInTheDocument();
@@ -338,15 +339,16 @@ export const LaterEmptyLines: Story = {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     await expect(await view.findByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
-    await expect(view.getByRole('heading', { name: m.statement_line_page_reader_page_empty() })).toBeVisible();
-    await expect(view.getByRole('status')).toHaveTextContent(m.statements_lines_empty());
+    const heading = view.getByRole('heading', { name: m.statement_line_page_reader_page_empty() });
+    await expect(heading).toBeVisible();
+    await expect(heading.closest('[role="status"]')).toHaveTextContent(m.statements_lines_empty());
     await expect(
       view.queryByRole('heading', { name: m.statement_line_page_reader_first_empty() }),
     ).not.toBeInTheDocument();
     await expect(
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75)),
     ).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('first') }));
     await inspectLine(view, 'txn_septemberCharge', statementLanguage(context.canvasElement));
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
   },

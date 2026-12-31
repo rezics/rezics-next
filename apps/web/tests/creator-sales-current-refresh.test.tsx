@@ -333,7 +333,10 @@ test('three windows return through exact Previous and failed Restart retry witho
     });
   const click = async (label: string, keyboard = false, waitForNavigation = false) => {
     const previousAdmissions = admissions.length;
-    const element = [...host.querySelectorAll<HTMLElement>('a,button')].find((item) => item.textContent === label)!;
+    const element =
+      label === 'next' || label === 'prev'
+        ? host.querySelector<HTMLAnchorElement>(`nav a[rel="${label}"]`)!
+        : [...host.querySelectorAll<HTMLElement>('a,button')].find((item) => item.textContent === label)!;
     expect(element).toBeDefined();
     if (keyboard) element.focus();
     await act(async () =>
@@ -358,19 +361,19 @@ test('three windows return through exact Previous and failed Restart retry witho
       );
     });
     await tick();
-    const next = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) => link.textContent === 'Older sales')!;
+    const next = host.querySelector<HTMLAnchorElement>('nav a[rel="next"]')!;
     expect(next.getAttribute('href')).toBe('/en/creator/sales?cursor=second%2B%2F%3D');
     await act(async () =>
       next.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })),
     );
     expect(requested).toEqual([undefined]);
-    await click('Older sales', true, true);
+    await click('next', true, true);
     const firstRouteLoad = router.state.matches.at(-1)!.loaderData as { loadId: string };
     expect(await admissions[0]!.promise).toEqual({
       locationKey: creatorSalesLocationKey(router.state.location),
       loadId: firstRouteLoad.loadId,
     });
-    expect(host.textContent).toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).not.toBeNull();
     expect(document.activeElement?.id).toBe('creator-sales-heading');
     await click('Inspect sale');
     expect(host.querySelector('#creator-sale-inspection')).not.toBeNull();
@@ -383,26 +386,28 @@ test('three windows return through exact Previous and failed Restart retry witho
       window.dispatchEvent(new window.Event('pageshow'));
     });
     expect(host.querySelector('#creator-sale-inspection')).not.toBeNull();
-    await click('Older sales', false, true);
+    await click('next', false, true);
     expect(host.querySelector('#creator-sale-inspection')).toBeNull();
     expect(host.textContent).toContain('No sales on this page');
-    expect(host.textContent).toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).not.toBeNull();
     fail = true;
-    await click('Previous sales', false, true);
+    await click('prev', false, true);
     expect(host.textContent).toContain('Retry this window');
     fail = false;
     await click('Retry this window');
     expect(router.state.location.search).toEqual({ cursor: 'second+/=' });
     expect(host.querySelector('#creator-sale-inspection')).toBeNull();
-    await click('Previous sales', false, true);
+    await click('prev', false, true);
     expect(router.state.location.search).toEqual({});
-    expect(host.textContent).not.toContain('Previous sales');
-    await click('Older sales', false, true);
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
+    await click('next', false, true);
+    await click('next', false, true);
+    expect(host.querySelector('nav [aria-current="page"]')?.textContent).toBe('3');
     fail = true;
-    await click('Back to latest sales', false, true);
+    await click('1', false, true);
     fail = false;
     await click('Retry this window');
-    expect(host.textContent).not.toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
     expect(requested).toEqual([
       undefined,
       'second+/=',
@@ -411,6 +416,7 @@ test('three windows return through exact Previous and failed Restart retry witho
       'second+/=',
       undefined,
       'second+/=',
+      'third+/=',
       undefined,
       undefined,
     ]);
@@ -420,7 +426,7 @@ test('three windows return through exact Previous and failed Restart retry witho
     held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await click('Older sales');
+    await click('next');
     await act(async () => {
       const current = client.getQueriesData<CreatorSalesCurrentRead>({ queryKey: ['creator-sales-current'] })[0]!;
       client.setQueryData(current[0], current[1]);
@@ -431,11 +437,11 @@ test('three windows return through exact Previous and failed Restart retry witho
     });
     held = undefined;
     await tick();
-    expect(host.textContent).not.toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
     held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await click('Older sales');
+    await click('next');
     await act(async () =>
       client.setQueryData(sessionQuery.queryKey, {
         state: 'signed-in',
@@ -449,7 +455,7 @@ test('three windows return through exact Previous and failed Restart retry witho
     });
     held = undefined;
     await tick();
-    expect(host.textContent).not.toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
   } finally {
     host.removeEventListener('click', stay);
     await act(async () => root.unmount());
@@ -546,7 +552,10 @@ test('a delayed move superseded at the same cursor retires its path before a fre
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
   const click = async (label: string, keyboard = false) => {
-    const element = [...host.querySelectorAll<HTMLElement>('a,button')].find((item) => item.textContent === label)!;
+    const element =
+      label === 'next' || label === 'prev'
+        ? host.querySelector<HTMLAnchorElement>(`nav a[rel="${label}"]`)!
+        : [...host.querySelectorAll<HTMLElement>('a,button')].find((item) => item.textContent === label)!;
     expect(element).toBeDefined();
     if (keyboard) element.focus();
     await act(async () =>
@@ -568,13 +577,13 @@ test('a delayed move superseded at the same cursor retires its path before a fre
       );
     });
     delayNextNavigation = true;
-    await click('Older sales');
+    await click('next');
     const delayedAdmission = await admissions[0]!.promise;
     expect(delayedAdmission?.locationKey).toBe(creatorSalesLocationKey(router.state.location));
     const initialTargetLoad = router.state.matches.at(-1)!.loaderData as { loadId: string };
     expect(delayedAdmission?.loadId).toBe(initialTargetLoad.loadId);
     expect(requested.at(-1)).toBe('second+/=');
-    expect(host.textContent).not.toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
     await act(async () => {
       await router.invalidate({ filter: (match) => match.routeId === salesRouteId });
     });
@@ -591,18 +600,18 @@ test('a delayed move superseded at the same cursor retires its path before a fre
     });
     await tick();
     expect(router.state.location.search).toEqual({ cursor: 'second+/=' });
-    expect(host.textContent).not.toContain('Previous sales');
-    expect(host.textContent).toContain('Older sales');
-    await click('Older sales', true);
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
+    expect(host.querySelector('nav a[rel="next"]')).not.toBeNull();
+    await click('next', true);
     const freshAdmission = await admissions[1]!.promise;
     expect(freshAdmission?.locationKey).toBe(creatorSalesLocationKey(router.state.location));
     const freshTargetLoad = router.state.matches.at(-1)!.loaderData as { loadId: string };
     expect(freshAdmission?.loadId).toBe(freshTargetLoad.loadId);
     await tick();
-    expect(host.textContent).toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).not.toBeNull();
     expect(document.activeElement?.id).toBe('creator-sales-heading');
     fail = true;
-    await click('Previous sales');
+    await click('prev');
     await admissions[2]!.promise;
     await tick();
     expect(host.textContent).toContain('Retry this window');
@@ -610,7 +619,7 @@ test('a delayed move superseded at the same cursor retires its path before a fre
     await click('Retry this window');
     expect(requested.at(-1)).toBe('second+/=');
     expect(router.state.location.search).toEqual({ cursor: 'second+/=' });
-    expect(host.textContent).not.toContain('Previous sales');
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
   } finally {
     host.removeEventListener('click', stay);
     await act(async () => root.unmount());

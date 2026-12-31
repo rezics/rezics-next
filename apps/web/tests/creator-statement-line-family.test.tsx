@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { openPostPanel } from './support/post-inspection';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
@@ -124,8 +125,10 @@ function field(row: Element, label: string, placement: 'primary' | 'record' = 'p
   return terms[0]!.nextElementSibling!;
 }
 
-function link(host: HTMLElement, label: string) {
-  const links = [...host.querySelectorAll<HTMLAnchorElement>('a')].filter((anchor) => anchor.textContent === label);
+function link(host: HTMLElement, label: string | ((name: string) => boolean)) {
+  const links = [...host.querySelectorAll<HTMLAnchorElement>('a')].filter((anchor) =>
+    typeof label === 'string' ? anchor.textContent === label : label(anchor.getAttribute('aria-label') ?? ''),
+  );
   expect(links).toHaveLength(1);
   return new URL(links[0]!.href);
 }
@@ -242,10 +245,10 @@ test('Creator statement source and bounded first-page next refresh and from navi
       ['cursor', cursor],
       ['from', from],
     ]);
-    const restart = link(host, m.statements_restart_lines());
+    const restart = link(host, visitedPageName('first'));
     expect(restart.pathname).toBe(point);
     expect([...restart.searchParams]).toEqual([['from', from]]);
-    const following = link(host, m.statements_next_lines());
+    const following = link(host, visitedPageName('next'));
     expect(following.pathname).toBe(point);
     expect([...following.searchParams]).toEqual([
       ['cursor', next],
@@ -274,23 +277,23 @@ test('Creator statement source and bounded first-page next refresh and from navi
     await show(first);
     expect(host.querySelectorAll('nav a')).toHaveLength(1);
     expect(link(host, m.statements_back()).search).toBe('');
-    expect([...link(host, m.statements_next_lines()).searchParams]).toEqual([['cursor', next]]);
+    expect([...link(host, visitedPageName('next')).searchParams]).toEqual([['cursor', next]]);
 
     await show({
       ...initial([]),
-      navigation: { previous: 'line-previous+/=', restart: true },
+      navigation: { page: 3, prior: [undefined, 'line-previous+/='] },
       page: { kind: 'ready', statement: creatorStatementFixture, lines: { kind: 'ready', lines: [], next: null } },
     });
     expect(host.querySelector('[role="status"]')?.textContent).toContain(m.statements_lines_empty());
-    expect([...link(host, m.statements_previous_lines()).searchParams]).toEqual([
+    expect([...link(host, visitedPageName('previous')).searchParams]).toEqual([
       ['cursor', 'line-previous+/='],
       ['from', from],
     ]);
-    expect([...link(host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+    expect([...link(host, visitedPageName('first')).searchParams]).toEqual([['from', from]]);
 
-    await show({ ...initial([]), navigation: { previous: null, restart: true } });
-    expect([...link(host, m.statements_previous_lines()).searchParams]).toEqual([['from', from]]);
-    expect(host.textContent).not.toContain(m.statements_restart_lines());
+    await show({ ...initial([]), navigation: { page: 2, prior: [undefined] } });
+    expect([...link(host, visitedPageName('previous')).searchParams]).toEqual([['from', from]]);
+    expect(host.textContent).not.toContain(m.library_collections_first_page());
   });
 });
 
@@ -307,14 +310,14 @@ test('Creator statement incomplete error refused and preparing states preserve h
         ['cursor', cursor],
         ['from', from],
       ]);
-      expect([...link(host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+      expect([...link(host, visitedPageName('first')).searchParams]).toEqual([['from', from]]);
     }
     await show({ ...initial([]), page: { kind: 'denied' } });
     expect(host.querySelector('#statement-summary, #statement-payment, ul')).toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.statements_denied());
     await show({ ...initial([]), page: { kind: 'preparing' } });
     expect(host.querySelector('[role="status"]')?.textContent).toContain(m.statements_preparing());
-    expect([...link(host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+    expect([...link(host, visitedPageName('first')).searchParams]).toEqual([['from', from]]);
   });
 });
 

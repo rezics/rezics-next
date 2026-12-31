@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useState, type ComponentProps } from 'react';
@@ -51,8 +52,9 @@ function render(view: View) {
 }
 function ready(label: () => string) {
   return async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    await expect(await within(canvasElement).findByRole('heading', { name: label() })).toBeVisible();
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(m.statements_lines_empty());
+    const heading = await within(canvasElement).findByRole('heading', { name: label() });
+    await expect(heading).toBeVisible();
+    await expect(heading.closest('[role="status"]')).toHaveTextContent(m.statements_lines_empty());
   };
 }
 
@@ -61,8 +63,8 @@ export const FirstEmpty: Story = {
   play: async (context) => {
     await ready(m.statement_line_page_reader_first_empty)(context);
     const view = within(context.canvasElement);
-    await expect(view.queryByRole('link', { name: m.statements_restart_lines() })).not.toBeInTheDocument();
-    await expect(view.queryByRole('link', { name: m.statements_next_lines() })).not.toBeInTheDocument();
+    await expect(view.queryByRole('link', { name: visitedPageName('first') })).not.toBeInTheDocument();
+    await expect(view.queryByRole('link', { name: visitedPageName('next') })).not.toBeInTheDocument();
   },
 };
 export const LaterEmpty: Story = {
@@ -70,8 +72,8 @@ export const LaterEmpty: Story = {
   play: async (context) => {
     await ready(m.statement_line_page_reader_page_empty)(context);
     const view = within(context.canvasElement);
-    await expect(view.getByRole('link', { name: m.statements_restart_lines() })).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.statements_next_lines() })).not.toBeInTheDocument();
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toBeVisible();
+    await expect(view.queryByRole('link', { name: visitedPageName('next') })).not.toBeInTheDocument();
   },
 };
 export const LaterEmptyWithContinuation: Story = {
@@ -79,8 +81,8 @@ export const LaterEmptyWithContinuation: Story = {
   play: async (context) => {
     await ready(m.statement_line_page_reader_page_empty)(context);
     const view = within(context.canvasElement);
-    await expect(view.getByRole('link', { name: m.statements_restart_lines() })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.statements_next_lines() })).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 export const FirstEmptyWithContinuation: Story = {
@@ -95,9 +97,9 @@ export const FirstAndNextPreserveAddress: Story = {
     await ready(m.statement_line_page_reader_page_empty)(context);
     const view = within(context.canvasElement);
     for (const [label, expected] of [
-      [m.statements_restart_lines(), [['from', from]]],
+      [visitedPageName('first'), [['from', from]]],
       [
-        m.statements_next_lines(),
+        visitedPageName('next'),
         [
           ['cursor', next],
           ['from', from],
@@ -152,7 +154,7 @@ export const LinesError: Story = {
     const view = within(canvasElement);
     await expect(await view.findByRole('alert')).toHaveTextContent(m.statements_error());
     await expect(view.queryByText(m.statements_lines_empty())).not.toBeInTheDocument();
-    await expect(view.getByRole('link', { name: m.statements_restart_lines() })).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toBeVisible();
   },
 };
 export const Preparing: Story = {
@@ -183,7 +185,7 @@ export const LongExternalReference: Story = {
     await ready(m.statement_line_page_reader_page_empty)(context);
     const main = within(context.canvasElement).getByRole('main');
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
-    for (const label of [m.statements_restart_lines(), m.statements_next_lines()]) {
+    for (const label of [visitedPageName('first'), visitedPageName('next')]) {
       const link = within(main).getByRole('link', { name: label });
       await expect(link).toBeVisible();
       await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

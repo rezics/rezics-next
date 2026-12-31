@@ -465,7 +465,7 @@ export async function startNativeCreatorSalesFixture(): Promise<NativeCreatorSal
           const section = onSales
             ? page.locator('section[aria-labelledby="creator-sales-heading"]')
             : page.locator('body');
-          const nextLink = section.getByRole('link', { name: 'Older sales', exact: true });
+          const nextLink = section.locator('nav a[rel="next"]');
           const nextHref = (await nextLink.count()) ? await nextLink.getAttribute('href') : null;
           const nextAddress = nextHref === null ? null : new URL(nextHref, native.web);
           const next = nextAddress?.searchParams.get('cursor') ?? null;

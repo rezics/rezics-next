@@ -4,9 +4,15 @@ Decision: keep an accepted same-viewer read as display across a healthy CSRF ren
 
 Decision: keep bounded cursor stacks as opaque coordinates in the eligible QueryClient visit, separate from each address-keyed current-read origin; commit a staged target only after the existing current reader admits it.
 
-Decision: a supplied line opens only its ordinary localized public offer reader; browser Back retains the exact statement, line cursor and independent list return address. The destination applies its own admission, adds no private return parameters and implies neither buyer-order access nor a sale-to-statement relation. Failed first-page Next retains the cursor-free Previous target for both independent windows. When Previous already returns to the first page, omit the duplicate restart link.
+Decision: a supplied line opens only its ordinary localized public offer reader; browser Back retains the exact statement, line cursor and independent list return address. The destination applies its own admission, adds no private return parameters and implies neither buyer-order access nor a sale-to-statement relation. When the first continuation fails, both windows retain a single cursor-free way back.
 
 The statement list and one exact statement's source lines each keep at most eight admitted predecessors, their current position, and one raw staged target. Cursors remain opaque and retain the existing 4096 JavaScript code-unit address limit. Each deliberate movement uses the existing bounded current reader and native page limit. A failed movement keeps its raw address for exact Retry without changing the accepted path.
+
+Number each window from its own first page using [visited page navigation](../search/visited-page-navigation.tsx).
+Offer direct links to retained positions and the one supplied continuation. A clipped path keeps its original rank
+and a separate route to the first page when earlier positions are missing. Direct later addresses stay unnumbered
+until restart. Selecting any retained page trims the newer positions only when that page is admitted. Failed and
+unavailable pages offer recovery without assigning a rank. The current page number never implies a last page.
 
 List and line paths are independent. A line path belongs to one statement id and one eligible private visit. A direct address seeds only its current position. Entering another statement starts without line predecessors. `from` remains the supplied list return position and is carried unchanged through line movement.
 
