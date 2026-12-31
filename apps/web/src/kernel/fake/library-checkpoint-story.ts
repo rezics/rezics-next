@@ -2,7 +2,13 @@ import { nativeBodyTarget } from '@rezics/reader/languages';
 import { sameReadingTarget, type CheckpointAddress } from '../../books/reader/checkpoint-api';
 import type { HostedCheckpointPage } from '../../library/continue/hosted-checkpoint-source';
 import type { FakeRoute } from '../fake-modules';
-import { releaseStoryChapter, type ReleaseStoryEdition } from './hosted-book-release-story';
+import {
+  releaseStoryChapter,
+  type ReleaseStoryEdition,
+  prepareChapterComparison,
+  savedAnchor,
+  type ChapterChangeStory,
+} from './hosted-book-release-story';
 import {
   prepareAtlasEditions,
   prepareNumberedChapters,
@@ -14,6 +20,7 @@ import {
 } from './book-catalogue-stress';
 import { storyAccountId } from './identities';
 import {
+  catalogueStressId,
   catalogueStressVolumeSubject,
   harborBook,
   mangaCatalogueStress,
@@ -36,6 +43,7 @@ type Visit = {
   revision: number;
   chapters: Map<string, Promise<Saved | null>>;
   labelsUnavailable?: boolean;
+  reviewing?: boolean;
 };
 let saved: (Visit & { clearedRevisions: Map<string, string> }) | undefined;
 
@@ -54,7 +62,7 @@ async function frenchChapter(edition: ReleaseStoryEdition) {
 }
 
 /** Use the reader's earlier French release even though a newer release is available. */
-function earlierCheckpoint(canonical = false): Promise<Saved> {
+function earlierCheckpoint(canonical = false, blockId?: string): Promise<Saved> {
   return frenchChapter('earlier').then(({ publication, metadata }) => {
     return {
       subjectId: harborBook.id,
@@ -66,11 +74,25 @@ function earlierCheckpoint(canonical = false): Promise<Saved> {
         occurrenceId: metadata.occurrenceId,
         ...(canonical ? {} : { bodyLanguage: metadata.bodyLanguage }),
         ...nativeBodyTarget(metadata.target),
-        documentPosition: null,
+        documentPosition: blockId ? { blockId, offset: 0 } : null,
       },
       metadata,
     };
   });
+}
+
+export function prepareChangedChapter(mode: ChapterChangeStory) {
+  const close = prepareChapterComparison(mode);
+  const dispose = begin({
+    reviewing: true,
+    unavailable: false,
+    revision: 1,
+    chapters: new Map([[harborBook.id, earlierCheckpoint(false, savedAnchor)]]),
+  });
+  return () => {
+    dispose();
+    close();
+  };
 }
 
 export function prepareLibraryChapter(unavailable = false) {
@@ -281,6 +303,28 @@ const write: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/libraryPassageBookmarks',
+    story: async ({ request }) => {
+      const visit = current(request);
+      if (!visit?.reviewing) return;
+      const saved = await visit.chapters.get(harborBook.id);
+      const query = new URL(request.url).searchParams;
+      if (!saved || query.get('catalogueId') !== saved.address.catalogueId) return;
+      const rows =
+        query.get('publicationRevisionId') === saved.address.publicationRevisionId
+          ? [
+              {
+                id: catalogueStressId(970_195),
+                name: 'Before the lights',
+                address: { ...saved.address, documentPosition: { blockId: 'lamp', offset: 0 } },
+              },
+            ]
+          : [];
+      return { status: 200, state: 'ready', rows };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',

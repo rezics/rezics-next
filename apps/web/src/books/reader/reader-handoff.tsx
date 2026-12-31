@@ -13,7 +13,12 @@ import type { HostedBookViewer } from './native-read';
 import { checkReaderSelection, type ReaderAccess } from './native-reader-selection';
 import type { PassageBookmarkChapter } from './passage-bookmarks';
 import { ReaderReview } from './reader-review';
-import { captureReaderSelection, type ReaderAnswer, type ReaderSelection } from './reader-selection';
+import {
+  captureReaderSelection,
+  restoreReaderSelection,
+  type ReaderAnswer,
+  type ReaderSelection,
+} from './reader-selection';
 import type { BookChapterPage } from './source';
 
 export type CheckReading = (chapter: PassageBookmarkChapter, signal: AbortSignal) => Promise<ReaderAccess>;
@@ -101,24 +106,7 @@ export function ReaderHandoff({ page, current, article, locale, viewer, href, ch
   function restore(selection: ReaderSelection) {
     if (returnTo.current !== selection) return;
     returnTo.current = undefined;
-    const { block } = selection;
-    const document = block.ownerDocument;
-    if (
-      document.activeElement !== document.body &&
-      document.activeElement !== block &&
-      document.activeElement !== button.current
-    )
-      return;
-    const range = selection.range();
-    if (!range) return;
-    if (!block.hasAttribute('tabindex')) {
-      block.tabIndex = -1;
-      block.addEventListener('blur', () => block.removeAttribute('tabindex'), { once: true });
-    }
-    block.focus({ preventScroll: true });
-    const target = document.getSelection();
-    target?.removeAllRanges();
-    target?.addRange(range);
+    restoreReaderSelection(selection, button.current);
   }
 
   return (
@@ -262,7 +250,7 @@ function RequestView({
   );
 }
 
-function Evidence({ text, citations }: Pick<ReaderAnswer, 'citations'> & { text: string }) {
+export function Evidence({ text, citations }: Pick<ReaderAnswer, 'citations'> & { text: string }) {
   let end = 0;
   const parts = citations.map((citation, index) => {
     const start = end;

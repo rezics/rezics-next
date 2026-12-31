@@ -1,3 +1,6 @@
+import { ChapterChangeAction } from './chapter-change-action';
+import type { BookReaderNavigation } from './reader-state';
+import type { BookChapterPage } from './source';
 import { BookmarkPassage, usePassageDraft } from './passage-bookmark-draft';
 import { revealReadingTool } from './reader-workspace';
 import { PassageBookmarkRow } from './passage-bookmark-row';
@@ -53,6 +56,8 @@ const nativePassageBookmarks: PassageBookmarkTransport = {
 
 /** The account list is deliberately opened, authorized and mutated independently of device storage. */
 export function AccountPassageBookmarks({
+  page,
+  openChapter,
   chapter,
   title,
   viewer,
@@ -62,6 +67,8 @@ export function AccountPassageBookmarks({
   reopen,
   transport = nativePassageBookmarks,
 }: {
+  page?: BookChapterPage;
+  openChapter?: BookReaderNavigation;
   chapter: PassageBookmarkChapter;
   title: string;
   viewer: string;
@@ -283,6 +290,23 @@ export function AccountPassageBookmarks({
         locale={locale}
         busy={busy}
         elsewhere={!address}
+        changes={
+          address &&
+          page &&
+          openChapter &&
+          !busy &&
+          !retryIntent && (
+            <ChapterChangeAction
+              page={page}
+              chapter={chapter}
+              locale={locale}
+              viewer={{ kind: 'session', subject: viewer }}
+              navigate={openChapter}
+              current={isCurrent}
+              boundary={{ kind: 'bookmark', id, expectedBlockId: address.documentPosition.blockId }}
+            />
+          )
+        }
         open={() => void open(id, address)}
         remove={() => change({ kind: 'remove', id })}
       />

@@ -37,6 +37,13 @@ import {
   readerValid,
 } from './agent-handoff-reader.ts';
 import {
+  ReaderChangeContextSchema,
+  ReaderChangeProposalSchema,
+  readerChangeInstructions,
+  readerChangeMatches,
+  readerChangeValid,
+} from './agent-handoff-reader-change.ts';
+import {
   ReadingContextSchema,
   ReadingProposalSchema,
   readingInstructions,
@@ -62,6 +69,7 @@ export const AgentHandoffSchema = T.Object(
       LibraryContextSchema,
       ListContextSchema,
       ReaderContextSchema,
+      ReaderChangeContextSchema,
       ComparisonContextSchema,
     ]),
   },
@@ -73,6 +81,7 @@ export const AgentHandoffProposalSchema = T.Union([
   LibraryProposalSchema,
   ListProposalSchema,
   ReaderProposalSchema,
+  ReaderChangeProposalSchema,
   ComparisonProposalSchema,
 ]);
 export type AgentHandoff = Static<typeof AgentHandoffSchema>;
@@ -96,6 +105,8 @@ export function isAgentHandoff(value: unknown): value is AgentHandoff {
       return listValid(context);
     case 'reader':
       return readerValid(context);
+    case 'reader-change':
+      return readerChangeValid(context);
     case 'comparison':
       return comparisonValid(context);
   }
@@ -114,6 +125,8 @@ export function handoffInstructions(context: AgentHandoffContext) {
       return listInstructions(context);
     case 'reader':
       return readerInstructions(context);
+    case 'reader-change':
+      return readerChangeInstructions(context);
     case 'comparison':
       return comparisonInstructions(context);
   }
@@ -175,6 +188,8 @@ export function matchesHandoff(context: AgentHandoffContext, value: unknown): va
       return value.kind === context.kind && listMatches(context, value);
     case 'reader':
       return value.kind === context.kind && readerMatches(context, value);
+    case 'reader-change':
+      return value.kind === context.kind && readerChangeMatches(context, value);
     case 'comparison':
       return value.kind === context.kind && comparisonMatches(context, value);
   }

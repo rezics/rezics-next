@@ -206,6 +206,7 @@ export function CurrentChapterAction({
           <CurrentChapterComparison
             page={page}
             current={comparison.address}
+            parent={comparison.parentOccurrenceId}
             next={comparison.next}
             locale={locale}
             busy={loading}

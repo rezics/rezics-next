@@ -39,6 +39,7 @@ export type HostedBookCheckpointControlsProps = {
   isCurrent: () => boolean;
   originalAction?: string | null;
   observed?: string | null;
+  changes?: ReactNode;
   positionReview?: ReactNode;
   save?: () => void;
   clear?: () => void;
@@ -70,6 +71,7 @@ export function HostedBookCheckpointControls({
   originalAction,
   observed,
   positionReview,
+  changes,
   save,
   clear,
   retry,
@@ -346,6 +348,7 @@ export function HostedBookCheckpointControls({
             </ResourceDetailsDialog>
           </>
         ) : null}
+        {changes}
         {replay ? (
           <Button
             size="sm"

@@ -1,5 +1,5 @@
 import { documentVersion, serializeDocument, type DocumentSnapshot } from '@rezics/document';
-import { createIllustrativeBookBody, createIllustrativeBookDocument } from '../../books/reader/illustrative-source';
+import { createIllustrativeBookDocument } from '../../books/reader/illustrative-source';
 import type { BookChapterAddress } from '../../books/reader/source';
 import type { FakeRoute } from '../fake-modules';
 import { catalogueStressId, harborBook } from '../fixtures/book-catalogue-stress';
@@ -106,12 +106,19 @@ export function openingExcerpt() {
   ));
 }
 
-async function makeChapter({ release, structure, revision, text }: (typeof editions)[ReleaseStoryEdition]) {
-  const { exact, exactDocument } = await createIllustrativeBookBody(snapshot(revision, text), postId, revision);
+async function makeChapter(
+  { release, structure, revision, text }: (typeof editions)[ReleaseStoryEdition],
+  stable?: DocumentSnapshot,
+) {
+  const exactDocument = stable
+    ? await createIllustrativeBookDocument(stable)
+    : await createIllustrativeBookDocument(snapshot(revision, text), revision);
+  const exact = { postId, revisionId: revision, sha256: exactDocument.sha256 };
+  const language = stable ? 'en' : 'fr';
   const address: BookChapterAddress = {
     kind: 'chapter',
     publication: { id: catalogueId, structureRevisionId: structure, releaseRevisionId: release },
-    selection: { occurrenceId, bodyLanguage: 'fr', body: exact },
+    selection: { occurrenceId, bodyLanguage: language, body: exact },
   };
   const identity = { kind: 'publication', catalogueId, revisionId: release, sourceRevisionId: structure } as const;
   const occurrence = {
@@ -120,15 +127,70 @@ async function makeChapter({ release, structure, revision, text }: (typeof editi
     position: 0,
     kind: 'chapter',
     availability: 'available',
-    title: releaseStoryChapterTitle,
+    title: stable ? 'Harbor lights' : releaseStoryChapterTitle,
     target: { threadId, ...exact },
-    selectedLanguage: 'fr',
+    selectedLanguage: language,
   } as const;
   return { address, identity, occurrence, text, exactDocument };
 }
 
+export type ChapterChangeStory = 'revised' | 'uncertain' | 'withdrawn';
+const previous = catalogueStressId(970_160);
+export const savedAnchor = 'threshold';
+
+function revisedChapter(edition: ReleaseStoryEdition, uncertain: boolean) {
+  const current = edition === 'current';
+  const base = current ? (uncertain ? 970_180 : 970_170) : 970_160;
+  const passages = [
+    ['harbor', 'At dusk a mist settled over the harbor.'],
+    ['bell', 'The pier bell rang three times.'],
+    ['skiff', 'A skiff passed under the arches.'],
+    ['lamp', current ? 'Mina lit two lanterns by the window.' : 'Mina lit one lantern by the window.'],
+    [current && uncertain ? 'replacement' : savedAnchor, 'Inside her coat pocket she found a letter.'],
+    ['later', current ? 'The letter bore the name of the captain.' : 'The letter bore an unfamiliar name.'],
+  ] as const;
+  const ordered = current ? [passages[0], passages[2], passages[1], ...passages.slice(3)] : passages;
+  return makeChapter(
+    {
+      release: catalogueStressId(base),
+      structure: catalogueStressId(base + 1),
+      revision: catalogueStressId(base + 2),
+      text: passages[0][1],
+    },
+    {
+      version: documentVersion,
+      profile: 'text',
+      doc: {
+        type: 'doc',
+        content: ordered.map(([id, text]) => ({
+          type: 'paragraph',
+          attrs: { id },
+          content: [{ type: 'text', text }],
+        })),
+      },
+    },
+  );
+}
+
+const revisions = new Map<string, ReturnType<typeof makeChapter>>();
+let review: { mode: ChapterChangeStory } | undefined;
+export function prepareChapterComparison(mode: ChapterChangeStory) {
+  const fixture = { mode };
+  review = fixture;
+  return () => {
+    if (review === fixture) review = undefined;
+  };
+}
+
+export function comparisonStoryChapter(mode: ChapterChangeStory, edition: ReleaseStoryEdition) {
+  const key = edition === 'current' && mode === 'uncertain' ? mode : edition;
+  if (!revisions.has(key)) revisions.set(key, revisedChapter(edition, mode === 'uncertain'));
+  return revisions.get(key)!;
+}
+
 let chapters: Record<ReleaseStoryEdition, ReturnType<typeof makeChapter>> | undefined;
 export function releaseStoryChapter(edition: ReleaseStoryEdition) {
+  if (review) return comparisonStoryChapter(review.mode, edition);
   chapters ??= { earlier: makeChapter(editions.earlier), current: makeChapter(editions.current) };
   return chapters[edition];
 }
@@ -159,7 +221,7 @@ function publication(
       if (query.get('kind') !== 'publication' || query.has(source ? 'targetPostId' : 'targetDocumentId'))
         return { status: 404, code: 'not_found' };
       const release = query.get('revisionId');
-      const edition = release === editions.earlier.release ? 'earlier' : 'current';
+      const edition = release === (review ? previous : editions.earlier.release) ? 'earlier' : 'current';
       const { identity, occurrence, exactDocument } = await (source ? source.read() : releaseStoryChapter(edition));
       if (release !== null && release !== identity.revisionId) return { status: 404, code: 'not_found' };
       const path = match?.[1];
@@ -177,7 +239,7 @@ function publication(
             ? { estimates: { chapterCount: 1, characterCount: 62, wordCount: 11 } }
             : {}),
         };
-      if (withdrawal && edition === 'earlier') return { status: 403, code: 'denied' };
+      if ((withdrawal || review?.mode === 'withdrawn') && edition === 'earlier') return { status: 403, code: 'denied' };
       if (path === '/children' || path === '/outline') {
         return { status: 200, ...identity, items: [occurrence], nextCursor: null };
       }

@@ -9,6 +9,7 @@ import { sameBookBody, type BookChapterAddress, type BookChapterPage } from './s
 export function CurrentChapterComparison({
   page,
   current,
+  parent,
   next,
   locale,
   busy,
@@ -16,6 +17,7 @@ export function CurrentChapterComparison({
 }: {
   page: BookChapterPage;
   current: BookChapterAddress;
+  parent?: string | null;
   next: CurrentSuccessor;
   locale: Locale;
   busy: boolean;
@@ -40,6 +42,9 @@ export function CurrentChapterComparison({
           : m.gaprelease_other_revision({}, options)}{' '}
         {language}
       </p>
+      {parent !== undefined &&
+        page.releaseParentOccurrenceId !== undefined &&
+        page.releaseParentOccurrenceId !== parent && <p>{m.ai_handoff_reader_change_moved({}, options)}</p>}
       {next.state === 'end' && <p>{m.gaprelease_end({}, options)}</p>}
       {next.state === 'unavailable' && <p>{m.gaprelease_next_unavailable({}, options)}</p>}
       {next.state === 'available' && (

@@ -346,6 +346,8 @@ plus one native next slot in the observed current release. The reader compares t
 revision, digest and language locally. Different selections can follow from language fallback. The result
 describes neither a textual edit nor the reader's progress. Compare successor order only when both releases
 provide evidence. A withheld or sparse slot cannot prove an end and never triggers another page.
+A different verified parent indicates a chapter move. To compare the wording before a saved place,
+use the separate [Bookmarks review](progress.md#review-changes-at-a-saved-place).
 
 **Continue to the next chapter in the current publication** rechecks the anchor, the displayed successor
 and the public head before opening the exact successor in its own parent. A mismatch keeps the original

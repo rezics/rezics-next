@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BookmarkSource } from './checkpoint-group';
 import type { ReaderPassagePosition } from './checkpoint-position';
@@ -29,6 +29,7 @@ export function PassageBookmarkRow({
   remove,
   retained,
   elsewhere,
+  changes,
 }: {
   name: string;
   source?: BookmarkSource;
@@ -43,6 +44,7 @@ export function PassageBookmarkRow({
   remove: () => void;
   retained?: boolean;
   elsewhere?: boolean;
+  changes?: ReactNode;
 }) {
   const [confirming, setConfirming] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -160,6 +162,7 @@ export function PassageBookmarkRow({
           </AlertDialogContent>
         </AlertDialog>
       </div>
+      {changes}
     </li>
   );
 }
