@@ -6446,6 +6446,13 @@ CREATE INDEX erasure_agent_identity_intent_decided_by ON access.agent_identity_i
 
 
 --
+-- Name: erasure_agent_identity_intent_open; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_agent_identity_intent_open ON access.agent_identity_intent USING btree (account_id, route, direction, receipt_id) WHERE (NOT minimized);
+
+
+--
 -- Name: erasure_agent_identity_intent_requested_by; Type: INDEX; Schema: access; Owner: -
 --
 

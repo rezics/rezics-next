@@ -29,7 +29,7 @@ export type AuthoredFieldView = AuthoredFieldResult &
     anchor: string | null;
     candidate: string;
     revision: number;
-    authorAccountId: string;
+    authorAccountId: string | null;
     licence: string;
     language: string;
     availability: 'available' | 'erased';

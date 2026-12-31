@@ -9,7 +9,13 @@ CREATE INDEX erasure_coordinator_due ON access.erasure (coordinator_due, route, 
 CREATE INDEX erasure_late_open_by_event ON access.erasure_late_item (participant, locator, route, account_id)
   WHERE resolved_at IS NULL;
 
+-- The source prefix survives minimization as an immutable skeleton. Select
+-- only actual live writer intents when closing a Semantic source home.
+CREATE INDEX erasure_agent_identity_intent_open ON access.agent_identity_intent
+  (account_id, route, direction, receipt_id) WHERE NOT minimized;
+
 -- migrate:down
+DROP INDEX access.erasure_agent_identity_intent_open;
 DROP INDEX access.erasure_late_open_by_event;
 DROP INDEX access.erasure_coordinator_due;
 DROP INDEX access.erasure_native_due;

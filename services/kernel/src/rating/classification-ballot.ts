@@ -1,3 +1,4 @@
+import { ratingHistoryCommand } from './history-command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import type { Pool } from 'pg';
@@ -280,7 +281,7 @@ export function createClassificationBallotCommands(config: Dependencies) {
   // The shared runner supplies actor-home receipt ordering and the current Account floor.
   // Subject/resource admission is independently anchored in Semantic before each receipt lookup.
   const runner = createLibraryCommandRunner({
-    ...(capabilities.command ? { command: capabilities.command } : {}),
+    command: ratingHistoryCommand(capabilities.command),
     pool,
     ...(clock === undefined ? {} : { clock }),
   });

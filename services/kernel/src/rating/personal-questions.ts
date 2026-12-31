@@ -1,3 +1,4 @@
+import { ratingHistoryCommand } from './history-command.ts';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, commandAttemptDeadline } from '../command/command.ts';
@@ -53,7 +54,7 @@ export function personalQuestions(deps: Dependencies) {
   const runner = createLibraryCommandRunner({
     pool: deps.pool,
     clock: capabilities.clock,
-    ...(capabilities.command && { command: capabilities.command }),
+    command: ratingHistoryCommand(capabilities.command),
   });
   async function resolve(actor: Actor, id: string, deadline: number) {
     if (routeOf(id) === null) throw new LibraryNotFoundError();

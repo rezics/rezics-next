@@ -1,3 +1,4 @@
+import { declareContentHistory } from './erasure-history.ts';
 import type { Pool } from 'pg';
 import { isZoneImagePurpose, type ZoneImagePurpose } from '@rezics/composition';
 import { createHash } from 'node:crypto';
@@ -550,6 +551,7 @@ export async function reserveMedia(
       });
       insertedTransaction = command.transactionId;
       await initializeResourceGrants(tx, { resource, type: 'content.media', creator: owner.accountId });
+      await declareContentHistory(tx, 'content.media.reserve', owner.accountId, 1, containerId);
       return {
         value: { mediaId },
         events: [
@@ -771,6 +773,7 @@ export async function completeMedia(
         transaction_id: command.transactionId,
       });
       if (!rows) throw new GrantDeniedError();
+      await declareContentHistory(tx, 'content.media.complete', owner.accountId, 1, body.containerId);
       return {
         value: { mediaId, state: 'uploaded' as const },
         events: [

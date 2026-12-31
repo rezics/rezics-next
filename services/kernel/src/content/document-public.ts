@@ -43,7 +43,7 @@ function authoredMetadata() {
     candidateId: metadata().candidateId,
     revision: metadata().revision,
     origin: t.Literal('account'),
-    author: t.String({ format: 'uuid' }),
+    author: t.Union([t.String({ format: 'uuid' }), t.Null()]),
     licence: t.String(),
     language: metadata().language,
     digest: metadata().digest,

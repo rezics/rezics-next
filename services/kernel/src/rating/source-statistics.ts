@@ -1,4 +1,5 @@
-import { runCommand, noEffect, principalCommandIdentity } from '../command/command.ts';
+import { ratingHistoryCommand } from './history-command.ts';
+import { noEffect, principalCommandIdentity } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
@@ -341,7 +342,7 @@ export function createSourceStatisticCommands(config: CommandDependencies) {
     const route = validate(input.source, input.subjectId, input.value, input.authorization);
     const tuple = tupleFor(config.routeKey, effectiveAlias(input.source, input.value), input.value.sourceRecordId);
     const preparedFence = await readFenceSnapshot(config, tuple, input.deadline);
-    const outcome = await (ratingCapabilities(config).command ?? runCommand)(
+    const outcome = await ratingHistoryCommand(ratingCapabilities(config).command)(
       config.pool,
       {
         partition: partitionOf(route),
@@ -428,7 +429,7 @@ export function createSourceStatisticCommands(config: CommandDependencies) {
     if (input.actor.kind !== 'account') throw new GrantDeniedError();
     const route = validateClear(input.source, input.subjectId, input.value, input.authorization);
     const identity = principalCommandIdentity(input.actor);
-    return (ratingCapabilities(config).command ?? runCommand)(
+    return ratingHistoryCommand(ratingCapabilities(config).command)(
       config.pool,
       {
         ...identity,

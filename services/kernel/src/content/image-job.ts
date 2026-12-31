@@ -1,3 +1,4 @@
+import { declareImageHistory } from './erasure-history.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { CommandUnavailableError, runCommand } from '../command/command.ts';
@@ -113,6 +114,7 @@ export async function processImage(pool: Pool, storage: MediaStorage, mediaId: M
         if (media.state !== 'uploaded') throw new Error('Image has not been uploaded');
         const crop = storedCrop(media.crop);
         checkDeadline();
+        await declareImageHistory(tx, media.uploader_id, media.container_id);
         const bytes = await storage.get(media.key);
         checkDeadline();
         // Missing storage is retryable: a successful upload may not yet be readable.

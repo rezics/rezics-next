@@ -11,7 +11,7 @@ import { ContentNotFoundError } from './read-errors.ts';
 type Image = Readonly<{
   media_id: string;
   container_id: string;
-  uploader_id: string;
+  uploader_id: string | null;
   claimed_at: string | null;
 }>;
 

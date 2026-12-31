@@ -1,3 +1,4 @@
+import { declareImageHistory } from './erasure-history.ts';
 import { checkMediaImportRequest, type MediaImportRequest } from '@rezics/definitions/media-import';
 import { runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
@@ -26,8 +27,9 @@ class UnchangedImport extends Error {
     super('Import is already terminal');
   }
 }
-const processable = (row: Work | null | undefined): row is Work =>
+const processable = (row: Work | null | undefined): row is Work & { uploader_id: string } =>
   !!row &&
+  row.uploader_id !== null &&
   row.purpose === 'cover' &&
   row.state === 'reserved' &&
   !row.erased &&
@@ -165,6 +167,7 @@ export async function processImportedMedia(
         if (!processable(row)) throw new UnchangedImport(row);
         if (!prepared || evidence(row) !== evidence(prepared))
           throw new Error('Import source changed during preparation');
+        await declareImageHistory(tx, row.uploader_id, row.container_id);
         let code: string | null = invalidEvidence ? 'source-evidence' : fenceClosed ? 'source-fenced' : null;
         let fetched: Awaited<ReturnType<typeof fetchSourceImage>> | undefined;
         let mediaType: string | undefined;

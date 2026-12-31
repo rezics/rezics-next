@@ -1,3 +1,4 @@
+import { ratingHistoryCommand } from './history-command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import type { Pool } from 'pg';
 import { GrantDeniedError, createLibraryCommandRunner } from './dependencies.ts';
@@ -66,7 +67,8 @@ export function createRatingIdentityRepairCommands(config: {
   // Same native account, scope and authentication-epoch authorization as ordinary Rating vote commands.
   const runner = createLibraryCommandRunner({
     ...config,
-    ...(config.capabilities ? { command: config.capabilities.command, clock: config.capabilities.clock } : {}),
+    command: ratingHistoryCommand(config.capabilities?.command),
+    ...(config.capabilities ? { clock: config.capabilities.clock } : {}),
   });
   // Omitting producer is the focused seam. Ordinary module/host composition binds Semantic's factory.
   const producer = config.producer ?? unavailableRatingIdentityProducer;

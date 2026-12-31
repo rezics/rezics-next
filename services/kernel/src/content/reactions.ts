@@ -1,3 +1,4 @@
+import { declareContentHistory } from './erasure-history.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
@@ -299,6 +300,7 @@ async function mutate(
       // advancing the aggregate watermark. Authorization still precedes replay.
       const changed = rows[0];
       if (changed?.targetConflict) throw new ContentNotFoundError();
+      await declareContentHistory(tx, commandKind, actor.accountId, changed ? 1 : 0);
       if (!changed) return noEffect(body);
       return {
         value: body,
