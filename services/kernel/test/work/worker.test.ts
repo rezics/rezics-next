@@ -98,6 +98,7 @@ test('worker configuration names invalid variables without revealing values', ()
     'semantic',
     'search',
     'imports',
+    'openings.evaluate',
     'content',
     'retention',
   ]);
@@ -332,7 +333,12 @@ test.each([0, 2])(
         .map((line) => JSON.parse(line.slice('worker: startup '.length)) as { phase: string; state: string });
       expect(phases.filter(({ state }) => state === 'failed')).toEqual([]);
       const semantic = phases.filter(({ state, phase }) => state === 'ready' && phase.startsWith('service.semantic.'));
-      expect(semantic).toHaveLength(relations ? 4 : 3);
+      // Subject repair, three scheduled maintenance pages, review/relations,
+      // optional separate relations and the canonical source drain in reverse.
+      const serviceCount = relations ? 7 : 6;
+      expect(semantic.map(({ phase }) => phase)).toEqual(
+        Array.from({ length: serviceCount }, (_, index) => `service.semantic.${serviceCount - index - 1}.stop`),
+      );
       expect(
         phases
           .filter(({ state, phase }) => state === 'ready' && phase.startsWith('shutdown.'))
