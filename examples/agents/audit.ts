@@ -18,6 +18,9 @@ type Definition = {
 
 const scope =
   'Offline host declarations against contracts/openapi.json. Exact host approvals are absent. Installation and authorization are unknown.';
+const registered = new Set<string>(agentTopics);
+// Continuity selects its operation by opening an active assignment. Never open or invent a task for reporting.
+const offlineTopics = agentTopics.filter((topic: string) => topic !== 'continuity');
 const byName = (a: string, b: string) => a.localeCompare(b, 'en');
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort(byName);
 const offline = async (): Promise<never> => {
@@ -39,14 +42,6 @@ async function describe(topics: readonly Topic[], profile: Profile) {
       allowDiscard: true,
       allowLibraryExport: topics.some((topic) => topic === 'library'),
     }),
-    ...(account &&
-      topics.some((topic: string) => topic === 'continuity') && {
-        continuity: {
-          taskId: '00000000-0000-7000-8000-000000000002',
-          assistantId: '00000000-0000-7000-8000-000000000003',
-          store: { load: () => ({ version: 0, value: null }), save: () => false },
-        },
-      }),
   };
   const host = rezicsAgent(options);
   const tools = new Map<string, Policy>();
@@ -63,7 +58,7 @@ async function registry() {
   const selections = new Map<string, Record<Profile, string[]>>();
   for (const profile of ['guest', 'account'] as const) {
     const common = await describe([], profile);
-    const combined = await describe(agentTopics, profile);
+    const combined = await describe(offlineTopics, profile);
     const add = (name: string, policy: Policy) => {
       const tool: Tool = tools.get(name) ?? { name, profiles: {} };
       const previous = tool.profiles[profile];
@@ -78,7 +73,7 @@ async function registry() {
       shared.add(name);
       add(name, policy);
     }
-    for (const topic of agentTopics) {
+    for (const topic of offlineTopics) {
       const entries = await describe([topic], profile);
       const names: Record<Profile, string[]> = selections.get(topic) ?? { guest: [], account: [] };
       names[profile] = sorted([...entries.keys()].filter((name) => !common.has(name)));
@@ -103,7 +98,7 @@ async function topicRows(selections: Map<string, Record<Profile, string[]>>) {
   const folders = (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory() && entry.name.startsWith('rezics-'))
     .map((entry) => entry.name.slice('rezics-'.length));
-  const topics = sorted([...selections.keys(), ...manifest.skills.map((skill) => skill.topic), ...folders]);
+  const topics = sorted([...registered, ...manifest.skills.map((skill) => skill.topic), ...folders]);
   return Promise.all(
     topics.map(async (topic) => {
       const name = 'rezics-' + topic;
@@ -120,7 +115,8 @@ async function topicRows(selections: Map<string, Record<Profile, string[]>>) {
       else if (/^---\r?\nname:\s*(\S+)/.exec(source)?.[1] !== name) skill = 'wrong-name';
       return {
         topic,
-        registered: selections.has(topic),
+        registered: registered.has(topic),
+        skipped: registered.has(topic) && !selections.has(topic) ? 'Requires an active host assignment' : undefined,
         skill,
         file: source === undefined ? null : href,
         ...selections.get(topic),
@@ -183,7 +179,8 @@ async function audit() {
     .map((operationId) => ({ operationId, tools: links.get(operationId)! }));
   const linked = operations.filter((op) => op.tools.length).length;
   const summary = {
-    topics: selections.size,
+    topics: registered.size,
+    sampledTopics: selections.size,
     topicsWithSkill: topics.filter((row) => row.registered && row.skill === 'matched').length,
     tools: tools.length,
     localTools: local.length,
@@ -202,9 +199,9 @@ function overview(report: Report) {
   const { scope, summary, topics, families, unknown, withoutLinks } = report;
   console.log(scope);
   console.log(JSON.stringify(summary, null, 2));
-  console.log('\nTopic\tSkill\tGuest\tAccount');
+  console.log('\nTopic\tSkill\tGuest\tAccount\tSkipped');
   for (const row of topics)
-    console.log([row.topic, row.skill, row.guest?.length ?? '-', row.account?.length ?? '-'].join('\t'));
+    console.log([row.topic, row.skill, row.guest?.length ?? '-', row.account?.length ?? '-', row.skipped ?? ''].join('\t'));
   console.log('\nShared tools', report.shared.join(', '));
   if (report.combinedOnly.length) console.log('Combined topics only', report.combinedOnly.join(', '));
   console.log('\nFamilies with unlinked operations (unlinked / declared)');
