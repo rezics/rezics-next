@@ -11,6 +11,26 @@ export const toolbar = {
   initialGlobals: { theme: 'light', locale: 'en' },
 };
 
+/** Include only in catalogues that can switch the visitor behind their recorded requests. */
+export const visitorToolbar = {
+  ...toolbar,
+  globalTypes: {
+    ...toolbar.globalTypes,
+    visitor: {
+      description: 'Visitor',
+      toolbar: {
+        title: 'Visitor',
+        dynamicTitle: true,
+        items: [
+          { value: 'member', title: 'Signed in' },
+          { value: 'guest', title: 'Guest' },
+        ],
+      },
+    },
+  },
+  initialGlobals: { ...toolbar.initialGlobals, visitor: 'member' },
+};
+
 export const viewport = {
   options: {
     panel320: { name: 'Narrow panel 320', styles: { width: '320px', height: '844px' }, type: 'mobile' },

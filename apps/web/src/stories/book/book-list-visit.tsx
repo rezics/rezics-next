@@ -1,7 +1,7 @@
-import { useLayoutEffect, useMemo, type ComponentProps } from 'react';
+import { useCallback, type ComponentProps } from 'react';
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { selectBookListReview, type BookListScenario } from '../../kernel/fake/a-collection-review';
 import { classicCatalogueBooks, reviewBooks, reviewId } from '../../kernel/fixtures/collection-showcase';
-import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory } from '../page';
 
 const themes = { id: reviewId(7600), label: 'Story themes' };
@@ -27,21 +27,19 @@ export const browseBooks = {
 /** The actual entry, Search, Subject and Library routes share one router for the whole visit. */
 export function BookListVisit({
   path = '/books?view=catalogue',
-  member = false,
   scenario = 'ready',
   ...visit
 }: Pick<ComponentProps<typeof PageStory>, 'onReady'> & {
   path?: string;
-  member?: boolean;
   scenario?: BookListScenario;
 }) {
-  const locale = getLocale();
-  useMemo(() => selectBookListReview(scenario), [scenario, locale, member, path]);
-  useLayoutEffect(() => {
-    selectBookListReview(scenario, false);
+  const prepareFixture = useCallback(() => {
+    const release = prepareStoryServerRequests();
+    selectBookListReview(scenario);
     return () => {
       selectBookListReview(undefined, false);
+      release();
     };
-  }, [scenario, locale, member, path]);
-  return <PageStory {...visit} previewNewTabs visitor={member ? 'Signed In' : 'Signed Out'} path={path} />;
+  }, [scenario]);
+  return <PageStory {...visit} previewNewTabs path={path} prepareFixture={prepareFixture} />;
 }

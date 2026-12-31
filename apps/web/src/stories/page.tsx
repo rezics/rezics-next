@@ -3,6 +3,7 @@ import { checkoutCurrentVisit } from '../session/index';
 import { VideoReaderContext } from '../video/sources';
 import { storyVideoReader } from './support/video-reader';
 import { WorkAudienceProvider, workAudienceFixtures } from './support/work-audience-fixture';
+import { useStoryVisitor, type StoryVisitor } from './support/visitor';
 import { StorySavedResources } from './support/story-saved-resources';
 import { SettingsAccounts } from '../routes/-settings-accounts';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
@@ -158,12 +159,20 @@ export type PreparePageFixture = () => void | (() => void);
 
 export type PageStoryContext = { router: AnyRouter; queryClient: QueryClient };
 
+function retireVisit(router: AnyRouter, queryClient: QueryClient) {
+  for (const match of router.state.matches) match.abortController.abort();
+  router.clearCache();
+  router.history.destroy();
+  void queryClient.cancelQueries();
+  queryClient.clear();
+}
+
 /** Each story enters the generated application route tree at its localized public URL. */
 export function PageStory({
-  visitor,
-  accountId,
+  visitor: fixedVisitor,
+  accountId: memberAccount,
   path,
-  credentialMode = anonymousReadMode,
+  credentialMode: recordedMode,
   ratings,
   ratingsFixture,
   audienceFixture,
@@ -175,7 +184,7 @@ export function PageStory({
   nativeFavorites = false,
   onReady,
 }: {
-  visitor: 'Signed In' | 'Signed Out';
+  visitor?: StoryVisitor | undefined;
   accountId?: string | undefined;
   path: string;
   credentialMode?: ReadCredentialMode;
@@ -193,6 +202,10 @@ export function PageStory({
   /** Let a routed story drive current admission and history through this page's actual owners. */
   onReady?: (context: PageStoryContext) => void | (() => void);
 }) {
+  const visitor = useStoryVisitor(fixedVisitor);
+  const accountId = visitor === 'Signed In' ? memberAccount : undefined;
+  // Preserve deliberate public reads under a fixed account. Toolbar visits use the selected session.
+  const credentialMode = recordedMode ?? (!fixedVisitor && visitor === 'Signed In' ? 'session' : anonymousReadMode);
   // Keep the story entry bound to the toolbar. A language choice inside the
   // page has its own destination and must not reset the visit to the entry.
   const toolbar = useLocale();
@@ -307,11 +320,7 @@ export function PageStory({
       unsubscribeLocale();
       releaseHistory?.();
       unbind();
-      for (const match of router.state.matches) match.abortController.abort();
-      router.clearCache();
-      router.history.destroy();
-      void queryClient.cancelQueries();
-      queryClient.clear();
+      retireVisit(router, queryClient);
       releaseFixture?.();
       releaseLikes?.();
       releaseZoneFollow?.();
@@ -356,15 +365,17 @@ export function PageStory({
 /** Render a connected region with the same request, query, locale and theme context as a page story, without the site shell. */
 export function PatternStory({
   children,
-  visitor = 'Signed Out',
-  accountId,
+  visitor: fixedVisitor,
+  accountId: memberAccount,
   path = '/',
 }: {
   children: React.ReactNode;
-  visitor?: 'Signed In' | 'Signed Out';
+  visitor?: StoryVisitor | undefined;
   accountId?: string | undefined;
   path?: string;
 }) {
+  const visitor = useStoryVisitor(fixedVisitor);
+  const accountId = visitor === 'Signed In' ? memberAccount : undefined;
   const entry = localizedEntry(path);
   setStoryRequestContext({ visitor, accountId, url: entry });
   const { router, queryClient } = useMemo(() => {
@@ -379,6 +390,7 @@ export function PatternStory({
     });
     return { router, queryClient };
   }, [entry, visitor, accountId]);
+  useLayoutEffect(() => () => retireVisit(router, queryClient), [router, queryClient]);
   return (
     <PatternChildren.Provider value={children}>
       <QueryClientProvider client={queryClient}>

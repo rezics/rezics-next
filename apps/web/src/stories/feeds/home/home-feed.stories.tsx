@@ -83,12 +83,12 @@ function memberHome() {
 
 export const Continuous: Story = {
   name: 'Read beyond the first recommendations and resume after an interruption',
-  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="continuous" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="continuous" />,
 };
 
 export const NewItems: Story = {
   name: 'New items while reading · check after one minute and return to the same place',
-  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="arrivals" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="arrivals" />,
 };
 
 export const ContinuousInteraction: Story = {
@@ -101,6 +101,7 @@ export const ContinuousInteraction: Story = {
   ],
   tags: ['!dev', 'interaction'],
   name: 'Interaction · retry an interruption and keep reading as earlier items roll off',
+  globals: { visitor: 'member' },
   render: Continuous.render!,
   play: async (context) => {
     await pageReady(context);
@@ -157,6 +158,7 @@ export const PaginatedInteraction: Story = {
       </FeedBrowsingMode>
     ),
   ],
+  globals: { visitor: 'member' },
   render: Continuous.render!,
   play: async (context) => {
     await pageReady(context);
@@ -188,8 +190,8 @@ export const PaginatedInteraction: Story = {
 };
 
 export const SignedIn: Story = {
-  name: 'Member reading and recommendations',
-  render: memberHome,
+  name: 'Reading and recommendations',
+  render: () => <ReadingHome path={pagePaths.home} />,
 };
 
 export const SavedBook: Story = {
@@ -394,7 +396,8 @@ export const ContinuationInteraction: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed out',
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
+  globals: { visitor: 'guest' },
+  render: () => <ReadingHome path={pagePaths.home} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -412,17 +415,17 @@ export const SignedOut: Story = {
 
 export const PortraitRecommendation: Story = {
   name: 'Subject introduction with a portrait cover',
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="portrait-reading" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="portrait-reading" />,
 };
 
 export const IllustratedRecommendation: Story = {
   name: 'Subject introduction with one photo',
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="illustrated-reading" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="illustrated-reading" />,
 };
 
 export const Postcards: Story = {
   name: 'Introductions, an illustrated post and an unnamed publisher',
-  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="postcards" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="postcards" />,
 };
 
 export const ReadRecommendation: Story = {
