@@ -4,6 +4,7 @@ import { nativeReceiptKeyCandidates } from '../command/receipt-key.ts';
 import { jsonParameter } from '../database/json.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
+import { observeRetiredLibraryBulkReceipts } from '../history/application/index.ts';
 import { partitionOf, routeOf, ROUTES } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { shareAccount } from './access-port.ts';
@@ -99,6 +100,16 @@ export async function expireCollectionBulkPage(
         return noEffect(next);
       const revision = page?.revision ?? root.revision;
       const ordinals = await nativeSourceQuery(tx, targets, { ...key, after_ordinal: page?.ordinal ?? -1n });
+      const retired =
+        destination !== route && root.confirmed && ordinals.length
+          ? await observeRetiredLibraryBulkReceipts(tx, {
+              accountRoute: route,
+              accountId,
+              operationId,
+              partition,
+              ordinals,
+            })
+          : undefined;
       const removed =
         destination === route
           ? await nativeSourceQuery(tx, releaseLocal, { ...key, ordinals })
@@ -108,6 +119,7 @@ export async function expireCollectionBulkPage(
               keys: jsonParameter(
                 ordinals.map((ordinal) => ({
                   ordinal: String(ordinal),
+                  retired_transaction_id: retired?.get(ordinal) ?? null,
                   candidates: nativeReceiptKeyCandidates(
                     tx,
                     'library.collectionBulk.target',
@@ -121,7 +133,7 @@ export async function expireCollectionBulkPage(
       const end = await nativeSourceQuery(tx, finish, { ...key, revision, last_ordinal: ordinal });
       if (!end) throw new Error('Bulk expiry failed to inspect its remaining targets');
       const value = end.more ? { ...next, page: { ordinal, revision } } : next;
-      return removed.length || end.removed
+      return removed.length || end.removed || end.held
         ? { value, events: [{ type: BULK_CHANGED_EVENT, subject: accountId, data: { operationId } }] }
         : noEffect(value);
     },

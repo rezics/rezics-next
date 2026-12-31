@@ -2,13 +2,16 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import type { DurableInitiatorRecord } from '../../src/access/durable-initiator.ts';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
-import { noEffect, runCommand } from '../../src/command/command.ts';
+import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { sealHistoryAccount } from '../../src/history/adapters/gates.ts';
 import { libraryBulkReceiptReadiness } from '../../src/history/adapters/library-bulk-receipts.ts';
-import type { HistoryArtifact } from '../../src/history/contract/index.ts';
+import { registerLibraryBulkReceiptConsumer } from '../../src/history/adapters/composition.ts';
+import { minimizeHistoryReceipt } from '../../src/history/adapters/receipt.ts';
+import { recordHistoryReceivingProof } from '../../src/history/adapters/receiving.ts';
+import { HistoryRegistry, type HistoryArtifact, type HistoryBarrier } from '../../src/history/contract/index.ts';
 import { HistorySealedError } from '../../src/history/contract/errors.ts';
 import { ACCOUNT_ROLE_BITS as R } from '../../src/history/contract/contracts.ts';
-import { decodeLocator } from '../../src/history/contract/locator.ts';
+import { decodeLocator, encodeLocator } from '../../src/history/contract/locator.ts';
 import { commandHistoryKind } from '../../src/history/application/records.ts';
 import {
   confirmCollectionBulk,
@@ -33,8 +36,10 @@ import {
 import { testTokens } from '../support/test-kernel.ts';
 
 let f: CollectionBatchFixture;
+const history = new HistoryRegistry();
 
 beforeAll(async () => {
+  registerLibraryBulkReceiptConsumer({ history });
   f = await createCollectionBatchFixture();
 }, 120_000);
 
@@ -208,10 +213,36 @@ async function expectTargetHistory(
   };
 }
 
-test('remote add and remove receipts retain verified actor and curator roles with exact event scopes', async () => {
+async function withErasureBarrier<T>(
+  actor: AccountActor,
+  partition: number,
+  receive: (tx: CommandTransaction, barrier: HistoryBarrier) => Promise<T>,
+): Promise<T> {
+  const route = routeOf(actor.accountId)!;
+  await createLifecycleCommands({ pool: f.pool, access: f.access }).tombstone(
+    { actor, deadline: Date.now() + 30_000 },
+    { accountId: actor.accountId, key: entryKey() },
+  );
+  const result = await runCommand<T>(
+    f.pool,
+    { maintenance: true, partition, deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const { rows } = await tx.query<{ version: number; at: string }>(
+        'SELECT version,at::text AS at FROM access.erasure WHERE route=$1 AND account_id=$2',
+        [route, actor.accountId],
+      );
+      if (!rows[0]) throw new Error('Missing terminal Library source barrier');
+      await sealHistoryAccount(tx, partition, route, actor.accountId);
+      return noEffect(await receive(tx, { accountRoute: route, accountId: actor.accountId, ...rows[0] }));
+    },
+  );
+  return result.value;
+}
+
+test('remote add and removal keep actor and curator proof through curator erasure, expiry and a late ACK', async () => {
   expect(commandHistoryKind(4000)).toBe('library.collectionBulk.target');
   const { actor } = await f.identity([...batchScopes, 'account:delete'], 2);
-  const curator = await f.identity(batchScopes, 1);
+  const curator = await f.identity([...batchScopes, 'account:delete'], 1);
   const collection = (
     await f.commands.createCollection(
       curator.actor,
@@ -295,6 +326,19 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   // Lose one remote response until after the retention pass. A native receipt
   // on its own must not release the manifest or allow History to infer an ACK.
   await acknowledgeCollectionBulkOutcome(add.dependencies, added.evidence);
+  // The curator erases first. Its exact native proof closes the acknowledged
+  // add without a second source marker. The removal is still unacknowledged.
+  await withErasureBarrier(curator.actor, addReceipt.partition, async (tx, barrier) => {
+    const job = {
+      partition_no: addReceipt.partition,
+      account_route: barrier.accountRoute,
+      account_id: barrier.accountId,
+    };
+    expect(await libraryBulkReceiptReadiness(tx, removeReceipt, barrier)).toMatchObject({ ready: false });
+    const bytes = Buffer.from(encodeLocator(addReceipt.locator));
+    expect(await minimizeHistoryReceipt(tx, job, bytes, history, barrier)).toBeNull();
+    expect(await recordHistoryReceivingProof(tx, barrier, addReceipt.partition, addReceipt.locator, f.pool)).toBeNull();
+  });
   const expiry = { pool: f.pool, clock: () => new Date(Date.now() + 49 * 3_600_000) };
   const pending = async () =>
     (
@@ -313,38 +357,22 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   expect((await expireCollectionBulkPage(expiry, route))?.operationId).toBe(remove.command.source.id);
   expect(await pending()).toEqual([]);
   const acknowledgements = await f.pool.query(
-    `SELECT r.transaction_id FROM library.bulk_receipt_ack a JOIN core.receipt r
-       ON r.partition_no=$2 AND r.transaction_id=a.transaction_id AND r.payload_state='present'
-       AND sha256(convert_to(r.response::text,'UTF8'))=a.evidence_digest
-     WHERE a.route=$1 AND r.principal_id=$3 AND r.command_kind='library.collectionBulk.target'`,
+    `SELECT r.transaction_id,r.payload_state,sha256(convert_to(r.response::text,'UTF8'))=a.evidence_digest AS exact
+     FROM core.receipt r LEFT JOIN library.bulk_receipt_ack a ON a.route=$1 AND r.transaction_id=a.transaction_id
+     WHERE r.partition_no=$2 AND r.principal_id=$3 AND r.command_kind='library.collectionBulk.target'
+     ORDER BY r.payload_state`,
     [route, addReceipt.partition, actor.accountId],
   );
-  expect(acknowledgements.rows.map((row) => row.transaction_id).sort()).toEqual(
-    [added.evidence.transactionId, removed.evidence.transactionId].sort(),
-  );
+  expect(acknowledgements.rows).toEqual([
+    { transaction_id: added.evidence.transactionId, payload_state: 'minimized', exact: null },
+    { transaction_id: removed.evidence.transactionId, payload_state: 'present', exact: true },
+  ]);
 
-  await createLifecycleCommands({ pool: f.pool, access: f.access }).tombstone(
-    { actor, deadline: Date.now() + 30_000 },
-    { accountId: actor.accountId, key: entryKey() },
-  );
-  const readiness = await runCommand(
-    f.pool,
-    { maintenance: true, partition: addReceipt.partition, deadline: Date.now() + 30_000 },
-    async (tx) => {
-      const { rows } = await tx.query<{ version: number; at: string }>(
-        'SELECT version,at::text AS at FROM access.erasure WHERE route=$1 AND account_id=$2',
-        [route, actor.accountId],
-      );
-      if (!rows[0]) throw new Error('Missing terminal Library source barrier');
-      const barrier = { accountRoute: route, accountId: actor.accountId, ...rows[0] };
-      await sealHistoryAccount(tx, addReceipt.partition, route, actor.accountId);
-      return noEffect([
-        await libraryBulkReceiptReadiness(tx, addReceipt, barrier),
-        await libraryBulkReceiptReadiness(tx, removeReceipt, barrier),
-      ]);
-    },
-  );
-  expect(readiness.value).toEqual([{ ready: true }, { ready: true }]);
+  const readiness = await withErasureBarrier(actor, addReceipt.partition, async (tx, barrier) => [
+    await libraryBulkReceiptReadiness(tx, addReceipt, barrier),
+    await libraryBulkReceiptReadiness(tx, removeReceipt, barrier),
+  ]);
+  expect(readiness).toEqual([{ ready: true }, { ready: true }]);
 });
 
 test('a sealed curator locator fence rolls back the remote target receipt and Collection effect', async () => {

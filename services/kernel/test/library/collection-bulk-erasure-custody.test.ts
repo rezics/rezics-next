@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { CommandTransaction } from '../../src/command/command.ts';
+import { BULK_CHANGED_EVENT } from '../../src/library/collection-bulk-operation.ts';
 import { expireCollectionBulkPage } from '../../src/library/collection-bulk-retention.ts';
 import { registerLibraryBulkReceiptConsumer } from '../../src/history/adapters/composition.ts';
 import { HistoryRegistry } from '../../src/history/contract/index.ts';
@@ -217,6 +218,14 @@ test('live expiry skips a held window, seeks tied operations and retries a fence
       expect(cursor?.operationId).toBe(operationId);
     }
     expect(await expireCollectionBulkPage(expiry, route, cursor!)).toBeNull();
+    // The confirmed operation only changes custody. A blocked page or a
+    // temporary destination fence changes nothing and must emit no event.
+    const changes = await db.admin.query(
+      `SELECT data->>'operationId' AS operation_id FROM core.outbox
+       WHERE partition_no=$1 AND type=$2 AND subject=$3 ORDER BY position,event_seq`,
+      [partitionOf(route), BULK_CHANGED_EVENT, accountId],
+    );
+    expect(changes.rows.map((row) => row.operation_id)).toEqual([held, confirmed, cancelled, local]);
     expect(await remaining()).toEqual([
       { operation_id: held, awaiting_history: true, targets: 100 },
       { operation_id: confirmed, awaiting_history: true, targets: 1 },

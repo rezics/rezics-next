@@ -134,13 +134,19 @@ A tombstone leaves the manifest with the [terminal participant](erasure-particip
 Only [History](../history/adapters/library-bulk-receipts.ts) can authorize receipt minimization under
 [Accounts' barrier](../../../../docs/capabilities/accounts/deletion.md#shared-history-participant).
 
-Deleting an acknowledged remote target at 48 hours used to lose the source evidence required by History.
-Now [remote cleanup](collection-bulk-expiry-remote.sql) verifies the exact source, target, receipt, transaction,
-terminal state and complete response. It atomically replaces the private row with a `bulk_receipt_ack` record
-for the lifetime of the permanent native receipt skeleton. The source route and destination transaction ID
-key a 32-byte SHA-256 digest of the acknowledged PostgreSQL JSONB text. This record contains no account,
-command key, target, operation ID or outcome. It cannot recover a result or authorize a write.
-A conflicting digest prevents removal. The original receipt and every copied account role remain with History.
+[Remote cleanup](collection-bulk-expiry-remote.sql) matches each acknowledgement to the locked source,
+target, request digest, receipt, destination transaction and terminal state. If the original response is
+present, it must match the entire acknowledgement. The same transaction replaces the private row with a
+`bulk_receipt_ack` record for the lifetime of the permanent native receipt skeleton. The source route and
+destination transaction ID key a 32-byte SHA-256 digest of the acknowledged PostgreSQL JSONB text.
+This record contains no account, command key, target, operation ID or outcome. It cannot recover a result
+or authorize a write. A conflicting digest prevents removal.
+
+If a curator or delegating principal erased first, the receipt may already be minimized. In that case
+[History](../history/docs/family-coverage.md#library-bulk-targets) must verify its prior receiving proof
+in this command and return the same destination transaction for that ordinal. The receipt must have a
+cleared response. Library then releases the acknowledged target without writing another marker. A missing
+or contradictory proof keeps the target pending. Live cleanup never changes the receipt or its account roles.
 
 A never-confirmed preview can retire without a receipt only after checking the active destination and every
 retained native key for the exact unused target. A cancellation before confirmation leaves `confirmed_at`
@@ -149,18 +155,20 @@ Two routes in one partition still require the remote proof. A moved, missing or 
 for another pass.
 
 Each pass uses a fixed cutoff and seeks the partial expiry index by route, deadline and operation ID.
-One command locks at most 100 raw ordinals before filtering. Each remote ordinal checks up to four keyed
-versions and the raw key, stopping at two matches. One pass visits at most ten pages per operation and
-removes a header only after proving all children are gone. The cursor advances by the last inspected
+One command locks at most 100 raw ordinals before filtering. For confirmed remote operations, History
+checks the page in one bounded read. Library independently checks each remote ordinal against up to four
+keyed versions and the raw key, stopping at two matches. One pass visits at most ten pages per operation
+and removes a header only after proving all children are gone. The cursor advances by the last inspected
 ordinal and then by the header key, including fully blocked pages and tied deadlines. After a complete
 pass, unresolved operations leave the live index but remain on the account erasure indexes. A late
 [acknowledgement](collection-bulk-acknowledge-operation.sql) reopens live cleanup and changes the revision
-so an older pass cannot put it back on hold.
+so an older pass cannot put it back on hold. A command that removes rows or places an operation on hold
+emits one `bulk.changed` event. A read-only page emits none.
 
 The [native receipt case](../../test/library/collection-bulk-history-producer.test.ts) follows remote addition
-and removal through expiry, a late acknowledgement and terminal History review. The
-[held window](../../test/library/collection-bulk-erasure-custody.test.ts) checks the next target and the next
-operation after a blocked page.
+and removal through curator erasure, expiry, a late acknowledgement and terminal History review. The
+[held window](../../test/library/collection-bulk-erasure-custody.test.ts) checks the next target, the next
+operation and the events after a blocked page.
 
 ## Further action composition
 
