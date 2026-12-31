@@ -161,23 +161,29 @@ export function CreatorEditionsExample({
       path: '/editions/',
       validateSearch: creatorEditionsRouteSearch,
       loaderDeps: ({ search }) => search,
-      loader: async () => {
+      loader: async ({ deps }) => {
         const saved = (await fixture)?.currentEdition();
-        const editions = page.kind === 'ready' ? page.editions : [];
+        const current = state === 'sparse' && !deps.cursor ? creatorEditionsFixture('editions') : page;
+        const editions = current.kind === 'ready' ? current.editions : [];
+        const last = deps.cursor === 'constructed-next-page';
         return page.kind === 'ready'
           ? loadCreatorEditions(
               {
                 get: async () => ({
                   status: 200,
                   data: {
-                    editions: saved ? [saved, ...editions.filter((e) => e.editionId !== saved.editionId)] : editions,
-                    next: page.next,
+                    editions: last
+                      ? []
+                      : saved
+                        ? [saved, ...editions.filter((e) => e.editionId !== saved.editionId)]
+                        : editions,
+                    next: last ? null : page.next,
                   },
                 }),
               },
               creatorEditionFixture.creatorAccountId,
               'Bearer constructed-story-creator',
-              cursor ? { cursor } : {},
+              deps.cursor ? { cursor: deps.cursor } : {},
             )
           : page;
       },
