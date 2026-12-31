@@ -1,3 +1,4 @@
+import { hostedReleaseReadiness as releaseReadiness } from '@rezics/client';
 import * as v from 'valibot';
 import { hostedId, hostedKey, hostedOwnerViewer } from './hosted-contract';
 
@@ -83,15 +84,7 @@ export const releaseProgress = v.pipe(
 );
 export type ReleaseStartBody = v.InferOutput<typeof releaseStartBody>;
 
-/** A source stage marked sealed is still not a sealed candidate. */
-export function releaseReadiness(progress: ReleaseProgress): 'prepared' | 'ready' | 'advance' | 'invalid' {
-  const { stage, candidate, candidateReady } = progress;
-  if (!candidate) return candidateReady ? 'invalid' : 'advance';
-  if (stage.state !== 'sealed' || candidateReady !== candidate.sealed) return 'invalid';
-  if (!candidate.coverageComplete) return candidate.sealed ? 'invalid' : 'advance';
-  if (candidate.placementCount !== stage.candidateCount) return 'invalid';
-  return candidate.sealed ? 'prepared' : 'ready';
-}
+export { releaseReadiness };
 
 export type ReleaseMode = ReleaseStartBody['mode'];
 export type ReleaseSelectionBatch = v.InferOutput<typeof releaseSelectionBatch>;

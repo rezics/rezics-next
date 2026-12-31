@@ -42,6 +42,20 @@ outline unchanged until you review and confirm the new version. Use **Edit outli
 arrange chapters. When you are ready for readers, review the opening’s visibility and follow
 [Book publishing](publishing.md).
 
+## Work with a personal agent
+
+Select the [Studio tools](../../../apps/web/public/agents/skills/rezics-studio/SKILL.md)
+in a trusted host. Give the agent the Book ID and the specific saves you want it to see.
+For example, compare a chapter in the outline with its latest private save, then revise
+one paragraph by its block ID. Check the saved version before changing a placement.
+If the chapter appears twice, choose which occurrence should use the correction.
+
+You can pause preparation and return with the stage ID. Review the order, languages
+and exact versions before approving a release. Making the opening public and activating
+the chapter release each need your approval. Keep [local files](../applications/local-editor.md#headless-markdown-session)
+and [device drafts](../../../apps/web/src/studio/drafts.md#export-one-device-draft)
+under separate host selections.
+
 ## Choose the name readers see
 
 Studio uses your account name by default. Under the opening title, choose **Publish as**

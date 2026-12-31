@@ -12,6 +12,7 @@ import {
 } from './hosted-contract';
 
 export { hostedRoute };
+export { hostedOccurrenceId } from '@rezics/client';
 
 /** Preserve occurrence identity and sibling position while adapting the native, body-free outline. */
 export function hostedBookStructure(book: HostedBook): BookStructure {
@@ -68,20 +69,4 @@ export function hostedBookStructure(book: HostedBook): BookStructure {
     canOrganize: book.revision.kind === 'structure',
   };
   return { ...structure, placements: bookTocRows(structure).map((row) => row.placement) };
-}
-
-/** UUIDv8 occurrence identity with Content's route bytes; stable for an exact command replay. */
-export async function hostedOccurrenceId(catalogueId: string, idempotencyKey: string): Promise<string> {
-  const route = hostedRoute(catalogueId);
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(JSON.stringify(['studio.hosted-occurrence', catalogueId, idempotencyKey])),
-  );
-  const bytes = new Uint8Array(digest).slice(0, 16);
-  bytes[6] = (bytes[6]! & 15) | 128;
-  bytes[8] = (bytes[8]! & 63) | 128;
-  bytes[10] = Number.parseInt(route.slice(0, 2), 16);
-  bytes[11] = Number.parseInt(route.slice(2), 16);
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
