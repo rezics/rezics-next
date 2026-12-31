@@ -23,6 +23,9 @@ export const PERSONAL_AGENT_SCOPES = Object.freeze([
   'agent_tables:revise',
   'agent_library:read',
   'agent_library:write',
+  'agent_labels:write',
+  'agent_ratings:read',
+  'agent_ratings:write',
   'agent_progress:read',
   'agent_progress:write',
   'agent_collections:read',
@@ -120,6 +123,7 @@ allow(
   'library_shelf.types',
   'library_label.list',
   'library_label.assignment_list',
+  'library_label.consolidation_result',
   'copy.list',
   'copy.get',
 );
@@ -132,6 +136,42 @@ allow(
 );
 allow('agent_library:write', ['copy:create'], 'copy.create');
 allow('agent_library:write', ['copy:update'], 'copy.update');
+// Moving a selected assignment can expose both labels. Deleting or restoring an
+// entire label has a different scope of effect and is never part of a pairing.
+allow(
+  'agent_labels:write',
+  ['library_entry:update'],
+  'library_label.create',
+  'library_label.rename',
+  'library_label.assign',
+  'library_label.unassign',
+  'library_label.assignment_restore',
+);
+allow(
+  ['agent_library:read', 'agent_labels:write'],
+  ['library_entry:read', 'library_entry:update'],
+  'library_label.consolidation_review',
+  'library_label.consolidation_confirm',
+  'library_label.consolidation_apply',
+  'library_label.consolidation_retry',
+  'library_label.consolidation_cancel',
+);
+
+// Shared questions can count even a private answer in an aggregate. Reserve
+// mutation authority for the owner's strictly personal criteria and answers.
+allow('agent_ratings:read', ['rating:vote'], 'rating.personal_directory');
+allow('agent_ratings:read', ['rating:vote', 'subject:read'], 'rating.personal_questions', 'rating.personal_answers');
+allow('agent_ratings:read', ['rating:vote', 'subject:read', 'realm:read'], 'rating.own_votes_page', 'rating.vote_get');
+allow('agent_ratings:write', ['rating:vote'], 'rating.personal_question_create', 'rating.personal_question_lifecycle');
+allow('agent_ratings:write', ['rating:vote', 'subject:read'], 'rating.personal_answer_set');
+allow('agent_subjects:read', ['subject:read'], 'rating.figure_get');
+allow('agent_subjects:read', ['definitions:read', 'realm:read'], 'rating.question_list', 'rating.question_get');
+allow(
+  'agent_subjects:read',
+  ['subject:read', 'definitions:read', 'realm:read'],
+  'rating.populations_get',
+  'rating.aggregate_get',
+);
 allow(
   ['agent_library:read', 'agent_progress:read'],
   ['library_entry:list', 'progress_session:list'],
@@ -410,6 +450,16 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
         'library_entry.put',
         'library_entry_state_history.review',
         'library_entry_state_history.restore',
+        'library_label.assignment_list',
+        'library_label.assign',
+        'library_label.unassign',
+        'library_label.assignment_restore',
+        'library_label.consolidation_review',
+        'library_label.consolidation_confirm',
+        'library_label.consolidation_apply',
+        'library_label.consolidation_retry',
+        'library_label.consolidation_cancel',
+        'library_label.consolidation_result',
       ].includes(operation))
   )
     actions.add('subject:read');
