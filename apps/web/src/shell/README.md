@@ -1,6 +1,10 @@
 # App shell
 
-Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The platform header presents global navigation, search and session actions. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
+The root route mounts Library's application boundary around the reader host, `AppShell` and route content.
+The shell and route error or closed states share the same capabilities. Session supplies the current
+reader and admission checks. The header holds navigation, search and session actions. Keep system
+preference listeners mounted when the theme, contrast and language menu closes. Phone navigation uses
+the shared responsive Menu.
 
 The displayed Book reader match uses a bare main landmark for chapters, published openings and
 [interactive reading](../narrata/README.md#reading-and-returning).
@@ -71,11 +75,9 @@ use the ordinary route retry with its existing session, deadline and refusal che
 
 ## Global sidebar
 
-Wide Subject pages keep the desktop rail and the reader's saved collapse setting.
-The [wide layout](detail-layout.css) frees space inside the main column. A video, an episode
-becoming playable or a Software overview leaves the rail and its shortcut with the shell.
-Theater mode keeps the same divider, toggle and navigation width as every other page.
-The player leaves room for the toggle on the content side.
+The [wide layout](detail-layout.css) changes only the main column. Video, playable episodes and
+Software keep the standard rail, shortcut and saved collapse setting. In theater mode the player
+leaves room beside the divider for the same toggle.
 
 The rail and drawer share Home, Products, Browse by type, Discussions, signed-in Feeds and Library,
 More and custom sections. More lists public contributions by default, Lists, admitted Templates,
@@ -127,22 +129,17 @@ when configured. Set `DISCOVER_OCCUPATIONS` to a query string mapping any of `wr
 `artists` and `developers` to public occupation Concept UUIDs. Each link applies the Person occupation
 predicate (`wdt:P106`) or starts a localized keyword search when no binding exists.
 
-Closing a group hides its links from focus. Collapsing the desktop
-sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter.
-A 1px divider runs from the visible header to the viewport bottom in both states. The 32px round toggle sits
-20px below the header on the divider. On touch screens the 44px target surrounds the same 32px circle.
-Its opaque surface hides the line even on hover, when the outline gains contrast.
-On phones, global and workspace navigation slide in from the left at full viewport height.
-If focus was
-inside the panel it returns to the toggle at the left edge.
+Closing a group removes its links from focus. The collapsed desktop sidebar leaves a 32px gutter.
+Focus inside the panel returns to the toggle. In both states a 1px divider runs from the visible
+header to the viewport bottom. Center the opaque 32px circle on it 20px below the header. Hover
+strengthens the outline. A 44px touch target surrounds the same circle. On phones, global and
+workspace navigation slide in from the left at full height.
 
-Follow navigation reads are private and bound to the current account, locale and operation admission. Unread counts use the inbox's existing current-viewer query and blue badges. AppShell binds Inbox's shell port so the badge observes that same session query, and Settings' shell port so display, heading, subject addresses and exposure use the installed shell and kernel implementations.
-
-Decision: followed-community navigation consumes `session/reader` directly, preserving the current viewer, locale,
-operation and response guards. The root shell surrounds the Library route boundary; its default rail must render
-without that boundary. The existing mounted `app-shell.test.tsx` case exercises the default rail rather than replacing
-it with prepared communities, retaining its landmark and destination assertions. The test is registered at file
-scope. Focused shell assertions cover compact placement, directory links, admitted destinations and empty groups.
+The default rail must work outside the Library route boundary. Read follows through `session/reader`
+with the current account, locale, admission and response guards. The Inbox shell port supplies the
+same private unread query to its blue badge. Settings uses the installed shell and Kernel through
+its port for display, headings, Subject addresses and exposure. Keep the default rail mounted in
+`app-shell.test.tsx` to check landmarks, destinations, compact placement, directory links and empty groups.
 
 The language picker displays each language's own name and marks the current selection. A change requests a
 new document through the router and keeps the public page, query and fragment in browser history. The destination
@@ -164,10 +161,9 @@ in the current language without reloading a matching page.
 exercises a linked reply, an unsent response and a failed language change in Display. The focused locale regression
 covers the production rewrite and the injected reader lifetime. Seeded native browser acceptance remains required.
 
-Decision: the root mounts the existing RecentSearchBinding around both AppShell and its route outlet. Header
-search and route consumers share one QueryClient-owned host, session observer and retirement boundary. Mounting it
-inside the outlet leaves the header without a host and makes ordinary `/en` SSR fail; the focused Web startup and
-existing header tests retain this receiving contract.
+Mount `RecentSearchBinding` around both `AppShell` and the route outlet. Header and page search share
+one QueryClient host, session observer and retirement boundary. Binding only the outlet breaks header
+search during server rendering of `/en`.
 
 ## Public site information
 
