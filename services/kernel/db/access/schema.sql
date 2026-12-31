@@ -3243,6 +3243,50 @@ END; $$;
 
 
 --
+-- Name: schedule_operator_fence(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.schedule_operator_fence() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='INSERT' THEN
+    IF EXISTS (
+      SELECT FROM jsonb_array_elements(NEW.allowlist) entry
+       WHERE entry->>'step' IN ('operator-responsibility-page','operator-unfence-page')
+         AND entry->>'target'=NEW.account_id::text
+    ) THEN
+      INSERT INTO access.operator_fence_job(route,continuation_id) VALUES (NEW.route,NEW.continuation_id);
+    END IF;
+  ELSIF NEW.expires_at>OLD.expires_at THEN
+    UPDATE access.operator_fence_job SET claim_id=NULL,next_attempt=clock_timestamp()
+       WHERE route=NEW.route AND continuation_id=NEW.continuation_id;
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: schedule_organization_close(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.schedule_organization_close() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.complete THEN
+    IF TG_OP='UPDATE' THEN
+      DELETE FROM access.organization_close_job WHERE route=NEW.route AND receipt_id=NEW.receipt_id;
+    END IF;
+  ELSE
+    INSERT INTO access.organization_close_job(route,receipt_id) VALUES (NEW.route,NEW.receipt_id)
+      ON CONFLICT (route,receipt_id) DO UPDATE SET next_attempt=excluded.next_attempt;
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: stamp_discovery_population(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -4309,6 +4353,37 @@ CREATE TABLE access.discovery_missing_home (
 
 
 --
+-- Name: effect_delivery; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.effect_delivery (
+    partition_no integer NOT NULL,
+    "position" bigint NOT NULL,
+    event_seq integer NOT NULL,
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    ready_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    retries smallint DEFAULT 0 NOT NULL,
+    CONSTRAINT effect_delivery_consumer_check CHECK ((consumer = ANY (ARRAY['account_agent'::text, 'suspension_auth'::text]))),
+    CONSTRAINT effect_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT effect_delivery_retries_check CHECK (((retries >= 0) AND (retries <= 9)))
+);
+
+
+--
+-- Name: effect_delivery_home; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.effect_delivery_home (
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    partition_no integer NOT NULL,
+    next_attempt timestamp with time zone NOT NULL,
+    lease uuid,
+    CONSTRAINT effect_delivery_home_consumer_check CHECK ((consumer = ANY (ARRAY['account_agent'::text, 'suspension_auth'::text]))),
+    CONSTRAINT effect_delivery_home_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+
+--
 -- Name: erasure; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -4881,6 +4956,18 @@ CREATE TABLE access.live_copy_transition (
 
 
 --
+-- Name: main_auth_closure_retry; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_auth_closure_retry (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    token uuid DEFAULT gen_random_uuid() NOT NULL,
+    next_attempt timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+
+--
 -- Name: main_authority_decision; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -4974,6 +5061,28 @@ CREATE TABLE access.main_lifecycle_checkpoint (
 
 
 --
+-- Name: main_lifecycle_delivery; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_lifecycle_delivery (
+    partition_no integer NOT NULL,
+    "position" bigint NOT NULL,
+    epoch integer NOT NULL,
+    source_epoch integer NOT NULL,
+    revision bigint NOT NULL,
+    event_count integer NOT NULL,
+    obligation_ordinal bigint,
+    CONSTRAINT main_lifecycle_delivery_epoch_check CHECK ((epoch > 0)),
+    CONSTRAINT main_lifecycle_delivery_event_count_check CHECK (((event_count >= 1) AND (event_count <= 32))),
+    CONSTRAINT main_lifecycle_delivery_obligation_ordinal_check CHECK ((obligation_ordinal > 0)),
+    CONSTRAINT main_lifecycle_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT main_lifecycle_delivery_position_check CHECK (("position" > 0)),
+    CONSTRAINT main_lifecycle_delivery_revision_check CHECK ((revision > 0)),
+    CONSTRAINT main_lifecycle_delivery_source_epoch_check CHECK ((source_epoch > 0))
+);
+
+
+--
 -- Name: membership_inverse; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -5017,6 +5126,20 @@ CREATE TABLE access.membership_inverse_terminal (
     erasure_row_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT membership_inverse_terminal_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT membership_inverse_terminal_kind_check CHECK ((kind = ANY (ARRAY['organization'::text, 'realm'::text])))
+);
+
+
+--
+-- Name: operator_fence_job; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.operator_fence_job (
+    route integer NOT NULL,
+    continuation_id uuid NOT NULL,
+    previous_page_key text,
+    claim_id uuid,
+    next_attempt timestamp with time zone DEFAULT clock_timestamp(),
+    CONSTRAINT operator_fence_job_previous_page_key_check CHECK ((previous_page_key ~ '^[0-9a-f]{64}$'::text))
 );
 
 
@@ -5105,6 +5228,17 @@ CREATE TABLE access.organization_close (
     handle_key text NOT NULL,
     cursor_row_key uuid,
     CONSTRAINT organization_close_check CHECK ((route = ((get_byte(uuid_send(organization_id), 10) * 256) + get_byte(uuid_send(organization_id), 11))))
+);
+
+
+--
+-- Name: organization_close_job; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.organization_close_job (
+    route integer NOT NULL,
+    receipt_id uuid NOT NULL,
+    next_attempt timestamp with time zone DEFAULT clock_timestamp() NOT NULL
 );
 
 
@@ -5963,6 +6097,22 @@ ALTER TABLE ONLY access.discovery_missing_home
 
 
 --
+-- Name: effect_delivery_home effect_delivery_home_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.effect_delivery_home
+    ADD CONSTRAINT effect_delivery_home_pkey PRIMARY KEY (consumer, partition_no);
+
+
+--
+-- Name: effect_delivery effect_delivery_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.effect_delivery
+    ADD CONSTRAINT effect_delivery_pkey PRIMARY KEY (partition_no, "position", event_seq, consumer);
+
+
+--
 -- Name: erasure_acknowledgement erasure_acknowledgement_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -6259,6 +6409,14 @@ ALTER TABLE ONLY access.live_copy_transition
 
 
 --
+-- Name: main_auth_closure_retry main_auth_closure_retry_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_auth_closure_retry
+    ADD CONSTRAINT main_auth_closure_retry_pkey PRIMARY KEY (route, account_id);
+
+
+--
 -- Name: main_authority_decision main_authority_decision_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -6307,6 +6465,30 @@ ALTER TABLE ONLY access.main_lifecycle_checkpoint
 
 
 --
+-- Name: main_lifecycle_delivery main_lifecycle_delivery_partition_no_obligation_ordinal_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_lifecycle_delivery
+    ADD CONSTRAINT main_lifecycle_delivery_partition_no_obligation_ordinal_key UNIQUE (partition_no, obligation_ordinal);
+
+
+--
+-- Name: main_lifecycle_delivery main_lifecycle_delivery_partition_no_source_epoch_revision_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_lifecycle_delivery
+    ADD CONSTRAINT main_lifecycle_delivery_partition_no_source_epoch_revision_key UNIQUE (partition_no, source_epoch, revision);
+
+
+--
+-- Name: main_lifecycle_delivery main_lifecycle_delivery_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_lifecycle_delivery
+    ADD CONSTRAINT main_lifecycle_delivery_pkey PRIMARY KEY (partition_no, "position");
+
+
+--
 -- Name: membership_inverse membership_inverse_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -6320,6 +6502,14 @@ ALTER TABLE ONLY access.membership_inverse
 
 ALTER TABLE ONLY access.membership_inverse_terminal
     ADD CONSTRAINT membership_inverse_terminal_pkey PRIMARY KEY (route, account_id, kind, group_id, reservation_id);
+
+
+--
+-- Name: operator_fence_job operator_fence_job_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.operator_fence_job
+    ADD CONSTRAINT operator_fence_job_pkey PRIMARY KEY (route, continuation_id);
 
 
 --
@@ -6344,6 +6534,14 @@ ALTER TABLE ONLY access.operator_opening_receipt
 
 ALTER TABLE ONLY access.operator_relation_slot
     ADD CONSTRAINT operator_relation_slot_pkey PRIMARY KEY (route, subject_account_id, reservation_id);
+
+
+--
+-- Name: organization_close_job organization_close_job_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.organization_close_job
+    ADD CONSTRAINT organization_close_job_pkey PRIMARY KEY (route, receipt_id);
 
 
 --
@@ -6799,6 +6997,20 @@ CREATE INDEX current_resource_role_key_source ON access.current_resource_role_ke
 --
 
 CREATE INDEX current_resource_role_key_subject ON access.current_resource_role_key USING btree (subject_kind, subject_id, subject_role, grant_role, route, resource_id, interval_key);
+
+
+--
+-- Name: effect_delivery_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX effect_delivery_due ON access.effect_delivery_home USING btree (consumer, next_attempt, partition_no);
+
+
+--
+-- Name: effect_delivery_head; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX effect_delivery_head ON access.effect_delivery USING btree (consumer, partition_no, ready_at, "position", event_seq);
 
 
 --
@@ -7474,6 +7686,13 @@ CREATE INDEX live_copy_transition_pending ON access.live_copy_transition USING b
 
 
 --
+-- Name: main_auth_closure_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX main_auth_closure_due ON access.main_auth_closure_retry USING btree (next_attempt, route, account_id);
+
+
+--
 -- Name: main_authority_pending; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -7488,10 +7707,31 @@ CREATE INDEX main_erasure_due ON access.main_erasure_dispatch USING btree (next_
 
 
 --
+-- Name: operator_fence_job_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX operator_fence_job_due ON access.operator_fence_job USING btree (next_attempt, route, continuation_id) WHERE (next_attempt IS NOT NULL);
+
+
+--
 -- Name: operator_fence_page_erasure_row; Type: INDEX; Schema: access; Owner: -
 --
 
 CREATE UNIQUE INDEX operator_fence_page_erasure_row ON access.operator_fence_page USING btree (route, erasure_row_id);
+
+
+--
+-- Name: organization_close_job_due; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX organization_close_job_due ON access.organization_close_job USING btree (next_attempt, route, receipt_id);
+
+
+--
+-- Name: organization_close_receipt; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE UNIQUE INDEX organization_close_receipt ON access.organization_close USING btree (route, receipt_id);
 
 
 --
@@ -8439,10 +8679,24 @@ CREATE TRIGGER operator_fence_page_immutable BEFORE DELETE OR UPDATE ON access.o
 
 
 --
+-- Name: committed_continuation operator_fence_scheduled; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER operator_fence_scheduled AFTER INSERT OR UPDATE OF expires_at ON access.committed_continuation FOR EACH ROW EXECUTE FUNCTION access.schedule_operator_fence();
+
+
+--
 -- Name: account operator_relation_version; Type: TRIGGER; Schema: access; Owner: -
 --
 
 CREATE TRIGGER operator_relation_version BEFORE UPDATE ON access.account FOR EACH ROW EXECUTE FUNCTION access.advance_operator_relation();
+
+
+--
+-- Name: organization_close organization_close_scheduled; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER organization_close_scheduled AFTER INSERT OR UPDATE OF step, complete ON access.organization_close FOR EACH ROW EXECUTE FUNCTION access.schedule_organization_close();
 
 
 --
@@ -8832,6 +9086,14 @@ ALTER TABLE ONLY access.current_resource_role_key
 
 
 --
+-- Name: effect_delivery effect_delivery_partition_no_position_event_seq_consumer_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.effect_delivery
+    ADD CONSTRAINT effect_delivery_partition_no_position_event_seq_consumer_fkey FOREIGN KEY (partition_no, "position", event_seq, consumer) REFERENCES core.history_event_consumer(partition_no, "position", event_seq, consumer);
+
+
+--
 -- Name: erasure_acknowledgement erasure_acknowledgement_route_account_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -8904,6 +9166,14 @@ ALTER TABLE ONLY access.live_copy_domain
 
 
 --
+-- Name: main_auth_closure_retry main_auth_closure_retry_route_account_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_auth_closure_retry
+    ADD CONSTRAINT main_auth_closure_retry_route_account_id_fkey FOREIGN KEY (route, account_id) REFERENCES access.auth_erasure_obligation(route, account_id);
+
+
+--
 -- Name: main_erasure_dispatch main_erasure_dispatch_route_account_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -8920,11 +9190,27 @@ ALTER TABLE ONLY access.main_erasure_evidence
 
 
 --
+-- Name: operator_fence_job operator_fence_job_route_continuation_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.operator_fence_job
+    ADD CONSTRAINT operator_fence_job_route_continuation_id_fkey FOREIGN KEY (route, continuation_id) REFERENCES access.committed_continuation(route, continuation_id) ON DELETE CASCADE;
+
+
+--
 -- Name: operator_fence_page operator_fence_page_route_continuation_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
 --
 
 ALTER TABLE ONLY access.operator_fence_page
     ADD CONSTRAINT operator_fence_page_route_continuation_id_fkey FOREIGN KEY (route, continuation_id) REFERENCES access.committed_continuation(route, continuation_id);
+
+
+--
+-- Name: organization_close_job organization_close_job_route_receipt_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.organization_close_job
+    ADD CONSTRAINT organization_close_job_route_receipt_id_fkey FOREIGN KEY (route, receipt_id) REFERENCES access.organization_close(route, receipt_id) ON DELETE CASCADE;
 
 
 --

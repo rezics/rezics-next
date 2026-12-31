@@ -19733,6 +19733,7 @@ CREATE INDEX identity_rating_repair_obligation_drain ON semantic.identity_rating
 
 CREATE INDEX identity_rating_repair_obligation_originals ON semantic.identity_rating_repair_obligation USING gin (originals);
 
+
 --
 -- Name: identity_rating_repair_obligation_preparing; Type: INDEX; Schema: semantic; Owner: -
 --

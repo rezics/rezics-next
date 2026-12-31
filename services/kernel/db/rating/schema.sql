@@ -655,7 +655,7 @@ CREATE TABLE rating.classification_ballot_actor (
     cleanup_event_seq integer DEFAULT 0 NOT NULL,
     CONSTRAINT classification_ballot_actor_check CHECK ((route = ((get_byte(uuid_send(actor_id), 10) * 256) + get_byte(uuid_send(actor_id), 11)))),
     CONSTRAINT classification_ballot_actor_check1 CHECK (((NOT eligible) OR (NOT tombstoned))),
-    CONSTRAINT classification_ballot_actor_cleanup_check CHECK (((cleanup_epoch >= 0) AND (cleanup_position >= 0) AND (cleanup_event_seq >= 0) AND (cleanup_event_seq <= 999))),
+    CONSTRAINT classification_ballot_actor_cleanup_check CHECK (((cleanup_epoch >= 0) AND (cleanup_position >= 0) AND ((cleanup_event_seq >= 0) AND (cleanup_event_seq <= 999)))),
     CONSTRAINT classification_ballot_actor_generation_check CHECK ((generation > 0)),
     CONSTRAINT classification_ballot_actor_source_epoch_check CHECK ((source_epoch >= 0)),
     CONSTRAINT classification_ballot_actor_source_position_check CHECK ((source_position >= 0))
@@ -750,6 +750,8 @@ CREATE TABLE rating.delivery_lane (
     CONSTRAINT delivery_lane_consumer_check CHECK ((consumer = ANY (ARRAY['rating_aggregate'::text, 'rating_population_total'::text, 'rating_public_figure'::text, 'rating_voter_realms'::text, 'rating_voter_eligibility'::text, 'rating_segment_job'::text, 'rating_subject_merge_job'::text]))),
     CONSTRAINT delivery_lane_lease CHECK (((lease IS NULL) OR (next_run IS NOT NULL))),
     CONSTRAINT delivery_lane_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
 
 --
 -- Name: erasure_dispatch; Type: TABLE; Schema: rating; Owner: -
@@ -769,7 +771,7 @@ CREATE TABLE rating.erasure_dispatch (
     turn bigint DEFAULT 0 NOT NULL,
     CONSTRAINT erasure_dispatch_delivery_check CHECK ((((delivery IS NULL) = (delivery_at IS NULL)) AND ((delivery IS NULL) OR ((phase = 'paging'::text) AND (octet_length((delivery)::text) <= 1048576))))),
     CONSTRAINT erasure_dispatch_phase_check CHECK ((phase = ANY (ARRAY['starting'::text, 'paging'::text, 'finishing'::text]))),
-    CONSTRAINT erasure_dispatch_population_check CHECK (((cardinality(populations) >= 1) AND (cardinality(populations) <= 101) AND (population_index >= 0) AND (population_index < cardinality(populations)))),
+    CONSTRAINT erasure_dispatch_population_check CHECK ((((cardinality(populations) >= 1) AND (cardinality(populations) <= 101)) AND (population_index >= 0) AND (population_index < cardinality(populations)))),
     CONSTRAINT erasure_dispatch_route_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11))))
 );
 
@@ -1616,6 +1618,7 @@ ALTER TABLE ONLY rating.delivery_lane
 ALTER TABLE ONLY rating.delivery
     ADD CONSTRAINT delivery_pkey PRIMARY KEY (partition_no, "position", event_seq, consumer);
 
+
 --
 -- Name: erasure_dispatch erasure_dispatch_dispatch_id_key; Type: CONSTRAINT; Schema: rating; Owner: -
 --
@@ -1990,6 +1993,7 @@ CREATE INDEX delivery_head ON rating.delivery USING btree (partition_no, consume
 --
 
 CREATE INDEX delivery_lane_due ON rating.delivery_lane USING btree (next_run, partition_no, consumer) WHERE (next_run IS NOT NULL);
+
 
 --
 -- Name: erasure_dispatch_due_idx; Type: INDEX; Schema: rating; Owner: -

@@ -1010,6 +1010,31 @@ END $$;
 
 
 --
+-- Name: history_anonymous_report(integer, integer, bigint); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.history_anonymous_report(home integer, source_epoch integer, source_position bigint) RETURNS boolean
+    LANGUAGE sql
+    AS $$
+  SELECT EXISTS (
+    SELECT FROM editorial.write_basis b
+    JOIN core.receipt r USING(partition_no,transaction_id,epoch,position)
+    JOIN core.outbox o USING(partition_no,epoch,position)
+    WHERE b.partition_no=home AND b.position=source_position AND b.epoch=source_epoch
+      AND b.principal_kind='anonymous' AND b.client_id IS NULL AND b.requested_by IS NULL
+      AND r.principal_kind=b.principal_kind AND r.principal_id=b.principal_id
+      AND r.command_kind='content.report.create' AND r.history_kind_id=2108 AND r.history_roles=0
+      AND r.response=jsonb_build_object('reportId',o.subject)
+      AND o.event_seq=0 AND o.event_count=1 AND o.type='com.rezics.content.report.created.v1'
+      AND o.history_roles=0 AND o.subject=o.data->>'reportId'
+      AND o.data->>'targetKind' IN ('board','thread','post','realm','subject','manuscript')
+      AND o.data-ARRAY['reportId','targetId','targetKind','revisionId']='{}'::jsonb
+      AND b.xmin=pg_current_xact_id()::xid AND b.xmin=r.xmin AND b.xmin=o.xmin
+  );
+$$;
+
+
+--
 -- Name: history_auth_changed(); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -1294,6 +1319,68 @@ END; $$;
 
 
 --
+-- Name: history_fixed_setup(integer, integer, bigint, uuid, uuid, text); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.history_fixed_setup(home integer, source_epoch integer, source_position bigint, source_actor uuid, source_transaction uuid, receipt_key text) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  global_id CONSTANT uuid := '00000000-0000-8000-8000-000000000000';
+  setup_client text := 'content-setup';
+  setup_actions text[];
+BEGIN
+  IF home<>0 OR to_regclass('access.standing_parent_installation') IS NULL THEN RETURN false; END IF;
+  CASE source_actor
+    WHEN '00000000-0000-8000-8000-000000000001'::uuid THEN
+      setup_client:='semantic-setup';
+      setup_actions:=ARRAY['statement:propose','subject:create'];
+    WHEN '00000000-0000-8000-8000-000000000002'::uuid THEN setup_actions:=ARRAY['reaction:set'];
+    WHEN '00000000-0000-8000-8000-000000000003'::uuid THEN setup_actions:=ARRAY['report:create'];
+    WHEN '00000000-0000-8000-8000-000000000004'::uuid THEN setup_actions:=ARRAY['thread:create'];
+    ELSE RETURN false;
+  END CASE;
+  RETURN EXISTS (
+    SELECT FROM editorial.write_basis b
+    JOIN core.receipt r USING(partition_no,transaction_id,epoch,position,principal_kind,principal_id)
+    JOIN core.outbox o USING(partition_no,epoch,position)
+    JOIN access.standing_parent_installation s ON s.route=0 AND s.resource_id=global_id
+      AND s.actions=setup_actions AND s.transaction_id=b.transaction_id
+    WHERE b.partition_no=0 AND b.position=source_position AND b.epoch=source_epoch
+      AND b.transaction_id=source_transaction AND b.principal_kind='account' AND b.principal_id=source_actor
+      AND b.client_id=setup_client AND b.requested_by IS NULL
+      AND NOT EXISTS (SELECT FROM access.account a WHERE a.route=0 AND a.account_id=source_actor)
+      AND r.command_kind='access.standing-parent.setup' AND r.history_kind_id=6249 AND r.history_roles=0
+      AND r.idempotency_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'
+      AND (receipt_key IS NULL OR r.idempotency_key=receipt_key)
+      AND r.payload_state='present' AND r.response=jsonb_build_object('resource',
+        jsonb_build_object('route',0,'id',global_id),'actions',setup_actions)
+      AND o.event_seq=0 AND o.event_count=1 AND o.type='com.rezics.access.standing-parent.installed.v1'
+      AND o.history_roles=0 AND o.subject=global_id::text AND o.payload_state='present' AND o.data=r.response
+      AND b.xmin=pg_current_xact_id()::xid AND b.xmin=r.xmin AND b.xmin=o.xmin AND b.xmin=s.xmin
+      AND NOT EXISTS (
+        -- At most two point seeks. The unbounded upper interval, if present,
+        -- is last in the grant's nonoverlapping validity order.
+        SELECT FROM unnest(setup_actions) AS required(action)
+        WHERE NOT EXISTS (
+          SELECT FROM (
+            SELECT g.transaction_id,g.valid,g.xmin AS written
+            FROM access.resource_grant g
+            WHERE g.route=0 AND g.resource_id=global_id AND g.subject_kind='active_accounts'
+              AND g.subject_id='00000000-0000-0000-0000-000000000000'::uuid
+              AND g.subject_role='' AND g.action=required.action
+            ORDER BY g.valid DESC LIMIT 1
+          ) newest
+          WHERE newest.transaction_id=source_transaction AND newest.written=b.xmin
+            AND upper_inf(newest.valid) AND lower_inc(newest.valid) AND NOT lower_inf(newest.valid)
+        )
+      )
+  );
+END;
+$_$;
+
+
+--
 -- Name: history_guard_locator(); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -1373,130 +1460,13 @@ BEGIN
 END; $$;
 
 
-CREATE FUNCTION core.history_writer_changed() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP='DELETE' THEN
-    RAISE EXCEPTION 'History writer evidence is permanent' USING ERRCODE='23514';
-  END IF;
-  IF TG_TABLE_NAME='history_writer_type' THEN
-    IF TG_OP='UPDATE' THEN
-      IF (OLD.producer,OLD.kind_id,OLD.variant) IS DISTINCT FROM (NEW.producer,NEW.kind_id,NEW.variant)
-         OR (OLD.observed AND NOT NEW.observed) THEN
-        RAISE EXCEPTION 'History writer observation cannot be replaced' USING ERRCODE='23514';
-      END IF;
-      IF (OLD.observed AND NOT OLD.approved)=(NEW.observed AND NOT NEW.approved) THEN RETURN NEW; END IF;
-    ELSIF NOT NEW.observed OR NEW.approved THEN RETURN NEW;
-    END IF;
-  ELSIF TG_TABLE_NAME='history_writer_cut' THEN
-    IF (OLD.partition_no,OLD.account_route,OLD.account_id,OLD.barrier_version,OLD.barrier_at,OLD.origin_id)
-       IS DISTINCT FROM
-       (NEW.partition_no,NEW.account_route,NEW.account_id,NEW.barrier_version,NEW.barrier_at,NEW.origin_id)
-       OR OLD.domain_generation>=NEW.domain_generation OR OLD.source_position>NEW.source_position
-       OR NOT EXISTS (SELECT FROM core.history_family_domain WHERE singleton AND generation=NEW.domain_generation) THEN
-      RAISE EXCEPTION 'History writer cut cannot be replaced' USING ERRCODE='23514';
-    END IF;
-    RETURN NEW;
-  ELSIF TG_TABLE_NAME='history_writer_home' THEN
-    IF (OLD.partition_no,OLD.node,OLD.epoch,OLD.origin_id) IS DISTINCT FROM
-       (NEW.partition_no,NEW.node,NEW.epoch,NEW.origin_id) OR NEW.gap IS NULL
-       OR (OLD.gap IS NOT NULL AND OLD.gap<>'historical-writer-origin-unavailable') THEN
-      RAISE EXCEPTION 'History writer origin cannot be replaced' USING ERRCODE='23514';
-    END IF;
-  END IF;
-  UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton;
-  RETURN NEW;
-END;
-$$;
-
--- A Global installation is technical only when both originals, the durable
--- marker and every standing grant were written by this exact transaction.
-CREATE FUNCTION core.history_fixed_setup(home integer, source_epoch integer, source_position bigint, source_actor uuid, source_transaction uuid, receipt_key text) RETURNS boolean
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  global_id CONSTANT uuid := '00000000-0000-8000-8000-000000000000';
-  setup_client text := 'content-setup';
-  setup_actions text[];
-BEGIN
-  IF home<>0 OR to_regclass('access.standing_parent_installation') IS NULL THEN RETURN false; END IF;
-  CASE source_actor
-    WHEN '00000000-0000-8000-8000-000000000001'::uuid THEN
-      setup_client:='semantic-setup';
-      setup_actions:=ARRAY['statement:propose','subject:create'];
-    WHEN '00000000-0000-8000-8000-000000000002'::uuid THEN setup_actions:=ARRAY['reaction:set'];
-    WHEN '00000000-0000-8000-8000-000000000003'::uuid THEN setup_actions:=ARRAY['report:create'];
-    WHEN '00000000-0000-8000-8000-000000000004'::uuid THEN setup_actions:=ARRAY['thread:create'];
-    ELSE RETURN false;
-  END CASE;
-  RETURN EXISTS (
-    SELECT FROM editorial.write_basis b
-    JOIN core.receipt r USING(partition_no,transaction_id,epoch,position,principal_kind,principal_id)
-    JOIN core.outbox o USING(partition_no,epoch,position)
-    JOIN access.standing_parent_installation s ON s.route=0 AND s.resource_id=global_id
-      AND s.actions=setup_actions AND s.transaction_id=b.transaction_id
-    WHERE b.partition_no=0 AND b.position=source_position AND b.epoch=source_epoch
-      AND b.transaction_id=source_transaction AND b.principal_kind='account' AND b.principal_id=source_actor
-      AND b.client_id=setup_client AND b.requested_by IS NULL
-      AND NOT EXISTS (SELECT FROM access.account a WHERE a.route=0 AND a.account_id=source_actor)
-      AND r.command_kind='access.standing-parent.setup' AND r.history_kind_id=6249 AND r.history_roles=0
-      AND r.idempotency_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'
-      AND (receipt_key IS NULL OR r.idempotency_key=receipt_key)
-      AND r.payload_state='present' AND r.response=jsonb_build_object('resource',
-        jsonb_build_object('route',0,'id',global_id),'actions',setup_actions)
-      AND o.event_seq=0 AND o.event_count=1 AND o.type='com.rezics.access.standing-parent.installed.v1'
-      AND o.history_roles=0 AND o.subject=global_id::text AND o.payload_state='present' AND o.data=r.response
-      AND b.xmin=pg_current_xact_id()::xid AND b.xmin=r.xmin AND b.xmin=o.xmin AND b.xmin=s.xmin
-      AND NOT EXISTS (
-        -- At most two point seeks. The unbounded upper interval, if present,
-        -- is last in the grant's nonoverlapping validity order.
-        SELECT FROM unnest(setup_actions) AS required(action)
-        WHERE NOT EXISTS (
-          SELECT FROM (
-            SELECT g.transaction_id,g.valid,g.xmin AS written
-            FROM access.resource_grant g
-            WHERE g.route=0 AND g.resource_id=global_id AND g.subject_kind='active_accounts'
-              AND g.subject_id='00000000-0000-0000-0000-000000000000'::uuid
-              AND g.subject_role='' AND g.action=required.action
-            ORDER BY g.valid DESC LIMIT 1
-          ) newest
-          WHERE newest.transaction_id=source_transaction AND newest.written=b.xmin
-            AND upper_inf(newest.valid) AND lower_inc(newest.valid) AND NOT lower_inf(newest.valid)
-        )
-      )
-  );
-END;
-$$;
-
--- Both halves verify the same anonymous, non-account report transaction.
-CREATE FUNCTION core.history_anonymous_report(home integer, source_epoch integer, source_position bigint) RETURNS boolean
-    LANGUAGE sql
-    AS $$
-  SELECT EXISTS (
-    SELECT FROM editorial.write_basis b
-    JOIN core.receipt r USING(partition_no,transaction_id,epoch,position)
-    JOIN core.outbox o USING(partition_no,epoch,position)
-    WHERE b.partition_no=home AND b.position=source_position AND b.epoch=source_epoch
-      AND b.principal_kind='anonymous' AND b.client_id IS NULL AND b.requested_by IS NULL
-      AND r.principal_kind=b.principal_kind AND r.principal_id=b.principal_id
-      AND r.command_kind='content.report.create' AND r.history_kind_id=2108 AND r.history_roles=0
-      AND r.response=jsonb_build_object('reportId',o.subject)
-      AND o.event_seq=0 AND o.event_count=1 AND o.type='com.rezics.content.report.created.v1'
-      AND o.history_roles=0 AND o.subject=o.data->>'reportId'
-      AND o.data->>'targetKind' IN ('board','thread','post','realm','subject','manuscript')
-      AND o.data-ARRAY['reportId','targetId','targetKind','revisionId']='{}'::jsonb
-      AND b.xmin=pg_current_xact_id()::xid AND b.xmin=r.xmin AND b.xmin=o.xmin
-  );
-$$;
-
 --
 -- Name: history_require_writer(); Type: FUNCTION; Schema: core; Owner: -
 --
 
 CREATE FUNCTION core.history_require_writer() RETURNS trigger
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 DECLARE source bytea; kind text; writer text; actual integer; variant_name text;
   numeric_kind bigint:=0; attribution record; bound boolean;
 BEGIN
@@ -1645,7 +1615,7 @@ BEGIN
   WHERE partition_no=NEW.partition_no AND (gap IS NULL OR gap='historical-writer-origin-unavailable');
   RETURN NULL;
 END;
-$$;
+$_$;
 
 
 --
@@ -1719,6 +1689,48 @@ BEGIN
  LOOP PERFORM core.history_wake_account(r.account_route,r.account_id); END LOOP;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: history_writer_changed(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.history_writer_changed() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    RAISE EXCEPTION 'History writer evidence is permanent' USING ERRCODE='23514';
+  END IF;
+  IF TG_TABLE_NAME='history_writer_type' THEN
+    IF TG_OP='UPDATE' THEN
+      IF (OLD.producer,OLD.kind_id,OLD.variant) IS DISTINCT FROM (NEW.producer,NEW.kind_id,NEW.variant)
+         OR (OLD.observed AND NOT NEW.observed) THEN
+        RAISE EXCEPTION 'History writer observation cannot be replaced' USING ERRCODE='23514';
+      END IF;
+      IF (OLD.observed AND NOT OLD.approved)=(NEW.observed AND NOT NEW.approved) THEN RETURN NEW; END IF;
+    ELSIF NOT NEW.observed OR NEW.approved THEN RETURN NEW;
+    END IF;
+  ELSIF TG_TABLE_NAME='history_writer_cut' THEN
+    IF (OLD.partition_no,OLD.account_route,OLD.account_id,OLD.barrier_version,OLD.barrier_at,OLD.origin_id)
+       IS DISTINCT FROM
+       (NEW.partition_no,NEW.account_route,NEW.account_id,NEW.barrier_version,NEW.barrier_at,NEW.origin_id)
+       OR OLD.domain_generation>=NEW.domain_generation OR OLD.source_position>NEW.source_position
+       OR NOT EXISTS (SELECT FROM core.history_family_domain WHERE singleton AND generation=NEW.domain_generation) THEN
+      RAISE EXCEPTION 'History writer cut cannot be replaced' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  ELSIF TG_TABLE_NAME='history_writer_home' THEN
+    IF (OLD.partition_no,OLD.node,OLD.epoch,OLD.origin_id) IS DISTINCT FROM
+       (NEW.partition_no,NEW.node,NEW.epoch,NEW.origin_id) OR NEW.gap IS NULL
+       OR (OLD.gap IS NOT NULL AND OLD.gap<>'historical-writer-origin-unavailable') THEN
+      RAISE EXCEPTION 'History writer origin cannot be replaced' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton;
+  RETURN NEW;
+END;
+$$;
 
 
 --
@@ -2546,6 +2558,803 @@ END; $$;
 
 
 --
+-- Name: work_history_block(text); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_block(reason text) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE source_failed boolean:=reason LIKE 'sdk-source-%' OR reason LIKE 'sdk-locator-%' OR reason='sdk-custody-conflict';
+BEGIN
+  IF pg_trigger_depth()=0 THEN RAISE EXCEPTION 'Native work history observer required'; END IF;
+  -- A malformed origin can have missing roles. Revoke the source proof
+  -- independently even if an earlier root gap was already recorded.
+  UPDATE core.work_history_installation SET gap=coalesce(gap,reason),source_origin=source_origin AND NOT source_failed
+    WHERE singleton AND (gap IS NULL OR (source_failed AND source_origin));
+  IF FOUND THEN
+    UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton;
+  END IF;
+END $$;
+
+
+--
+-- Name: work_history_capture(text, text, text, text, text, text, boolean); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_capture(family text, operation text, id text, payload text, detail text, child text, incomplete boolean) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $_$
+DECLARE
+  key bytea:=sha256(convert_to(id,'UTF8'));
+  prior core.work_history_sdk;
+  meta jsonb; descriptor bytea; raw text; input_digest bytea; envelope jsonb; args jsonb;
+  status record; first boolean; kind text:='unbound'; w core.history_work;
+  failure text:='sdk-owner-unmapped';
+BEGIN
+  IF pg_trigger_depth()=0 THEN RAISE EXCEPTION 'Native work history observer required'; END IF;
+  IF family='workflow_writer_fence_domain' THEN
+    PERFORM core.work_history_block('sdk-restored-generation');
+    RETURN;
+  END IF;
+  IF key IS NULL THEN
+    PERFORM core.work_history_block('sdk-copy-out-of-bounds');
+    RETURN;
+  END IF;
+  SELECT a.* INTO prior FROM core.work_history_sdk a WHERE a.actual=key;
+  first:=NOT FOUND;
+  IF first AND (operation<>'INSERT' OR family NOT IN ('workflow_status','workflow_input')) THEN
+    PERFORM core.work_history_block('sdk-orphan-copy');
+    RETURN;
+  END IF;
+  IF first THEN
+    SELECT s.name,s.queue_name,s.queue_partition_key,s.schedule_name,s.parent_workflow_id,s.creator_xid,
+           CASE WHEN octet_length(i.inputs)<=65536 THEN i.inputs END AS inputs INTO status
+      FROM dbos.workflow_status s JOIN dbos.workflow_input i USING(workflow_uuid)
+      JOIN dbos.workflow_writer_fences f USING(workflow_uuid)
+     WHERE s.workflow_uuid=id AND s.application_name='rezics-kernel' AND s.serialization='js_superjson'
+       AND s.xmin=i.xmin AND s.xmin::text::bigint=mod(pg_current_xact_id()::text::numeric,4294967296)
+       AND f.generation=1 AND f.closure_id IS NULL;
+    IF NOT FOUND OR status.inputs IS NULL THEN
+      PERFORM core.work_history_block('sdk-original-input-unverified');
+      RETURN;
+    END IF;
+    raw:=status.inputs;
+    input_digest:=sha256(convert_to(raw,'UTF8'));
+    descriptor:=sha256(convert_to(jsonb_build_array(status.name,status.queue_name,status.queue_partition_key,
+         status.schedule_name,status.parent_workflow_id)::text,'UTF8'));
+    IF raw IS NOT JSON WITH UNIQUE KEYS THEN
+      PERFORM core.work_history_block('sdk-input-format-unverified');
+      RETURN;
+    END IF;
+    envelope:=raw::jsonb;
+    args:=envelope->'json';
+    IF status.schedule_name IS NOT NULL THEN
+      IF status.queue_partition_key IS NULL AND status.parent_workflow_id IS NULL
+        AND core.work_history_schedule(id,status.name,status.queue_name,status.schedule_name,envelope) THEN
+        kind:='job';
+      ELSE failure:='sdk-schedule-origin-unverified'; END IF;
+    ELSIF jsonb_typeof(args) IS DISTINCT FROM 'array'
+      OR envelope IS DISTINCT FROM jsonb_build_object('json',args,'__dbos_serializer','superjson') THEN
+      failure:='sdk-input-format-unverified';
+    ELSIF status.name='effect' THEN
+      IF status.parent_workflow_id IS NULL AND core.work_history_event(id,status.queue_name,status.queue_partition_key,args)
+        THEN kind:='coordinate';
+      ELSE failure:='sdk-event-origin-unverified'; END IF;
+    ELSIF core.work_history_job(id,status.name,status.queue_name,status.queue_partition_key,args) THEN
+      kind:='job';
+    ELSE
+      SELECT h.* INTO w FROM core.history_work h
+       WHERE h.request IS NOT NULL AND octet_length(h.request->>'workflowId')<=1024
+         AND h.request->>'workflowId'=id
+       ORDER BY h.partition_no,h.work_id LIMIT 1 FOR SHARE;
+      IF FOUND THEN
+        failure:='sdk-source-mismatch';
+        IF w.admitted AND core.work_history_scope(w)
+          AND w.request->>'queue'=status.queue_name AND w.request->>'workflowName'=status.name
+          AND w.request->>'queuePartitionKey' IS NOT DISTINCT FROM status.queue_partition_key
+          AND args=coalesce(w.request->'arguments',jsonb_build_array(w.request->'input'))
+          AND status.parent_workflow_id IS NULL
+          AND (CASE w.owner
+            WHEN 'access.agent-identity' THEN w.partition_no=0 AND EXISTS (
+              SELECT FROM core.agent_identity_work x
+               WHERE x.custody_id=w.work_id AND x.workflow_id=id AND x.creation_captured
+                 AND x.receiver_xid=pg_current_xact_id() AND x.request_digest=w.request_digest
+                 AND x.accounts=w.scope->'accounts' FOR SHARE)
+            WHEN 'library.members-preparation' THEN EXISTS (
+              SELECT FROM core.operational_work_original x
+               WHERE x.partition_no=w.source_partition AND x.custody_id=w.work_id AND x.workflow_id=id
+                 AND x.transaction_id=w.source_transaction AND x.creation_captured AND x.request_digest=w.request_digest
+                 AND x.sdk_input_digest=sha256(convert_to(raw,'UTF8')) AND x.sdk_creator=status.creator_xid
+                 AND x.intent=w.request AND x.scope=w.scope FOR SHARE)
+            ELSE w.partition_no=0 AND w.work_id::text=id
+          END) THEN
+          kind:='scoped';
+        END IF;
+      END IF;
+    END IF;
+    IF kind='scoped' THEN
+      INSERT INTO core.work_history_sdk
+        VALUES(key,descriptor,input_digest,kind,w.work_id,w.source_partition,w.source_transaction,w.request_digest,
+          sha256(convert_to(jsonb_build_array(w.owner,w.scope,w.request)::text,'UTF8')))
+        ON CONFLICT DO NOTHING;
+      IF NOT FOUND THEN PERFORM core.work_history_block('sdk-custody-conflict'); RETURN; END IF;
+      PERFORM core.work_history_receive(w.work_id);
+    ELSE
+      INSERT INTO core.work_history_sdk(actual,descriptor,input_digest,kind) VALUES(key,descriptor,input_digest,kind);
+      IF kind='unbound' THEN PERFORM core.work_history_block(failure); RETURN; END IF;
+    END IF;
+  ELSE
+    descriptor:=prior.descriptor;
+    input_digest:=prior.input_digest;
+    kind:=prior.kind;
+  END IF;
+  IF NOT first AND kind='scoped' AND EXISTS (
+    SELECT FROM core.history_work WHERE partition_no=0 AND work_id=prior.work_id AND absence_verified
+  ) THEN
+    PERFORM core.work_history_block('sdk-write-after-retirement');
+    RETURN;
+  END IF;
+  IF family='workflow_status' THEN
+    meta:=child::jsonb;
+    IF incomplete OR descriptor IS DISTINCT FROM sha256(convert_to(
+         jsonb_build_array(payload,detail,meta->0,meta->1,meta->2)::text,'UTF8'))
+       OR (meta->>2 IS NULL AND meta->>3 IS NOT NULL AND meta->>3 !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+       OR (meta->>2 IS NOT NULL AND (core.work_history_child(meta->>2,id) IS NOT TRUE
+           OR meta->>3 IS DISTINCT FROM 'rezics-kernel::'||(meta->>2)||':'||split_part(meta->>3,':',-1)
+           OR split_part(meta->>3,':',-1)!~'^[0-9]{1,10}$'))
+       OR (NOT first AND operation='INSERT' AND kind='scoped') THEN
+      PERFORM core.work_history_block('sdk-status-unbound');
+    END IF;
+  ELSIF family='workflow_input' THEN
+    IF input_digest IS DISTINCT FROM sha256(convert_to(payload,'UTF8')) THEN
+      PERFORM core.work_history_block('sdk-input-replaced');
+    END IF;
+  ELSIF kind='scoped' THEN
+    -- Only this execution's owning history minimizer may attest physical
+    -- retirement. Never transfer authority to an unverified child.
+    IF child IS NOT NULL THEN PERFORM core.work_history_block('sdk-child-unbound'); END IF;
+  ELSIF kind IN ('job','coordinate') THEN
+    IF incomplete OR family NOT IN ('workflow_output','operation_outputs') THEN
+      PERFORM core.work_history_block('sdk-copy-unowned');
+    ELSIF child IS NOT NULL THEN
+      IF detail IS DISTINCT FROM 'DBOSClient.enqueue' OR payload IS NOT NULL
+          OR core.work_history_child(id,child) IS NOT TRUE
+          OR NOT EXISTS (SELECT FROM core.work_history_sdk a WHERE a.actual=sha256(convert_to(child,'UTF8')) AND a.kind='job')
+        THEN PERFORM core.work_history_block('sdk-child-unbound'); END IF;
+    ELSIF NOT EXISTS (SELECT FROM dbos.workflow_status s WHERE s.workflow_uuid=id
+       AND core.work_history_result(s.name,detail,payload)) THEN
+      PERFORM core.work_history_block('sdk-step-output-unverified');
+    END IF;
+  END IF;
+EXCEPTION WHEN data_exception THEN
+  -- Unknown serialization or malformed metadata is a permanent coverage
+  -- obligation. Do not roll back an unrelated application's committed copy.
+  PERFORM core.work_history_block('sdk-copy-invalid');
+END $_$;
+
+
+--
+-- Name: work_history_child(text, text); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_child(parent text, child text) RETURNS boolean
+    LANGUAGE sql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  SELECT parent<>child AND split_part(parent,':',1) IN ('community-account-erasure','content-account-erasure')
+    AND split_part(parent,':',1)=split_part(child,':',1)
+    AND split_part(parent,':',2)=split_part(child,':',2)
+    AND EXISTS (SELECT FROM core.work_history_sdk WHERE actual=sha256(convert_to(parent,'UTF8')) AND kind='job')
+$$;
+
+
+--
+-- Name: work_history_confirm_event(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_confirm_event() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM core.work_history_coordinate WHERE workflow_id=OLD.workflow_id) THEN RETURN NULL; END IF;
+  IF TG_OP='UPDATE' AND NEW.state='completed' AND NEW.coordinate_only
+    AND (OLD.partition_no,OLD.position,OLD.event_seq,OLD.consumer,OLD.workflow_id)
+      =(NEW.partition_no,NEW.position,NEW.event_seq,NEW.consumer,NEW.workflow_id) THEN
+    DELETE FROM core.work_history_coordinate WHERE workflow_id=OLD.workflow_id;
+    PERFORM core.history_family_touch_artifact(OLD.partition_no,'outbox-event/v1',
+      decode('0102','hex')||int2send(OLD.partition_no::smallint)||int8send(OLD.position)||int2send(OLD.event_seq::smallint));
+  ELSIF TG_OP='DELETE' OR OLD IS DISTINCT FROM NEW THEN
+    PERFORM core.work_history_block('sdk-coordinate-receipt-changed');
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: work_history_enroll(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_enroll() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE w core.history_work; ref record;
+BEGIN
+  SELECT * INTO w FROM core.history_work WHERE (partition_no,work_id)=(NEW.partition_no,NEW.work_id) FOR SHARE;
+  IF NOT FOUND OR NOT core.work_history_scope(w) OR
+     (NEW.request,NEW.scope,NEW.owner,NEW.source_partition,NEW.source_transaction,NEW.request_digest)
+       IS DISTINCT FROM (w.request,w.scope,w.owner,w.source_partition,w.source_transaction,w.request_digest) THEN
+    PERFORM core.work_history_block('sdk-source-unbound');
+    RETURN NULL;
+  END IF;
+  INSERT INTO core.work_history_original(partition_no,work_id,actual,source_partition,source_transaction,request_digest,scope_digest)
+    VALUES(w.partition_no,w.work_id,sha256(convert_to(w.request->>'workflowId','UTF8')),w.source_partition,
+       w.source_transaction,w.request_digest,sha256(convert_to(jsonb_build_array(w.owner,w.scope,w.request)::text,'UTF8')));
+  FOR ref IN SELECT account_route,account_id FROM core.history_locator
+    WHERE partition_no=w.partition_no AND artifact_type='durable-work/v1'
+      AND locator=decode('0103','hex')||convert_to(w.work_id::text,'UTF8')
+    ORDER BY account_route,account_id LIMIT 64 LOOP
+    IF NOT EXISTS (SELECT FROM core.history_seal WHERE partition_no=w.partition_no AND account_route=ref.account_route
+        AND account_id=ref.account_id AND phase='open' FOR SHARE) THEN
+      PERFORM core.work_history_block('sdk-source-after-seal');
+    END IF;
+    INSERT INTO core.work_history_unreceived VALUES(w.partition_no,sha256(uuid_send(ref.account_id)),w.work_id);
+    PERFORM core.history_family_touch(ref.account_route,ref.account_id);
+  END LOOP;
+  PERFORM core.work_history_receive(w.work_id);
+  RETURN NULL;
+EXCEPTION WHEN data_exception THEN
+  PERFORM core.work_history_block('sdk-source-invalid');
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: work_history_event(text, text, text, jsonb); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_event(actual text, queue text, shard text, args jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE event record; source bytea; ref record; n int:=0;
+BEGIN
+  IF pg_trigger_depth()=0 THEN RAISE EXCEPTION 'Native work history observer required'; END IF;
+  IF NOT core.work_history_event_guards() THEN RETURN false; END IF;
+  SELECT c.*,o.epoch,o.type,o.history_roles,t.variant INTO event
+    FROM core.history_event_consumer c JOIN core.outbox o USING(partition_no,position,event_seq)
+    JOIN core.history_writer_home h ON h.partition_no=o.partition_no AND h.epoch=o.epoch AND h.gap IS NULL
+    JOIN core.partition p ON (p.partition_no,p.node,p.epoch)=(h.partition_no,h.node,h.epoch)
+      AND p.write_state='active' AND p.moved_to IS NULL AND p.position>=o.position
+    JOIN core.history_writer_policy policy ON policy.singleton
+    JOIN core.history_registry registry ON registry.singleton AND registry.digest=policy.registry_digest
+    JOIN core.history_writer_type t ON t.producer=o.type AND t.kind_id=0 AND t.observed AND t.approved
+      AND t.variant=CASE
+        WHEN o.history_roles BETWEEN 1 AND 64 THEN 'associated'
+        WHEN o.history_roles=0 AND o.type='com.rezics.content.report.created.v1' THEN 'anonymous-report'
+        WHEN o.history_roles=0 THEN 'technical'
+      END
+   WHERE c.workflow_id=actual AND actual='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':'||c.consumer
+     AND o.xmin<>pg_current_xact_id()::xid AND o.payload_state='present'
+     AND ((queue IN ('effects','locator-effects','media','moderation-assessment') AND shard=c.consumer||':'||c.partition_no)
+         OR (queue='governance' AND shard IS NULL))
+     AND args=jsonb_build_array(c.consumer,jsonb_build_object('source','urn:rezics:log:'||o.partition_no||'.'||o.epoch,
+       'sequence',lpad(o.position::text,19,'0'),'type',o.type))
+     AND (t.variant<>'anonymous-report' OR o.subject IS NOT NULL)
+     FOR SHARE OF c,o,h,p,policy,registry,t;
+  IF NOT FOUND OR NOT (event.state='open' OR (event.state='completed' AND event.coordinate_only)) THEN RETURN false; END IF;
+  IF event.variant='anonymous-report' AND NOT EXISTS (
+      SELECT FROM core.history_writer_type WHERE producer='content.report.create' AND kind_id=2108
+        AND variant='anonymous-report' AND approved AND observed FOR SHARE
+    ) THEN RETURN false; END IF;
+  source:=decode('0102','hex')||int2send(event.partition_no::smallint)||int8send(event.position)||int2send(event.event_seq::smallint);
+  FOR ref IN SELECT account_route,account_id FROM core.history_locator WHERE partition_no=event.partition_no
+      AND artifact_type='outbox-event/v1' AND locator=source ORDER BY account_route,account_id LIMIT 65 FOR SHARE LOOP
+    n:=n+1;
+    IF n>event.history_roles THEN RETURN false; END IF;
+    IF event.state='open' THEN
+      INSERT INTO core.work_history_coordinate VALUES(actual,sha256(uuid_send(ref.account_id)));
+      PERFORM core.history_family_touch(ref.account_route,ref.account_id);
+    END IF;
+  END LOOP;
+  IF n<>event.history_roles THEN RETURN false; END IF;
+  IF n=0 AND event.state='open' THEN
+    INSERT INTO core.work_history_coordinate VALUES(actual,''::bytea);
+  END IF;
+  RETURN true;
+END $$;
+
+
+--
+-- Name: work_history_event_change(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_event_change() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+  IF (OLD.partition_no,OLD.epoch,OLD.position,OLD.event_seq,OLD.event_count,OLD.id,OLD.type,OLD.history_roles)
+      IS DISTINCT FROM
+     (NEW.partition_no,NEW.epoch,NEW.position,NEW.event_seq,NEW.event_count,NEW.id,NEW.type,NEW.history_roles)
+     OR (NEW.payload_state<>'minimized' AND
+         (OLD.subject,OLD.data,OLD.payload_state) IS DISTINCT FROM (NEW.subject,NEW.data,NEW.payload_state)) THEN
+    PERFORM core.work_history_block('sdk-event-source-replaced');
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: work_history_event_guards(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_event_guards() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  SELECT (SELECT count(*) FROM pg_trigger WHERE tgenabled='A' AND (tgrelid,tgname,tgfoid) IN (
+    ('core.outbox'::regclass,'history_outbox_writer','core.history_require_writer()'::regprocedure),
+    ('core.receipt'::regclass,'history_receipt_writer','core.history_require_writer()'::regprocedure),
+    ('core.outbox'::regclass,'work_history_event_change','core.work_history_event_change()'::regprocedure)
+  ))=3
+$$;
+
+
+--
+-- Name: work_history_guards(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_guards() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  SELECT core.work_history_event_guards()
+    AND EXISTS (SELECT FROM dbos.workflow_history_control h WHERE singleton AND version=1
+      AND h.receiver='core.work_history_capture(text,text,text,text,text,text,boolean)'::regprocedure)
+    AND (SELECT count(*) FROM pg_trigger WHERE tgrelid='dbos.workflow_history_control'::regclass AND tgenabled='A'
+      AND tgname IN ('preserve_workflow_history','preserve_workflow_history_truncate')
+      AND tgfoid='dbos.preserve_workflow_history()'::regprocedure)=2
+    AND (SELECT count(*) FROM pg_trigger WHERE tgname='observe_workflow_history' AND tgenabled='A'
+     AND tgfoid='dbos.observe_workflow_history()'::regprocedure AND tgdeferrable AND tginitdeferred
+     AND tgrelid IN ('dbos.workflow_status'::regclass,'dbos.workflow_input'::regclass,'dbos.workflow_output'::regclass,
+       'dbos.operation_outputs'::regclass,'dbos.workflow_events'::regclass,'dbos.workflow_events_history'::regclass,
+       'dbos.notifications'::regclass,'dbos.streams'::regclass,'dbos.workflow_writer_fence_domain'::regclass))=9
+    AND (SELECT count(*) FROM pg_trigger WHERE tgenabled='A' AND (tgrelid,tgname,tgfoid) IN (
+      ('core.history_work'::regclass,'work_history_enroll','core.work_history_enroll()'::regprocedure),
+      ('core.history_work'::regclass,'work_history_watch','core.work_history_watch()'::regprocedure),
+      ('core.history_event_consumer'::regclass,'work_history_confirm_event','core.work_history_confirm_event()'::regprocedure)
+    ))=3
+    AND (SELECT count(*) FROM pg_trigger WHERE tgenabled='A' AND tgrelid='core.history_locator'::regclass
+      AND tgfoid='core.work_history_locator()'::regprocedure
+      AND tgname IN ('work_history_locator_insert','work_history_locator_update','work_history_locator_delete'))=3
+    AND (SELECT count(*) FROM pg_trigger WHERE tgenabled='A'
+      AND tgname IN ('work_history_preserve','work_history_preserve_truncate')
+      AND tgfoid='core.work_history_preserve()'::regprocedure AND tgrelid IN (
+        'core.work_history_installation'::regclass,'core.work_history_sdk'::regclass,'core.work_history_original'::regclass,
+        'core.work_history_coordinate'::regclass,'core.work_history_unreceived'::regclass))=10
+$$;
+
+
+--
+-- Name: work_history_job(text, text, text, text, jsonb); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_job(actual text, name text, queue text, shard text, args jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $_$
+DECLARE id uuid; turn bigint; owner text; task record; stamp text;
+BEGIN
+  IF name IN ('access.erasure','access.erasure.native') AND queue='maintenance' AND shard IS NULL THEN
+    id:=(args->>0)::uuid;
+    SELECT CASE WHEN name='access.erasure' THEN e.dispatch_turn ELSE p.dispatch_turn END INTO turn
+      FROM access.erasure_native_progress p JOIN access.erasure e USING(route,account_id,version)
+     WHERE p.progress_id=id AND p.version=1 AND p.account_id<>id FOR SHARE;
+    RETURN FOUND AND args=jsonb_build_array(id) AND actual=
+       CASE WHEN name='access.erasure' THEN 'erasure:' ELSE 'access-native:' END||id::text
+       ||CASE WHEN turn=0 THEN '' ELSE ':turn:'||turn::text END;
+  END IF;
+  IF name='semantic.erasure.local' AND queue='effects' AND to_regclass('semantic.erasure_progress') IS NOT NULL THEN
+    id:=(args#>>'{0,jobId}')::uuid;
+    RETURN args=jsonb_build_array(jsonb_build_object('jobId',id))
+      AND actual~('^semantic:erasure:'||id::text||'(:(ready|custody):[1-9][0-9]{0,15})?$')
+      AND EXISTS (SELECT FROM semantic.erasure_progress p JOIN access.erasure e USING(route,account_id)
+        WHERE p.job_id=id AND p.account_id<>id AND p.workflow_id=actual AND p.source_protocol=1
+          AND p.at=e.at AND p.source_version=e.version AND shard='semantic_erasure_local:'||(p.route>>4)::text||':work'
+        FOR SHARE);
+  END IF;
+  IF queue<>'governance' OR shard IS NOT NULL OR name NOT IN (
+    'community.account-erasure.step','community.account-erasure.retention',
+    'content.account-erasure.step','content.account-erasure.retention') THEN RETURN false; END IF;
+  id:=(args->>0)::uuid;
+  owner:=split_part(name,'.',1);
+  IF owner='community' AND to_regclass('community.account_erasure_progress') IS NOT NULL THEN
+    SELECT p.phase,p.step INTO task FROM community.account_erasure_progress p
+      JOIN access.erasure e USING(route,account_id)
+     WHERE p.job_id=id AND p.account_id<>id AND p.erased_at=e.at FOR SHARE;
+  ELSIF owner='content' AND to_regclass('content.account_erasure_progress') IS NOT NULL THEN
+    SELECT p.phase,p.step INTO task FROM content.account_erasure_progress p
+      JOIN access.erasure e USING(route,account_id)
+     WHERE p.job_id=id AND p.account_id<>id AND p.erased_at=e.at FOR SHARE;
+  ELSE RETURN false; END IF;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF name=owner||'.account-erasure.step' THEN
+    RETURN args=jsonb_build_array(id,task.step)
+      AND actual=owner||'-account-erasure:'||id::text||':'||task.phase||':'||task.step::text;
+  END IF;
+  stamp:=args->>1;
+  RETURN task.phase='complete' AND args=jsonb_build_array(id,stamp)
+    AND stamp~'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+    AND actual=owner||'-account-erasure:'||id::text
+      ||CASE WHEN owner='community' THEN ':complete:'||task.step::text ELSE '' END||':retention:'||stamp;
+END $_$;
+
+
+--
+-- Name: work_history_locator(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_locator() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE id uuid;
+BEGIN
+  IF TG_OP='INSERT' THEN
+    IF octet_length(NEW.locator)=38 AND substring(NEW.locator,1,2)=decode('0103','hex') THEN
+      id:=convert_from(substring(NEW.locator,3),'UTF8')::uuid;
+      IF NEW.locator=decode('0103','hex')||convert_to(id::text,'UTF8') AND EXISTS (SELECT FROM core.history_work w
+          WHERE w.partition_no=NEW.partition_no AND w.work_id=id
+            AND w.scope->'accounts' @> jsonb_build_array(jsonb_build_object(
+              'accountRoute',NEW.account_route,'accountId',NEW.account_id,'roles',NEW.roles)))
+         THEN RETURN NULL; END IF;
+    END IF;
+  ELSIF TG_OP='UPDATE' AND (OLD.partition_no,OLD.account_id,OLD.account_route,OLD.artifact_type,OLD.locator,OLD.roles)
+    =(NEW.partition_no,NEW.account_id,NEW.account_route,NEW.artifact_type,NEW.locator,NEW.roles) THEN
+    RETURN NULL;
+  END IF;
+  PERFORM core.work_history_block('sdk-locator-unbound');
+  RETURN NULL;
+EXCEPTION WHEN data_exception THEN
+  PERFORM core.work_history_block('sdk-locator-invalid');
+  RETURN NULL;
+END $$;
+
+
+--
+-- Name: work_history_preserve(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_preserve() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+  IF TG_OP='TRUNCATE' OR pg_trigger_depth()<2 THEN RAISE EXCEPTION 'Permanent work history evidence'; END IF;
+  IF TG_OP='INSERT' AND TG_TABLE_NAME<>'work_history_installation' THEN RETURN NEW; END IF;
+  IF TG_OP='DELETE' AND TG_TABLE_NAME IN ('work_history_unreceived','work_history_coordinate') THEN RETURN OLD; END IF;
+  IF TG_OP='UPDATE' AND TG_TABLE_NAME='work_history_installation' THEN
+    IF NEW.gap IS NOT NULL AND (OLD.gap IS NULL OR OLD.gap=NEW.gap)
+       AND OLD.installation=NEW.installation AND OLD.restore_generation=NEW.restore_generation
+       AND (OLD.source_origin OR NOT NEW.source_origin) THEN RETURN NEW; END IF;
+  END IF;
+  RAISE EXCEPTION 'Immutable work history evidence';
+END $$;
+
+
+--
+-- Name: work_history_receive(uuid); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_receive(id uuid) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE src integer; part integer;
+BEGIN
+  IF pg_trigger_depth()=0 THEN RAISE EXCEPTION 'Native work history observer required'; END IF;
+  SELECT r.source_partition INTO src
+    FROM core.work_history_original r
+    LEFT JOIN core.work_history_original s USING(work_id,actual,source_partition,source_transaction,request_digest,scope_digest)
+    JOIN core.work_history_sdk a USING(work_id,actual,source_partition,source_transaction,request_digest,scope_digest)
+    JOIN core.history_work w ON w.partition_no=0 AND w.work_id=r.work_id AND w.admitted
+   WHERE r.partition_no=0 AND r.work_id=id AND a.kind='scoped'
+     AND (s.partition_no=r.source_partition OR (w.owner='access.agent-identity' AND EXISTS (
+       SELECT FROM core.agent_identity_work x WHERE x.custody_id=id AND x.creation_captured
+         AND x.request_digest=r.request_digest AND x.source->>'partition'=r.source_partition::text
+         AND x.source->>'transactionId'=r.source_transaction::text)));
+  IF NOT FOUND THEN RETURN; END IF;
+  FOREACH part IN ARRAY ARRAY[0,src] LOOP
+    DELETE FROM core.work_history_unreceived WHERE partition_no=part AND work_id=id;
+    IF FOUND THEN
+      PERFORM core.history_family_touch_artifact(part,'durable-work/v1',decode('0103','hex')||convert_to(id::text,'UTF8'));
+    END IF;
+    EXIT WHEN src=0;
+  END LOOP;
+END $$;
+
+
+--
+-- Name: work_history_result(text, text, text); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_result(name text, step text, payload text) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $_$
+DECLARE envelope jsonb; value jsonb; stamp text:='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$';
+BEGIN
+  IF step='DBOS.sleep' THEN RETURN payload~'^[0-9]{1,16}$'; END IF;
+  IF payload IS NOT NULL AND payload IS NOT JSON WITH UNIQUE KEYS THEN RETURN false; END IF;
+  IF name LIKE 'content.%' AND name NOT LIKE 'content.account-erasure.%' THEN
+    RETURN EXISTS (SELECT FROM core.work_history_schedule_contract() c
+      WHERE c.workflow=name AND (step IS NULL OR step=ANY(c.steps)))
+      AND (payload IS NULL OR payload::jsonb IN (
+        '{"json":null,"meta":{"values":["undefined"]},"__dbos_serializer":"superjson"}',
+        '{"json":null,"__dbos_serializer":"superjson"}',
+        '{"json":true,"__dbos_serializer":"superjson"}',
+        '{"json":false,"__dbos_serializer":"superjson"}'));
+  END IF;
+  IF step IS NOT NULL AND step NOT IN (
+    'effect.run','effect.locator.done',
+    'access.erasure.claim','access.erasure.post','access.erasure.advance',
+    'access.erasure.native.claim','access.erasure.native.post','access.erasure.native-page',
+    'DBOS.patch-access-erasure-dispatch','DBOS.patch-access-erasure-continue',
+    'DBOS.patch-access-native-erasure-dispatch','DBOS.patch-access-native-erasure-continue',
+    'semantic.erasure.local.step','semantic.erasure.custody.step','semantic.erasure.custody.defer',
+    'DBOS.patch-semantic-erasure-active-turn','DBOS.patch-semantic-erasure-custody-due','DBOS.sleep',
+    'community.account-erasure.run','community.account-erasure.retention-page',
+    'content.account-erasure.run','content.account-erasure.retention-page',
+    'kernel.workflowRetention.start','kernel.workflowRetention.batch','accounts.expireWriteRateCounters'
+  ) THEN RETURN false; END IF;
+  IF payload IS NULL THEN RETURN true; END IF;
+  envelope:=payload::jsonb;
+  IF envelope='{"json":null,"meta":{"values":["undefined"]},"__dbos_serializer":"superjson"}'::jsonb
+    THEN RETURN true; END IF;
+  value:=envelope->'json';
+  IF value IS NULL OR envelope IS DISTINCT FROM jsonb_build_object('json',value,'__dbos_serializer','superjson')
+    THEN RETURN false; END IF;
+  IF value='null'::jsonb THEN RETURN true; END IF;
+  IF name='kernel.workflowRetention' THEN
+    IF step='kernel.workflowRetention.start' THEN
+      RETURN value=jsonb_build_object('retentionDays',(value->>'retentionDays')::integer,
+          'now',(value->>'now')::bigint,'applicationName','rezics-kernel')
+        AND (value->>'retentionDays')::integer>=1 AND (value->>'now')::bigint>=0;
+    END IF;
+    RETURN jsonb_typeof(value)='number' AND value::text~'^[0-9]{1,5}$' AND value::text::integer<=60000;
+  END IF;
+  IF name='accounts.write-rate-expiry' THEN RETURN jsonb_typeof(value)='number' AND value::text~'^[0-9]{1,10}$'; END IF;
+  IF name IN ('access.erasure','access.erasure.native') THEN
+    RETURN value IN ('true','false','"owners"','"advanced"','"advanced-copy"','"pending-native-inventory"',
+      '"pending-shared-custody"','"pending-handle-consumer"','"pending-native-consumer"');
+  END IF;
+  IF name='semantic.erasure.local' THEN
+    IF step='semantic.erasure.local.step' THEN
+      RETURN value=jsonb_build_object('changed',(value->>'changed')::boolean,'localComplete',(value->>'localComplete')::boolean,
+        'rawKeys',(value->>'rawKeys')::integer,'bytes',(value->>'bytes')::integer)
+        AND (value->>'rawKeys')::integer>=0 AND (value->>'bytes')::integer>=0;
+    END IF;
+    RETURN value='{"state":"complete"}'::jsonb OR (value->>'state'='pending'
+      AND value->>'reason' IN ('local-cleanup','late-locator','source-progress','producer-contract-unavailable')
+      AND (NOT value?'resumeLocal' OR value->'resumeLocal'='true')
+      AND value-ARRAY['state','reason','resumeLocal']='{}'::jsonb);
+  END IF;
+  IF name IN ('community.account-erasure.retention','content.account-erasure.retention') THEN
+    RETURN jsonb_typeof(value)='string' AND (value#>>'{}')~stamp;
+  END IF;
+  IF name IN ('community.account-erasure.step','content.account-erasure.step') THEN
+    RETURN value-ARRAY['phase','step','delayMs','retentionAt','ratingDueAt']='{}'::jsonb
+       AND value->>'phase' IN ('close','memberships','revisions','records','notices','rating','proof','complete',
+         'favorites','slow-mode','publication-shadow','authored','manuscripts','knowledge','video','uploads',
+         'reactions','poll-ballots','moderation')
+       AND jsonb_typeof(value->'step')='number' AND (value->>'step')~'^[0-9]{1,16}$'
+       AND (NOT value?'delayMs' OR (jsonb_typeof(value->'delayMs')='number' AND (value->>'delayMs')~'^[0-9]{1,10}$'))
+       AND (value->>'retentionAt' IS NULL OR (value->>'retentionAt')~stamp)
+       AND (value->>'ratingDueAt' IS NULL OR (value->>'ratingDueAt')~stamp);
+  END IF;
+  RETURN false;
+END $_$;
+
+
+--
+-- Name: work_history_schedule(text, text, text, text, jsonb); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_schedule(actual text, name text, queue text, slot text, envelope jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $_$
+DECLARE stamp text:=envelope#>>'{json,0}'; context jsonb:=envelope#>'{json,1}'; config jsonb;
+        meta jsonb:='{"values":{"0":["Date"]}}'::jsonb;
+BEGIN
+  IF stamp IS NULL OR stamp !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+     OR actual IS DISTINCT FROM 'sched-'||slot||'-'||stamp
+     OR name !~ '^[A-Za-z][A-Za-z0-9_.-]{0,127}$' OR slot !~ '^[A-Za-z][A-Za-z0-9_.-]{0,159}$'
+     OR queue NOT IN ('maintenance','workflows','media') THEN RETURN false; END IF;
+  SELECT CASE WHEN octet_length(s.context)<=1024 THEN s.context::jsonb END INTO config
+    FROM dbos.workflow_schedules s
+   WHERE s.schedule_name=slot AND s.workflow_name=name AND s.application_name='rezics-kernel'
+     AND s.queue_name=queue AND s.queue_partition_key IS NULL AND s.object_name IS NULL AND s.object_id IS NULL
+     AND s.status='ACTIVE' AND coalesce(s.workflow_class_name,'')=''
+     AND ((s.workflow_name='accounts.write-rate-expiry' AND s.schedule='* * * * *' AND s.queue_name='maintenance')
+       OR EXISTS (SELECT FROM core.work_history_schedule_contract() c
+           WHERE (c.workflow,c.slot,c.cron,c.queue)=(s.workflow_name,s.schedule_name,s.schedule,s.queue_name)))
+     FOR SHARE;
+  IF config IS NULL OR name='accounts.write-rate-expiry' AND jsonb_typeof(context)<>'object' THEN RETURN false; END IF;
+  IF config='{"json":null,"meta":{"values":["undefined"]},"__dbos_serializer":"superjson"}'::jsonb THEN
+    meta:='{"values":{"0":["Date"],"1":["undefined"]}}'::jsonb;
+    IF context IS DISTINCT FROM 'null'::jsonb THEN RETURN false; END IF;
+  ELSIF config IS DISTINCT FROM jsonb_build_object('json',context,'__dbos_serializer','superjson') THEN RETURN false;
+  ELSIF name='accounts.write-rate-expiry' THEN
+    IF context IS DISTINCT FROM jsonb_build_object('partition',(context->>'partition')::integer)
+       OR (context->>'partition')::integer NOT BETWEEN 0 AND 4095
+       OR slot IS DISTINCT FROM name||'.'||(context->>'partition') THEN RETURN false; END IF;
+  ELSE RETURN false;
+  END IF;
+  RETURN envelope=jsonb_build_object('json',jsonb_build_array(stamp,context),'meta',meta,'__dbos_serializer','superjson');
+END $_$;
+
+
+--
+-- Name: work_history_schedule_contract(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_schedule_contract() RETURNS TABLE(workflow text, slot text, cron text, queue text, steps text[])
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  VALUES
+    ('kernel.workflowRetention','kernel.workflowRetention.every-10-minutes','*/10 * * * *','maintenance',
+      ARRAY['kernel.workflowRetention.start','kernel.workflowRetention.batch']),
+    ('content.review-census.sweep','content.review-census.hourly','0 * * * *','maintenance',
+      ARRAY['content.review-census.window']),
+    ('content.collect','content.collection.hourly','0 * * * *','maintenance',
+      ARRAY['content.hosted-publication-retention.page','content.collect.page']),
+    ('content.notice-retention','content.notice-retention.hourly','0 * * * *','maintenance',
+      ARRAY['content.notice-retention.page']),
+    ('content.board-rank.refresh','content.board-rank.every-10-minutes','*/10 * * * *','maintenance',
+      ARRAY['content.board-rank.refresh.step']),
+    ('content.discussion-classification.repair','content.discussion-classification.every-minute','* * * * *','maintenance',
+      ARRAY['content.discussion-classification.repair.page']),
+    ('content.ownDrafts.repair','content.ownDrafts.every-minute','* * * * *','maintenance',
+      ARRAY['content.ownDrafts.repair.page']),
+    ('content.realmSubject.census','content.realmSubject.census.minute','* * * * *','maintenance',
+      ARRAY['content.realmSubject.repair.page','content.realmSubject.census.page']),
+    ('content.conversation-activity.repair','content.conversation-activity.repair.each-minute','* * * * *','maintenance',
+      ARRAY['content.conversation-activity.repair.page']),
+    ('content.board-slow.recovery','content.board-slow.recovery.each-minute','* * * * *','maintenance',
+      ARRAY['content.board-slow.recovery.page']),
+    ('content.board-slow.retention','content.board-slow.retention.daily','0 2 * * *','maintenance',
+      ARRAY['content.board-slow.retention.page']),
+    ('content.publication-frequency.retention','content.publication-frequency.retention.every-minute','* * * * *','maintenance',
+      ARRAY['content.publication-frequency.retention.page']),
+    ('content.publication-frequency.shadow','content.publication-frequency.shadow.every-minute','* * * * *','maintenance',
+      ARRAY['content.publication-frequency.shadow.settle','content.publication-frequency.shadow.prune']),
+    ('content.video.process','content.video.process.every-minute','* * * * *','maintenance',
+      ARRAY['content.video.process.page']),
+    ('content.files.retire','content.files.retire.every-minute','* * * * *','maintenance',
+      ARRAY['content.files.retire.page']),
+    ('content.benchmark.execute','content.benchmark.execute.every-minute','* * * * *','maintenance',
+      ARRAY['content.benchmark.execute.page']),
+    ('content.moderation-directory.install','content.moderation-directory.each-minute','* * * * *','maintenance',
+      ARRAY['content.moderation-directory.install-page']),
+    ('content.feedRetentionSweep','content.feedRetention','0 * * * *','workflows',
+      ARRAY['content.feedRetentionPage'])
+$$;
+
+
+--
+-- Name: history_work; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.history_work (
+    partition_no integer NOT NULL,
+    work_id uuid NOT NULL,
+    request_digest bytea NOT NULL,
+    state text DEFAULT 'pending'::text NOT NULL,
+    owner_ready boolean DEFAULT false NOT NULL,
+    retired_at timestamp with time zone,
+    owner text,
+    request jsonb,
+    scope jsonb,
+    source_partition integer,
+    source_transaction uuid,
+    admitted boolean DEFAULT false NOT NULL,
+    absence_verified boolean DEFAULT false NOT NULL,
+    CONSTRAINT history_work_check CHECK (((state <> 'ready'::text) OR owner_ready)),
+    CONSTRAINT history_work_check1 CHECK (((state = 'retired'::text) = (retired_at IS NOT NULL))),
+    CONSTRAINT history_work_owner_check CHECK ((owner ~ '^[a-z][a-z0-9_.-]{0,95}$'::text)),
+    CONSTRAINT history_work_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT history_work_request_check CHECK ((octet_length((request)::text) <= 65536)),
+    CONSTRAINT history_work_request_digest_check CHECK ((octet_length(request_digest) = 32)),
+    CONSTRAINT history_work_scope_check CHECK ((octet_length((scope)::text) <= 16384)),
+    CONSTRAINT history_work_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT history_work_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'ready'::text, 'retired'::text])))
+);
+
+
+--
+-- Name: work_history_scope(core.history_work); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_scope(w core.history_work) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE key bytea:=decode('0103','hex')||convert_to(w.work_id::text,'UTF8');
+        accounts jsonb:=w.scope->'accounts'; observed jsonb;
+BEGIN
+  IF w.source_partition IS NULL OR w.source_transaction IS NULL OR w.owner IS NULL
+    OR w.partition_no NOT IN (0,w.source_partition) OR w.state='retired'
+    OR w.scope->>'artifactType' IS DISTINCT FROM 'durable-work/v1'
+    OR jsonb_typeof(accounts) IS DISTINCT FROM 'array' OR jsonb_array_length(accounts) NOT BETWEEN 1 AND 64
+    OR NOT (octet_length(w.request->>'workflowId') BETWEEN 1 AND 1024)
+    OR w.request->>'workflowId' IS NULL THEN RETURN false; END IF;
+  SELECT jsonb_agg(jsonb_build_object('accountRoute',account_route,'accountId',account_id,'roles',roles)
+                     ORDER BY account_route,account_id)
+    INTO observed FROM (
+      SELECT account_route,account_id,roles FROM core.history_locator
+       WHERE partition_no=w.partition_no AND artifact_type='durable-work/v1' AND locator=key
+       ORDER BY account_route,account_id LIMIT 65 FOR SHARE
+    ) refs;
+  RETURN observed IS NOT NULL AND jsonb_array_length(accounts)=jsonb_array_length(observed)
+    AND accounts @> observed AND observed @> accounts;
+END $$;
+
+
+--
+-- Name: work_history_transfer_clean(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_transfer_clean() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  SELECT core.work_history_guards() AND EXISTS (
+      SELECT FROM core.work_history_installation i JOIN dbos.workflow_history_control h USING(singleton,installation,restore_generation)
+        JOIN dbos.workflow_writer_fence_domain d USING(singleton,restore_generation)
+       WHERE i.singleton AND i.source_origin AND i.gap IS NULL AND h.version=1 AND h.origin AND NOT h.missed
+         AND h.receiver='core.work_history_capture(text,text,text,text,text,text,boolean)'::regprocedure)
+    AND NOT EXISTS (SELECT FROM dbos.workflow_writer_fences)
+    AND NOT EXISTS (SELECT FROM core.work_history_sdk)
+    AND NOT EXISTS (SELECT FROM core.work_history_original)
+    AND NOT EXISTS (SELECT FROM core.work_history_unreceived)
+    AND NOT EXISTS (SELECT FROM core.work_history_coordinate)
+    AND NOT EXISTS (SELECT FROM core.history_work)
+    AND NOT EXISTS (SELECT FROM core.agent_identity_work)
+    AND NOT EXISTS (SELECT FROM core.operational_work_original)
+$$;
+
+
+--
+-- Name: work_history_watch(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.work_history_watch() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+  IF TG_OP<>'UPDATE' THEN
+    PERFORM core.work_history_block('sdk-source-removed');
+  ELSIF (NEW.partition_no,NEW.work_id,NEW.request_digest,NEW.owner,NEW.source_partition,NEW.source_transaction)
+     IS DISTINCT FROM (OLD.partition_no,OLD.work_id,OLD.request_digest,OLD.owner,OLD.source_partition,OLD.source_transaction)
+    OR (OLD.admitted AND NOT NEW.admitted)
+    OR ((NEW.scope,NEW.request) IS DISTINCT FROM (OLD.scope,OLD.request)
+        AND NOT (NEW.state='retired' AND NEW.scope IS NULL AND NEW.request IS NULL)) THEN
+    PERFORM core.work_history_block('sdk-source-changed');
+  ELSIF NEW.admitted AND NOT OLD.admitted THEN
+    PERFORM core.work_history_receive(NEW.work_id);
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: agent_identity_history_copy; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -3036,54 +3845,6 @@ CREATE TABLE core.history_seal (
 
 
 --
--- Name: history_work; Type: TABLE; Schema: core; Owner: -
---
-
-CREATE TABLE core.history_work (
-    partition_no integer NOT NULL,
-    work_id uuid NOT NULL,
-    request_digest bytea NOT NULL,
-    state text DEFAULT 'pending'::text NOT NULL,
-    owner_ready boolean DEFAULT false NOT NULL,
-    retired_at timestamp with time zone,
-    owner text,
-    request jsonb,
-    scope jsonb,
-    source_partition integer,
-    source_transaction uuid,
-    admitted boolean DEFAULT false NOT NULL,
-    absence_verified boolean DEFAULT false NOT NULL,
-    CONSTRAINT history_work_check CHECK (((state <> 'ready'::text) OR owner_ready)),
-    CONSTRAINT history_work_check1 CHECK (((state = 'retired'::text) = (retired_at IS NOT NULL))),
-    CONSTRAINT history_work_owner_check CHECK ((owner ~ '^[a-z][a-z0-9_.-]{0,95}$'::text)),
-    CONSTRAINT history_work_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT history_work_request_check CHECK ((octet_length((request)::text) <= 65536)),
-    CONSTRAINT history_work_request_digest_check CHECK ((octet_length(request_digest) = 32)),
-    CONSTRAINT history_work_scope_check CHECK ((octet_length((scope)::text) <= 16384)),
-    CONSTRAINT history_work_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
-    CONSTRAINT history_work_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'ready'::text, 'retired'::text])))
-);
-
-
--- Observations outlive payload deletion. Removing an installed declaration
--- reopens the original obligation even after its last payload is gone.
-CREATE TABLE core.history_writer_type (
-    producer text NOT NULL,
-    kind_id bigint NOT NULL,
-    variant text NOT NULL,
-    approved boolean DEFAULT false NOT NULL,
-    observed boolean DEFAULT false NOT NULL,
-    PRIMARY KEY (producer,kind_id,variant),
-    CHECK (producer ~ '^[a-z][A-Za-z0-9_.:-]{0,95}$'),
-    CHECK (kind_id BETWEEN 0 AND 4294967295),
-    CHECK (variant IN ('associated','technical','anonymous-report'))
-);
-CREATE INDEX history_writer_type_missing ON core.history_writer_type(producer,kind_id,variant)
-    WHERE observed AND NOT approved;
-CREATE INDEX history_writer_type_installed ON core.history_writer_type(producer,kind_id,variant)
-    WHERE approved;
-
---
 -- Name: history_writer_cut; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -3125,6 +3886,22 @@ CREATE TABLE core.history_writer_policy (
     singleton boolean NOT NULL,
     registry_digest text NOT NULL,
     CONSTRAINT history_writer_policy_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: history_writer_type; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.history_writer_type (
+    producer text NOT NULL,
+    kind_id bigint NOT NULL,
+    variant text NOT NULL,
+    approved boolean DEFAULT false NOT NULL,
+    observed boolean DEFAULT false NOT NULL,
+    CONSTRAINT history_writer_type_kind_id_check CHECK (((kind_id >= 0) AND (kind_id <= '4294967295'::bigint))),
+    CONSTRAINT history_writer_type_producer_check CHECK ((producer ~ '^[a-z][A-Za-z0-9_.:-]{0,95}$'::text)),
+    CONSTRAINT history_writer_type_variant_check CHECK ((variant = ANY (ARRAY['associated'::text, 'technical'::text, 'anonymous-report'::text])))
 );
 
 
@@ -3888,6 +4665,80 @@ CREATE TABLE core.trash_recovery (
 
 
 --
+-- Name: work_history_coordinate; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.work_history_coordinate (
+    workflow_id text NOT NULL COLLATE pg_catalog."C",
+    account_key bytea NOT NULL,
+    CONSTRAINT work_history_coordinate_workflow_id_check CHECK ((octet_length(workflow_id) <= 256))
+);
+
+
+--
+-- Name: work_history_installation; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.work_history_installation (
+    singleton boolean DEFAULT true NOT NULL,
+    installation uuid NOT NULL,
+    restore_generation uuid NOT NULL,
+    source_origin boolean NOT NULL,
+    gap text,
+    CONSTRAINT work_history_installation_singleton_check CHECK (singleton)
+);
+
+
+--
+-- Name: work_history_original; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.work_history_original (
+    partition_no integer NOT NULL,
+    work_id uuid NOT NULL,
+    actual bytea NOT NULL,
+    source_partition integer NOT NULL,
+    source_transaction uuid NOT NULL,
+    request_digest bytea NOT NULL,
+    scope_digest bytea NOT NULL,
+    CONSTRAINT work_history_original_check CHECK (((partition_no = 0) OR (partition_no = source_partition)))
+);
+
+
+--
+-- Name: work_history_sdk; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.work_history_sdk (
+    actual bytea NOT NULL,
+    descriptor bytea NOT NULL,
+    input_digest bytea NOT NULL,
+    kind text NOT NULL,
+    work_id uuid,
+    source_partition integer,
+    source_transaction uuid,
+    request_digest bytea,
+    scope_digest bytea,
+    CONSTRAINT work_history_sdk_actual_check CHECK ((octet_length(actual) = 32)),
+    CONSTRAINT work_history_sdk_check CHECK (((kind = 'scoped'::text) = ((work_id IS NOT NULL) AND (source_partition IS NOT NULL) AND (source_transaction IS NOT NULL) AND (request_digest IS NOT NULL) AND (scope_digest IS NOT NULL)))),
+    CONSTRAINT work_history_sdk_descriptor_check CHECK ((octet_length(descriptor) = 32)),
+    CONSTRAINT work_history_sdk_input_digest_check CHECK ((octet_length(input_digest) = 32)),
+    CONSTRAINT work_history_sdk_kind_check CHECK ((kind = ANY (ARRAY['scoped'::text, 'coordinate'::text, 'job'::text, 'unbound'::text])))
+);
+
+
+--
+-- Name: work_history_unreceived; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.work_history_unreceived (
+    partition_no integer NOT NULL,
+    account_key bytea NOT NULL,
+    work_id uuid NOT NULL
+);
+
+
+--
 -- Name: write_basis; Type: TABLE; Schema: editorial; Owner: -
 --
 
@@ -4143,6 +4994,14 @@ ALTER TABLE ONLY core.history_writer_home
 
 ALTER TABLE ONLY core.history_writer_policy
     ADD CONSTRAINT history_writer_policy_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: history_writer_type history_writer_type_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.history_writer_type
+    ADD CONSTRAINT history_writer_type_pkey PRIMARY KEY (producer, kind_id, variant);
 
 
 --
@@ -4490,6 +5349,46 @@ ALTER TABLE ONLY core.trash_recovery
 
 
 --
+-- Name: work_history_coordinate work_history_coordinate_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.work_history_coordinate
+    ADD CONSTRAINT work_history_coordinate_pkey PRIMARY KEY (workflow_id, account_key);
+
+
+--
+-- Name: work_history_installation work_history_installation_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.work_history_installation
+    ADD CONSTRAINT work_history_installation_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: work_history_original work_history_original_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.work_history_original
+    ADD CONSTRAINT work_history_original_pkey PRIMARY KEY (partition_no, work_id);
+
+
+--
+-- Name: work_history_sdk work_history_sdk_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.work_history_sdk
+    ADD CONSTRAINT work_history_sdk_pkey PRIMARY KEY (actual);
+
+
+--
+-- Name: work_history_unreceived work_history_unreceived_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.work_history_unreceived
+    ADD CONSTRAINT work_history_unreceived_pkey PRIMARY KEY (partition_no, account_key, work_id);
+
+
+--
 -- Name: write_basis write_basis_partition_no_position_key; Type: CONSTRAINT; Schema: editorial; Owner: -
 --
 
@@ -4665,6 +5564,20 @@ CREATE INDEX history_registry_redrive ON core.preference_history_job USING btree
 --
 
 CREATE INDEX history_work_source ON core.history_work USING btree (source_partition, work_id);
+
+
+--
+-- Name: history_writer_type_installed; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX history_writer_type_installed ON core.history_writer_type USING btree (producer, kind_id, variant) WHERE approved;
+
+
+--
+-- Name: history_writer_type_missing; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX history_writer_type_missing ON core.history_writer_type USING btree (producer, kind_id, variant) WHERE (observed AND (NOT approved));
 
 
 --
@@ -4889,6 +5802,48 @@ CREATE INDEX trash_retained_page ON core.trash_item USING btree (owner_id, COALE
 --
 
 CREATE INDEX trash_source ON core.trash_item USING btree (route, owner_id, kind, resource_id, deleted_at DESC, deletion_id DESC);
+
+
+--
+-- Name: work_history_actual; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX work_history_actual ON core.history_work USING btree (((request ->> 'workflowId'::text)), partition_no, work_id) WHERE ((request IS NOT NULL) AND (octet_length((request ->> 'workflowId'::text)) <= 1024));
+
+
+--
+-- Name: work_history_coordinate_account; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX work_history_coordinate_account ON core.work_history_coordinate USING btree (account_key);
+
+
+--
+-- Name: work_history_locator_prefix; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX work_history_locator_prefix ON core.history_locator USING btree (partition_no) WHERE (artifact_type = 'durable-work/v1'::text);
+
+
+--
+-- Name: work_history_sdk_coordinate; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX work_history_sdk_coordinate ON core.work_history_sdk USING btree (actual) WHERE (kind = 'coordinate'::text);
+
+
+--
+-- Name: work_history_sdk_work; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE UNIQUE INDEX work_history_sdk_work ON core.work_history_sdk USING btree (work_id) WHERE (work_id IS NOT NULL);
+
+
+--
+-- Name: work_history_unreceived_work; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX work_history_unreceived_work ON core.work_history_unreceived USING btree (partition_no, work_id);
 
 
 --
@@ -5263,20 +6218,12 @@ CREATE TRIGGER history_locator_guard BEFORE INSERT OR UPDATE OF partition_no, ac
 CREATE TRIGGER history_outbox_irreversible BEFORE UPDATE ON core.outbox FOR EACH ROW EXECUTE FUNCTION core.history_payload_irreversible();
 
 
-CREATE TRIGGER history_writer_cut_changed BEFORE DELETE OR UPDATE ON core.history_writer_cut
-    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
-CREATE TRIGGER history_writer_home_changed BEFORE DELETE OR UPDATE ON core.history_writer_home
-    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
-CREATE TRIGGER history_writer_policy_changed BEFORE DELETE OR UPDATE ON core.history_writer_policy
-    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
-CREATE TRIGGER history_writer_type_changed AFTER INSERT OR UPDATE OR DELETE ON core.history_writer_type
-    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
-
 --
 -- Name: outbox history_outbox_writer; Type: TRIGGER; Schema: core; Owner: -
 --
 
 CREATE CONSTRAINT TRIGGER history_outbox_writer AFTER INSERT ON core.outbox DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.history_require_writer();
+
 ALTER TABLE core.outbox ENABLE ALWAYS TRIGGER history_outbox_writer;
 
 
@@ -5292,6 +6239,7 @@ CREATE TRIGGER history_receipt_irreversible BEFORE UPDATE ON core.receipt FOR EA
 --
 
 CREATE CONSTRAINT TRIGGER history_receipt_writer AFTER INSERT ON core.receipt DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.history_require_writer();
+
 ALTER TABLE core.receipt ENABLE ALWAYS TRIGGER history_receipt_writer;
 
 
@@ -5321,6 +6269,34 @@ CREATE TRIGGER history_seal_preserve BEFORE DELETE OR UPDATE ON core.history_sea
 --
 
 CREATE TRIGGER history_work_changed AFTER UPDATE OF owner_ready, absence_verified ON core.history_work FOR EACH ROW EXECUTE FUNCTION core.history_work_changed();
+
+
+--
+-- Name: history_writer_cut history_writer_cut_changed; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER history_writer_cut_changed BEFORE DELETE OR UPDATE ON core.history_writer_cut FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
+
+
+--
+-- Name: history_writer_home history_writer_home_changed; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER history_writer_home_changed BEFORE DELETE OR UPDATE ON core.history_writer_home FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
+
+
+--
+-- Name: history_writer_policy history_writer_policy_changed; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER history_writer_policy_changed BEFORE DELETE OR UPDATE ON core.history_writer_policy FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
+
+
+--
+-- Name: history_writer_type history_writer_type_changed; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER history_writer_type_changed AFTER INSERT OR DELETE OR UPDATE ON core.history_writer_type FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
 
 
 --
@@ -5876,6 +6852,159 @@ CREATE TRIGGER subject_retention_watermark BEFORE DELETE ON core.subject_retenti
 
 
 --
+-- Name: history_event_consumer work_history_confirm_event; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_confirm_event AFTER DELETE OR UPDATE ON core.history_event_consumer FOR EACH ROW EXECUTE FUNCTION core.work_history_confirm_event();
+
+ALTER TABLE core.history_event_consumer ENABLE ALWAYS TRIGGER work_history_confirm_event;
+
+
+--
+-- Name: history_work work_history_enroll; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER work_history_enroll AFTER INSERT ON core.history_work DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.work_history_enroll();
+
+ALTER TABLE core.history_work ENABLE ALWAYS TRIGGER work_history_enroll;
+
+
+--
+-- Name: outbox work_history_event_change; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_event_change AFTER UPDATE ON core.outbox FOR EACH ROW EXECUTE FUNCTION core.work_history_event_change();
+
+ALTER TABLE core.outbox ENABLE ALWAYS TRIGGER work_history_event_change;
+
+
+--
+-- Name: history_locator work_history_locator_delete; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_locator_delete AFTER DELETE ON core.history_locator FOR EACH ROW WHEN ((old.artifact_type = 'durable-work/v1'::text)) EXECUTE FUNCTION core.work_history_locator();
+
+ALTER TABLE core.history_locator ENABLE ALWAYS TRIGGER work_history_locator_delete;
+
+
+--
+-- Name: history_locator work_history_locator_insert; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER work_history_locator_insert AFTER INSERT ON core.history_locator DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.artifact_type = 'durable-work/v1'::text)) EXECUTE FUNCTION core.work_history_locator();
+
+ALTER TABLE core.history_locator ENABLE ALWAYS TRIGGER work_history_locator_insert;
+
+
+--
+-- Name: history_locator work_history_locator_update; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_locator_update AFTER UPDATE OF partition_no, account_id, account_route, artifact_type, locator, roles ON core.history_locator FOR EACH ROW WHEN (((old.artifact_type = 'durable-work/v1'::text) OR (new.artifact_type = 'durable-work/v1'::text))) EXECUTE FUNCTION core.work_history_locator();
+
+ALTER TABLE core.history_locator ENABLE ALWAYS TRIGGER work_history_locator_update;
+
+
+--
+-- Name: work_history_coordinate work_history_preserve; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve BEFORE INSERT OR DELETE OR UPDATE ON core.work_history_coordinate FOR EACH ROW EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_coordinate ENABLE ALWAYS TRIGGER work_history_preserve;
+
+
+--
+-- Name: work_history_installation work_history_preserve; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve BEFORE INSERT OR DELETE OR UPDATE ON core.work_history_installation FOR EACH ROW EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_installation ENABLE ALWAYS TRIGGER work_history_preserve;
+
+
+--
+-- Name: work_history_original work_history_preserve; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve BEFORE INSERT OR DELETE OR UPDATE ON core.work_history_original FOR EACH ROW EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_original ENABLE ALWAYS TRIGGER work_history_preserve;
+
+
+--
+-- Name: work_history_sdk work_history_preserve; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve BEFORE INSERT OR DELETE OR UPDATE ON core.work_history_sdk FOR EACH ROW EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_sdk ENABLE ALWAYS TRIGGER work_history_preserve;
+
+
+--
+-- Name: work_history_unreceived work_history_preserve; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve BEFORE INSERT OR DELETE OR UPDATE ON core.work_history_unreceived FOR EACH ROW EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_unreceived ENABLE ALWAYS TRIGGER work_history_preserve;
+
+
+--
+-- Name: work_history_coordinate work_history_preserve_truncate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve_truncate BEFORE TRUNCATE ON core.work_history_coordinate FOR EACH STATEMENT EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_coordinate ENABLE ALWAYS TRIGGER work_history_preserve_truncate;
+
+
+--
+-- Name: work_history_installation work_history_preserve_truncate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve_truncate BEFORE TRUNCATE ON core.work_history_installation FOR EACH STATEMENT EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_installation ENABLE ALWAYS TRIGGER work_history_preserve_truncate;
+
+
+--
+-- Name: work_history_original work_history_preserve_truncate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve_truncate BEFORE TRUNCATE ON core.work_history_original FOR EACH STATEMENT EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_original ENABLE ALWAYS TRIGGER work_history_preserve_truncate;
+
+
+--
+-- Name: work_history_sdk work_history_preserve_truncate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve_truncate BEFORE TRUNCATE ON core.work_history_sdk FOR EACH STATEMENT EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_sdk ENABLE ALWAYS TRIGGER work_history_preserve_truncate;
+
+
+--
+-- Name: work_history_unreceived work_history_preserve_truncate; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_preserve_truncate BEFORE TRUNCATE ON core.work_history_unreceived FOR EACH STATEMENT EXECUTE FUNCTION core.work_history_preserve();
+
+ALTER TABLE core.work_history_unreceived ENABLE ALWAYS TRIGGER work_history_preserve_truncate;
+
+
+--
+-- Name: history_work work_history_watch; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER work_history_watch AFTER DELETE OR UPDATE ON core.history_work FOR EACH ROW EXECUTE FUNCTION core.work_history_watch();
+
+ALTER TABLE core.history_work ENABLE ALWAYS TRIGGER work_history_watch;
+
+
+--
 -- Name: write_basis subject_retention_basis; Type: TRIGGER; Schema: editorial; Owner: -
 --
 
@@ -6283,6 +7412,14 @@ ALTER TABLE ONLY core.subject_retention_page_v1
 
 ALTER TABLE ONLY core.subject_subscription_key_v1
     ADD CONSTRAINT subject_subscription_key_v1_birth_fkey FOREIGN KEY (birth) REFERENCES core.subject_subscription_v1(birth);
+
+
+--
+-- Name: work_history_unreceived work_history_unreceived_partition_no_work_id_fkey; Type: FK CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.work_history_unreceived
+    ADD CONSTRAINT work_history_unreceived_partition_no_work_id_fkey FOREIGN KEY (partition_no, work_id) REFERENCES core.work_history_original(partition_no, work_id);
 
 
 --

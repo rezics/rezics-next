@@ -1,1 +1,0 @@
-export type AvatarSummary = { readonly media: string; readonly width: number; readonly height: number; readonly placeholder: Readonly<{ thumbhash: string; color: string; }>; readonly variants: readonly Readonly<{ format: 'avif' | 'webp'; width: number; }>[]; readonly focalPoint: Readonly<{ x: number; y: number; }> | null; readonly credit: null; };

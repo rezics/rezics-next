@@ -4724,6 +4724,10 @@ CREATE TABLE search.erasure_progress (
     personal_complete boolean DEFAULT false NOT NULL,
     acked boolean DEFAULT false NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
+    personal_requested boolean DEFAULT false NOT NULL,
+    copies_requested boolean DEFAULT false NOT NULL,
+    due_at timestamp with time zone,
+    attempt uuid,
     CONSTRAINT erasure_progress_frontier_check CHECK ((octet_length(frontier) <= 2048)),
     CONSTRAINT erasure_progress_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['sealing'::text, 'source'::text, 'copies'::text, 'repair'::text, 'drain'::text, 'finalize'::text, 'done'::text]))),
@@ -5337,6 +5341,18 @@ CREATE TABLE search.knowledge_discovery_association (
     sequence bigint NOT NULL,
     CONSTRAINT knowledge_discovery_association_published_at_check CHECK (isfinite(published_at)),
     CONSTRAINT knowledge_discovery_association_sequence_check CHECK ((sequence > 0))
+);
+
+
+--
+-- Name: knowledge_discovery_due; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.knowledge_discovery_due (
+    document_id uuid NOT NULL,
+    publication_id uuid NOT NULL,
+    due_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    attempt uuid
 );
 
 
@@ -6246,6 +6262,17 @@ CREATE TABLE search.trending_term (
 
 
 --
+-- Name: trending_withdrawal; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.trending_withdrawal (
+    source_id uuid NOT NULL,
+    due_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    attempt uuid
+);
+
+
+--
 -- Name: type_collection_rank_build; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -6789,6 +6816,14 @@ ALTER TABLE ONLY search.knowledge_discovery_association
 
 
 --
+-- Name: knowledge_discovery_due knowledge_discovery_due_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.knowledge_discovery_due
+    ADD CONSTRAINT knowledge_discovery_due_pkey PRIMARY KEY (document_id, publication_id);
+
+
+--
 -- Name: knowledge_discovery_installation knowledge_discovery_installation_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -7157,6 +7192,14 @@ ALTER TABLE ONLY search.trending_term
 
 
 --
+-- Name: trending_withdrawal trending_withdrawal_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.trending_withdrawal
+    ADD CONSTRAINT trending_withdrawal_pkey PRIMARY KEY (source_id);
+
+
+--
 -- Name: type_collection_rank_build type_collection_rank_build_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -7309,6 +7352,13 @@ CREATE INDEX discovery_window_due ON search.public_filter_observation USING btre
 
 
 --
+-- Name: erasure_progress_due; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX erasure_progress_due ON search.erasure_progress USING btree (due_at, partition_no, account_id) WHERE ((due_at IS NOT NULL) AND (NOT acked));
+
+
+--
 -- Name: facet_expiry; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -7418,6 +7468,13 @@ CREATE INDEX identity_writer_type_collection_rank_source ON search.identity_writ
 --
 
 CREATE INDEX index_home_coverage_retire ON search.index_home_coverage USING btree (consumer, index_uuid, partition_no);
+
+
+--
+-- Name: knowledge_discovery_due_time; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX knowledge_discovery_due_time ON search.knowledge_discovery_due USING btree (due_at, document_id, publication_id);
 
 
 --
@@ -7659,6 +7716,13 @@ CREATE INDEX public_filter_target_physical ON search.public_filter_target USING 
 
 
 --
+-- Name: public_preparation_dispatch; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_preparation_dispatch ON search.public_preparation USING btree (partition_no, prefix, GREATEST(due_at, lease_until), id) WHERE (kind = ANY (ARRAY['population'::text, 'repair'::text]));
+
+
+--
 -- Name: public_preparation_due; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -7670,6 +7734,13 @@ CREATE INDEX public_preparation_due ON search.public_preparation USING btree (pa
 --
 
 CREATE UNIQUE INDEX public_preparation_locator ON search.public_preparation USING btree (partition_no, prefix, kind, ((locator ->> 'key'::text)));
+
+
+--
+-- Name: recent_search_due_home; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX recent_search_due_home ON search.recent_search USING btree (expires_at, partition_no);
 
 
 --
@@ -7732,7 +7803,7 @@ CREATE INDEX scope_preparation_concept_retired ON search.scope_preparation USING
 -- Name: scope_preparation_due; Type: INDEX; Schema: search; Owner: -
 --
 
-CREATE INDEX scope_preparation_due ON search.scope_preparation USING btree (prefix, due_at, scope_id) WHERE (state = 'capture'::text);
+CREATE INDEX scope_preparation_due ON search.scope_preparation USING btree (partition_no, prefix, GREATEST(due_at, lease_until), scope_id) WHERE (state = 'capture'::text);
 
 
 --
@@ -7813,6 +7884,13 @@ CREATE INDEX trending_term_source ON search.trending_term USING btree (route, so
 
 
 --
+-- Name: trending_withdrawal_due; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX trending_withdrawal_due ON search.trending_withdrawal USING btree (due_at, source_id);
+
+
+--
 -- Name: type_book_preview_page; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -7831,6 +7909,13 @@ CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_di
 --
 
 CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
+
+
+--
+-- Name: type_edition_name_page; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX type_edition_name_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, name_key, subject) INCLUDE (security_revision, count_key) WHERE (subject_type = 'bf:Instance'::text);
 
 
 --

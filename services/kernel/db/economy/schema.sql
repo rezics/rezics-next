@@ -220,6 +220,7 @@ CREATE TABLE economy.asset_program_recipient (
     book_id text NOT NULL,
     asset_id text NOT NULL,
     account_id uuid NOT NULL,
+    expiry_cursor boolean DEFAULT false NOT NULL,
     CONSTRAINT asset_program_recipient_account_id_check CHECK ((account_id <> '00000000-0000-0000-0000-000000000000'::uuid))
 );
 
@@ -912,6 +913,31 @@ CREATE TABLE economy.market_work (
 
 
 --
+-- Name: owner_page; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.owner_page (
+    book_id text NOT NULL,
+    lane text NOT NULL,
+    scope text NOT NULL,
+    lease_id uuid,
+    next_run timestamp with time zone NOT NULL,
+    after_instrument text,
+    credit_asset text,
+    credit_expires_at timestamp with time zone,
+    CONSTRAINT owner_page_check CHECK (
+CASE
+    WHEN (lane = ANY (ARRAY['market'::text, 'test_funding'::text])) THEN (scope ~ '^[0-9a-f]{64}$'::text)
+    ELSE (scope = ''::text)
+END),
+    CONSTRAINT owner_page_check1 CHECK (((lane = 'matches'::text) OR (after_instrument IS NULL))),
+    CONSTRAINT owner_page_check2 CHECK (((lane = 'expiry'::text) OR (credit_asset IS NULL))),
+    CONSTRAINT owner_page_check3 CHECK (((credit_asset IS NULL) = (credit_expires_at IS NULL))),
+    CONSTRAINT owner_page_lane_check CHECK ((lane = ANY (ARRAY['matches'::text, 'fills'::text, 'expiry'::text, 'market'::text, 'test_funding'::text])))
+);
+
+
+--
 -- Name: pending_deposit; Type: TABLE; Schema: economy; Owner: -
 --
 
@@ -1156,6 +1182,9 @@ CREATE TABLE economy.spot_instrument (
     fee_account_id uuid NOT NULL,
     revision bigint DEFAULT 0 NOT NULL,
     matching_sequence bigint,
+    wake_sequence bigint,
+    wake_node text,
+    wake_at timestamp with time zone,
     CONSTRAINT spot_instrument_base_units_per_lot_check CHECK ((base_units_per_lot > 0)),
     CONSTRAINT spot_instrument_check CHECK (((matching_sequence > 0) AND (matching_sequence <= revision))),
     CONSTRAINT spot_instrument_check1 CHECK ((base_asset_id <> quote_asset_id)),
@@ -1165,7 +1194,8 @@ CREATE TABLE economy.spot_instrument (
     CONSTRAINT spot_instrument_policy_version_check CHECK ((policy_version > 0)),
     CONSTRAINT spot_instrument_quote_units_per_price_tick_check CHECK ((quote_units_per_price_tick > 0)),
     CONSTRAINT spot_instrument_revision_check CHECK ((revision >= 0)),
-    CONSTRAINT spot_instrument_taker_fee_bps_check CHECK (((taker_fee_bps >= 0) AND (taker_fee_bps <= 10000)))
+    CONSTRAINT spot_instrument_taker_fee_bps_check CHECK (((taker_fee_bps >= 0) AND (taker_fee_bps <= 10000))),
+    CONSTRAINT spot_wake_valid CHECK ((((wake_at IS NULL) = (wake_node IS NULL)) AND ((wake_node IS NULL) OR (wake_sequence IS NOT NULL)) AND ((wake_sequence IS NULL) OR ((wake_sequence >= 1) AND (wake_sequence <= revision)))))
 );
 
 
@@ -1682,6 +1712,14 @@ ALTER TABLE ONLY economy.market_work
 
 
 --
+-- Name: owner_page owner_page_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.owner_page
+    ADD CONSTRAINT owner_page_pkey PRIMARY KEY (book_id, lane, scope);
+
+
+--
 -- Name: pending_deposit pending_deposit_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
 --
 
@@ -1878,6 +1916,13 @@ ALTER TABLE ONLY economy.spot_settlement
 --
 
 CREATE INDEX asset_market_payment_page ON economy.asset USING btree (book_id, asset_id) WHERE transferable;
+
+
+--
+-- Name: asset_program_expiry_cursor; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE UNIQUE INDEX asset_program_expiry_cursor ON economy.asset_program_recipient USING btree (book_id) WHERE expiry_cursor;
 
 
 --
@@ -2165,6 +2210,13 @@ CREATE UNIQUE INDEX spot_one_matching_order ON economy.spot_order USING btree (b
 --
 
 CREATE INDEX spot_order_owner_sequence ON economy.spot_order USING btree (book_id, account_id, instrument_id, sequence DESC);
+
+
+--
+-- Name: spot_wake_ready; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX spot_wake_ready ON economy.spot_instrument USING btree (book_id, wake_node, wake_at, instrument_id) WHERE (wake_at IS NOT NULL);
 
 
 --

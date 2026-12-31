@@ -76,6 +76,17 @@ CREATE TABLE openings.attempt (
 
 
 --
+-- Name: evaluation_schedule; Type: TABLE; Schema: openings; Owner: -
+--
+
+CREATE TABLE openings.evaluation_schedule (
+    route integer NOT NULL,
+    claimed_at timestamp with time zone NOT NULL,
+    CONSTRAINT evaluation_schedule_route_check CHECK ((route = 0))
+);
+
+
+--
 -- Name: intent; Type: TABLE; Schema: openings; Owner: -
 --
 
@@ -252,6 +263,14 @@ ALTER TABLE ONLY openings.attempt
 
 ALTER TABLE ONLY openings.attempt
     ADD CONSTRAINT attempt_venue_id_slot_excl EXCLUDE USING gist (venue_id WITH =, slot WITH &&) WHERE ((status = ANY (ARRAY['booked'::text, 'fulfilled'::text])));
+
+
+--
+-- Name: evaluation_schedule evaluation_schedule_pkey; Type: CONSTRAINT; Schema: openings; Owner: -
+--
+
+ALTER TABLE ONLY openings.evaluation_schedule
+    ADD CONSTRAINT evaluation_schedule_pkey PRIMARY KEY (route);
 
 
 --

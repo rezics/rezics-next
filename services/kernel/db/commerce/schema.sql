@@ -906,6 +906,49 @@ CREATE TABLE commerce.checkout_creation_attempt (
 
 
 --
+-- Name: checkout_work; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.checkout_work (
+    trigger_key text NOT NULL,
+    kind text NOT NULL,
+    ordinal bigint NOT NULL,
+    intent text,
+    order_id uuid,
+    route integer GENERATED ALWAYS AS (((get_byte(uuid_send(order_id), 10) * 256) + get_byte(uuid_send(order_id), 11))) STORED,
+    payload jsonb,
+    session_lane text,
+    next_run timestamp with time zone,
+    lease_id uuid,
+    attempt integer DEFAULT 0 NOT NULL,
+    finished_at timestamp with time zone,
+    failure text,
+    CONSTRAINT checkout_work_attempt_check CHECK ((attempt >= 0)),
+    CONSTRAINT checkout_work_check CHECK (((lease_id IS NULL) OR (next_run IS NOT NULL))),
+    CONSTRAINT checkout_work_check1 CHECK ((((finished_at IS NULL) AND (intent IS NOT NULL) AND (failure IS NULL) AND ((order_id IS NOT NULL) OR ((kind = 'event'::text) AND (payload IS NOT NULL))) AND ((next_run IS NOT NULL) OR (session_lane IS NOT NULL))) OR ((finished_at IS NOT NULL) AND (intent IS NULL) AND (order_id IS NULL) AND (payload IS NULL) AND (session_lane IS NULL) AND (next_run IS NULL)))),
+    CONSTRAINT checkout_work_check2 CHECK (((session_lane IS NULL) OR ((kind <> 'royalty'::text) AND (order_id IS NOT NULL) AND (payload IS NULL)))),
+    CONSTRAINT checkout_work_failure_check CHECK ((failure = ANY (ARRAY['mismatch'::text, 'unavailable'::text, 'command'::text]))),
+    CONSTRAINT checkout_work_kind_check CHECK ((kind = ANY (ARRAY['event'::text, 'repair'::text, 'reconcile'::text, 'expiry'::text, 'royalty'::text]))),
+    CONSTRAINT checkout_work_session_lane_check CHECK ((session_lane ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT checkout_work_trigger_key_check CHECK ((trigger_key ~ '^[a-f0-9]{64}$'::text))
+);
+
+
+--
+-- Name: checkout_work_ordinal_seq; Type: SEQUENCE; Schema: commerce; Owner: -
+--
+
+ALTER TABLE commerce.checkout_work ALTER COLUMN ordinal ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME commerce.checkout_work_ordinal_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: creator_sale; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1028,6 +1071,20 @@ CREATE TABLE commerce.creator_sales_frontier (
 
 
 --
+-- Name: creator_sales_sweep; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.creator_sales_sweep (
+    partition_no integer NOT NULL,
+    next_run timestamp with time zone NOT NULL,
+    lease_id uuid,
+    attempt integer DEFAULT 0 NOT NULL,
+    CONSTRAINT creator_sales_sweep_attempt_check CHECK ((attempt >= 0)),
+    CONSTRAINT creator_sales_sweep_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+
+--
 -- Name: entitlement; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1087,8 +1144,8 @@ CREATE TABLE commerce.erasure_progress (
     wait_step integer DEFAULT 0 NOT NULL,
     CONSTRAINT erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['entitlements'::text, 'acquisitions'::text, 'money-observations'::text, 'orders'::text, 'retained'::text, 'resolve'::text, 'pending'::text, 'none'::text, 'erased'::text]))),
     CONSTRAINT erasure_progress_retention_check CHECK ((((retention_store IS NULL) AND (retention_fields IS NULL) AND (retention_purpose IS NULL) AND (retention_expires_at IS NULL)) OR ((retention_store = 'commerce.purchase_order_retained'::text) AND (retention_fields IS NOT NULL) AND (retention_fields = ARRAY['buyer_account_id'::text, 'checkout_url'::text, 'expires_at'::text]) AND (array_position(retention_fields, NULL::text) IS NULL) AND (retention_purpose IS NOT NULL) AND (retention_expires_at IS NOT NULL)))),
-    CONSTRAINT erasure_progress_role_partition_check CHECK ((role_partition BETWEEN 0 AND 4096)),
-    CONSTRAINT erasure_progress_wait_step_check CHECK ((wait_step BETWEEN 0 AND 6))
+    CONSTRAINT erasure_progress_role_partition_check CHECK (((role_partition >= 0) AND (role_partition <= 4096))),
+    CONSTRAINT erasure_progress_wait_step_check CHECK (((wait_step >= 0) AND (wait_step <= 6)))
 );
 
 
@@ -1103,7 +1160,7 @@ CREATE TABLE commerce.erasure_role (
     source text NOT NULL,
     locator jsonb NOT NULL,
     CONSTRAINT erasure_role_locator_check CHECK ((octet_length((locator)::text) <= 1024)),
-    CONSTRAINT erasure_role_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095))
+    CONSTRAINT erasure_role_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
 
 
@@ -1454,6 +1511,30 @@ CREATE TABLE commerce.subject_offer_reference (
     CONSTRAINT subject_offer_reference_identity_epoch_check CHECK ((identity_epoch > 0)),
     CONSTRAINT subject_offer_reference_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT subject_offer_reference_source_revision_check CHECK ((source_revision > 0))
+);
+
+
+--
+-- Name: subject_offer_work; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.subject_offer_work (
+    partition_no integer NOT NULL,
+    source_id uuid NOT NULL,
+    identity_epoch bigint NOT NULL,
+    wake_position bigint NOT NULL,
+    terminal_slot integer DEFAULT 0 NOT NULL,
+    after_offer uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    next_run timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    lease uuid,
+    wait_step integer DEFAULT 0 NOT NULL,
+    CONSTRAINT subject_offer_work_check CHECK ((partition_no = (((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)) >> 4))),
+    CONSTRAINT subject_offer_work_check1 CHECK (((identity_epoch > 0) OR ((terminal_slot = 0) AND (after_offer = '00000000-0000-0000-0000-000000000000'::uuid)))),
+    CONSTRAINT subject_offer_work_identity_epoch_check CHECK ((identity_epoch >= 0)),
+    CONSTRAINT subject_offer_work_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT subject_offer_work_terminal_slot_check CHECK (((terminal_slot >= 0) AND (terminal_slot <= 1))),
+    CONSTRAINT subject_offer_work_wait_step_check CHECK (((wait_step >= 0) AND (wait_step <= 9))),
+    CONSTRAINT subject_offer_work_wake_position_check CHECK ((wake_position > 0))
 );
 
 
@@ -1891,6 +1972,14 @@ ALTER TABLE ONLY commerce.checkout_creation_attempt
 
 
 --
+-- Name: checkout_work checkout_work_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.checkout_work
+    ADD CONSTRAINT checkout_work_pkey PRIMARY KEY (trigger_key);
+
+
+--
 -- Name: creator_sale_admission_recovery creator_sale_admission_recovery_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -1928,6 +2017,14 @@ ALTER TABLE ONLY commerce.creator_sale_work
 
 ALTER TABLE ONLY commerce.creator_sales_frontier
     ADD CONSTRAINT creator_sales_frontier_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: creator_sales_sweep creator_sales_sweep_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.creator_sales_sweep
+    ADD CONSTRAINT creator_sales_sweep_pkey PRIMARY KEY (partition_no);
 
 
 --
@@ -2056,6 +2153,14 @@ ALTER TABLE ONLY commerce.subject_offer_bootstrap
 
 ALTER TABLE ONLY commerce.subject_offer_reference
     ADD CONSTRAINT subject_offer_reference_pkey PRIMARY KEY (route, subject_id, offer_id);
+
+
+--
+-- Name: subject_offer_work subject_offer_work_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.subject_offer_work
+    ADD CONSTRAINT subject_offer_work_pkey PRIMARY KEY (partition_no, source_id, identity_epoch);
 
 
 --
@@ -2248,6 +2353,41 @@ CREATE UNIQUE INDEX buyer_payment_setup_one_pending ON commerce.buyer_payment_se
 
 
 --
+-- Name: checkout_work_active_session; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE UNIQUE INDEX checkout_work_active_session ON commerce.checkout_work USING btree (session_lane) WHERE ((session_lane IS NOT NULL) AND (next_run IS NOT NULL));
+
+
+--
+-- Name: checkout_work_due; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX checkout_work_due ON commerce.checkout_work USING btree (next_run, ordinal) WHERE (next_run IS NOT NULL);
+
+
+--
+-- Name: checkout_work_failures; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX checkout_work_failures ON commerce.checkout_work USING btree (finished_at, ordinal) WHERE (failure IS NOT NULL);
+
+
+--
+-- Name: checkout_work_order; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX checkout_work_order ON commerce.checkout_work USING btree (route, order_id, ordinal) WHERE (order_id IS NOT NULL);
+
+
+--
+-- Name: checkout_work_waiting; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX checkout_work_waiting ON commerce.checkout_work USING btree (session_lane, ordinal) WHERE ((session_lane IS NOT NULL) AND (next_run IS NULL));
+
+
+--
 -- Name: creator_sale_admission_recovery_due; Type: INDEX; Schema: commerce; Owner: -
 --
 
@@ -2273,6 +2413,13 @@ CREATE INDEX creator_sale_receipt_order ON commerce.creator_sale_receipt USING b
 --
 
 CREATE INDEX creator_sale_work_pending ON commerce.creator_sale_work USING btree (route, next_run, order_id) WHERE (state = 'pending'::text);
+
+
+--
+-- Name: creator_sales_sweep_due; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX creator_sales_sweep_due ON commerce.creator_sales_sweep USING btree (next_run, partition_no);
 
 
 --
@@ -2448,6 +2595,13 @@ CREATE INDEX royalty_line_statement_page ON commerce.royalty_line USING btree (r
 --
 
 CREATE INDEX subject_offer_original ON commerce.subject_offer_reference USING btree (route, subject_id, original_subject_id, offer_id);
+
+
+--
+-- Name: subject_offer_work_due; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX subject_offer_work_due ON commerce.subject_offer_work USING btree (next_run, partition_no, source_id, identity_epoch);
 
 
 --

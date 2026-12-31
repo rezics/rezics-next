@@ -5423,8 +5423,21 @@ CREATE TABLE content.feed_activity (
     activity_id text NOT NULL,
     occurred_at timestamp with time zone NOT NULL,
     activity jsonb NOT NULL,
+    fanout_state text,
+    fanout_due_at timestamp with time zone,
+    fanout_ticket uuid,
+    fanout_attempts integer DEFAULT 0 NOT NULL,
     CONSTRAINT feed_activity_activity_id_check CHECK ((octet_length(activity_id) <= 512)),
     CONSTRAINT feed_activity_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
+    CONSTRAINT feed_activity_fanout_check CHECK (((fanout_attempts >= 0) AND
+CASE
+    WHEN (fanout_state = 'pending'::text) THEN ((fanout_due_at IS NOT NULL) AND (fanout_ticket IS NOT NULL))
+    ELSE ((fanout_due_at IS NULL) AND (fanout_ticket IS NULL) AND
+    CASE
+        WHEN (fanout_state = 'failed'::text) THEN (fanout_attempts > 0)
+        ELSE (((fanout_state IS NULL) OR (fanout_state = 'done'::text)) AND (fanout_attempts = 0))
+    END)
+END)),
     CONSTRAINT feed_activity_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT feed_activity_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'realm_category'::text])))
 );
@@ -7708,6 +7721,8 @@ CREATE TABLE content.post (
     takedown_revision bigint,
     published_from_draft_at timestamp with time zone,
     published_by_delegate boolean DEFAULT false NOT NULL,
+    purge_after_at timestamp with time zone,
+    purge_after_revision_id uuid,
     CONSTRAINT post_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT post_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
     CONSTRAINT post_check1 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -7943,6 +7958,8 @@ CREATE TABLE content.publication_frequency_signal (
     expires_at timestamp with time zone NOT NULL,
     assessment jsonb,
     reviewed_at timestamp with time zone,
+    assessment_due_at timestamp with time zone,
+    assessment_attempt smallint DEFAULT 0 NOT NULL,
     CONSTRAINT publication_frequency_signal_assessment_check CHECK (((assessment IS NULL) OR (octet_length((assessment)::text) <= 2048))),
     CONSTRAINT publication_frequency_signal_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))))
 );
@@ -8831,6 +8848,22 @@ CREATE TABLE content.report_triage (
     CONSTRAINT report_triage_check CHECK (((offered_to IS NULL) OR ((assignee_id IS NOT NULL) AND (assignee_id <> offered_to)))),
     CONSTRAINT report_triage_note_check CHECK (((char_length(btrim(note)) >= 1) AND (char_length(btrim(note)) <= 1000))),
     CONSTRAINT report_triage_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: retention_pass; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.retention_pass (
+    family text NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    cutoff timestamp with time zone,
+    frontier jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT retention_pass_check CHECK (((cutoff IS NOT NULL) OR (frontier = '{}'::jsonb))),
+    CONSTRAINT retention_pass_family_check CHECK ((family = ANY (ARRAY['collect'::text, 'notice'::text, 'hosted'::text]))),
+    CONSTRAINT retention_pass_frontier_check CHECK ((jsonb_typeof(frontier) = 'object'::text)),
+    CONSTRAINT retention_pass_version_check CHECK ((version >= 0))
 );
 
 
@@ -11468,6 +11501,14 @@ ALTER TABLE ONLY content.report_triage
 
 
 --
+-- Name: retention_pass retention_pass_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.retention_pass
+    ADD CONSTRAINT retention_pass_pkey PRIMARY KEY (family);
+
+
+--
 -- Name: review_census_contribution review_census_contribution_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -12512,6 +12553,13 @@ CREATE INDEX feed_activity_expiry ON content.feed_activity USING btree (partitio
 
 
 --
+-- Name: feed_activity_fanout_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX feed_activity_fanout_due ON content.feed_activity USING btree (fanout_due_at, fanout_ticket) WHERE (fanout_due_at IS NOT NULL);
+
+
+--
 -- Name: feed_activity_recent; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -13522,6 +13570,13 @@ CREATE INDEX post_thread_page_idx ON content.post USING btree (route, thread_id,
 --
 
 CREATE INDEX post_video_appearances ON content.post_video USING btree (subject_id, revision_id DESC, ((- ordinal)) DESC) WHERE ((NOT concealed) AND (NOT suspended));
+
+
+--
+-- Name: publication_frequency_assessment_due_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_assessment_due_idx ON content.publication_frequency_signal USING btree (assessment_due_at, route, board_id, signal_id) WHERE (assessment_due_at IS NOT NULL);
 
 
 --

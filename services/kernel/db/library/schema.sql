@@ -2070,6 +2070,18 @@ $$;
 
 
 --
+-- Name: next_owner_index_slot(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.next_owner_index_slot() RETURNS timestamp with time zone
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT date_bin(interval '10 minutes',statement_timestamp(),timestamptz '2000-01-01 00:00:00+00')
+    + interval '10 minutes'
+$$;
+
+
+--
 -- Name: owner_continue_support(integer, uuid, uuid); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -3316,6 +3328,22 @@ CREATE FUNCTION library.trash_deadline(p_route integer, p_owner uuid, p_kind tex
 $$;
 
 
+--
+-- Name: wake_owner_index(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.wake_owner_index() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.owner_index_due_at IS NULL THEN
+    NEW.owner_index_due_at := library.next_owner_index_slot();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -3571,6 +3599,24 @@ CREATE TABLE library.canonical_source_head (
     route integer NOT NULL,
     collection_id uuid NOT NULL,
     generation uuid NOT NULL
+);
+
+
+--
+-- Name: canonical_source_job; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.canonical_source_job (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    pending boolean DEFAULT true NOT NULL,
+    due_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    attempt uuid,
+    failures integer DEFAULT 0 NOT NULL,
+    CONSTRAINT canonical_source_job_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT canonical_source_job_check1 CHECK (((route >> 4) = (((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)) >> 4))),
+    CONSTRAINT canonical_source_job_failures_check CHECK (((failures >= 0) AND (failures <= 8)))
 );
 
 
@@ -5199,6 +5245,9 @@ CREATE TABLE library.fact_source_head (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     generation bigint NOT NULL,
+    owner_index_due_at timestamp with time zone DEFAULT library.next_owner_index_slot(),
+    owner_index_attempt uuid,
+    owner_index_failures integer DEFAULT 0 NOT NULL,
     CONSTRAINT fact_source_head_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT fact_source_head_generation_check CHECK ((generation > 0)),
     CONSTRAINT fact_source_head_route_check CHECK (((route >= 0) AND (route <= 65535)))
@@ -6624,6 +6673,22 @@ CREATE VIEW library.logical_everything_source AS
 
 
 --
+-- Name: maintenance_schedule; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.maintenance_schedule (
+    schedule text NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    started_at timestamp with time zone,
+    ticket uuid,
+    lease_until timestamp with time zone,
+    CONSTRAINT maintenance_schedule_check CHECK (((ticket IS NULL) = (lease_until IS NULL))),
+    CONSTRAINT maintenance_schedule_check1 CHECK (((ticket IS NULL) OR (started_at IS NOT NULL))),
+    CONSTRAINT maintenance_schedule_schedule_check CHECK (((octet_length(schedule) >= 1) AND (octet_length(schedule) <= 100)))
+);
+
+
+--
 -- Name: members_preparation; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -6752,6 +6817,44 @@ CREATE TABLE library.members_preparation_result (
 --
 
 COMMENT ON TABLE library.members_preparation_result IS 'Private derived output candidates. Rows remain subordinate to the current header and actual Source; ordinary disclosure is revalidated before use.';
+
+
+--
+-- Name: native_projection; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.native_projection (
+    partition_no integer NOT NULL,
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    "position" bigint NOT NULL,
+    event_seq integer NOT NULL,
+    epoch integer NOT NULL,
+    CONSTRAINT native_projection_consumer_check CHECK ((consumer ~ '^library_[a-z0-9_]{1,55}$'::text)),
+    CONSTRAINT native_projection_epoch_check CHECK ((epoch > 0)),
+    CONSTRAINT native_projection_event_seq_check CHECK (((event_seq >= 0) AND (event_seq <= 999))),
+    CONSTRAINT native_projection_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT native_projection_position_check CHECK (("position" > 0))
+);
+
+
+--
+-- Name: native_projection_lane; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.native_projection_lane (
+    partition_no integer NOT NULL,
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    pending bigint DEFAULT 1 NOT NULL,
+    due_at timestamp with time zone DEFAULT statement_timestamp(),
+    attempt uuid,
+    failures integer DEFAULT 0 NOT NULL,
+    CONSTRAINT native_projection_lane_check CHECK (((pending = 0) = (due_at IS NULL))),
+    CONSTRAINT native_projection_lane_check1 CHECK (((pending > 0) OR ((attempt IS NULL) AND (failures = 0)))),
+    CONSTRAINT native_projection_lane_consumer_check CHECK ((consumer ~ '^library_[a-z0-9_]{1,55}$'::text)),
+    CONSTRAINT native_projection_lane_failures_check CHECK (((failures >= 0) AND (failures <= 10))),
+    CONSTRAINT native_projection_lane_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT native_projection_lane_pending_check CHECK ((pending >= 0))
+);
 
 
 --
@@ -8837,6 +8940,14 @@ ALTER TABLE ONLY library.canonical_source_head
 
 
 --
+-- Name: canonical_source_job canonical_source_job_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.canonical_source_job
+    ADD CONSTRAINT canonical_source_job_pkey PRIMARY KEY (route, account_id, collection_id);
+
+
+--
 -- Name: canonical_source_reference canonical_source_reference_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -9973,6 +10084,14 @@ ALTER TABLE ONLY library.list_import_mal_row
 
 
 --
+-- Name: maintenance_schedule maintenance_schedule_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.maintenance_schedule
+    ADD CONSTRAINT maintenance_schedule_pkey PRIMARY KEY (schedule);
+
+
+--
 -- Name: members_preparation_owner members_preparation_owner_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10002,6 +10121,22 @@ ALTER TABLE ONLY library.members_preparation_result
 
 ALTER TABLE ONLY library.members_preparation_result
     ADD CONSTRAINT members_preparation_result_route_owner_account_id_collectio_key UNIQUE (route, owner_account_id, collection_id, episode_id, sort_key, subject_id);
+
+
+--
+-- Name: native_projection_lane native_projection_lane_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.native_projection_lane
+    ADD CONSTRAINT native_projection_lane_pkey PRIMARY KEY (partition_no, consumer);
+
+
+--
+-- Name: native_projection native_projection_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.native_projection
+    ADD CONSTRAINT native_projection_pkey PRIMARY KEY (partition_no, consumer, "position", event_seq);
 
 
 --
@@ -10967,6 +11102,13 @@ CREATE INDEX canonical_source_identity_raw ON library.canonical_source_reference
 
 
 --
+-- Name: canonical_source_job_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX canonical_source_job_due ON library.canonical_source_job USING btree (due_at, route, account_id, collection_id);
+
+
+--
 -- Name: canonical_source_scope_active; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -11817,7 +11959,7 @@ CREATE INDEX erasure_bulk_effect ON library.bulk_effect USING btree (account_id,
 -- Name: erasure_bulk_operation_operator; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX erasure_bulk_operation_operator ON library.bulk_operation USING btree (((initiator -> 'originalAccount'::text) ->> 'operatorAccountId'::text));
+CREATE INDEX erasure_bulk_operation_operator ON library.bulk_operation USING btree ((((initiator -> 'originalAccount'::text) ->> 'operatorAccountId'::text)));
 
 
 --
@@ -11852,7 +11994,7 @@ CREATE INDEX erasure_collection_metadata_history_state ON library.collection_met
 -- Name: erasure_collection_publication_operation_operator; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX erasure_collection_publication_operation_operator ON library.collection_publication_operation USING btree (((record -> 'originalAccount'::text) ->> 'operatorAccountId'::text));
+CREATE INDEX erasure_collection_publication_operation_operator ON library.collection_publication_operation USING btree ((((record -> 'originalAccount'::text) ->> 'operatorAccountId'::text)));
 
 
 --
@@ -12451,6 +12593,13 @@ CREATE INDEX members_preparation_retired_cleanup ON library.members_preparation 
 
 
 --
+-- Name: native_projection_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX native_projection_due ON library.native_projection_lane USING btree (consumer, due_at, partition_no) WHERE (due_at IS NOT NULL);
+
+
+--
 -- Name: native_public_output_retained; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -12574,6 +12723,13 @@ CREATE INDEX owner_index_activity_unknown ON library.owner_member_index USING bt
 --
 
 CREATE INDEX owner_index_copy_scope ON library.copy USING btree (route, account_id, subject_id, library_profile_pin) WHERE (deletion_id IS NULL);
+
+
+--
+-- Name: owner_index_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX owner_index_due ON library.fact_source_head USING btree (owner_index_due_at, route, account_id) WHERE (owner_index_due_at IS NOT NULL);
 
 
 --
@@ -13763,7 +13919,7 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
 -- Name: fact_source_head native_source_writer; Type: TRIGGER; Schema: library; Owner: -
 --
 
-CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.fact_source_head FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE OF route, account_id, generation ON library.fact_source_head FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 
 --
@@ -13848,6 +14004,13 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
 --
 
 CREATE TRIGGER owner_index_activity_insert BEFORE INSERT ON library.owner_member_index FOR EACH ROW EXECUTE FUNCTION library.initialize_owner_activity();
+
+
+--
+-- Name: fact_source_head owner_index_wake; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER owner_index_wake BEFORE UPDATE OF route, account_id, generation ON library.fact_source_head FOR EACH ROW EXECUTE FUNCTION library.wake_owner_index();
 
 
 --

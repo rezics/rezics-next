@@ -222,6 +222,44 @@ $$;
 
 
 --
+-- Name: guard_membership_proof(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.guard_membership_proof() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.principal_id IS NOT NULL AND NEW.command_key IS NOT NULL THEN RETURN NEW; END IF;
+  IF TG_OP = 'DELETE' AND current_setting('community.member_erasure_account', true) = OLD.account_id::text THEN
+    RETURN OLD;
+  END IF;
+  -- A foreign initiator can be erased only by consuming its exact committed receipt.
+  -- No inserted proof can assert this state, and the transition itself is immutable.
+  IF TG_OP = 'UPDATE' AND NEW.principal_id IS NULL AND NEW.command_key IS NULL
+     AND current_setting('community.erasure_account', true) = OLD.principal_id::text
+     AND OLD.account_id <> OLD.principal_id
+     AND (to_jsonb(NEW) - 'principal_id' - 'command_key') = (to_jsonb(OLD) - 'principal_id' - 'command_key')
+     AND EXISTS (
+       SELECT FROM core.receipt r
+       WHERE r.partition_no = OLD.route >> 4 AND r.principal_kind = 'account'
+         AND r.principal_id = OLD.principal_id AND r.command_kind = OLD.command_kind
+         AND r.idempotency_key = OLD.command_key AND r.transaction_id = OLD.transaction_id
+         AND r.response->>'realmId' = OLD.realm_id::text AND r.response->>'accountId' = OLD.account_id::text
+         AND r.response->>'reservationId' = OLD.reservation_id::text
+         AND (r.response->>'publicationTransactionId') IS NOT DISTINCT FROM OLD.publication_transaction_id::text
+         AND r.response->'transition'->>'generationId' = OLD.generation_id::text
+         AND r.response->'transition'->>'operationId' = OLD.operation_id
+         AND r.response->'transition'->>'outcome' = OLD.outcome
+       FOR SHARE OF r
+     ) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Unverified membership proof change' USING ERRCODE = '23514';
+END;
+$$;
+
+
+--
 -- Name: guard_publication(); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -336,39 +374,6 @@ $$;
 --
 -- Name: guard_realm_membership_operation(); Type: FUNCTION; Schema: community; Owner: -
 --
-
-CREATE FUNCTION community.guard_membership_proof() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP = 'INSERT' AND NEW.principal_id IS NOT NULL AND NEW.command_key IS NOT NULL THEN RETURN NEW; END IF;
-  IF TG_OP = 'DELETE' AND current_setting('community.member_erasure_account', true) = OLD.account_id::text THEN
-    RETURN OLD;
-  END IF;
-  -- A foreign initiator can be erased only by consuming its exact committed receipt.
-  -- No inserted proof can assert this state, and the transition itself is immutable.
-  IF TG_OP = 'UPDATE' AND NEW.principal_id IS NULL AND NEW.command_key IS NULL
-     AND current_setting('community.erasure_account', true) = OLD.principal_id::text
-     AND OLD.account_id <> OLD.principal_id
-     AND (to_jsonb(NEW) - 'principal_id' - 'command_key') = (to_jsonb(OLD) - 'principal_id' - 'command_key')
-     AND EXISTS (
-       SELECT FROM core.receipt r
-       WHERE r.partition_no = OLD.route >> 4 AND r.principal_kind = 'account'
-         AND r.principal_id = OLD.principal_id AND r.command_kind = OLD.command_kind
-         AND r.idempotency_key = OLD.command_key AND r.transaction_id = OLD.transaction_id
-         AND r.response->>'realmId' = OLD.realm_id::text AND r.response->>'accountId' = OLD.account_id::text
-         AND r.response->>'reservationId' = OLD.reservation_id::text
-         AND (r.response->>'publicationTransactionId') IS NOT DISTINCT FROM OLD.publication_transaction_id::text
-         AND r.response->'transition'->>'generationId' = OLD.generation_id::text
-         AND r.response->'transition'->>'operationId' = OLD.operation_id
-         AND r.response->'transition'->>'outcome' = OLD.outcome
-       FOR SHARE OF r
-     ) THEN
-    RETURN NEW;
-  END IF;
-  RAISE EXCEPTION 'Unverified membership proof change' USING ERRCODE = '23514';
-END;
-$$;
 
 CREATE FUNCTION community.guard_realm_membership_operation() RETURNS trigger
     LANGUAGE plpgsql
@@ -1109,6 +1114,22 @@ CREATE TABLE community.discovery_thread (
 
 
 --
+-- Name: effect_delivery; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.effect_delivery (
+    consumer text NOT NULL COLLATE pg_catalog."C",
+    partition_no integer NOT NULL,
+    "position" bigint NOT NULL,
+    event_seq integer NOT NULL,
+    CONSTRAINT effect_delivery_consumer_check CHECK ((consumer ~ '^community_[a-z0-9_]{1,53}$'::text)),
+    CONSTRAINT effect_delivery_event_seq_check CHECK (((event_seq >= 0) AND (event_seq <= 999))),
+    CONSTRAINT effect_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT effect_delivery_position_check CHECK (("position" > 0))
+);
+
+
+--
 -- Name: erasure_fence; Type: TABLE; Schema: community; Owner: -
 --
 
@@ -1164,13 +1185,13 @@ CREATE TABLE community.party_locator (
     owner_route integer NOT NULL,
     owner_id uuid NOT NULL,
     key text NOT NULL,
-    CONSTRAINT party_locator_retained_check CHECK (NOT retained OR kind = 'ban_actor'),
     CONSTRAINT party_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT party_locator_check1 CHECK ((owner_route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
     CONSTRAINT party_locator_due_at_check CHECK (isfinite(due_at)),
     CONSTRAINT party_locator_key_check CHECK (((char_length(key) >= 1) AND (char_length(key) <= 100))),
     CONSTRAINT party_locator_kind_check CHECK ((kind = ANY (ARRAY['ban_target'::text, 'ban_actor'::text, 'membership_operation'::text, 'admission'::text, 'verdict'::text, 'claim_request'::text, 'realm_remover'::text]))),
     CONSTRAINT party_locator_owner_route_check CHECK (((owner_route >= 0) AND (owner_route <= 65535))),
+    CONSTRAINT party_locator_retained_check CHECK (((NOT retained) OR (kind = 'ban_actor'::text))),
     CONSTRAINT party_locator_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -2136,6 +2157,31 @@ CREATE TABLE community.subject_community_realms (
 
 
 --
+-- Name: worker_page; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.worker_page (
+    task text NOT NULL,
+    partition_no integer NOT NULL,
+    locator text NOT NULL COLLATE pg_catalog."C",
+    due_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    lease uuid,
+    again boolean DEFAULT false NOT NULL,
+    attempt integer DEFAULT 0 NOT NULL,
+    member_home integer DEFAULT 0 NOT NULL,
+    recovery_home integer DEFAULT 0 NOT NULL,
+    recovery_after text DEFAULT ''::text NOT NULL,
+    CONSTRAINT worker_page_attempt_check CHECK (((attempt >= 0) AND (attempt <= 9))),
+    CONSTRAINT worker_page_check CHECK (((NOT again) OR (lease IS NOT NULL))),
+    CONSTRAINT worker_page_check1 CHECK ((((member_home >= 0) AND (member_home <= 4095)) AND ((task = 'members'::text) OR (member_home = 0)))),
+    CONSTRAINT worker_page_check2 CHECK ((((recovery_home = 0) AND (recovery_after = ''::text)) OR ((task = 'dependencies'::text) AND (recovery_after ~ '^[0-9a-f]{64}$'::text)))),
+    CONSTRAINT worker_page_check3 CHECK ((((task = ANY (ARRAY['members'::text, 'expiry'::text, 'dependencies'::text])) AND (partition_no = 0) AND (locator = ''::text)) OR ((task = 'effect'::text) AND (locator ~ '^community_[a-z0-9_]{1,53}$'::text)) OR ((task = 'frontier'::text) AND (locator ~ '^[0-9a-f]{64}$'::text)) OR ((task = 'project'::text) AND (locator ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text)))),
+    CONSTRAINT worker_page_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT worker_page_recovery_home_check CHECK (((recovery_home >= 0) AND (recovery_home <= 4095)))
+);
+
+
+--
 -- Name: realm_member member_count_key; Type: DEFAULT; Schema: community; Owner: -
 --
 
@@ -2204,6 +2250,14 @@ ALTER TABLE ONLY community.discovery_realm
 
 ALTER TABLE ONLY community.discovery_thread
     ADD CONSTRAINT discovery_thread_pkey PRIMARY KEY (route, realm_id, realm_epoch, thread_id);
+
+
+--
+-- Name: effect_delivery effect_delivery_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.effect_delivery
+    ADD CONSTRAINT effect_delivery_pkey PRIMARY KEY (consumer, partition_no, "position", event_seq);
 
 
 --
@@ -2639,6 +2693,28 @@ ALTER TABLE ONLY community.subject_community_realms
 
 
 --
+-- Name: worker_page worker_page_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.worker_page
+    ADD CONSTRAINT worker_page_pkey PRIMARY KEY (task, partition_no, locator);
+
+
+--
+-- Name: account_erasure_job; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE UNIQUE INDEX account_erasure_job ON community.account_erasure_progress USING btree (job_id);
+
+
+--
+-- Name: community_worker_due; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX community_worker_due ON community.worker_page USING btree (due_at, task, partition_no, locator);
+
+
+--
 -- Name: discovery_due_frontier; Type: INDEX; Schema: community; Owner: -
 --
 
@@ -2657,6 +2733,125 @@ CREATE INDEX discovery_popular ON community.discovery_realm USING btree (route, 
 --
 
 CREATE INDEX discovery_trending ON community.discovery_realm USING btree (route, ((- trending)), realm_id) WHERE (trending > 0);
+
+
+--
+-- Name: erasure_party_open; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_party_open ON community.party_locator USING btree (route, account_id, kind, due_at, owner_route, owner_id, key) WHERE (NOT retained);
+
+
+--
+-- Name: erasure_realm_admission; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_admission ON community.realm_admission USING btree (account_id, route, realm_id);
+
+
+--
+-- Name: erasure_realm_author; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_author ON community.realm_revision USING btree (author, route, revision_id) WHERE (author IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_ban_issued; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_ban_issued ON community.realm_ban USING btree (actor, route, realm_id) WHERE (actor IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_ban_received; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_ban_received ON community.realm_ban USING btree (account_id, route, realm_id);
+
+
+--
+-- Name: erasure_realm_claim; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_claim ON community.realm_claim_request USING btree (account_id, route, realm_id);
+
+
+--
+-- Name: erasure_realm_creator; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_creator ON community.realm USING btree (creator, route, realm_id) WHERE (creator IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_member; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_member ON community.realm_member USING btree (account_id, route, realm_id);
+
+
+--
+-- Name: erasure_realm_operation_initiator; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_operation_initiator ON community.realm_membership_operation USING btree (initiator_account_id, route, operation_id) WHERE (initiator_account_id IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_operation_member; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_operation_member ON community.realm_membership_operation USING btree (member_account_id, route, operation_id) WHERE (member_account_id IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_operation_operator; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_operation_operator ON community.realm_membership_operation USING btree (original_operator_account_id, route, operation_id) WHERE (original_operator_account_id IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_operation_requested; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_operation_requested ON community.realm_membership_operation USING btree (split_part(actor_requested_by, ':'::text, 4), route, operation_id) WHERE (actor_requested_by IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_proof; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_proof ON community.realm_membership_proof USING btree (account_id, route, realm_id);
+
+
+--
+-- Name: erasure_realm_proof_principal; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_proof_principal ON community.realm_membership_proof USING btree (principal_id, route, realm_id, account_id, generation_id) WHERE (principal_id IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_remover; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_remover ON community.realm USING btree (removed_by, route, realm_id) WHERE (removed_by IS NOT NULL);
+
+
+--
+-- Name: erasure_realm_terminal; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_terminal ON community.realm_member_terminal USING btree (account_id, route, realm_id);
+
+
+--
+-- Name: erasure_realm_verdict; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX erasure_realm_verdict ON community.publication USING btree (actor, route, publication_id) WHERE (actor IS NOT NULL);
 
 
 --
@@ -2732,25 +2927,6 @@ CREATE INDEX realm_book_label_by_concept ON community.realm_book_label_head USIN
 --
 -- Name: realm_claim_request_pending_review; Type: INDEX; Schema: community; Owner: -
 --
-
-CREATE INDEX erasure_party_open ON community.party_locator (route,account_id,kind,due_at,owner_route,owner_id,key) WHERE NOT retained;
-CREATE UNIQUE INDEX account_erasure_job ON community.account_erasure_progress (job_id);
-CREATE INDEX erasure_realm_creator ON community.realm (creator, route, realm_id) WHERE creator IS NOT NULL;
-CREATE INDEX erasure_realm_remover ON community.realm (removed_by, route, realm_id) WHERE removed_by IS NOT NULL;
-CREATE INDEX erasure_realm_author ON community.realm_revision (author, route, revision_id) WHERE author IS NOT NULL;
-CREATE INDEX erasure_realm_member ON community.realm_member (account_id, route, realm_id);
-CREATE INDEX erasure_realm_terminal ON community.realm_member_terminal (account_id, route, realm_id);
-CREATE INDEX erasure_realm_proof ON community.realm_membership_proof (account_id, route, realm_id);
-CREATE INDEX erasure_realm_proof_principal ON community.realm_membership_proof (principal_id, route, realm_id, account_id, generation_id) WHERE principal_id IS NOT NULL;
-CREATE INDEX erasure_realm_admission ON community.realm_admission (account_id, route, realm_id);
-CREATE INDEX erasure_realm_claim ON community.realm_claim_request (account_id, route, realm_id);
-CREATE INDEX erasure_realm_verdict ON community.publication (actor, route, publication_id) WHERE actor IS NOT NULL;
-CREATE INDEX erasure_realm_ban_issued ON community.realm_ban (actor, route, realm_id) WHERE actor IS NOT NULL;
-CREATE INDEX erasure_realm_ban_received ON community.realm_ban (account_id, route, realm_id);
-CREATE INDEX erasure_realm_operation_member ON community.realm_membership_operation (member_account_id, route, operation_id) WHERE member_account_id IS NOT NULL;
-CREATE INDEX erasure_realm_operation_initiator ON community.realm_membership_operation (initiator_account_id, route, operation_id) WHERE initiator_account_id IS NOT NULL;
-CREATE INDEX erasure_realm_operation_operator ON community.realm_membership_operation (original_operator_account_id, route, operation_id) WHERE original_operator_account_id IS NOT NULL;
-CREATE INDEX erasure_realm_operation_requested ON community.realm_membership_operation ((split_part(actor_requested_by, ':', 4)), route, operation_id) WHERE actor_requested_by IS NOT NULL;
 
 CREATE INDEX realm_claim_request_pending_review ON community.realm_claim_request USING btree (route, realm_id, orphaned_at, request_id) INCLUDE (account_id, requested_at) WHERE (state = 'pending'::text);
 
