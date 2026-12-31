@@ -1,5 +1,5 @@
 {
-  "profile": "sha256:ebb4210a477f3802414bb267c61b0ec443f13a83638c8c189cc233be570a1c4b",
+  "profile": "sha256:9fb45711c1f0c3fe1ee15a9bc20c44b4f66825e220dace903e37e07ff65a071c",
   "template": { "scope": "route", "key": "/" },
   "document": {
     "root": { "props": {} },
@@ -64,7 +64,7 @@
         "type": "TypeList",
         "props": {
           "id": "visual-novels",
-          "sort": "collections",
+          "sort": "name",
           "limit": 12,
           "title": {
             "de": "Visual Novels",
@@ -76,7 +76,8 @@
             "zh-Hans": "视觉小说",
             "zh-Hant": "視覺小說"
           },
-          "types": ["wd:Q689445"]
+          "types": ["schema:VideoGame"],
+          "filter": { "saved": "visual-novel/all" }
         }
       },
       {
@@ -118,21 +119,15 @@
               "fr": "Le Petit Prince",
               "es": "El Principito"
             },
-            "summary": null,
-            "cover": null
-          },
-          {
-            "id": "01a17dfd-5dbf-738a-9405-9dfa9a8ec069",
-            "type": "schema:Book",
-            "labels": {
-              "en": "The Little Prince",
-              "zh-Hans": "小王子",
-              "zh-Hant": "小王子",
-              "ja": "星の王子さま",
-              "ko": "어린 왕자",
-              "de": "Der kleine Prinz",
-              "fr": "Le Petit Prince",
-              "es": "El Principito"
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
             },
             "summary": {
               "id": "01a17dfd-5dbf-738a-9405-9dfa9a8ec069",
@@ -142,46 +137,216 @@
               "creativeWork": true,
               "cover": null
             },
+            "kind": "schema:Book",
+            "base": {
+              "id": "01a17dfd-5dbf-738a-9405-9dfa9a8ec069",
+              "kind": "schema:Book",
+              "kindLabel": { "value": "book", "language": "en" },
+              "title": { "value": "Le Petit Prince", "language": "fr" },
+              "image": null,
+              "url": {
+                "id": "01a17dfd-5dbf-738a-9405-9dfa9a8ec069",
+                "label": { "value": "Le Petit Prince", "language": "fr" }
+              }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f700-7071-b5ef-2b02f7d0e8c6",
             "type": "schema:Book",
             "labels": { "en": "I Am a Cat", "ja": "吾輩は猫である", "zh-Hans": "我是猫" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7071-b5ef-2b02f7d0e8c6",
+              "type": "schema:Book",
+              "types": ["schema:Book", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "我是猫", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:Book",
+            "base": {
+              "id": "01a1773a-f700-7071-b5ef-2b02f7d0e8c6",
+              "kind": "schema:Book",
+              "kindLabel": { "value": "book", "language": "en" },
+              "title": { "value": "吾輩は猫である", "language": "ja" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7071-b5ef-2b02f7d0e8c6",
+                "label": { "value": "吾輩は猫である", "language": "ja" }
+              }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f6ff-7684-8e44-1a013af60d4b",
             "type": "schema:Book",
             "labels": { "en": "Kokoro", "ja": "こころ", "zh-Hans": "心" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f6ff-7684-8e44-1a013af60d4b",
+              "type": "schema:Book",
+              "types": ["schema:Book", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "心", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:Book",
+            "base": {
+              "id": "01a1773a-f6ff-7684-8e44-1a013af60d4b",
+              "kind": "schema:Book",
+              "kindLabel": { "value": "book", "language": "en" },
+              "title": { "value": "こころ", "language": "ja" },
+              "image": null,
+              "url": { "id": "01a1773a-f6ff-7684-8e44-1a013af60d4b", "label": { "value": "こころ", "language": "ja" } }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f700-7078-8000-000000000003",
             "type": "schema:Book",
             "labels": { "en": "Norwegian Wood", "ja": "ノルウェイの森", "zh-Hans": "挪威的森林" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7078-8000-000000000003",
+              "type": "schema:Book",
+              "types": ["schema:Book", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "挪威的森林", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:Book",
+            "base": {
+              "id": "01a1773a-f700-7078-8000-000000000003",
+              "kind": "schema:Book",
+              "kindLabel": { "value": "book", "language": "en" },
+              "title": { "value": "ノルウェイの森", "language": "ja" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7078-8000-000000000003",
+                "label": { "value": "ノルウェイの森", "language": "ja" }
+              }
+            },
             "cover": null
           },
           {
             "id": "01a17a3b-6c01-77c8-94fd-810a3ae73369",
             "type": "schema:Book",
             "labels": { "en": "Snow Country", "ja": "雪国", "zh-Hans": "雪国" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a17a3b-6c01-77c8-94fd-810a3ae73369",
+              "type": "schema:Book",
+              "types": ["schema:Book", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "雪国", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:Book",
+            "base": {
+              "id": "01a17a3b-6c01-77c8-94fd-810a3ae73369",
+              "kind": "schema:Book",
+              "kindLabel": { "value": "book", "language": "en" },
+              "title": { "value": "雪国", "language": "ja" },
+              "image": null,
+              "url": { "id": "01a17a3b-6c01-77c8-94fd-810a3ae73369", "label": { "value": "雪国", "language": "ja" } }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f700-7078-8000-000000000001",
             "type": "schema:Book",
             "labels": { "en": "The Tale of Genji", "ja": "源氏物語", "zh-Hans": "源氏物语" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7078-8000-000000000001",
+              "type": "schema:Book",
+              "types": ["schema:Book", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "源氏物语", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:Book",
+            "base": {
+              "id": "01a1773a-f700-7078-8000-000000000001",
+              "kind": "schema:Book",
+              "kindLabel": { "value": "book", "language": "en" },
+              "title": { "value": "源氏物語", "language": "ja" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7078-8000-000000000001",
+                "label": { "value": "源氏物語", "language": "ja" }
+              }
+            },
             "cover": null
           }
         ],
+        "kinds": {
+          "values": [
+            { "value": "wd:Q2095", "label": { "value": "food", "language": "en" }, "icon": null },
+            { "value": "wd:Q34379", "label": { "value": "musical instrument", "language": "en" }, "icon": null },
+            { "value": "wd:Q95074", "label": { "value": "character", "language": "en" }, "icon": null },
+            { "value": "wd:Q209163", "label": { "value": "add-on", "language": "en" }, "icon": null },
+            { "value": "bf:Instance", "label": { "value": "edition", "language": "en" }, "icon": null },
+            {
+              "value": "schema:Book",
+              "label": { "value": "book", "language": "en" },
+              "icon": null,
+              "count": { "value": 6, "exact": false }
+            },
+            { "value": "schema:City", "label": { "value": "city", "language": "en" }, "icon": null },
+            { "value": "wd:Q2620972", "label": { "value": "story arc", "language": "en" }, "icon": null }
+          ],
+          "next": "AQFhOaYFz7foA-DwUuiDPn2sh2Pcl9RNBhkmKNxkhYh5mcXn-IZ3O9bPigBEtTJgzcb3MbJ8jBDtkeug69O-2mrjg303lDu4xZ7dLfMbr3OqXZ6q_qTRNTvihYYzy-vGKamkoAXF4_i78whnqvAlytEt0KLYu-xcSoK5V17Wd8TOMoBRln1ie7D1n8aUT3KMy5tQxQk2mfMsiYQ"
+        },
         "next": null,
-        "as_of": "2026-10-30T03:02:50.076Z"
+        "as_of": "2026-12-31T18:58:09.601Z",
+        "freshness": { "state": "current" }
       }
     },
     "r1": {
@@ -192,19 +357,88 @@
             "id": "01a1773a-f700-7073-bcc1-4d04f35ff67a",
             "type": "schema:TVSeries",
             "labels": { "en": "Frieren: Beyond Journey's End", "ja": "葬送のフリーレン", "zh-Hans": "葬送的芙莉莲" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7073-bcc1-4d04f35ff67a",
+              "type": "schema:TVSeries",
+              "types": ["schema:TVSeries", "schema:CreativeWorkSeries", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "葬送的芙莉莲", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:TVSeries",
+            "base": {
+              "id": "01a1773a-f700-7073-bcc1-4d04f35ff67a",
+              "kind": "schema:TVSeries",
+              "kindLabel": { "value": "TV or web series", "language": "en" },
+              "title": { "value": "葬送のフリーレン", "language": "ja" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7073-bcc1-4d04f35ff67a",
+                "label": { "value": "葬送のフリーレン", "language": "ja" }
+              }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f700-7072-b9eb-3c03e51c0440",
             "type": "schema:TVSeries",
             "labels": { "en": "Mushishi", "ja": "蟲師", "zh-Hans": "虫师" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7072-b9eb-3c03e51c0440",
+              "type": "schema:TVSeries",
+              "types": ["schema:TVSeries", "schema:CreativeWorkSeries", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "虫师", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:TVSeries",
+            "base": {
+              "id": "01a1773a-f700-7072-b9eb-3c03e51c0440",
+              "kind": "schema:TVSeries",
+              "kindLabel": { "value": "TV or web series", "language": "en" },
+              "title": { "value": "蟲師", "language": "ja" },
+              "image": null,
+              "url": { "id": "01a1773a-f700-7072-b9eb-3c03e51c0440", "label": { "value": "蟲師", "language": "ja" } }
+            },
             "cover": null
           }
         ],
+        "kinds": {
+          "values": [
+            { "value": "wd:Q2095", "label": { "value": "food", "language": "en" }, "icon": null },
+            { "value": "wd:Q34379", "label": { "value": "musical instrument", "language": "en" }, "icon": null },
+            { "value": "wd:Q95074", "label": { "value": "character", "language": "en" }, "icon": null },
+            { "value": "wd:Q209163", "label": { "value": "add-on", "language": "en" }, "icon": null },
+            { "value": "bf:Instance", "label": { "value": "edition", "language": "en" }, "icon": null },
+            { "value": "schema:Book", "label": { "value": "book", "language": "en" }, "icon": null },
+            { "value": "schema:City", "label": { "value": "city", "language": "en" }, "icon": null },
+            { "value": "wd:Q2620972", "label": { "value": "story arc", "language": "en" }, "icon": null }
+          ],
+          "next": "AQFm2qWPz4KQcOM_5Z0HwopFO9STIZl1SfL11BtMa5Au8R-Kgpw-anyx9o2qvW5Sljpl-FUD94x4mcQpTJAq9KS6ggwULmFoJzhj_VMPIlFjN3beBQduclnIDAmrY9Ti59zKYxSypvxGlVFjdMA3XGtHWfozQismrkZMDtmc4o20tuATzNOXrjqaqskMlFByXoO_QJLUlEbTe3s"
+        },
         "next": null,
-        "as_of": "2026-10-30T03:02:50.076Z"
+        "as_of": "2026-12-31T18:58:09.601Z",
+        "freshness": { "state": "current" }
       }
     },
     "r2": {
@@ -213,21 +447,80 @@
         "subjects": [
           {
             "id": "01a1773a-f700-7074-b1ee-5e05671d3be3",
-            "type": "wd:Q689445",
+            "type": "schema:VideoGame",
             "labels": { "en": "Clannad", "ja": "クラナド", "zh-Hans": "CLANNAD" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7074-b1ee-5e05671d3be3",
+              "type": "schema:VideoGame",
+              "types": ["schema:VideoGame", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "CLANNAD", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:VideoGame",
+            "base": {
+              "id": "01a1773a-f700-7074-b1ee-5e05671d3be3",
+              "kind": "schema:VideoGame",
+              "kindLabel": { "value": "video game", "language": "en" },
+              "title": { "value": "クラナド", "language": "ja" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7074-b1ee-5e05671d3be3",
+                "label": { "value": "クラナド", "language": "ja" }
+              }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f700-7075-8008-6f06740bee6d",
-            "type": "wd:Q689445",
+            "type": "schema:VideoGame",
             "labels": { "en": "Steins Gate", "ja": "シュタインズ・ゲート", "zh-Hans": "命运石之门" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7075-8008-6f06740bee6d",
+              "type": "schema:VideoGame",
+              "types": ["schema:VideoGame", "schema:CreativeWork", "schema:Thing"],
+              "label": { "value": "命运石之门", "language": "zh-Hans" },
+              "creativeWork": true,
+              "cover": null
+            },
+            "kind": "schema:VideoGame",
+            "base": {
+              "id": "01a1773a-f700-7075-8008-6f06740bee6d",
+              "kind": "schema:VideoGame",
+              "kindLabel": { "value": "video game", "language": "en" },
+              "title": { "value": "シュタインズ・ゲート", "language": "ja" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7075-8008-6f06740bee6d",
+                "label": { "value": "シュタインズ・ゲート", "language": "ja" }
+              }
+            },
             "cover": null
           }
         ],
         "next": null,
-        "as_of": "2026-10-30T03:02:50.076Z"
+        "as_of": "2026-12-31T18:58:09.601Z",
+        "freshness": { "state": "current" }
       }
     },
     "r3": {
@@ -238,19 +531,91 @@
             "id": "01a1773a-f700-7076-b2d2-7a07a9d7104f",
             "type": "schema:Recipe",
             "labels": { "en": "Nikujaga", "ja": "肉じゃが", "zh-Hans": "土豆炖肉" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7076-b2d2-7a07a9d7104f",
+              "type": "schema:Recipe",
+              "types": ["schema:Recipe", "schema:Thing"],
+              "label": { "value": "土豆炖肉", "language": "zh-Hans" },
+              "creativeWork": false,
+              "cover": null
+            },
+            "kind": "schema:Recipe",
+            "base": {
+              "id": "01a1773a-f700-7076-b2d2-7a07a9d7104f",
+              "kind": "schema:Recipe",
+              "kindLabel": { "value": "recipe", "language": "en" },
+              "title": { "value": "Nikujaga", "language": "en" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7076-b2d2-7a07a9d7104f",
+                "label": { "value": "Nikujaga", "language": "en" }
+              }
+            },
             "cover": null
           },
           {
             "id": "01a1773a-f700-7077-883e-8b0879393d7d",
             "type": "schema:Recipe",
             "labels": { "en": "Shakshuka", "ja": "シャクシュカ", "zh-Hans": "沙克舒卡" },
-            "summary": null,
+            "matchEvidence": { "state": "absent" },
+            "figure": {
+              "questionId": "00000000-0000-7000-8000-000000000001",
+              "populationId": "00000000-0000-8000-8000-000000000000",
+              "scale": { "min": 0, "max": 20, "displayStep": 1 },
+              "count": 0,
+              "state": "insufficient_data",
+              "mean": null,
+              "score": null
+            },
+            "summary": {
+              "id": "01a1773a-f700-7077-883e-8b0879393d7d",
+              "type": "schema:Recipe",
+              "types": ["schema:Recipe", "schema:Thing"],
+              "label": { "value": "沙克舒卡", "language": "zh-Hans" },
+              "creativeWork": false,
+              "cover": null
+            },
+            "kind": "schema:Recipe",
+            "base": {
+              "id": "01a1773a-f700-7077-883e-8b0879393d7d",
+              "kind": "schema:Recipe",
+              "kindLabel": { "value": "recipe", "language": "en" },
+              "title": { "value": "Shakshuka", "language": "en" },
+              "image": null,
+              "url": {
+                "id": "01a1773a-f700-7077-883e-8b0879393d7d",
+                "label": { "value": "Shakshuka", "language": "en" }
+              }
+            },
             "cover": null
           }
         ],
+        "kinds": {
+          "values": [
+            { "value": "wd:Q2095", "label": { "value": "food", "language": "en" }, "icon": null },
+            { "value": "wd:Q34379", "label": { "value": "musical instrument", "language": "en" }, "icon": null },
+            { "value": "wd:Q95074", "label": { "value": "character", "language": "en" }, "icon": null },
+            { "value": "wd:Q209163", "label": { "value": "add-on", "language": "en" }, "icon": null },
+            { "value": "bf:Instance", "label": { "value": "edition", "language": "en" }, "icon": null },
+            { "value": "schema:Book", "label": { "value": "book", "language": "en" }, "icon": null },
+            { "value": "schema:City", "label": { "value": "city", "language": "en" }, "icon": null },
+            { "value": "wd:Q2620972", "label": { "value": "story arc", "language": "en" }, "icon": null }
+          ],
+          "next": "AQF-1i_wgo67ODeFOZlZbxQri49v9VgBIma87pM7EePy_ZIwoqRM-ZpMpou3kqWaDL6OSBKQ43PMtIQ_xILqo5WF4mTSSeyqNJguP2qLgglO7MhaKP0P5HrleGlFakLq70ta_iX9lmM9EINsvFnrw_bJsC-1gTwOPelzzDYb1OzHf75Daoir589wZB2txoVBfvX42gK1tiiMDME"
+        },
         "next": null,
-        "as_of": "2026-10-30T03:02:50.076Z"
+        "as_of": "2026-12-31T18:58:09.601Z",
+        "freshness": { "state": "current" }
       }
     }
   },
