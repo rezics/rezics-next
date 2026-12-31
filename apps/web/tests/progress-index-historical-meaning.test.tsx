@@ -56,6 +56,7 @@ const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
 const { ProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 
 type Session = ProgressIndex['sessions'][number];
@@ -218,14 +219,14 @@ test('Named keyboard pagination retains locale, exact scope and opaque next; fir
     };
     const h = await mount([], locale, authority);
     try {
-      const nav = h.host.querySelector('nav')!;
+      const nav = h.host.querySelector('[aria-labelledby="progress-index-sessions-heading"] nav')!;
       expect(nav.getAttribute('aria-label')).toBe(m.library_progress_index_reader_pagination());
       expect(h.host.textContent).toContain(m.library_progress_page_empty());
       const links = [...nav.querySelectorAll('a')];
-      expect(links.map((link) => link.textContent)).toEqual([
-        m.library_collections_first_page(),
-        m.library_progress_more(),
-      ]);
+      expect(nav.querySelector('[aria-current]')).toBeNull();
+      expect(links).toHaveLength(2);
+      expect(visitedPageName('first')(links[0]!.getAttribute('aria-label')!)).toBe(true);
+      expect(visitedPageName('next')(links[1]!.getAttribute('aria-label')!)).toBe(true);
       for (const [index, link] of links.entries()) {
         const destination = new URL(link.href);
         expect(destination.pathname).toBe(`/${locale}/library/progress`);
