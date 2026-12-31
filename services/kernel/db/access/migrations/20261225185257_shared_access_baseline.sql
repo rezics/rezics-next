@@ -181,7 +181,11 @@ CREATE FUNCTION access.advance_operator_relation() RETURNS trigger
 BEGIN
   IF access.native_terminal_account_ready(OLD) AND NEW.operator_relation_version=0
      AND OLD.operator_account_id IS NULL AND NEW.operator_account_id IS NULL
-     AND OLD.operator_reservation_id IS NULL AND NEW.operator_reservation_id IS NULL THEN
+     AND NEW.operator_reservation_id IS NULL
+     -- The tombstone detached its operator but preserved the old reservation
+     -- for the release command. Only the final pass may clear the consumed ID.
+     AND NOT EXISTS (SELECT FROM access.operator_relation_slot s
+       WHERE (s.route,s.subject_account_id,s.reservation_id)=(OLD.route,OLD.account_id,OLD.operator_reservation_id)) THEN
     RETURN NEW;
   END IF;
   IF NEW.operator_account_id IS DISTINCT FROM OLD.operator_account_id
@@ -1721,8 +1725,9 @@ CREATE FUNCTION access.native_terminal_account_ready(value access.account) RETUR
   AND EXISTS (SELECT 1 FROM access.erasure e WHERE e.route=value.route AND e.account_id=value.account_id)
   AND EXISTS (SELECT 1 FROM access.erasure_native_progress p WHERE p.route=value.route AND p.account_id=value.account_id
     AND p.progress_id::text=current_setting('rezics.erasure_progress',true)
-    -- Original terminal phase 61 runs only after all appended source phases.
-    AND p.phase=74
+    -- Keep the database guard aligned with NATIVE_ERASURE_GROUPS().length.
+    -- Phase 61 is retried after the entire append-only inventory on both stores.
+    AND p.phase=105
     AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b WHERE b.progress_id=p.progress_id AND b.phase<>61));
 $$;
 
