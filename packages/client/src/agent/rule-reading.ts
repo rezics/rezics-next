@@ -1,5 +1,6 @@
 import { Value } from 'typebox/value';
 import { changeReadNext, readNextMembership, ReadNextError } from '../read-next.ts';
+import { readLibraryCompletions } from './library-completions.ts';
 import { readChoiceWindow } from './reading.ts';
 import {
   advance,
@@ -13,6 +14,7 @@ import {
 import { AgentError, result, type AgentContext } from './runtime.ts';
 
 type Queue = Extract<PersonalRule, { kind: 'read_next' }>;
+type QueuePosition = Extract<Position, { kind: 'read_next' }>;
 type Match = Awaited<ReturnType<typeof readChoiceWindow>>['matches'][number];
 
 async function inspect(context: AgentContext, subjectId: string) {
@@ -28,18 +30,70 @@ async function inspect(context: AgentContext, subjectId: string) {
   }
 }
 
-async function candidates(context: AgentContext, rule: Queue, cursor?: string) {
-  const { matches, ...page } = await readChoiceWindow(
+// One completion can have many memberships and ties. Freeze its range before exposing
+// any proposal, including on a terminal page. A later finish cannot stand in for this one.
+async function arrival(context: AgentContext, position?: QueuePosition) {
+  let cursor: string | undefined;
+  if (position) {
+    if ('replay' in position) cursor = position.replay;
+    else if ('arrivals' in position) cursor = position.arrivals;
+    else restart();
+  }
+  const { completions, replay, ...page } = await readLibraryCompletions(context.kernel(), cursor, 1);
+  const row = completions[0] ?? null;
+  const source = await fingerprint({ replay, row, ...page });
+  if (position && 'replay' in position && (position.replay !== replay || position.source !== source)) stale();
+  const state = !position
+    ? ('baseline' as const)
+    : row || page.unavailable
+      ? ('activity' as const)
+      : ('unchanged' as const);
+  return { ...page, row, replay, source, state };
+}
+
+async function candidates(context: AgentContext, rule: Queue, position?: QueuePosition) {
+  const observed = rule.mode === 'new' ? await arrival(context, position) : undefined;
+  const before = position && 'step' in position ? position.step : undefined;
+  const { matches, next, ...page } = await readChoiceWindow(
     context,
-    { source: { kind: 'continuations' }, language: rule.language, plan: rule.plan, ...(cursor && { cursor }) },
+    {
+      source: { kind: 'continuations' },
+      language: rule.language,
+      plan: rule.plan,
+      ...(before && { cursor: before.cursor }),
+    },
     true,
+    observed?.row,
   );
+  const step = await advance(before, next);
+  let current = position;
+  let after: QueuePosition | undefined;
+  if (observed) {
+    const { replay, source } = observed;
+    const pinned = { kind: rule.kind, replay, source };
+    current = { ...pinned, ...(before && { step: before }) };
+    after = step ? { ...pinned, step } : { kind: rule.kind, arrivals: observed.checkpoint };
+    page.unavailable += observed.unavailable;
+  } else if (step) after = { kind: rule.kind, step };
+  const request: RuleSelection['request'] = {
+    rule,
+    ...(current && { checkpoint: await keep(context, rule, current) }),
+  };
+  const row = observed?.row;
   // Several statements can put the same exact book at this position.
-  return { ...page, matches: [...new Map(matches.map((row) => [row.book.subjectId, row])).values()] };
+  return {
+    ...page,
+    request,
+    matches: [...new Map(matches.map((item) => [item.book.subjectId, item])).values()],
+    ...(row && { completion: { kind: row.kind, position: row.position } }),
+    state: observed?.state ?? ('scan' as const),
+    end: !step && (observed?.end ?? true),
+    checkpoint: after ? await keep(context, rule, after) : null,
+  };
 }
 
 async function effectFor(
-  rule: Queue,
+  { request, completion }: Awaited<ReturnType<typeof candidates>>,
   match: Match,
   queue: Pick<RuleSelection['effect'], 'collectionId' | 'revision'>,
 ): Promise<RuleSelection['effect']> {
@@ -49,37 +103,29 @@ async function effectFor(
     action: 'append',
     subjectId,
     completedSubjectId: reference.subjectId,
+    ...(completion && { completion }),
     ...reference.installment,
     collectionId: queue.collectionId,
     revision: queue.revision,
-    evidence: await fingerprint({ rule, match }),
+    evidence: await fingerprint({ request, match }),
   };
 }
 
 export async function checkQueue(context: AgentContext, rule: Queue, position?: Position) {
   if (position && position.kind !== 'read_next') restart();
-  const { next, matches, ...facts } = await candidates(context, rule, position?.step.cursor);
-  const step = await advance(position?.step, next);
+  const page = await candidates(context, rule, position);
   const effects: RuleSelection['effect'][] = [];
   const alreadyQueued: string[] = [];
-  for (const match of matches) {
+  for (const match of page.matches) {
     const current = await inspect(context, match.book.subjectId);
     if (current.present) alreadyQueued.push(current.subjectId);
-    else effects.push(await effectFor(rule, match, current));
+    else effects.push(await effectFor(page, match, current));
   }
-  const request: RuleSelection['request'] = {
-    rule,
-    ...(position && { checkpoint: await keep(context, rule, position) }),
-  };
   return {
     kind: rule.kind,
-    request,
-    matches,
-    ...facts,
+    ...page,
     alreadyQueued,
     effects,
-    end: !step,
-    checkpoint: step ? await keep(context, rule, { kind: rule.kind, step }) : null,
   };
 }
 
@@ -163,9 +209,9 @@ export async function applyQueue(context: AgentContext, selection: RuleSelection
   // Creation and append have separate receipts. Only a replay of this creation key can use revision 1.
   const interruptedCreation = revision === 0 && current.revision === 1;
   if (!interruptedCreation && (current.revision !== revision || current.collectionId !== collectionId)) stale();
-  const page = await candidates(context, request.rule, request.checkpoint?.position.step.cursor);
+  const page = await candidates(context, request.rule, request.checkpoint?.position);
   const match = page.matches.find((item) => item.book.subjectId === subjectId);
-  if (!match || !Value.Equal(effect, await effectFor(request.rule, match, effect))) stale();
+  if (!match || !Value.Equal(effect, await effectFor(page, match, effect))) stale();
   const viewer = { accountId: context.account(), signal: AbortSignal.timeout(remaining(selection)) };
   let receipt: Awaited<ReturnType<typeof changeReadNext>>;
   try {

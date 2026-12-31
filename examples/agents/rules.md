@@ -7,10 +7,53 @@ recipe after finishing a book, on a regular visit or on demand. Nothing here reg
 runs a model, follows an account or sends notifications. Stop calling the recipe to pause it.
 Keep the recipe and each account's private positions and decisions in storage that you control.
 
-## Edit and preview
+## Start with new completions
 
-Select the `rules` topic explicitly. These examples use a private working directory in `$PRIVATE`
-and a trusted checkout. Start without an account to inspect templates.
+Point `REZICS_AGENT_SESSION` at your paired session file. Grant `agent_subjects:read`,
+`agent_library:read`, `agent_progress:read` and `agent_collections:read` for a queue preview.
+Choose a duration that permits multiple requests. To approve and apply an append, include
+`agent_collections:write` on the connection. This also permits creating a new queue. For a
+token host, leave the session unset and supply the Kernel origin, account ID and matching token.
+
+Use a trusted checkout and a private directory in `$PRIVATE`. Run the [terminal reviewer](review-rule.ts)
+outside the assistant. It asks before reading and creates a new private file only on your decision.
+It never sends a write to REZICS.
+
+```sh
+export REZICS_AGENT_TOPICS=rules
+unset REZICS_AGENT_POLICY_FILE
+bun examples/agents/review-rule.ts --new "$PRIVATE/start.json"
+```
+
+Type **preview**, then **save**. This takes an empty baseline at your current completion position.
+Use `--new` only to start. On your next visit, use the saved file as input and choose a fresh output path.
+
+```sh
+bun examples/agents/review-rule.ts "$PRIVATE/start.json" "$PRIVATE/decision.json"
+```
+
+The live recipe uses `mode: "new"`. It checks newly completed entries and sessions, one source
+record per step. An unchanged visit makes one completion read. A finish can have several series
+memberships or several books at the next number. Review every page, even an empty one. The
+first read fixes the end of the visit. Later finishes wait for the next visit. A reopened,
+retired or concealed record can lose its evidence. Report unavailable results separately.
+
+- To keep suggestions without adding a book, press Enter at the book prompt. Type **save** to
+  keep the next step. Feed that file back to the reviewer, changing the output path each time.
+  Keep the previous completed checkpoint until you finish.
+- When `end` is true, **save** still matters. Use that output on the next visit, including
+  after a quiet visit. The file contains the recipe and position. Keep any desired results
+  separately in your own private records.
+- To append one book, [approve that proposal](#apply-one-reviewed-append). The approval file
+  pins this step for rechecking. Reopen it after reconciliation to finish reviewing the page.
+
+For a separate one-time review of earlier records, use `mode: "all"` or omit `mode` on a
+request without a checkpoint. This walks completed entries and sessions from the beginning.
+Take the live baseline first and keep its file separate. A book can appear in both reviews.
+
+## Edit the criteria
+
+Select the `rules` topic explicitly. Inspect the templates even without an account.
 
 ```sh
 export REZICS_AGENT_TOPICS=rules
@@ -28,6 +71,7 @@ the plan. Keep unresolved wishes until you decide how to handle them.
     "version": 1,
     "name": "Next volumes",
     "kind": "read_next",
+    "mode": "new",
     "language": "en",
     "plan": {
       "language": null, "maxCharacters": null, "moods": [], "pace": null,
@@ -38,29 +82,20 @@ the plan. Keep unresolved wishes until you decide how to handle them.
 }
 ```
 
-Run `rule_describe` again with this document to check the meaning. For a private preview,
-point `REZICS_AGENT_SESSION` at your paired session file. Grant only the reads needed by the
-recipe. A queue preview needs `agent_subjects:read`, `agent_library:read`, `agent_progress:read`
-and `agent_collections:read`. Choose a duration that permits multiple requests. To approve
-and apply an append, include `agent_collections:write` on that connection. This also permits
-creating a new queue. For a token host, leave the session unset and supply the Kernel origin,
-account ID and matching token.
-
-Allow only the intended host and assistant to see private results. Use the
-[terminal reviewer](review-rule.ts) for human review outside the assistant. It asks before
-reading and can create one new private output file. It never sends a write to REZICS.
+Run `rule_describe` again with the document to check the meaning. Start a custom baseline
+with that file in place of `--new`. Allow only the intended host and assistant to see results.
 
 ```sh
 bun examples/agents/cli.ts rule_describe < "$PRIVATE/volumes.json"
-bun examples/agents/cli.ts rule_preview < "$PRIVATE/volumes.json"
-unset REZICS_AGENT_POLICY_FILE
-bun examples/agents/review-rule.ts "$PRIVATE/volumes.json" "$PRIVATE/decision.json"
+bun examples/agents/review-rule.ts "$PRIVATE/volumes.json" "$PRIVATE/custom-start.json"
+bun examples/agents/cli.ts rule_preview < "$PRIVATE/custom-start.json"
 ```
 
 A proposed append shows the finished Subject, series ID, next position, exact book and queue
-revision. Both completed entries and completed sessions count. Repeated evidence for the same
-book can occur on later pages. An exact current placement anywhere in the private queue suppresses
-the proposal. Different editions are separate. Other occurrences remain in place.
+revision. A live proposal also identifies the completion kind and position. An entry and a
+session can record the same finish. Treat a repeated book ID as fresh evidence for the
+existing suggestion. Keep one suggestion per exact book. A current placement anywhere in
+the private queue suppresses that proposal. Different editions stay separate.
 
 ## Apply one reviewed append
 
@@ -87,10 +122,18 @@ The queue revision fences concurrent edits. A reading change can still race the 
 
 | Result | What to do |
 | --- | --- |
-| `confirmed` or `already_present` | The book is present. The second result does not identify who added it. Reopen the original input for remaining candidates. |
+| `confirmed` or `already_present` | The book is present. The second result does not identify who added it. Reopen the saved selection for remaining candidates. |
 | `removed_since` or `applied_unverified` | Preserve the receipt. Inspect the queue. A successful write can be superseded or lose its readback. |
 | Lost reply or `rule_write_unconfirmed` | Inspect Read next and retry only with the identical unexpired selection. Queue creation can succeed before append. Replay uses the same creation and append key. |
 | Changed evidence, expired approval or changed access | Stop. Reconcile any earlier attempt by reading current state before making a new decision. |
+
+After reconciliation, reopen the decision **in the owner terminal**. It rechecks just the
+saved request. The command key and approval stay out of the preview. Type **save** after
+reviewing the results to keep the next step or the completed position.
+
+```sh
+bun examples/agents/review-rule.ts "$PRIVATE/decision.json" "$PRIVATE/resume.json"
+```
 
 A second append needs a fresh preview and its own key. Withdrawing an unused selection means
 disabling that session and removing the private selection from the host. A sent command can
@@ -139,9 +182,11 @@ exact occurrence history use the list recipe. A missing boundary or pruned histo
 
 ```ts
 import { previewRule, rezicsAgent, type PersonalRule } from '@rezics/client/agent';
+import { emptyReadingPlan } from '@rezics/operations/reading-choice';
 
 const rule: PersonalRule = {
-  version: 1, name: 'Following', kind: 'following', language: 'en', filters: {},
+  version: 1, name: 'Next volumes', kind: 'read_next', mode: 'new',
+  language: 'en', plan: emptyReadingPlan(),
 };
 const host = rezicsAgent({ personalSession, topics: ['rules'] });
 const page = await previewRule(host, { rule, ...(checkpoint && { checkpoint }) });
@@ -160,10 +205,16 @@ the page. Treat unresolved, unavailable and rejected records separately. A prefe
 rank a match without being required. Respect any `retryAfterSeconds`. A busy or denied read
 cannot establish that nothing changed.
 
+For `read_next` in `new` mode, use `page.request` to reopen the exact source step for review
+and approval. Use `{rule, checkpoint: page.checkpoint}` to move forward. While series pages
+remain, the checkpoint reopens the same completion and advances only the series cursor.
+If that evidence changes or the series cursor expires, restart from the last completed
+position. Reconcile prior decisions by exact book ID before considering another append.
+
 Keep the final monitor checkpoint for next time. If a Following cursor expires mid-visit,
 `state: "restart"` returns a checkpoint for replay from the last completed visit. Save that
 position and use it with the same rule. Discard partial results or deduplicate by activity ID.
 An empty completed visit still counts, so the first new activity will appear on replay.
-If the initial baseline was interrupted, replay establishes it. For a completed reading scan
-or a stale reading cursor, start again with the original request. Keep only the private records
+If the initial baseline was interrupted, replay establishes it. For a completed manual scan
+or a stale manual cursor, start again with the original request. Keep only the private records
 you need.

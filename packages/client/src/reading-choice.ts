@@ -6,6 +6,7 @@ import { readNextPage } from './read-next.ts';
 import { retryAfterSeconds } from './problem.ts';
 import { readBookCandidates, readBookShelf, readSelectedBooks, type BookShelfPage } from './reading-shelf.ts';
 import { readReadingSignals, ReadingSignalsError } from './reading-signals.ts';
+import { readCompletionBooks, type CompletedSubject } from './reading-sources/continuations.ts';
 import {
   ChoiceSourceError,
   ChoiceSourceSchema,
@@ -95,8 +96,7 @@ function privatePage(page: BookShelfPage, kind: 'shelf' | 'owned' | 'planned' | 
 async function loadBooks(
   client: KernelClient,
   { source, includeLibrary, language, cursor }: ReadingSelection,
-  accountId?: string,
-  signal?: AbortSignal,
+  { accountId, signal, completion }: ReadingContext,
 ): Promise<ChoiceSourcePage> {
   // Cancel siblings and any later hydration once the source asks us to wait.
   // The combined signal carries the same reason through optional shelf reads.
@@ -111,6 +111,10 @@ async function loadBooks(
     },
   };
   const window = { ...request, ...(cursor && { cursor }) };
+  if (completion !== undefined) {
+    if (source.kind !== 'continuations') throw new ChoiceSourceError(400);
+    return readCompletionBooks(client, window, completion);
+  }
   switch (source.kind) {
     case 'shelf':
       return privatePage(await readBookShelf(client, window), source.kind);
@@ -136,16 +140,24 @@ async function loadBooks(
   }
 }
 
+type ReadingContext = {
+  accountId?: string;
+  signal?: AbortSignal;
+  /** Only a trusted reader can supply the current completion page. Null means no visible row. */
+  completion?: CompletedSubject | null;
+};
+
 /** One complete source window. Preserve the selection and use next even on a page with zero results. */
 export async function readReadingChoices(
   client: KernelClient,
   selection: ReadingSelection,
-  { accountId, signal }: { accountId?: string; signal?: AbortSignal } = {},
+  context: ReadingContext = {},
 ): Promise<ReadingChoicePage> {
+  const { accountId, signal } = context;
   if (!Value.Check(ReadingSelectionSchema, selection)) throw new ChoiceSourceError(400);
   if (usesPersonalLibrary(selection) && !accountId) throw new ChoiceSourceError(401);
   signal?.throwIfAborted();
-  const { books, examinedSubjects, ...continuation } = await loadBooks(client, selection, accountId, signal);
+  const { books, examinedSubjects, ...continuation } = await loadBooks(client, selection, context);
   signal?.throwIfAborted();
   if (continuation.next && continuation.next === selection.cursor) throw new ChoiceSourceError(502);
   const result: ReadingChoicePage = {

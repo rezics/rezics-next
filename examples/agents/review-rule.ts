@@ -1,5 +1,13 @@
 import { writeFile } from 'node:fs/promises';
-import { AgentError, manualAgentToken, previewRule, rezicsAgent, type RuleSelection } from '@rezics/client/agent';
+import {
+  AgentError,
+  manualAgentToken,
+  previewRule,
+  rezicsAgent,
+  type PersonalRule,
+  type RuleRequest,
+  type RuleSelection,
+} from '@rezics/client/agent';
 import { personalConnection } from './personal.ts';
 import { errorData, terminalText } from './stdio.ts';
 
@@ -9,11 +17,23 @@ function show(value: unknown) {
   console.log(terminalText(value));
 }
 
+async function load(source: string, host: ReturnType<typeof rezicsAgent>): Promise<RuleRequest | RuleSelection> {
+  if (source === '--new') {
+    const templates = (await host.call('rule_describe', {})) as { rule: PersonalRule }[];
+    const template = templates.find(({ rule }) => rule.kind === 'read_next' && rule.mode === 'new');
+    if (!template) throw new AgentError('The next-volume template is unavailable.');
+    return { rule: template.rule };
+  }
+  const file = Bun.file(source);
+  if (file.size > limit) throw new AgentError('Rule request exceeds 256 KiB.');
+  return file.json();
+}
+
 // The person runs this in a private terminal. No tool can choose a path, issue approval or advance a visit.
 async function review() {
   const [source, destination] = process.argv.slice(2);
   if (!source || !destination || !process.stdin.isTTY || !process.stdout.isTTY)
-    throw new AgentError('Use an authenticated terminal with one request and one new private output file.');
+    throw new AgentError('Use a private terminal with --new or a saved request and one new output file.');
   if (process.env.REZICS_AGENT_POLICY_FILE !== undefined)
     throw new AgentError('Unset REZICS_AGENT_POLICY_FILE before reviewing a rule in the owner terminal.');
   const personalSession = await personalConnection();
@@ -37,14 +57,22 @@ async function review() {
     host: { isCurrent: current },
     ...(personalSession ? { personalSession } : { origin, accountId, token: manualAgentToken(accountId, token!) }),
   });
-  const file = Bun.file(source);
-  if (file.size > limit) throw new AgentError('Rule request exceeds 256 KiB.');
-  const input: Parameters<typeof previewRule>[1] = await file.json();
+  // Reopen a reviewed page without passing the old key, effect or approval to a tool.
+  const saved = await load(source, host);
+  const revisit = 'request' in saved;
+  if (revisit && (saved.origin !== new URL(origin).origin || saved.accountId !== accountId))
+    throw new AgentError('Reopen the decision with the original site and account.');
+  const input = revisit ? saved.request : saved;
   const description = await host.call('rule_describe', { rule: input.rule });
   show({ origin, accountId, description, resuming: !!input.checkpoint });
-  if (prompt('Type preview to read this private step.') !== 'preview') return;
+  const invitation = revisit
+    ? 'After reconciling the append, type preview to recheck only the saved step.'
+    : 'Type preview to read this private step.';
+  if (prompt(invitation) !== 'preview') return;
   const page = await previewRule(host, input);
   show(page);
+  if (page.kind === 'read_next' && page.state === 'baseline')
+    console.log('Earlier completions were skipped. Save this baseline and use it as your next input.');
   if (page.kind === 'read_next' && page.effects.length) {
     const subject = prompt(
       'Enter one proposed book ID to prepare approval, or press Enter to skip this page’s changes.',
@@ -73,7 +101,7 @@ async function review() {
         expiresAt: Math.min(Date.now() + 600_000, personalSession?.expiresAt ?? Infinity),
       };
       await save(selection);
-      console.log('Saved one private selection. No command sent. Reopen this input after reconciliation.');
+      console.log('Saved one private selection. No command sent. Reopen the saved selection after reconciliation.');
       return;
     }
   }

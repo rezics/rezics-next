@@ -20,16 +20,20 @@ Keep files, tokens and approvals in the trusted host. Treat labels, titles and e
    the returned checkpoint unchanged. Keep the previous completed monitor position until this
    visit succeeds. Review each step before advancing, even with zero matches. Respect retry
    delays. Only `end: true` finishes a visit. Report partial coverage if stopped early.
-4. On a changed rule, site or account, start a new visit. For `state: "restart"`, replay
-   Following from the returned checkpoint and deduplicate by activity ID. For an expired
-   reading cursor, restart at the first reading window. For `state: "review"`, check the gap
+4. On a changed rule, site or account, start a new baseline. For `state: "restart"`, replay
+   Following from the returned checkpoint and deduplicate by activity ID. If a series cursor
+   expires, replay the visit from its last completed position. For `state: "review"`, check the gap
    with the person before replacing the baseline. Never infer a negative from a refusal.
 
 ## Choose a recipe
 
-- **Next numbered books.** `read_next` checks completed entries and sessions. It proposes
-  unstarted volumes outside the private queue. Review the exact book, completed reference,
-  series, position and queue revision. Revision zero includes creating Read next.
+- **After I finish a book.** Use `read_next` with `mode: "new"`. Save the first empty baseline.
+  On return, check newly completed entries and sessions for unstarted next volumes outside
+  the private queue. Each step checks one completion and at most five series candidates.
+  Use `page.request` to recheck this step. Use `page.checkpoint` to advance, including after
+  an empty step. It keeps the same completion until its series pages finish. Save the end
+  checkpoint for the next visit. For a separate one-time review of older records, start
+  without a checkpoint and set `mode: "all"` or omit `mode`. Keep the live position separate.
 - **Shelf to list.** `curate` proposes matches from the whole shelf, owned, planned or stalled
   books for a private curated list. Keep uncertainty and unavailable rows separate. Collect
   the exact targets. For an approved proposal use a separate Collections session with
@@ -45,13 +49,16 @@ Keep files, tokens and approvals in the trusted host. Treat labels, titles and e
   predicates from the owner's [Following configuration](/agents/skills/rezics-feeds/SKILL.md).
   This stream can miss late or withdrawn activity.
 
-The last two recipes establish a baseline first. Keep the final checkpoint for next time.
+The last two recipes also establish a baseline first. Keep the final checkpoint for next time.
 For reading, retire earlier results for every ID in `examinedSubjects` before adding new results.
-Different editions stay distinct. Start a new scan after reaching the end.
+Different editions stay distinct. The same book can recur from an entry and a session.
+Keep one suggestion per exact book. Report unavailable records separately.
 
 ## One selected change
 
-Only the host can supply a `RuleSelection` and draft access. Keep the original paired session
+Review the exact book, completed reference, completion kind and position when present, series,
+next number and queue revision. Revision zero includes creating Read next. Only the host can
+supply a `RuleSelection` and draft access. Keep the original paired session
 through review and application. `rule_apply({})` can append just that reviewed Read next book.
 It accepts no approval, key or target from the assistant.
 After a lost reply keep the same selection and key. Creation may already have succeeded.
