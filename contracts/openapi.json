@@ -202428,6 +202428,155 @@
         }
       }
     },
+    "/v1/libraryCompletions": {
+      "get": {
+        "operationId": "library_completion.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "checkpoint",
+            "required": false,
+            "schema": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 20,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "default": 20,
+              "~elyTyp": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "checkpoint": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "type": "string"
+                    },
+                    "completions": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "entry",
+                              "session"
+                            ],
+                            "type": "string"
+                          },
+                          "position": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "subjectType": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "subjectId",
+                          "subjectType",
+                          "position"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 20,
+                      "type": "array"
+                    },
+                    "end": {
+                      "type": "boolean"
+                    },
+                    "replay": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "type": "string"
+                    },
+                    "unavailable": {
+                      "maximum": 20,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "completions",
+                    "unavailable",
+                    "checkpoint",
+                    "replay",
+                    "end"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_98445de4f17d59bc"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_e76b46c4a5dbc3d6"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "library_entry:list",
+        "x-exposure": "gate:personal_library",
+        "x-private-response": true,
+        "x-required-actions": [
+          "library_entry:list",
+          "progress_session:list"
+        ],
+        "x-required-exposures": [
+          "gate:personal_library",
+          "gate:reading_progress"
+        ]
+      }
+    },
     "/v1/libraryConsumptionSummary": {
       "get": {
         "operationId": "library_consumption.summary",
@@ -258874,10 +259023,16 @@
                   "confirmationId": {
                     "format": "uuid",
                     "type": "string"
+                  },
+                  "item": {
+                    "maximum": 15,
+                    "minimum": 0,
+                    "type": "integer"
                   }
                 },
                 "required": [
-                  "confirmationId"
+                  "confirmationId",
+                  "item"
                 ],
                 "type": "object"
               }
@@ -259160,6 +259315,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "expectedLabelRevision": {
+                    "maximum": 2147483647,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
                   "subjectId": {
                     "format": "uuid",
                     "type": "string"
@@ -389712,6 +389872,9 @@
                   "additionalProperties": false,
                   "properties": {
                     "arrivalCheckpoint": {
+                      "type": "string"
+                    },
+                    "arrivalReplay": {
                       "type": "string"
                     },
                     "count": {
