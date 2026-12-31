@@ -60,27 +60,14 @@ cf workers deployments create --worker "$WORKER" --strategy percentage --version
 Keep public developer tools on the following origins. Use the [origin registry](../../scripts/development-sites.ts)
 in code. Product sites and private operator services keep their own addresses.
 
-| Public origin | Serves | Compatibility |
-| --- | --- | --- |
-| [rezics.dev](https://rezics.dev/) | Developer Hub | Direct links and local search |
-| [handbook.rezics.dev](https://handbook.rezics.dev/) | Handbook, engineering reference and reader journeys | `handbook.rezics.com` and `docs.rezics.com` redirect to the same path and query |
-| [storybook.rezics.dev](https://storybook.rezics.dev/) | Six Storybook catalogues | `storybook.rezics.com` redirects with story IDs, visitor settings and catalogue paths intact |
-| [storybook-media.rezics.dev](https://storybook-media.rezics.dev/art/observatory.jpg) | Public fixtures from the `rezics-storybook-media` R2 bucket | Keep `storybook-media.rezics.com` on the same bucket for cached examples |
+| Public origin | Serves |
+| --- | --- |
+| [rezics.dev](https://rezics.dev/) | Developer Hub and local search |
+| [handbook.rezics.dev](https://handbook.rezics.dev/) | Handbook, engineering reference and reader journeys |
+| [storybook.rezics.dev](https://storybook.rezics.dev/) | Six Storybook catalogues |
+| [storybook-media.rezics.dev](https://storybook-media.rezics.dev/art/observatory.jpg) | Public fixtures from the `rezics-storybook-media` R2 bucket |
 
-The Handbook and Storybook Workers keep their old custom domains as origins for the matching fetch
-routes. Routes take precedence. The [Handbook redirect](../../apps/handbook/redirect/cloudflare.config.ts)
-also serves the temporary `docs.rezics.com` binding. Remove only that binding when public product
-documentation takes over. The [Storybook redirect](../../apps/handbook/redirect/storybook/cloudflare.config.ts)
-is independent. Publish each redirect from its own directory with `cf deploy public --dry-run`,
-then `cf deploy public`. Keep those operator releases outside the site workflows.
-
-To move a host, attach its new custom domain first. Use `cf deploy <assets> --dry-run` to prepare the
-output, then `cf workers triggers deploy --prebuilt --dry-run` and `cf workers triggers deploy --prebuilt`
-to change only the bindings. Remove a former matching route from the origin before assigning the
-redirect. Try a 307 while checking the first response, final URL and destination. Promote to 308
-after checking an article fragment, a filtered manager URL and a child index. A browser keeps
-the fragment across a redirect whose destination has none. Keep the article redirects in Handbook.
-
-For rollback remove the corresponding redirect route, leaving its custom domain on the origin.
-If browsers have cached a 308, keep the new origin serving a known good version. Avoid a redirect
-back to the old host. Check image bytes and cross-origin GET responses on both media hosts.
+Bind one custom domain to each site. Keep the media bucket public for cross-origin GET and HEAD
+requests from Storybook. Use `cf deploy <assets> --dry-run` to prepare the output, then
+`cf workers triggers deploy --prebuilt --dry-run` and `cf workers triggers deploy --prebuilt`
+to change only the Worker bindings. Keep routing and bucket changes outside the site workflows.

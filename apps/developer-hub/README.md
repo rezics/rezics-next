@@ -20,7 +20,7 @@ Each site serves a public JSON array at `/developer-index.json` alongside its ow
 Each [entry](../../scripts/development-sites.ts) includes a title, section, site-relative path
 and optional search terms. To find a task from a terminal use `bun run guide journeys` with
 search terms or a quoted story URL. The [operations guide](../../docs/operations/README.md#developer-domains)
-lists current and previous domains.
+lists the public domains.
 
 ## Publish
 

@@ -36,8 +36,6 @@ test('a pasted example finds every walkthrough and preserves the intended visito
   const story = 'discover-search-book-results--complete-book-list';
   const link = 'https://storybook.rezics.dev/?path=/story/' + story + '&globals=locale:zh-Hant';
   const results = findJourneys([link]);
-  // A copied link can predate the move, but all returned steps use the current host.
-  expect(findJourneys([link.replace('.dev/', '.com/')])).toEqual(results);
   const lengths = results.find(({ id }) => id === 'choose-book-lengths');
   const sharing = results.find(({ id }) => id === 'share-a-filtered-book-search');
   expect(lengths?.steps[0]?.url).toBe('https://storybook.rezics.dev/?path=/story/' + story + '&globals=visitor:guest');

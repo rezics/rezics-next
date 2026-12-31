@@ -119,9 +119,8 @@ for the environment, domain and rollback procedures.
 After publishing, follow the module map from the home page. Search for Benchmarks, open its contract
 and follow a code link to the published revision.
 
-## Keep older links working
+## Developer Hub search
 
-The [compatibility routes](../../docs/operations/README.md#developer-domains) preserve the path and query
-before the Handbook applies its [article redirects](public/_redirects). Keep the article redirects here.
-The [Developer Hub search feed](src/pages/developer-index.json.ts) uses the same titles and reader tasks.
-Keep each search alias with its journey.
+The [search feed](src/pages/developer-index.json.ts) uses published titles and reader tasks.
+Keep each search alias with its journey. The [Hub](../developer-hub/README.md) fetches the feed
+from the [Handbook domain](../../docs/operations/README.md#developer-domains) on demand.
