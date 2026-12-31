@@ -41,6 +41,13 @@ Different questions keep separate revisions, scales, grains and populations; no 
 shared prior or public custom-question figure is produced. Review citations preserve the original question, vote
 revision and units, and accept only the author's current vote when its units match that question's exact scale.
 
+The target transaction reads the voter’s existing population row by primary key before each change.
+An edit or clear can arrive before the controller transfer page. Read the winners for the retained and
+incoming keys in key order, apply the vote once, then update both winners and their population totals
+in the same order. A removal only affects the retained key. A retry or an older transfer with no row
+change contributes no delta. The [transfer interleavings](../../test/rating/population-total-home.test.ts)
+compare the result with the winning rows and the published display threshold.
+
 A target command page contains at most 100 changes. Each change updates one aggregate-component histogram, or two
 when a controller re-key moves winners. With at most 4097 bins, that bounds a page at 200 component-histogram
 updates, and at most two histogram working arrays are live for one re-key. Aggregate reads sum at most 16 components,
