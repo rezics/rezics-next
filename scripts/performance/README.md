@@ -181,6 +181,79 @@ fit. Budget variable payloads, other nullable fields and relations, command and 
 and index overhead, both search projections, WAL, scratch and rebuild space separately under
 [large-data acceptance](../../docs/areas/performance.md#large-data-acceptance).
 
+### Offline capacity planning
+
+Run the [placement model](mixed-record-placement.mjs) from the repository root. The first command
+needs no inputs. The second accepts one local JSON scenario. Both write JSON to stdout and make no
+service calls. The pure entry point is `modelPlacement(scenario)`.
+
+```sh
+node scripts/performance/mixed-record-placement.mjs
+node scripts/performance/mixed-record-placement.mjs .temp/placement.json
+```
+
+The [committed mix](mixed-record-placement.json) is the independent fixture compared with
+`committed_mix` by the SQL receipt test. Check that receipt on the target revision before relying
+on the floor. The CLI reports committed rows, fixed bytes and documents per projection at 1B,
+3B and 10B. Its default report leaves physical fit unknown. Keep the expanded inventory case
+above separate from the committed baseline.
+
+Example with **synthetic inputs** for a single 1B placement, one publication queue and one hot key.
+Use a separate file for each measured workload, resource placement and skew assumption.
+
+```json
+{
+  "source": "Synthetic example. Replace with revision, fixture, host and measurement window.",
+  "sample": {
+    "records": 1000000, "tablesBytes": 400000000, "indexesBytes": 180000000,
+    "retentionBytes": 20000000, "subjectBytes": 30000000, "discoveryBytes": 45000000
+  },
+  "budgets": {
+    "1000000000": {
+      "deviceBytes": "1099511627776", "walBytes": 20000000000, "scratchBytes": 10000000000,
+      "rebuildBytes": null, "replicaBytes": 0, "reserveBytes": 50000000000
+    }
+  },
+  "queues": [
+    { "name": "Subject", "windowMs": 10000, "arrivals": 900, "completions": 1000,
+      "backlog": 600, "oldestMs": 12000, "deadlineMs": 15000 }
+  ],
+  "hotspots": [
+    { "name": "One serialized target", "windowMs": 1000, "writes": 101,
+      "copiesPerWrite": 10, "slotUsPerCopy": 1000, "slots": 1 }
+  ]
+}
+```
+
+**Physical bytes.** Supply nonnegative integer counts. Use decimal strings beyond safe JS integers.
+Omit an unmeasured quantity or set it to `null`. Zero asserts that the cost is absent. Use complete
+100-record baskets at the same retention, locality, durability and compression settings. Measure five
+disjoint deltas from a matched empty installation. Include heap, TOAST and variable fields in
+`tablesBytes`, PostgreSQL indexes in `indexesBytes`, extra command and History storage including its
+indexes in `retentionBytes`, and each live search projection once. Tables replace the fixed floor.
+The model scales each delta by target records divided by sample records, rounding up to bytes.
+If the sample mix or layout changes, collect new deltas before extrapolating.
+
+Give each population its own absolute device and peak overlap budgets. Price co-located replicas,
+retained WAL, scratch and additional rebuild copies in their respective fields. Use `reserveBytes`
+for other commitments or required free space. Keep remote devices separate. `knownBytes`
+sums priced components, substituting the fixed floor for unknown tables. An excess can reject the
+scenario early. Missing costs leave peak and headroom unknown. A nonnegative modeled headroom still
+requires [physical observation](../../docs/areas/performance.md#large-data-acceptance).
+
+**Drain and skew.** Count new obligations and useful completions in identical units over one continuously
+backlogged window including retries, contention and cleanup. Use the ending backlog. The example needs
+at least 60 seconds to clear at unchanged rates. Zero or negative net service leaves a nonempty queue
+unable to drain. Compare oldest age separately with the owner deadline. A drain estimate cannot prove
+freshness. Use [worker observations](search-capacity.md) to check continuous demand.
+
+For each contended resource, multiply writes during its window by copies inspected per write and
+occupied slot-microseconds per copy. Include failed attempts in that price. Charge separate rows
+for CPU, disk and locks. One serialized target in the example needs 1,010,000 slot-microseconds
+with only 1,000,000 available. Compare the hottest key with the whole pool under the same offer.
+Vary fanout and the offered share independently of global population. A zero margin leaves no
+room for catch-up.
+
 ## Observing PostgreSQL pools
 
 A capacity preload can call `observePostgresPools(pg.Pool)` from
