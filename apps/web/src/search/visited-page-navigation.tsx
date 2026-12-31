@@ -131,9 +131,7 @@ export function VisitedPageNavigation({
     const earliest = page - prior.length;
     const from = earliest <= 2 ? 1 : earliest;
     const to = next ? page + 1 : page;
-    const numbers = numberedDestinations(page - from + 1, to - from + 1).map((number) =>
-      number === null ? null : number + from - 1,
-    );
+    const numbers = numberedDestinations(page, to, from);
     const destination = (number: number): Position => {
       if (number === 1) return first;
       if (number === page + 1) return { cursor: next, move: 'next' };

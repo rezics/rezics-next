@@ -220,7 +220,7 @@ export const MemberOccurrence: Story = {
     await waitFor(() => expect(view.queryByRole('button', { name: m.library_workspace_return({ title }) })).toBeNull());
     if (phoneLibrary()) rail = within(await shortcuts());
     else await waitFor(() => expect(canvasElement.ownerDocument.activeElement).toHaveAttribute('href', href));
-    await enterLinkOrButton(await rail.findByRole('button', { name: m.search_window_next() }));
+    await enterLinkOrButton(await rail.findByRole('button', { name: m.library_window_number({ page: 2 }) }));
     const next = await rail.findByRole('link', { name: pickText(reviewBooks[6]!.labels, getLocale()).text });
     await expect(next).toHaveFocus();
     await expect(next.getAttribute('href')).toMatch(/\?cursor=[^#]+#find-member-/);
