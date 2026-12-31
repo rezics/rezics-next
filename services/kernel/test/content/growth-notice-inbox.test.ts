@@ -20,7 +20,11 @@ test('inbox list and unread summary examine bounded index rows as a recipient in
      VALUES ($1,$2,$3,'moderation_decision',$3,'2026-01-01')`,
       [route, recipient, marker],
     );
-    await markNoticesSeen(native.db.pool, recipient, marker);
+    await markNoticesSeen(native.db.pool, recipient, marker, {
+      idempotencyKey: crypto.randomUUID(),
+      deadline: Date.now() + 3_000,
+      at: new Date(),
+    });
     expect(await deleteExpiredNoticesPage(native.db.pool, route, new Date('2026-01-02'))).toBe(1);
     const seen: number[] = [];
     for (const scale of [256, 1024, 4096]) {

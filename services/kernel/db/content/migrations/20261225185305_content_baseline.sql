@@ -4210,6 +4210,21 @@ CREATE TABLE content.notice_seen (
     CONSTRAINT notice_seen_pkey PRIMARY KEY (route, account_id)
 );
 
+CREATE TABLE content.notice_seen_command (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    operation text NOT NULL,
+    receipt_key text NOT NULL,
+    notice_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT notice_seen_command_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT notice_seen_command_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
+    CONSTRAINT notice_seen_command_operation_check CHECK ((operation = ANY (ARRAY['notifications.mark_seen'::text, 'notifications.mark_one_seen'::text]))),
+    CONSTRAINT notice_seen_command_receipt_key_check CHECK ((receipt_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'::text)),
+    CONSTRAINT notice_seen_command_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT notice_seen_command_pkey PRIMARY KEY (route, account_id, operation, receipt_key)
+);
+
 CREATE TABLE content.operation (
     route integer NOT NULL,
     operation_id uuid NOT NULL,
@@ -5220,7 +5235,11 @@ CREATE TABLE content.report_outcome_work (
     after_at timestamp with time zone NOT NULL,
     after_id uuid NOT NULL,
     done boolean NOT NULL,
+    continuation_id uuid,
+    subject_id uuid,
+    decided_at timestamp with time zone NOT NULL,
     CONSTRAINT report_outcome_work_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT report_outcome_work_continuation CHECK ((done = (continuation_id IS NULL))),
     CONSTRAINT report_outcome_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT report_outcome_work_pkey PRIMARY KEY (route, decision_id)
 );
@@ -5245,6 +5264,8 @@ CREATE TABLE content.report_target (
     report_route integer NOT NULL,
     report_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
+    revision_id uuid,
+    pending boolean DEFAULT true NOT NULL,
     CONSTRAINT report_target_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK ((report_route BETWEEN 0 AND 65535)),
@@ -6025,6 +6046,10 @@ CREATE INDEX notice_route_created_idx ON content.notice (route, created_at, noti
 
 CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice (route, kind, source_id, recipient_id);
 
+CREATE INDEX notice_seen_command_retention_due ON content.notice_seen_command (created_at, route);
+
+CREATE INDEX notice_seen_command_route_created_idx ON content.notice_seen_command (route, created_at, account_id, operation, receipt_key);
+
 CREATE INDEX operation_erasure_actor ON content.operation (actor_account_id, route, operation_id);
 
 CREATE INDEX operation_erasure_author ON content.operation (author_account_id, route, operation_id);
@@ -6135,7 +6160,13 @@ CREATE INDEX report_erasure_resolver ON content.report (resolved_by, route, repo
 
 CREATE INDEX report_erasure_target ON content.report (target_kind, target_id, route, report_id);
 
+CREATE UNIQUE INDEX report_outcome_continuation_idx ON content.report_outcome_work (route, continuation_id) WHERE (continuation_id IS NOT NULL);
+
 CREATE INDEX report_reporter_received_page ON content.report_reporter (route, reporter_account_id, created_at DESC, report_id DESC) WHERE (created_at IS NOT NULL);
+
+CREATE INDEX report_target_open_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) WHERE pending;
+
+CREATE INDEX report_target_open_revision_idx ON content.report_target (route, target_kind, target_id, revision_id, created_at DESC, report_id DESC) WHERE pending;
 
 CREATE INDEX report_target_page_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
 

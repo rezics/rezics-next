@@ -72,6 +72,7 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
           target_kind: string;
           target_id: string;
           revision_id: string | null;
+          outcome: string | null;
           created_at: string;
         }>(read.sql, nativeQueryValues(read, parameters));
         const row = rows[0];
@@ -83,7 +84,13 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
         )
           throw new Error('Report source reference mismatch');
         // Return references only; no evidence escapes this source checkout.
-        const reference = { createdAt: row.created_at, targetKind: data.targetKind, targetId: data.targetId };
+        const reference = {
+          createdAt: row.created_at,
+          targetKind: data.targetKind,
+          targetId: data.targetId,
+          revisionId: row.revision_id,
+          pending: row.outcome === null && data.targetKind !== 'account' && data.targetKind !== 'realm',
+        };
         await client.query('COMMIT');
         return reference;
       } catch (error) {
@@ -106,13 +113,12 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
         report_route: reportRoute,
         report_id: data.reportId,
         created_at: report.createdAt,
+        revision_id: report.revisionId,
+        pending: report.pending,
       };
-      const { rows } = await tx.query(
-        upsert.sql,
-        upsert.params.map((name) => parameters[name as keyof typeof parameters]),
-      );
+      const added = await upsert.run(tx, parameters);
       // A replay has no mutation or new event; roll back before the kernel fence.
-      if (rows.length === 0) throw new AlreadyProjected();
+      if (!added) throw new AlreadyProjected();
       // Account targets have no outcome projection. The authenticated report
       // already owns their subject role. Do not publish a second account copy.
       if (report.targetKind === 'account') return { value: null, events: [erasureEvent()] };

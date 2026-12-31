@@ -3,7 +3,7 @@ import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable 
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { AccessClient } from '../request/access.ts';
 
-function boundedOptions() {
+export function noticeConnectionBounds() {
   const isNoticeTransportFailure = (error: unknown) => {
     const reason = classifyUnavailability(error);
     return reason === 'deadline' || reason === 'overloaded';
@@ -31,6 +31,6 @@ export function withNoticeInboxReadConnection<T>(
   options: { repeatableRead?: boolean } = {},
 ): Promise<T> {
   return options.repeatableRead
-    ? withBoundedReadOnlyTransaction(pool, deadline, read, boundedOptions())
-    : withBoundedReadConnection(pool, deadline, read, boundedOptions());
+    ? withBoundedReadOnlyTransaction(pool, deadline, read, noticeConnectionBounds())
+    : withBoundedReadConnection(pool, deadline, read, noticeConnectionBounds());
 }
