@@ -4,6 +4,26 @@ SET LOCAL check_function_bodies = false;
 
 CREATE SCHEMA library;
 
+-- Only transitions into live completed state enter the owner's range. The same owner
+-- counter row serializes both sources until commit without rewriting the state-write order.
+CREATE FUNCTION library.stamp_live_completion() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.state <> 'completed' THEN
+    NEW.completion_seq := NULL;
+  ELSIF TG_OP = 'UPDATE' AND OLD.state = 'completed' THEN
+    NEW.completion_seq := OLD.completion_seq;
+  ELSE
+    INSERT INTO library.owner_write_counter AS owner (route, account_id, seq, completion_seq)
+      VALUES (NEW.route, NEW.account_id, 0, 1)
+      ON CONFLICT (route, account_id) DO UPDATE SET completion_seq = owner.completion_seq + 1
+      RETURNING completion_seq INTO STRICT NEW.completion_seq;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
 CREATE FUNCTION library.advance_export_collection_fence() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -3912,7 +3932,9 @@ CREATE TABLE library.entry (
     incarnation_id uuid,
     library_profile_pin jsonb NOT NULL,
     owner_write_seq bigint,
+    completion_seq bigint,
     audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT entry_completion_check CHECK ((state = 'completed') = (completion_seq IS NOT NULL) AND completion_seq > 0),
     CONSTRAINT entry_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT entry_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT entry_state_check CHECK (char_length(state) > 0),
@@ -5678,6 +5700,8 @@ CREATE TABLE library.owner_write_counter (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     seq bigint NOT NULL,
+    completion_seq bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT owner_write_counter_completion_check CHECK (completion_seq >= 0),
     CONSTRAINT owner_write_counter_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT owner_write_counter_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT owner_write_counter_seq_check CHECK ((seq >= 0)),
@@ -5814,6 +5838,8 @@ CREATE TABLE library.progress_session (
     journal_assessment_presence text DEFAULT 'absent'::text,
     reading_insights_assessment_initialized boolean DEFAULT false CONSTRAINT progress_session_reading_insights_assessment_initializ_not_null NOT NULL,
     hosted_source jsonb,
+    completion_seq bigint,
+    CONSTRAINT progress_session_completion_check CHECK ((state = 'completed') = (completion_seq IS NOT NULL) AND completion_seq > 0),
     CONSTRAINT progress_session_additional_measures_check CHECK (
 CASE
     WHEN (jsonb_typeof(additional_measures) = 'array'::text) THEN ((jsonb_array_length(additional_measures) <= 7) AND (octet_length((additional_measures)::text) <= 4096) AND ((mode = 'scalar_amount'::text) OR (additional_measures = '[]'::jsonb)))
@@ -7018,6 +7044,9 @@ CREATE INDEX entry_account_state ON library.entry (route, account_id, state, upd
 
 CREATE INDEX entry_account_updated ON library.entry (route, account_id, updated_at DESC, subject_id);
 
+CREATE UNIQUE INDEX entry_completion_page ON library.entry (route, account_id, completion_seq)
+  INCLUDE (subject_id) WHERE state = 'completed';
+
 CREATE INDEX entry_annotation_review_due ON library.entry_annotation_review (route, purge_after, account_id, review_id);
 
 CREATE INDEX entry_annotation_review_owner_expiry ON library.entry_annotation_review (route, account_id, expires_at, review_id);
@@ -7270,6 +7299,9 @@ CREATE INDEX personal_label_purge_due ON library.personal_label (route, purge_af
 CREATE INDEX progress_session_account_subject ON library.progress_session (route, account_id, subject_id, started_at DESC, session_id);
 
 CREATE INDEX progress_session_active ON library.progress_session (route, account_id, subject_id, last_changed_at DESC, session_id) WHERE (state = 'active'::text);
+
+CREATE UNIQUE INDEX progress_session_completion_page ON library.progress_session (route, account_id, completion_seq)
+  INCLUDE (subject_id) WHERE state = 'completed';
 
 CREATE INDEX progress_session_diary_seek ON library.progress_session (route, account_id, started_at DESC, session_id DESC) WHERE (state <> 'retired'::text);
 
@@ -7546,6 +7578,12 @@ CREATE TRIGGER collection_structure_history_curator_cleanup AFTER UPDATE OF cura
 
 CREATE TRIGGER collection_structure_history_initialize AFTER INSERT ON library.collection
     FOR EACH ROW EXECUTE FUNCTION library.initialize_collection_structure_history();
+
+CREATE TRIGGER completion_entry BEFORE INSERT OR UPDATE OF state, completion_seq ON library.entry
+  FOR EACH ROW EXECUTE FUNCTION library.stamp_live_completion();
+
+CREATE TRIGGER completion_session BEFORE INSERT OR UPDATE OF state, completion_seq ON library.progress_session
+  FOR EACH ROW EXECUTE FUNCTION library.stamp_live_completion();
 
 CREATE TRIGGER consumption_statistics_receive AFTER INSERT OR DELETE OR UPDATE ON library.progress_session
     FOR EACH ROW EXECUTE FUNCTION library.consumption_statistics_receive();
