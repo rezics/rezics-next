@@ -1,5 +1,5 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
-import { coverSrc } from './cover-src';
+import { coverSrc, variantPath } from './cover-src';
 
 export type ManuscriptMediaSelection = Readonly<{
   catalogueId: string;
@@ -83,7 +83,7 @@ export function documentImageSrc(
   image: { id: string; manuscript?: ManuscriptMediaSelection },
   variant: { format: 'avif' | 'webp'; width: number },
 ) {
-  const path = coverSrc(image.id, variant.format, variant.width);
-  if (!image.manuscript) return path;
+  if (!image.manuscript) return coverSrc(image.id, variant.format, variant.width);
+  const path = variantPath(image.id, variant.format, variant.width);
   return `${path}?${new URLSearchParams(manuscriptMediaQuery(image.manuscript))}`;
 }

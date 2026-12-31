@@ -327,7 +327,7 @@ See [Work characters](../../pages/work-readers.md#work-characters) for the other
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.
 Harbour Lights, its people, six software releases, story acts, characters, related games, reviews and collections are explicitly synthetic.
 Game identities and media use a UUID namespace distinct from the other routed fixture families.
-Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
+The [Storybook image table](../../../../.storybook/images.ts) identifies the original CC0 cover variants on R2.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
 ## Browse and contribute game contents

@@ -6,7 +6,7 @@
 ## Recreating the configured examples
 
 Open **Zones / Examples** in Web Storybook. Each site uses the application reader, the same
-[fictional catalogue](../../../apps/web/src/kernel/fixtures/zone-catalogue.ts) and local artwork. Store links
+[fictional catalogue](../../../apps/web/src/kernel/fixtures/zone-catalogue.ts) and artwork on R2. Store links
 use reserved example domains. Viewing a story never places an order.
 
 | Story                                                                                                 | Entry point                                  | Follow through                                                                |

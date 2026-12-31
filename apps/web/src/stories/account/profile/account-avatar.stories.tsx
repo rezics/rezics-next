@@ -1,3 +1,4 @@
+import { coverSrc } from '../../../media/cover-src';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -16,7 +17,7 @@ import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
 type Scenario = 'complete' | 'pending' | 'late' | 'failed' | 'save' | 'rejected' | 'rate-limited';
-// Reuse the committed native avatar summary and its existing Storybook media assets.
+// Use the published WebP variants of the recorded avatar.
 const recorded = recording.reads.r1.body.accounts[0]!.avatar;
 const avatar = {
   ...recorded,
@@ -149,7 +150,7 @@ async function choose(canvasElement: HTMLElement) {
   const button = group.getByRole('button', { name: m.settings_profile_choose_avatar() });
   button.focus();
   await expect(button).toHaveFocus();
-  const image = await fetch(`/media/${avatar.media}/webp-160`).then((response) => response.blob());
+  const image = await fetch(coverSrc(avatar.media, 'webp', 160)).then((response) => response.blob());
   await userEvent.upload(
     group.getByLabelText(m.settings_profile_choose_avatar()),
     new File([image], 'image.webp', { type: 'image/webp' }),
@@ -234,7 +235,7 @@ export const ExplicitSaveReadback: Story = {
     await expect(view.queryByRole('img', { name: m.settings_profile_avatar_preview() })).toBeNull();
     await expect(profile(canvasElement).region.querySelector('picture img')).toHaveAttribute(
       'src',
-      `/media/${avatar.media}/webp-160`,
+      coverSrc(avatar.media, 'webp', 160),
     );
     await userEvent.click(view.getByRole('button', { name: m.settings_profile_remove_avatar() }));
     await view.findByText(m.settings_profile_avatar_removal());

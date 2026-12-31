@@ -23,7 +23,7 @@ export const WithMatchAndCredit: Story = {
         {...args}
         visual={
           <div className="w-[72px] sm:w-24">
-            <Cover subject={subject} {...storyCover('bay')} size="fill" decorative />
+            <Cover subject={subject} {...storyCover(subject.id)} size="fill" decorative />
           </div>
         }
         matchEvidence={

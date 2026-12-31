@@ -1,3 +1,4 @@
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { releaseDigest } from '@rezics/definitions';
@@ -522,7 +523,7 @@ export function animeSummary(id: string, locale = 'en'): LabelledSummary {
               obligations: [],
               via: {
                 name: 'Authored Observatory artwork',
-                url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
+                url: variantUrl(media, 640),
               },
             },
           }

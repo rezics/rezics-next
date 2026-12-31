@@ -14,26 +14,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const slides = [
-  { title: 'Dune', art: 'mountains' },
-  { title: 'Hyperion', art: 'storm' },
-  { title: 'Neuromancer', art: 'fireworks' },
-  { title: 'Solaris', art: 'island' },
+  { title: 'Dune', illustrated: true },
+  { title: 'Hyperion', illustrated: true },
+  { title: 'Neuromancer', illustrated: true },
+  { title: 'Solaris', illustrated: true },
 ];
 
-function Shelf({ mode, books = slides }: { mode?: unknown; books?: { title: string; art?: string }[] }) {
+function Shelf({ books = slides }: { books?: { title: string; illustrated?: boolean }[] }) {
   return (
     <div className="mx-auto w-full max-w-xs px-12">
       <Carousel aria-label="Featured books">
         <CarouselContent>
-          {books.map(({ title, art }) => (
+          {books.map(({ title, illustrated }) => (
             <CarouselItem key={title}>
               <figure className="grid gap-2">
-                {art && (
-                  <img
-                    className="aspect-square w-full rounded-lg object-cover"
-                    src={storyImage(art, mode).src}
-                    alt=""
-                  />
+                {illustrated && (
+                  <img className="aspect-square w-full rounded-lg object-cover" src={storyImage(title).src} alt="" />
                 )}
                 <figcaption className="text-center text-lg font-medium">{title}</figcaption>
               </figure>
@@ -48,7 +44,7 @@ function Shelf({ mode, books = slides }: { mode?: unknown; books?: { title: stri
 }
 
 export const Default: Story = {
-  render: (_, { globals }) => <Shelf mode={globals.media} />,
+  render: () => <Shelf />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const next = canvas.getByRole('button', { name: 'Next slide' });
@@ -80,14 +76,14 @@ export const KeyboardNavigation: Story = {
 };
 
 export const Vertical: Story = {
-  render: (_, { globals }) => (
+  render: () => (
     <div className="mx-auto w-full max-w-xs py-12">
       <Carousel orientation="vertical" aria-label="Featured books" opts={{ align: 'start' }}>
         <CarouselContent className="h-48">
-          {slides.map(({ title, art }) => (
+          {slides.map(({ title }) => (
             <CarouselItem key={title} className="basis-1/2">
               <div className="flex items-center gap-3 font-medium">
-                <img className="size-16 rounded-md object-cover" src={storyImage(art, globals.media).src} alt="" />
+                <img className="size-16 rounded-md object-cover" src={storyImage(title).src} alt="" />
                 {title}
               </div>
             </CarouselItem>

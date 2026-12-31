@@ -1,7 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import { coverSrc } from '../../media/cover-src';
 
-/** Local artwork for the Manga and Anime candidate works. */
+/** Published artwork for the Manga and Anime candidate works. */
 export function discoveryArtwork(id: string, color: string): NonNullable<SubjectRead['summary']>['cover'] {
   return {
     media: id,

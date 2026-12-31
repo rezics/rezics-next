@@ -1,3 +1,4 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { openResourceDetails } from '../../support/resource-details';
@@ -6,7 +7,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useMemo } from 'react';
-import { imageFile, modelFile } from './asset-intake-files';
+import { modelFile } from './asset-intake-files';
 import { RelatedWorkCreate } from '../../../features/catalogue/related-work-handoff-view';
 import { catalogueIntakeFixture } from './catalogue-create-fixture';
 import { clearMangaStory, selectMangaStory } from '../../../kernel/fake/catalogue-manga-profile';
@@ -157,7 +158,11 @@ async function assetDraft(canvasElement: HTMLElement, kind: 'model' | 'sprite' |
     await closed();
     await expect(canvas.queryByRole('textbox', { name: m.correction_amount() })).toBeNull();
   }
-  const panel = await open(kind === 'model' ? modelFile() : imageFile(kind === 'sprite'));
+  const panel = await open(
+    kind === 'model'
+      ? modelFile()
+      : await sampleImageFile(kind === 'sprite' ? 'intake-sprite.png' : 'intake-still.png', 'private-beacon.png'),
+  );
   await expect(panel.queryByRole('alert')).toBeNull();
   if (kind === 'model') {
     await expect(panel.getByText(m.asset_intake_model())).toBeVisible();
@@ -205,7 +210,7 @@ function assetJourney(kind: 'model' | 'sprite' | 'art'): Story {
         await userEvent.type(amount, digits[index]!);
       }
       if (kind === 'model') {
-        const conflict = await open(imageFile(true));
+        const conflict = await open(await sampleImageFile('intake-sprite.png', 'private-beacon.png'));
         await expect(conflict.getByRole('alert')).toHaveTextContent(m.asset_intake_blocked());
         await expect(conflict.getByRole('button', { name: m.asset_intake_apply() })).toBeDisabled();
         await userEvent.click(conflict.getByRole('button', { name: m.action_cancel() }));

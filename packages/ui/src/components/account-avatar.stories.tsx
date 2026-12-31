@@ -1,3 +1,4 @@
+import { artwork } from '../../../../fixtures/storybook/artwork.ts';
 import { storyImage } from '../../../../scripts/storybook/media.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { UserRound } from 'lucide-react';
@@ -27,18 +28,22 @@ const meta = {
 export default meta;
 
 export const AccountIdentities: StoryObj<typeof meta> = {
-  render: (_, { globals }) => (
+  render: () => (
     <ul className="grid divide-y">
       {[
-        { id: east, name: 'Rae Reader', handle: 'rae_east', art: 'island' },
-        { id: '01a17a3a-20f5-72aa-9f14-f4cc56678189', name: 'Rae Reader', handle: 'rae_west', art: 'fireworks' },
+        { id: east, name: 'Rae Reader', handle: 'rae_east', photo: true },
+        { id: '01a17a3a-20f5-72aa-9f14-f4cc56678189', name: 'Rae Reader', handle: 'rae_west', photo: true },
         { id: 'mei', name: '林梅', handle: 'mei' },
-        { id: 'circle', name: 'Field Notes Circle', handle: 'fieldnotes', organization: true, art: 'lamp' },
+        { id: 'circle', name: 'Field Notes Circle', handle: 'fieldnotes', organization: true, photo: true },
         { id: '58b9c810-e071-4d2f-a876-f77005630104', name: '' },
         { id: null, name: '' },
-      ].map(({ id, name, handle, organization, art }) => (
+      ].map(({ id, name, handle, organization, photo }) => (
         <li key={id ?? 'unknown'} className="flex items-center gap-3 py-3">
-          <AccountAvatar accountId={id} organization={!!organization} src={art && storyImage(art, globals.media).src}>
+          <AccountAvatar
+            accountId={id}
+            organization={!!organization}
+            src={photo && id ? storyImage(id).src : undefined}
+          >
             {name ? initials(name) : <UserRound className="size-5" />}
           </AccountAvatar>
           <div>
@@ -53,7 +58,7 @@ export const AccountIdentities: StoryObj<typeof meta> = {
   ),
 };
 
-const portrait = storyImage('portrait').src;
+const portrait = artwork.portrait.src;
 
 const images = { Portrait: portrait, 'Image error': 'data:image/png;base64,AAAA', 'No image': undefined };
 

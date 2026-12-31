@@ -1,12 +1,12 @@
+import { sampleImageFile } from '../../../../../fixtures/storybook/images';
 import type { ConversationMedia } from '@rezics/conversation-export';
 import { importConversation } from '@rezics/document/conversation-import';
 import { strToU8, zipSync } from 'fflate';
 
-function chart() {
-  return Uint8Array.from(
-    atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
-    (value) => value.charCodeAt(0),
-  );
+// Both the synchronous archive picker and the saved notebook use the same attachment.
+let chart: Uint8Array<ArrayBuffer>;
+export async function prepareAttachment() {
+  chart ??= new Uint8Array(await (await sampleImageFile('attachment.png')).arrayBuffer());
 }
 
 function chatTurn(role: 'user' | 'assistant', text: string, minute: number, parent?: string, image?: string) {
@@ -79,7 +79,7 @@ export function sampleFiles(provider?: 'perplexity') {
   };
   const archive = zipSync({
     'conversations-001.json': strToU8(JSON.stringify([tideBook, log])),
-    'file-drift-chart.png': chart(),
+    'file-drift-chart.png': chart,
   });
   return [
     new File([Uint8Array.from(archive)], 'conversations.zip'),
@@ -184,7 +184,7 @@ function research() {
 export function notebook() {
   const media: ConversationMedia[] = [];
   const tides = importConversation(JSON.stringify(tideBook), (messageId) => {
-    media.push({ messageId, name: 'media-1.png', file: new Blob([chart()], { type: 'image/png' }) });
+    media.push({ messageId, name: 'media-1.png', file: new Blob([chart], { type: 'image/png' }) });
   });
   return {
     tides: { ...tides, media },

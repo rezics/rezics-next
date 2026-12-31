@@ -1,3 +1,4 @@
+import { coverSrc } from '../../../media/cover-src';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -163,7 +164,7 @@ export const Available: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const picture = await canvas.findByRole('img', { name: alt });
-    await expect(picture).toHaveAttribute('src', `/media/${image.id}/webp-${image.variants[0]!.width}`);
+    await expect(picture).toHaveAttribute('src', coverSrc(image.id, 'webp', image.variants[0]!.width));
     await expect(canvas.getByText(image.credit!.rightsHolder, { exact: false })).toBeVisible();
   },
 };

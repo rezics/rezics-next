@@ -29,7 +29,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'This gated Anime Zone uses a fictional 29 November 2026 schedule and local artwork. Browse by broadcast quarter, follow an airing series or pick a film by runtime. After dark pairs two existing screen works. Their subject pages own the production details.',
+          'This gated Anime Zone uses a fictional 29 November 2026 schedule and original illustrations. Browse by broadcast quarter, follow an airing series or pick a film by runtime. After dark pairs two existing screen works. Their subject pages own the production details.',
       },
     },
   },

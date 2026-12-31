@@ -1,3 +1,4 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -156,37 +157,6 @@ function malformedFiles(): File[] {
     new File([fileBytes(new Uint8Array([0x52, 0x49, 0x46, 0x46]))], 'still.webp', { type: 'image/webp' }),
     new File([fileBytes(new Uint8Array([0x00, 0x00, 0x00, 0x20]))], 'still.avif', { type: 'image/avif' }),
   ];
-}
-
-async function canvasImage(
-  width: number,
-  height: number,
-  type: 'image/jpeg' | 'image/png',
-  name: string,
-): Promise<File> {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Could not create the local image fixture');
-  context.fillStyle = '#326c91';
-  context.fillRect(0, 0, width, height);
-  if (height > 1) {
-    context.fillStyle = '#f4cf49';
-    context.fillRect(
-      Math.floor(width * 0.65),
-      Math.floor(height * 0.65),
-      Math.ceil(width * 0.25),
-      Math.ceil(height * 0.25),
-    );
-  }
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => (result ? resolve(result) : reject(new Error('Could not encode the local image fixture'))),
-      type,
-    );
-  });
-  return new File([blob], name, { type, lastModified: 1 });
 }
 
 function isTrackedUrl(file: Blob | MediaSource): file is File {
@@ -415,10 +385,10 @@ export const Default: Story = {
       return reservation?.id;
     };
 
-    const oversizedPng = await canvasImage(16_385, 1, 'image/png', 'oversized-axis.png');
+    const oversizedPng = await sampleImageFile('oversized-axis.png');
     await uploadOriginalAndSave(oversizedPng);
 
-    const oversizedJpeg = await canvasImage(16_385, 1, 'image/jpeg', 'oversized-axis.jpg');
+    const oversizedJpeg = await sampleImageFile('oversized-axis.jpg');
     await uploadOriginalAndSave(oversizedJpeg);
 
     const noDecode = decoderSources.length;
@@ -442,7 +412,7 @@ export const Default: Story = {
     await userEvent.upload(fileInput, replacedPending);
     await profile.findByText(m.settings_profile_crop_preparing());
     await heldReadStarted;
-    const ordinary = await canvasImage(480, 720, 'image/png', 'ordinary.png');
+    const ordinary = await sampleImageFile('ordinary.png');
     const ordinaryDecoderCount = decoderSources.length;
     await userEvent.upload(fileInput, ordinary);
     const crop = within(await profile.findByRole('region', { name: m.settings_profile_crop_heading() }));
@@ -489,7 +459,7 @@ export const Default: Story = {
     await waitFor(() => expect(traffic.profileWrites).toHaveLength(noWrites + 1));
     await expect(traffic.profileWrites.at(-1)?.body?.avatar).toBe(cropReservation?.id);
 
-    const ordinaryJpeg = await canvasImage(640, 480, 'image/jpeg', 'ordinary.jpg');
+    const ordinaryJpeg = await sampleImageFile('ordinary.jpg');
     const jpegDecoderCount = decoderSources.length;
     const jpegMediaCount = traffic.media.length;
     const jpegPostCount = traffic.media.filter((record) => record.method === 'POST').length;

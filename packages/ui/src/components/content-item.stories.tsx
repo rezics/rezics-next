@@ -201,7 +201,7 @@ function Example({ title }: { title: string }) {
                   size="fill"
                   decorative
                   subject={{ id: 'stars', title, types: ['schema:Book'] }}
-                  {...storyCover('fireworks')}
+                  {...storyCover('stars')}
                 />
               </a>
               <Button
@@ -319,7 +319,7 @@ function Example({ title }: { title: string }) {
         />
         <ShelfListRow
           href="/works/book"
-          cover={{ subject, ...storyCover('road') }}
+          cover={{ subject, ...storyCover(subject.id) }}
           title={bookTitle}
           meta={
             <>

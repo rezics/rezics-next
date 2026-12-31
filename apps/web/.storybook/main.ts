@@ -15,6 +15,7 @@ import { appMessagePlugin, catalogueParaglideImports } from '../scripts/paraglid
 import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.ts';
 import { childCatalogues } from './catalogues.ts';
 import { browserRoutes } from './browser-routes.ts';
+import { storyImages } from './images.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
 import { privacyContactPreview } from './privacy-contact-preview.ts';
 
@@ -325,9 +326,7 @@ const config: StorybookConfig = {
   refs: componentRefs,
   addons: ['@storybook/addon-vitest', '@storybook/addon-a11y', '@storybook/addon-mcp', '@storybook/addon-docs'],
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
-  // Keep fixture media on the site's real variant paths.
   staticDirs: [
-    { from: '../../../fixtures/storybook/media', to: '/media' },
     { from: '../public', to: '/' },
     { from: './public', to: '/' },
     {
@@ -339,6 +338,7 @@ const config: StorybookConfig = {
   async viteFinal(config, { configType }) {
     config.define = {
       ...config.define,
+      __REZICS_STORY_IMAGES__: JSON.stringify(storyImages),
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const development = configType === 'DEVELOPMENT';

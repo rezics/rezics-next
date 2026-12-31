@@ -26,7 +26,6 @@ const testPackage = process.env.REZICS_STORYBOOK_TEST_PACKAGE;
 
 const config: StorybookConfig = {
   framework: { name: '@storybook/react-vite', options: {} },
-  staticDirs: [{ from: '../../../fixtures/storybook/media', to: '/media' }],
   features: {
     viewportStoryGlobals: true,
     componentsManifest: true,

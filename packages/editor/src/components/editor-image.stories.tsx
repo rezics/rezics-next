@@ -1,3 +1,4 @@
+import { sampleImageFile } from '../../../../fixtures/storybook/images';
 import { checkDocument, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -7,9 +8,9 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { RichTextEditor } from './rich-text-editor.tsx';
 import type { ImageUploader, UploadedImage, UploadState } from './editor-uploads.ts';
 
-const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4AWN0ypr8f4HfIwYAEqMEEAbZV98AAAAASUVORK5CYII=';
-const file = (name = 'landscape.png', type = 'image/png') =>
-  new File([Uint8Array.from(atob(png), (byte) => byte.charCodeAt(0))], name, { type });
+let png: File;
+const file = (name = 'landscape.png', type = 'image/png') => new File([png], name, { type });
+
 function demo(profile: 'blocks' | 'text' = 'blocks', delayed = false) {
   const initial = fromPlainText('Before after', profile);
   const latest = { current: initial };
@@ -122,6 +123,9 @@ function drop(textbox: HTMLElement, files: File[], offset = 0) {
 const meta = {
   title: 'Editor/Writing/Image',
   component: RichTextEditor,
+  async beforeEach() {
+    png = await sampleImageFile('editor.png');
+  },
   args: { value: fromPlainText('', 'blocks'), onChange: () => undefined, label: 'Post' },
   parameters: { layout: 'padded' },
   decorators: [

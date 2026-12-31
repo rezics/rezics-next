@@ -1,3 +1,4 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -25,30 +26,6 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj;
-
-async function nonSquareImage(width: number, height: number, color: string, name: string): Promise<File> {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Could not create the local image fixture');
-  context.fillStyle = color;
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = '#f4cf49';
-  context.fillRect(
-    Math.floor(width * 0.65),
-    Math.floor(height * 0.65),
-    Math.ceil(width * 0.25),
-    Math.ceil(height * 0.25),
-  );
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => (result ? resolve(result) : reject(new Error('Could not encode the local image fixture'))),
-      'image/png',
-    );
-  });
-  return new File([blob], name, { type: 'image/png', lastModified: 1 });
-}
 
 export const Default: Story = {
   globals: {},
@@ -162,8 +139,8 @@ export const Default: Story = {
     const name = profile.getByRole('textbox', { name: m.settings_profile_display_name() });
     await userEvent.clear(name);
     await userEvent.type(name, 'Avery Crop Journey');
-    const landscape = await nonSquareImage(720, 480, '#326c91', 'landscape.png');
-    const portrait = await nonSquareImage(480, 720, '#bf6849', 'portrait.png');
+    const landscape = await sampleImageFile('landscape.png');
+    const portrait = await sampleImageFile('portrait.png');
     const fileInput = avatar.getByLabelText(m.settings_profile_choose_avatar());
 
     await userEvent.upload(fileInput, landscape);

@@ -1,14 +1,16 @@
+import { artworkUrl } from '../../../../../../fixtures/storybook/images';
 import type { ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Separator } from '@rezics/ui/shadcn/separator';
 import { OverviewSection } from '../../../features/pages/overview-section';
-import northSill from '../../zones/encyclopedia/the-siltglass-meridian/north-sill.webp?url';
-import archiveExterior from '../../zones/encyclopedia/the-siltglass-meridian/siltglass-header.webp?url';
-import harbour from '../../../zones/previews/art/harbour.webp?url';
-import framecastSources from '../../../zones/previews/art/framecast-sources.webp?url';
-import framecastWorkspace from '../../../zones/previews/art/framecast-workspace.webp?url';
-import lanternRoom from './media/lantern-room.webp?url';
 import { ReferenceGallery, type GalleryItems } from './gallery';
+
+const northSill = artworkUrl('north-sill');
+const archiveExterior = artworkUrl('siltglass-header');
+const harbour = artworkUrl('harbour');
+const framecastSources = artworkUrl('framecast-sources');
+const framecastWorkspace = artworkUrl('framecast-workspace');
+const lanternRoom = artworkUrl('lantern-room');
 
 function SectionExample({ title, children }: { title: string; children: ReactNode }) {
   return (

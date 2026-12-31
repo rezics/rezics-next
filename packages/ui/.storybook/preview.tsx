@@ -1,4 +1,3 @@
-import { mediaToolbar } from '../../../scripts/storybook/media';
 import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import type { Preview } from '@storybook/react-vite';
 import { LocaleProvider } from '../src/components/locale.tsx';
@@ -12,14 +11,13 @@ configure({ asyncUtilTimeout: 15_000 });
 const preview: Preview = {
   beforeAll: catalogueLinks,
   globalTypes: {
-    media: mediaToolbar,
     theme: { description: 'Color theme', toolbar: { title: 'Theme', icon: 'contrast', items: ['light', 'dark'] } },
     locale: {
       description: 'Locale',
       toolbar: { title: 'Locale', items: [...uiLocales] },
     },
   },
-  initialGlobals: { theme: 'light', locale: 'en', media: 'pinned' },
+  initialGlobals: { theme: 'light', locale: 'en' },
   parameters: {
     a11y: { test: 'error' },
     backgrounds: { disable: true },

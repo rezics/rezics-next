@@ -1,3 +1,4 @@
+import { swatchSrc } from '../stories/media-fixtures.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type CSSProperties } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
@@ -421,11 +422,11 @@ const coverSubject: CoverSubject = {
 };
 
 const coverSummary: CoverSummary = {
-  media: 'cover-viewer-compatibility',
-  width: 1200,
-  height: 1800,
-  placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#36516a' },
-  variants: [{ format: 'webp', width: 640 }],
+  media: 'swatch',
+  width: 30,
+  height: 45,
+  placeholder: { thumbhash: '', color: '#5a4632' },
+  variants: [{ format: 'webp', width: 30 }],
   focalPoint: null,
   credit: {
     rightsHolder: 'Fictional Publisher With A Long Multiword Attribution',
@@ -444,9 +445,7 @@ function FullScreenCoverViewer() {
       <CoverViewer
         subject={coverSubject}
         cover={coverSummary}
-        src={() =>
-          `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><rect width="120" height="180" fill="#36516a"/></svg>')}`
-        }
+        src={(media, format, width) => swatchSrc({ media, format, width })}
         labels={{ title: 'Cover viewer', via: 'via', close: 'Close cover', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}

@@ -1,4 +1,3 @@
-import { mediaToolbar } from '../../../scripts/storybook/media';
 import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { toolbar, viewport } from '../../../scripts/storybook/toolbar';
 import { defaultStoryAdmissions } from './admissions';
@@ -52,8 +51,8 @@ const preview: Preview = {
       releaseLinks();
     };
   },
-  globalTypes: { ...toolbar.globalTypes, media: mediaToolbar },
-  initialGlobals: { ...toolbar.initialGlobals, media: 'pinned' },
+  globalTypes: toolbar.globalTypes,
+  initialGlobals: toolbar.initialGlobals,
   // Story loaders can build localized return URLs before any decorator renders.
   loaders: [
     ({ globals }) => {

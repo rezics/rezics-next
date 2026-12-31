@@ -1,3 +1,4 @@
+import { artworkUrl } from '../../../../../../../fixtures/storybook/images';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import type { ZoneHeaderMode } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
@@ -63,9 +64,10 @@ import {
   type TimelineEvent,
 } from './siltglass-fixture';
 import { siltglassMenu } from './siltglass-menu';
-import northSill from './north-sill.webp';
-import headerArtwork from './siltglass-header.webp';
 import './siltglass.css';
+
+const northSill = artworkUrl('north-sill');
+const headerArtwork = artworkUrl('siltglass-header');
 
 const categoryIcons = { works: BookOpen, characters: Users, world: Compass };
 const noOrganization = 'No organization listed';

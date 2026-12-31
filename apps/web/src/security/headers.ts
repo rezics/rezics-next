@@ -40,12 +40,16 @@ export function securityHeaders(
   const stripeFrames = paymentMethods ? `${stripeScripts} https://hooks.stripe.com` : '';
   const stripeConnect = paymentMethods ? ' https://api.stripe.com' : '';
   const frameSource = `frame-src https://challenges.cloudflare.com${gallery}${stripeFrames}`;
+  const previewImages =
+    development && /^\/(?:[a-z]{2}(?:-[A-Za-z]+)?\/)?zones\/preview\//u.test(url.pathname)
+      ? ' https://storybook-media.rezics.com'
+      : '';
   const policy = [
     "default-src 'self'",
     `script-src 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com${stripeScripts}`,
     styleSource,
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    `img-src 'self' blob: data:${previewImages}`,
     "media-src 'self' blob:",
     "worker-src 'self'",
     `connect-src 'self'${development ? ` ${websocket.origin}` : ''}${stripeConnect}`,

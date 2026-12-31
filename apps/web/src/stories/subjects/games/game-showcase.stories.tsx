@@ -1,10 +1,10 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { captureProject, readProject } from '@rezics/distribution/project';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { modelFile } from '../../catalogue/changes-and-corrections/asset-intake-files';
 import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
-import { beaconSheet } from './local-sprite';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -549,7 +549,7 @@ export const LocalSpriteLoop: Story = {
     const dialog = within(
       await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.asset_tool_image() }),
     );
-    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), beaconSheet());
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), await sampleImageFile('beacon.png'));
     const count = await dialog.findByRole('spinbutton', { name: m.asset_media_length() }, { timeout: 15_000 });
     await expect(count).toHaveValue(8);
     await userEvent.click(dialog.getByRole('button', { name: m.asset_media_first({ count: 6 }) }));

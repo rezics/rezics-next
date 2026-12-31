@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { selectDocumentImageInspectionVariant } from '../../../threads/document-image-inspection';
 import { DocumentImageGallery } from '../../../threads/document-image-gallery';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
@@ -378,20 +379,18 @@ function ArtworkImage({
   fallback?: RefObject<HTMLDivElement | null> | undefined;
   stage: boolean;
 }) {
+  const src = selectDocumentImageInspectionVariant(image)?.src;
   useLayoutEffect(
     () => () => {
       // The shared inspector restores a surviving trigger on ordinary close. A retired caller has
       // no trigger; move focus only when this image's own portalled dialog was still open.
       const dialog = document.activeElement?.closest('[role="dialog"]');
-      if (
-        dialog &&
-        [...dialog.querySelectorAll('img')].some((img) => img.getAttribute('src')?.startsWith(`/media/${image.id}/`))
-      )
+      if (dialog && src && [...dialog.querySelectorAll('img')].some((img) => img.getAttribute('src') === src))
         queueMicrotask(() => {
           if (!dialog.isConnected && document.activeElement === document.body) fallback?.current?.focus();
         });
     },
-    [fallback, image.id],
+    [fallback, src],
   );
   return (
     <NativeDocumentImage

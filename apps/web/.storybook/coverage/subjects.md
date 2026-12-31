@@ -10,8 +10,8 @@ A pattern demonstrates only its own controls.
 Start on the work or on a gallery entry. Storybook supplies the source list and playback grant.
 Play on REZICS loads a [text playlist](../media/video/play/storybook/master.m3u8) that selects three
 AVC renditions and stereo AAC from [Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/).
-The segments require network access. The [local poster](../media/video/play/storybook/t6-1.jpg) is a JPEG
-of the [observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
+The segments require network access. The [poster](https://storybook-media.rezics.com/art/observatory.jpg) is a JPEG
+of the [observatory fixture](https://storybook-media.rezics.com/art/gallery-observatory.webp).
 Chapters and the [English](../media/video/play/storybook/t5-1.vtt) and
 [Traditional Chinese](../media/video/play/storybook/t7-1.vtt) caption tracks are illustrative.
 On Video Work, expand the description. Check the chapter row without preview images and open
