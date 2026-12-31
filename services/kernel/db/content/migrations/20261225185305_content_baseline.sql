@@ -5213,7 +5213,11 @@ CREATE TABLE content.report_outcome_work (
     after_at timestamp with time zone NOT NULL,
     after_id uuid NOT NULL,
     done boolean NOT NULL,
+    continuation_id uuid,
+    subject_id uuid,
+    decided_at timestamp with time zone NOT NULL,
     CONSTRAINT report_outcome_work_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT report_outcome_work_continuation CHECK ((done = (continuation_id IS NULL))),
     CONSTRAINT report_outcome_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT report_outcome_work_pkey PRIMARY KEY (route, decision_id)
 );
@@ -5238,6 +5242,8 @@ CREATE TABLE content.report_target (
     report_route integer NOT NULL,
     report_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
+    revision_id uuid,
+    pending boolean DEFAULT true NOT NULL,
     CONSTRAINT report_target_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK ((report_route BETWEEN 0 AND 65535)),
@@ -6128,7 +6134,13 @@ CREATE INDEX report_erasure_resolver ON content.report (resolved_by, route, repo
 
 CREATE INDEX report_erasure_target ON content.report (target_kind, target_id, route, report_id);
 
+CREATE UNIQUE INDEX report_outcome_continuation_idx ON content.report_outcome_work (route, continuation_id) WHERE (continuation_id IS NOT NULL);
+
 CREATE INDEX report_reporter_received_page ON content.report_reporter (route, reporter_account_id, created_at DESC, report_id DESC) WHERE (created_at IS NOT NULL);
+
+CREATE INDEX report_target_open_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) WHERE pending;
+
+CREATE INDEX report_target_open_revision_idx ON content.report_target (route, target_kind, target_id, revision_id, created_at DESC, report_id DESC) WHERE pending;
 
 CREATE INDEX report_target_page_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
 

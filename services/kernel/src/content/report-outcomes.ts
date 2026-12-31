@@ -1,7 +1,7 @@
 import { jsonParameter } from '../database/json.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { deadlineClient, notificationAllowed, resourceAuthorization } from './access-port.ts';
+import { notificationAllowed, resourceAuthorization } from './access-port.ts';
 import {
   authoritativeTimeValue,
   CommandUnavailableError,
@@ -13,8 +13,9 @@ import {
   beginTransaction,
   discardConnection,
   withBoundedReadOnlyTransaction,
-  withConnection,
+  withBoundedCommandConnection,
 } from '../database/pool.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { requestDigest } from '../command/request.ts';
@@ -45,7 +46,10 @@ import manuscriptDecision from './manuscript-protection-report-decision.sql';
 import decision from './decision-report-outcome.sql';
 import progress from './read-report-outcome-progress.sql';
 import checkpoint from './checkpoint-report-outcome.sql';
-import page from './page-target-reports.sql';
+import continuation from './read-report-outcome-continuation.sql';
+import openPage from './page-open-report-outcomes.sql';
+import revisionPage from './page-revision-report-outcomes.sql';
+import retire from './retire-report-targets.sql';
 import sourceEvent from './read-outbox-event-index.sql';
 import { EVENT_TYPES } from '../events/catalogue.ts';
 import subjectActionRead from './report-subject-action-read.sql';
@@ -56,6 +60,7 @@ const manuscriptRestricted = 'com.rezics.content.manuscript.restricted.v1';
 const takedown = 'com.rezics.content.moderation.takedown.v1';
 const resolved = 'com.rezics.content.report.resolved.v1';
 const withdrawn = 'com.rezics.content.report.withdrawn.v1';
+const continued = 'com.rezics.content.report-outcome.continued.v1';
 const projected = 'com.rezics.content.report-target.projected.v1';
 export const REPORT_OUTCOME_PAGE_SIZE = 100;
 export class ReportResolvedError extends Error {}
@@ -93,18 +98,17 @@ async function atPartition<T>(
       deadlineError: () => new CommandUnavailableError('deadline', partitionNo),
     });
 
-  return withConnection(pool, async (connection) => {
-    const client = deadlineClient(connection, Date.now() + 30_000);
-    await beginTransaction(connection, client, 'BEGIN');
+  return withBoundedCommandConnection(pool, deadline ?? Date.now() + 30_000, async (client) => {
+    await beginTransaction(client, client, 'BEGIN');
     try {
       const result = await run(client);
       await client.query('COMMIT');
       return result;
     } catch (error) {
       try {
-        await connection.query('ROLLBACK');
+        await client.query('ROLLBACK');
       } catch (rollbackError) {
-        discardConnection(connection, rollbackError as Error);
+        discardConnection(client, rollbackError as Error);
       }
       throw error;
     }
@@ -291,9 +295,12 @@ export async function withdrawReport(deps: ReportDependencies, actor: Actor, id:
   );
 }
 
-async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen: Decision) {
+type Settlement = 'deliver' | 'terminal' | 'inapplicable';
+type Cursor = { createdAt: string; reportId: string };
+
+async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen: Decision): Promise<Settlement> {
   const route = routeOf(id)!;
-  await runCommand(
+  const result = await runCommand<Settlement>(
     pool,
     { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 30_000 },
     async (tx) => {
@@ -303,12 +310,14 @@ async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen
         row.target_kind !== target.kind ||
         row.target_id !== target.id ||
         (chosen.revision_id != null && chosen.revision_id !== row.revision_id) ||
-        row.outcome ||
         row.created_at! > chosen.decided_at!
       )
-        return noEffect(null);
-      const reviewer = chosen.decider_account_id && !(await reportStaffDeleted(tx, chosen.decider_account_id))
-        ? chosen.decider_account_id : null;
+        return noEffect<Settlement>('inapplicable');
+      if (row.outcome) return noEffect<Settlement>('terminal');
+      const reviewer =
+        chosen.decider_account_id && !(await reportStaffDeleted(tx, chosen.decider_account_id))
+          ? chosen.decider_account_id
+          : null;
       const changed = await resolve.run(tx, {
         route,
         report_id: id,
@@ -317,33 +326,62 @@ async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen
         resolved_by: reviewer,
         decision_id: chosen.decision_id,
       });
-      if (!changed) return noEffect(null);
+      if (!changed) return noEffect<Settlement>('terminal');
       if (reviewer) await declareDecisionHistory(tx, reviewer);
-      return { value: null, events: [{ type: resolved, subject: id, data: { reportId: id } }] };
+      return {
+        value: row.reporter_account_id ? 'deliver' : 'terminal',
+        events: [{ type: resolved, subject: id, data: { reportId: id } }],
+      };
     },
   );
-  await notify(pool, id);
+  return result.value;
 }
 
-/** The range is bounded even when every report in the page was already resolved. */
+function retireTargets(client: AccessClient, target: ReportTarget, ids: string[]) {
+  return nativeSourceQuery(client, retire, {
+    route: routeOf(target.id)!,
+    target_kind: target.kind,
+    target_id: target.id,
+    report_routes: ids.map((id) => routeOf(id)!),
+    report_ids: ids,
+  });
+}
+
+async function retireTarget(pool: Pool, target: ReportTarget, id: string) {
+  if (target.kind === 'realm' || target.kind === 'account') return;
+  await atPartition(pool, routeOf(target.id)!, true, (client) => retireTargets(client, target, [id]));
+}
+
+/** A late projection can arrive behind any checkpoint, including the final one. */
+async function actionProjectedReport(pool: Pool, id: string, target: ReportTarget, chosen: Decision) {
+  const result = await actionReport(pool, id, target, chosen);
+  if (result !== 'inapplicable') await retireTarget(pool, target, id);
+  if (result === 'deliver') await notify(pool, id);
+}
+
+/** Keep revision equality in a separate index range even with a generic query plan. */
 export async function reportOutcomePage(
   pool: Pool,
   target: ReportTarget,
-  after?: { createdAt: string; reportId: string },
+  chosen: Pick<Decision, 'decided_at' | 'revision_id'>,
+  after?: Cursor,
   limit = REPORT_OUTCOME_PAGE_SIZE,
 ) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > REPORT_OUTCOME_PAGE_SIZE)
-    throw new RangeError('Invalid report outcome page size');
-  return atPartition(pool, routeOf(target.id)!, false, (client) =>
-    page.run(client, {
-      route: routeOf(target.id)!,
-      target_kind: target.kind,
-      target_id: target.id,
-      created_at: after?.createdAt ?? 'infinity',
-      report_id: after?.reportId ?? '00000000-0000-0000-0000-000000000000',
-      oldest: false,
-      limit,
-    }),
+  if (!Number.isInteger(limit) || limit < 1 || limit > REPORT_OUTCOME_PAGE_SIZE || !chosen.decided_at)
+    throw new RangeError('Invalid report outcome page');
+  const parameters = {
+    route: routeOf(target.id)!,
+    target_kind: target.kind,
+    target_id: target.id,
+    decided_at: chosen.decided_at,
+    after_at: after?.createdAt ?? 'infinity',
+    after_id: after?.reportId ?? '00000000-0000-0000-0000-000000000000',
+    limit,
+  };
+  return atPartition(pool, parameters.route, false, (client) =>
+    chosen.revision_id == null
+      ? nativeSourceQuery(client, openPage, parameters)
+      : nativeSourceQuery(client, revisionPage, { ...parameters, revision_id: chosen.revision_id }),
   );
 }
 
@@ -380,7 +418,16 @@ async function verifiedSource(pool: Pool, event: CloudEvent, id: string) {
 export function createReportOutcomeEffect(pool: Pool): Effect {
   return {
     name: 'content_report_outcome',
-    types: [takedown, revisionRestricted, manuscriptRestricted, resolved, projected, subjectVisibility],
+    types: [
+      takedown,
+      revisionRestricted,
+      manuscriptRestricted,
+      resolved,
+      withdrawn,
+      projected,
+      subjectVisibility,
+      continued,
+    ],
     async run(event) {
       if (event.type === subjectVisibility) {
         if (!Value.Check(EVENT_TYPES()[subjectVisibility], event.data))
@@ -413,10 +460,15 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         );
       }
       if (
-        ![takedown, revisionRestricted, manuscriptRestricted, resolved, projected].includes(event.type) ||
+        ![takedown, revisionRestricted, manuscriptRestricted, resolved, withdrawn, projected, continued].includes(event.type) ||
         !Value.Check(CONTENT_EVENTS()[event.type as keyof ReturnType<typeof CONTENT_EVENTS>], event.data)
       )
         throw new TypeError('Invalid report outcome event');
+      if (event.type === continued) {
+        const { continuationId } = event.data as { continuationId: string };
+        await verifiedSource(pool, event, continuationId);
+        return continueReportOutcomes(pool, continuationId);
+      }
       const data = event.data as {
         reportId: string;
         targetKind: ReportTarget['kind'];
@@ -430,16 +482,31 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         await verifiedSource(pool, event, event.subject);
         return;
       }
-      await verifiedSource(pool, event, event.type === resolved ? data.reportId : data.targetId);
-      if (event.type === resolved) return notify(pool, data.reportId);
+      if (event.type === resolved || event.type === withdrawn) {
+        await verifiedSource(pool, event, data.reportId);
+        const row = await report(pool, data.reportId);
+        if (!row?.outcome) throw new Error('Missing report outcome');
+        await retireTarget(pool, { kind: row.target_kind as ReportTarget['kind'], id: row.target_id }, data.reportId);
+        if (event.type === resolved) await notify(pool, data.reportId);
+        return;
+      }
+      await verifiedSource(pool, event, data.targetId);
       const target: ReportTarget = { kind: data.targetKind, id: data.targetId };
       const route = routeOf(target.id)!;
+      if (target.kind === 'realm' || target.kind === 'account') return;
+      const record = event.type === projected ? await report(pool, data.reportId) : undefined;
+      if (event.type === projected) {
+        if (!record || record.target_kind !== target.kind || record.target_id !== target.id)
+          throw new Error('Missing report projection source');
+        // Resolution can commit and retire an absent target between the source read and projection insert.
+        if (record.outcome) return retireTarget(pool, target, data.reportId);
+      }
       if (target.kind === 'subject') {
         const reduction = await atPartition(pool, route, false, (client) =>
           subjectActionRead.run(client, { route, subject_id: target.id }),
         );
         if (reduction)
-          await actionReport(pool, data.reportId, target, {
+          await actionProjectedReport(pool, data.reportId, target, {
             decision_id: null,
             work_id: reduction.action_id,
             decider_account_id: null,
@@ -447,11 +514,7 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
           });
         return;
       }
-      if (target.kind === 'realm' || target.kind === 'account') return;
-      if (event.type === projected && (target.kind === 'post' || target.kind === 'manuscript')) {
-        const record = await report(pool, data.reportId);
-        if (!record || record.target_kind !== target.kind || record.target_id !== target.id)
-          throw new Error('Missing revision report source');
+      if (record && (target.kind === 'post' || target.kind === 'manuscript')) {
         const revisionId = record.revision_id;
         const applicable = await atPartition(pool, route, false, (client) => {
           if (target.kind === 'post')
@@ -459,7 +522,7 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
           if (!revisionId) throw new Error('Missing manuscript revision');
           return manuscriptDecision.run(client, { route, target_id: target.id, revision_id: revisionId });
         });
-        if (applicable) await actionReport(pool, data.reportId, target, applicable);
+        if (applicable) await actionProjectedReport(pool, data.reportId, target, applicable);
         return;
       }
       const chosen = await atPartition(pool, route, false, (client) =>
@@ -475,34 +538,77 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         return;
       }
       // A late reverse projection must not fall behind a completed takedown cursor.
-      if (event.type === projected) return actionReport(pool, data.reportId, target, chosen);
+      if (event.type === projected) return actionProjectedReport(pool, data.reportId, target, chosen);
       return actionTargetReports(pool, target, chosen);
     },
   };
 }
 
-async function actionTargetReports(pool: Pool, target: ReportTarget, chosen: Decision) {
-  const route = routeOf(target.id)!;
+async function continueReportOutcomes(pool: Pool, continuationId: string) {
+  const route = routeOf(continuationId)!;
   const saved = await atPartition(pool, route, false, (client) =>
-    progress.run(client, { route, decision_id: (chosen.work_id ?? chosen.decision_id)! }),
+    nativeSourceQuery(client, continuation, { route, continuation_id: continuationId }),
   );
-  if (saved?.done) return;
-  let after = saved ? { createdAt: saved.after_at!, reportId: saved.after_id } : undefined;
-  for (;;) {
-    const rows = await reportOutcomePage(pool, target, after);
-    for (const row of rows) await actionReport(pool, row.report_id, target, chosen);
-    const last = rows.at(-1);
-    if (last) after = { createdAt: last.created_at!, reportId: last.report_id };
-    const done = rows.length < REPORT_OUTCOME_PAGE_SIZE;
-    await atPartition(pool, route, true, (client) =>
-      checkpoint.run(client, {
-        route,
-        decision_id: (chosen.work_id ?? chosen.decision_id)!,
-        after_at: after?.createdAt ?? 'infinity',
-        after_id: after?.reportId ?? '00000000-0000-0000-0000-000000000000',
-        done,
-      }),
-    );
-    if (done) return;
+  // Each checkpoint consumes the previous continuation. Old or duplicated events cannot take the next page.
+  if (!saved) return;
+  if (!saved.target_id || !saved.target_kind || !saved.decided_at || !saved.after_at)
+    throw new Error('Missing report outcome decision');
+  return actionTargetReports(
+    pool,
+    { kind: saved.target_kind as ReportTarget['kind'], id: saved.target_id },
+    saved,
+    { id: continuationId, after: { createdAt: saved.after_at, reportId: saved.after_id } },
+  );
+}
+
+async function actionTargetReports(
+  pool: Pool,
+  target: ReportTarget,
+  chosen: Decision,
+  prior?: { id: string; after: Cursor },
+) {
+  const route = routeOf(target.id)!;
+  const key = { route, decision_id: (chosen.work_id ?? chosen.decision_id)! };
+  if (!prior && (await atPartition(pool, route, false, (client) => nativeSourceQuery(client, progress, key)))) return;
+
+  const rows = await reportOutcomePage(pool, target, chosen, prior?.after);
+  const terminal: string[] = [];
+  const deliveries: string[] = [];
+  for (const row of rows) {
+    const result = await actionReport(pool, row.report_id, target, chosen);
+    if (result !== 'inapplicable') terminal.push(row.report_id);
+    if (result === 'deliver') deliveries.push(row.report_id);
   }
+
+  const last = rows.at(-1);
+  const next = rows.length === REPORT_OUTCOME_PAGE_SIZE ? newId(route) : null;
+  const save = async (client: AccessClient) => {
+    const advanced = await nativeSourceQuery(client, checkpoint, {
+      ...key,
+      after_at: last?.created_at ?? prior?.after.createdAt ?? chosen.decided_at!,
+      after_id: last?.report_id ?? prior?.after.reportId ?? '00000000-0000-0000-0000-000000000000',
+      decided_at: chosen.decided_at!,
+      subject_id: target.kind === 'subject' ? target.id : null,
+      prior_id: prior?.id ?? null,
+      next_id: next,
+      done: next === null,
+    });
+    if (advanced && terminal.length) await retireTargets(client, target, terminal);
+    return advanced;
+  };
+
+  if (next) {
+    await runCommand(
+      pool,
+      { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 30_000 },
+      async (tx) => {
+        if (!(await save(tx))) return noEffect(null);
+        return { value: null, events: [{ type: continued, data: { continuationId: next } }] };
+      },
+    );
+  } else {
+    await atPartition(pool, route, true, save);
+  }
+  // The committed report.resolved event retries each delivery even if this worker stopped before the checkpoint.
+  for (const id of deliveries) await notify(pool, id);
 }

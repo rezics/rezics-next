@@ -146,6 +146,26 @@ the statement and appeal deadline, but not the decider identity. An unrelated ac
 marks the target's open reports `actioned`; a moderator can instead mark an open report `dismissed`. A report
 receives at most one outcome and one outcome notice. A later takedown does not replace an already dismissed outcome.
 
+### Report settlement and delivery
+
+Each decision takes one [open report page](page-open-report-outcomes.sql) of at most 100 candidates.
+An [exact version](page-revision-report-outcomes.sql) uses a separate revision-leading range under the same
+target. Both seek only submissions through decision time. The report home rechecks target, version, time
+and outcome before writing. The permanent target directory retains closed reports for moderator history.
+Its pending entries retire at the page checkpoint and on resolution or withdrawal. A projection arriving
+after a terminal event rechecks its exact source and retires itself.
+
+A full page [commits its cursor](checkpoint-report-outcome.sql) and one opaque continuation event together.
+The next effect accepts only that [outstanding continuation](read-report-outcome-continuation.sql).
+Replaying an earlier page cannot claim a later one. An interrupted page can repeat up to 100 source checks.
+The ordinary relay retry budget applies to each event. The continuation recovers the original decision,
+including the exact time for a Subject visibility reduction, even if another decision has since committed.
+
+The report transaction commits an independent resolution event. The worker attempts immediate delivery for
+newly resolved signed-in reporters after checkpointing. The committed event retries that one report even
+if the worker stopped before the checkpoint. Both paths use the same [recipient and report claim](claim-report-outcome-notice.sql)
+in the notice transaction. Repeating a decision skips completed pages and never redelivers closed history.
+
 ### Reports about one Post revision
 
 For a pending Post report, exact inspection offers `canRestrictRevision` only with current takedown advice

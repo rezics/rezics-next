@@ -72,7 +72,7 @@ describe('report outcomes through HTTP and committed effects', () => {
     );
     expect(effect).toBeDefined();
     const { rows } = await db.admin.query(
-      "SELECT * FROM core.outbox WHERE data->>'targetId'=$1 OR data->>'reportId'=$1 ORDER BY position,event_seq",
+      "SELECT * FROM core.outbox WHERE data->>'targetId'=$1 OR data->>'reportId'=$1 OR data->>'continuationId'=$1 ORDER BY position,event_seq",
       [id],
     );
     for (const row of rows.filter((row) => effect!.types.includes(row.type))) {
@@ -375,7 +375,7 @@ describe('report outcomes through HTTP and committed effects', () => {
         await seedReportGrowth(database.admin, added);
       },
       async operation() {
-        const page = await reportOutcomePage(db.pool, target, undefined, 64);
+        const page = await reportOutcomePage(db.pool, target, { decided_at: '2026-01-02T00:00:00Z' }, undefined, 64);
         expect(page).toHaveLength(64);
       },
     });
@@ -416,6 +416,27 @@ describe('report outcomes through HTTP and committed effects', () => {
       'SELECT report_id FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_id<>$4 ORDER BY created_at DESC,report_id DESC OFFSET 120 LIMIT 1',
       [routeOf(target.id), target.kind, target.id, dismissed.reportId],
     );
+    const pending = async () => {
+      const { rows } = await db.admin.query<{ continuation_id: string | null }>(
+        `SELECT w.continuation_id FROM content.report_outcome_work w
+         JOIN content.moderation_decision d USING (route,decision_id)
+         WHERE w.route=$1 AND d.target_id=$2`,
+        [routeOf(target.id), target.id],
+      );
+      expect(rows).toHaveLength(1);
+      return rows[0]!.continuation_id;
+    };
+    await effect.run(event);
+    const second = await pending();
+    expect(second).toBeString();
+    await effect.run(event);
+    expect(await pending()).toBe(second);
+    const first = await db.admin.query(
+      "SELECT report_id FROM content.report WHERE target_id=$1 AND outcome='actioned'",
+      [target.id],
+    );
+    expect(first.rows.length).toBeGreaterThanOrEqual(99);
+    expect(first.rows.length).toBeLessThanOrEqual(100);
     // Fail a report transaction on the second page, after the first cursor committed.
     await db.admin.query(`CREATE FUNCTION content.test_report_outcome_failure() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN IF NEW.report_id='${fail.report_id}'::uuid THEN RAISE EXCEPTION 'Injected report resolution failure'; END IF; RETURN NEW; END $$`);
@@ -423,17 +444,27 @@ describe('report outcomes through HTTP and committed effects', () => {
       'CREATE TRIGGER test_report_outcome_failure BEFORE UPDATE ON content.report FOR EACH ROW EXECUTE FUNCTION content.test_report_outcome_failure()',
     );
     try {
-      await expect(effect.run(event)).rejects.toThrow('Injected report resolution failure');
-      const { rows: work } = await db.admin.query('SELECT * FROM content.report_outcome_work WHERE route=$1', [
-        routeOf(target.id),
-      ]);
-      expect(work.some((row) => !row.done)).toBe(true);
+      await expect(deliver('content_report_outcome', second!)).rejects.toThrow('Injected report resolution failure');
+      expect(await pending()).toBe(second);
     } finally {
       await db.admin.query('DROP TRIGGER test_report_outcome_failure ON content.report');
       await db.admin.query('DROP FUNCTION content.test_report_outcome_failure()');
     }
-    await effect.run(event);
-    await effect.run(event);
+    // The interrupted page committed some source reports before sending any of their notices.
+    const interrupted = await db.admin.query(
+      `SELECT report_id FROM content.report WHERE target_id=$1 AND outcome='actioned'
+       AND reporter_account_id IS NOT NULL AND NOT report_id=ANY($2::uuid[])`,
+      [target.id, first.rows.map((row) => row.report_id)],
+    );
+    expect(interrupted.rows.length).toBeGreaterThan(0);
+    for (let i = 0; i < 10; i++) {
+      const id = await pending();
+      expect(id).toBeString();
+      await deliver('content_report_outcome', id!);
+    }
+    expect(await pending()).toBeNull();
+    await deliver('content_report_outcome', second!);
+    for (const row of interrupted.rows) await deliver('content_report_outcome', row.report_id);
     const { rows: outcomes } = await db.admin.query(
       'SELECT outcome,count(*)::integer AS count FROM content.report WHERE target_id=$1 GROUP BY outcome',
       [target.id],
@@ -473,6 +504,38 @@ describe('report outcomes through HTTP and committed effects', () => {
     );
     expect(lateResult[0].outcome).toBe('actioned');
   }, 600_000);
+  test('outcome selection skips terminal history, other revisions and later reports', async () => {
+    const { reportOutcomePage } = await import('../../src/content/report-outcomes.ts');
+    const target = { kind: 'post' as const, id: newId(0x3968) };
+    const revision = newId(0x3968);
+    const other = newId(0x3968);
+    const expected = newId(0x7430);
+    const through = '2026-01-01T00:00:00.000001Z';
+    const insert = (ids: string[], pending: boolean, revisionId: string, time: string) =>
+      db.admin.query(
+        `INSERT INTO content.report_target
+         (route,target_kind,target_id,report_route,report_id,created_at,pending,revision_id)
+         SELECT $1,'post',$2,$3,id,$4,$5,$6 FROM unnest($7::uuid[]) AS input(id)`,
+        [routeOf(target.id), target.id, 0x7430, time, pending, revisionId, ids],
+      );
+    await insert([expected], true, revision, through);
+    await insert([newId(0x7430)], true, revision, '2026-01-01T00:00:00.000002Z');
+    await checkGrowth(db, {
+      name: 'pending outcome revision selection',
+      scales: [100, 1000, 10000],
+      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+      async grow(_database, scale, previous) {
+        const add = () => Array.from({ length: scale - previous }, () => newId(0x7430));
+        await insert(add(), false, revision, through);
+        await insert(add(), true, other, through);
+      },
+      async operation() {
+        const records = await reportOutcomePage(db.pool, target, { decided_at: through, revision_id: revision });
+        expect(records.map((row) => row.report_id)).toEqual([expected]);
+        expect(await reportOutcomePage(db.pool, target, { decided_at: through, revision_id: target.id })).toEqual([]);
+      },
+    });
+  });
   test('a revision restriction only settles reports of that Post version in either relay order', async () => {
     const { id, revisionId } = (await create()).firstPost;
     const target = { kind: 'post' as const, id };
@@ -555,6 +618,8 @@ describe('report outcomes through HTTP and committed effects', () => {
       await db.admin.query('DROP TRIGGER fail_report_notice ON content.notice');
       await db.admin.query('DROP FUNCTION content.fail_report_notice()');
     }
+    await deliver('content_report_outcome', thread.id);
+    expect(await copies()).toEqual({ claims: 0, notices: 0 });
     await deliver('content_report_outcome', id);
     await deliver('content_report_outcome', id);
     expect(await copies()).toEqual({ claims: 1, notices: 1 });
