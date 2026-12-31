@@ -201,10 +201,10 @@ test('cleanup is bounded, replayable and restartable and preserves accounts, gra
   expect(preserved.rowCount).toBeGreaterThan(204);
   await commands.tombstone(await context(owner), { accountId: org, key: key() });
   const runner = createOrganizationCloseRunner({ pool });
-  expect(await runner.step(org, 0)).toEqual({ count: 100, next: 1 });
-  expect(await memberships(org)).toBe(105);
-  expect(await runner.step(org, 0)).toEqual({ count: 100, next: 1 });
-  expect(await memberships(org)).toBe(105);
+  expect(await runner.step(org, 0)).toEqual({ count: 63, next: 1 });
+  expect(await memberships(org)).toBe(142);
+  expect(await runner.step(org, 0)).toEqual({ count: 63, next: 1 });
+  expect(await memberships(org)).toBe(142);
   await createOrganizationCloseRunner({ pool }).continueCommitted(org);
   await runner.continueCommitted(org);
   expect(await memberships(org)).toBe(0);

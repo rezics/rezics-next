@@ -1,17 +1,17 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
-import type { KeyRing } from '../tokens/seal.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { seal, type KeyRing } from '../tokens/seal.ts';
+import { startPageService, type WorkContext } from '../work/registry.ts';
 import { installAccessClock } from './access-clock.ts';
-import { createCommittedContinuations } from './committed-continuations.ts';
+import { COMMITTED_CONTINUATION_PURPOSE, createCommittedContinuations } from './committed-continuations.ts';
 import { allow, keyOf } from './operator-fence-runner.ts';
 import { createAccess } from './permission.ts';
+import claim from './operator-fence-job-claim.sql';
+import advance from './operator-fence-job-advance.sql';
+import park from './operator-fence-job-park.sql';
 
-const workflowName = 'accounts.operator-fence-page';
-
-/** The suspension's durable event starts the first page even if its HTTP/Auth
- * process died immediately after commit. Each workflow performs one page step,
- * releases every connection, then enqueues a separate workflow for its child. */
-export function registerOperatorFenceWork(context: WorkContext, referenceKeys: KeyRing): void {
+/** Each lease covers one original page. Neither the lease nor the digest
+ * authorizes work. The runner authenticates the immutable root, expiry,
+ * parent allowlist and the current operator relationship for every page. */
+export function createOperatorFenceStep(context: Pick<WorkContext, 'pool' | 'clock'>, referenceKeys: KeyRing) {
   const actions = new Map([['account:manage', { anonymous: false }]]);
   const access = createAccess({ actions, accountEvidence: () => null });
   installAccessClock(access, context.clock);
@@ -21,43 +21,34 @@ export function registerOperatorFenceWork(context: WorkContext, referenceKeys: K
     access,
     clock: context.clock,
   });
-  const effect = DBOS.registerStep(
-    (reference: string, cursor?: string, previous?: string) =>
-      continuations.continueCommittedPage(reference, cursor, previous),
-    { name: 'accounts.operator-fence-page.run', retriesAllowed: true, maxAttempts: 10, intervalSeconds: 1 },
-  );
-  const enqueue = async (reference: string, root: string, cursor?: string, previous?: string) => {
-    await context.client.enqueue(
-      {
-        workflowName,
-        queueName: 'workflows',
-        workflowID: `${workflowName}:${root}:${keyOf(cursor)}`,
-        workflowIDReusePolicy: 'return-existing',
-      },
-      reference,
-      root,
-      cursor,
-      previous,
-    );
+  return async function step() {
+    const now = context.clock().toISOString();
+    const job = await claim.run(context.pool, { now });
+    if (!job) return false;
+    const { route, continuationId, digest, claimId, previous, cursor } = job;
+    allow(typeof route === 'number' && continuationId && claimId && digest);
+    const lease = { route, continuation_id: continuationId, claim_id: claimId };
+    if (job.expired) {
+      await park.run(context.pool, { ...lease, now });
+      return true;
+    }
+    allow(previous === null ? cursor === null : cursor);
+    // Read the fixed root only. The public view aggregates every derived
+    // entry, which would revisit the complete fanout for each page.
+    const reference = seal(referenceKeys, COMMITTED_CONTINUATION_PURPOSE, { route, continuationId, digest });
+    const result = await continuations.continueCommittedPage(reference, cursor ?? undefined, previous ?? undefined);
+    allow(result.pageKey === keyOf(cursor ?? undefined));
+    await advance.run(context.pool, { ...lease, page_key: result.pageKey, complete: result.next === null });
+    return true;
   };
-  DBOS.registerWorkflow(
-    async (reference: string, root: string, cursor?: string, previous?: string) => {
-      const result = await effect(reference, cursor, previous);
-      if (result.next) await enqueue(reference, root, result.next, result.pageKey);
-    },
-    { name: workflowName },
+}
+
+export function registerOperatorFenceWork(context: WorkContext, referenceKeys: KeyRing): void {
+  context.addService(() =>
+    startPageService(
+      context.pool,
+      { consumer: 'operator_fence', activeMs: 10, idleMs: 500, retryMs: 100 },
+      createOperatorFenceStep(context, referenceKeys),
+    ),
   );
-  context.addEffects([
-    {
-      name: 'operator_fence',
-      types: ['com.rezics.access.account.suspended.v1', 'com.rezics.access.account.reinstated.v1'],
-      async run(event) {
-        const data = event.data as { accountId: string; receiptId: string; continuationOperationKey?: string };
-        if (!data.continuationOperationKey) return;
-        const root = await continuations.read(data.continuationOperationKey, data.accountId);
-        allow(root && root.barrierReceiptId === data.receiptId);
-        await enqueue(root.reference, data.receiptId);
-      },
-    },
-  ]);
 }

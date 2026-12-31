@@ -9,7 +9,7 @@ import {
   createProvisioningEvidenceVerifier,
   type AuthService,
 } from '@rezics/auth';
-import { DBOS, DBOSClient, type FunctionName, type StepConfig } from '@dbos-inc/dbos-sdk';
+import { DBOS, type FunctionName, type StepConfig } from '@dbos-inc/dbos-sdk';
 import { exportJWK, generateKeyPair, type JWK } from 'jose';
 import { Pool } from 'pg';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
@@ -28,11 +28,6 @@ import { createDelegationCommands } from '../../src/access/delegation-commands.t
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../../src/tokens/list-cursor.ts';
 import { seal, unseal } from '../../src/tokens/seal.ts';
-import { registerOperatorFenceWork } from '../../src/access/operator-fence-work.ts';
-import { WORK_QUEUES } from '../../src/work/queues.ts';
-import type { WorkClient } from '../../src/work/client.ts';
-import type { Effect } from '../../src/events/effects.ts';
-import type { CloudEvent } from '../../src/events/log.ts';
 import type {
   Family,
   Fixture,
@@ -98,10 +93,6 @@ let accessPort: ReturnType<typeof createAccess> | undefined;
 let approvalPort:
   | ReturnType<typeof import('../../src/access/workflow-approvals.ts').createWorkflowApprovals>
   | undefined;
-let fenceClient: WorkClient | undefined;
-let fenceEffects: Effect[] = [];
-let releaseBackgroundPages: (() => void) | undefined;
-let backgroundPages = Promise.resolve();
 let governor: Awaited<ReturnType<typeof person>> | undefined;
 let clientsRegistered = false;
 const owned = new Set<Fixture>();
@@ -131,9 +122,7 @@ DBOS.registerStep = (<This, Args extends unknown[], Return>(
 ) => {
   const wrapped = async function (this: This, ...args: Args) {
     const name = config?.name ?? '';
-    const phase = name.startsWith('accounts.') ? name.slice('accounts.'.length) : name;
-    const logicalName = phase === 'operator-fence-page.run' ? 'operator-responsibility-page' : phase;
-    if (phase === 'operator-fence-page.run') await backgroundPages;
+    const logicalName = name.startsWith('accounts.') ? name.slice('accounts.'.length) : name;
     const previous = activeStepName;
     activeStepName = logicalName;
     try {
@@ -364,40 +353,7 @@ async function buildHost() {
     executorId: `native-workflow-${suffix}`,
   });
   service = host.service;
-  const client = await DBOSClient.create({
-    systemDatabaseUrl: authUrl,
-    systemDatabaseSchemaName: 'auth_dbos',
-    applicationName: 'rezics-auth-accounts',
-    systemDatabasePool: proofsPool,
-  });
-  fenceClient = Object.assign(client, {
-    close: () => client.destroy(),
-  });
-  fenceEffects = [];
-  backgroundPages = new Promise<void>((resolve) => {
-    releaseBackgroundPages = resolve;
-  });
-  registerOperatorFenceWork(
-    {
-      pool: kernel,
-      queues: WORK_QUEUES,
-      client: fenceClient,
-      getAuthorization() {
-        throw new Error('Fence fixture does not consume worker authorization');
-      },
-      env: process.env,
-      clock: () => new Date(),
-      addEffects: (effects) => {
-        fenceEffects.push(...effects);
-      },
-      addService: () => {
-        throw new Error('Unexpected fence background service');
-      },
-    },
-    referenceKeys,
-  );
   await host.start();
-  await DBOS.registerQueue('workflows', WORK_QUEUES.workflows);
   if (!clientsRegistered) {
     await auth().internal.registerClient({ clientId: loginClient, firstParty: true, scopes });
     await auth().internal.registerClient({ clientId: appClient, firstParty: false, scopes });
@@ -1244,7 +1200,7 @@ export async function createNativeAccountWorkflowDriver(): Promise<NativeAccount
         const previousObserver = stepObserver;
         stepObserver = async (name, args) => {
           await previousObserver?.(name, args);
-          if (!name || name === 'operator-fence-page.run') return;
+          if (!name) return;
           const target = stepTargetFromArgs(probe, name, args);
           const operationAccount =
             probe.work.operation.kind === 'delete'
@@ -1529,8 +1485,7 @@ export async function createNativeAccountWorkflowDriver(): Promise<NativeAccount
         if (name !== step.name || stepTargetFromArgs(f, name, args) !== step.target) return;
         completedCrashSteps.add(crashStepKey(f, name, step.target));
         reached();
-        // Keep the committed step from returning its DBOS acknowledgement. The
-        // real executor and its database transport are shut down below.
+        // Stop before acknowledging the native page or the Auth workflow step.
         await new Promise<never>(() => {});
       };
       try {
@@ -1542,36 +1497,20 @@ export async function createNativeAccountWorkflowDriver(): Promise<NativeAccount
             const continuation = await native().continuations.read(f.work.operationKey, continuationAccount(f));
             if (continuation) {
               if (step.name === 'operator-responsibility-page') {
-                const events = await facts.query<{
-                  id: string;
-                  type: string;
-                  subject: string | null;
-                  data: unknown;
-                  recorded_at: Date;
-                  position: string;
-                  partition_no: number;
-                  epoch: number;
-                }>("SELECT * FROM core.outbox WHERE partition_no=$1 AND data->>'receiptId'=$2", [
-                  partitionOf(route(continuationAccount(f))),
-                  continuation.barrierReceiptId,
-                ]);
-                if (!events.rows.length) throw new Error('Native fencing barrier event was not observed');
-                for (const row of events.rows) {
-                  const event: CloudEvent = {
-                    specversion: '1.0',
-                    id: row.id,
-                    source: `urn:rezics:log:${row.partition_no}.${row.epoch}`,
-                    type: row.type,
-                    ...(row.subject === null ? {} : { subject: row.subject }),
-                    time: row.recorded_at.toISOString(),
-                    datacontenttype: 'application/json',
-                    sequence: String(row.position).padStart(19, '0'),
-                    data: row.data,
-                  };
-                  for (const effect of fenceEffects) if (effect.types.includes(event.type)) await effect.run(event);
-                }
-                releaseBackgroundPages?.();
-                await committed;
+                // Crash between native page commit and advancement of the
+                // original job. Auth no longer sends this page to the SDK.
+                const result = await native().continuations.continueCommittedPage(continuation.reference);
+                const recorded = await facts.query(
+                  `SELECT 1 FROM access.committed_continuation c
+                   JOIN access.operator_fence_job j USING (route,continuation_id)
+                   JOIN access.operator_fence_page p USING (route,continuation_id)
+                   WHERE c.route=$1 AND c.operation_key=$2 AND c.barrier_receipt_id=$3
+                     AND j.previous_page_key IS NULL AND p.page_key=$4 AND p.cursor IS NULL`,
+                  [route(continuationAccount(f)), f.work.operationKey, continuation.barrierReceiptId, result.pageKey],
+                );
+                if (recorded.rowCount !== 1)
+                  throw new Error('Native fencing page did not commit before acknowledgement');
+                await afterStep?.('operator-responsibility-page', [continuation.reference]);
               } else await native().continuations.continueCommitted(continuation.reference);
             }
             throw new Error(`Native workflow completed before ${step.name}`);
@@ -1587,8 +1526,6 @@ export async function createNativeAccountWorkflowDriver(): Promise<NativeAccount
       await driver.restart();
     },
     async restart() {
-      await fenceClient?.close();
-      fenceClient = undefined;
       if (host) await host.stop();
       host = undefined;
       bindings = undefined;
@@ -1637,7 +1574,6 @@ export async function createNativeAccountWorkflowDriver(): Promise<NativeAccount
           return { outcome: 'continued' };
         }
         if (hook) activeHook = { ...hook, boundary: 'step', used: false };
-        releaseBackgroundPages?.();
         const pending = pendingWorkflows.get(f.work.operationKey);
         if (pending) {
           pending.release();
@@ -1935,9 +1871,6 @@ export async function createNativeAccountWorkflowDriver(): Promise<NativeAccount
       await Promise.allSettled(pending.map((workflow) => workflow.promise));
       pendingWorkflows.clear();
       try {
-        releaseBackgroundPages?.();
-        await fenceClient?.close();
-        fenceClient = undefined;
         await host?.stop();
       } finally {
         await proofsPool?.end().catch(() => {});

@@ -3,7 +3,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import { withConnection } from '../../src/database/pool.ts';
 import { composeAccessApplication } from '../../src/composition/access.ts';
-import type { Effect, NativeEffect } from '../../src/events/effects.ts';
+import type { NativeEffect } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
+import type { CloudEvent } from '../../src/events/log.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { handleRoute } from '../../src/access/handle-route.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -58,6 +60,7 @@ function fixture() {
           const sql = typeof statement === 'string' ? statement : statement.text;
           if (typeof statement !== 'string') args = statement.values ?? [];
           statements++;
+          if (sql.includes('UPDATE core.history_event_consumer')) return { rows: [], rowCount: 1 };
           if (firstStatements.length < 8) firstStatements.push(sql);
           if (sql.startsWith('SELECT route, account_id') && sql.includes('account_discovery_claim_intent'))
             homes.push(args[0]! / 16);
@@ -89,7 +92,6 @@ function fixture() {
       };
     },
   };
-  let effects: Effect[] = [];
   let native: NativeEffect[] = [];
   let start!: () => WorkService | Promise<WorkService>;
   registerAccountDiscoveryWork(
@@ -99,20 +101,21 @@ function fixture() {
       addNativeEffects(value: NativeEffect[]) {
         native = value;
       },
-      addEffects(value: Effect[]) {
-        effects = value;
-      },
       addService(value: typeof start) {
         start = value;
       },
     } as unknown as WorkContext,
     time,
   );
+  const redrive = native.find((item) => item.name === 'account_discovery_redrive')!;
+  let position = 0n;
   async function admitNative(type: string, data: unknown, subject?: string) {
     const effect = native.find((item) => item.types.includes(type));
     if (!effect) throw new Error('No native wake for ' + type);
+    const event = { id: crypto.randomUUID(), type, subject, data } as CloudEvent;
+    const envelope = { partition: 0, position: ++position, epoch: 1, events: [event] };
     await withConnection(pool as unknown as Pool, (client) =>
-      effect.admit(client, { type, subject, data } as Parameters<Effect['run']>[0]),
+      effect.admit(client, event, { envelope, eventSeq: 0, workflowId: effectWorkflowId(envelope, 0, effect.name) }),
     );
   }
   return {
@@ -130,17 +133,17 @@ function fixture() {
     pause: (run?: () => Promise<void>) => {
       beforeQuery = run;
     },
-    wake: (home = 37) => effects[0]!.run({ data: { accountId: newId(home * 16) } } as Parameters<Effect['run']>[0]),
+    // A previously queued delivery wakes the same service even during pool failure.
+    wake: (home = 37) =>
+      redrive.run!({
+        type: 'com.rezics.access.account-updated.v1',
+        data: { accountId: newId(home * 16) },
+      } as CloudEvent),
     admitNative,
     registration: (kind: string, accountId: string, handle?: string) =>
       admitNative('com.rezics.access.' + kind + '.v1', { accountId, ...(handle && { handle }) }),
     admitVisibility: (home: number, visibility: 'hidden' | 'visible') =>
-      withConnection(pool as unknown as Pool, (client) =>
-        effects[0]!.admit!(client, {
-          type: 'com.rezics.subject.visibility_changed.v1',
-          data: { id: newId(home * 16), visibility },
-        } as Parameters<Effect['run']>[0]),
-      ),
+      admitNative('com.rezics.subject.visibility_changed.v1', { id: newId(home * 16), visibility }),
     next: () => Math.min(...scheduled.values()),
     async advance(ms: number) {
       const end = now + ms;
@@ -410,11 +413,13 @@ test('registration wakes the account and the independently routed claim during i
     await f.registration('actor-pending', accountId);
     await f.registration('handle-claimed', accountId, handle);
     await f.registration('actor-activated', accountId);
+    const changed = (claim + 2) % 4096;
+    await f.admitNative('com.rezics.access.account-updated.v1', { accountId: newId(changed * 16) });
     await f.advance(STEP * 3);
-    expect(f.homes).toEqual([claim, home]);
+    expect(f.homes).toEqual([claim, home, changed]);
     await f.registration('registration-handle-released', accountId, handle);
     await f.advance(STEP);
-    expect(f.homes).toEqual([claim, home, claim]);
+    expect(f.homes).toEqual([claim, home, changed, claim]);
     expect(f.stats().peak).toBe(1);
   } finally {
     await service.stop();

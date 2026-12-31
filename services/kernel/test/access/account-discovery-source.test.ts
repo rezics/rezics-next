@@ -9,7 +9,8 @@ import {
   consumeAccountDiscoveryClaim,
   registerAccountDiscoveryWork,
 } from '../../src/access/account-discovery-work.ts';
-import type { Effect } from '../../src/events/effects.ts';
+import type { NativeEffect } from '../../src/events/effects.ts';
+import type { CloudEvent } from '../../src/events/log.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { admittedAccess } from '../support/admitted-access.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
@@ -124,11 +125,13 @@ test('one Account page keeps exact home order, omissions and foreign handle owne
             const reply = await dispatch();
             if (
               sql.includes('/* access.account-discovery-page */') &&
-              reply && typeof reply === 'object' && 'rows' in reply && Array.isArray(reply.rows)
+              reply &&
+              typeof reply === 'object' &&
+              'rows' in reply &&
+              Array.isArray(reply.rows)
             ) {
               for (const item of reply.rows) {
-                if (item.requested === visible)
-                  Object.assign(item, { claim_state: 'fenced', claim: null });
+                if (item.requested === visible) Object.assign(item, { claim_state: 'fenced', claim: null });
                 if (which === 'source' && !item.account)
                   Object.assign(item, { write_state: 'moved', moved_to: 'receiver' });
               }
@@ -146,7 +149,10 @@ test('one Account page keeps exact home order, omissions and foreign handle owne
     });
   } finally {
     await pool.query('DELETE FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [address, spelling]);
-    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=ANY($2::uuid[])', [route, [visible, fenced]]);
+    await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=ANY($2::uuid[])', [
+      route,
+      [visible, fenced],
+    ]);
     await pool.query('DELETE FROM access.account WHERE route=$1 AND account_id=$2', [route + 16, other]);
   }
 });
@@ -311,12 +317,12 @@ test('a fence withdraws the Account during delivery backoff and recovery deliver
     due = Infinity;
   let next: (() => Promise<void>) | undefined;
   let start!: () => WorkService | Promise<WorkService>;
-  let effects: Effect[] = [];
+  let effects: NativeEffect[] = [];
   registerAccountDiscoveryWork(
     {
       pool,
       clock: () => new Date(),
-      addEffects(value: Effect[]) {
+      addNativeEffects(value: NativeEffect[]) {
         effects = value;
       },
       addService(value: typeof start) {
@@ -376,7 +382,8 @@ test('a fence withdraws the Account during delivery backoff and recovery deliver
   try {
     const original = await pending();
     expect(original).toHaveLength(1);
-    await effects[0]!.run({ data: { accountId: id } } as Parameters<Effect['run']>[0]);
+    const redrive = effects.find((effect) => effect.name === 'account_discovery_redrive')!;
+    await redrive.run!({ type: 'com.rezics.access.account-updated.v1', data: { accountId: id } } as CloudEvent);
     await advance(START);
     expect(failures).toBe(1);
     expect(await pending()).toEqual(original);

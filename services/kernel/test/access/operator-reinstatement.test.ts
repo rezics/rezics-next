@@ -7,6 +7,7 @@ import { createPool } from '../../src/database/pool.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createCommittedContinuations } from '../../src/access/committed-continuations.ts';
+import { createOperatorFenceStep } from '../../src/access/operator-fence-work.ts';
 import { createSuspensionCommands } from '../../src/access/suspension.ts';
 import { createReinstatementCommands } from '../../src/access/reinstatement.ts';
 import { createAuthBindings } from '../../src/access/auth-bindings.ts';
@@ -123,7 +124,13 @@ test('reinstatement lifts 205 operated accounts across signed pages, preserves f
   await facts.query('UPDATE access.account SET minimum_authn_epoch=minimum_authn_epoch+1 WHERE account_id=$1', [
     f.operator,
   ]);
-  await continuations.continueCommitted(root.reference);
+  const advance = createOperatorFenceStep({ pool, clock: () => new Date() }, keys);
+  // Manual suspension recovery left its lease pending. The superseded
+  // original must retire without fencing anyone again before the lift.
+  expect(await advance()).toBe(true);
+  expect(await Promise.all(f.subjects.map(row))).toEqual(before);
+  for (let page = 0; page < 4; page++) expect(await advance()).toBe(true);
+  expect(await advance()).toBe(false);
   const after = await Promise.all(f.subjects.map(row));
   expect(await auth.readAccount(f.subjects[0]!)).toMatchObject({ automated: true, authnEpoch: 2 });
   for (let i = 0; i < after.length; i++) {
@@ -135,10 +142,10 @@ test('reinstatement lifts 205 operated accounts across signed pages, preserves f
     'SELECT allowlist FROM access.operator_fence_page WHERE route=$1 AND continuation_id=(SELECT continuation_id FROM access.committed_continuation WHERE route=$1 AND operation_key=$2)',
     [routeOf(f.operator), root.operationKey],
   );
-  expect(pages.rows).toHaveLength(3);
+  expect(pages.rows).toHaveLength(4);
   expect(
     pages.rows.every(
-      (page) => page.allowlist.filter((child: { step: string }) => child.step === 'unfence').length <= 100,
+      (page) => page.allowlist.filter((child: { step: string }) => child.step === 'unfence').length <= 63,
     ),
   ).toBe(true);
   await expect(access.authenticate(old, { pool, deadline: Date.now() + 10_000 })).rejects.toMatchObject({

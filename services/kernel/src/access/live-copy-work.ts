@@ -1,7 +1,7 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { PARTITIONS } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { runOperationalTransaction, enqueueIntent } from '../command/operational.ts';
-import type { WorkContext } from '../work/registry.ts';
+import { runOperationalTransaction } from '../command/operational.ts';
+import { retireWorkSchedule, startPageService, type WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import {
   recoverCreatorSale,
@@ -13,17 +13,32 @@ import { LiveCopyPendingError } from './live-copy.ts';
 import { readLiveCopyLineage } from './live-copy-lineage.ts';
 import { CommandUnavailableError } from './unavailable.ts';
 
-const WORKFLOW = 'access.liveCopy.recover';
-type Sweep = { accounts: []; partition: number; root: string; segment: number };
+const operation = 'access.liveCopy.recover';
+const pagesPerVisit = 8;
+const sweepMs = 10 * 60_000;
+const visitMs = sweepMs / PARTITIONS;
+type Recovery = Pick<WorkContext, 'pool' | 'client'>;
+
 /** Maintained native pending index, not an account/history scan. Every result is a locator.
  * The dispatch timestamp only bounds scheduler work; it NEVER consumes a lifecycle hold. */
-export async function recoverLiveCopyPartition(
-  context: Pick<WorkContext, 'pool' | 'client'>,
-  partition: number,
-): Promise<boolean> {
-  if (!Number.isInteger(partition) || partition < 0 || partition >= 4096)
+export async function recoverLiveCopyPartition(context: Recovery, partition: number): Promise<boolean> {
+  if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
     throw new TypeError('Invalid live copy recovery home');
+  // The target must be admitted even on a bootstrap-only page. Revalidate
+  // each visit and release the home before opening any receiver.
+  try {
+    await runOperationalTransaction(
+      context.pool,
+      { mode: 'work-step', partition, kind: operation, accounts: [], workClient: context.client },
+      (tx) => readLiveCopyLineage(tx, partition),
+    );
+  } catch (error) {
+    if (pendingHome(error)) return false;
+    throw error;
+  }
+
   let advanced = false;
+  const failures: unknown[] = [];
   // Keep the four inventories independent. An unreceivable original cannot
   // prevent an unrelated listing, sale or intent from reaching its own cut.
   for (const recover of [
@@ -35,9 +50,11 @@ export async function recoverLiveCopyPartition(
     try {
       if (await recover(context, partition)) advanced = true;
     } catch (error) {
-      if (!pendingHome(error)) throw error;
+      if (!pendingHome(error)) failures.push(error);
     }
   }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, 'Live copy recovery failed');
   return advanced;
 }
 
@@ -47,7 +64,7 @@ function pendingHome(error: unknown) {
     (error instanceof CommandUnavailableError && ['fenced', 'moved'].includes(error.reason))
   );
 }
-async function recoverHome(context: Pick<WorkContext, 'pool' | 'client'>, partition: number): Promise<boolean> {
+async function recoverHome(context: Recovery, partition: number): Promise<boolean> {
   const pending = await withReadTransaction(
     context.pool,
     async (tx) =>
@@ -72,7 +89,7 @@ async function recoverHome(context: Pick<WorkContext, 'pool' | 'client'>, partit
   if (!pending) return false;
   const claimed = await runOperationalTransaction(
     context.pool,
-    { mode: 'work-step', partition, kind: WORKFLOW, accounts: [], workClient: context.client },
+    { mode: 'work-step', partition, kind: operation, accounts: [], workClient: context.client },
     async (tx) => {
       await readLiveCopyLineage(tx, partition);
       const changed = await tx.query(
@@ -90,72 +107,85 @@ async function recoverHome(context: Pick<WorkContext, 'pool' | 'client'>, partit
   else throw new Error('Unknown native live copy module');
   return true;
 }
-export async function registerLiveCopyRecovery(context: WorkContext) {
-  const advance = DBOS.registerStep((partition: number) => recoverLiveCopyPartition(context, partition), {
-    name: 'access.liveCopy.page',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const continuation = DBOS.registerStep(
-    async (input: Sweep) => {
-      if (
-        !input ||
-        !Array.isArray(input.accounts) ||
-        input.accounts.length ||
-        !Number.isInteger(input.partition) ||
-        input.partition < 0 ||
-        input.partition >= 4096
-      )
-        throw new TypeError('Invalid live copy sweep');
-      try {
-        await runOperationalTransaction(
-          context.pool,
-          { mode: 'work-step', partition: input.partition, kind: WORKFLOW, accounts: [], workClient: context.client },
-          async (tx) => {
-            await readLiveCopyLineage(tx, input.partition);
-            await enqueueIntent(tx, {
-              queue: 'maintenance',
-              workflowName: WORKFLOW,
-              workflowId: `${input.root}:${input.segment}`,
-              input,
-            });
-          },
-        );
-        return true;
-      } catch (error) {
-        if (pendingHome(error)) return false;
-        throw error;
+
+/** Only the order of polling is local. Transition claims and each owner's
+ * coverage frontier survive a restart. Backoff holds no connection and
+ * cannot advance the durable frontiers or release a lifecycle hold. */
+export function liveCopyRecoveryPages(
+  advance: (partition: number) => Promise<boolean>,
+  first: number,
+  elapsed = () => performance.now(),
+) {
+  if (!Number.isInteger(first) || first < 0 || first >= PARTITIONS)
+    throw new TypeError('Invalid live copy recovery home');
+  let partition = first;
+  let pages = 0;
+  let nextVisit = elapsed();
+  let lastWasRetry = false;
+  const { shouldRetry, maxAttempts, intervalSeconds, backoffRate } = COMMAND_STEP_RETRIES;
+  // Within a retry number the delay is fixed, so insertion order is due order.
+  // At most one entry per home, one head probe per retry number, no backlog scan.
+  const waiting = Array.from({ length: maxAttempts - 1 }, () => new Map<number, number>());
+  function takeRetry() {
+    const now = elapsed();
+    let due: { home: number; at: number; attempt: number } | undefined;
+    for (const [index, queue] of waiting.entries()) {
+      const head = queue.entries().next().value;
+      if (head && head[1] <= now && (!due || head[1] < due.at)) {
+        due = { home: head[0], at: head[1], attempt: index + 2 };
       }
-    },
-    { name: 'access.liveCopy.continue', ...COMMAND_STEP_RETRIES },
-  );
-  // Scheduling refuses an unavailable target before its page can run. Visit
-  // later homes in this sweep while the failed home's native work remains due.
-  const next = async (input: Sweep) => {
-    for (let partition = input.partition; partition < 4096; partition++)
-      if ((await continuation({ ...input, partition })) !== false) return;
+    }
+    if (due) waiting[due.attempt - 2]!.delete(due.home);
+    return due;
+  }
+  return async () => {
+    // Even a continuous stream of retries leaves every second turn to the sweep.
+    const retry = lastWasRetry ? undefined : takeRetry();
+    lastWasRetry = retry !== undefined;
+    if (!retry && !pages && elapsed() < nextVisit) return false;
+    const home = retry?.home ?? partition;
+    let repeat = false;
+    try {
+      if (!retry && waiting.some((queue) => queue.has(home))) return false;
+      const advanced = await advance(home);
+      repeat = advanced && !retry && ++pages < pagesPerVisit;
+      return advanced;
+    } catch (error) {
+      const retryable = error instanceof AggregateError ? error.errors.some(shouldRetry) : shouldRetry(error);
+      const attempt = retry?.attempt ?? 1;
+      if (retryable && attempt < maxAttempts) {
+        const delay = 1000 * intervalSeconds * backoffRate ** (attempt - 1);
+        waiting[attempt - 1]!.set(home, elapsed() + delay);
+      }
+      throw error;
+    } finally {
+      if (!retry && !repeat) {
+        partition = (partition + 1) % PARTITIONS;
+        pages = 0;
+        // Spread a complete rotation over the original ten-minute UTC
+        // period, including when every visited home still has work.
+        // A late turn keeps the next home and never accumulates missed runs.
+        nextVisit = Math.max(nextVisit + visitMs, elapsed() - sweepMs + visitMs);
+      }
+    }
   };
-  DBOS.registerWorkflow(
-    async (input: Sweep) => {
-      // A stream of writes at one home must yield within the same sweep.
-      for (let page = 0; page < 8; page++) if (!(await advance(input.partition))) break;
-      await next({ ...input, partition: input.partition + 1, segment: input.segment + 1 });
-    },
-    { name: WORKFLOW },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      await next({ accounts: [], partition: 0, root: DBOS.workflowID!, segment: 0 });
-    },
-    { name: 'access.liveCopy.sweep' },
-  );
-  await context.client.applySchedules([
-    {
-      scheduleName: 'access.liveCopy.every-10-minutes',
-      workflowName: 'access.liveCopy.sweep',
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
+}
+
+export async function registerLiveCopyRecovery(context: WorkContext, initialPartition?: number) {
+  await retireWorkSchedule(context, {
+    scheduleName: 'access.liveCopy.every-10-minutes',
+    workflowName: 'access.liveCopy.sweep',
+    schedule: '*/10 * * * *',
+    queueName: 'maintenance',
+  });
+  context.addService(() => {
+    // A restart picks up at the current UTC slot. Native state alone
+    // decides whether a transition is due or an inventory is covered.
+    const first = initialPartition ?? Math.floor((Date.now() % sweepMs) / visitMs);
+    return startPageService(
+      context.pool,
+      { consumer: 'access_live_copy', activeMs: 0, idleMs: Math.floor(visitMs / 2) },
+      liveCopyRecoveryPages((partition) => recoverLiveCopyPartition(context, partition), first),
+    );
+  });
 }
