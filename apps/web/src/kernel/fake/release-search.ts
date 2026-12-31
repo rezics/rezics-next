@@ -1,5 +1,5 @@
 import { calendarRangeMatches, readNativeCalendarDate, type CalendarDate, type CalendarRange } from '@rezics/filter';
-import type { ReleaseSearchRequest } from '../../search/release-search';
+import type { ReleaseSearchRequest, ReleaseChildrenRequest } from '../../search/release-search';
 import type { ReleaseSearchCard, ReleaseSearchGroup } from '../../search/release-search-query';
 import type { FakeRoute } from '../fake-modules';
 import { game, gameDefinitions, gameReleases, gameSummary, isGameShowcase } from '../fixtures/game-showcase';
@@ -48,7 +48,7 @@ function standalone(text: string, range?: CalendarRange): ReleaseSearchGroup[] {
 
 /** These public releases have one confirmed work and share identities with the mounted Subject pages. */
 function harbourLights(text: string, range?: CalendarRange): ReleaseSearchGroup[] {
-  const releases = [gameReleases[0]!, gameReleases[2]!, gameReleases[3]!].flatMap((release) => {
+  const releases = [gameReleases[0]!, gameReleases[2]!, gameReleases[3]!, gameReleases[1]!].flatMap((release) => {
     const date = release.statements['schema:datePublished']?.[0]?.value;
     const published = date?.type === 'value' ? readNativeCalendarDate(date.content) : undefined;
     if ((range && !calendarRangeMatches(published, range)) || !release.labels.en?.includes(text)) return [];
@@ -73,9 +73,8 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = active;
       if (!fixture) return;
-      const body = (await request.json()) as ReleaseSearchRequest;
-      if (fixture !== active || body.representation !== 'release-groups-v1' || body.cursor || 'childCursor' in body)
-        return;
+      const body = (await request.json()) as ReleaseSearchRequest | ReleaseChildrenRequest;
+      if (fixture !== active || body.representation !== 'release-groups-v1' || body.cursor) return;
       const clauses = 'and' in body.filter ? body.filter.and : [body.filter];
       if (
         !clauses.some(
@@ -109,7 +108,21 @@ export const routes: FakeRoute[] = [
         return { status: 422, code: 'unsupported_query' };
       }
       const groups = (fixture.kind === 'criteria' ? standalone : harbourLights)(body.text ?? '', range);
-      return { status: 200, __responseBody: { groups, status: 'ready', next: null, as_of: '2026-11-04T00:00:00Z' } };
+      const as_of = '2026-11-04T00:00:00Z';
+      const group = groups[0];
+      if ('childCursor' in body) {
+        if (group?.kind !== 'work' || body.work !== group.id || group.releases.length <= 3) return;
+        if (body.childCursor === 'harbour:3')
+          return { status: 200, __responseBody: { status: 'preparing', children: [], next: 'harbour:ready:3', as_of } };
+        if (body.childCursor !== 'harbour:ready:3') return;
+        return {
+          status: 200,
+          __responseBody: { status: 'ready', children: group.releases.slice(3), next: null, as_of },
+        };
+      }
+      if (group?.kind === 'work' && group.releases.length > 3)
+        groups[0] = { ...group, releases: group.releases.slice(0, 3), next: 'harbour:3' };
+      return { status: 200, __responseBody: { groups, status: 'ready', next: null, as_of } };
     },
   },
 ];

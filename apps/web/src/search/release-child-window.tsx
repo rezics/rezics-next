@@ -14,7 +14,15 @@ import {
   type ReleaseSearchGroup,
 } from './release-search-query';
 import type { ParsedReleaseSearch } from './release-search';
-import { rememberCursor, seenCursor, type CursorHistory } from './visited-pages';
+import { VisitedPageNavigation } from './visited-page-navigation';
+import {
+  firstCursorPage,
+  cursorPageNavigation,
+  rememberCursor,
+  seenCursor,
+  type CursorPage,
+  type CursorHistory,
+} from './visited-pages';
 
 type ChildOwner = ReturnType<typeof useReleaseChildOwner>;
 
@@ -61,7 +69,10 @@ export function useReleaseChildOwner(key: string, reader?: ReaderOrigin) {
   return owner;
 }
 
+type ChildRead = { pages: CursorPage[]; token: string; history?: CursorHistory | undefined };
 type View = {
+  pages: CursorPage[];
+  retry?: ChildRead | undefined;
   status: 'idle' | 'loading' | ReleaseSearchChildrenState['status'];
   // null means the native preview; [] is a legitimate sparse accepted window.
   children: Extract<ReleaseSearchChildrenState, { status: 'ready' }>['page']['children'] | null;
@@ -85,7 +96,8 @@ export function ReleaseChildWindow({
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>({ status: 'idle', children: null, next: group.next });
+  const preview = (): View => ({ status: 'idle', children: null, next: group.next, pages: firstCursorPage() });
+  const [view, setView] = useState<View>(preview);
   const pending = useRef<AbortController | null>(null);
   const region = useRef<HTMLDetailsElement>(null);
   const action = useRef<HTMLButtonElement>(null);
@@ -95,7 +107,31 @@ export function ReleaseChildWindow({
   const visible = owner.read.current();
   const children = visible ? (view.children ?? group.releases) : [];
   const blocked = ['restart', 'denied', 'invalid', 'unsupported'].includes(view.status);
-  const canContinue = visible && parsed && !parsed.invalid.length && !blocked && !view.cycle && view.next !== null;
+  const section =
+    m.release_search_related_releases({}, options) +
+    ' · ' +
+    (localizedLabel(group.work.labels, locale).text || group.id);
+  const available = visible && parsed && !parsed.invalid.length && !blocked;
+  const navigation = cursorPageNavigation(view.pages, view.retry || view.cycle ? null : view.next, (pages, button) => {
+    if (!available || pending.current || !owner.mounted || !owner.read.current()) return;
+    const token = pages.at(-1)?.cursor;
+    if (!token) {
+      setView(preview());
+      region.current?.focus();
+      return;
+    }
+    // Revisiting a page retires its former successors, including their cycle history.
+    const history =
+      token === view.next
+        ? view.history
+        : pages
+            .slice(0, -1)
+            .reduce<CursorHistory | undefined>(
+              (seen, page) => (page.cursor ? rememberCursor(seen, page.cursor) : seen),
+              undefined,
+            );
+    void load({ pages, token, history }, button);
+  });
   const current = (request: AbortController) => owner.mounted && owner.read.current() && !request.signal.aborted;
 
   useLayoutEffect(() => {
@@ -118,14 +154,15 @@ export function ReleaseChildWindow({
     if (!owner.mounted || !owner.read.current() || !region.current?.open) return;
     const active = source.ownerDocument.activeElement;
     if (active !== source && active !== source.ownerDocument.body) return;
-    if (action.current && !action.current.disabled) action.current.focus();
-    else region.current.focus();
+    const next =
+      action.current ?? region.current.querySelector<HTMLButtonElement>('button[data-page-direction="next"]');
+    (next ?? region.current).focus();
   }, [view, open, visible, owner]);
 
-  const load = async (button: HTMLButtonElement) => {
-    const token = view.next;
+  async function load(read: ChildRead, button: HTMLButtonElement) {
+    const { pages, token, history } = read;
     // Capture before React can render: two activations in the same event batch send once.
-    if (!canContinue || !token || pending.current || !owner.mounted || !owner.read.current()) return;
+    if (!available || !parsed || pending.current || !owner.mounted || !owner.read.current()) return;
     const request = new AbortController();
     pending.current = request;
     owner.requests.add(request);
@@ -147,25 +184,32 @@ export function ReleaseChildWindow({
       const next = result.page.next;
       // A preparing response can ask for the same token again without consuming it.
       const waiting = result.status === 'preparing' && next === token;
-      setView({
-        status: result.status,
-        children: result.status === 'ready' ? result.page.children : view.children,
-        next,
-        history: waiting ? view.history : rememberCursor(view.history, token),
-        cycle: !waiting && next !== null && (next === token || seenCursor(view.history, next)),
-      });
+      const cycle = !waiting && next !== null && (next === token || seenCursor(history, next));
+      const seen = waiting ? history : rememberCursor(history, token);
+      if (result.status === 'preparing') {
+        // Retry the intended page. A preparation token is never a page number.
+        setView({
+          ...view,
+          status: result.status,
+          cycle,
+          retry: !cycle && next ? { pages, token: next, history: seen } : undefined,
+        });
+        return;
+      }
+      setView({ pages, status: result.status, children: result.page.children, next, history: seen, cycle });
+    } else if (['restart', 'denied', 'invalid', 'unsupported'].includes(result.status)) {
+      setView({ ...preview(), status: result.status, children: [], next: null });
     } else {
-      const withhold = ['restart', 'denied', 'invalid', 'unsupported'].includes(result.status);
-      setView({ ...view, status: result.status, ...(withhold ? { children: [] } : {}) });
+      setView({ ...view, status: result.status, retry: read });
     }
-  };
+  }
 
   return (
     <li data-release-work={group.id} className="ms-4 min-w-0 list-none pb-2 sm:ms-6">
       <details
         ref={region}
         tabIndex={-1}
-        aria-label={`${m.release_search_related_releases({}, options)}: ${localizedLabel(group.work.labels, locale).text || group.id}`}
+        aria-label={section}
         open={open}
         onToggle={(event) => {
           setOpen(event.currentTarget.open);
@@ -209,27 +253,29 @@ export function ReleaseChildWindow({
             {m.release_search_child_terminal({}, options)}
           </p>
         )}
-        {canContinue && (
+        {available && (
+          <VisitedPageNavigation {...navigation} section={section} locale={locale} busy={view.status === 'loading'} />
+        )}
+        {available && view.retry && (
           <Button
             ref={action}
+            data-release-retry
             type="button"
             variant="outline"
             disabled={view.status === 'loading'}
-            onClick={(event) => void load(event.currentTarget)}
+            onClick={(event) => void load(view.retry!, event.currentTarget)}
           >
-            {view.status === 'loading'
-              ? m.discovery_loading({}, options)
-              : view.status !== 'idle' && view.status !== 'ready'
-                ? m.search_facet_retry({}, options)
-                : m.release_search_continue({}, options)}
+            {m.search_facet_retry({}, options)}
           </Button>
         )}
-        <a
-          href={firstResultsHref}
-          className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm text-start underline' })}
-        >
-          {m.release_search_child_first({}, options)}
-        </a>
+        {(view.cycle || blocked) && (
+          <a
+            href={firstResultsHref}
+            className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm text-start underline' })}
+          >
+            {m.release_search_child_first({}, options)}
+          </a>
+        )}
       </details>
     </li>
   );

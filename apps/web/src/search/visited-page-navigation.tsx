@@ -120,6 +120,7 @@ export function VisitedPageNavigation({
     const direction: 'previous' | 'next' | undefined = adjacent ? (move === 'next' ? 'next' : 'previous') : undefined;
     const label = number === undefined ? labels[move] : pageName(number);
     const props = {
+      'data-page-direction': direction,
       direction: number === undefined ? direction : undefined,
       compact: true,
       className: number === undefined ? undefined : numberedPageClass,
