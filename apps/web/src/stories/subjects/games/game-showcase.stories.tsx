@@ -1,3 +1,4 @@
+import { storyVisitor, useStoryMember } from '../../support/visitor';
 import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { useMemo } from 'react';
@@ -115,7 +116,7 @@ function GameShowcase({
   }[entry];
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
-  const signedIn = state !== 'sparse' && entry !== 'visitor' && entry !== 'videoGuest';
+  const signedIn = useStoryMember() && state !== 'sparse' && entry !== 'visitor' && entry !== 'videoGuest';
   const configure = useMemo(
     () => () => {
       const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
@@ -187,7 +188,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Main: Story = {
   name: 'Harbour Lights · Compare editions and add-ons',
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, globals }) => {
     const page = within(canvasElement);
     const title = gameSummary(game.id, getLocale()).label.value;
     const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
@@ -198,8 +199,12 @@ export const Main: Story = {
     await expect(
       within(statuses).getByRole('button', { name: m.work_audience_playing({ count: '25' }) }),
     ).toBeVisible();
-    await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
-    await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    if (storyVisitor(globals) === 'Signed In') {
+      await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
+      await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    } else {
+      await expect(lead.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    }
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
     const bundleName = gameSummary(gamePackages[2]!.id, getLocale()).label.value;
     const link = await within(section).findByRole('link', { name: bundleName }, { timeout: 15000 });
@@ -217,7 +222,8 @@ export const Main: Story = {
     await expect(header.querySelector('#subject-summary-reading')).toHaveTextContent('Iona returns to North Quay');
     const invitation = await page.findByRole('link', { name: m.subject_community_review() });
     await expect(invitation.closest('[data-slot="subject-ratings-and-reviews"]')).toBeVisible();
-    await expect(invitation).toHaveAttribute('href', expect.stringContaining('/review'));
+    const destination = storyVisitor(globals) === 'Signed In' ? '/review' : '/auth/sign-in';
+    await expect(invitation).toHaveAttribute('href', expect.stringContaining(destination));
     await expect(section.querySelector('a[href*="/requirements"]')).toBeNull();
   },
   parameters: {
@@ -230,6 +236,7 @@ export const Main: Story = {
   },
 };
 export const Visitor: Story = {
+  globals: { visitor: 'guest' },
   name: 'Signed-out overview',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
@@ -917,7 +924,7 @@ export const VideoWork: Story = {
     ).toBeNull();
   },
 };
-export const VideoGuest: Story = { args: { entry: 'videoGuest' } };
+export const VideoGuest: Story = { globals: { visitor: 'guest' }, args: { entry: 'videoGuest' } };
 export const VideoRating: Story = {
   parameters: memberVideo,
   name: 'Rate a video without leaving playback',

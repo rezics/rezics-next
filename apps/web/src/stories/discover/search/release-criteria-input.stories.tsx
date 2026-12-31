@@ -58,7 +58,7 @@ const meta = {
   title: 'Discover/Search/Release Criteria Input',
   id: 'patterns-search-release-criteria-input',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory prepareSessionOnEntry visitor="Signed Out" path={path} prepareFixture={prepareReleases} />,
+  render: () => <PageStory prepareSessionOnEntry path={path} prepareFixture={prepareReleases} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -108,7 +108,6 @@ export const GroupedReleases: Story = {
   render: () => (
     <PageStory
       prepareSessionOnEntry
-      visitor="Signed Out"
       path={groupPath}
       prepareFixture={prepareGroup}
       onReady={rememberVisit}

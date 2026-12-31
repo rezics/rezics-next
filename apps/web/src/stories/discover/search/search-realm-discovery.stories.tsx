@@ -69,7 +69,7 @@ function FixturePage({ initial, read }: { initial: RealmDiscoveryState; read: Re
 }
 
 export const EmptyQuery: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search" />,
+  render: () => <PageStory path="/search" />,
   play: async (context) => {
     await pageReady(context);
     const main = within(within(context.canvasElement).getByRole('main'));

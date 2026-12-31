@@ -295,7 +295,7 @@ export const ScopeRemoved: Story = {
   },
 };
 export const FiltersOpen: Story = {
-  render: () => <PageStory visitor="Signed Out" path={searchFacetStoryPaths.active} />,
+  render: () => <PageStory path={searchFacetStoryPaths.active} />,
   play: async (context) => {
     await searchTypedReady(context);
     const { header, input } = await openStorySearch(context.canvasElement);
@@ -561,7 +561,7 @@ export const ListBoundary: Story = {
 };
 
 export const CatalogueHandoff: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm?view=catalogue" />,
+  render: () => <PageStory path="/realms/by-address/readers-realm?view=catalogue" />,
   play: async (context) => {
     await pageReady(context);
     await within(context.canvasElement).findByRole('link', { name: m.realm_catalogue_browse() });

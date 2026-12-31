@@ -13,3 +13,9 @@ export function useStoryVisitor(fixed?: StoryVisitor) {
   const selected = useContext(StoryVisitorContext);
   return fixed ?? selected;
 }
+
+/** Showcases can also prepare a reader-specific recording before mounting their route. */
+export function useStoryMember(fixed?: boolean) {
+  const visitor = useStoryVisitor();
+  return fixed ?? (visitor === 'Signed In');
+}

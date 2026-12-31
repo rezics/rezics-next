@@ -137,7 +137,7 @@ export const Restart: Story = {
   ),
 };
 export const PageFilters: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=The&type=schema%3ABook" />,
+  render: () => <PageStory path="/search?q=The&type=schema%3ABook" />,
   play: async (context) => {
     await pageReady(context);
     const editor = within(await openStoryFilters(context.canvasElement));

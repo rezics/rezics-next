@@ -104,7 +104,7 @@ const meta = {
   title: 'Discover/Search/Search Typeahead',
   id: 'pages-discovery-search-typeahead',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed Out" path="/search" />,
+  render: () => <PageStory path="/search" />,
   beforeEach: ({ parameters }) => {
     const original = globalThis.fetch;
     releaseLate = undefined;

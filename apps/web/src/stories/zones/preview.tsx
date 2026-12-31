@@ -16,6 +16,7 @@ import { ApplicationShell } from '../../routes/__root';
 import { exposureQuery, sessionQuery } from '../../session/query';
 import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
 import { prepareZoneFollow } from '../../kernel/fake/zone-follow';
+import { useStoryVisitor, type StoryVisitor } from '../support/visitor';
 import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/route-state';
 import { SampleFrame } from '../../zones/previews/sample-frame';
@@ -73,23 +74,22 @@ const previewRoute = createRoute({
 });
 const routeTree = previewRoot.addChildren([previewRoute]);
 
-type Visitor = 'Signed In' | 'Signed Out';
-
 export function ZonePreview({
   kind,
   path = '',
   search = '',
   preview = kind === 'assets' ? undefined : zonePreviews[kind],
-  visitor = 'Signed In',
+  visitor: fixedVisitor,
   toolbar,
 }: {
   kind: keyof typeof zonePreviews | 'assets';
-  visitor?: Visitor;
+  visitor?: StoryVisitor;
   path?: string;
   search?: string;
   preview?: SampleZone;
   toolbar?: ReactNode;
 }) {
+  const visitor = useStoryVisitor(fixedVisitor);
   const locale = getLocale();
   const entry = previewAddress(locale)(preview?.slug ?? kind, path, new URLSearchParams(search));
   return <PreviewRouter key={visitor + entry} visitor={visitor} entry={entry} preview={preview} toolbar={toolbar} />;
@@ -104,7 +104,7 @@ function PreviewRouter({
   entry: string;
   preview: SampleZone | undefined;
   toolbar?: ReactNode;
-  visitor: Visitor;
+  visitor: StoryVisitor;
 }) {
   const [targets] = useState(() => new Map(Object.keys(zonePreviews).map((slug) => [slug, crypto.randomUUID()])));
   useEffect(() => {
@@ -140,6 +140,7 @@ function PreviewRouter({
     });
     return () => {
       unbind();
+      router.history.destroy();
       client.clear();
     };
   }, [client, router, visitor]);

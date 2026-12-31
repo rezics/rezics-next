@@ -1,3 +1,4 @@
+import { useStoryMember } from '../../support/visitor';
 import { coverSrc } from '../../../media/cover-src';
 import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { pickText } from '@rezics/composition';
@@ -36,7 +37,7 @@ import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 function SoftwareShowcase({
   rich = true,
-  member = rich,
+  member: fixedMember,
   artworkRetry = false,
   current = 'available',
   view = 'overview',
@@ -72,6 +73,8 @@ function SoftwareShowcase({
   presentation?: boolean;
 }) {
   const locale = getLocale();
+  const selected = useStoryMember();
+  const member = fixedMember ?? (rich && selected);
   const item = release === 'preview' ? fieldnotesPreview : release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
   const label = item === fieldnotes && locale === 'ja' ? '野帳ノート' : item.label;
   const prepare = useCallback(
@@ -702,8 +705,7 @@ export const EmptyGalleryReturn: Story = {
 };
 
 export const SignedOutShortDescription: Story = {
-  args: { member: false },
-  globals: { locale: 'ja' },
+  globals: { locale: 'ja', visitor: 'guest' },
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);

@@ -1,3 +1,4 @@
+import { useStoryMember } from '../../support/visitor';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -95,7 +96,7 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
 function AnimeStory({
   entry = 'series',
   view = 'overview',
-  member = true,
+  member: fixedMember,
   scenario = 'rich',
   realm = false,
   onReady,
@@ -108,6 +109,7 @@ function AnimeStory({
   onReady?: (context: PageStoryContext) => () => void;
 }) {
   const locale = getLocale();
+  const member = useStoryMember(fixedMember);
   const prepareFixture = useCallback(() => {
     selectAnimeShowcase(scenario);
     return () => selectAnimeShowcase();
@@ -319,7 +321,7 @@ export const Film: Story = {
   render: () => <AnimeStory entry="film" member={false} />,
 };
 
-export const FilmMember: Story = { render: () => <AnimeStory entry="film" /> };
+export const FilmMember: Story = { globals: { visitor: 'member' }, render: () => <AnimeStory entry="film" /> };
 
 export const FilmInteractions: Story = {
   tags: ['!dev', 'interaction'],
@@ -558,10 +560,12 @@ export const RealmReviews: Story = {
   },
 };
 export const SignedOut: Story = {
+  globals: { visitor: 'guest' },
   name: 'Series for visitors',
-  render: () => <AnimeStory member={false} />,
+  render: () => <AnimeStory />,
 };
 export const VisitorActions: Story = {
+  globals: { visitor: 'guest' },
   tags: ['!dev', 'interaction'],
   render: () => <AnimeStory member={false} />,
   play: ({ canvasElement }) => seriesReadsReady(canvasElement),

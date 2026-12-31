@@ -176,7 +176,6 @@ function NamesakeResults({ prepare = prepareBooks }: { prepare?: PreparePageFixt
   return (
     <PageStory
       prepareSessionOnEntry
-      visitor="Signed Out"
       path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
       prepareFixture={prepare}
     />
@@ -184,6 +183,7 @@ function NamesakeResults({ prepare = prepareBooks }: { prepare?: PreparePageFixt
 }
 
 export const Namesakes: Story = {
+  globals: { visitor: 'guest' },
   render: () => <NamesakeResults />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
@@ -276,7 +276,7 @@ export const RevisitNinthTag: Story = {
       }),
     });
     return (
-      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
+      <PageStory prepareSessionOnEntry path={'/search?' + search} prepareFixture={prepareBooks} />
     );
   },
   play: async ({ canvasElement, userEvent }) => {
@@ -358,7 +358,6 @@ export const TitleAndTags: Story = {
   render: () => (
     <PageStory
       prepareSessionOnEntry
-      visitor="Signed Out"
       path="/search?q=Prince&type=schema%3ABook"
       prepareFixture={prepareBooks}
     />
@@ -390,7 +389,7 @@ export const CharacterRange: Story = {
       condition: selected.get('condition')!,
     });
     return (
-      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
+      <PageStory prepareSessionOnEntry path={'/search?' + search} prepareFixture={prepareBooks} />
     );
   },
 };
@@ -409,7 +408,6 @@ function EmptyVisit() {
     <div ref={host} data-book-search-visit>
       <PageStory
         prepareSessionOnEntry
-        visitor="Signed Out"
         prepareFixture={prepareBooks}
         path={'/search?' + selected}
         onReady={onReady}
