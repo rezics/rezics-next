@@ -1,3 +1,6 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { MessageCircle } from 'lucide-react';
+import { m } from '../paraglide/messages.js';
 import { useMemo, type ComponentProps } from 'react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { siteLink } from '../paths/site-link';
@@ -5,6 +8,28 @@ import { subjectHref } from '../subject/subject-href';
 import { VideoCommentList } from '../threads/video-comments';
 import { momentReference, readVideoLink, videoHref, videoTime } from './links';
 import { useWatchTime } from './watch-layout';
+
+export function VideoCommentButton({ locale }: { locale: string }) {
+  const label = m.video_comments_heading({}, { locale: locale as never });
+  return (
+    <Button
+      type="button"
+      className="ui-control hidden rounded-full bg-muted md:inline-flex"
+      variant="ghost"
+      size="icon-lg"
+      aria-label={label}
+      title={label}
+      aria-controls="video-comments"
+      onClick={(event) => {
+        const comments = event.currentTarget.ownerDocument.getElementById('video-comments');
+        comments?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+        comments?.scrollIntoView({ block: 'start' });
+      }}
+    >
+      <MessageCircle aria-hidden />
+    </Button>
+  );
+}
 
 export function VideoComments(props: Omit<ComponentProps<typeof VideoCommentList>, 'timeLink'>) {
   const time = useWatchTime();

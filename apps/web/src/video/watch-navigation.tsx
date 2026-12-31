@@ -1,4 +1,5 @@
-import { WatchReader, type WatchSection } from './watch-reader';
+import { WatchTools } from './watch-layout';
+import { WatchIcon, WatchReader, type WatchSection } from './watch-reader';
 import { SequenceContext } from './sequence-panel';
 import type { VideoPlayback, VideoSource } from '@rezics/definitions/video';
 import {
@@ -24,6 +25,7 @@ type Media = {
   key: string;
   source: VideoSource | undefined;
   images: boolean;
+  start: number;
   video: HTMLVideoElement | undefined;
   playback: VideoPlayback | undefined;
   prepare: (seconds?: number) => void;
@@ -49,7 +51,6 @@ export function useWatchNavigation(media: Media | undefined) {
       ? reading
       : undefined;
   const pane = useRef<HTMLElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
   const prepare = useRef(media?.prepare);
   prepare.current = media?.prepare;
 
@@ -57,10 +58,29 @@ export function useWatchNavigation(media: Media | undefined) {
     if (reading && !current) setReading(undefined);
   }, [reading, current]);
 
+  const source = media?.source;
+  const video = media?.video;
+  const start = media?.start ?? 0;
+  const time = useMemo<WatchPanel['time']>(() => {
+    if (!source) return;
+    const duration = source.durationMs / 1000;
+    return {
+      timelineId: source.timelineId,
+      duration,
+      current: () => video?.currentTime ?? start,
+      seek(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0 || seconds >= duration) return;
+        if (video) video.currentTime = seconds;
+        else prepare.current?.(seconds);
+      },
+    };
+  }, [source, video, start]);
+
   const panel = useMemo<WatchPanel>(
     () => ({
       id,
       tab: current?.tab,
+      time,
       show(tab, trigger) {
         if (!key) return;
         setReading({ key, tab, trigger, transcript: tab === 'transcript' || !!current?.transcript });
@@ -71,32 +91,23 @@ export function useWatchNavigation(media: Media | undefined) {
         if (!restore) return;
         requestAnimationFrame(() => {
           const button = current?.trigger;
-          const target = button?.isConnected && button.getClientRects().length ? button : toggle.current;
-          target?.focus({ preventScroll: true });
-          target?.scrollIntoView({ block: 'nearest' });
+          if (button?.isConnected) button.focus({ preventScroll: true });
         });
       },
     }),
-    [id, key, current],
+    [id, key, current, time],
   );
 
   useLayoutEffect(() => {
     const reader = pane.current;
     if (!current || !reader || reader.contains(reader.ownerDocument.activeElement)) return;
     (reader.querySelector<HTMLElement>('[aria-selected=true]') ?? reader).focus({ preventScroll: true });
-    const stage = reader.parentElement;
-    if (stage && !stage.querySelector('[data-theater]')) stage.scrollIntoView({ block: 'start' });
-    else reader.scrollIntoView({ block: 'nearest' });
   }, [current]);
 
   if (!media) return;
-  const { source, video, playback } = media;
+  const { playback } = media;
   const sheet = media.images ? (playback ? playback.previews[0] : source?.chapterPreview) : undefined;
-  function seek(seconds: number) {
-    if (video) video.currentTime = seconds;
-    else prepare.current?.(seconds);
-  }
-  return { media, panel, pane, toggle, current, chapters, sheet, transcript, seek };
+  return { media, panel, pane, current, chapters, sheet, transcript, seek: (seconds: number) => time?.seek(seconds) };
 }
 
 type Navigation = ReturnType<typeof useWatchNavigation>;
@@ -120,22 +131,14 @@ export function WatchNavigation({
   }, [register, panel]);
   return (
     <NavigationContext value={value}>
-      {value?.current && <Reader key={value.media.key} navigation={value} reading={value.current} locale={locale} />}
+      {value && <Reader key={value.media.key} navigation={value} locale={locale} />}
       {description}
     </NavigationContext>
   );
 }
 
-function Reader({
-  navigation,
-  reading,
-  locale,
-}: {
-  navigation: NonNullable<Navigation>;
-  reading: Reading;
-  locale: string;
-}) {
-  const { media, panel, pane, chapters, sheet, transcript, seek } = navigation;
+function Reader({ navigation, locale }: { navigation: NonNullable<Navigation>; locale: string }) {
+  const { media, panel, pane, chapters, sheet, transcript, seek, current: reading } = navigation;
   const { video, playback } = media;
   const o = { locale: locale as never };
   const sequence = useContext(SequenceContext);
@@ -153,8 +156,9 @@ function Reader({
       body: (
         <Chapters
           page
+          start={media.start}
           locale={locale}
-          visible={reading.tab === 'chapters'}
+          visible={reading?.tab === 'chapters'}
           chapters={chapters}
           video={video}
           sheet={sheet}
@@ -172,7 +176,7 @@ function Reader({
       tab: 'transcript',
       label: m.video_player_transcript({}, o),
       body:
-        reading.transcript &&
+        reading?.transcript &&
         (media.failed ? (
           <div className={styles.status} role="status">
             {m.video_transcript_error({}, o)}
@@ -182,22 +186,48 @@ function Reader({
           </div>
         ) : video && playback ? (
           <Suspense fallback={loading}>
-            <Transcript page visible={reading.tab === 'transcript'} video={video} playback={playback} locale={locale} />
+            <Transcript
+              page
+              visible={reading?.tab === 'transcript'}
+              video={video}
+              playback={playback}
+              locale={locale}
+            />
           </Suspense>
         ) : (
           loading
         )),
     });
   }
+  if (!sections.length) return null;
   return (
-    <WatchReader
-      id={panel.id}
-      pane={pane}
-      locale={locale}
-      active={reading.tab}
-      sections={sections}
-      select={(tab) => panel.show(tab, reading.trigger)}
-      close={() => panel.close()}
-    />
+    <WatchTools>
+      <div className={styles.actions} data-slot="watch-tools" hidden={!!reading}>
+        {sections.map(({ tab, label }) => (
+          <button
+            type="button"
+            key={tab}
+            className="ui-touch-target"
+            aria-expanded={reading?.tab === tab}
+            aria-controls={reading && panel.id}
+            onClick={(event) => panel.show(tab, event.currentTarget)}
+          >
+            <WatchIcon tab={tab} />
+            {label}
+          </button>
+        ))}
+      </div>
+      {reading && (
+        <WatchReader
+          id={panel.id}
+          pane={pane}
+          locale={locale}
+          active={reading.tab}
+          sections={sections}
+          select={(tab) => panel.show(tab, reading.trigger)}
+          close={() => panel.close()}
+        />
+      )}
+    </WatchTools>
   );
 }

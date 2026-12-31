@@ -37,14 +37,17 @@ a standalone HTTPS canvas with browser permission. Use Stream Failure to exercis
 | Select episode 22 by keyboard, close the list and return to its visible 21–22 range and row. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#ChooseNearbyEpisode (interaction) |
 | Seek to a chapter, switch to Transcript and select the next episode in the same panel. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#EpisodeWithVideo |
 | Start the trailer. Toggle settings twice, widen the picture and return from browser and device fullscreen. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
-| Expand three lines, browse chapters before Play and return focus after folding the description. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
+| Open Chapters and Transcript above recommendations. Follow 00:37 from a Post and 00:12 from its reply. Write a comment with a time link, reply and change the order. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript |
+| Browse chapters before Play. Keep the paused cut, search and position while switching tabs. Close to the opener. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#WatchPanelNavigation (interaction) |
+| Retry the gallery while other suggestions remain usable. Continue to the second gallery window. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoRecommendationRetry |
+| Read the comments before choosing to sign in. | anonymous | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoGuest |
 | Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
 | Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
 | Open the selected trailer on its own page and go back. Keep the trailer selected and restore focus to its title. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReturnToTrailer (interaction) |
 | Select the Fieldnotes walkthrough on Overview and check its address without embedding it. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#OverviewVideo (interaction) |
 | Follow the same walkthrough from Gallery and check the credit. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#GalleryVideoSelection |
 | Change quality, seek by chapter, search the fullscreen transcript in another language and save two frames from the gallery. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
-| Send a local timed comment, change speed and seek back to it. Only this example enables comments. | anonymous | apps/web/src/stories/catalogue/presentation/video-danmaku.stories.tsx#Danmaku |
+| Send a local timed comment, change speed and seek back to it. Only this example enables on-screen timed comments. | anonymous | apps/web/src/stories/catalogue/presentation/video-danmaku.stories.tsx#Danmaku |
 | Preview a captions filter, close the source picker and reopen it with all options intact. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#PreviewSourceFilters (interaction) |
 | Choose an external option after a simulated stream failure. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#StreamFailure |
 | See that a withdrawn source no longer opens. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#RemovedBeforeOpening |

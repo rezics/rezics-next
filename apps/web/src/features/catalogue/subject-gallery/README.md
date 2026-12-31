@@ -31,7 +31,8 @@ poster. A provider choice or local file never borrows another source’s image.
 An independent Video work puts the admitted cover and Play target first. Its title, credits and
 current source follow the picture. The [description](../../../video/description.tsx) fits three lines
 from the short text, selected readable synopsis and available cut facts. Open it for the formatted
-passage, chapters, **Show transcript** and details. Omit unavailable sections. See
+passage and details. **Chapters** and **Transcript** share a reader above recommendations on
+desktop or below the picture on narrow screens. Omit unavailable sections. See
 [Watch a cut](../../../../../../docs/capabilities/creation/video.md#watch-a-cut).
 Movie and Episode overviews keep their own lead. External destinations show their provider and explicit
 action. Without poster access a hosted stream uses the same Play target on a neutral surface.

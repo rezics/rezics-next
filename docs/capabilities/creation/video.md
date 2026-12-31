@@ -61,15 +61,23 @@ Select the active tool again to close it. T widens the picture under the header 
 W fills the browser window. F toggles device fullscreen. Returning from fullscreen keeps the same cut
 and playback position.
 
-Click anywhere in the three-line preview to read the full description, chapters and available details.
-Choose a chapter to jump there, or **See all** to browse chapters before playing.
-For a cut with subtitles, **Show transcript** opens the same panel. Search for a phrase or chapter
-and select a timestamped line to seek. Switch languages without changing captions. Scroll ahead and
-return to the current line, copy the transcript or download TXT, SRT or VTT.
+Expand the three-line description to read the synopsis, source details and links to reviews,
+topics and questions. **Chapters** and **Transcript** have their own
+[watch panel](https://storybook.rezics.com/?path=/story/pages-library-games--video-transcript).
+Check the chapter images before playing when the source permits previews. Selecting a chapter or
+transcript line seeks on the same cut. A paused picture stays paused. Opening the transcript prepares
+the cut without starting playback. Search, change transcript language independently of captions,
+return to the current line, copy the text or download TXT, SRT or VTT.
 
-The panel sits beside the picture, beside the title below a theater view, or below the picture on
-narrow screens. **Show less** folds just the description. Close the panel with × or Escape.
-In fullscreen, open the transcript from settings.
+On desktop the panel opens above recommendations. Switching tabs keeps the search and leaves
+the description alone. Close the panel with × or Escape. Theater mode places the panel beside
+the title below the picture. On narrow screens the tools follow the picture and recommendations
+follow the first comments. In fullscreen, open the transcript from settings.
+
+Write a comment under the video or reply directly to a Post. **Insert playback time** adds a link
+to the current moment. On the matching video and cut, select the time to seek in place.
+[Other topics, reviews and Posts citing the work](../catalogue/screen.md#watch-a-video)
+keep separate destinations.
 
 Scroll past a playing hosted Video work or browse another page to keep watching in the miniplayer.
 Drag it to another corner, resize it or select the picture to return. Closing it stops playback.

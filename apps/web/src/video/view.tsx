@@ -315,6 +315,7 @@ function Viewer(props: ViewProps) {
           source: !file && selected?.mode === 'stream' ? selected.source : undefined,
           images: props.showPoster !== false,
           video: work?.video,
+          start: work?.start ?? (selected ? resumePoint(reference, selected, shownCue) : 0),
           playback: work?.playback,
           failed: !!fault,
           prepare(seconds) {
@@ -324,7 +325,7 @@ function Viewer(props: ViewProps) {
               return;
             }
             attempted.current.clear();
-            void start(selected, undefined, seconds !== undefined, preferences, seconds);
+            void start(selected, undefined, false, preferences, seconds);
           },
         }
       : undefined,
@@ -578,7 +579,7 @@ function Viewer(props: ViewProps) {
               ? m.video_player_expired({}, o)
               : fault === 'unsupported'
                 ? m.video_player_unsupported({}, o)
-                : m.subject_gallery_failed({}, o)}
+                : m.video_player_load_failed({}, o)}
           </p>
         )}
         {!active &&
@@ -589,7 +590,7 @@ function Viewer(props: ViewProps) {
               option={selected}
               reference={reference}
               locale={locale}
-              retry={!!fault && manual === selected.key}
+              retry={!!fault}
               busy={!!starting}
               poster={poster}
               posterRetry={

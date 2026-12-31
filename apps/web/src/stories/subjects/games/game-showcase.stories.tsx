@@ -7,6 +7,7 @@ import { incompleteModel, localModels } from '../../catalogue/files-and-evidence
 import { beaconSheet } from './local-sprite';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
+import { prepareVideoComments } from '../../../kernel/fake/video-comments';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
 import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import {
@@ -117,14 +118,19 @@ function GameShowcase({
   const configure = useMemo(
     () => () => {
       const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
-      if (!signedIn) return release;
+      const comments = prepareVideoComments();
+      const cleanup = () => {
+        comments();
+        release();
+      };
+      if (!signedIn) return cleanup;
       // This visitor has a Library state for the game, but no supplied copies or progress sessions.
       setCopiesStoryMode('none');
       setLibraryProgressStoryMode('none');
       return () => {
         setCopiesStoryMode('many');
         setLibraryProgressStoryMode('recorded');
-        release();
+        cleanup();
       };
     },
     [state, signedIn, artwork],
@@ -895,7 +901,7 @@ export const VideoWork: Story = {
       await expect(await canvas.findByRole('button', { name: (name) => controls.includes(name) })).toBeVisible();
       await expect(canvas.queryByRole('button', { name: m.shell_open_navigation() })).toBeNull();
     }
-    await expect(await canvas.findByRole('link', { name: 'Did anyone spot the second light?' })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: m.video_comments_heading() })).toBeVisible();
     await expect(
       canvasElement.querySelector('[data-slot="work-rating-headline"], [data-slot="personal-rating-trigger"]'),
     ).toBeNull();
@@ -946,41 +952,47 @@ export const StandaloneVideo: Story = {
 export const VideoTranscript: Story = {
   name: 'Video chapters and transcript share the watch panel',
   args: { entry: 'trailer' },
+};
+export const VideoRecommendationRetry: Story = {
+  name: 'Retry related videos without interrupting playback',
+  args: { entry: 'trailer', state: 'recommendation-failure' },
+};
+export const WatchPanelNavigation: Story = {
+  name: 'Switch chapters and transcript without leaving the player',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
-    await canvas.findByRole('button', playTrailer);
+    const wait = { timeout: 15_000 };
+    const chapter = { name: m.video_player_chapters() };
+    const text = { name: m.video_player_transcript() };
+    const open = await canvas.findByRole('button', chapter, wait);
     const description = within(canvasElement.querySelector<HTMLElement>('[data-slot="video-description"]')!);
-    const show = { name: m.video_transcript_show() };
-    await expect(canvas.queryByRole('button', show)).toBeNull();
     const preview = description.getByRole('button', { name: (name) => name.endsWith(m.home_card_expand()) });
-    const label = description.getByText(m.home_card_expand(), { exact: true });
-    await waitFor(() => {
-      const lines = Array.from(preview.querySelector('bdi')!.getClientRects()).filter((rect) => rect.width > 0);
-      expect(new Set(lines.map((line) => Math.round(line.top))).size).toBe(3);
-      const action = label.getBoundingClientRect();
-      expect(action.top).toBeLessThan(lines.at(-1)!.bottom);
-      expect(action.bottom).toBeGreaterThan(lines.at(-1)!.top);
-    });
     await userEvent.click(preview);
-    const prompt = await description.findByRole('button', show);
-    await expect(prompt).toBeVisible();
-    await expect(canvasElement.querySelector('[data-slot="watch-reader"]')).toBeNull();
-    const chapters = description.getByRole('button', { name: m.home_see_all() });
-    await userEvent.click(chapters);
-    const reader = await canvas.findByRole('complementary', { name: m.video_player_chapters() });
-    await expect(within(reader).getByRole('tab', { name: m.video_player_chapters() })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await expect(within(reader).getByRole('tab', { name: m.video_player_transcript() })).toBeVisible();
-    await expect(within(reader).getByText('Halfway')).toBeVisible();
-    // The chapter index is available before the user asks for any stream.
+    await expect(description.queryByRole('button', text)).toBeNull();
+    await expect(description.queryByRole('list', chapter)).toBeNull();
+    await userEvent.click(preview);
+    await userEvent.click(open);
+    const panel = await canvas.findByRole('complementary', chapter, wait);
+    const reader = within(panel);
     await expect(canvasElement.querySelector('[data-slot="watch-slot"], video')).toBeNull();
-    await userEvent.click(preview);
-    await expect(reader).toBeVisible();
-    await userEvent.click(within(reader).getByRole('button', { name: m.video_player_close() }));
-    await waitFor(() => expect(preview).toHaveFocus());
-    await userEvent.click(preview);
-    prompt.scrollIntoView({ block: 'center' });
+    await expect(reader.getByRole('list', chapter).querySelectorAll('img')).toHaveLength(4);
+    await userEvent.click(reader.getByRole('tab', text));
+    const search = await reader.findByRole('searchbox', {}, wait);
+    await userEvent.type(search, '37');
+    const video = canvasElement.querySelector('video')!;
+    const before = canvasElement.ownerDocument.scrollingElement?.scrollTop;
+    await userEvent.click(reader.getByRole('tab', chapter));
+    await expect(reader.getByRole('tab', chapter)).toHaveAttribute('aria-selected', 'true');
+    await expect(canvasElement.ownerDocument.scrollingElement?.scrollTop).toBe(before);
+    await userEvent.click(within(reader.getByRole('list', chapter)).getAllByRole('button')[2]!);
+    await waitFor(() => expect(video.currentTime).toBeCloseTo(30, 0), wait);
+    await expect(video.paused).toBe(true);
+    await userEvent.click(reader.getByRole('tab', text));
+    await expect(reader.getByRole('searchbox')).toHaveValue('37');
+    await expect(canvasElement.querySelector('video')).toBe(video);
+    await userEvent.click(reader.getByRole('button', { name: m.video_player_close() }));
+    await waitFor(() => expect(open).toHaveFocus());
   },
 };
 export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
@@ -1136,7 +1148,9 @@ export const GalleryNavigation: Story = {
     await userEvent.keyboard('{ArrowRight}');
     const expectTrailer = async (container: HTMLElement) => {
       const player = within(container);
-      await expect(await player.findByRole('link', { name: 'Harbour Lights · Launch trailer' })).toBeVisible();
+      await expect(
+        await player.findByRole('link', { name: gameSummary(gameId(930), getLocale()).label.value }),
+      ).toBeVisible();
       await expect(container.querySelector('iframe')).toBeNull();
       await userEvent.click(
         await player.findByRole('button', { name: (name) => name.endsWith(m.document_video_choose()) }),
@@ -1191,7 +1205,7 @@ export const ReturnToTrailer: Story = {
     const gallery = within(await admittedGallery(canvasElement));
     const strip = within(gallery.getByRole('group', { name: m.subject_gallery_choose() }));
     await userEvent.click(strip.getAllByRole('button')[1]!);
-    const name = 'Harbour Lights · Launch trailer';
+    const name = gameSummary(gameId(930), getLocale()).label.value;
     await gallery.findByRole('button', playTrailer, wait);
     await userEvent.click(await gallery.findByRole('link', { name }, wait));
     await page.findByRole('heading', { name, level: 1 }, wait);

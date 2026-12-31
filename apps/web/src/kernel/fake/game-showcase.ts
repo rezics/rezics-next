@@ -714,6 +714,33 @@ function selectedArtwork(locale: string) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/knowledgeDocuments$/,
+    story: ({ request, match }) => {
+      const query = new URL(request.url).searchParams;
+      if (!gameVisit || gameSubjectMap.get(match?.[1] ?? '')?.type !== 'rezics:VideoWork') return;
+      if (query.size !== 1 || query.get('limit') !== '20') return;
+      return {
+        status: 200,
+        state: 'ready',
+        documents: [],
+        next: null,
+        headers: { 'cache-control': 'private, no-store' },
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/accounts\/([^/]+)\/knowledge\/notebooks$/,
+    story: ({ request, match }) => {
+      const query = new URL(request.url).searchParams;
+      if (!gameVisit || gameSubjectMap.get(query.get('subjectId') ?? '')?.type !== 'rezics:VideoWork') return;
+      if (match?.[1] !== storyAccountId() || !request.headers.has('authorization')) return;
+      if (query.size !== 2 || query.get('limit') !== '20') return;
+      return { status: 200, notebooks: [], next: null, headers: { 'cache-control': 'private, no-store' } };
+    },
+  },
   { method: 'GET', path: '/v1/subjects/' + game.id + '/candidates', story: editArtwork },
   {
     method: 'POST',
