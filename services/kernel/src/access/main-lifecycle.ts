@@ -67,3 +67,8 @@ export async function advanceMainLifecycle(
   const { receiveMainLifecycle } = await import('./main-lifecycle-apply.ts');
   return receiveMainLifecycle(pool, partition, read, deadline);
 }
+
+export async function mainLifecycleSweep(pool: Pool, read: MainLifecycleReader) {
+  const { lifecycleSweep } = await import('./main-lifecycle-sweep.ts');
+  return lifecycleSweep(pool, read);
+}

@@ -18,7 +18,7 @@ import suspendStatement from '../../src/access/suspension-update.sql';
 import createAssignment from '../../src/access/delegation-create.sql';
 import revokeAssignment from '../../src/access/delegation-revoke.sql';
 import { bindMainAuthority, mainTicket, type MainProposal } from '../../src/command/main-protocol.ts';
-import { mainReconciliation } from '../../src/command/main-reconciliation.ts';
+import { activeMainRecovery, mainReconciliation } from '../../src/command/main-reconciliation.ts';
 import { receiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { idempotencyKeyOf } from '../../src/http/idempotency-key.ts';
 import { preparedName } from '../../src/command/main-stage.ts';
@@ -1284,7 +1284,7 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     }
 
     const secret = Buffer.alloc(32, 101).toString('base64url');
-    const config = { origin: 'http://platform.test', secret };
+    const config = { origin: 'http://platform.test', secret, revision: 'a'.repeat(40) };
     const handle = mainAuthorityHandler(secret, {
       ...provider,
       authClosure: (request, end) => readMainAuthClosure(platform, request, end),
@@ -1340,6 +1340,12 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     const settle = () => recovery().settle(deadline(), true);
     const acknowledge = () => recovery().acknowledge(deadline());
     const retry = connectMainAuthority(config, handle);
+    const worker = activeMainRecovery(main, retry);
+    const advertise = async (candidate = worker) => {
+      await candidate.settle(deadline());
+      await candidate.acknowledge(deadline());
+      await candidate.refresh(deadline());
+    };
     const prepared = async () =>
       (await db.admin.query('SELECT gid FROM pg_prepared_xacts WHERE database=current_database() ORDER BY gid')).rows;
     const receipts = async ({ ticket, identity, operation }: MainProposal, header: string) => {
@@ -1390,6 +1396,26 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     );
     expect(unsupported.body.code).toBe('platform_closed');
     expect(await prepared()).toEqual([]);
+    // Installation and authorized reads do not imply fresh write admission.
+    expectStatus(await save(), 503);
+    await worker.settle(deadline());
+    await worker.refresh(deadline());
+    expectStatus(await save(), 503);
+    const previous = connectMainAuthority({ ...config, revision: 'b'.repeat(40) }, handle);
+    await advertise(activeMainRecovery(main, previous));
+    expectStatus(await save(), 503);
+    await advertise();
+    await main.query("UPDATE access.main_recovery SET worker_role = 'other-owner'");
+    expectStatus(await save(), 503);
+    await advertise();
+    await main.query("UPDATE access.main_recovery SET database_name = 'other-main'");
+    expectStatus(await save(), 503);
+    await advertise();
+    await main.query("UPDATE access.main_recovery SET observed_at = statement_timestamp() - interval '11 seconds'");
+    expectStatus(await save(), 503);
+    expect(await prepared()).toEqual([]);
+    expect(unexpected).toEqual([]);
+    await advertise();
     interrupt = 'before';
     const interrupted = await save();
     expectStatus(interrupted, 500);
@@ -1420,6 +1446,7 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     expect(await receipts(canceled, firstKey)).toEqual([]);
     await expectScalarEffects(saved.id, null, []);
 
+    await advertise();
     interrupt = 'after';
     const lost = await save();
     expectStatus(lost, 500);
@@ -1444,9 +1471,26 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     expect(await prepared()).toEqual([]);
     await expectScalarEffects(saved.id, '7', [committed]);
     expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: owner }]);
+    // Platform acknowledges the effect but the worker loses that response.
+    // The next empty end-of-sweep poll cannot hide the retained delivery.
+    const interruptedDelivery = activeMainRecovery(main, {
+      ...retry,
+      async delivered(item, end) {
+        await retry.delivered(item, end);
+        throw new Error('Lost delivered reply');
+      },
+    });
+    await expect(interruptedDelivery.acknowledge(deadline())).rejects.toThrow('Lost delivered reply');
+    await main.query(
+      "UPDATE access.main_authority_delivery SET queued_at=statement_timestamp() - interval '31 seconds'",
+    );
+    await advertise(interruptedDelivery);
+    expect(interruptedDelivery.lag()).toMatchObject({ oldestDeliveryAt: expect.any(Number) });
+    expectStatus(await request('owner', 'POST', path + ':record', { revision: 2, amount: '9' }, key(), context), 503);
+    expect(await prepared()).toEqual([]);
     expect(await acknowledge()).toBe(true);
     expect(await acknowledge()).toBe(false);
-    await retry.delivered(committed.ticket, deadline());
+    await interruptedDelivery.withdraw(deadline());
     expect(await decisions(platform, committed)).toEqual([{ outcome: 'commit', pending_actor: null }]);
     // A different, internally consistent binding cannot borrow a prior attempt's decision.
     const effects = Buffer.alloc(32, 42).toString('base64url');
@@ -1465,6 +1509,7 @@ test('scalar saves settle the exact prepared effects once across interruption, l
 
     // Platform commits, then suspends before Main receives its vote. The
     // original effect must land, but disclosure and receipt replay are fresh.
+    await advertise();
     interrupt = 'save-first';
     const nextKey = key();
     const next = () => request('owner', 'POST', path + ':record', { revision: 2, amount: '9' }, nextKey, context);
@@ -1484,6 +1529,7 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     }
     await expectScalarEffects(saved.id, '9', [committed, winner]);
 
+    await advertise();
     interrupt = 'suspend-first';
     const deniedKey = key();
     const attempt = () =>
@@ -1517,6 +1563,7 @@ test('scalar saves settle the exact prepared effects once across interruption, l
     // A failed assertion can leave one prepared transaction. PostgreSQL
     // cannot drop its database until that transaction has been settled.
     await closeDatabaseResources(
+      () => db.admin.query('DELETE FROM access.main_recovery'),
       () => mainReconciliation(db.admin, provider).settle(deadline(), true),
       () => mainReconciliation(db.admin, provider).acknowledge(deadline()),
       () => main.end(),

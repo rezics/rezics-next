@@ -169,15 +169,16 @@ export function requireMainVote(vote: MainVote) {
 }
 
 // Installation follows the original command pool through Access deadline wrappers.
-const authorities = new WeakMap<Pool, MainAuthority>();
+export type MainConnection = MainAuthority & { readonly recoveryBinding: string };
+const authorities = new WeakMap<Pool, MainConnection>();
 const identities = new WeakMap<AccountActor, { authority: MainAuthority; identity: MainIdentity }>();
 
-export function bindMainAuthority(pool: Pool, authority: MainAuthority) {
+export function bindMainAuthority(pool: Pool, authority: MainConnection) {
   if (authorities.has(pool)) throw new Error('Main authority already installed');
   authorities.set(pool, authority);
 }
 
-export function mainAuthority(pool: Pool): MainAuthority | undefined {
+export function mainAuthority(pool: Pool): MainConnection | undefined {
   for (let current: Pool | null = pool; current; current = Object.getPrototypeOf(current)) {
     const authority = authorities.get(current);
     if (authority) return authority;

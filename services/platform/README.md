@@ -122,11 +122,27 @@ writers and matching failover capacity. The API and recovery worker use the same
 role, which must own the preparations. Keep the `rzmain1:` namespace exclusive. Require an active
 recovery worker before admitting a writer. Main has no single-store fallback in a release image.
 
+Installation and authorized reads can proceed without an active worker. Set the same 40-character
+source commit in `MAIN_AUTHORITY_REVISION` on both Main processes. Use one active revision per
+database. The [active worker](../kernel/src/command/main-reconciliation.ts) probes the authenticated
+Platform listener every two seconds. It publishes a database-local observation only after both
+decision and delivery polls have succeeded in the last five seconds. A private binding covers the
+installation secret, service origin and revision. A drain never publishes. A clean stop withdraws
+only that worker's observation and a crash leaves at most ten seconds of validity.
+
+[Fresh staging](../kernel/src/command/main-delivery-insert.sql) checks this observation in the same
+statement that inserts the delivery marker. It must match the database, server start, role and
+private binding. Failure rolls back before PREPARE. Actor exclusion, current authorization and
+receipt replay remain independent of worker availability. A database restart requires a fresh poll.
+The writer reads one observation and at most 256 prepared slots. The worker samples both ends of
+the delivery time index in logarithmic work, keeping queue reads outside serializable writers.
+
 Watch [prepared transactions](https://www.postgresql.org/docs/current/view-pg-prepared-xacts.html)
 and pending deliveries independently. The worker revisits both queues in finite sweeps. It gives live
 senders five seconds, then seeks one decision per step under a three-second deadline. A preparation
-older than thirty seconds or a large backwards clock step blocks fresh staging. Alert on that condition,
-a growing delivery backlog or a stalled lifecycle home. Keep the recovery worker running, restore
+owned by another role blocks fresh staging. A preparation or observed delivery marker older than
+thirty seconds or more than five seconds in the future also blocks it. Marker age starts at insertion
+before PREPARE. Alert on those conditions or [stalled lifecycle homes](../kernel/docs/worker.md#relay-health). Keep the recovery worker running, restore
 connectivity and verify the correct issuer, timeline, role and slots. Outstanding preparations retain
 locks during a prolonged outage. Never force commit, roll back on age, drop a database or retire a
 decision to clear a queue. [Settlement](https://www.postgresql.org/docs/current/sql-commit-prepared.html)

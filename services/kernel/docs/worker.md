@@ -56,6 +56,32 @@ can still exist. A worker with no successful poll in 60 seconds cannot establish
   across fresh polls, progress in other homes cannot mask it. `headSince` dates the latest change or
   confirmed advance at that head. Busy grants do not establish progress.
 
+For [split Main](../../platform/README.md#storage-and-recovery-prerequisites), inspect
+`main_recovery.oldestPreparedAt` and `oldestDeliveryAt` independently. The first dates an in-doubt
+transaction. The second dates a committed marker awaiting confirmed delivery. `publishedAt`
+dates this worker's last published database sample. A missing sample leaves lag unknown. The API checks
+database evidence at fresh staging. Local process health cannot grant a write.
+
+`main_lifecycle.polledAt` dates a settled page poll. The separate `main_lifecycle_lag` sampler
+refreshes the following aggregate fields on `main_lifecycle` every five seconds. Check the
+sampler's freshness before interpreting these values.
+
+- `lastSweepAt` dates the last full rotation, including failed and deferred visits. It stays null
+  until the first rotation finishes. `maxSweepMs` includes interruptions within a rotation.
+- `pendingHomes` counts homes with an observed failure or remaining page. `oldestPendingAt`
+  dates the first observation of a still-open backlog, which can predate its current head.
+- Alert on `stalledHomes` above zero even when the process is live. It counts pending homes with
+  no successful advance for two minutes. A successful final or empty page clears that home's lag.
+  The report lists affected consumers in `lagging`. Use `--fail-on-lag` for an alert check that
+  also exits nonzero on lag. The default container probe still measures scheduler health.
+
+The [scanner](../src/access/main-lifecycle-sweep.ts) persists four page slots per home. Each step
+adds one cursor and retry read and one conditional cursor update with at most one lag mutation.
+A failed home waits at least one minute before another attempt. Its neighbors keep polling.
+A lost cursor update can repeat a visit. Epoch and revision checks still control installation.
+One aggregate sample reads at most 4096 lag rows. At 10 ms between idle homes the timer alone
+takes about 41 seconds per sweep. Measure full rotations under load before setting a service target.
+
 Inspect the same consumer after recovery. Confirm progress and read back the expected effect independently.
 This local diagnostic cannot establish end-to-end delivery, Search coverage or workflow completion.
 

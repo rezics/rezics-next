@@ -4991,6 +4991,7 @@ CREATE TABLE access.main_authority_decision (
 CREATE TABLE access.main_authority_delivery (
     partition_no integer NOT NULL,
     attempt_id uuid NOT NULL,
+    queued_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
     binding text NOT NULL,
     CONSTRAINT main_authority_delivery_binding_check CHECK ((binding ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT main_authority_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
@@ -5079,6 +5080,51 @@ CREATE TABLE access.main_lifecycle_delivery (
     CONSTRAINT main_lifecycle_delivery_position_check CHECK (("position" > 0)),
     CONSTRAINT main_lifecycle_delivery_revision_check CHECK ((revision > 0)),
     CONSTRAINT main_lifecycle_delivery_source_epoch_check CHECK ((source_epoch > 0))
+);
+
+
+--
+-- Name: main_lifecycle_lag; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_lifecycle_lag (
+    partition_no integer NOT NULL,
+    pending_since timestamp with time zone NOT NULL,
+    stalled_since timestamp with time zone NOT NULL,
+    retry_at timestamp with time zone,
+    CONSTRAINT main_lifecycle_lag_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+
+--
+-- Name: main_lifecycle_scan; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_lifecycle_scan (
+    partition_no integer NOT NULL,
+    visit bigint NOT NULL,
+    started_at timestamp with time zone,
+    last_sweep_at timestamp with time zone,
+    max_sweep_ms double precision NOT NULL,
+    CONSTRAINT main_lifecycle_scan_partition_no_check CHECK ((partition_no = 0))
+);
+
+
+--
+-- Name: main_recovery; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.main_recovery (
+    partition_no integer NOT NULL,
+    binding text NOT NULL,
+    worker_run uuid NOT NULL,
+    database_name name NOT NULL,
+    worker_role name NOT NULL,
+    server_start timestamp with time zone NOT NULL,
+    observed_at timestamp with time zone NOT NULL,
+    oldest_delivery timestamp with time zone,
+    newest_delivery timestamp with time zone,
+    CONSTRAINT main_recovery_partition_no_check CHECK ((partition_no = 0))
 );
 
 
@@ -6489,6 +6535,30 @@ ALTER TABLE ONLY access.main_lifecycle_delivery
 
 
 --
+-- Name: main_lifecycle_lag main_lifecycle_lag_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_lifecycle_lag
+    ADD CONSTRAINT main_lifecycle_lag_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: main_lifecycle_scan main_lifecycle_scan_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_lifecycle_scan
+    ADD CONSTRAINT main_lifecycle_scan_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: main_recovery main_recovery_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.main_recovery
+    ADD CONSTRAINT main_recovery_pkey PRIMARY KEY (partition_no);
+
+
+--
 -- Name: membership_inverse membership_inverse_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -7690,6 +7760,13 @@ CREATE INDEX live_copy_transition_pending ON access.live_copy_transition USING b
 --
 
 CREATE INDEX main_auth_closure_due ON access.main_auth_closure_retry USING btree (next_attempt, route, account_id);
+
+
+--
+-- Name: main_authority_delivery_age; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX main_authority_delivery_age ON access.main_authority_delivery USING btree (queued_at);
 
 
 --

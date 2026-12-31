@@ -4,7 +4,7 @@ import {
   type MainAuthClosureReader,
 } from '../access/main-auth-closure-contract.ts';
 import { parseMainErasureEvidence, type MainErasureSender } from '../access/main-erasure-contract.ts';
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { parseBoundedBody } from '../http/body.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { httpRequestDeadline } from '../request/deadline.ts';
@@ -17,6 +17,7 @@ import {
   isMainProposal,
   isMainTicket,
   type MainAuthority,
+  type MainConnection,
   type MainDecision,
 } from '../command/main-protocol.ts';
 import {
@@ -68,6 +69,10 @@ export function mainAuthorityHandler(secret: string | undefined, service: MainSe
       const { nonce, method, input } = body;
       const reply = (result: unknown) => Response.json({ nonce, result }, { headers });
       switch (method) {
+        case 'probe':
+          // The authenticated listener installs this service only after Platform
+          // durability, schema and permanent receiver enrollment have succeeded.
+          return input === null ? reply(true) : empty(400);
         case 'current':
           if (
             !fields(input, ['identity', 'progress']) ||
@@ -114,11 +119,18 @@ export function mainAuthorityHandler(secret: string | undefined, service: MainSe
   };
 }
 
-export type MainConfig = Readonly<{ origin: string; secret: string }>;
+export type MainConfig = Readonly<{ origin: string; secret: string; revision: string }>;
 
 export function readMainConfig(env: NodeJS.ProcessEnv): MainConfig | undefined {
-  const { MAIN_AUTHORITY_URL: origin, MAIN_AUTHORITY_SECRET: secret } = env;
-  if (origin === undefined && secret === undefined && env.KERNEL_REQUIRE_MAIN_AUTHORITY === undefined) return;
+  const { MAIN_AUTHORITY_URL: origin, MAIN_AUTHORITY_SECRET: secret, MAIN_AUTHORITY_REVISION: revision } = env;
+  if (
+    origin === undefined &&
+    secret === undefined &&
+    revision === undefined &&
+    env.KERNEL_REQUIRE_MAIN_AUTHORITY === undefined
+  )
+    return;
+  if (!revision || !/^[0-9a-f]{40}$/.test(revision)) throw new ConfigError('MAIN_AUTHORITY_REVISION');
   if (!validMainSecret(secret) || secret === env.VAULT_ACCESS_SECRET) throw new ConfigError('MAIN_AUTHORITY_SECRET');
   const url = origin ? URL.parse(origin) : null;
   if (
@@ -131,7 +143,7 @@ export function readMainConfig(env: NodeJS.ProcessEnv): MainConfig | undefined {
     url.hash
   )
     throw new ConfigError('MAIN_AUTHORITY_URL');
-  return { origin: url.origin, secret };
+  return { origin: url.origin, secret, revision };
 }
 
 function invalid(): never {
@@ -141,9 +153,9 @@ function invalid(): never {
 export function connectMainAuthority(
   config: MainConfig,
   send: (request: Request) => Promise<Response> = (request) => fetch(request),
-): MainService {
+): MainService & MainConnection & { probe(deadline: number): Promise<void> } {
   const url = new URL(path, config.origin);
-  async function call(method: keyof MainService, input: unknown, deadline: number): Promise<unknown> {
+  async function call(method: keyof MainService | 'probe', input: unknown, deadline: number): Promise<unknown> {
     const nonce = crypto.randomUUID();
     const end = Math.min(deadline, Date.now() + timeout);
     try {
@@ -186,6 +198,12 @@ export function connectMainAuthority(
     return invalid();
   }
   return {
+    recoveryBinding: createHmac('sha256', config.secret)
+      .update(JSON.stringify(['main-recovery:1', url.origin, config.revision]))
+      .digest('base64url'),
+    async probe(deadline) {
+      if ((await call('probe', null, deadline)) !== true) invalid();
+    },
     async current(identity, progress, deadline) {
       const result = await call('current', { identity, progress }, deadline);
       if (result === 'allow' || result === 'deny' || result === 'closed') return result;

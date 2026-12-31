@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError, GrantDeniedError } from '../access/contract/errors.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -11,7 +12,7 @@ import {
   mainTicket,
   requireMainVote,
   isMainTicket,
-  type MainAuthority,
+  type MainConnection,
   type MainDecision,
   type MainIdentity,
   type MainTicket,
@@ -66,10 +67,10 @@ export async function assertMainReadable(pool: Pool, accountId: string, deadline
   if (!row?.clear) throw new AccessUnavailableError('contention');
 }
 
-type Stage = { authority: MainAuthority; identity: MainIdentity; operation: string };
+type Stage = { authority: MainConnection; identity: MainIdentity; operation: string };
 
 export async function beginMainStage(
-  authority: MainAuthority,
+  authority: MainConnection,
   client: PoolClient,
   actor: AccountActor | undefined,
   partition: number,
@@ -95,7 +96,13 @@ export async function beginMainStage(
 export async function prepareMainStage(client: PoolClient, stage: Stage, transactionId: string, effects: unknown) {
   const digest = createHash('sha256').update(JSON.stringify(effects)).digest('base64url');
   const ticket = mainTicket(transactionId, stage.identity, stage.operation, digest);
-  await insert.run(client, { partition_no: ticket.partition, attempt_id: ticket.attemptId, binding: ticket.binding });
+  const values = nativeQueryValues(insert, {
+    partition_no: ticket.partition,
+    attempt_id: ticket.attemptId,
+    binding: ticket.binding,
+    recovery_binding: stage.authority.recoveryBinding,
+  });
+  if ((await client.query(insert.sql, values)).rowCount !== 1) throw new AccessUnavailableError('overloaded');
   await client.query('SET LOCAL synchronous_commit = on');
   const result = await client.query("PREPARE TRANSACTION '" + preparedName(ticket) + "'");
   if (result.command !== 'PREPARE') throw new Error('Missing durable Main preparation');
