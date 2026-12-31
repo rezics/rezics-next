@@ -182,6 +182,55 @@ describe('report outcomes through HTTP and committed effects', () => {
     expect(rows[0]).toMatchObject({ recipient_id: fixture.actor, kind: 'moderation_decision', source_id: id });
     expect(rows[0].decision_id).toBeTruthy();
   });
+  test('a delayed report outcome stays behind a seen point in the same millisecond', async () => {
+    const prepare = async (label: string) => {
+      const { id } = await create(label);
+      const reportId = await report({ kind: 'thread', id });
+      await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(id)!, id });
+      const taken = await call('POST', `/v1/threads/${id}:takeDown`, reason, undefined, fixture.principal);
+      expect(taken.response.status).toBe(200);
+      return { id, reportId };
+    };
+    const earlier = await prepare('Earlier outcome');
+    const later = await prepare('Later outcome');
+    // Control only the authoritative decision instants. Both reports and notices follow the committed effects.
+    const decisions = await db.admin.query(
+      `UPDATE content.moderation_decision
+          SET decided_at = date_trunc('second', now()) + interval '1 second' +
+            CASE WHEN target_id=$1 THEN interval '123100 microseconds' ELSE interval '123900 microseconds' END
+        WHERE target_kind='thread' AND (route,target_id) IN (($3,$1),($4,$2))`,
+      [earlier.id, later.id, routeOf(earlier.id), routeOf(later.id)],
+    );
+    expect(decisions.rowCount).toBe(2);
+
+    const inbox = `/v1/accounts/${fixture.actor}/notifications`;
+    await deliver('content_report_outcome', later.id);
+    const newest = (await call('GET', `${inbox}?limit=1`)).body.items[0];
+    expect(newest).toMatchObject({
+      reportId: later.reportId,
+      unread: true,
+      createdAt: expect.stringMatching(/\.123Z$/),
+    });
+    expect((await call('POST', `${inbox}:markSeen`, { through: newest.id })).response.status).toBe(204);
+
+    await deliver('content_report_outcome', earlier.id);
+    await deliver('content_report_outcome', earlier.reportId);
+    const { rows } = await db.admin.query(
+      `SELECT report_id, to_char(created_at AT TIME ZONE 'UTC', 'US') AS fraction
+         FROM content.notice WHERE route=$1 AND recipient_id=$2 AND report_id=ANY($3::uuid[])
+        ORDER BY created_at DESC, notice_id DESC`,
+      [routeOf(fixture.actor), fixture.actor, [earlier.reportId, later.reportId]],
+    );
+    expect(rows).toEqual([
+      { report_id: later.reportId, fraction: '123900' },
+      { report_id: earlier.reportId, fraction: '123100' },
+    ]);
+    expect((await call('GET', `${inbox}?limit=2`)).body.items).toMatchObject([
+      { reportId: later.reportId, createdAt: newest.createdAt, unread: false },
+      { reportId: earlier.reportId, createdAt: newest.createdAt, unread: false },
+    ]);
+    expect((await call('GET', `${inbox}/count`)).body).toMatchObject({ count: 0, capped: false });
+  });
   test('a moderator dismisses one open report, its reporter is sent dismissed, and a resolved report cannot be resolved again', async () => {
     const thread = await create();
     const id = await report({ kind: 'thread', id: thread.id });

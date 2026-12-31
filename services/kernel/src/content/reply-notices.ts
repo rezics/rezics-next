@@ -50,7 +50,7 @@ export function createReplyNoticeEffect(pool: Pool, access: Access): Effect {
           sourceId: data.itemId,
           decisionId: null,
           reportId: null,
-          createdAt: new Date(event.time),
+          createdAt: event.time,
         },
         readable,
         deadline,

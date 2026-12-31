@@ -14,7 +14,7 @@ import { newId, routeOf } from '../../src/route/route.ts';
 const db = await openGrowthDatabase();
 afterAll(() => db.close());
 
-function notice(recipientId: string, route = routeOf(recipientId)!, createdAt = new Date()) {
+function notice(recipientId: string, route = routeOf(recipientId)!) {
   return {
     recipientId,
     noticeId: newId(route),
@@ -25,7 +25,7 @@ function notice(recipientId: string, route = routeOf(recipientId)!, createdAt = 
     decisionId: null,
     reportId: null,
     sourceId: newId(route),
-    createdAt,
+    createdAt: new Date().toISOString(),
   };
 }
 
