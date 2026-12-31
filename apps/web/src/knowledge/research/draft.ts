@@ -1,4 +1,4 @@
-import { checkDocument, fromPlainText } from '@rezics/document';
+import { checkDocument, fromPlainText, parseDocument, type DocumentNode } from '@rezics/document';
 import {
   knowledgeIdPattern,
   samePassage,
@@ -7,7 +7,14 @@ import {
   type KnowledgePassage,
 } from '../public-address.ts';
 import type { KnowledgePublicDocument } from '../public-read';
-import { parseReferenceTarget, referenceBlock, writeReference, type ReferenceDraft } from '../reference-model.ts';
+import {
+  parseReferenceTarget,
+  referenceBlock,
+  referenceLimit,
+  writeReference,
+  type KnowledgeReferenceTarget,
+  type ReferenceDraft,
+} from '../reference-model.ts';
 
 export type Finding = 'supports' | 'challenges' | 'unclear';
 export const researchTextLimits = { claim: 256, comment: 1200, conclusion: 4000 } as const;
@@ -90,16 +97,61 @@ export function researchDraft(selection: ResearchSelection, labels: Record<Findi
     assessments.push({ target, label, text: [judgment.trim(), comment.trim()].filter(Boolean).join(' — ') });
   }
 
-  const lines = assessments.map(({ text }) => text);
-  const body = fromPlainText([...lines, conclusion.trim()].join('\n\n'), 'blocks');
+  return citedResearchDraft(
+    subjectId,
+    claim,
+    [
+      ...assessments.map(({ text, target, label }) => ({ text, citations: [{ target, label }] })),
+      { text: conclusion.trim() },
+    ],
+    'end',
+  );
+}
+
+type Paragraph = {
+  text: string;
+  citations?: { target: KnowledgeReferenceTarget; label: string }[];
+};
+
+/** Preserve each attachment even if two paragraphs cite the same statement or passage. */
+export function citedResearchDraft(
+  subjectId: string,
+  title: string,
+  paragraphs: Paragraph[],
+  placement: 'below' | 'end',
+) {
+  if (!validId(subjectId) || !validText(title, researchTextLimits.claim) || !title.trim()) return null;
+  if (!paragraphs.length || paragraphs.length > referenceLimit) return null;
+  const lines = paragraphs.map(({ text }) => text);
+  if (!lines.every((text) => validText(text, researchTextLimits.conclusion) && text.trim())) return null;
+  const body = fromPlainText(lines.join('\n\n'), 'blocks');
   let draft: ReferenceDraft = { body, references: [] };
+  const ordered: DocumentNode[] = [];
   let start = 0;
-  for (const { target, label, text } of assessments) {
-    const sourceBlockId = body.doc.content?.[start]?.attrs?.id;
-    if (typeof sourceBlockId !== 'string') return null;
-    draft = writeReference(draft, { id: crypto.randomUUID(), sourceBlockId, role: 'cites', target }, label);
+  for (const { text, citations } of paragraphs) {
+    const blocks = body.doc.content;
+    const sourceBlockId = blocks?.[start]?.attrs?.id;
+    if (!blocks || typeof sourceBlockId !== 'string') return null;
+    const end = start + text.split(/\r\n?|\n/).length;
+    if (placement === 'below') ordered.push(...blocks.slice(start, end));
+    for (const citation of citations ?? []) {
+      const target = parseReferenceTarget(citation.target);
+      if (!target || draft.references.length >= referenceLimit) return null;
+      const { label } = citation;
+      if (!validText(label, 256) || !label.trim()) return null;
+      const role = target.kind === 'subject' ? 'about' : 'cites';
+      draft = writeReference(draft, { id: crypto.randomUUID(), sourceBlockId, role, target }, label);
+      if (placement === 'below') {
+        // writeReference appends the new component. Keep its ID and attachment when moving it beside the claim.
+        const component = draft.body.doc.content?.at(-1);
+        if (!component || component.type !== 'extensionBlock') return null;
+        ordered.push(component);
+      }
+    }
     // Each newline creates a paragraph. One empty paragraph separates assessments.
-    start += text.split(/\r\n?|\n/).length + 1;
+    start = end + 1;
   }
-  return { subjectId, requireUnshared: true as const, draft: { title: claim.trim(), ...draft } };
+  if (!draft.references.length) return null;
+  if (placement === 'below') draft.body = parseDocument({ ...body, doc: { ...body.doc, content: ordered } });
+  return { subjectId, requireUnshared: true as const, draft: { title: title.trim(), ...draft } };
 }

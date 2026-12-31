@@ -1,6 +1,6 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRightLeft } from 'lucide-react';
-import { lazy, Suspense, useId } from 'react';
+import { ArrowRightLeft, MessagesSquare } from 'lucide-react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -29,6 +29,7 @@ import { ComparisonSetup } from './setup';
 import { storyTaskNames } from './story-names';
 import { ComparisonTable } from './table';
 
+const ComparisonResearch = lazy(() => import('./research-visit'));
 const StoryComparison = lazy(() => import('./endings/workspace'));
 
 export { comparisonSearch } from './address';
@@ -135,6 +136,17 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
       id !== left || other !== right ? navigate({ ...search, left: id, right: other }, false) : undefined,
   });
   const finderId = useId();
+  const href = comparisonHref(locale, search);
+  const [research, openResearch] = useState<string>();
+  const ask = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (research && (changing || research !== href)) openResearch(undefined);
+    if (returning.current && !research && ask.current) {
+      returning.current = false;
+      ask.current.focus();
+    }
+  }, [changing, href, research, selection]);
   if (changing) return <p role="status">{m.candidate_loading({}, o)}</p>;
   const ready = selection?.state === 'ready' && selection.pair.left.id === left && selection.pair.right.id === right;
   const presentation = ready
@@ -202,11 +214,42 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
     );
   }
 
-  const href = comparisonHref(locale, search);
+  if (research === href && left && right) {
+    return (
+      <Suspense fallback={<p role="status">{m.candidate_loading({}, o)}</p>}>
+        <ComparisonResearch
+          presentation={presentation}
+          failed={failed}
+          current={current}
+          refresh={() => void compare(left, right)}
+          close={() => {
+            returning.current = true;
+            openResearch(undefined);
+          }}
+        />
+      </Suspense>
+    );
+  }
   const actions = presentation && (
     <>
       <CopyLink key={href} href={href} />
       <ComparisonExport key={href + '.export'} presentation={presentation} current={current} />
+      {presentation.records.every((record) => record.source) &&
+        presentation.sections.some(({ rows }) =>
+          rows.some(({ left, right }) => left.some((fact) => fact.assertion) || right.some((fact) => fact.assertion)),
+        ) && (
+          <Button
+            ref={ask}
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ui-control"
+            onClick={() => current() && openResearch(href)}
+          >
+            <MessagesSquare aria-hidden />
+            {m.ai_handoff_comparison_action({}, o)}
+          </Button>
+        )}
     </>
   );
   const editions = presentation?.records.every((record) => record.edition);

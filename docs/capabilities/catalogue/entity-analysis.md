@@ -69,6 +69,11 @@ scalar facts the [comparison model](../../../apps/web/src/features/catalogue/sub
 includes the property, type and relevant language, calendar, precision or unit in the key.
 A displayed difference is a reason to inspect the evidence.
 
+A reader can [ask an assistant about selected evidence](../../products/knowledge/analytics.md#ask-an-assistant-about-the-evidence)
+and check each finding against its cited statements. A possible missing relationship remains
+a question until supported. Only the reader’s chosen findings go into a private Research
+draft or a local list of issues.
+
 ### Compare the contents of editions
 
 [Edition comparison](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions)

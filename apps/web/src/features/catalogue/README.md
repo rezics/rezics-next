@@ -140,13 +140,49 @@ Subjects in those two readings. A shared target keeps each role, position and st
 on distinct IDs receive separate identifiers. Text retains its language, dates retain precision and
 calendar, and quantities retain units and bounds. A one-sided row describes only these readings.
 Relation previews can be incomplete. Spoilers, inaccessible targets, unsupported values and fields
-without a disclosed label stay out. Each side is limited to 512 facts and 512 KiB.
+without a disclosed label stay out. Each side is limited to 512 facts and 512 KiB before citation coordinates.
 
 **Open comparison** takes an admitted Global pair to the same page.
 The shared [address](subject-comparison/address.ts) carries two distinct, ordered Subject IDs and an optional
 view (`shared`, `different` or `single`). A Realm reading supplies no public sharing decision. Keep
 it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
 evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
+
+### Ask about comparison evidence
+
+[Ask assistant](subject-comparison/research-visit.tsx) uses the active table on the standalone
+Global page. Apply [Cite’s public reading check](cite/source.ts) to both overviews and join
+their selected statements by exact property and ID. A statement can predate its Subject.
+Preserve its own revision and release. Up to 513 revision and release pairs add at most 64 KiB
+per side. Keep ambiguous or unpinned values out of the request.
+Reuse the [filtered rows and explanation links](subject-comparison/reading.ts) so switching to
+**Different values** cannot disclose shared credits. A link opens a current explanation.
+The saved fact coordinates identify the cited assertion if that explanation later changes.
+
+The [selection](subject-comparison/research-evidence.tsx) searches both complete projections
+locally. Page two starts at occurrence nine. Keep checked occurrences across pages and filters.
+The [comparison handoff](../../../../../packages/operations/src/agent-handoff-comparison.ts)
+accepts up to 12 selected statements within its prompt budget. Split a longer selection into
+separate requests. Resolve the assistant’s numbered sources only against that ordered subset.
+A discrepancy needs both sides. A proposed link or unresolved question needs at least one
+source. An empty reply leaves nothing to approve.
+
+[Review](subject-comparison/research-review.tsx) starts with every finding unchecked. Keep
+up to eight, each with one to six distinct sources. Reuse the [Research draft](../../knowledge/research/draft.ts)
+for two Subject references and at most 48 citations attached to their paragraphs. Notes
+checks the writer, destination and unshared placement before saving. The local issue list
+needs no private access. Neither path submits a correction or publishes anything.
+
+Each request, review, final selection, draft transfer and tab return repeats the two anonymous
+overviews in parallel under a 15-second Web deadline. Joining pins and checking the selection
+take one scan of the statements and displayed data per read. There are no per-fact calls.
+A complete transfer after opening Compare uses four additional pairs of reads, plus a pair
+per retry, return or repeat request. Search, paging and editing stay local.
+The [local digest](subject-comparison/research.ts) covers order, versions, active view,
+requirements, labels, native value keys and displayed qualifiers. An interrupted pair can
+resume after both readings agree. A changed pair retires the ticket and review. The page and
+viewer lifetime retire the visit. Try [Research editions](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
+and the [reader walkthrough](../../../../../docs/products/knowledge/analytics.md#ask-an-assistant-about-the-evidence).
 
 ### Comparing stories
 

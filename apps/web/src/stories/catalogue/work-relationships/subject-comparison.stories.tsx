@@ -20,6 +20,11 @@ import { prepareChapterPlans, prepareExistingPlan } from '../../../kernel/fake/a
 import { interruptEditionContents } from '../../../kernel/fake/chapter-search';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
+import {
+  knowledgeCreateAccount,
+  knowledgeCreateAdmission,
+  prepareKnowledgeCreateFixture,
+} from '../../../kernel/fake/knowledge-create-entry';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { prepareReadingClub } from '../../../kernel/fake/realm-club';
@@ -293,6 +298,34 @@ export const DirectEditions: Story = {
     await expect(within(table).getByText('368')).toBeVisible();
     await expect(within(table).queryByText('Mara Chen')).toBeNull();
   },
+};
+
+function researchEditions() {
+  const requests = prepareStoryServerRequests();
+  const books = prepareBookShowcase();
+  const notes = prepareKnowledgeCreateFixture(true, bookEditions[2]!.id);
+  return () => {
+    notes();
+    books();
+    requests();
+  };
+}
+
+export const ResearchEditions: Story = {
+  name: 'Research · check the page counts and keep a private note',
+  parameters: { admitted: knowledgeCreateAdmission },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      prepareSessionOnEntry
+      credentialMode="session"
+      prepareFixture={researchEditions}
+      audienceFixture="book"
+      ratingsFixture="book-showcase-ratings"
+      path={comparisonHref(getLocale(), { left: bookEditions[2]!.id, right: bookEditions[3]!.id })}
+    />
+  ),
 };
 
 /** A filtered download must not reintroduce shared values or change the evidence behind either edition. */
