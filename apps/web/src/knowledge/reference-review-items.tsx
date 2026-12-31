@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import type { KnowledgeReview } from '@rezics/client/knowledge-review';
 import { Check } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -194,16 +195,15 @@ export function ReferenceReviewItems({
           );
         })}
       </ul>
-      {shown.length > pageSize && (
-        <div className="flex flex-wrap gap-2">
-          <Button {...button} disabled={!start} onClick={() => page(start - pageSize)}>
-            {m.knowledge_review_previous({}, options)}
-          </Button>
-          <Button {...button} disabled={start + pageSize >= shown.length} onClick={() => page(start + pageSize)}>
-            {m.knowledge_review_more({}, options)}
-          </Button>
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={m.knowledge_review_open({}, options)}
+        offset={start}
+        size={pageSize}
+        total={shown.length}
+        onOffsetChange={page}
+        showRange={false}
+        locale={locale}
+      />
     </>
   );
 }

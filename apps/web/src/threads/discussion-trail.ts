@@ -129,7 +129,7 @@ export function useDiscussionTrail(
     cancel.current = stop;
   }
 
-  function onMove({ href, trigger }: PageActivation, target: string | undefined, movement: PageMove) {
+  function onMove({ href, trigger }: PageActivation, target: string | undefined, movement: PageMove): void | false {
     if (!current() || browserSessionOwner.getSnapshot() !== session) return;
     if (!router || !key) return false;
     if (movement === 'next') {
