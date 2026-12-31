@@ -75,7 +75,7 @@ function download(p: Profile, name: Target, id: string, dir: string) {
 type State = {
   current: Installed;
   previous: Installed;
-  pending: Installed;
+  pending: Partial<Record<Target, NonNullable<Installed[Target]> & { plan?: string }>>;
   migrations?: Migrations;
   migrated?: Partial<Record<Target, string>>;
   hosting?: Hosting;
@@ -89,10 +89,15 @@ function prepare(p: Profile, c: Candidate, dir: string, archive: string, current
   return 'worker' in targets[c.component] ? worker(p, c, archive, dir, current['account-api']) : containers(p, c, dir);
 }
 
-async function verify(p: Profile, c: Candidate & { configRevision?: string; bindingId?: string }, attempts: number) {
+async function verify(
+  p: Profile,
+  c: Candidate & { configRevision?: string; bindingId?: string },
+  attempts: number,
+  confirmAttempt = false,
+) {
   for (let i = 0; i < attempts; i++) {
     try {
-      if (await live(p, c)) return;
+      if (await live(p, c, confirmAttempt)) return;
     } catch {
       /* May be switching routes. */
     }
@@ -115,7 +120,8 @@ async function operate(
   const migrated: Partial<Record<Target, string>> = (state.migrated ??= {});
   if (action === 'status') {
     let failed = Object.keys(state.pending).length > 0;
-    if (failed) console.error('Interrupted deployment', Object.keys(state.pending));
+    for (const item of Object.values(state.pending))
+      console.error('Interrupted deployment', item.component, item.plan ?? 'no plan ID', item.digest);
     for (const intent of Object.values(migrations)) {
       failed = true;
       migrationStatus(p, intent, dir);
@@ -142,10 +148,12 @@ async function operate(
         console.log(n, 'untracked');
         continue;
       }
-      const ok = await live(p, c).catch(() => false);
+      const staged = p.environment === 'staging' && !state.pending[n] && Number.isSafeInteger(c.attempt);
+      const ok = await live(p, c, staged).catch(() => false);
       if (!ok) failed = true;
       const status = ok ? 'healthy' : 'unknown or drifted';
       console.log(n, status, c.run, 'attempt', c.attempt, c.revision, c.digest, 'config', c.configRevision);
+      if (ok && staged) console.log(n, 'Verified staging build', buildId(c));
     }
     if (failed) process.exitCode = 1;
     return;
@@ -159,6 +167,7 @@ async function operate(
   if (action === 'deploy' && migrated[name] && migrated[name] !== id)
     throw Error('Deploy the migrated plan or qualify and migrate the replacement first');
   let next: Candidate | undefined;
+  let accepted: Installed[Target];
   if (rollback) next = pending ? prior : state.previous[name];
   else if (action === 'plan') {
     next = download(p, name, id!, dir);
@@ -171,6 +180,21 @@ async function operate(
       // Explicitly reselect a previously admitted image even if a rerun replaced the run's latest artifact.
       if (!completed && migrations[name]?.id !== id) throw Error('Expected the pending migration plan');
       next = selected.candidate;
+    } else if (
+      action === 'deploy' &&
+      pending &&
+      pending.plan === id &&
+      pending.configRevision === p.configRevision &&
+      buildId(pending) === buildId(selected.candidate) &&
+      (await live(p, pending, true).catch(() => false))
+    ) {
+      // The immutable deployment was already accepted. Never activate a replacement on this path.
+      next = selected.candidate;
+      accepted = {
+        ...next,
+        configRevision: p.configRevision,
+        ...(pending.bindingId && { bindingId: pending.bindingId }),
+      };
     } else {
       next = download(p, name, selected.candidate.run, dir);
       verifySelection(p, next, id!);
@@ -203,6 +227,37 @@ async function operate(
   for (const c of Object.values(state.current)) {
     if (c.component !== name && c.provides.some((k) => next.requires.includes(k))) await verify(p, c, 1);
   }
+  const note = (result: string, to: NonNullable<Installed[Target]>) =>
+    appendFileSync(
+      join(p.root, 'history.jsonl'),
+      JSON.stringify({
+        at: new Date().toISOString(),
+        action,
+        result,
+        plan: id,
+        configRevision: p.configRevision,
+        from: prior,
+        to,
+      }) + '\n',
+    );
+  const finish = (selected: NonNullable<Installed[Target]>) => {
+    if (prior && prior.digest !== selected.digest) {
+      if (change.canFallback) state.previous[name] = prior;
+      else delete state.previous[name];
+    }
+    state.current[name] = selected;
+    if (!rollback) delete migrated[name];
+    delete state.pending[name];
+    save(file, state);
+    note('verified', selected);
+    console.log('Verified', name, selected.revision);
+    if (!rollback && p.environment === 'staging') console.log('Verified staging build', buildId(selected));
+  };
+  if (accepted) {
+    if (migrated[name]) checkCompleted(containers(p, accepted, dir), profile.stores);
+    if (!(await live(p, accepted, true))) throw Error('Interrupted deployment changed during confirmation');
+    return finish(accepted);
+  }
   const deployment = { ...p, hosting: state.hosting ?? {} };
   const ready = prepare(deployment, next, join(dir, 'next'), archive, state.current);
   if (action === 'plan') return recordPlan(p, next);
@@ -222,19 +277,6 @@ async function operate(
   if (!rollback && migrated[name] && 'ledger' in ready) checkCompleted(ready, profile.stores);
   if (!rollback && 'worker' in targets[name]) renameSync(archive, archived(p, next));
   const selected = installation(next, ready);
-  const note = (result: string, to = selected) =>
-    appendFileSync(
-      join(p.root, 'history.jsonl'),
-      JSON.stringify({
-        at: new Date().toISOString(),
-        action,
-        result,
-        plan: id,
-        configRevision: p.configRevision,
-        from: prior,
-        to,
-      }) + '\n',
-    );
   function installation(candidate: Candidate, prepared: typeof ready) {
     // Persist the need for isolation before the provider can attach the first route.
     if ('hosting' in prepared) state.hosting = prepared.hosting;
@@ -246,14 +288,14 @@ async function operate(
     else delete result.bindingId;
     return result;
   }
-  state.pending[name] = selected;
+  state.pending[name] = { ...selected, ...(id && { plan: id }) };
   save(file, state);
-  note('starting');
+  note('starting', selected);
   try {
     ready.activate();
-    await verify(p, selected, 30);
+    await verify(p, selected, 30, !rollback);
   } catch (error) {
-    note('failed');
+    note('failed', selected);
     if (fallback && prior) {
       console.error('Restoring the previous compatible artifact for ' + name);
       // Even an identical Worker archive gets a new binding. Keep the failed change pending
@@ -269,17 +311,7 @@ async function operate(
     }
     throw error;
   }
-  if (prior && prior.digest !== next.digest) {
-    if (change.canFallback) state.previous[name] = prior;
-    else delete state.previous[name];
-  }
-  state.current[name] = selected;
-  if (!rollback) delete migrated[name];
-  delete state.pending[name];
-  save(file, state);
-  note('verified');
-  console.log('Verified', name, next.revision);
-  if (!rollback && p.environment === 'staging') console.log('Verified staging build', buildId(next));
+  finish(selected);
 }
 
 export type Operation = 'migrate' | 'resume' | 'status' | 'plan' | 'deploy' | 'rollback';

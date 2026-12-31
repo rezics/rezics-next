@@ -91,8 +91,13 @@ function url(p: Profile, name: Target) {
   return 'https://' + (name === 'account-web' ? 'auth.' : '') + p.domain;
 }
 
-export async function live(p: Profile, c: Candidate & { configRevision?: string; bindingId?: string }) {
+export async function live(
+  p: Profile,
+  c: Candidate & { configRevision?: string; bindingId?: string },
+  confirmAttempt = false,
+) {
   if ('worker' in targets[c.component]) {
+    if (confirmAttempt && !c.bindingId) return false;
     const response = await fetch(url(p, c.component) + '/.well-known/rezics-build', {
       signal: AbortSignal.timeout(6000),
       redirect: 'error',
@@ -112,14 +117,20 @@ export async function live(p: Profile, c: Candidate & { configRevision?: string;
   const revision = main
     ? `{{range .Config.Env}}{{if eq . "MAIN_AUTHORITY_REVISION=${c.revision}"}} matched{{end}}{{end}}`
     : '';
+  const attempt = confirmAttempt
+    ? ' {{index .Config.Labels "com.rezics.run"}} {{index .Config.Labels "com.rezics.attempt"}}'
+    : '';
   const result = run([
     ...docker(p),
     'inspect',
     '--format',
-    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}' + revision,
+    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}' +
+      revision +
+      attempt,
     project(p) + '-' + c.component,
   ]);
-  return result === image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision) + (main ? ' matched' : '');
+  const expected = image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision) + (main ? ' matched' : '');
+  return result === expected + (confirmAttempt ? ' ' + c.run + ' ' + c.attempt : '');
 }
 
 function projection(p: Profile, account: Candidate) {
@@ -147,7 +158,11 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         env_file: [{ path: env, format: 'raw' }],
         ports,
         stop_grace_period: '120s',
-        labels: { 'com.rezics.config': p.configRevision, 'com.rezics.run': c.run },
+        labels: {
+          'com.rezics.config': p.configRevision,
+          'com.rezics.run': c.run,
+          'com.rezics.attempt': String(c.attempt),
+        },
         ...(journal
           ? {
               volumes: ['erasures:/var/lib/rezics'],
