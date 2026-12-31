@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -40,20 +41,27 @@ export function HomeFeedRealmControl({
           void selection.lookup(address, origin);
         }}
       >
-        <div className="min-w-0 grow basis-36 space-y-2">
-          <Label htmlFor={id}>{m.home_realm_label({}, options)}</Label>
-          <Input
-            id={id}
-            value={address}
-            maxLength={2048}
-            autoComplete="off"
-            placeholder={m.home_realm_hint({}, options)}
-            aria-describedby={`${id}-hint`}
-            onChange={(event) => setAddress(event.target.value)}
-          />
-        </div>
-        <Button className="ui-control" type="submit" variant="outline" disabled={busy || !address}>
-          {m.home_realm_lookup({}, options)}
+        <Label htmlFor={id} className="basis-full">
+          {m.home_realm_label({}, options)}
+        </Label>
+        <Input
+          className="grow basis-36 placeholder:text-sm"
+          id={id}
+          value={address}
+          maxLength={2048}
+          autoComplete="off"
+          placeholder={m.home_realm_hint({}, options)}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => setAddress(event.target.value)}
+        />
+        <Button
+          className="ui-control max-sm:size-11 max-sm:px-0"
+          type="submit"
+          variant="outline"
+          disabled={busy || !address}
+        >
+          <Search aria-hidden className="sm:hidden" />
+          <span className="max-sm:sr-only">{m.home_realm_lookup({}, options)}</span>
         </Button>
       </form>
       <p id={`${id}-hint`} className="sr-only">

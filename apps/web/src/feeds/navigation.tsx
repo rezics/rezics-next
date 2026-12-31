@@ -336,11 +336,13 @@ function TabEditor({
 
   return (
     <>
-      <header className="grid gap-1">
-        <h3 className="font-semibold">{m.feeds_tabs_manage()}</h3>
-        <p className="text-sm text-muted-foreground">{m.feeds_tabs_hint()}</p>
-      </header>
-      <fieldset className="min-h-0 min-w-0 grow overflow-y-auto overscroll-contain px-1" disabled={busy || conflict}>
+      <h3 className="font-semibold">{m.feeds_tabs_manage()}</h3>
+      <fieldset
+        data-feed-tab-editor
+        className="min-h-0 min-w-0 grow overflow-y-auto overscroll-contain px-1"
+        disabled={busy || conflict}
+      >
+        <p className="pb-2 text-sm text-muted-foreground">{m.feeds_tabs_hint()}</p>
         <ol ref={list} className="divide-y border-y">
           {draft.map((id, index) => {
             const tab = tabs.find((candidate) => candidate.id === id);
@@ -360,7 +362,7 @@ function TabEditor({
                     <Button
                       variant="link"
                       size="sm"
-                      className="h-auto min-h-7 px-0 text-start text-xs whitespace-normal"
+                      className="ui-control-sm h-auto max-w-full px-0 text-start text-xs whitespace-normal"
                       aria-label={label(m.feeds_tabs_default())}
                       onClick={() => reorder(0)}
                     >
@@ -371,6 +373,7 @@ function TabEditor({
                 <Button
                   variant="ghost"
                   size="icon-lg"
+                  className="ui-touch-target"
                   title={m.editor_preferences_move_up()}
                   aria-label={label(m.editor_preferences_move_up())}
                   data-move="up"
@@ -382,6 +385,7 @@ function TabEditor({
                 <Button
                   variant="ghost"
                   size="icon-lg"
+                  className="ui-touch-target"
                   title={m.editor_preferences_move_down()}
                   aria-label={label(m.editor_preferences_move_down())}
                   data-move="down"
@@ -393,6 +397,7 @@ function TabEditor({
                 <Button
                   variant="ghost"
                   size="icon-lg"
+                  className="ui-touch-target"
                   title={m.feeds_tabs_hide()}
                   aria-label={label(m.feeds_tabs_hide())}
                   disabled={draft.length === 1}
@@ -422,21 +427,23 @@ function TabEditor({
             <bdi className="min-w-0 wrap-anywhere">{tab.title}</bdi>
           </Button>
         ))}
+        <Button
+          variant="ghost"
+          className="ui-control mt-2 h-auto max-w-full whitespace-normal"
+          onClick={() => {
+            focus.current = { index: 0 };
+            setDraft([...defaultHomeTabs]);
+          }}
+        >
+          {m.editor_preferences_reset()}
+        </Button>
       </fieldset>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-2">
         {(error || conflict) && (
           <p className="w-full text-destructive" role="alert">
             {conflict ? m.sidebar_conflict() : m.sidebar_save_error()}
           </p>
         )}
-        <Button
-          variant="ghost"
-          className="me-auto h-auto min-h-9 max-w-full px-1 whitespace-normal"
-          disabled={busy || conflict}
-          onClick={() => setDraft(defaultHomeTabs)}
-        >
-          {m.editor_preferences_reset()}
-        </Button>
         <div className="flex gap-2">
           <Button variant="outline" disabled={busy} onClick={cancel}>
             {m.action_cancel()}

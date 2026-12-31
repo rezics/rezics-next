@@ -323,6 +323,7 @@ export function HomeFeedControls({
             'fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] min-w-0 flex-col rounded-t-2xl border border-border bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-lg outline-none wrap-anywhere sm:absolute sm:top-full sm:bottom-auto sm:mt-1 sm:max-h-[min(74dvh,42rem)] sm:w-full sm:max-w-md sm:rounded-xl sm:pb-0',
             panel === 'feeds' ? 'sm:inset-e-auto' : 'sm:inset-s-auto',
             multiple && 'max-sm:h-[min(86dvh,24.5rem)]',
+            panel === 'feeds' && 'max-sm:has-[[data-feed-tab-editor]]:h-[min(86dvh,40rem)]',
             !open && 'hidden',
           )}
           onKeyDown={(event) => {
@@ -353,13 +354,13 @@ export function HomeFeedControls({
                 <TabsList
                   variant="line"
                   aria-label={title}
-                  className="min-w-0 gap-2 p-0 group-data-horizontal/tabs:h-12"
+                  className="min-w-0 justify-start gap-2 overflow-x-auto overscroll-x-contain p-0 [scrollbar-width:none] max-[360px]:gap-1 group-data-horizontal/tabs:h-12"
                 >
                   {panels.map((key) => (
                     <TabsTrigger
                       key={key}
                       value={key}
-                      className="min-w-0 flex-auto px-1 text-sm whitespace-normal group-data-horizontal/tabs:after:bottom-0 data-active:font-semibold"
+                      className="min-w-11 flex-none px-1 text-sm whitespace-nowrap focus-visible:ring-inset max-[360px]:text-[0.8125rem] group-data-horizontal/tabs:after:bottom-0 data-active:font-semibold"
                     >
                       {labels[key]}
                     </TabsTrigger>
