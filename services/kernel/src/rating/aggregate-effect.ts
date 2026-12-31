@@ -225,8 +225,7 @@ async function applyPartition(
         if (!returnedRows(rows)) throw new Error('Rating public figure could not be marked pending');
       };
       const openByVoter = new Map<string, boolean>();
-      for (const input of changes) {
-        let change = input;
+      for (const change of changes) {
         const { route, at, appliedAt } = validateChange(change);
         let open = openByVoter.get(change.voterId);
         if (open === undefined) {
@@ -234,29 +233,20 @@ async function applyPartition(
           openByVoter.set(change.voterId, open);
         }
         if (!open && !(change.remove && change.erasure)) continue;
-        if (change.remove && change.erasure) {
-          // A rekey can race the source purge. Subtract the counter actually
-          // retained at the target, never a newly resolved controller's key.
-          const existing = await readPopulationVoteForRekey.run(tx, {
-            route,
-            voter_id: change.voterId,
-            question_id: change.questionId,
-            population_id: change.populationId,
-            target_id: change.targetId,
-          });
-          if (!existing && !open) continue;
-          if (existing && Number(existing.revision) > change.revision) continue;
-          if (existing) change = { ...change, countingKey: existing.countingKey };
-        }
         const scale = scales.get(change.questionId);
         if (!scale) throw new Error('Rating question unavailable');
-        const parameters = {
+        const address = {
           route,
           question_id: change.questionId,
           population_id: change.populationId,
           target_id: change.targetId,
-          counting_key: change.countingKey,
+          voter_id: change.voterId,
         };
+        // A vote edit or removal can reach this target before the controller transfer page.
+        // Preserve the actual previous bucket before the vote row changes its key.
+        const existing = await readPopulationVoteForRekey.run(tx, address);
+        if (!existing && !open) continue;
+        if (change.remove && change.erasure && existing && Number(existing.revision) > change.revision) continue;
 
         if (open && change.source) {
           if (
@@ -272,85 +262,46 @@ async function applyPartition(
           received += 1;
         }
 
-        if (change.rekey) {
-          const existing = await readPopulationVoteForRekey.run(tx, {
-            ...parameters,
-            voter_id: change.voterId,
-          });
-          if (existing && Number(existing.revision) > change.revision) continue;
-          const oldKey = existing?.countingKey ?? change.countingKey;
-          const newBefore = await readCountedVote.run(tx, parameters);
-          if (newBefore) ratingQuestionHistogramIndex(scale, newBefore.units);
-          const oldBefore =
-            oldKey === change.countingKey
-              ? newBefore
-              : await readCountedVote.run(tx, { ...parameters, counting_key: oldKey });
-          if (oldBefore) ratingQuestionHistogramIndex(scale, oldBefore.units);
-          const wroteVote = returnedRows(
-            await rekeyPopulationVote.run(tx, {
-              ...parameters,
-              voter_id: change.voterId,
-              units: change.units,
-              at,
-              revision: change.revision,
-              allow_missing: change.rekeyAllowMissing,
-            }),
-          );
-          if (!wroteVote) continue;
-          const newAfter = await readCountedVote.run(tx, parameters);
-          let oldTotalDelta: ReturnType<typeof deltaFor> | null = null;
-          if (oldKey !== change.countingKey) {
-            const oldAfter = await readCountedVote.run(tx, { ...parameters, counting_key: oldKey });
-            oldTotalDelta = await applyComponentDelta(tx, change, oldKey, oldBefore, oldAfter, scale, appliedAt);
-            applied += 1;
-          }
-          const newTotalDelta = await applyComponentDelta(
-            tx,
-            change,
-            change.countingKey,
-            newBefore,
-            newAfter,
-            scale,
-            appliedAt,
-          );
-          totals.add(change, [
-            ...(oldKey !== change.countingKey && oldTotalDelta ? [{ countingKey: oldKey, delta: oldTotalDelta }] : []),
-            { countingKey: change.countingKey, delta: newTotalDelta },
-          ]);
-          await markFigurePending(change, route);
-          applied += 1;
-          continue;
+        if (existing && Number(existing.revision) > change.revision) continue;
+        const oldKey = existing?.countingKey ?? change.countingKey;
+        const keys = change.remove || oldKey === change.countingKey ? [oldKey] : [oldKey, change.countingKey].sort();
+        const winners = [];
+        for (const countingKey of keys) {
+          const parameters = { ...address, counting_key: countingKey };
+          const before = await readCountedVote.run(tx, parameters);
+          if (before) ratingQuestionHistogramIndex(scale, before.units);
+          winners.push({ parameters, before });
         }
 
-        const before = await readCountedVote.run(tx, parameters);
-        if (before) ratingQuestionHistogramIndex(scale, before.units);
-        let wroteVote = false;
         if (change.remove) {
-          wroteVote = returnedRows(
-            await deletePopulationVote.run(tx, {
-              ...parameters,
-              voter_id: change.voterId,
-              revision: change.revision,
-              erasure: change.erasure === true,
-            }),
-          );
+          const removed = await deletePopulationVote.run(tx, {
+            ...address,
+            revision: change.revision,
+            erasure: change.erasure === true,
+          });
+          if (!returnedRows(removed)) continue;
         } else {
-          wroteVote = returnedRows(
-            await upsertPopulationVote.run(tx, {
-              ...parameters,
-              voter_id: change.voterId,
-              units: change.units,
-              at,
-              revision: change.revision,
-            }),
-          );
+          const write = {
+            ...address,
+            counting_key: change.countingKey,
+            units: change.units,
+            at,
+            revision: change.revision,
+          };
+          const result = change.rekey
+            ? await rekeyPopulationVote.run(tx, { ...write, allow_missing: change.rekeyAllowMissing })
+            : await upsertPopulationVote.run(tx, write);
+          if (!returnedRows(result)) continue;
         }
-        const after = await readCountedVote.run(tx, parameters);
-        if (!wroteVote) continue;
-        const appliedDelta = await applyComponentDelta(tx, change, change.countingKey, before, after, scale, appliedAt);
-        totals.add(change, [{ countingKey: change.countingKey, delta: appliedDelta }]);
+
+        for (const { parameters, before } of winners) {
+          const countingKey = parameters.counting_key;
+          const after = await readCountedVote.run(tx, parameters);
+          const delta = await applyComponentDelta(tx, change, countingKey, before, after, scale, appliedAt);
+          totals.add(change, [{ countingKey, delta }]);
+          applied += 1;
+        }
         await markFigurePending(change, route);
-        applied += 1;
       }
       if (applied === 0 && received === 0) throw new NoAggregateChange();
       return {

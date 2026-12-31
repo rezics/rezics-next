@@ -2386,7 +2386,7 @@ CREATE TABLE content.conversation_activity_episode (
     security_revision bigint NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
-    public_eligible boolean DEFAULT false NOT NULL,
+    included_generation bigint,
     source_event_seq integer DEFAULT 0 NOT NULL,
     coverage_state text DEFAULT 'uncovered'::text NOT NULL,
     coverage_generation bigint DEFAULT 1 NOT NULL,
@@ -2403,6 +2403,10 @@ CREATE TABLE content.conversation_activity_episode (
     repair_generation bigint,
     repair_after_created_at timestamp with time zone,
     repair_after_post_id uuid,
+    repair_through_created_at timestamp with time zone,
+    repair_through_post_id uuid,
+    repair_pending_since timestamp with time zone,
+    repair_restarts bigint,
     repair_missing_publication boolean DEFAULT false CONSTRAINT conversation_activity_episo_repair_missing_publication_not_null NOT NULL,
     repair_source_epoch integer,
     repair_source_position bigint,
@@ -2418,6 +2422,7 @@ CREATE TABLE content.conversation_activity_episode (
     CONSTRAINT conversation_activity_episode_coverage_position_check CHECK ((coverage_position >= 0)),
     CONSTRAINT conversation_activity_episode_coverage_state_check CHECK ((coverage_state = ANY (ARRAY['uncovered'::text, 'repairing'::text, 'current'::text, 'unrecoverable'::text]))),
     CONSTRAINT conversation_activity_episode_repair_cursor_check CHECK (((repair_after_created_at IS NULL) = (repair_after_post_id IS NULL))),
+    CONSTRAINT conversation_activity_episode_repair_end_check CHECK (((repair_through_created_at IS NULL) = (repair_through_post_id IS NULL))),
     CONSTRAINT conversation_activity_episode_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT conversation_activity_episode_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT conversation_activity_episode_source_epoch_check CHECK ((source_epoch > 0)),
@@ -5814,7 +5819,7 @@ CREATE INDEX conversation_activity_live_prefix_idx ON content.conversation_activ
 
 CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_activity_episode (route, thread_id) WHERE opening;
 
-CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, contributed_at DESC, post_id DESC) WHERE (native_eligible AND public_eligible AND (contributed_at IS NOT NULL));
+CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE ((included_generation IS NOT NULL) AND (contributed_at IS NOT NULL));
 
 CREATE INDEX conversation_activity_public_post_page_idx ON content.post (route, thread_id, created_at, post_id) WHERE ((availability = 'available'::text) AND (visibility = 'published'::text) AND (NOT author_erased));
 
