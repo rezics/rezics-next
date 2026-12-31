@@ -396,8 +396,17 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     async call(name: string, input: unknown) {
       const entry = lookup(name);
       const callId = observe ? crypto.randomUUID() : '';
-      const record = (phase: AgentActivity['phase']) => {
-        observe?.({ time: Date.now(), callId, phase, tool: name, access: entry.access });
+      const record = async (phase: AgentActivity['phase']) => {
+        try {
+          await observe?.({ time: Date.now(), callId, phase, tool: name, access: entry.access });
+        } catch {
+          // A missing start record can prevent dispatch. A later log failure cannot undo the command.
+          if (phase === 'started')
+            throw new AgentError('The host could not record this call. Check its activity log. Nothing was sent.', {
+              code: 'activity_unavailable',
+              next: 'check_host',
+            });
+        }
       };
       let started = false;
       try {
@@ -418,19 +427,21 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
           });
           if (accepted !== true || !authority.current() || !authority.canUse(entry)) throw noGrant();
         }
-        record('started');
+        if (observe) {
+          await record('started');
+          if (!authority.current() || !authority.canUse(entry)) throw noGrant();
+        }
         started = true;
         const output = await entry.call(request);
         if (!authority.current()) throw withheld();
-        record('returned');
+        if (observe) {
+          await record('returned');
+          if (!authority.current()) throw withheld();
+        }
         return output;
       } catch (error) {
         const stale = started && !authority.current();
-        try {
-          record(!started ? 'denied' : stale ? 'withheld' : 'failed');
-        } catch {
-          /* Preserve the original decision. */
-        }
+        if (observe) await record(!started ? 'denied' : stale ? 'withheld' : 'failed');
         if (stale) throw withheld();
         if (error instanceof AgentError) throw error;
         if (error instanceof SyntaxError) throw agentFailure(decodeKernelFailure(error));

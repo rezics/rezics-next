@@ -62,6 +62,7 @@ export interface AgentHost {
   policy?: AgentPolicy;
   isCurrent?(): boolean;
   authorize?(decision: AgentDecision): boolean | Promise<boolean>;
+  /** Dispatch waits for the start record. Report later logging failures to the owner separately. */
   observe?(event: AgentActivity): void;
 }
 

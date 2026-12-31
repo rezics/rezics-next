@@ -117,3 +117,31 @@ test('only the full reviewed command crosses an asynchronous host decision', asy
   await sending;
   expect(bodies).toEqual([{ subjectId, title: create.title }]);
 });
+
+test('activity failures can stop dispatch but cannot turn a saved notebook into a failed change', async () => {
+  const receipt = { notebookId: crypto.randomUUID(), structureRevisionId: crypto.randomUUID() };
+  const phases: string[] = [];
+  let unavailable = 'started';
+  let writes = 0;
+  const agent = rezicsAgent({
+    topics,
+    access: 'draft',
+    personalSession: paired(() => {
+      writes++;
+      return Response.json(receipt);
+    }),
+    host: {
+      authorize: () => true,
+      async observe({ phase }) {
+        phases.push(phase);
+        if (phase === unavailable) throw new Error('private file error');
+      },
+    },
+  });
+  await expect(agent.call(notebook, create)).rejects.toThrow('Nothing was sent');
+  expect(writes).toBe(0);
+  unavailable = 'returned';
+  expect(await agent.call(notebook, create)).toEqual(receipt);
+  expect(writes).toBe(1);
+  expect(phases).toEqual(['started', 'denied', 'started', 'returned']);
+});

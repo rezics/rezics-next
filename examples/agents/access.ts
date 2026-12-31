@@ -91,12 +91,17 @@ export function localAgentHost(policyPath?: string, activityPath?: string): Agen
   process.once('exit', () => store.close());
   recent(store.load().value);
   host.observe = (event) => {
-    for (let i = 0; i < 4; ++i) {
-      const row = store.load();
-      const events = [...recent(row.value).slice(-47), event];
-      if (store.save(row.version, { format: 'agent-activity/1', events } satisfies Activity)) return;
+    try {
+      for (let i = 0; i < 4; ++i) {
+        const row = store.load();
+        const events = [...recent(row.value).slice(-47), event];
+        if (store.save(row.version, { format: 'agent-activity/1', events } satisfies Activity)) return;
+      }
+      throw activityError();
+    } catch {
+      if (event.phase === 'started') throw activityError();
+      console.error('The activity log is incomplete. Check the private store and the original result before retrying.');
     }
-    throw activityError();
   };
   return host;
 }

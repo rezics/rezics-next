@@ -103,6 +103,10 @@ access and phase. `started` records dispatch, `returned` records delivery to the
 or withheld attempt is distinct from a confirmed business outcome. Inputs, prompts and results are
 omitted. Files and the log are never MCP tools.
 
+If the host cannot record a start, it stops before sending the call. A later logging error prints
+a private warning and preserves the original result or error. The log can then be incomplete.
+Check the destination before repeating a change. A recording problem alone cannot undo it.
+
 ## Embed a review in another client
 
 Pass `host` to `rezicsAgent` from `@rezics/client/agent`. Use `reviewAgentProposal` with the enabled
