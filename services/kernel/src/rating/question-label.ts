@@ -1,5 +1,6 @@
 import { runCommand, authoritativeTimeValue, commandTime, principalCommandIdentity } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
+import { ratingProjectionOpen } from './erasure-guard.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -121,6 +122,7 @@ export async function updateQuestionLabel(
       if (!head) throw new ProblemError('not_found');
       if (head.revision !== body.expectedLabelRevision) throw new ProblemError('conflict');
       const labelRevision = head.revision + 1;
+      if (!(await ratingProjectionOpen(tx, actor.accountId, 'author'))) throw new GrantDeniedError();
       await append.run(tx, {
         question_id: body.questionId,
         revision: labelRevision,

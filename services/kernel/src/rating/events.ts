@@ -172,6 +172,7 @@ export function RATING_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.rating.erasure-progressed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.rating.erasure-page.applied.v1': Type.Object(
           { voterId: Type.String({ pattern: UUID }), pageId: Type.String({ pattern: UUID }) },
           { additionalProperties: false },

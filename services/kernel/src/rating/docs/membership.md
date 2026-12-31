@@ -59,4 +59,29 @@ shared page is empty, the worker deletes [personal answers and definitions](pers
 then remaining `voter_realm` rows. The voter remains `ineligible`. A suspension retains definitions,
 votes and Realm memberships for reinstatement.
 
-The rating tombstone purge is participant `community`'s rating part; `readRatingErasureDone` reports its completion.
+## Account erasure
+
+The Rating purge belongs to participant `community`. The voter transition and the classification
+actor tombstone must both finish. Each nonempty voter page remains outstanding until its target
+commands, totals, figures and ranks have committed. Deleted-account membership and eligibility
+replays cannot restart the transition. A delayed page after controller retirement requires the
+persisted final source transition and every sender acknowledgement.
+
+The [native worker](../erasure-worker.ts) leases one due terminal page. It clears local ballots and
+identity-repair frames and receipts in batches of 100 after the Access fence. Committed repair
+obligations already passed to Semantic in the original commit. For each active target home it locks
+the same permanent account seal used by projection writers. A co-located store can certify up to 16
+adjacent homes at a time. An unavailable home keeps its cursor. A changed routing generation
+invalidates the completed prefix. No account checkout is held while target work runs.
+
+The actor-leading probes include votes, removal receipts, classification contributions, shared
+question and caption authors, and delivery keys. The worker records a positive observation before
+foreign removal. The tombstone's own eligibility receipt alone is routine control state. Retraction
+uses the counter stored with the vote and subtracts an eligible ballot from its actual aggregate.
+Removal receipts survive interrupted figure publication. Shared definitions and captions lose only
+their author links. A closed seal prevents delayed deliveries from recreating a vote or actor link.
+
+[`readRatingErasureDone`](../erasure-status.ts) requires the whole prefix and current native source
+evidence. Community rechecks it in its acknowledgement transaction and separately verifies both
+History families. Access may retire the deleted subject's counting keys after the same Rating
+recheck. An operator transfer for another living subject still needs that subject's own delivery proof.

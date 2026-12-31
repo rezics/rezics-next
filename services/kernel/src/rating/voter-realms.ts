@@ -1,4 +1,4 @@
-import { runCommand, currentCommand, type CommandTransaction } from '../command/command.ts';
+import { noEffect, runCommand, currentCommand, type CommandTransaction } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -16,6 +16,7 @@ import deleteRealm from './voter-realm-delete.sql';
 import promoteRealm from './voter-realm-promote.sql';
 import ensureVoterState from './voter-state-ensure.sql';
 import readVoterState from './voter-state-read.sql';
+import erased from './erasure-blocked.sql';
 import { advanceRatingSource, ratingSourcePosition } from './realm-rank-delivery.ts';
 
 export const VOTER_REALM_CAP = 100;
@@ -101,6 +102,9 @@ export function createVoterRealmsEffect(pool: Pool, capabilities?: RatingCapabil
           },
         },
         async (tx, { transactionId }) => {
+          const barrier = await erased.run(tx, { route, voter_id: voterId });
+          if (!barrier) throw new Error('Missing rating membership fence');
+          if (barrier.erased) return noEffect(null);
           if (
             !(await advanceRatingSource(
               tx,

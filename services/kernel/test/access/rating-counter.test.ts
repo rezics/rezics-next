@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createHmac, randomBytes } from 'node:crypto';
+import { nativeStoreBlocker } from '../../src/access/erasure-native-stores.ts';
 import { createRatingCounter } from '../../src/access/rating-counter.ts';
 import { readAccount, readPublicIdentities } from '../../src/access/account-data.ts';
 import { readPublicAccount } from '../../src/access/public-identity.ts';
@@ -87,9 +88,28 @@ test('transfer publishes one atomic counter change at T and preserves earlier ke
   now = new Date('2026-10-02T12:00:00.000Z');
   const initial = await operators.recordOperatorRelation(await relation(subject, source, null, '0'));
   const oldKey = await ratingCounter(pool, subject, now);
+  const sourceAt = now.toISOString();
+  const controllerBlocker = async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      return await nativeStoreBlocker(
+        client,
+        'rating_counter_controller',
+        [String(routeOf(subject)), subject, sourceAt],
+        source,
+        'controller_id',
+      );
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  };
+  expect(await controllerBlocker()).toBe('controller-transition-consumer');
   now = new Date('2026-10-03T12:00:00.000Z');
   const transfer = await relation(subject, destination, source, initial.value.version);
   const committed = await operators.recordOperatorRelation(transfer);
+  expect(await controllerBlocker()).toBe('rating-controller-projection-custody');
   expect(await ratingCounter(pool, subject, '2026-10-03 11:59:59.999999+00')).toBe(oldKey);
   expect(await ratingCounter(pool, subject, now)).toBe(await ratingCounter(pool, destination, now));
   expect(await ratingCounter(pool, subject, now)).not.toBe(oldKey);

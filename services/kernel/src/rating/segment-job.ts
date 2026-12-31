@@ -455,6 +455,8 @@ export async function processRatingSegmentPage(
         if (personal.length === RATING_SEGMENT_PAGE_SIZE || definitions.length === RATING_SEGMENT_PAGE_SIZE)
           return more();
         const deleted = await deleteVoterRealms.run(tx, owner);
+        if (deleted.length)
+          await recordErasurePage.run(tx, { ...owner, page_id: row.transitionId, terminal: true, had_votes: true });
         if (deleted.length === RATING_SEGMENT_PAGE_SIZE) return more();
         await recordErasurePage.run(tx, {
           route: voterRoute,

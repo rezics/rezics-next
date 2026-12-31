@@ -30,6 +30,7 @@ import actorStateLifecycle from './classification-ballot-actor-state-lifecycle.s
 import cleanupPage from './classification-ballot-cleanup-page.sql';
 import cleanupUpdate from './classification-ballot-cleanup-update.sql';
 import cleanupDone from './classification-ballot-actor-state-cleanup-done.sql';
+import { ratingProjectionOpen } from './erasure-guard.ts';
 import contributionLock from './classification-ballot-contribution-lock.sql';
 import contributionUpsert from './classification-ballot-contribution-upsert.sql';
 import aggregateLock from './classification-ballot-aggregate-lock.sql';
@@ -194,10 +195,16 @@ async function applyLifecycle(
         actor_id: accountId,
         eligible: type === REINSTATED,
         tombstoned: type === TOMBSTONED,
+        cleanup_pending: type !== TOMBSTONED,
         source_epoch: envelope.epoch,
         source_position: envelope.position.toString(),
       });
       if (!state) return noEffect(null);
+      // A tombstone is permanent. The native erasure job removes every slot,
+      // including withdrawn ballots and orphaned target contributions. Do not
+      // send a private assessment through the ordinary suspension projector.
+      if (type === TOMBSTONED)
+        return { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
       return {
         value: null,
         events: [
@@ -247,6 +254,11 @@ async function applyCleanup(
     async (tx) => {
       const state = await ensureActorState(tx, data.actorId);
       if (state.generation !== data.generation || !state.cleanup_pending) return noEffect(null);
+      if (state.tombstoned) {
+        // A cleanup already queued at deletion must never republish a ballot.
+        await cleanupDone.run(tx, { route, actor_id: data.actorId, generation: data.generation });
+        return { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
+      }
       const page = (await cleanupPage.run(tx, {
         route,
         actor_id: data.actorId,
@@ -348,6 +360,7 @@ async function applyChanged(
       clock,
     ),
     async (tx, context) => {
+      if (!(await ratingProjectionOpen(tx, data.actorId, 'actor'))) return noEffect(null);
       const address = {
         route: subjectRoute,
         subject_id: data.subjectId,

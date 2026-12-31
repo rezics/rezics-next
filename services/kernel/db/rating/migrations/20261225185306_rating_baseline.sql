@@ -86,6 +86,28 @@ CREATE FUNCTION rating.keep_question_definition() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.owner_erased THEN
+      RAISE EXCEPTION 'A new question cannot claim erasure' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- Erasure removes only the actor reference. All definition fields, the
+  -- Realm, existing captions and keyed population measurements survive.
+  IF (OLD.owner_id, OLD.owner_erased) IS DISTINCT FROM (NEW.owner_id, NEW.owner_erased) THEN
+    IF NOT OLD.personal AND OLD.owner_id IS NOT NULL AND NEW.owner_id IS NULL AND NEW.owner_erased
+        AND (NEW.id, NEW.personal, NEW.realm_id, NEW.revision, NEW.label, NEW.meaning,
+             NEW.grain, NEW.minimum_units, NEW.maximum_units, NEW.step_units) IS NOT DISTINCT FROM
+            (OLD.id, OLD.personal, OLD.realm_id, OLD.revision, OLD.label, OLD.meaning,
+             OLD.grain, OLD.minimum_units, OLD.maximum_units, OLD.step_units)
+        AND EXISTS (SELECT FROM core.history_seal
+          WHERE partition_no=OLD.erasure_home AND account_id=OLD.owner_id
+            AND account_route=get_byte(uuid_send(OLD.owner_id),10)*256+get_byte(uuid_send(OLD.owner_id),11)
+            AND barrier_id=OLD.owner_id AND phase IN ('sealed','complete') FOR SHARE) THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Question author changes require sealed erasure' USING ERRCODE = '23514';
+  END IF;
   -- A BEFORE trigger cannot compare the generated shared_id. Only authored definition fields are immutable.
   IF (OLD.personal OR NEW.personal OR OLD.realm_id IS NOT NULL OR NEW.realm_id IS NOT NULL) AND
       (NEW.id, NEW.owner_id, NEW.personal, NEW.realm_id, NEW.revision, NEW.label, NEW.meaning,
@@ -107,6 +129,21 @@ CREATE FUNCTION rating.keep_question_label_revision() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.author_id IS NULL OR NEW.author_erased THEN
+      RAISE EXCEPTION 'A new caption requires its author' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD.author_id IS NOT NULL AND NEW.author_id IS NULL AND NEW.author_erased
+      AND (NEW.question_id, NEW.revision, NEW.label, NEW.changed_at) IS NOT DISTINCT FROM
+          (OLD.question_id, OLD.revision, OLD.label, OLD.changed_at)
+      AND EXISTS (SELECT FROM core.history_seal
+        WHERE partition_no=OLD.erasure_home AND account_id=OLD.author_id
+          AND account_route=get_byte(uuid_send(OLD.author_id),10)*256+get_byte(uuid_send(OLD.author_id),11)
+          AND barrier_id=OLD.author_id AND phase IN ('sealed','complete') FOR SHARE) THEN
+    RETURN NEW;
+  END IF;
   RAISE EXCEPTION 'Question caption revisions are immutable';
 END;
 $$;
@@ -402,7 +439,12 @@ CREATE TABLE rating.erasure_page (
     page_id uuid NOT NULL,
     terminal boolean NOT NULL,
     had_votes boolean DEFAULT false NOT NULL,
+    role_partition integer DEFAULT 0 NOT NULL,
+    role_generation bigint,
+    role_due timestamp with time zone DEFAULT statement_timestamp(),
+    dispatch_turn bigint DEFAULT 0 NOT NULL,
     CONSTRAINT erasure_page_check CHECK ((route = ((get_byte(uuid_send(voter_id), 10) * 256) + get_byte(uuid_send(voter_id), 11)))),
+    CONSTRAINT erasure_page_role_partition_check CHECK (((role_partition >= 0) AND (role_partition <= 4096))),
     CONSTRAINT erasure_page_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT erasure_page_pkey PRIMARY KEY (route, voter_id, page_id)
 );
@@ -651,6 +693,8 @@ CREATE TABLE rating.question (
     personal boolean DEFAULT false NOT NULL,
     personal_state text,
     personal_lifecycle_revision integer,
+    owner_erased boolean DEFAULT false NOT NULL,
+    erasure_home integer GENERATED ALWAYS AS ((((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)) / 16)) STORED,
     CONSTRAINT question_personal_lifecycle_check CHECK (
       (personal AND personal_state IS NOT NULL AND personal_state IN ('active', 'retired')
         AND personal_lifecycle_revision IS NOT NULL AND personal_lifecycle_revision >= 1)
@@ -672,7 +716,7 @@ CREATE TABLE rating.question (
     CONSTRAINT question_check1 CHECK ((((maximum_units - minimum_units) % step_units) = 0)),
     CONSTRAINT question_grain_check CHECK ((grain = ANY (ARRAY['work'::text, 'release'::text, 'episode'::text, 'character'::text]))),
     CONSTRAINT question_label_check CHECK ((char_length(label) BETWEEN 1 AND 200)),
-    CONSTRAINT question_realm_definition_check CHECK ((personal OR ((realm_id IS NULL) AND (meaning IS NULL)) OR ((realm_id IS NOT NULL) AND (owner_id IS NOT NULL) AND (meaning IS NOT NULL) AND ((char_length(btrim(meaning)) >= 1) AND (char_length(btrim(meaning)) <= 2000)) AND ((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 200)) AND (minimum_units >= 0) AND (maximum_units <= 4096) AND (maximum_units > minimum_units) AND (get_byte(uuid_send(id), 10) = get_byte(uuid_send(realm_id), 10)) AND (get_byte(uuid_send(id), 11) = get_byte(uuid_send(realm_id), 11))))),
+    CONSTRAINT question_realm_definition_check CHECK ((personal OR ((realm_id IS NULL) AND (meaning IS NULL)) OR ((realm_id IS NOT NULL) AND ((owner_id IS NOT NULL) OR owner_erased) AND (meaning IS NOT NULL) AND ((char_length(btrim(meaning)) >= 1) AND (char_length(btrim(meaning)) <= 2000)) AND ((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 200)) AND (minimum_units >= 0) AND (maximum_units <= 4096) AND (maximum_units > minimum_units) AND (get_byte(uuid_send(id), 10) = get_byte(uuid_send(realm_id), 10)) AND (get_byte(uuid_send(id), 11) = get_byte(uuid_send(realm_id), 11))))),
     CONSTRAINT question_revision_check CHECK ((revision >= 1)),
     CONSTRAINT question_pkey PRIMARY KEY (id)
 );
@@ -694,8 +738,11 @@ CREATE TABLE rating.question_label_revision (
     question_id uuid NOT NULL,
     revision integer NOT NULL,
     label text NOT NULL,
-    author_id uuid NOT NULL,
+    author_id uuid,
     changed_at timestamp with time zone NOT NULL,
+    author_erased boolean DEFAULT false NOT NULL,
+    erasure_home integer GENERATED ALWAYS AS ((((get_byte(uuid_send(question_id), 10) * 256) + get_byte(uuid_send(question_id), 11)) / 16)) STORED,
+    CONSTRAINT question_label_revision_author_check CHECK (((author_id IS NULL) = author_erased)),
     CONSTRAINT question_label_revision_label_check CHECK (((char_length(label) BETWEEN 1 AND 200) AND (length(btrim(label)) > 0))),
     CONSTRAINT question_label_revision_revision_check CHECK ((revision >= 2)),
     CONSTRAINT question_label_revision_pkey PRIMARY KEY (question_id, revision)
@@ -991,6 +1038,12 @@ CREATE INDEX aggregate_component_target_population_idx ON rating.aggregate_compo
 
 CREATE INDEX classification_ballot_cleanup_idx ON rating.classification_ballot (route, actor_id, eligibility_generation, subject_id, association_id) WHERE (assessment IS NOT NULL);
 
+CREATE INDEX classification_contribution_actor_idx ON rating.classification_contribution (actor_id, route, subject_id, association_id);
+
+CREATE INDEX erasure_page_due_idx ON rating.erasure_page (role_due, route, voter_id, page_id) WHERE (terminal AND (role_due IS NOT NULL));
+
+CREATE INDEX erasure_page_generation_idx ON rating.erasure_page (role_generation, route, voter_id, page_id) WHERE (terminal AND (role_due IS NULL));
+
 CREATE INDEX erasure_page_pending_idx ON rating.erasure_page (route, voter_id, page_id) WHERE (NOT terminal);
 
 CREATE INDEX population_total_delivery_pending_idx ON rating.population_total_delivery (partition_no, population_id, serial) WHERE pending;
@@ -998,6 +1051,10 @@ CREATE INDEX population_total_delivery_pending_idx ON rating.population_total_de
 CREATE INDEX population_total_epoch_check_idx ON rating.population_total_component (question_id, population_id, shard) WHERE needs_epoch_check;
 
 CREATE INDEX population_vote_counted_idx ON rating.population_vote (route, question_id, population_id, target_id, counting_key, at DESC, voter_id) WHERE (units IS NOT NULL);
+
+CREATE INDEX population_vote_erasure_idx ON rating.population_vote (voter_id, route, question_id, population_id, target_id);
+
+CREATE INDEX population_vote_removal_erasure_idx ON rating.population_vote_removal (voter_id, route, question_id, population_id, target_id);
 
 CREATE INDEX population_vote_target_page_idx ON rating.population_vote (route, population_id, target_id, question_id, voter_id);
 
@@ -1011,11 +1068,17 @@ CREATE INDEX public_figure_prior_pending_idx ON rating.public_figure (partition_
 
 CREATE INDEX public_figure_rank_pending_idx ON rating.public_figure (partition_no, question_id, population_id, question_identity, published_prior_generation, prior_epoch) WHERE ((pending_position IS NOT NULL) AND (score IS NOT NULL));
 
+CREATE INDEX question_label_author_erasure_idx ON rating.question_label_revision (author_id, erasure_home, question_id, revision);
+
+CREATE INDEX question_owner_erasure_idx ON rating.question (owner_id, erasure_home, id) WHERE (NOT personal);
+
 CREATE INDEX question_personal_directory_idx ON rating.question (owner_id, personal_state, id) WHERE personal;
 CREATE INDEX question_personal_name_idx ON rating.question
     (owner_id, personal_state, (left(lower(normalize(label, NFKC)), 64) COLLATE "C"), id) WHERE personal;
 CREATE INDEX question_personal_erasure_idx ON rating.question (owner_id, id) WHERE personal;
 CREATE INDEX question_global_directory_idx ON rating.question (id) WHERE realm_id IS NULL AND NOT personal;
+CREATE INDEX realm_rank_delivery_erasure_idx ON rating.realm_rank_delivery ((key[1]), route, consumer, key);
+
 CREATE INDEX vote_question_idx ON rating.vote (question_id, personal);
 CREATE INDEX vote_population_page_idx ON rating.vote (route, voter_id, question_id, target_id) WHERE NOT personal;
 CREATE INDEX vote_personal_scores_idx ON rating.vote
@@ -1070,13 +1133,13 @@ ALTER TABLE rating.population_total_component ENABLE ALWAYS TRIGGER population_t
 CREATE TRIGGER public_figure_realm_rank AFTER INSERT OR DELETE OR UPDATE ON rating.public_figure
     FOR EACH ROW EXECUTE FUNCTION rating.publish_realm_rank();
 
-CREATE TRIGGER question_definition_immutable BEFORE UPDATE ON rating.question
+CREATE TRIGGER question_definition_immutable BEFORE INSERT OR UPDATE ON rating.question
     FOR EACH ROW EXECUTE FUNCTION rating.keep_question_definition();
 
 CREATE TRIGGER question_label_initial AFTER INSERT ON rating.question
     FOR EACH ROW EXECUTE FUNCTION rating.initialize_question_label();
 
-CREATE TRIGGER question_label_revision_immutable BEFORE UPDATE ON rating.question_label_revision
+CREATE TRIGGER question_label_revision_immutable BEFORE INSERT OR UPDATE ON rating.question_label_revision
     FOR EACH ROW EXECUTE FUNCTION rating.keep_question_label_revision();
 
 CREATE TRIGGER realm_rank_canonical_name BEFORE INSERT OR UPDATE ON rating.realm_rank

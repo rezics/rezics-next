@@ -1,5 +1,6 @@
 import { runCommand, authoritativeTimeValue, principalCommandIdentity } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
+import { ratingProjectionOpen } from './erasure-guard.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -109,6 +110,7 @@ export async function createRealmRatingQuestion(
       authorization,
     },
     async (tx) => {
+      if (!(await ratingProjectionOpen(tx, actor.accountId, 'creator'))) throw new GrantDeniedError();
       const id = ratingCapabilities(deps).id(route);
       await insert.run(tx, {
         id,
