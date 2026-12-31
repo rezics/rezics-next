@@ -1,4 +1,4 @@
-export type InferencePurpose = 'book_plan' | 'book_shortlist' | 'book_preview' | 'feed_tuning';
+export type InferencePurpose = 'book_plan' | 'book_shortlist' | 'book_preview' | 'feed_tuning' | 'list_order';
 
 export type InferenceLimits = Readonly<{ model: string; maxInputTokens: number; maxOutputTokens: number }>;
 export type InferencePrice = Readonly<{
