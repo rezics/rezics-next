@@ -65,6 +65,8 @@ withhold the action menu. A stranger’s report action cannot replace an author�
 [Author erasure](../../services/kernel/test/content/author-erasure-native-operation-http.test.ts) ·
 [Erasure workflow](../../services/kernel/test/content/erasure-workflow.test.ts)
 
+For the invited audience, exercise [interactive publication and withdrawal](../../services/kernel/src/content/interactive/README.md#acceptance).
+
 ### Page through a changing discussion
 
 Publish five discussions with five replies each. Use a two-row page to force continuation.

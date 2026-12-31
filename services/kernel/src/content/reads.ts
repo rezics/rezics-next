@@ -1,3 +1,9 @@
+import { isInteractivePresentation, type InteractivePresentation } from '@rezics/operations/interactive-post';
+import {
+  canReadInteractivePilot,
+  prepareThreadReadDecisions,
+  type ThreadReadDecisions,
+} from './interactive-audience.ts';
 import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import { ContentNotFoundError } from './read-errors.ts';
 import { reviewTagIds } from '@rezics/composition';
@@ -40,6 +46,9 @@ import type { Pool } from 'pg';
 import {
   commandAccessContext,
   accountStandingCheck,
+  accessClock,
+  interactivePostNoticeAdmission,
+  interactivePostNoticeStanding,
   createResourcePublicEligibility,
   readAccount,
   readNativeAccessTime,
@@ -192,6 +201,7 @@ export type ViewerReactionKind = (typeof REACTION_KINDS)[number];
 
 /** Erased slots retain identity without disclosing bytes or a digest of erased text. */
 type AvailablePayload = Readonly<{
+  presentation?: InteractivePresentation;
   translations?: import('./post-languages.ts').PostLanguages;
   translation?: import('./post-languages.ts').PostTranslation;
   availability: 'available';
@@ -269,6 +279,7 @@ export type NativeDraftMetadata = Readonly<{
  * The full Thread title and its compact label share the retained opening observation.
  * Replies inherit neither. This is internal metadata. */
 export type NativePostMetadata = Readonly<{
+  interactivePilot?: true;
   id: string;
   threadId: string;
   revisionId: string;
@@ -307,6 +318,8 @@ type Row = {
   author_id: string | null;
   author_erased?: boolean;
   published_by_delegate?: boolean;
+  interactive_pilot?: boolean;
+  interactive_presentation?: unknown;
   head_id: string | null;
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
@@ -445,7 +458,7 @@ type BoardDisclosureFinal = Readonly<{ boardAnchor: AnchoredPosition; parentAllo
 type BoardDisclosureHint = Readonly<{
   boardId: BoardId;
   board: BoardView;
-  decisions?: ReadDecisions;
+  decisions?: ThreadReadDecisions;
   query?: string;
   expectedRevisions?: ReadonlyMap<string, string>;
   onFinal?: (final: BoardDisclosureFinal) => void;
@@ -456,7 +469,7 @@ export function withBoardDisclosure<T>(
   boardId: BoardId,
   board: BoardView,
   work: () => Promise<T>,
-  decisions?: ReadDecisions,
+  decisions?: ThreadReadDecisions,
   options: Pick<BoardDisclosureHint, 'query' | 'expectedRevisions' | 'onFinal'> = {},
 ): Promise<T> {
   return boardDisclosureHint.run(
@@ -497,9 +510,21 @@ async function batchRows(
   const values = statement.params.map((name) => parameters[name as keyof typeof parameters]);
   const result =
     readingPagePlans.getStore() && !realmSubjectReadRoot(client)
-      ? await client.query<Row>({ name: `content_reading_${kind}_batch_v1`, text: statement.sql, values })
+      ? await client.query<Row>({ name: `content_reading_${kind}_batch_v2`, text: statement.sql, values })
       : await client.query<Row>(statement.sql, values);
   return result.rows;
+}
+
+async function visibleThreadRows(
+  client: AccessClient,
+  decisions: ThreadReadDecisions,
+  actor: Actor,
+  keys: readonly BatchKey[],
+) {
+  const threads = await batchRows(client, 'thread', keys);
+  if (!threads.some((thread) => thread.interactive_pilot) || (await decisions.allowsPilot(client, actor)))
+    return threads;
+  return threads.filter((thread) => !thread.interactive_pilot);
 }
 
 async function batchRealms(client: AccessClient, ids: readonly string[]): Promise<RealmBatchRow[]> {
@@ -646,7 +671,7 @@ export async function prepareBoardPageDecisions(
   context: ReadContext,
   includeReportInspection = false,
   time?: AuthoritativeTime,
-): Promise<ReadDecisions> {
+): Promise<ThreadReadDecisions> {
   const actions = ['thread:read', 'post:read', 'board:read'];
   if (includeReportInspection) actions.push('moderation:read_reports');
   const input = {
@@ -657,7 +682,7 @@ export async function prepareBoardPageDecisions(
   try {
     // Realm ownership is discovered inside the candidate snapshot, so prepare
     // the one superset before it whenever the installed catalogue has realm:read.
-    return await prepareReadDecisions(dependencies.access, {
+    return await prepareThreadReadDecisions(dependencies.access, {
       ...input,
       actions: new Set([...actions, 'realm:read']),
     });
@@ -666,7 +691,7 @@ export async function prepareBoardPageDecisions(
     // Access catalogues intentionally omit it, and the port rejects that
     // unconfigured action before doing any preparation I/O.
     if (!(error instanceof RangeError) || error.message !== 'Invalid read decision actions') throw error;
-    return prepareReadDecisions(dependencies.access, {
+    return prepareThreadReadDecisions(dependencies.access, {
       ...input,
       actions: new Set(actions),
     });
@@ -675,7 +700,7 @@ export async function prepareBoardPageDecisions(
 
 function readChainRows(client: AccessClient, values: unknown[]) {
   return readingPagePlans.getStore() && !realmSubjectReadRoot(client)
-    ? client.query<Row>({ name: 'content_reading_chain_v1', text: read.sql, values })
+    ? client.query<Row>({ name: 'content_reading_chain_v2', text: read.sql, values })
     : client.query<Row>(read.sql, values);
 }
 
@@ -780,6 +805,8 @@ const signature = (row: Row) =>
     row.head_id,
     row.first_post_id,
     row.thread_kind,
+    row.interactive_pilot ?? false,
+    row.interactive_presentation ?? null,
     row.board_purpose,
     row.title,
     row.visibility,
@@ -1171,7 +1198,8 @@ async function observeThreadPublication(
   context: RealmSubjectReadContext,
 ) {
   const realmId = publicationRealm(thread);
-  if (realmId === undefined) return null;
+  if (realmId === undefined || (thread.interactive_pilot && !(await canReadInteractivePilot(dependencies, context))))
+    return null;
   const observeRealm = async () => {
     if (!realmId) return null;
     const realm = { route: route(realmId), id: realmId };
@@ -1191,7 +1219,10 @@ async function observeThreadPublication(
     anchors: realm ? [realm.anchor] : [],
     async recheck() {
       const currentRealm = await observeRealm();
-      return !realm || (currentRealm?.value === true && currentRealm.anchor.epoch === realm.anchor.epoch);
+      return (
+        (!realm || (currentRealm?.value === true && currentRealm.anchor.epoch === realm.anchor.epoch)) &&
+        (!thread.interactive_pilot || (await canReadInteractivePilot(dependencies, context)))
+      );
     },
   };
 }
@@ -1490,15 +1521,16 @@ export async function selectBoardThreadCandidates(
   boardId: BoardId,
   threadIds: readonly string[],
   context: ReadContext,
-  decisions: ReadDecisions,
+  decisions: ThreadReadDecisions,
   query = '',
   questionsOnly?: 'yes',
 ): Promise<SelectionRound> {
   if (!threadIds.length) return { survivors: [], revisions: new Map(), anchors: [] };
   const selected = await batchSnapshot(dependencies, threadIds, context, async (client) => {
-    const candidates = await batchRows(
+    const candidates = await visibleThreadRows(
       client,
-      'thread',
+      decisions,
+      context.actor,
       threadIds.map((id) => batchKey(id)),
     );
     const threads =
@@ -1609,7 +1641,7 @@ export async function discloseBoardPageThreads(
   inputThreadIds: readonly string[],
   inputExpectedRevisions: ReadonlyMap<string, string>,
   inputContext: ReadContext,
-  decisions: ReadDecisions,
+  decisions: ThreadReadDecisions,
   query = '',
   inputSubjectScope?: { subjectId: string; placeId: string },
   snapshotClient?: AccessClient,
@@ -1643,15 +1675,12 @@ export async function prepareDiscussionHeads(
   attempt?: CommandAttempt,
 ) {
   const base = { pool: dependencies.pool, deadline: context.deadline };
-  const prepared = await prepareReadDecisions(dependencies.access, {
+  const decisions = await prepareThreadReadDecisions(dependencies.access, {
     actor: context.actor,
     actions: new Set(['realm:read', 'board:read', 'thread:read', 'post:read']),
     context: attempt ? commandAccessContext(base, attempt) : base,
     ...(attempt && { time: attempt.time }),
   });
-  const decisions: ReadDecisions = attempt
-    ? { decide: (client, input) => prepared.decide(client, input, attempt.time) }
-    : prepared;
   return async (client: AccessClient, boardId: string, threadIds: string[]) => {
     if (threadIds.length > 100) throw new RangeError('At most 100 opening headers');
     const heads = new Map<string, DiscussionHead>();
@@ -1668,7 +1697,7 @@ async function discloseSelectedThreads(
   dependencies: ContentReadDependencies,
   inputThreadIds: readonly string[],
   inputContext: ReadContext,
-  decisions: ReadDecisions,
+  decisions: ThreadReadDecisions,
   inputSubjectScope?: { subjectId: string; placeId: string },
   snapshotClient?: AccessClient,
   boardSelection?:
@@ -1720,9 +1749,10 @@ async function discloseSelectedThreads(
           return { items: new Map<string, ThreadView | null>(), parentAllowed: false };
       }
 
-      const selected = await batchRows(
+      const selected = await visibleThreadRows(
         client,
-        'thread',
+        decisions,
+        context.actor,
         threadIds.map((id) => batchKey(id)),
       );
       const inScope = selected.filter(
@@ -1901,7 +1931,7 @@ async function discloseSelectedThreads(
         const withheld = !!postWithheld.get(post.id);
         const explicit = postAccess[post.id]?.explicit === true;
         let item: PostEntry | null =
-          erased && !explicit ? erasedPlaceholder(post) : itemView(post, revision, erased, withheld);
+          erased && !explicit ? erasedPlaceholder(post) : itemView(thread, post, revision, erased, withheld);
         if (!item) continue;
         if (context.actor.kind === 'account' && context.actor.accountId === post.author_id) {
           const until = post.restore_until?.getTime() ?? 0;
@@ -1914,6 +1944,7 @@ async function discloseSelectedThreads(
           route: route(thread.id),
           authorId: thread.author_id!,
           ...(thread.published_by_delegate ? { publishedByDelegate: true } : {}),
+          ...(thread.interactive_pilot ? { interactivePilot: true } : {}),
           kind: thread.thread_kind!,
           ...(thread.question ? { question: true } : {}),
           ...(thread.video_comment ? { comment: true } : {}),
@@ -1967,6 +1998,13 @@ async function discloseSelectedThreads(
       }
       result.value.items.set(id, current);
     }
+  }
+  if (
+    !snapshotClient &&
+    [...result.value.items.values()].some((thread) => thread?.interactivePilot) &&
+    !(await canReadInteractivePilot(dependencies, context))
+  ) {
+    for (const [id, thread] of result.value.items) if (thread?.interactivePilot) result.value.items.set(id, null);
   }
   const items = threadIds.map((id) => {
     const partition = result.anchors.get(partitionOf(route(id)))!;
@@ -2047,7 +2085,7 @@ async function readBoardActions(
     ['content.thread', threadActions],
   ]);
   if (realmActions.length) typeActions.set('community.realm', new Set(realmActions));
-  const decisions = await prepareReadDecisions(dependencies.access, {
+  const decisions = await prepareThreadReadDecisions(dependencies.access, {
     actor: context.actor,
     actions: new Set([...boardActions, ...realmActions, ...threadActions]),
     typeActions,
@@ -2073,9 +2111,10 @@ async function readBoardActions(
     if (boards.some((board) => !parent.boards.get(board.id) || (board.realm_id && !parent.realms.get(board.realm_id))))
       return null;
 
-    const threads = await batchRows(
+    const threads = await visibleThreadRows(
       client,
-      'thread',
+      decisions,
+      context.actor,
       threadIds.map((id) => batchKey(id)),
     );
     const current = new Set(
@@ -2118,15 +2157,15 @@ async function readBoardActions(
           eligibility: selectedEligibility,
         })
       : {};
-    const closed = await closedReplies(client, threadIds);
+    const closed = await closedReplies(client, [...current]);
     return {
       createThread: boardCreate[boardIds[0]!]?.allowed === true,
       threads: new Map(
         threadIds.map((id) => [
           id,
           {
-            reply: !closed.has(id) && reply[id]?.allowed === true,
-            react: react[id]?.allowed === true,
+            reply: current.has(id) && !closed.has(id) && reply[id]?.allowed === true,
+            react: current.has(id) && react[id]?.allowed === true,
             ...(closed.has(id) ? { locked: true } : {}),
           },
         ]),
@@ -2210,6 +2249,8 @@ async function disclose(
     return chain(client, threadId, postId, revisionId);
   });
   const initial = observed.value;
+  // Scoped Book readers and hosted chapter byte delivery must never acquire pilot content.
+  if (initial?.thread.interactive_pilot && (opening || typeof retain === 'object')) return { ...observed, value: null };
   // An ordinary exact reader cannot disclose another author's draft. This
   // immutable opening chain would also have to pass admissible at closing.
   // Do not prepare Realm or grant evidence for a known denial. An issued
@@ -2463,6 +2504,7 @@ async function disclose(
         revisionId: revision.id,
         authorId: post.author_id!,
         ...(post.published_by_delegate ? { publishedByDelegate: true } : {}),
+        ...(current.thread.interactive_pilot ? { interactivePilot: true } : {}),
         createdAt: post.created_at.toISOString(),
         isReply: post.parent_id !== null,
         licence: revision.licence,
@@ -2514,6 +2556,7 @@ async function disclose(
       erasedProof && !erasedProof.explicit && !replayAuthorizes
         ? erasedPlaceholder(current.posts[0])
         : itemView(
+            current.thread,
             current.posts[0],
             revision,
             erased,
@@ -2554,6 +2597,7 @@ async function disclose(
       route: route(thread.id),
       authorId: thread.author_id!,
       ...(thread.published_by_delegate ? { publishedByDelegate: true } : {}),
+      ...(thread.interactive_pilot ? { interactivePilot: true } : {}),
       kind: thread.thread_kind!,
       ...(thread.question ? { question: true } : {}),
       ...(thread.video_comment ? { comment: true } : {}),
@@ -2783,6 +2827,7 @@ function erasedPlaceholder(post: Row): ErasedPlaceholder {
 }
 
 function itemView(
+  thread: Row,
   post: Row,
   revision: Row,
   erased: boolean,
@@ -2832,6 +2877,9 @@ function itemView(
     body,
     sha256,
     availability: 'available',
+    ...(thread.interactive_pilot && isInteractivePresentation(revision.interactive_presentation)
+      ? { presentation: revision.interactive_presentation }
+      : {}),
     ...(revision.translations ? { translations: revision.translations } : {}),
     ...(revision.translation_body ? { translation: JSON.parse(revision.translation_body.toString('utf8')) } : {}),
   };
@@ -3192,8 +3240,7 @@ export async function withSubjectThreadPopulation<T>(
   // same database instant and uses the selected snapshot to verify the prepared evidence.
   const time = await readNativeAccessTime({ pool: dependencies.pool, deadline: context.deadline }, dependencies.clock);
   try {
-    const prepared = await prepareBoardPageDecisions(dependencies, context, false, time);
-    const decisions: ReadDecisions = { decide: (client, input) => prepared.decide(client, input, time) };
+    const decisions = await prepareBoardPageDecisions(dependencies, context, false, time);
     return await withReadTransaction(
       dependencies.pool,
       (client) =>
@@ -3357,9 +3404,17 @@ export async function postReadableByAccount(
   revisionId?: string,
 ): Promise<boolean> {
   try {
-    const observed = await snapshot(dependencies, threadId, context, (client) =>
-      chain(client, threadId, postId, revisionId),
-    );
+    const observe = () =>
+      snapshot(dependencies, threadId, context, async (client) => {
+        const value = await chain(client, threadId, postId, revisionId);
+        if (
+          value?.thread.interactive_pilot &&
+          !(await interactivePostNoticeAdmission(client, accountId, accessClock(dependencies.access)()))
+        )
+          return null;
+        return value;
+      });
+    const observed = await observe();
     const initial = observed.value;
     if (!initial || initial.thread.visibility === 'draft' || initial.revision?.revision_restriction === 'hard')
       return false;
@@ -3386,12 +3441,13 @@ export async function postReadableByAccount(
       });
       return decisions[row.id] === true;
     };
-    const checkRealm = () => !realmId || realmReadableByAccount(dependencies, accountId, realmId, context);
+    const checkRealm = async () =>
+      (!realmId || (await realmReadableByAccount(dependencies, accountId, realmId, context))) &&
+      (!initial.thread.interactive_pilot ||
+        (await interactivePostNoticeStanding(dependencies.access, dependencies.pool, accountId, context.deadline)));
     if (!(await checkRealm()) || !(await check(initial.thread))) return false;
     for (const row of initial.posts) if (!(await check(row))) return false;
-    const current = await snapshot(dependencies, threadId, context, (client) =>
-      chain(client, threadId, postId, revisionId),
-    );
+    const current = await observe();
     if (fingerprint(initial) !== fingerprint(current.value)) return false;
     return checkRealm();
   } catch (error) {
@@ -3684,6 +3740,14 @@ export async function prepareDiscussionAnswerChange(
   const opening = observed.value?.opening;
   const first = opening?.posts[0];
   if (!opening || !first) throw new ContentNotFoundError();
+  const pilot = opening.thread.interactive_pilot
+    ? await prepareThreadReadDecisions(dependencies.access, {
+        actor,
+        context: accessContext,
+        actions: new Set(['post:read']),
+        ...(attempt && { time: attempt.time }),
+      })
+    : null;
   const realmId = publicationRealm(opening.thread);
   if (realmId === undefined) throw new ContentNotFoundError();
   async function prepareChain(value: Chain | null, selectedReply: boolean) {
@@ -3763,6 +3827,7 @@ export async function prepareDiscussionAnswerChange(
         current.writeState === initial.writeState;
       return (
         sameHome(threadHome, observed.anchor.partition) &&
+        (!pilot || (await pilot.allowsPilot(client, actor))) &&
         (!realmCheck || (await allowRealmRead(realmCheck, client, time))) &&
         (await openingCheck(client, time))
       );
@@ -3817,7 +3882,7 @@ async function discussionRows(client: AccessClient, threadId: string, selection:
   };
   const values = discussionHeads.params.map((name) => input[name as keyof typeof input]);
   const { rows } = await client.query<Row & { raw_keys: Key[] | null }>({
-    name: 'content_reading_discussion_heads_v1',
+    name: 'content_reading_discussion_heads_v2',
     text: discussionHeads.sql,
     values,
   });
@@ -3945,6 +4010,7 @@ export async function discussionActionWindow(
     publication_place_id: place,
     thread_id: threadId,
     thread_visibility: opening.thread.visibility,
+    interactive_pilot: opening.thread.interactive_pilot === true,
     state: null,
     subject_id: null,
     creator_id: null,
@@ -4207,7 +4273,7 @@ async function publishedPostPage(
             const document = documents[i];
             const body = document?.body ? revision : bodies.get(revision.id);
             if (!body || signature(body) !== signature(revision)) continue;
-            const entry = itemView(posts[0]!, body, false, false, document);
+            const entry = itemView(thread, posts[0]!, body, false, false, document);
             if (entry) result.push(entry);
           }
           return result;
@@ -4600,7 +4666,7 @@ async function discloseThreadBatch(
   inputThreadIds: readonly ThreadId[],
   inputContext: ReadContext,
   inputSubjectScope?: { subjectId: string; placeId: string },
-  snapshot?: { client: AccessClient; decisions: ReadDecisions },
+  snapshot?: { client: AccessClient; decisions: ThreadReadDecisions },
 ): Promise<readonly Anchored<ThreadView | null>[]> {
   if (inputThreadIds.length > 200) throw new RangeError('At most 200 disclosure candidates');
   const threadIds = [...inputThreadIds];
@@ -4716,11 +4782,14 @@ async function prepareExactPublishedPosts(
           ...new Set(rows.flatMap((row) => (row.parent_id && !posts.has(row.parent_id) ? [row.parent_id] : []))),
         ];
       }
-      const threads = await batchRows(
-        client,
-        'thread',
-        [...new Set([...posts.values()].map((row) => row.thread_id!))].map((id) => batchKey(id)),
-      );
+      // Rules and official introductions can be displayed outside the pilot audience.
+      const threads = (
+        await batchRows(
+          client,
+          'thread',
+          [...new Set([...posts.values()].map((row) => row.thread_id!))].map((id) => batchKey(id)),
+        )
+      ).filter((thread) => !thread.interactive_pilot);
       const publication = await readThreadPublicationBatch(client, decisions, context.actor, threads, anchors);
       const { realms, extraPartitions } = publication;
       const revisions = await batchRows(
@@ -5243,14 +5312,15 @@ async function readPostReferenceContexts<T>(
         const decisions = await prepareBoardPageDecisions(dependencies, context);
         return batchSnapshot({ pool: dependencies.pool }, ids, context, async (client, anchors) => {
           const threadIds = [...new Set(chunk.map((ref) => ref.threadId))];
-          const threads = await batchRows(
+          const threads = await visibleThreadRows(
             client,
-            'thread',
+            decisions,
+            context.actor,
             threadIds.map((id) => batchKey(id)),
           );
           const threadById = new Map(threads.map((row) => [row.id, row]));
           const posts = new Map<string, Row>();
-          const targets = chunk.flatMap((ref) => (ref.postId ? [ref.postId] : []));
+          const targets = chunk.flatMap((ref) => (ref.postId && threadById.has(ref.threadId) ? [ref.postId] : []));
           if (requireOpening) {
             for (const thread of threads) {
               if (thread.first_post_id && routeOf(thread.first_post_id) === routeOf(thread.id))
@@ -5666,6 +5736,7 @@ async function prepareEditionSourceAuthority(
   if (!subject) return null;
   const live = (value: Chain | null): value is Chain =>
     !!value &&
+    !value.thread.interactive_pilot &&
     !!value.revision &&
     value.revision.revision_restriction !== 'hard' &&
     value.revision.id === source.revisionId &&

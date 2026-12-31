@@ -29,6 +29,13 @@ independently. Ordinary Website sessions do not request the two Realm gate scope
 offers the exact permission, select **Add grant**, **Account** and **Direct permission**. Verify the
 recipient, choose the permission and review before confirming. Neither route confers Realm roles.
 
+## Enrolling an Interactive Post reader
+
+Use [Platform administration](../../../../auth/home.md#platform-administration) from **Direct account grants only**.
+Start with reading. Grant execution, authoring and review independently. Each
+[Interactive Post grant](../../../../../services/kernel/src/access/gates/README.md#interactive-posts)
+has a separate status. None has a public opening control.
+
 ## Investigating access
 
 The observation time is the shared read instant in UTC. **Show IDs and exact time** reveals the original

@@ -1,3 +1,4 @@
+import { InteractiveAttachmentSchema, InteractivePresentationSchema } from '@rezics/operations/interactive-post';
 import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
 import { FicAttachmentSchema } from '@rezics/operations/fic-post';
 import { InitialClassification } from './discussion-classification.ts';
@@ -533,6 +534,7 @@ function itemVariants<P extends TProperties>(fields: P) {
       {
         ...fields,
         availability: t.Literal('available'),
+        presentation: t.Optional(InteractivePresentationSchema),
         body: document(),
         translations: t.Optional(
           t.Object(
@@ -624,6 +626,7 @@ export function ContributedPostResponseSchema() {
 
 function threadViewFields() {
   return {
+    interactivePilot: t.Optional(t.Literal(true)),
     activity: t.Optional(DiscussionActivitySchema),
     ...metadata,
     ...references,
@@ -702,6 +705,7 @@ export function ThreadInputSchema() {
         {
           ...opening,
           fic: t.Optional(FicAttachmentSchema),
+          presentation: t.Optional(InteractiveAttachmentSchema),
           publishingAs,
           externalContribution,
           kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
@@ -736,6 +740,7 @@ export function PostInputSchema() {
     t.Object(
       {
         fic: t.Optional(FicAttachmentSchema),
+        presentation: t.Optional(InteractiveAttachmentSchema),
         precondition: t.Optional(replyReview),
         publishingAs,
         externalContribution,
@@ -756,6 +761,7 @@ export function RevisionInputSchema() {
     t.Object(
       {
         fic: t.Optional(FicAttachmentSchema),
+        presentation: t.Optional(t.Union([InteractiveAttachmentSchema, t.Null()])),
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
         classification: t.Optional(InitialClassification),
         translation: t.Optional(

@@ -1,6 +1,6 @@
-import { env as workerEnv, DurableObject, WorkflowEntrypoint } from 'cloudflare:workers';
+import { env as workerEnv, DurableObject, WorkerEntrypoint, WorkflowEntrypoint } from 'cloudflare:workers';
 
-export { DurableObject, WorkflowEntrypoint };
+export { DurableObject, WorkerEntrypoint, WorkflowEntrypoint };
 export type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 export type TestWorkerBindings = Readonly<Record<string, string>>;

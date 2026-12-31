@@ -90,6 +90,7 @@ export function admittedGroupsRoutes(
           (scopedKnowledgeOperation ||
             exposure === 'gate:realm_discussion_classification' ||
             exposure === 'gate:realm_book_labels' ||
+            operationId.startsWith('interactive_post.') ||
             scopedLibraryOperations.has(operationId) ||
             operationId.startsWith('payment_method.'));
         if (

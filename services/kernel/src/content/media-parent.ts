@@ -32,6 +32,7 @@ export type MediaParent = {
   security_revision: string;
   availability: string;
   publication_place_id?: string | null;
+  interactive_pilot?: boolean | null;
 };
 export type RealmParticipationProof = Readonly<{ realmId: string | null; allowed: boolean }>;
 /** Prepare the Realm action before checking out the content anchor. The anchor
@@ -76,6 +77,7 @@ function existing(
     security_revision: string;
     availability: string;
     publication_place_id?: string | null;
+    interactive_pilot?: boolean | null;
   }[],
   id: string,
 ): MediaParent {
@@ -103,6 +105,7 @@ function existing(
     security_revision: row.security_revision,
     availability: row.availability,
     publication_place_id: row.publication_place_id ?? null,
+    interactive_pilot: row.interactive_pilot ?? false,
   };
 }
 

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpen,
   ChartNoAxesColumn,
+  FileCode2,
   FilePenLine,
   Film,
   HardDrive,
@@ -86,7 +87,7 @@ export function CreatorCenter({
   creatingBook = false,
   children,
 }: {
-  section: StudioSection | 'video' | 'music';
+  section: StudioSection | 'video' | 'music' | 'interactive';
   creatingBook?: boolean;
   children: ReactNode;
 }) {
@@ -94,6 +95,7 @@ export function CreatorCenter({
     anyOf: ['drive.read', 'drive.download', 'drive.transfer', 'drive.upload', 'drive.review', 'drive.admin'],
   });
   const music = useOperation({ anyOf: ['music.upload', 'music.review'] });
+  const interactive = useOperation({ anyOf: ['interactive_post.begin', 'interactive_post.decide'] });
   const destinations = [
     ['overview', LayoutDashboard, {}],
     ['works', BookOpen, { books: '1' }],
@@ -141,6 +143,20 @@ export function CreatorCenter({
               >
                 <Music2 aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 wrap-anywhere">{m.studio_music_title()}</span>
+              </Link>
+            </SidebarMenuItem>
+          )}
+          {interactive && (
+            <SidebarMenuItem>
+              <Link
+                preload={false}
+                to="/studio/interactive"
+                search={{}}
+                aria-current={section === 'interactive' ? 'page' : undefined}
+                className={shellNavigationLinkClass}
+              >
+                <FileCode2 aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{m.studio_interactive_title()}</span>
               </Link>
             </SidebarMenuItem>
           )}

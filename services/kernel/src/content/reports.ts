@@ -5,6 +5,12 @@ import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-
 import type { ReportTriage } from './report-triage-schemas.ts';
 import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
+import {
+  canReadInteractivePilot,
+  concealedPilotTargets,
+  prepareThreadReadDecisions,
+  type ThreadReadDecisions,
+} from './interactive-audience.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { createHmac } from 'node:crypto';
@@ -161,6 +167,7 @@ type ReportRow = {
 type TargetFacts = {
   verify?: (client: AccessClient) => Promise<boolean>;
   fingerprint: string;
+  interactivePilot?: true;
   threadId?: string;
   firstPostId?: string;
   placeId?: string;
@@ -263,6 +270,7 @@ async function targetFacts(client: AccessClient, target: ReportTarget): Promise<
   }
   return {
     fingerprint: JSON.stringify(fences),
+    ...(thread.interactive_pilot ? { interactivePilot: true } : {}),
     threadId,
     firstPostId: thread.first_post_id,
     placeId: thread.publication_place_id,
@@ -465,6 +473,7 @@ export async function createReport(
     if (proof?.ok !== true) throw new ReportProofRequiredError();
   }
   let validRevision = false;
+  let pilot: ThreadReadDecisions | undefined;
   let verifyRule: Awaited<ReturnType<typeof prepareReportRule>> | undefined;
   let subjectReadCheck: AccessCheck | undefined;
   const resource =
@@ -527,6 +536,14 @@ export async function createReport(
       // Resolve disclosure inside each live command attempt before report:create
       // authorization can turn an unreadable target into a generic denial.
       observed = await discloseReportSource(attempt);
+      pilot = observed.interactivePilot
+        ? await prepareThreadReadDecisions(dependencies.access, {
+            actor,
+            actions: new Set(['post:read']),
+            context: commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
+            time: attempt.time,
+          })
+        : undefined;
       if (target.kind === 'subject') {
         subjectReadCheck = await accessCheck(
           dependencies.access,
@@ -566,6 +583,7 @@ export async function createReport(
     },
     async authorize(tx, attempt, proof) {
       const mode = await accessAuthorization.authorize(tx, attempt, proof);
+      if (pilot && !(await pilot.allowsPilot(tx, actor))) throw new ReportUnavailableError();
       if (semantic.ruleRef && !(await verifyRule?.(tx))) throw new ReportUnavailableError();
       // Global admission prepared on a released connection. Require the exact
       // public source to remain valid at the writer before receipt lookup.
@@ -719,12 +737,14 @@ async function inspect(dependencies: ReportDependencies, target: ReportScope, co
           { pool: dependencies.pool, deadline: context.deadline },
         )
       : null;
-  return snapshot(
-    dependencies,
-    target.id,
-    context.deadline,
-    async (client) => !!check && !!(await targetFacts(client, target)) && (await check(client)),
-  );
+  const observed = await snapshot(dependencies, target.id, context.deadline, async (client) => {
+    if (!check) return null;
+    const facts = await targetFacts(client, target);
+    return facts && (await check(client)) ? facts : null;
+  });
+  const allowed =
+    !!observed.value && (!observed.value.interactivePilot || (await canReadInteractivePilot(dependencies, context)));
+  return { ...observed, value: allowed };
 }
 
 /** Access already checks native standing; this additional gate limits Account case review to people. */
@@ -859,6 +879,12 @@ export async function readReporterHistoryCases(
       if (row.reporter_account_id === reporter && row.reason !== null) records.set(row.report_id, view(row));
     }
   }
+  const hidden = await concealedPilotTargets(
+    dependencies,
+    context,
+    [...records.values()].map(({ target }) => target),
+  );
+  for (const [id, { target }] of records) if (hidden.has(target.kind + '/' + target.id)) records.delete(id);
   return records;
 }
 
@@ -897,7 +923,7 @@ async function loadReport(
   includePrivate: boolean,
   ownerAccountId: string | null = null,
 ): Promise<Anchored<ReportRow | null>> {
-  return snapshot(dependencies, reportId, context.deadline, async (client) => {
+  const record = await snapshot(dependencies, reportId, context.deadline, async (client) => {
     const parameters = {
       route: route(reportId),
       report_id: reportId,
@@ -907,6 +933,11 @@ async function loadReport(
     const { rows } = await client.query<ReportRow>(read.sql, nativeQueryValues(read, parameters));
     return rows[0] ?? null;
   });
+  if (record.value) {
+    const target = { kind: record.value.target_kind, id: record.value.target_id };
+    if ((await concealedPilotTargets(dependencies, context, [target])).size) return { ...record, value: null };
+  }
+  return record;
 }
 
 /** The exact case and reporter history share the same immutable release selection.

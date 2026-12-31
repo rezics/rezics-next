@@ -65,3 +65,45 @@ export function localMediaStorage(bindings: LocalMediaBindings): MediaStorage {
     },
   };
 }
+
+type PrivateObject = Pick<R2ObjectBody, 'body' | 'size' | 'range' | 'httpMetadata'> &
+  Partial<Pick<R2ObjectBody, 'checksums'>>;
+const hex = (digest: ArrayBuffer) =>
+  Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
+
+// S3 uploads may lack a provider-measured SHA-256. Authenticate the entire bounded object before delivery.
+export async function verifiedMediaBody(
+  object: PrivateObject,
+  { byteCount, sha256 }: { byteCount: number; sha256: string },
+) {
+  const { body, range } = object;
+  const measured = object.checksums?.sha256;
+  if (
+    object.size !== byteCount ||
+    object.httpMetadata?.contentEncoding ||
+    (range !== undefined && (!('offset' in range) || range.offset !== 0 || range.length !== byteCount)) ||
+    (measured && hex(measured) !== sha256)
+  ) {
+    await body.cancel();
+    return null;
+  }
+  if (measured) return body;
+  const bytes = new Uint8Array(byteCount);
+  const reader = body.getReader();
+  let offset = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > byteCount - offset) {
+        await reader.cancel();
+        return null;
+      }
+      bytes.set(value, offset);
+      offset += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return offset === byteCount && hex(await crypto.subtle.digest('SHA-256', bytes)) === sha256 ? bytes : null;
+}

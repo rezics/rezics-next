@@ -14,7 +14,7 @@ SELECT t.thread_id, p.post_id, r.revision_id, encode(r.body_sha256, 'hex') AS sh
        t.security_revision::text AS source_thread_security_revision,
        p.author_erased, p.reply_to_post_id, t.first_post_id
 FROM input i
-JOIN content.thread t ON t.route = i.route AND t.thread_id = i.thread_id
+JOIN content.thread t ON t.route = i.route AND t.thread_id = i.thread_id AND NOT t.interactive_pilot
 JOIN content.post p ON p.route = i.route AND p.thread_id = t.thread_id AND p.post_id = i.post_id
 JOIN content.revision r
   ON r.route = i.route AND r.thread_id = t.thread_id AND r.post_id = p.post_id

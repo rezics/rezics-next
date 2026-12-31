@@ -250,6 +250,14 @@ withdraw a scoped release. Check that a second account sees only its own queues 
 
 `/studio/video` `/studio/video?queue=review` `/studio/video?queue=managed`
 
+### [Inspect an interactive Post](../../apps/web/src/routes/studio_.interactive.tsx)
+
+Find an invited author's submission by status. Check the text and source before starting a preview.
+Compare the review queue with the author's view of the same version. Follow an approval back to
+the composer and a published submission to its exact revision. Check the denied route separately.
+
+`/studio/interactive` `/studio/interactive?role=reviewer` `/studio/interactive?role=author&approvalId=$id`
+
 ### [Read replies to my writing](../../apps/web/src/routes/insights/conversations.tsx)
 
 From Studio, filter discussions with public replies, open one and return to its row. Continue to the

@@ -1,7 +1,7 @@
 import { companionPath } from '@rezics/account-sync/identity';
 import { presenceResponse } from './presence/bridge.server';
 import { companionRequest } from './account-sync/companion.server';
-import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
+import { env, WorkerEntrypoint, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { telegramCallback } from './session/telegram-callback.server';
 import { authRequest } from './session/routes.ts';
@@ -22,6 +22,11 @@ import {
 } from './session/csrf.ts';
 import { problem, problemResponse } from './media/kernel.ts';
 import { mediaRequest, type MediaEnv } from './media/index.ts';
+import { interactiveRequest } from './interactive/transport/index.ts';
+import { localRenderer } from './interactive/transport/origin.ts';
+import { openInteractive } from './interactive/transport/output.ts';
+import { renderInteractive } from './interactive/transport/renderer.ts';
+import type { InteractiveEnv } from './interactive/transport/tickets.ts';
 import { videoRequest, type VideoEnv } from './video/transport/index.ts';
 import { nativeVideoPrefix, nativeVideoStorage } from './video/transport/native.ts';
 import { agentGuideResponse, type AgentGuideEnv } from './sitemap/agent-guides.ts';
@@ -91,6 +96,12 @@ import {
 } from './paraglide/runtime.js';
 
 export { SessionStore } from './session/store.ts';
+
+export class InteractivePostDelivery extends WorkerEntrypoint<InteractiveEnv> {
+  open(site: string, renderer: string, ticket: string) {
+    return openInteractive(this.env, site, renderer, ticket);
+  }
+}
 
 type SitemapWorkflowEnv = SitemapEnv & {
   PUBLIC_ORIGIN: string;
@@ -717,13 +728,24 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean, context
   if (sessionApi) return sessionApi(request, sessionEnv);
   if (!isMedia) return siteRequest(request);
   try {
-    if (!isRead) clearSessionCookie = await prepareSession(request, env as Partial<SessionEnv>);
-    const response = url.pathname.startsWith('/media/video/')
-      ? await videoRequest(request, env as VideoEnv, {
-          open: () => caches.open('rezics-video-objects'),
-          retain: (write) => context.waitUntil(write),
-        })
-      : await mediaRequest(request, env as Partial<MediaEnv>);
+    if (!isRead) {
+      const interactiveLaunch =
+        url.pathname === '/media/interactive/launch' && Boolean(sessionEnv.INTERACTIVE_RENDERER_ORIGIN);
+      clearSessionCookie = await prepareSession(request, sessionEnv, { interactiveLaunch });
+      const subject = interactiveLaunch && sessionSubject(request);
+      if (subject) {
+        const refused = await limitRead(request, env as typeof env & ReadRateLimitEnv, 'interactive-launch:' + subject);
+        if (refused) return refused;
+      }
+    }
+    const response = url.pathname.startsWith('/media/interactive/')
+      ? await interactiveRequest(request, env as InteractiveEnv)
+      : url.pathname.startsWith('/media/video/')
+        ? await videoRequest(request, env as VideoEnv, {
+            open: () => caches.open('rezics-video-objects'),
+            retain: (write) => context.waitUntil(write),
+          })
+        : await mediaRequest(request, env as Partial<MediaEnv>);
     if (!clearSessionCookie) return response;
     const headers = new Headers(response.headers);
     headers.append('set-cookie', clearCookie(SESSION_COOKIE));
@@ -737,6 +759,12 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean, context
 export default {
   scheduled,
   fetch(request: Request, _bindings: unknown, context: ExecutionContext) {
+    // Local stacks serve the isolated host on the same listener. Hosted releases have no loopback route.
+    const renderer = (env as InteractiveEnv).INTERACTIVE_RENDERER_ORIGIN;
+    if (renderer && !(env as ProductEntryEnv).RELEASE_DIGEST && localRenderer(new URL(request.url), renderer))
+      return renderInteractive(request, env as InteractiveEnv, (site, origin, ticket) =>
+        openInteractive(env as InteractiveEnv, site, origin, ticket),
+      );
     return productEntryResponse(request, env as typeof env & ProductEntryEnv, {
       client: kernelClient,
       manifest: productManifestResponse,
@@ -747,7 +775,8 @@ export default {
 };
 
 async function serveWebsite(request: Request, path: string, zoneReadAdmitted: boolean, context: ExecutionContext) {
-  if (path.startsWith('/media/video/')) return fetchRequest(request, zoneReadAdmitted, context);
+  if (path.startsWith('/media/video/') || path.startsWith('/media/interactive/'))
+    return fetchRequest(request, zoneReadAdmitted, context);
   if (path === '/.well-known/rezics-build' && request.method === 'GET')
     return Response.json(
       {

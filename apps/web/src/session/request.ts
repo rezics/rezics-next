@@ -28,7 +28,7 @@ export function freshPrivateRequest(request: Request): Request {
 export async function prepareSession(
   request: Request,
   env: Partial<SessionEnv>,
-  options: { refresh?: boolean } = {},
+  options: { refresh?: boolean; interactiveLaunch?: boolean } = {},
 ): Promise<boolean> {
   assertPublicCacheReadAllowed(request, 'session');
   const id = cookie(request, SESSION_COOKIE);
@@ -55,7 +55,11 @@ export async function prepareSession(
     return false;
   }
 
-  const result = options.refresh === false ? await store.credentialIfFresh() : await store.credential();
+  const result = options.interactiveLaunch
+    ? await store.interactiveCredential()
+    : options.refresh === false
+      ? await store.credentialIfFresh()
+      : await store.credential();
   if (requireCsrf) {
     const csrfToken = result.status === 'active' || result.status === 'unavailable' ? result.csrfToken : undefined;
     if (result.status === 'absent' || !csrfTokenMatches(csrfToken, await csrfTokenFromRequest(request)))

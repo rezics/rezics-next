@@ -42,6 +42,10 @@ const products = [
   'realm_book_labels',
   'economy',
   'platform_agent',
+  'interactive_post_read',
+  'interactive_post_run',
+  'interactive_post_author',
+  'interactive_post_review',
 ] as const;
 export type AdminProduct = (typeof products)[number];
 export type AdminChange =

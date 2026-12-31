@@ -1,4 +1,11 @@
 SELECT placement.ready
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_package WHERE owner_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_object WHERE owner_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_balance WHERE owner_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_submission WHERE author_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_submission WHERE author_principal_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_submission WHERE reviewer_id=:account::uuid)
+  AND NOT EXISTS (SELECT 1 FROM content.interactive_decision WHERE reviewer_id=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.music_submission WHERE owner_id=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.music_submission WHERE contributor_principal=:account::uuid)
   AND NOT EXISTS (SELECT 1 FROM content.music_submission WHERE reviewed_by=:account::uuid)

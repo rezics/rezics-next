@@ -1,3 +1,4 @@
+import { prepareThreadReadDecisions, type ThreadReadDecisions } from './interactive-audience.ts';
 import { declareContentHistory } from './erasure-history.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -104,6 +105,7 @@ async function mutate(
   const resource = { route: targetRoute, id: targetId };
   const realmParticipation = deps.realmParticipation;
   let targetBoardId: string | undefined;
+  let pilot: ThreadReadDecisions | undefined;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   const subjectReadChecks = new WeakMap<AuthoritativeTime, AccessCheck>();
   let checks: AccessCheck[] = [];
@@ -121,6 +123,7 @@ async function mutate(
           if (!subjectReadCheck || !(await subjectReadCheck(client, time))) throw new ContentNotFoundError();
           return true;
         }
+        if (pilot && !(await pilot.allowsPilot(client, actor))) throw new ContentNotFoundError();
         if (targetBoardId) {
           const board = await mediaParentBoard(client, targetBoardId);
           if (realmParticipation && !realmParticipationMatches(participation.get(time), board.realm_id))
@@ -170,6 +173,14 @@ async function mutate(
         const thread = rows[0],
           last = rows.at(-1);
         if (!thread) throw new ContentNotFoundError();
+        pilot = thread.interactive_pilot
+          ? await prepareThreadReadDecisions(deps.access, {
+              actor,
+              context: preparation,
+              time: attempt.time,
+              actions: new Set(['post:read']),
+            })
+          : undefined;
         if (
           thread.kind !== 'thread' ||
           !thread.board_id ||

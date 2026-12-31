@@ -34,6 +34,10 @@ function fixture(scenario: Args['scenario']) {
         realm_book_labels: i === 2,
         economy: i === 2 || i === 3,
         platform_agent: i === 2,
+        interactive_post_read: i === 1 || i === 3,
+        interactive_post_run: i === 3,
+        interactive_post_author: i === 3,
+        interactive_post_review: false,
       },
       revision: 'a'.repeat(43),
     }),
@@ -180,7 +184,16 @@ export default {
     },
   },
 };
-export const ReviewAccount = {};
+export const ReviewAccount = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find @mina-lee, who can read Interactive Posts. Allow execution, verify the receipt and remove execution again. Reading stays available. Authoring and review stay closed.',
+      },
+    },
+  },
+};
 
 async function findReader(canvasElement: HTMLElement) {
   const input = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#admin-account'));

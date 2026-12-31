@@ -282,6 +282,7 @@ export function accessNativeDeclaration(
     | 'account-state'
     | 'account-profile'
     | 'opening'
+    | 'exposure-grant'
     | 'opening-partition'
     | 'opening-moved-target'
     | 'transaction',
@@ -363,6 +364,10 @@ export function accessNativeDeclaration(
       examinedKeys = points = 1; // exact Global group/time exclusion-key probe
       rows = 2; // authority scalar and at most one nonoverlapping opening
       projection = bytes({ open: false, at: timestamp });
+      break;
+    case 'exposure-grant':
+      examinedKeys = points = rows = 1; // one identity, gate and nonoverlapping Global interval
+      projection = bytes({ transactionId: uuid });
       break;
     case 'opening-partition':
       examinedKeys = points = rows = 1; // core.partition unique primary key

@@ -77,6 +77,7 @@ let browser: Browser | undefined;
 function site(): Promise<string> {
   started ??= (async () => {
     const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
     let output = '';
     const keep = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-8000);
@@ -87,6 +88,9 @@ function site(): Promise<string> {
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
       ...clientEnv,
+      PUBLIC_ORIGIN: origin,
+      SITE_ORIGINS: origin,
+      INTERACTIVE_RENDERER_ORIGIN: `http://localhost:${port}`,
     };
     const build = spawn('bun', ['run', 'build'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
     build.stdout!.on('data', keep);
@@ -105,7 +109,6 @@ function site(): Promise<string> {
     );
     child.stdout!.on('data', keep);
     child.stderr!.on('data', keep);
-    const origin = `http://127.0.0.1:${port}`;
     const deadline = Date.now() + 150_000;
     for (;;) {
       if (child.exitCode !== null) throw new Error(`preview server exited with ${child.exitCode}:\n${output}`);
@@ -265,7 +268,9 @@ test('only the curator page editor route relaxes styles, and nothing else', asyn
 test(
   'the policy admits exactly the outside origins the site uses',
   async () => {
-    const response = await fetch(`${await site()}/en`);
+    const origin = await site();
+    const action = `http://localhost:${new URL(origin).port}/launch`;
+    const response = await fetch(`${origin}/en`);
     const policy = response.headers.get('content-security-policy');
     const value = nonce(policy);
     const directives = Object.fromEntries(
@@ -283,13 +288,56 @@ test(
       'media-src': ["'self'", 'blob:'],
       'worker-src': ["'self'"],
       'connect-src': ["'self'"],
-      'frame-src': ['https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com/embed/'],
-      'form-action': ["'self'", fake.url.origin],
+      'frame-src': ['https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com/embed/', action],
+      'form-action': ["'self'", fake.url.origin, action],
       'base-uri': ["'none'"],
       'object-src': ["'none'"],
       'frame-ancestors': ["'none'"],
       'upgrade-insecure-requests': [],
     });
+  },
+  timeout,
+);
+
+test(
+  'a routed page can post to the isolated frame and receive a sandboxed refusal without a CSP violation',
+  async () => {
+    const origin = await site();
+    const tab = await page();
+    try {
+      await tab.goto(origin + '/en');
+      await tab.locator('html[data-hydrated]').waitFor();
+      await tab.evaluate(
+        (action) => {
+          const frame = document.createElement('iframe');
+          frame.name = 'visit-' + crypto.randomUUID();
+          frame.setAttribute('sandbox', 'allow-scripts');
+          document.body.append(frame);
+          window.addEventListener('message', (event) => {
+            if (event.source !== frame.contentWindow || event.origin !== 'null' || event.data?.visit !== frame.name)
+              return;
+            frame.dataset.signal = event.data.type;
+          });
+          const form = document.createElement('form');
+          form.method = 'POST';
+          form.target = frame.name;
+          form.action = action;
+          const ticket = document.createElement('input');
+          ticket.name = 'ticket';
+          ticket.type = 'hidden';
+          ticket.value = 'a'.repeat(43);
+          form.append(ticket);
+          document.body.append(form);
+          form.submit();
+          form.remove();
+        },
+        `http://localhost:${new URL(origin).port}/launch`,
+      );
+      await tab.locator('iframe[data-signal="rezics.interactive.failed"]').waitFor({ state: 'attached' });
+      expect(await tab.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
+    } finally {
+      await tab.context().close();
+    }
   },
   timeout,
 );

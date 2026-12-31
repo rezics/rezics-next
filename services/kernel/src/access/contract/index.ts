@@ -53,7 +53,10 @@ export {
 export { RealmClaimDeniedError } from './realm-claim.ts';
 export {
   HOSTED_MEDIA_EXPOSURE_GROUPS,
+  INTERACTIVE_POST_SCOPES,
+  isInteractivePostGate,
   type HostedMediaAuthorityAction,
+  type InteractivePostGate,
   type MusicAuthorityAction,
   type VideoAuthorityAction,
 } from './hosted-media.ts';
@@ -132,5 +135,5 @@ export {
   CommandUnavailableError,
   LiveCopyPendingError,
 } from './errors.ts';
-export { AuthenticationError } from './authentication.ts';
+export { AuthenticationError, exposureGrantPrincipalId } from './authentication.ts';
 export { ERASURE_PARTICIPANTS } from './erasure.ts';

@@ -1,4 +1,8 @@
-import { useCallback, useMemo, type ComponentProps } from 'react';
+import { useCallback, useContext, useMemo, type ComponentProps } from 'react';
+import { attachedDocumentPhotoAlts } from '@rezics/document';
+import { InteractivePlayer } from '../interactive/player';
+import { useOperationAdmission } from '../kernel/exposure';
+import { ConversationPostVisible } from './conversation-visibility';
 import type { DocumentBody, DocumentMentions } from '../document-body';
 import { PostLanguages, type TranslationWriter } from './post-languages';
 import { PostReadingBody } from './reading-body';
@@ -14,6 +18,12 @@ import { getLocale } from '../paraglide/runtime.js';
 
 export { PostReadingBody };
 
+function InteractiveVersion(props: ComponentProps<typeof InteractivePlayer>) {
+  const visible = useContext(ConversationPostVisible);
+  const admission = useOperationAdmission('interactive_post.admission', undefined, true);
+  return visible && admission === 'available' ? <InteractivePlayer {...props} /> : null;
+}
+
 /** One index per supplied disclosure, then constant-time admission for every image node. No new reads. */
 export function ThreadPostReadingBody({
   post,
@@ -28,6 +38,7 @@ export function ThreadPostReadingBody({
   readerIdentity,
   isReaderCurrent,
   translationAuthor,
+  interactive,
 }: {
   post: ThreadPost;
   author?: string | undefined;
@@ -41,6 +52,7 @@ export function ThreadPostReadingBody({
   readerIdentity?: unknown;
   isReaderCurrent?: () => boolean;
   translationAuthor?: TranslationWriter | undefined;
+  interactive?: { visit: number; title?: string | undefined } | undefined;
 }) {
   const images = useMemo(() => documentImagesForPost(documentMedia, post, pageIndex), [documentMedia, post, pageIndex]);
   const renderImage = useCallback<NonNullable<ComponentProps<typeof DocumentBody>['renderImage']>>(
@@ -72,7 +84,7 @@ export function ThreadPostReadingBody({
       ),
     [post, author, reply, guestBoardHref],
   );
-  const videoHost = useMemo(
+  const mediaHost = useMemo(
     () =>
       post.availability === 'available' &&
       post.revisionId &&
@@ -81,6 +93,28 @@ export function ThreadPostReadingBody({
         : false,
     [post],
   );
+  const cover = useMemo(() => {
+    if (!interactive || post.availability !== 'available') return;
+    const id = post.presentation?.coverImageId;
+    const image = id && images.get(id);
+    if (!image) return;
+    const alt = attachedDocumentPhotoAlts(post.body.doc, post.mediaIds, false).get(image.id)?.trim();
+    if (!alt) return;
+    // The same visible occurrence below owns attribution, inspection and recovery.
+    return (
+      <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-muted has-[[data-state=unavailable]]:hidden">
+        <NativeDocumentImage
+          image={image}
+          alt={alt}
+          locale={locale}
+          sizes="64px"
+          stage
+          inspectable={false}
+          caption={false}
+        />
+      </div>
+    );
+  }, [interactive?.visit, post, images, locale]);
   if (post.availability !== 'available') return null;
   return (
     <PostLanguages post={post} locale={locale} author={translationAuthor} isCurrent={isReaderCurrent}>
@@ -90,6 +124,15 @@ export function ThreadPostReadingBody({
           locale={locale}
           enabled={images.size > 0}
         >
+          {interactive && mediaHost && post.presentation ? (
+            <InteractiveVersion
+              key={interactive.visit}
+              launch={{ purpose: 'read', ...mediaHost }}
+              byteCount={post.presentation.byteCount}
+              title={interactive.title}
+              cover={cover}
+            />
+          ) : null}
           <BoardArrival
             reader={readerIdentity}
             reply={reply}
@@ -106,7 +149,7 @@ export function ThreadPostReadingBody({
                 post.translations?.sourceLanguage ??
                 (typeof post.body.doc.attrs?.lang === 'string' ? post.body.doc.attrs.lang : null)
               }
-              linkedVideos={videoHost}
+              linkedVideos={mediaHost}
               document={post.body}
               mentions={mentions}
               locale={locale}

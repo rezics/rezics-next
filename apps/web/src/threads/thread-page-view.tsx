@@ -1068,6 +1068,7 @@ function PostReturn({ postId }: { postId: string }) {
 
 export function ThreadReadingPost({
   post,
+  interactivePilot,
   placeId,
   threadTitle,
   pageIndex,
@@ -1121,6 +1122,7 @@ export function ThreadReadingPost({
   reviewScope,
 }: {
   post: ThreadPost;
+  interactivePilot?: boolean;
   placeId: string;
   threadTitle?: string | null | undefined;
   pageIndex: number;
@@ -2011,6 +2013,20 @@ export function ThreadReadingPost({
           ) : null}
           <InlinePostEditor
             publishedPostId={post.id}
+            interactiveEdit={
+              interactivePilot || post.presentation
+                ? {
+                    presentation: post.presentation,
+                    title: openingTitle,
+                    licence: 'licence' in post && typeof post.licence === 'string' ? post.licence : undefined,
+                    subjectIds: editSubjectIds ?? post.subjectIds,
+                    restoreSubjects: (ids) => {
+                      if (editSelectionLocked || !references || !canEditLinks()) return;
+                      setEditSubjectIds(sameSubjectOrder(ids, references.subjectIds) ? undefined : ids);
+                    },
+                  }
+                : undefined
+            }
             destination={threadTitle ?? undefined}
             reviewScope={editSubjectIds === undefined ? reviewScope : undefined}
             openingLinks={openingLinks}
@@ -2046,7 +2062,7 @@ export function ThreadReadingPost({
             idempotencyKey={editKey}
             containerId={post.threadId}
             onCancel={cancelEdit}
-            onSubmit={async ({ body, title, revisionId, idempotencyKey, mediaIds }) => {
+            onSubmit={async ({ body, title, revisionId, idempotencyKey, mediaIds, presentation, licence }) => {
               const owner = editOwner.current;
               if (
                 !owner ||
@@ -2060,6 +2076,7 @@ export function ThreadReadingPost({
               const command = {
                 postId: owner.lifetime.binding.postId,
                 body,
+                ...(presentation === undefined ? {} : { presentation }),
                 revisionId,
                 idempotencyKey,
                 mediaIds:
@@ -2073,7 +2090,11 @@ export function ThreadReadingPost({
                   : { readCurrentOpeningTitle: review ? ('review' as const) : ('discussion' as const) }),
                 ...(editTags && ownThemes ? { reviewTagIds: editTags.map((tag) => tag.id) } : {}),
                 ...(editCitations === undefined ? {} : { voteCitations: editCitations }),
-                ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
+                ...(licence
+                  ? { licence }
+                  : 'licence' in post && typeof post.licence === 'string'
+                    ? { licence: post.licence }
+                    : {}),
               };
               if (!owner.lifetime.isCommandReady(owner.ticket)) return { ok: false, reason: 'unavailable' };
               const result = await revisePost({
@@ -2130,6 +2151,19 @@ export function ThreadReadingPost({
           ) : null}
           <ThreadPostReadingBody
             post={post}
+            interactive={
+              interactivePilot &&
+              post.presentation &&
+              !review &&
+              !titleReadbackCurrent &&
+              signedIn &&
+              sessionKnown &&
+              personalReady &&
+              viewerId &&
+              composedViewerCurrent
+                ? { visit: lifetime.id, title: threadTitle ?? undefined }
+                : undefined
+            }
             boardIntent={boardIntent}
             guestBoardHref={guestReplyHref && !replyUnavailable && !titleReadbackCurrent ? guestSaveHref : undefined}
             translationAuthor={

@@ -18,10 +18,16 @@ SELECT m.media_id, m.route, m.container_id, m.uploader_id, m.reservation_request
          WHERE v.route = i.route AND v.media_id = m.media_id
        ), '[]') AS variants_json,
        a.kind, a.id, a.parent_id, a.thread_id, a.board_id,
-       a.visibility, a.security_revision, a.availability
+       a.visibility, a.security_revision, a.availability, owner_thread.interactive_pilot
 FROM input i
 LEFT JOIN content.media m
   ON i.kind = 'media' AND m.route = i.route AND m.media_id = i.id
+LEFT JOIN content.post owner_post
+  ON m.purpose = 'post-image' AND owner_post.route = i.route
+  AND owner_post.post_id = COALESCE(m.claimed_item_id, m.container_id)
+LEFT JOIN content.thread owner_thread
+  ON m.purpose = 'post-image' AND owner_thread.route = i.route
+  AND owner_thread.thread_id = COALESCE(owner_post.thread_id, m.container_id)
 LEFT JOIN LATERAL (
   SELECT 'thread'::text AS kind, t.thread_id AS id, NULL::uuid AS parent_id,
          t.thread_id, t.board_id, t.visibility, t.security_revision::text,

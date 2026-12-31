@@ -189,6 +189,11 @@ navigation reuses the document's nonce. Eligible public HTML uses the cache's no
 and a fresh nonce on delivery; private pages remain uncacheable. Media downloads retain their
 separate `default-src 'none'; sandbox` policy.
 
+A configured [interactive Post renderer](../interactive-renderer/README.md) adds its exact
+`/launch` URL to `frame-src` and `form-action` on registered routed sites, including navigation
+from another page. Standalone documents receive no exception. Script, style and connection policies
+for the site stay unchanged.
+
 The rich-text editor disables Tiptap's runtime CSS injection. Web loads the Editor package's
 [ProseMirror base rules](../../../packages/editor/src/prose.css) through `@rezics/editor/styles.css`
 so editors and their menus work under the same policy.
@@ -251,6 +256,9 @@ document nonce explicitly; do not relax the policy to accommodate them.
 - **Growth check:** No growth check applies
 
 ## Read rate limits (GET/HEAD)
+
+[Interactive launch](media.md#deliver-an-interactive-post) POSTs reuse the two bindings below under
+a separate `interactive-launch:<sub>` key. This bounds ticket creation across sessions for each reader.
 
 Reads use two Worker rate-limit bindings: `READS_10S` has namespace `1001`, limit `100`, and period `10` seconds;
 `READS_60S` has namespace `1002`, limit `300`, and period `60` seconds. Admitted GET and HEAD site reads consume both. Public documents use `ip:<CF-Connecting-IP>` without reading session cookies. Credential reads, server functions and suggestions use `account:<sub>` for a signed-in reader, shared across active sessions. Other non-document reads with a well-formed session or login cookie use `session:<id>`, and other requests use the IP key.

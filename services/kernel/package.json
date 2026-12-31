@@ -37,6 +37,7 @@
     "@rezics/distribution": "workspace:*",
     "@rezics/definitions": "workspace:*",
     "@rezics/document": "workspace:*",
+    "@rezics/interactive-web": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@rezics/geo": "workspace:*",
     "@rezics/geo-contract": "workspace:*",

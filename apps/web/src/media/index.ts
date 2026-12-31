@@ -4,6 +4,9 @@ import { dependencyUnavailable, notFound, problem, problemResponse } from './ker
 import { upload } from './upload.ts';
 import { avatarUploadAdvice, reserve, read } from './reservation.ts';
 
+export { privateWebp } from './download.ts';
+export { verifiedMediaBody } from './storage.ts';
+
 export type MediaEnv = { KERNEL_ORIGIN: string; MEDIA: MediaStorage };
 
 export async function mediaRequest(

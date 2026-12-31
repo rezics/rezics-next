@@ -27,6 +27,7 @@ const longDocument = fromMarkdown(sectionArticle, 'blocks');
 
 export type ReadingState =
   | 'populated'
+  | 'interactive'
   | 'long-document'
   | 'community'
   | 'existing-reply'
@@ -77,6 +78,25 @@ function Connected({ state }: { state: ReadingState }) {
   // Reporting visible post IDs rerenders this preview. A new post list would trigger another report.
   const page = useMemo(() => {
     if (!loaded) return undefined;
+    if (state === 'interactive') {
+      const posts = loaded.posts.posts.map((post, index): ThreadPost => {
+        if (index > 1 || post.availability !== 'available') return post;
+        return {
+          ...post,
+          presentation: {
+            kind: 'web',
+            version: 1,
+            packageVersionId: index ? '01970000-0000-7000-8000-000000000002' : '01970000-0000-7000-8000-000000000001',
+            byteCount: index ? 78_295 : 1_575_000,
+          },
+        };
+      });
+      return {
+        ...loaded,
+        thread: { ...loaded.thread, interactivePilot: true as const, firstPost: posts[0]! },
+        posts: { ...loaded.posts, posts },
+      };
+    }
     return state === 'deleted' || state === 'withheld' || state === 'restorable'
       ? {
           ...loaded,

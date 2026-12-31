@@ -40,6 +40,18 @@ place and keeps the reading position inside the disclosure. Open path manager ta
 Paths workspace with that post selected. Namespace access determines what they can change there.
 The opening and replies need no separate action footer.
 
+For an admitted pilot discussion, [the player](../interactive/player.tsx) sits above the original
+text of each available Post. A cover reuses the visible image and alternative text from that exact
+document. Never resolve a cover by ID alone. Search, links, quotations, translations and revision
+history continue to use the written version. Only the current Post can launch. A click requests a
+one-use proof for the exact revision and transfers it to the sandbox by form POST. No package bytes
+or renderer request are needed to read the discussion.
+
+On phones open in the available viewport. On desktop start in the reading column and expand without restarting the frame.
+Keep stop, restart and retry in the host. Returning to text restores the initiating control and
+reading position. A second launch, folded branch, changed revision, departure or session change
+retires the previous frame and any request still waiting for a ticket. Failure leaves the text intact.
+
 On wide screens place the writing entry under the opening beside the sort selector. Expand writing
 in place. On phones keep sorting directly below the opening reactions. Use the shell’s bottom slot
 for the reply entry and its expanded editor. Keep the focused editor, target and draft through width

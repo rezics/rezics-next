@@ -13,6 +13,7 @@ import { releaseOperationalTime } from '../../command/command.ts';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request.ts';
 import { prepareReadDecisions, type Access, type Actor } from '../check.ts';
+import { isInteractivePostGate } from '../contract/index.ts';
 import { readNativeAccessTime } from '../native-time.ts';
 import { GLOBAL_CONTEXT, requiresExplicitExposureGrant } from './catalogue.ts';
 import { authorizeExposureGroup, exposureClientScope } from './admission.ts';
@@ -180,8 +181,7 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
       },
     );
   }
-  for (const [group, action] of scopedActions) {
-    if (open.has(group)) continue;
+  const checkGrant = async (group: string, action: string) => {
     const gateAuthority = await authorizeExposureGroup({
       access: input.access,
       actor: input.viewer,
@@ -190,9 +190,16 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
       context: { pool: input.pool, deadline: input.deadline },
       at: instant,
     });
-    if (gateAuthority) {
-      held.add(group);
-    }
+    if (gateAuthority) held.add(group);
+  };
+  // All pilot operations require reading. A normal Website session carries the scopes for
+  // the other gates too, so avoid probing those accounts until the reader is enrolled.
+  const audience = 'interactive_post_read';
+  const audienceAction = scopedActions.get(audience);
+  if (audienceAction) await checkGrant(audience, audienceAction);
+  for (const [group, action] of scopedActions) {
+    if (open.has(group) || group === audience || (isInteractivePostGate(group) && !held.has(audience))) continue;
+    await checkGrant(group, action);
   }
   const exposed = operations.filter((operation) =>
     exposureGroups(operation).every(

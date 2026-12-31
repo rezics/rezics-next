@@ -12,6 +12,8 @@ Configure these variables in the environment of `bun run dev`:
 
 - `AUTH_ISSUER`: Auth's exact OpenID issuer identifier. HTTPS is required except for loopback development issuers
   (`127.0.0.1`, `localhost`, or `[::1]`).
+- `INTERACTIVE_RENDERER_ORIGIN` enables the [isolated Post transport](../interactive-renderer/README.md)
+  only with explicit `SITE_ORIGINS`. Omit it to close interactive launches.
 - `GAME_SAVE_APPS` optionally registers dedicated external HTTPS games for [player-approved saves](../../../docs/capabilities/launcher/player-services.md#enroll-a-browser-game).
 - `REZICS_FIC_NOTICES` optionally lists [reviewed author notices](../src/library/fic/README.md#external-source-review). Web and Kernel require the same selection. Leave it unset to close external group sharing.
   Omit it for an empty registry. Registration and live account admission are independent.

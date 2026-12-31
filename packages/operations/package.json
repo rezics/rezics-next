@@ -26,6 +26,7 @@
     "./collection-designation": "./src/collection-designation.ts",
     "./fic-file": "./src/fic-file.ts",
     "./fic-source": "./src/fic-source.ts",
+    "./interactive-post": "./src/interactive-post.ts",
     "./fic-post": "./src/fic-post.ts"
   },
   "scripts": {

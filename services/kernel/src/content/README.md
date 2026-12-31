@@ -32,6 +32,7 @@ grow the history of a single post as well as the number of posts.
 | List one place's threads, inspect a pin or lock replies | [Publication policy and ordering](boards-contract.md), [slow mode](slow-mode-contract.md) |
 | Mark a duplicate or connect related reports | [Discussion links and independent triage](discussion-links.md) |
 | Save a draft, read a thread or return to a reply | [Drafts](drafts-contract.md), [thread pages and locations](thread-reading-contract.md), [watches and positions](watches-contract.md) |
+| Select, review, publish and run an interactive Post | [Pilot contract and acceptance](interactive/README.md) |
 | Ask for or recommend a fic in a protected Realm | [Fic Post revisions and disclosure](fic-post.md) |
 | Open a contribution, translation or earlier revision | [Author pages](authors-contract.md), [Post history, disclosure and deletion](revisions-contract.md) |
 | Review a work, cite a score or accept an answer | [Reviews and questions](reviews-contract.md), [Search coverage and repair](review-discovery-contract.md) |

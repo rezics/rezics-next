@@ -1,7 +1,7 @@
 -- A private preview contains only the author's own head. In particular the
 -- thread title can belong to a different author or a withdrawn opening.
 SELECT left(r.search_text, 120) AS title, left(r.search_text, 4096) AS text,
-       p.visibility = 'published' AND t.visibility = 'published' AS public
+       p.visibility = 'published' AND t.visibility = 'published' AND NOT t.interactive_pilot AS public
 FROM content.post p
 JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
 JOIN content.revision r ON r.route = p.route AND r.thread_id = p.thread_id

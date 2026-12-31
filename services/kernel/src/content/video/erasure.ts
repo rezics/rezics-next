@@ -12,6 +12,11 @@ import { partitionOf } from '../../route/route.ts';
 import { erasureEvent } from '../account-erasure-event.ts';
 import { markAccountErasureFound } from '../account-erasure-progress.ts';
 import eraseDrive from '../files/erase.sql';
+import {
+  interactiveErasureTarget,
+  eraseInteractivePage,
+  type InteractiveErasureTarget,
+} from '../interactive/objects/erasure.ts';
 import eraseMusic from '../music/erase.sql';
 import musicRoles from '../music/roles.sql';
 import scrubMusic from '../music/scrub.sql';
@@ -74,7 +79,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
     return root.ready;
   };
   try {
-    const { value } = await runCommand<Page | Role[]>(pool, home, async (tx, { time }) => {
+    const { value } = await runCommand<Page | Role[] | InteractiveErasureTarget>(pool, home, async (tx, { time }) => {
       const covered = await check(tx, true);
       if (
         covered &&
@@ -112,6 +117,11 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
         return { value: more, events: [erasureEvent()] };
       }
       if (!covered) return noEffect(pending);
+      const interactive = await interactiveErasureTarget(tx, account);
+      if (interactive) {
+        await markAccountErasureFound(tx, account, 'content');
+        return noEffect(interactive);
+      }
       const parties = (await query<{ id: string }>(tx)(musicRoles, { account })).rows;
       if (parties.length) {
         await markAccountErasureFound(tx, account, 'content');
@@ -123,7 +133,16 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
       if (links.length) return noEffect(links);
       return noEffect((await videoErasureComplete(tx, account)) ? done : pending);
     });
-    if (!Array.isArray(value)) return value;
+    if (!Array.isArray(value)) {
+      if (!('kind' in value)) return value;
+      const partition = partitionOf(route(value.id));
+      const result = await runCommand(pool, { ...home, partition }, async (tx) => {
+        if (!(await check(tx))) return noEffect(pending);
+        const changed = await eraseInteractivePage(tx, account, value);
+        return changed ? { value: more, events: [erasureEvent()] } : noEffect(more);
+      });
+      return result.value;
+    }
 
     for (const [partition, { packages, work, music }] of batches(value)) {
       const result = await runCommand(pool, { ...home, partition }, async (tx) => {

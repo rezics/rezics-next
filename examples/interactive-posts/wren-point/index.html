@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wren Point</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="timeline.js" defer></script>
+  </head>
+  <body data-watch="dusk">
+    <main>
+      <header>
+        <h1>Wren Point</h1>
+        <span>Keeper’s log &nbsp; / &nbsp; 17–18 May</span>
+      </header>
+      <svg viewBox="0 0 780 308" role="img" aria-label="A red sail approaching the lighthouse at dusk.">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="var(--sky)" />
+            <stop offset="1" stop-color="var(--horizon)" />
+          </linearGradient>
+          <linearGradient id="beam">
+            <stop stop-color="#fff9cb" stop-opacity=".94" />
+            <stop offset="1" stop-color="#fff9cb" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path fill="url(#sky)" d="M0 0H780V222H0Z" />
+        <circle id="moon" cx="599" cy="139" r="38" fill="#fff2bd" />
+        <path
+          id="stars"
+          stroke="#fff4cf"
+          stroke-width="3"
+          stroke-linecap="round"
+          d="M52 86h0M91 38h0M304 46h0M406 102h0M490 24h0M556 72h0M653 99h0M700 39h0M741 130h0"
+        />
+        <path fill="#454a65" opacity=".55" d="M0 147L129 179 367 192 428 203 544 204 683 176 742 177 780 150V228H0Z" />
+        <g id="water">
+          <path fill="var(--sea)" d="M0 201H780V330H0Z" />
+          <path
+            fill="none"
+            stroke="#b2dde1"
+            stroke-width="2"
+            opacity=".6"
+            d="M313 211h124m122 0h77m-16 10h63m-221 15h61m-151 7h53m286 6h83m-265 9h116m-347 13h82m91 9h76m59 8h113"
+          />
+        </g>
+        <path fill="#112e3d" d="M0 146L68 163 110 151 231 170 301 202 364 227 243 251 155 275 0 292Z" />
+        <path fill="#426267" d="M0 146L68 163 110 151 231 170 301 202 181 193 71 201 0 176Z" />
+        <path fill="#fff1c4" d="M112 135L128 121H166L180 135V174H112Z" />
+        <path fill="#91392b" d="M99 143L121 119H169L183 143Z" />
+        <path fill="#263949" d="M122 151h12v23h-12zm21 0h11v11h-11z" />
+        <path fill="#fff1c4" d="M181 70H215L235 181H161Z" />
+        <path fill="#bf4e34" d="M177 92H219L223 116H173ZM169 137H227L231 159H165Z" />
+        <path fill="#112e3d" d="M198 17L202 31 225 45H171L194 31ZM178 45H218V67H178ZM166 67H230V74H166Z" />
+        <path fill="#ffdc86" d="M184 47h12v17h-12zm17 0h12v17h-12z" />
+        <path id="light" fill="url(#beam)" d="M204 49L770 18V183L204 63Z" />
+        <g id="boat">
+          <path fill="#12263a" d="M-34 0H36L23 12H-23Z" />
+          <path fill="#df5332" d="M-4 -51V-4H-28Z" />
+          <path fill="#fff1c4" d="M2 -46L27 -4H2Z" />
+          <circle cx="-2" cy="-3" r="3.5" fill="#ffd777" />
+        </g>
+        <path fill="#112e3d" d="M498 269L516 254 533 259 561 245 620 269ZM638 276L642 271 673 276Z" />
+        <path fill="#0b2431" d="M0 238L80 228 115 260 173 246 241 271 286 282 326 308H0Z" />
+      </svg>
+      <fieldset>
+        <legend>Choose a time</legend>
+        <label><input type="radio" name="watch" value="dusk" checked />18:40</label>
+        <label><input type="radio" name="watch" value="evening" />20:10</label>
+        <label><input type="radio" name="watch" value="midnight" />23:55</label>
+        <label><input type="radio" name="watch" value="morning" />05:20</label>
+      </fieldset>
+      <p aria-live="polite" aria-atomic="true">
+        At dusk Mara saw a sail the color of rust. The last ferry had crossed an hour ago.
+      </p>
+    </main>
+  </body>
+</html>

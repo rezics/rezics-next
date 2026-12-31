@@ -4,7 +4,7 @@ import { exportSitemaps, sitemapR2Store } from '../../src/sitemap/export.ts';
 import { sitemapFeeds } from '../../src/sitemap/feeds.ts';
 import type { SitemapEnv } from '../../src/sitemap/serve.ts';
 
-export { SessionStore, SitemapExport } from '../../src/server.ts';
+export { InteractivePostDelivery, SessionStore, SitemapExport } from '../../src/server.ts';
 
 type FixtureEnv = Partial<
   SitemapEnv & { KERNEL_ORIGIN: string; PUBLIC_ORIGIN: string; NATIVE_WEB_SITEMAP_EXPORT_TOKEN: string }

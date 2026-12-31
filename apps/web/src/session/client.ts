@@ -8,6 +8,8 @@ export type SessionEnv = ProductEntryConfig & {
   NATIVE_SIGN_IN_ORIGIN?: string;
   /** Opts this deployment into native handoff for the two shared detail route profiles. */
   NATIVE_SHARED_LINKS_ENABLED?: string;
+  /** An enabled interactive renderer also requires retirement of the replaced site's launch authority. */
+  INTERACTIVE_RENDERER_ORIGIN?: string;
   AUTH_ISSUER: string;
   /** Exact optional Auth management pages explicitly available in this deployment. */
   AUTH_MANAGEMENT_PAGE_ROUTES?: string;

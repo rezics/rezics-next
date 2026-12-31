@@ -106,6 +106,13 @@ claim about GitHub’s signed-in settings, native hosts or live account operatio
    - To withdraw hosted assistance, remove **Platform Agent** and verify **No direct grant**. This
      works even after the provider is removed. Leave Economy in place for Wallet receipts unless
      you also intend to withdraw that access. A request already sent may still incur a charge.
+   - Start the [Interactive Post pilot](../../services/kernel/src/access/gates/README.md#interactive-posts)
+     with **Interactive Post reading**. Add **Interactive Post execution** for readers who can run
+     approved versions. Add **Interactive Post authoring** for writers and **Interactive Post review**
+     for independent moderators. Previews require execution too. Existing Post and moderation permissions
+     still apply.
+   - Remove execution to keep a text reader enrolled. Remove reading to block all pilot access.
+     The other grants stay recorded, so review them before restoring reading.
    - Vault and Device authorization also support both actions. **Allow** for **Authenticator app**
      enables setup at `/security#authenticator`. Enrollment stays with the account holder.
      This page cannot withdraw that grant and strand an enrolled account.

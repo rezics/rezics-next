@@ -43,7 +43,7 @@ export type BoardPinAdvice =
       }>[];
     }>;
 
-type Source = BoardPinAdviceReference & Readonly<{ witness: string }>;
+type Source = BoardPinAdviceReference & Readonly<{ witness: string; interactivePilot?: true }>;
 /** Private observations; pin identities never cross the response boundary. */
 export type BoardPinAdviceObservation = Readonly<{
   boardId: string;
@@ -129,13 +129,20 @@ export function projectBoardPinAdvice(
     boardId: after.boardId,
     pinRevision: after.pinRevision,
     management: allowed ? 'allowed' : 'denied',
-    threads: references.map(({ threadId }) => ({
+    threads: references.map(({ threadId }, index) => ({
       threadId,
       pinned: pinned.has(threadId),
       ...(before.reportsReadable.has(threadId) && after.reportsReadable.has(threadId)
         ? { reportsReadable: true as const }
         : {}),
-      actions: !allowed ? [] : pinned.has(threadId) ? ['unpin'] : pinned.size < MAX_BOARD_PINS ? ['pin'] : [],
+      actions:
+        !allowed || after.sources[index]?.interactivePilot
+          ? []
+          : pinned.has(threadId)
+            ? ['unpin']
+            : pinned.size < MAX_BOARD_PINS
+              ? ['pin']
+              : [],
     })),
   };
   // The upstream cap is 25 references with UUID operands and a bigint revision.
@@ -155,6 +162,7 @@ function sourceOf(thread: ThreadView): Source | null {
     threadId: thread.id,
     placeId: thread.boardId,
     sourceRevisionId: post.revisionId,
+    ...(thread.interactivePilot && { interactivePilot: true }),
     witness: JSON.stringify([
       thread.securityRevision,
       thread.visibility,

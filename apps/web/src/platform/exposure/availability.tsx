@@ -113,7 +113,16 @@ export function Availability({
   const byName = matchingExposureNames(peers);
   const direct = rows.filter((row) => row.grantOnly === true);
   const admin = direct.some(({ group }) =>
-    ['realm_book_labels', 'realm_discussion_classification', 'platform_agent', 'economy'].includes(group),
+    [
+      'realm_book_labels',
+      'realm_discussion_classification',
+      'platform_agent',
+      'economy',
+      'interactive_post_read',
+      'interactive_post_run',
+      'interactive_post_author',
+      'interactive_post_review',
+    ].includes(group),
   );
   const sections = [
     {

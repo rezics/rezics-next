@@ -542,6 +542,11 @@
       "exclude": ["**/*.test.*"]
     },
     {
+      "path": "packages/interactive-web/src",
+      "extensions": [".ts"],
+      "exclude": []
+    },
+    {
       "path": "packages/search-text/src",
       "extensions": [".ts"],
       "exclude": []
@@ -1026,6 +1031,7 @@
         "services/kernel/src/content/feed-delivery.ts"
       ],
       "allowedDependencies": [
+        "interactive-web",
         "benchmark-reports",
         "benchmark-tasks",
         "composition",
@@ -3711,6 +3717,7 @@
       ],
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
+        "apps/web/src/threads/authoring-limits.ts",
         "apps/web/src/threads/post-link.ts",
         "apps/web/src/threads/publication-return.ts",
         "apps/web/src/threads/subject-discussion-selection.ts",
@@ -3799,6 +3806,7 @@
         "apps/web/src/threads/wide-document-copy.ts",
         "apps/web/src/media/cover-crop.ts",
         "apps/web/src/media/kernel.ts",
+        "apps/web/src/media/index.ts",
         "apps/web/src/media/type-presentation.ts",
         "apps/web/src/threads/subject-boards/rank-sync.ts",
         "apps/web/src/community/realm-home-native.ts",
@@ -4612,6 +4620,16 @@
         "apps/web/src/kernel/client.ts",
         "apps/web/src/kernel/exposure.ts",
         "apps/web/src/drive/address.ts",
+        "apps/web/src/interactive/author/author.tsx",
+        "apps/web/src/interactive/author/model.ts",
+        "apps/web/src/interactive/author/resume-offer.tsx",
+        "apps/web/src/interactive/author/resume.ts",
+        "apps/web/src/interactive/client.ts",
+        "apps/web/src/interactive/player.tsx",
+        "apps/web/src/interactive/review/address.ts",
+        "apps/web/src/interactive/review/visit.tsx",
+        "apps/web/src/interactive/transport/origin.ts",
+        "apps/web/src/interactive/transport/site.ts",
         "apps/web/src/drive/public-release.tsx",
         "apps/web/src/drive/transport.ts",
         "apps/web/src/drive/workspace.tsx",
@@ -4986,6 +5004,7 @@
         "apps/web/src/studio/video/visit.tsx"
       ],
       "allowedDependencies": [
+        "interactive-web",
         "web-presence",
         "account-sync",
         "auth-contract",
@@ -5441,6 +5460,7 @@
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/drive.ts",
+        "packages/operations/src/interactive-post.ts",
         "packages/operations/src/drive-repricing.ts",
         "packages/operations/src/music.ts",
         "packages/operations/src/subject-choice.ts",
@@ -5472,6 +5492,7 @@
         "@rezics/operations/inference",
         "@rezics/operations/reading-choice",
         "@rezics/operations/drive",
+        "@rezics/operations/interactive-post",
         "@rezics/operations/music",
         "@rezics/operations/subject-choice",
         "@rezics/operations/account-sync",
@@ -5539,6 +5560,7 @@
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/drive.ts",
+        "packages/operations/src/interactive-post.ts",
         "packages/operations/src/drive-repricing.ts",
         "packages/operations/src/music.ts",
         "packages/operations/src/subject-choice.ts",
@@ -5941,6 +5963,7 @@
         "@rezics/client/series-review",
         "@rezics/client/task-review",
         "@rezics/client/drive",
+        "@rezics/client/interactive-post",
         "@rezics/client/music",
         "@rezics/client/music-library",
         "@rezics/client/subject-choice",
@@ -6087,6 +6110,15 @@
       "publicEntries": ["@rezics/progress"],
       "allowedDependencies": ["progress-contract"],
       "capabilities": ["progress-rules"]
+    },
+    {
+      "id": "interactive-web",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/interactive-web/src/**"],
+      "publicEntries": ["@rezics/interactive-web"],
+      "allowedDependencies": [],
+      "capabilities": ["interactive-web-packaging"]
     },
     {
       "id": "search-text",

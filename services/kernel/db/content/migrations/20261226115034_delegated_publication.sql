@@ -2,10 +2,11 @@
 -- Execution identity and the grant belong to the linked command transaction.
 -- Content only needs the permanent public disclosure, including after an edit.
 ALTER TABLE content.thread ADD COLUMN published_by_delegate boolean DEFAULT false NOT NULL;
+ALTER TABLE content.thread ADD CONSTRAINT thread_interactive_author CHECK (NOT interactive_pilot OR NOT published_by_delegate);
 ALTER TABLE content.post ADD COLUMN published_by_delegate boolean DEFAULT false NOT NULL;
 
 CREATE OR REPLACE TRIGGER thread_identity BEFORE UPDATE ON content.thread
-    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'video_comment', 'recorded_transaction_id', 'published_by_delegate');
+    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'interactive_pilot', 'video_comment', 'recorded_transaction_id', 'published_by_delegate');
 CREATE OR REPLACE TRIGGER post_identity BEFORE UPDATE ON content.post
     FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'post_id', 'reply_to_post_id', 'created_at', 'recorded_transaction_id', 'published_by_delegate');
 
@@ -101,9 +102,10 @@ DROP TABLE content.external_contribution, content.external_contribution_item;
 DROP FUNCTION content.guard_external_contribution();
 
 CREATE OR REPLACE TRIGGER thread_identity BEFORE UPDATE ON content.thread
-    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'video_comment');
+    FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'interactive_pilot', 'video_comment');
 CREATE OR REPLACE TRIGGER post_identity BEFORE UPDATE ON content.post
     FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'post_id', 'reply_to_post_id', 'author_account_id', 'created_at');
 
 ALTER TABLE content.post DROP COLUMN published_by_delegate;
+ALTER TABLE content.thread DROP CONSTRAINT thread_interactive_author;
 ALTER TABLE content.thread DROP COLUMN published_by_delegate;

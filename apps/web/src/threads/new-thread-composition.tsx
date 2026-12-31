@@ -217,6 +217,7 @@ function NewThreadEditor({
   const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(() =>
     bookChoices ? nextBookPoll(bookChoices) : null,
   );
+  const [interactive, setInteractive] = useState(false);
   const accountDraft = mode === 'draft';
   const pollDraft = accountDraft ? null : mode;
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
@@ -420,7 +421,7 @@ function NewThreadEditor({
     bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
       <>
         <p id={`${draftOptionId}-help`} className="min-w-0 basis-full text-xs text-muted-foreground">
-          {m.thread_new_private_help()}
+          {interactive ? m.interactive_author_draft_hint() : m.thread_new_private_help()}
           {accountDraft && form.observation?.choices.length ? (
             <span className="mt-1 block text-foreground">{m.thread_new_private_classification()}</span>
           ) : null}
@@ -497,7 +498,7 @@ function NewThreadEditor({
       {bookChoices?.length && pollDraft ? (
         <p className="text-sm text-muted-foreground">{realmClubLabels().choices}</p>
       ) : null}
-      {!accountDraft ? (
+      {!accountDraft && !interactive ? (
         <CommunityPollFields
           key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
           value={pollDraft}
@@ -605,7 +606,11 @@ function NewThreadEditor({
                       {reference}
                     </bdi>
                   )}
-                  {visibility && <span className="text-muted-foreground">{visibility}</span>}
+                  {interactive ? (
+                    <span className="text-primary">{m.interactive_author_audience()}</span>
+                  ) : (
+                    visibility && <span className="text-muted-foreground">{visibility}</span>
+                  )}
                   {subjectRealm && <ResourceIdentifier label={m.realm_resource_label()} value={placeId} />}
                   {review && editable && !ratingPending && bound && origin.subjectRoot && (
                     <ReviewDestination
@@ -693,6 +698,31 @@ function NewThreadEditor({
                     : null}
                   <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                     initialKey={origin.idempotencyKey}
+                    interactive={
+                      !review && !question && !meeting && pollDraft === null && bound && admitted
+                        ? {
+                            subjectIds: discussionSubjectIds,
+                            restoreSubjects: (ids) => {
+                              if (!lifetime.isEditable(ticket)) return;
+                              setDiscussionSubjects(
+                                ids
+                                  .filter((id) => id !== origin.subjectRoot)
+                                  .map(
+                                    (id) =>
+                                      discussionSubjects.find((item) => item.id === id) ?? {
+                                        id,
+                                        title: id,
+                                        types: [],
+                                        typeLabel: '',
+                                        cover: null,
+                                      },
+                                  ),
+                              );
+                            },
+                            onActiveChange: setInteractive,
+                          }
+                        : undefined
+                    }
                     {...(initialStep ? { initialBody: initialStep } : {})}
                     titleRequired
                     publishingSupported={
@@ -801,6 +831,8 @@ function NewThreadEditor({
                       body,
                       idempotencyKey: key,
                       mediaIds,
+                      presentation,
+                      licence,
                       publishingAs,
                       submissionContext: originalContext,
                     }) => {
@@ -822,6 +854,7 @@ function NewThreadEditor({
                           body,
                           idempotencyKey: key,
                           ...originalContext,
+                          ...(presentation ? { presentation, ...(licence ? { licence } : {}) } : {}),
                           ...(publishingAs ? { publishingAs } : {}),
                           ...(mediaIds.length > 0 ? { mediaIds } : {}),
                         },

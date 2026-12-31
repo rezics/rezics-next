@@ -27,6 +27,8 @@ function projection(kind: string): object | undefined {
     parent_id: null,
     author_id: null,
     published_by_delegate: false,
+    interactive_pilot: false,
+    interactive_presentation: null,
     head_id: null,
     first_post_id: null,
     title: null,

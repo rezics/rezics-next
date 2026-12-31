@@ -12,6 +12,16 @@ The device drafts and discussion composer apply to Post drafts.
 Choose [Videos](video/README.md) to prepare a private package, resume transfer or appeal a decision.
 Authorized reviewers and publishers use the same entry to preview a verified package and manage releases.
 
+Choose [Interactive posts](../routes/studio_.interactive.tsx) with an author or reviewer invitation.
+In **My submissions**, select a version to read the decision, withdraw a pending or approved submission,
+or continue editing. An approval applies to the exact version. The author still publishes from the composer.
+For a published Post, choose **Prepare a new revision** and open **Edit** on that Post to reuse the
+earlier version. The new revision needs independent review before it can replace the current publication.
+In **Review queue**, check the text, destination, licence and verified source files. Start the isolated
+preview explicitly. Record a reason the author can read. Only a different account can review a submission.
+For a published version, **Suspend execution** and **Restore execution** control new launches independently
+of access to the text. Return to the same queue page to inspect another submission.
+
 Choose [Replies to my writing](../insights/README.md#replies-to-my-writing) in the Studio menu.
 Find a discussion or review by title on each page and open its public reply count to read the replies. For an individual Book's publication history, use Insights.
 

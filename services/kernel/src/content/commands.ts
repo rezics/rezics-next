@@ -1,3 +1,6 @@
+import type { InteractivePresentation } from '@rezics/operations/interactive-post';
+import { authorGates, readGates, prepareInteractiveGates, requireInteractiveGates } from './interactive/gates.ts';
+import { claimPresentation } from './interactive/publication.ts';
 import { declareContentHistory } from './erasure-history.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
@@ -506,6 +509,7 @@ function containerAuthorization(
   concealDepartedMember = false,
   delegatedPlaceId?: string,
   claiming = false,
+  interactiveWrite = false,
 ) {
   const r = route(threadId);
   const resource = { route: r, id: revising ? itemId! : threadId };
@@ -515,6 +519,7 @@ function containerAuthorization(
   let realmRead: Awaited<ReturnType<typeof accessCheck>> | undefined;
   let videoRead: Awaited<ReturnType<typeof prepareThreadSubjectReferences>> | undefined;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
+  const pilot = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareInteractiveGates>>>();
   let currentPlaceId = GLOBAL_CONTEXT;
   const limit = revising || claiming ? 33 : 32;
   // A non-author never held a revise receipt. Keep today's not_found ahead of
@@ -528,6 +533,12 @@ function containerAuthorization(
   async function validate(client: AccessClient, time: AuthoritativeTime) {
     current = await chain(client, threadId, itemId, limit);
     if (!sameChain(prepared, current)) throw new ContentNotFoundError();
+    if (current.thread.interactive_pilot) {
+      if (delegatedPlaceId !== undefined || claiming) throw new ContentNotFoundError();
+      const gate = pilot.get(time);
+      if (!gate) throw new ContentNotFoundError();
+      await gate(client);
+    } else if (interactiveWrite) throw new ContentNotFoundError();
     concealUnavailableRevise(current);
     if (current.thread.video_comment && !(await videoRead?.(client, time))) throw new ContentNotFoundError();
     currentPlaceId = current.thread.publication_place_id;
@@ -570,6 +581,28 @@ function containerAuthorization(
           prepared = await mediaParentSnapshot(dependencies.pool, r, context.deadline, (client) =>
             chain(client, threadId, itemId, limit),
           );
+          if (prepared.thread.interactive_pilot) {
+            await requireInteractiveGates(
+              dependencies,
+              account(actor),
+              readGates,
+              context.deadline,
+              attempt.time,
+              undefined,
+              true,
+            );
+            pilot.set(
+              attempt.time,
+              await prepareInteractiveGates(
+                dependencies,
+                account(actor),
+                interactiveWrite || (revising && prepared.posts[0]?.has_presentation) ? authorGates : readGates,
+                context.deadline,
+                attempt.time,
+                true,
+              ),
+            );
+          }
           concealUnavailableRevise(prepared);
           if (revising && prepared.posts[0]?.author_account_id !== account(actor).accountId)
             throw new ContentForbiddenError();
@@ -731,6 +764,7 @@ async function appendRevision(
   transactionId: string,
   time: AuthoritativeTime,
   fic: FicAttachment | undefined,
+  presentation: InteractivePresentation | null,
   voteCitation: StoredReviewCitations = null,
   reviewTagIds: string[] = [],
   platformReviewTagIds: string[] = [],
@@ -755,6 +789,7 @@ async function appendRevision(
     translations,
     translation_body: translation ? Buffer.from(JSON.stringify(translation)) : null,
     fic: fic ?? null,
+    interactive_presentation: presentation,
     transaction_id: transactionId,
     at: authoritativeTimeValue(time),
   });
@@ -886,6 +921,19 @@ export async function createThread(
     throw new InvalidDocumentError('A question must be a discussion with a subject');
   if (threadKind === 'review' && !primarySubject) throw new InvalidDocumentError('A review must name a subject');
 
+  if (
+    'presentation' in original &&
+    (!publication?.presentation ||
+      comment ||
+      threadKind !== 'discussion' ||
+      question ||
+      publishingAs ||
+      external ||
+      publication.poll ||
+      publication.fic ||
+      publication.visibility === 'protected')
+  )
+    throw new InvalidDocumentError('Interactive Posts require an original discussion');
   const policy = { placeId, kind: threadKind };
   const parameters = publicationPolicyParameters(policy);
   if (!parameters) throw new ContentNotFoundError();
@@ -935,6 +983,7 @@ export async function createThread(
   );
   const discovery = new WeakMap<AuthoritativeTime, { boardVersion: string; binding: RealmDiscoveryBinding }>();
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
+  const pilot = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareInteractiveGates>>>();
   const scopeChecks = new WeakMap<
     AuthoritativeTime,
     {
@@ -995,6 +1044,11 @@ export async function createThread(
     return {
       ...base,
       async prepare(attempt) {
+        if (publication?.presentation)
+          pilot.set(
+            attempt.time,
+            await prepareInteractiveGates(dependencies, executor, authorGates, context.deadline, attempt.time),
+          );
         const accessContext = commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt);
         const realm = realmId
           ? await accessCheck(
@@ -1032,7 +1086,7 @@ export async function createThread(
           if (!proof.allowed) throw new ContentForbiddenError();
           participation.set(attempt.time, proof);
         }
-        if (!comment && threadKind === 'discussion' && body.visibility === 'published') {
+        if (!comment && !publication?.presentation && threadKind === 'discussion' && body.visibility === 'published') {
           const original = await mediaParentSnapshot(dependencies.pool, board.route, context.deadline, (client) =>
             readDiscoveryBoard.run(client, {
               route: board.route,
@@ -1067,6 +1121,7 @@ export async function createThread(
       },
       async authorize(tx, attempt, evidence) {
         await actionCheck.authorize(tx, attempt);
+        if (publication?.presentation) await pilot.get(attempt.time)!(tx);
         const decision = await base.authorize(tx, attempt, evidence);
         if (publishingAs || external) await requirePublicDiscussionPlace(tx, placeId, boardId, attempt.time);
         if (external) await resolveExternalContributionSource(tx, actor, external);
@@ -1159,7 +1214,23 @@ export async function createThread(
         )
           throw new InvalidDocumentError();
       }
+      const presentation = publication?.presentation
+        ? await claimPresentation(tx, publication.presentation, {
+            owner: authorId,
+            value,
+            place: placeId,
+            target: { kind: 'opening', placeId, idempotencyKey: context.idempotencyKey },
+            title: body.title,
+            subject: primarySubject ?? null,
+            media: mediaIds,
+            document: validated,
+            draft: false,
+            visibility: body.visibility,
+            at,
+          })
+        : null;
       await insertThread.run(tx, {
+        interactive_pilot: presentation !== null,
         route: target.route,
         thread_id: value.threadId,
         author_id: authorId,
@@ -1202,6 +1273,7 @@ export async function createThread(
         command.transactionId,
         command.time,
         publication?.fic,
+        presentation,
         citation,
         publication?.reviewTagIds,
         automaticTags,
@@ -1333,6 +1405,8 @@ export async function createPost(
     false,
     true,
     publicPlace,
+    false,
+    body.presentation !== undefined,
   );
   const inserted = new WeakMap<CommandTransaction, string>();
   const entries = creationEntries(authorId, !!publishingAs, [{ resource: target, type: 'content.post' }], inserted);
@@ -1375,6 +1449,16 @@ export async function createPost(
         throw new InvalidDocumentError();
       const visibility = body.visibility ?? 'published';
       const root = container.current.thread;
+      if (
+        body.presentation !== undefined &&
+        (!body.presentation ||
+          publishingAs ||
+          external ||
+          body.fic ||
+          root.kind !== 'discussion' ||
+          !root.interactive_pilot)
+      )
+        throw new InvalidDocumentError();
       await requireOpenReplies(tx, r, body.threadId);
       if (body.precondition !== undefined) await requireReplyReview(tx, command.time, executor, body, r, root);
       if (body.boardId !== undefined && body.boardId !== root.board_id)
@@ -1426,6 +1510,21 @@ export async function createPost(
         command.transactionId,
         command.time,
         body.fic,
+        body.presentation
+          ? await claimPresentation(tx, body.presentation, {
+              owner: authorId,
+              value,
+              place: container.placeId,
+              target: { kind: 'reply', threadId: body.threadId, parentId: body.parentId ?? null },
+              title: null,
+              subject: null,
+              media: mediaIds,
+              document: validated,
+              draft: false,
+              visibility,
+              at: authoritativeTimeValue(command.time),
+            })
+          : null,
       );
       if (visibility === 'published') await indexPostVideos(tx, value, validated.snapshot);
       inserted.set(tx, command.transactionId);
@@ -1562,7 +1661,18 @@ async function writePostRevision(
   const r = route(body.threadId);
   const value = { threadId: body.threadId, itemId: body.itemId, revisionId: newId(r) };
   const commandOptions = options(dependencies, actor, r, REVISE_POST, body, context);
-  const container = containerAuthorization(dependencies, actor, body.threadId, body.itemId, context, true);
+  const container = containerAuthorization(
+    dependencies,
+    actor,
+    body.threadId,
+    body.itemId,
+    context,
+    true,
+    false,
+    undefined,
+    false,
+    revision.presentation !== undefined,
+  );
   const baseAuthorization = resourceAuthorization({
     access: dependencies.access,
     actor,
@@ -1649,6 +1759,21 @@ async function writePostRevision(
         throw new InvalidDocumentError('Only draft-to-published visibility changes are allowed');
       const firstPublication = previous.visibility === 'draft' && visibility === 'published';
       const expectedRevisionId = revision.expectedRevisionId ?? null;
+      if (previous.has_presentation && revision.presentation === undefined)
+        throw new ProblemError('conflict', {
+          detail: 'Explicitly keep, replace or detach the interactive presentation',
+        });
+      if (revision.presentation !== undefined) {
+        if (!expectedRevisionId) throw new RevisionPreconditionError();
+        if (
+          revision.translation ||
+          previous.has_fic ||
+          revision.fic ||
+          previous.published_by_delegate ||
+          !container.current.thread.interactive_pilot
+        )
+          throw new InvalidDocumentError();
+      }
       if (expectedRevisionId !== null && expectedRevisionId !== previous.head_revision_id)
         throw new RevisionPreconditionError();
       if (revision.boardId !== undefined && revision.boardId !== container.current.thread.board_id)
@@ -1821,6 +1946,26 @@ async function writePostRevision(
         command.transactionId,
         command.time,
         revision.fic,
+        revision.presentation
+          ? await claimPresentation(tx, revision.presentation, {
+              owner: author.accountId,
+              value,
+              place: container.placeId,
+              target: {
+                kind: 'edit',
+                threadId: body.threadId,
+                postId: body.itemId,
+                baseRevisionId: previous.head_revision_id,
+              },
+              title: isFirstPost ? (revision.title ?? container.current.thread.title) : null,
+              subject: primarySubject,
+              media: mediaIds,
+              document: validated,
+              draft: previous.visibility === 'draft',
+              visibility,
+              at: authoritativeTimeValue(command.time),
+            })
+          : null,
         currentCitation,
         revision.reviewTagIds ?? storedSubjectIds(previous.review_tag_ids),
         translation ? storedSubjectIds(previous.platform_review_tag_ids) : automaticTags,
@@ -1920,8 +2065,12 @@ async function writePostRevision(
         },
         firstPublication,
       );
-      await declareContentHistory(tx, REVISE_POST, author.accountId,
-        revised.events.length + (classification?.choices.length ? 1 : 0));
+      await declareContentHistory(
+        tx,
+        REVISE_POST,
+        author.accountId,
+        revised.events.length + (classification?.choices.length ? 1 : 0),
+      );
       if (!classification?.choices.length) return revised;
       return {
         value: revised.value,

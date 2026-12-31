@@ -18,6 +18,7 @@ import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { accessCheck, commandAccessContext } from './access-port.ts';
 import type { ReadContext, RequestContext } from './model.ts';
+import { prepareThreadReadDecisions } from './interactive-audience.ts';
 import { publicationPolicyParameters } from './publication-policy.ts';
 import readChain from './read-chain.sql';
 import readPolicy from './read-publication-policy.sql';
@@ -100,6 +101,14 @@ async function prepareAccess(
 
   const context = { pool: deps.pool, deadline };
   const access = attempt ? commandAccessContext(context, attempt) : context;
+  const pilot = thread.interactive_pilot
+    ? await prepareThreadReadDecisions(deps.access, {
+        actor,
+        actions: new Set(['post:read']),
+        context: access,
+        ...(attempt && { time: attempt.time }),
+      })
+    : null;
   const place = { route: policy.route, id: placeId };
   const boardRead = await accessCheck(deps.access, actor, 'board:read', readResource(board, publication), access);
   const realmRead = policy.realm_id
@@ -139,6 +148,7 @@ async function prepareAccess(
         throw new ProblemError('partition_unavailable');
     }
     if (
+      (pilot && !(await pilot.allowsPilot(client, actor))) ||
       (await readPolicy.run(client, policy))?.board_id !== board.id ||
       !(await boardRead(client, time)) ||
       (realmRead

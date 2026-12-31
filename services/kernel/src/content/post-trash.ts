@@ -8,6 +8,7 @@ import { accessCheck, accessCommandAuthorization } from './access-port.ts';
 import { ContentNotFoundError, ReviewConflictError } from './commands.ts';
 import { restoreManuscript } from './manuscript-protection-erase-command.ts';
 import { discussionViewTrash } from './discussion-views.ts';
+import { guardPilotRestoration, prepareRetainedPilot } from './interactive-audience.ts';
 import { restorePost } from './restore-post.ts';
 import manuscriptPreview from './manuscript-trash-preview.sql';
 import mediaPreview from './media-trash-preview.sql';
@@ -25,7 +26,7 @@ async function restoreMedia(item: TrashItem, ctx: TrashContext) {
     pool,
     {
       ...principalCommandIdentity(actor),
-      authorization,
+      authorization: guardPilotRestoration(ctx, ctx, item, authorization),
       clock,
       deadline,
       partition: partitionOf(route),
@@ -65,11 +66,13 @@ export function postTrash(): readonly TrashAdapter[] {
       async preparePreview(item, ctx) {
         const { route, ownerId, id, kind, parentId } = item;
         if (ownerId !== ctx.actor.accountId) throw missing();
+        const pilot = await prepareRetainedPilot(ctx, ctx, item);
         const resource = { route, id: kind === 'manuscript' ? (parentId ?? id) : id };
         const check = await accessCheck(ctx.access, ctx.actor, kind + ':delete', resource, ctx);
         const read =
           kind === 'manuscript' ? await accessCheck(ctx.access, ctx.actor, 'manuscript:read', resource, ctx) : null;
         return async (client) => {
+          if (pilot && !(await pilot.allowsPilot(client, ctx.actor))) throw missing();
           if (!(await check(client)) || (read && !(await read(client)))) throw missing();
         };
       },

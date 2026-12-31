@@ -15,6 +15,10 @@ export const PLATFORM_PRODUCT_GATES = Object.freeze({
   realm_book_labels: 'gate:realm_book_labels',
   economy: 'gate:economy',
   platform_agent: 'gate:platform_agent',
+  interactive_post_read: 'gate:interactive_post_read',
+  interactive_post_run: 'gate:interactive_post_run',
+  interactive_post_author: 'gate:interactive_post_author',
+  interactive_post_review: 'gate:interactive_post_review',
 } as const satisfies { [K in AdminProduct]: `gate:${K}` });
 
 export const INTERNAL_ACTIONS: ActionCatalogue = new Map<string, ActionMetadata>([

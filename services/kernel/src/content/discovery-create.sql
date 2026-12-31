@@ -7,7 +7,7 @@ FROM content.thread t
 JOIN content.post p ON p.route = t.route AND p.thread_id = t.thread_id AND p.post_id = t.first_post_id
 CROSS JOIN input i
 WHERE t.route = :route::integer AND t.thread_id = :thread_id::uuid
-  AND t.board_id = :board_id::uuid AND t.kind = 'discussion'
+  AND t.board_id = :board_id::uuid AND t.kind = 'discussion' AND NOT t.interactive_pilot
   AND t.visibility = 'published' AND t.availability = 'available'
   AND p.visibility = 'published' AND p.availability = 'available'
   AND t.created_at = i.at AND p.created_at = i.at

@@ -42,6 +42,11 @@ import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import reserveStatement from './reserve-media.sql';
 import completeStatement from './complete-media.sql';
 import readStatement from './read-media.sql';
+import {
+  canReadInteractivePilot,
+  prepareThreadReadDecisions,
+  type ThreadReadDecisions,
+} from './interactive-audience.ts';
 import claimStatement from './claim-media.sql';
 import { claimCoverMedia } from './cover-reference.ts';
 import {
@@ -315,6 +320,7 @@ export async function reserveMedia(
   const resource = { route: r, id: mediaId };
   let insertedTransaction: string | undefined;
   let preparedChain: MediaParent[] = [];
+  let pilot: ThreadReadDecisions | undefined;
   let disclosure: (AccessCheck | null)[] = [];
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   let placeRead: AccessCheck | undefined;
@@ -363,7 +369,8 @@ export async function reserveMedia(
             : !!(await readGlobalContext(client, GLOBAL_CONTEXT));
         }
         const current = await mediaParentChain(client, containerId);
-        if (current.length !== preparedChain.length) return false;
+        if (current.length !== preparedChain.length || (pilot && !(await pilot.allowsPilot(client, actor))))
+          return false;
         for (let i = 0; i < current.length; i++) {
           const row = current[i]!;
           const before = preparedChain[i]!;
@@ -374,6 +381,7 @@ export async function reserveMedia(
             row.security_revision !== before.security_revision ||
             row.thread_id !== before.thread_id ||
             row.parent_id !== before.parent_id ||
+            row.interactive_pilot !== before.interactive_pilot ||
             row.publication_place_id !== before.publication_place_id
           )
             return false;
@@ -464,6 +472,14 @@ export async function reserveMedia(
       preparedChain = await mediaParentSnapshot(dependencies.pool, r, context.deadline, (client) =>
         mediaParentChain(client, containerId),
       );
+      pilot = preparedChain.at(-1)?.interactive_pilot
+        ? await prepareThreadReadDecisions(dependencies.access, {
+            actor,
+            actions: new Set(['post:read']),
+            context: commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
+            time: attempt.time,
+          })
+        : undefined;
       disclosure = [];
       for (const row of preparedChain) {
         disclosure.push(
@@ -830,9 +846,10 @@ export async function readReservation(
       },
     );
   const initial = await observe();
-  if (!initial) return null;
+  if (!initial || (initial.interactive_pilot && !(await canReadInteractivePilot(dependencies, context)))) return null;
   // A fresh snapshot must admit the same reservation; a changed row is never substituted.
   const current = await observe(initial);
+  if (current?.interactive_pilot && !(await canReadInteractivePilot(dependencies, context))) return null;
   const metadata = current ? reservationMetadata(mediaId, current) : null;
   requireAccessDeadline(context.deadline);
   return metadata;

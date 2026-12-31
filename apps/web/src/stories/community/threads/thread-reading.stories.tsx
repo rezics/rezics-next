@@ -49,6 +49,25 @@ export const Populated: Story = {
   ...Reading.Populated,
   play: async (context) => Reading.Populated.play!(context),
 };
+export const InteractivePost: Story = {
+  args: { state: 'interactive' },
+  parameters: { admitted: ['interactive_post.admission'] },
+  play: async (context) => {
+    await Reading.Populated.play!(context);
+    const canvas = within(context.canvasElement);
+    const buttons = await canvas.findAllByRole('button', { name: m.interactive_player_open() });
+    await expect(buttons).toHaveLength(2);
+    await expect(context.canvasElement.querySelector('[data-slot="interactive-player"] iframe')).toBeNull();
+  },
+};
+export const InteractivePostTextOnly: Story = {
+  args: { state: 'interactive' },
+  parameters: { admitted: [] },
+  play: async (context) => {
+    await Reading.Populated.play!(context);
+    await expect(context.canvasElement.querySelector('[data-slot="interactive-player"]')).toBeNull();
+  },
+};
 export const LongDocument: Story = {
   ...Reading.LongDocument,
   play: async (context) => Reading.LongDocument.play!(context),

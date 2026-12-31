@@ -137,6 +137,18 @@ test('verified governor manages direct grants and lifecycle through Account, los
     });
     await change('revoke', 'realm_book_labels');
 
+    // The existing governor session can enroll a text reader and withdraw execution alone.
+    await change('grant', 'interactive_post_read');
+    await change('grant', 'interactive_post_run');
+    await change('revoke', 'interactive_post_run');
+    expect((await lookup(accountId)).grants).toMatchObject({
+      interactive_post_read: true,
+      interactive_post_run: false,
+      interactive_post_author: false,
+      interactive_post_review: false,
+    });
+    await change('revoke', 'interactive_post_read');
+
     // This installation has no hosted provider. A governor can still retire just the agent grant.
     await change('grant', 'economy');
     expect((await lookup(accountId)).grants).toMatchObject({ economy: true, platform_agent: false });

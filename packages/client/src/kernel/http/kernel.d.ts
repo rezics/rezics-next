@@ -9003,6 +9003,316 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
       };
     };
+    "interactive-posts": {
+      "admission": {
+        "post": { // interactive_post.admission
+          body: { purpose: 'author'; packageVersionId: string; } | { purpose: 'review'; approvalId: string; } | { purpose: 'read'; threadId: string; postId: string; revisionId: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { packageVersionId: string; key: string; byteCount: number; sha256: string; scriptHashes: string[]; styleHashes: string[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "append": {
+        "post": { // interactive_post.append
+          body: { index: number; base64: string; sha256: string; packageVersionId: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { packageVersionId: string; threadId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; state: 'cancelled' | 'sealed' | 'uploading'; nextIndex: number; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; expiresAt: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "begin": {
+        "post": { // interactive_post.begin
+          body: { target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { packageVersionId: string; threadId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; state: 'cancelled' | 'sealed' | 'uploading'; nextIndex: number; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; expiresAt: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "cancel": {
+        "post": { // interactive_post.cancel
+          body: { packageVersionId: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { packageVersionId: string; threadId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; state: 'cancelled' | 'sealed' | 'uploading'; nextIndex: number; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; expiresAt: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "cover": {
+        "post": { // interactive_post.cover
+          body: { approvalId: string; expectedVersion: number; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { key: string; byteCount: number; sha256: string; mediaType: 'image/webp'; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "decide": {
+        "post": { // interactive_post.decide
+          body: { approvalId: string; expectedVersion: number; decision: 'approve' | 'reject' | 'restore' | 'suspend'; reason: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { approvalId: string; packageVersionId: string; threadId: string; authorId: string; placeId: string; state: 'approved' | 'pending' | 'published' | 'rejected' | 'suspended' | 'withdrawn'; version: number; title: string | null; excerpt: string; reason: string | null; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; createdAt: string; updatedAt: string; postId: string | null; revisionId: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "inspect": {
+        "post": { // interactive_post.inspect
+          body: { role: 'author' | 'reviewer'; approvalId: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { body: unknown; licence: string; subjectId?: string; subjectIds?: string[]; mediaIds?: string[]; coverImageId?: string; approvalId: string; packageVersionId: string; threadId: string; authorId: string; placeId: string; state: 'approved' | 'pending' | 'published' | 'rejected' | 'suspended' | 'withdrawn'; version: number; title: string | null; excerpt: string; reason: string | null; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; createdAt: string; updatedAt: string; postId: string | null; revisionId: string | null; draft?: true; earlier?: true; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; } | { kind: 'opening'; placeId: string; }; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "list": {
+        "post": { // interactive_post.list
+          body: { role: 'author' | 'reviewer'; cursor?: string; state?: 'approved' | 'pending' | 'published' | 'rejected' | 'suspended' | 'withdrawn'; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { approvalId: string; packageVersionId: string; threadId: string; authorId: string; placeId: string; state: 'approved' | 'pending' | 'published' | 'rejected' | 'suspended' | 'withdrawn'; version: number; title: string | null; excerpt: string; reason: string | null; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; createdAt: string; updatedAt: string; postId: string | null; revisionId: string | null; }[]; next: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "seal": {
+        "post": { // interactive_post.seal
+          body: { packageVersionId: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { packageVersionId: string; threadId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; state: 'cancelled' | 'sealed' | 'uploading'; nextIndex: number; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; expiresAt: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "source": {
+        "post": { // interactive_post.source
+          body: { purpose: 'author'; packageVersionId: string; index: number; } | { purpose: 'review'; approvalId: string; index: number; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { index: number; base64: string; sha256: string; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "status": {
+        "post": { // interactive_post.status
+          body: { packageVersionId: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { packageVersionId: string; threadId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; state: 'cancelled' | 'sealed' | 'uploading'; nextIndex: number; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; expiresAt: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "submit": {
+        "post": { // interactive_post.submit
+          body: { body: unknown; licence: string; subjectId?: string; subjectIds?: string[]; mediaIds?: string[]; coverImageId?: string; packageVersionId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; title?: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { approvalId: string; packageVersionId: string; threadId: string; authorId: string; placeId: string; state: 'approved' | 'pending' | 'published' | 'rejected' | 'suspended' | 'withdrawn'; version: number; title: string | null; excerpt: string; reason: string | null; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; createdAt: string; updatedAt: string; postId: string | null; revisionId: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "uploads": {
+        "post": { // interactive_post.uploads
+          body: { cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { packageVersionId: string; threadId: string; target: { kind: 'opening'; placeId: string; idempotencyKey: string; } | { kind: 'reply'; threadId: string; parentId: string | null; } | { kind: 'edit'; threadId: string; postId: string; baseRevisionId: string; }; state: 'cancelled' | 'sealed' | 'uploading'; nextIndex: number; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; expiresAt: string | null; }[]; next: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "withdraw": {
+        "post": { // interactive_post.withdraw
+          body: { approvalId: string; expectedVersion: number; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { approvalId: string; packageVersionId: string; threadId: string; authorId: string; placeId: string; state: 'approved' | 'pending' | 'published' | 'rejected' | 'suspended' | 'withdrawn'; version: number; title: string | null; excerpt: string; reason: string | null; source: { byteCount: number; sha256: string; }; output: { byteCount: number; sha256: string; }; createdAt: string; updatedAt: string; postId: string | null; revisionId: string | null; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+    };
     "knowledge": {
       "documents": {
         ":id": {
@@ -15916,7 +16226,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             error: never;
           };
           "post": { // post.revise
-            body: { fic?: { realmId: string; realmRevisionId: string; parentRevisionId?: string; waiting?: { subjectId?: string; version: string; unit: 'chapter' | 'episode' | 'route' | 'volume'; chapter: number; }; words: { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'recommendation'; title: string; subjectId?: string; source?: string; sourceNotice?: { postId: string; revisionId: string; }; relationship?: string; language?: string; completion?: 'complete' | 'ongoing'; warnings?: string; } | { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'request'; } | { text: string; mention?: string; kind: 'reply'; }; remark?: { after: number; text: string; }; }; title?: string; classification?: { policyRevision: number; choices: string[]; }; translation?: { sourceLanguage: string; language: string; title?: string; }; visibility?: 'draft' | 'published'; body: import('@rezics/document').DocumentSnapshot; licence?: string; subjectIds?: string[]; boardId?: string; mediaIds?: string[]; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; };
+            body: { fic?: { realmId: string; realmRevisionId: string; parentRevisionId?: string; waiting?: { subjectId?: string; version: string; unit: 'chapter' | 'episode' | 'route' | 'volume'; chapter: number; }; words: { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'recommendation'; title: string; subjectId?: string; source?: string; sourceNotice?: { postId: string; revisionId: string; }; relationship?: string; language?: string; completion?: 'complete' | 'ongoing'; warnings?: string; } | { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'request'; } | { text: string; mention?: string; kind: 'reply'; }; remark?: { after: number; text: string; }; }; presentation?: { kind: 'web'; version: 1; packageVersionId: string; coverImageId?: string; approvalId?: string; } | null; title?: string; classification?: { policyRevision: number; choices: string[]; }; translation?: { sourceLanguage: string; language: string; title?: string; }; visibility?: 'draft' | 'published'; body: import('@rezics/document').DocumentSnapshot; licence?: string; subjectIds?: string[]; boardId?: string; mediaIds?: string[]; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; };
             headers: { "idempotency-key": string; 'if-match'?: string; };
             params: { id: string; };
             query: unknown;
@@ -16958,7 +17268,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { placeId: string; };
             query: { cursor?: string; limit?: string | number; sort?: 'active' | 'hot' | 'newest' | 'oldest' | 'recent'; query?: string; questionsOnly?: 'yes'; replyStatus?: 'answered' | 'no-replies' | 'unaccepted'; kind: 'discussion' | 'review'; includePublicReplies?: '1'; };
             response: {
-              200: { pinnedThreads: (Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>)[]; threads: (Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>)[]; questions?: { threadId: string; status: 'answered' | 'no-replies' | 'unaccepted' | 'unknown'; answer?: { postId: string; revisionId: string; }; }[]; next: string | null; rankRefreshedAt: string | null; placeId: string; publicReplies?: { threadId: string; status: 'none' | 'present' | 'unavailable'; }[]; };
+              200: { pinnedThreads: (Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>)[]; threads: (Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>)[]; questions?: { threadId: string; status: 'answered' | 'no-replies' | 'unaccepted' | 'unknown'; answer?: { postId: string; revisionId: string; }; }[]; next: string | null; rankRefreshedAt: string | null; placeId: string; publicReplies?: { threadId: string; status: 'none' | 'present' | 'unavailable'; }[]; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -17916,7 +18226,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { realmId: string; };
             query: { languages?: string[]; };
             response: {
-              200: { realm: { discoverability: 'hidden' | 'listed' | 'unlisted'; joinPolicy: 'approval_required' | 'closed' | 'invite_only' | 'open'; publicDescription: string; realmId: string; address: string | null; state: 'active'; visibility: 'protected' | 'public'; contextId: string | null; ownershipState: 'orphaned' | 'owned'; orphanedAt: string | null; claimEligibleAt: string | null; governanceReadOnly: boolean; headRevisionId: string; createdAt: string; creator: string | null; predecessor: string | null; title: string; summary: string; revisionCreatedAt: string; author: string | null; votes: { upvote?: -1 | 1; downvote?: -1 | 1; like?: -1 | 1; love?: -1 | 1; laugh?: -1 | 1; insightful?: -1 | 1; sad?: -1 | 1; }; presentation: { avatarMediaId: string | null; bannerMediaId: string | null; rules: { postId: string; revisionId: string; } | null; }; appIds?: string[]; }; presentation: { realmId: string; contextId: string | null; name: string; description: string; avatar: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; banner: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; members: { state: 'current'; count: number; version: string; } | { state: 'unknown'; count: null; version: null; }; rules: { state: 'available'; value: { postId: string; revisionId: string; body: unknown; licence: string; sha256: string; }; } | { state: 'none' | 'unavailable'; value: null; }; readingSchedule?: { guide?: { collectionId: string; memberId: string; }; discussionThreadId?: string; pollThreadId?: string; id: string; date: string; reading: string; edition: { id: string; label: string | null; } | null; }[] | null; }; discussions: { state: 'current'; pinRevision: string; threads: { pinned: boolean; actions: { reply: 'allowed' | 'denied' | 'sign-in' | 'unavailable'; react: 'allowed' | 'denied' | 'sign-in' | 'unavailable'; share: 'available'; }; comments: { state: 'current'; cohort: 'public' | 'viewer'; count: { kind: 'exact' | 'lower-bound'; value: number; }; lastActivityAt: string | null; source: { epoch: number; position: string; }; } | { state: 'unavailable'; }; interaction: { target: { kind: 'thread'; id: string; }; counts: { state: 'as-of'; values: { upvote?: number; downvote?: number; like?: number; love?: number; laugh?: number; insightful?: number; sad?: number; }; source: { epoch: number; position: string; }; } | { state: 'unavailable'; }; viewer: { state: 'current'; reaction: 'downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote' | null; } | { state: 'not-applicable'; }; }; target: { kind: 'thread'; id: string; boardId: string; }; thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; }[]; complete: boolean; } | { state: 'unavailable'; }; publications: { items: { publication: { realmId: string; subjectId: string; publicationId: string; verdict: 'adopt'; subjectRevisionId: null; publishedAt: string; }; summary: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; }; }[]; next: string | null; category?: { id: string; key: 'characters' | 'concepts' | 'works'; }; }; viewer: { readability: 'allowed'; membership: { state: 'member'; since: string; reservationId: string; transactionId: string; } | { state: 'none'; since: null; reservationId: null; transactionId: null; }; participation: 'allowed' | 'denied'; } | { state: 'anonymous'; }; actions: { state: 'current'; enter: { state: 'available'; method: 'DELETE' | 'GET'; path: string; body: null; expectedStatus: 200 | 202; } | { state: 'prohibited'; reason: 'governance_read_only' | 'not_authorized' | 'not_member' | 'signed_out'; } | { state: 'unavailable'; reason: 'last_explicit_holder'; }; manage: { state: 'available'; method: 'DELETE' | 'GET'; path: string; body: null; expectedStatus: 200 | 202; } | { state: 'prohibited'; reason: 'governance_read_only' | 'not_authorized' | 'not_member' | 'signed_out'; } | { state: 'unavailable'; reason: 'last_explicit_holder'; }; leave: { state: 'available'; method: 'DELETE' | 'GET'; path: string; body: null; expectedStatus: 200 | 202; } | { state: 'prohibited'; reason: 'governance_read_only' | 'not_authorized' | 'not_member' | 'signed_out'; } | { state: 'unavailable'; reason: 'last_explicit_holder'; }; } | { state: 'sign-in'; }; };
+              200: { realm: { discoverability: 'hidden' | 'listed' | 'unlisted'; joinPolicy: 'approval_required' | 'closed' | 'invite_only' | 'open'; publicDescription: string; realmId: string; address: string | null; state: 'active'; visibility: 'protected' | 'public'; contextId: string | null; ownershipState: 'orphaned' | 'owned'; orphanedAt: string | null; claimEligibleAt: string | null; governanceReadOnly: boolean; headRevisionId: string; createdAt: string; creator: string | null; predecessor: string | null; title: string; summary: string; revisionCreatedAt: string; author: string | null; votes: { upvote?: -1 | 1; downvote?: -1 | 1; like?: -1 | 1; love?: -1 | 1; laugh?: -1 | 1; insightful?: -1 | 1; sad?: -1 | 1; }; presentation: { avatarMediaId: string | null; bannerMediaId: string | null; rules: { postId: string; revisionId: string; } | null; }; appIds?: string[]; }; presentation: { realmId: string; contextId: string | null; name: string; description: string; avatar: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; banner: { state: 'available'; value: { id: string; containerId: string; digest: string; width: number; height: number; variants: { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: ('cc:Attribution' | 'cc:Notice' | 'cc:ShareAlike' | 'cc:SourceCode')[]; } | null; }; } | { state: 'none' | 'unavailable'; value: null; }; members: { state: 'current'; count: number; version: string; } | { state: 'unknown'; count: null; version: null; }; rules: { state: 'available'; value: { postId: string; revisionId: string; body: unknown; licence: string; sha256: string; }; } | { state: 'none' | 'unavailable'; value: null; }; readingSchedule?: { guide?: { collectionId: string; memberId: string; }; discussionThreadId?: string; pollThreadId?: string; id: string; date: string; reading: string; edition: { id: string; label: string | null; } | null; }[] | null; }; discussions: { state: 'current'; pinRevision: string; threads: { pinned: boolean; actions: { reply: 'allowed' | 'denied' | 'sign-in' | 'unavailable'; react: 'allowed' | 'denied' | 'sign-in' | 'unavailable'; share: 'available'; }; comments: { state: 'current'; cohort: 'public' | 'viewer'; count: { kind: 'exact' | 'lower-bound'; value: number; }; lastActivityAt: string | null; source: { epoch: number; position: string; }; } | { state: 'unavailable'; }; interaction: { target: { kind: 'thread'; id: string; }; counts: { state: 'as-of'; values: { upvote?: number; downvote?: number; like?: number; love?: number; laugh?: number; insightful?: number; sad?: number; }; source: { epoch: number; position: string; }; } | { state: 'unavailable'; }; viewer: { state: 'current'; reaction: 'downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote' | null; } | { state: 'not-applicable'; }; }; target: { kind: 'thread'; id: string; boardId: string; }; thread: Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; }[]; complete: boolean; } | { state: 'unavailable'; }; publications: { items: { publication: { realmId: string; subjectId: string; publicationId: string; verdict: 'adopt'; subjectRevisionId: null; publishedAt: string; }; summary: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; }; }[]; next: string | null; category?: { id: string; key: 'characters' | 'concepts' | 'works'; }; }; viewer: { readability: 'allowed'; membership: { state: 'member'; since: string; reservationId: string; transactionId: string; } | { state: 'none'; since: null; reservationId: null; transactionId: null; }; participation: 'allowed' | 'denied'; } | { state: 'anonymous'; }; actions: { state: 'current'; enter: { state: 'available'; method: 'DELETE' | 'GET'; path: string; body: null; expectedStatus: 200 | 202; } | { state: 'prohibited'; reason: 'governance_read_only' | 'not_authorized' | 'not_member' | 'signed_out'; } | { state: 'unavailable'; reason: 'last_explicit_holder'; }; manage: { state: 'available'; method: 'DELETE' | 'GET'; path: string; body: null; expectedStatus: 200 | 202; } | { state: 'prohibited'; reason: 'governance_read_only' | 'not_authorized' | 'not_member' | 'signed_out'; } | { state: 'unavailable'; reason: 'last_explicit_holder'; }; leave: { state: 'available'; method: 'DELETE' | 'GET'; path: string; body: null; expectedStatus: 200 | 202; } | { state: 'prohibited'; reason: 'governance_read_only' | 'not_authorized' | 'not_member' | 'signed_out'; } | { state: 'unavailable'; reason: 'last_explicit_holder'; }; } | { state: 'sign-in'; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -18503,7 +18813,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { realmId: string; };
             query: unknown;
             response: {
-              201: { thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; reactionsAsOf?: { epoch: number; position: string; } | null; authorErasure?: { authorId: string; mayErase: boolean; }; post: import('../content/reads.ts').PostEntry & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; }; };
+              201: { thread: Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; reactionsAsOf?: { epoch: number; position: string; } | null; authorErasure?: { authorId: string; mayErase: boolean; }; post: import('../content/reads.ts').PostEntry & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'>;
@@ -20766,12 +21076,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
     };
     "threads": {
       "post": { // thread.create
-        body: { placeId: string; precondition?: { authorId: string; realmHeadRevisionId: string | null; }; classification?: { policyRevision: number; choices: string[]; }; body: import('@rezics/document').DocumentSnapshot; licence: string; mediaIds?: string[]; fic?: { realmId: string; realmRevisionId: string; parentRevisionId?: string; waiting?: { subjectId?: string; version: string; unit: 'chapter' | 'episode' | 'route' | 'volume'; chapter: number; }; words: { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'recommendation'; title: string; subjectId?: string; source?: string; sourceNotice?: { postId: string; revisionId: string; }; relationship?: string; language?: string; completion?: 'complete' | 'ongoing'; warnings?: string; } | { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'request'; } | { text: string; mention?: string; kind: 'reply'; }; remark?: { after: number; text: string; }; }; publishingAs?: { accountId: string; grantId: string; }; externalContribution?: { provider: 'telegram'; userId: string; }; kind?: 'discussion' | 'review'; question?: true; subjectId?: string; subjectIds?: string[]; title: string; visibility: 'draft' | 'protected' | 'published'; poll?: { question: string; options: ({ kind: 'text'; label: string; } | { kind: 'subject'; subjectId: string; })[]; closesAt?: string; }; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; } | { placeId: string; precondition?: { authorId: string; realmHeadRevisionId: string | null; }; classification?: { policyRevision: number; choices: string[]; }; body: import('@rezics/document').DocumentSnapshot; licence: string; mediaIds?: string[]; kind?: 'discussion'; comment: true; subjectId: string; title: null; visibility: 'published'; };
+        body: { placeId: string; precondition?: { authorId: string; realmHeadRevisionId: string | null; }; classification?: { policyRevision: number; choices: string[]; }; body: import('@rezics/document').DocumentSnapshot; licence: string; mediaIds?: string[]; fic?: { realmId: string; realmRevisionId: string; parentRevisionId?: string; waiting?: { subjectId?: string; version: string; unit: 'chapter' | 'episode' | 'route' | 'volume'; chapter: number; }; words: { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'recommendation'; title: string; subjectId?: string; source?: string; sourceNotice?: { postId: string; revisionId: string; }; relationship?: string; language?: string; completion?: 'complete' | 'ongoing'; warnings?: string; } | { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'request'; } | { text: string; mention?: string; kind: 'reply'; }; remark?: { after: number; text: string; }; }; presentation?: { kind: 'web'; version: 1; packageVersionId: string; coverImageId?: string; approvalId?: string; }; publishingAs?: { accountId: string; grantId: string; }; externalContribution?: { provider: 'telegram'; userId: string; }; kind?: 'discussion' | 'review'; question?: true; subjectId?: string; subjectIds?: string[]; title: string; visibility: 'draft' | 'protected' | 'published'; poll?: { question: string; options: ({ kind: 'text'; label: string; } | { kind: 'subject'; subjectId: string; })[]; closesAt?: string; }; reviewTagIds?: string[]; voteCitation?: { questionId: string; units: number; revision: number; }; voteCitations?: { questionId: string; units: number; revision: number; }[]; } | { placeId: string; precondition?: { authorId: string; realmHeadRevisionId: string | null; }; classification?: { policyRevision: number; choices: string[]; }; body: import('@rezics/document').DocumentSnapshot; licence: string; mediaIds?: string[]; kind?: 'discussion'; comment: true; subjectId: string; title: null; visibility: 'published'; };
         headers: { "idempotency-key": string; };
         params: {};
         query: unknown;
         response: {
-          201: { thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; reactionsAsOf?: { epoch: number; position: string; } | null; authorErasure?: { authorId: string; mayErase: boolean; }; };
+          201: { thread: Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; reactionsAsOf?: { epoch: number; position: string; } | null; authorErasure?: { authorId: string; mayErase: boolean; }; };
           400: ProblemDocument<'invalid_request'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'>;
@@ -20793,7 +21103,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: { id: string; };
           query: unknown;
           response: {
-            200: { thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; reactionsAsOf?: { epoch: number; position: string; } | null; authorErasure?: { authorId: string; mayErase: boolean; }; };
+            200: { thread: Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; reactionsAsOf?: { epoch: number; position: string; } | null; authorErasure?: { authorId: string; mayErase: boolean; }; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             404: ProblemDocument<'not_found'>;
@@ -20935,7 +21245,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             error: never;
           };
           "post": { // post.create
-            body: { fic?: { realmId: string; realmRevisionId: string; parentRevisionId?: string; waiting?: { subjectId?: string; version: string; unit: 'chapter' | 'episode' | 'route' | 'volume'; chapter: number; }; words: { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'recommendation'; title: string; subjectId?: string; source?: string; sourceNotice?: { postId: string; revisionId: string; }; relationship?: string; language?: string; completion?: 'complete' | 'ongoing'; warnings?: string; } | { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'request'; } | { text: string; mention?: string; kind: 'reply'; }; remark?: { after: number; text: string; }; }; precondition?: { authorId: string; realmHeadRevisionId: string | null; placeId: string; openingRevisionId: string; parentRevisionId: string; boardSecurityRevision: string; threadSecurityRevision: string; parentSecurityRevision: string; }; publishingAs?: { accountId: string; grantId: string; }; externalContribution?: { provider: 'telegram'; userId: string; }; visibility?: 'draft' | 'protected' | 'published'; body: import('@rezics/document').DocumentSnapshot; licence: string; parentId?: string | null; subjectIds?: string[]; boardId?: string; mediaIds?: string[]; };
+            body: { fic?: { realmId: string; realmRevisionId: string; parentRevisionId?: string; waiting?: { subjectId?: string; version: string; unit: 'chapter' | 'episode' | 'route' | 'volume'; chapter: number; }; words: { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'recommendation'; title: string; subjectId?: string; source?: string; sourceNotice?: { postId: string; revisionId: string; }; relationship?: string; language?: string; completion?: 'complete' | 'ongoing'; warnings?: string; } | { text: string; mention?: string; fandom?: string; characterIds?: string[]; kind: 'request'; } | { text: string; mention?: string; kind: 'reply'; }; remark?: { after: number; text: string; }; }; presentation?: { kind: 'web'; version: 1; packageVersionId: string; coverImageId?: string; approvalId?: string; }; precondition?: { authorId: string; realmHeadRevisionId: string | null; placeId: string; openingRevisionId: string; parentRevisionId: string; boardSecurityRevision: string; threadSecurityRevision: string; parentSecurityRevision: string; }; publishingAs?: { accountId: string; grantId: string; }; externalContribution?: { provider: 'telegram'; userId: string; }; visibility?: 'draft' | 'protected' | 'published'; body: import('@rezics/document').DocumentSnapshot; licence: string; parentId?: string | null; subjectIds?: string[]; boardId?: string; mediaIds?: string[]; };
             headers: { "idempotency-key": string; };
             params: { id: string; };
             query: unknown;
@@ -21060,7 +21370,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: { cursor?: string; sort?: 'new'; };
             response: {
-              200: { target: { threadId: string; boardId: string; boardSecurityRevision: string; }; viewer: { kind: 'anonymous'; } | { kind: 'account'; id: string; }; query: { cursor: string | null; limit: 20; }; thread: Omit<Readonly<{ id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; conversationActivity: { state: 'current'; cohort: 'public'; count: { kind: 'exact' | 'lower-bound'; value: number; }; lastActivityAt: string | null; } | { state: 'withheld'; } | { state: 'unavailable'; retryable: true; }; documentMedia: Readonly<{ state: 'available' | 'unavailable' | 'overflow'; documents: readonly import('../content/contract/index.ts').ReadingPageDocument<Readonly<{ id: string; containerId: string; digest: string; width: number; height: number; variants: readonly { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: import('@rezics/definitions/media-import').MediaImportRequest['credit'] | null; }>>[]; }>; replies: { items: ({ id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'withheld'; body: null; sha256: null; } | { id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'erased'; restorableUntil?: string; body: null; sha256: null; } | (import('../content/reads.ts').ItemView & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; }))[]; next: string | null; }; authors: { state: 'current' | 'unavailable'; retryable: boolean; items: ({ id: string; handle: string | null; displayName: string | null; avatar: import('../access/contract/index.ts').AvatarSummary | null; } | { id: string; kind: 'actor' | 'organization'; state: 'deleted'; })[]; }; mentions?: { state: 'current' | 'unavailable'; retryable: boolean; overflow: boolean; sources: { postId: string; threadId: string; revisionId: string; sha256: string; pageIndex: number; references: string[]; overflow: boolean; }[]; identities: ({ id: string; state: 'active'; handle: string | null; } | { id: string; state: 'concealed'; } | { id: string; state: 'erased'; })[]; }; actions: { state: 'current' | 'unavailable'; retryable: boolean; references: { type: 'content.post' | 'content.thread'; id: string; sourceRevisionId?: string; state: 'current' | 'withheld'; operations: { action: string; operationId: string; state: 'available' | 'denied' | 'not_applicable' | 'sign_in_required' | 'unavailable' | 'withheld'; }[]; }[]; reply: { state: 'available' | 'denied' | 'sign_in_required' | 'unavailable' | 'withheld'; }; }; watch: { state: 'current'; watching: boolean; } | { state: 'sign_in_required'; } | { state: 'unavailable'; retryable: true; }; slowMode: { state: 'current'; intervalSeconds: number; retryAt: string | null; nextEligibleAt: string | null; canChange: boolean; exempt: boolean; admissionState: 'interval' | 'pending' | 'ready'; retryAfterSeconds: number; } | { state: 'unavailable'; retryable: true; }; currentness: { source: 'current'; place: 'current'; reactions: 'current' | 'unavailable'; authors: 'current' | 'unavailable'; actions: 'current' | 'unavailable'; watch: 'current' | 'sign_in_required' | 'unavailable'; slowMode: 'current' | 'unavailable'; }; reactionsAsOf: { epoch: number; position: string; } | null; hasPoll?: true; openingReferences?: { revisionId: string; primarySubjectId: string | null; }; answerSelectionEnabled?: true; reviewContext?: { themes?: { author: { id: string; name: string; }[]; automatic: { id: string; name: string; }[]; }; source: { threadId: string; postId: string; revisionId: string | null; }; target: { state: 'available'; subject: { id: string; kind: string; label: { value: string; language: string; } | null; }; } | { state: 'absent' | 'withheld'; } | { state: 'unavailable'; }; citations: { state: 'current'; items: { postId: string; sourceRevisionId: string | null; citation: { state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; }; citations?: ({ state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; })[]; }[]; }; }; acceptedAnswer?: { postId: string; revisionId: string; excerpt: string | null; }; authorErasure?: { authorId: string; mayErase: boolean; }; };
+              200: { target: { threadId: string; boardId: string; boardSecurityRevision: string; }; viewer: { kind: 'anonymous'; } | { kind: 'account'; id: string; }; query: { cursor: string | null; limit: 20; }; thread: Omit<Readonly<{ interactivePilot?: true; id: import('../content/model.ts').ThreadId; route: import('../content/model.ts').Route; authorId: import('../content/model.ts').ContentId; publishedByDelegate?: true; kind: 'discussion' | 'review'; question?: true; comment?: true; publishedAt?: string; title: string | null; licence: string; subjectIds: readonly import('../content/model.ts').ContentId[]; boardId: import('../content/model.ts').BoardId; placeId: import('../content/model.ts').ContentId; visibility: import('../content/model.ts').Visibility; securityRevision: import('../content/model.ts').SecurityRevision; availability: import('../content/model.ts').Availability; createdAt: string; firstPost: import('../content/model.ts').PostEntry; }>, 'firstPost'> & Readonly<{ firstPost: import('../content/reads.ts').PostEntry; activity?: import('../content/discussion-activity-schema.ts').DiscussionActivity; }> & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; } & Readonly<{ reviewContext?: import('../content/model.ts').FeedReviewContext; }>; conversationActivity: { state: 'current'; cohort: 'public'; count: { kind: 'exact' | 'lower-bound'; value: number; }; lastActivityAt: string | null; } | { state: 'withheld'; } | { state: 'unavailable'; retryable: true; }; documentMedia: Readonly<{ state: 'available' | 'unavailable' | 'overflow'; documents: readonly import('../content/contract/index.ts').ReadingPageDocument<Readonly<{ id: string; containerId: string; digest: string; width: number; height: number; variants: readonly { format: 'avif' | 'webp'; width: number; height: number; }[]; placeholder: { thumbhash: string; color: string; } | null; focalPoint: { x: number; y: number; } | null; credit: import('@rezics/definitions/media-import').MediaImportRequest['credit'] | null; }>>[]; }>; replies: { items: ({ id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'withheld'; body: null; sha256: null; } | { id: string; threadId: string; route: number; parentId: string | null; removed: true; availability: 'erased'; restorableUntil?: string; body: null; sha256: null; } | (import('../content/reads.ts').ItemView & { readonly viewerReaction?: ('downvote' | 'insightful' | 'laugh' | 'like' | 'love' | 'sad' | 'upvote') | null; } & { readonly reactions?: { readonly downvote?: number; readonly insightful?: number; readonly laugh?: number; readonly like?: number; readonly love?: number; readonly sad?: number; readonly upvote?: number; }; }))[]; next: string | null; }; authors: { state: 'current' | 'unavailable'; retryable: boolean; items: ({ id: string; handle: string | null; displayName: string | null; avatar: import('../access/contract/index.ts').AvatarSummary | null; } | { id: string; kind: 'actor' | 'organization'; state: 'deleted'; })[]; }; mentions?: { state: 'current' | 'unavailable'; retryable: boolean; overflow: boolean; sources: { postId: string; threadId: string; revisionId: string; sha256: string; pageIndex: number; references: string[]; overflow: boolean; }[]; identities: ({ id: string; state: 'active'; handle: string | null; } | { id: string; state: 'concealed'; } | { id: string; state: 'erased'; })[]; }; actions: { state: 'current' | 'unavailable'; retryable: boolean; references: { type: 'content.post' | 'content.thread'; id: string; sourceRevisionId?: string; state: 'current' | 'withheld'; operations: { action: string; operationId: string; state: 'available' | 'denied' | 'not_applicable' | 'sign_in_required' | 'unavailable' | 'withheld'; }[]; }[]; reply: { state: 'available' | 'denied' | 'sign_in_required' | 'unavailable' | 'withheld'; }; }; watch: { state: 'current'; watching: boolean; } | { state: 'sign_in_required'; } | { state: 'unavailable'; retryable: true; }; slowMode: { state: 'current'; intervalSeconds: number; retryAt: string | null; nextEligibleAt: string | null; canChange: boolean; exempt: boolean; admissionState: 'interval' | 'pending' | 'ready'; retryAfterSeconds: number; } | { state: 'unavailable'; retryable: true; }; currentness: { source: 'current'; place: 'current'; reactions: 'current' | 'unavailable'; authors: 'current' | 'unavailable'; actions: 'current' | 'unavailable'; watch: 'current' | 'sign_in_required' | 'unavailable'; slowMode: 'current' | 'unavailable'; }; reactionsAsOf: { epoch: number; position: string; } | null; hasPoll?: true; openingReferences?: { revisionId: string; primarySubjectId: string | null; }; answerSelectionEnabled?: true; reviewContext?: { themes?: { author: { id: string; name: string; }[]; automatic: { id: string; name: string; }[]; }; source: { threadId: string; postId: string; revisionId: string | null; }; target: { state: 'available'; subject: { id: string; kind: string; label: { value: string; language: string; } | null; }; } | { state: 'absent' | 'withheld'; } | { state: 'unavailable'; }; citations: { state: 'current'; items: { postId: string; sourceRevisionId: string | null; citation: { state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; }; citations?: ({ state: 'available'; questionId: string; units: number; voteRevision: number; metadata: { state: 'unavailable'; }; currentQuestion?: { id: string; realmId?: string; label: string; revision: number; scale: { min: number; max: number; displayStep: number; }; }; } | { state: 'absent' | 'withheld'; })[]; }[]; }; }; acceptedAnswer?: { postId: string; revisionId: string; excerpt: string | null; }; authorErasure?: { authorId: string; mayErase: boolean; }; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;

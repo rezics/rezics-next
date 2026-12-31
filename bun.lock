@@ -10,6 +10,7 @@
         "@rezics/client": "workspace:*",
         "@rezics/definitions": "workspace:*",
         "@rezics/document": "workspace:*",
+        "@rezics/interactive-web": "workspace:*",
         "@types/bun": "1.5.0",
         "bun": "1.5.0",
         "cf": "1.4.0",
@@ -347,6 +348,7 @@
         "@rezics/editor": "workspace:*",
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
+        "@rezics/interactive-web": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/library-contract": "workspace:*",
         "@rezics/money": "workspace:*",
@@ -379,6 +381,7 @@
         "satori": "0.67.1",
         "tailwindcss": "4.3.5",
         "three": "0.188.0",
+        "tldts": "7.6.10",
         "typebox": "1.4.13",
         "valibot": "1.6.0",
       },
@@ -641,6 +644,18 @@
       "name": "@rezics/geo-contract",
       "version": "0.1.0",
     },
+    "packages/interactive-web": {
+      "name": "@rezics/interactive-web",
+      "dependencies": {
+        "@csstools/css-tokenizer": "3.0.4",
+        "es-module-lexer": "2.3.2",
+        "fflate": "0.8.4",
+        "parse5": "8.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+      },
+    },
     "packages/launcher-contract": {
       "name": "@rezics/launcher-contract",
       "dependencies": {
@@ -893,6 +908,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
+        "@rezics/interactive-web": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/library-contract": "workspace:*",
         "@rezics/money": "workspace:*",
@@ -1194,6 +1210,8 @@
     "@codemirror/view": ["@codemirror/view@6.44.5", "", { "dependencies": { "@codemirror/state": "^6.7.0", "crelt": "^1.0.6", "style-mod": "^4.1.0", "w3c-keyname": "^2.2.4" } }, "sha512-mFVeR1A4126S6l/N6kaCLENrbXu3JhLRC1ClR62l1vG8YtS8ACL5YM3WGvIM7SBezmFcrNvBVB+rnThHNM5iJQ=="],
 
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
+
+    "@csstools/css-tokenizer": ["@csstools/css-tokenizer@3.0.4", "", {}, "sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw=="],
 
     "@ctrl/tinycolor": ["@ctrl/tinycolor@4.3.2", "", {}, "sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg=="],
 
@@ -1958,6 +1976,8 @@
     "@rezics/handbook": ["@rezics/handbook@workspace:apps/handbook"],
 
     "@rezics/importer": ["@rezics/importer@workspace:services/importer"],
+
+    "@rezics/interactive-web": ["@rezics/interactive-web@workspace:packages/interactive-web"],
 
     "@rezics/kernel": ["@rezics/kernel@workspace:services/kernel"],
 
@@ -3605,6 +3625,8 @@
 
     "parse-ms": ["parse-ms@4.0.0", "", {}, "sha512-TXfryirbmq34y8QBwgqCVLi+8oA3oWx2eAnSn62ITyEhEYaWRlVZ2DvMM9eZbMs/RfxPu/PK/aBLyGj4IrqMHw=="],
 
+    "parse5": ["parse5@8.0.0", "", { "dependencies": { "entities": "^6.0.0" } }, "sha512-9m4m5GSgXjL4AjumKzq1Fgfp3Z8rsvjRNbnkVwfu2ImRqE5D0LnY2QfDen18FSY9C573YU5XxSapdHZTZ2WolA=="],
+
     "parseurl": ["parseurl@1.3.3", "", {}, "sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ=="],
 
     "path-browserify": ["path-browserify@1.0.1", "", {}, "sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g=="],
@@ -4562,6 +4584,8 @@
     "p-locate/p-limit": ["p-limit@2.3.0", "", { "dependencies": { "p-try": "^2.0.0" } }, "sha512-//88mFWSJx8lxCzwdAABTJL2MyWB12+eIY7MDL2SqLmAkeKU9qxRvWuSyTjm3FUmpBEMuFfckAIqEaVGUDxb6w=="],
 
     "parse-entities/@types/unist": ["@types/unist@2.0.11", "", {}, "sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA=="],
+
+    "parse5/entities": ["entities@6.0.1", "", {}, "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="],
 
     "pkijs/@noble/hashes": ["@noble/hashes@1.8.0", "", {}, "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A=="],
 

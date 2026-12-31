@@ -1,3 +1,4 @@
+import { interactiveRoutes } from './interactive/routes.ts';
 import { driveRoutes } from './files/routes.ts';
 import { BlocksSnapshotSchema, CoreSnapshotSchema, TextSnapshotSchema } from '@rezics/document';
 import { musicRoutes } from './music/routes.ts';
@@ -34,6 +35,7 @@ export type ContentHttpDependencies = Readonly<{
   content: ContentDependencies & FavoriteDependencies;
   notice: NoticeDependencies;
   media: MediaDependencies;
+  interactiveStore?: import('./interactive/objects.ts').InteractiveStore | undefined;
   video: VideoDependencies;
 }>;
 
@@ -60,6 +62,7 @@ export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], depen
   videoRoutes(app, dependencies.video);
   musicRoutes(app, dependencies.video);
   driveRoutes(app, dependencies.video);
+  interactiveRoutes(app, dependencies.video, dependencies.interactiveStore, dependencies.content.realmParticipation);
 }
 
 /** Each branch extends the same request host. Chaining and intersecting those
@@ -79,6 +82,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
   ReturnType<typeof likeRoutes> &
   ReturnType<typeof mediaRoutes> &
+  ReturnType<typeof interactiveRoutes> &
   ReturnType<typeof driveRoutes> &
   ReturnType<typeof musicRoutes> &
   ReturnType<typeof videoRoutes>;

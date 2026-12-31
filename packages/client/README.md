@@ -40,6 +40,11 @@ Use the [Drive client](src/drive.ts) to resume an upload after verifying the loc
 version or inspect ownership totals. [Drive commands](../../services/kernel/src/content/files/README.md)
 cover storage policy, transfer, review, synchronization and guest downloads.
 
+Invited authors and independent reviewers can use [the interactive Post client](src/interactive-post.ts)
+through `@rezics/client/interactive-post`. Follow the [working example](../../examples/interactive-posts/README.md)
+to package a local website, resume an upload, submit a separate readable Post, inspect the private source,
+publish the approved pair and verify the exact revision.
+
 For Studio, agents and desktop producers, the [video client](video.md) uses the Web media origin.
 It supports private submission status, deliberate commands, confirmed part transfers and hosted playback selection.
 The [status example](examples/video-status.ts) reads one submission under the selected account.

@@ -132,13 +132,9 @@ export function focusThreadPostLocation(
   const HTMLElementConstructor = list.ownerDocument.defaultView?.HTMLElement;
   const target = conversationPostElement(list, fragment);
   if (!HTMLElementConstructor || !(target instanceof HTMLElementConstructor)) return arrival?.release();
-  const destination = (board ? boardArrivalTarget(target) : videoArrivalTarget(target,post,video)) ?? target;
+  const destination = (board ? boardArrivalTarget(target) : videoArrivalTarget(target, post, video)) ?? target;
   if (arrival)
-    return arrival.place(
-      target,
-      () => list.contains(target) && isPageCallbackCurrent?.() !== false,
-      destination,
-    );
+    return arrival.place(target, () => list.contains(target) && isPageCallbackCurrent?.() !== false, destination);
   destination.scrollIntoView({ block: 'start' });
   destination.focus({ preventScroll: true });
 }
@@ -151,6 +147,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     authorId: _threadAuthor,
     publishedByDelegate: _threadDelegate,
     firstPost,
+    interactivePilot: _interactivePilot,
     subjectIds: _subjectIds,
     ...threadFields
   } = threadRecord;
@@ -161,6 +158,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     revisionId: _openingRevisionId,
     sha256: _openingSha256,
     mediaIds: _openingMediaIds,
+    presentation: _openingPresentation,
     subjectIds: _openingSubjectIds,
     subjectId: _openingSubjectId,
     body: _openingBody,
@@ -172,6 +170,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     revisionId?: string;
     sha256?: string | null;
     mediaIds?: string[];
+    presentation?: unknown;
     subjectIds?: string[];
     subjectId?: string;
     body?: unknown;
@@ -179,6 +178,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   void [
     _threadAuthor,
     _threadDelegate,
+    _interactivePilot,
     _openingDelegate,
     _subjectIds,
     _openingAuthor,
@@ -186,6 +186,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     _openingRevisionId,
     _openingSha256,
     _openingMediaIds,
+    _openingPresentation,
     _openingSubjectIds,
     _openingSubjectId,
     _openingBody,
@@ -203,6 +204,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
       revisionId?: string;
       sha256?: string | null;
       mediaIds?: string[];
+      presentation?: unknown;
       body?: unknown;
     };
     const {
@@ -212,9 +214,10 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
       revisionId: _revisionId,
       body: _body,
       mediaIds: _mediaIds,
+      presentation: _presentation,
       ...safePost
     } = value;
-    void [_postAuthor, _postDelegate, _revisedAt, _revisionId, _body, _mediaIds];
+    void [_postAuthor, _postDelegate, _revisedAt, _revisionId, _body, _mediaIds, _presentation];
     return { ...safePost, body: empty, mediaIds: [], sha256: null } as unknown as typeof post;
   });
   const {
@@ -1072,6 +1075,7 @@ export function ThreadReading({
           {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
           <SlowModePortProvider port={publicationSlowMode}>
             <ThreadReplyComposer
+              interactivePilot={pageCurrent && thread.interactivePilot === true}
               threadTitle={comment?.title ?? displayTitle}
               key={`${thread.id}:${composer.current.viewerId}`}
               initialKey={composer.current.initialKey}
@@ -1079,6 +1083,7 @@ export function ThreadReading({
               canStart={replyAvailable}
               publishingSupported={
                 readableDiscussion &&
+                !thread.interactivePilot &&
                 !thread.question &&
                 !page.hasPoll &&
                 (page.publicationPlace?.kind === 'global' || page.realm?.visibility === 'public')
@@ -1110,7 +1115,7 @@ export function ThreadReading({
                 returnToReply.current = true;
                 setReplyState(hasDraft || replyTarget.parentId ? 'paused' : 'idle');
               }}
-              onSubmit={async ({ body, idempotencyKey, mediaIds, parentId, publishingAs }) => {
+              onSubmit={async ({ body, idempotencyKey, mediaIds, parentId, publishingAs, presentation, licence }) => {
                 if (!currentReplyAccess()?.canSubmit) throw new Error('Thread reader changed');
                 const result = await replyToThread({
                   data: {
@@ -1118,6 +1123,7 @@ export function ThreadReading({
                     body,
                     idempotencyKey,
                     ...(parentId === undefined ? {} : { parentId }),
+                    ...(presentation ? { presentation, ...(licence ? { licence } : {}) } : {}),
                     ...(publishingAs ? { publishingAs } : {}),
                     ...(mediaIds.length > 0 ? { mediaIds } : {}),
                   },
@@ -1394,6 +1400,7 @@ export function ThreadReading({
                     pageIndex={row.index}
                     documentIndex={localIndex}
                     post={post}
+                    interactivePilot={pageCurrent && thread.interactivePilot === true}
                     threadTitle={thread.title}
                     placeId={thread.placeId}
                     readAuthority={readAuthority}

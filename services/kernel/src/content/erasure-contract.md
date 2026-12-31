@@ -146,6 +146,14 @@ The same phase drains [music](music/operations.md) owner IDs, one file and up to
 command. Each [music role scan](music/roles.sql) reads at most 12 keys per contributor, reviewer
 or reviewer-principal index. [Clear only matching roles](music/scrub.sql) on the owning partition.
 
+[Interactive Post disposal](interactive/objects/erasure.ts) checks the same current step before each
+foreign write. It removes up to 48 decisions and one review at a time, then removes the author's
+package once all reviews are gone. Erasure of a delegated author clears that principal's link and
+retains the owner's submission. Reviewer erasure clears their identity and reasons while preserving
+the decision. Delivery waits for every private source part, runnable object and unconfirmed write.
+The [retirement worker](interactive/objects/worker.ts) retries deletions without a database checkout
+during provider calls. Ordinary Trash and review holds keep the package available for restoration.
+
 Use the [current account step](video/erasure-step.sql) under the closed fence. The worker retires up to four
 packages on the uploader's partition. Marking a submission erased immediately stops delivery across all
 its releases. The same transaction fences the previous job lease, clears private metadata and transfers

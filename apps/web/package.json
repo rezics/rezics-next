@@ -51,6 +51,7 @@
     "@rezics/definitions": "workspace:*",
     "@rezics/conversation-export": "workspace:*",
     "@rezics/document": "workspace:*",
+    "@rezics/interactive-web": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@rezics/filter": "workspace:*",
     "@rezics/geo-contract": "workspace:*",
@@ -86,6 +87,7 @@
     "satori": "0.67.1",
     "tailwindcss": "4.3.5",
     "three": "0.188.0",
+    "tldts": "7.6.10",
     "typebox": "1.4.13",
     "valibot": "1.6.0"
   },

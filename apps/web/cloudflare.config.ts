@@ -40,7 +40,10 @@ export default {
     ...(hostedBuild ? { assets: { runWorkerFirst: true, notFoundHandling: 'none' } } : {}),
     triggers: [{ type: 'scheduled', schedule: '0 3 * * *' }],
     // Declaring the class with SQLite storage provisions its initial migration.
-    exports: { SessionStore: { type: 'durable-object', storage: 'sqlite' } },
+    exports: {
+      SessionStore: { type: 'durable-object', storage: 'sqlite' },
+      InteractivePostDelivery: { type: 'worker' },
+    },
     env: {
       ASSETS: { type: 'assets' },
       SESSIONS: { type: 'durable-object', worker: 'rezics-web', exportName: 'SessionStore' },
@@ -54,6 +57,10 @@ export default {
       ...(nativeCollectionFilters ? { COLLECTION_FILTERS: { type: 'text', value: 'true' } } : {}),
       BUILD_ID: { type: 'text', value: process.env.BUILD_ID ?? process.env.GITHUB_SHA ?? 'development' },
       PUBLIC_ORIGIN: fixtureBinding(process.env.PUBLIC_ORIGIN ?? ''),
+      INTERACTIVE_RENDERER_ORIGIN: {
+        type: 'text',
+        value: hostedBuild ? '' : (process.env.INTERACTIVE_RENDERER_ORIGIN ?? ''),
+      },
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
       ...Object.fromEntries(entryBindings),
       NATIVE_SIGN_IN_ORIGIN: fixtureBinding(process.env.NATIVE_SIGN_IN_ORIGIN ?? ''),

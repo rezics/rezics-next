@@ -192,6 +192,29 @@ END $$;
 
 
 --
+-- Name: adjust_interactive_balance(uuid, integer, integer, integer, integer, integer); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.adjust_interactive_balance(who uuid, bytes integer, versions_delta integer, uploads_delta integer, pending_delta integer, provider_delta integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE b content.interactive_balance;
+BEGIN
+  IF (bytes,versions_delta,uploads_delta,pending_delta,provider_delta)=(0,0,0,0,0) THEN RETURN; END IF;
+  INSERT INTO content.interactive_balance(owner_id) VALUES(who)
+    ON CONFLICT(owner_id) DO UPDATE SET owner_id=EXCLUDED.owner_id;
+  UPDATE content.interactive_balance SET byte_count=byte_count+bytes,versions=versions+versions_delta,
+    uploads=uploads+uploads_delta,pending=pending+pending_delta,provider_bytes=provider_bytes+provider_delta
+    WHERE owner_id=who RETURNING * INTO STRICT b;
+  IF greatest(b.byte_count,b.provider_bytes)>2147483648 OR b.versions>1024 OR b.uploads>32 OR b.pending>64 THEN
+    RAISE EXCEPTION 'Interactive Post capacity exceeded' USING ERRCODE='RZ413';
+  ELSIF (b.byte_count,b.versions,b.uploads,b.pending,b.provider_bytes)=(0,0,0,0,0) THEN
+    DELETE FROM content.interactive_balance WHERE owner_id=who;
+  END IF;
+END $$;
+
+
+--
 -- Name: adjust_subject_balance(uuid, text, text, bigint, bigint, bigint, bigint, bigint, boolean, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -3440,6 +3463,70 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+
+--
+-- Name: interactive_intent_usage(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.interactive_intent_usage() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='INSERT' THEN
+    PERFORM content.adjust_interactive_balance(NEW.owner_id,0,0,0,1,NEW.byte_count);
+  ELSIF TG_OP='DELETE' THEN
+    PERFORM content.adjust_interactive_balance(OLD.owner_id,0,0,0,-(OLD.state='staged')::integer,-OLD.byte_count);
+  ELSIF OLD.state='staged' AND NEW.state<>'staged' THEN
+    PERFORM content.adjust_interactive_balance(OLD.owner_id,0,0,0,-1,0);
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: interactive_package_usage(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.interactive_package_usage() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE p content.interactive_package; added integer:=0; uploading integer:=0;
+  n integer; complete boolean; stored integer;
+BEGIN
+  IF TG_OP<>'INSERT' AND OLD.state<>'cancelled' THEN
+    added:=-1;
+    uploading:=-(OLD.state='uploading')::integer;
+  END IF;
+  IF TG_OP<>'DELETE' AND NEW.state<>'cancelled' THEN
+    p:=NEW;
+    added:=added+1;
+    uploading:=uploading+(NEW.state='uploading')::integer;
+  ELSE
+    p:=OLD;
+  END IF;
+  n:=p.source_bytes+p.output_bytes;
+  -- Count cancelled receipts until their TTL too. A succession of cancelled
+  -- uploads cannot build an unbounded backlog of metadata or provider bytes.
+  PERFORM content.adjust_interactive_balance(p.owner_id,n*added,
+    (TG_OP='INSERT')::integer-(TG_OP='DELETE')::integer,uploading,0,0);
+  IF TG_OP='DELETE' OR NEW.state='cancelled' THEN
+    -- Only committed parts are immediately collectible. Unconfirmed PUTs
+    -- keep their original expiry beyond the provider's write deadline.
+    UPDATE content.interactive_object SET state='retired',due=statement_timestamp()
+      WHERE route=p.route AND package_version_id=p.package_version_id AND state='held';
+    PERFORM content.set_file_usage(p.route,'interactive',p.package_version_id,
+      NULL,NULL,'post',p.package_version_id,NULL,0,0,0,0);
+    RETURN OLD;
+  END IF;
+  complete:=p.state='sealed';
+  stored:=CASE WHEN complete THEN n ELSE least(p.source_bytes,p.next_index*1048576) END;
+  PERFORM content.set_file_usage(p.route,'interactive',p.package_version_id,
+    'account',p.owner_id,'post',COALESCE(p.post_id,p.package_version_id),NULL,
+    CASE WHEN complete THEN n ELSE 0 END,stored,CASE WHEN complete THEN 0 ELSE n END,
+    complete::integer,(NOT complete)::integer);
+  RETURN NEW;
+END $$;
 
 
 --
@@ -7490,6 +7577,166 @@ ALTER TABLE ONLY content.imported_field ALTER COLUMN body SET COMPRESSION lz4;
 
 
 --
+-- Name: interactive_balance; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.interactive_balance (
+    owner_id uuid NOT NULL,
+    byte_count bigint DEFAULT 0 NOT NULL,
+    provider_bytes bigint DEFAULT 0 NOT NULL,
+    versions integer DEFAULT 0 NOT NULL,
+    uploads integer DEFAULT 0 NOT NULL,
+    pending integer DEFAULT 0 NOT NULL,
+    CONSTRAINT interactive_balance_byte_count_check CHECK ((byte_count >= 0)),
+    CONSTRAINT interactive_balance_pending_check CHECK ((pending >= 0)),
+    CONSTRAINT interactive_balance_provider_bytes_check CHECK ((provider_bytes >= 0)),
+    CONSTRAINT interactive_balance_uploads_check CHECK ((uploads >= 0)),
+    CONSTRAINT interactive_balance_versions_check CHECK ((versions >= 0))
+);
+
+
+--
+-- Name: interactive_decision; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.interactive_decision (
+    route integer NOT NULL,
+    approval_id uuid NOT NULL,
+    version integer NOT NULL,
+    reviewer_id uuid,
+    decision text NOT NULL,
+    reason text,
+    decided_at timestamp with time zone NOT NULL,
+    CONSTRAINT interactive_decision_decision_check CHECK ((decision = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'withdraw'::text, 'publish'::text]))),
+    CONSTRAINT interactive_decision_reason_check CHECK (((length(reason) >= 1) AND (length(reason) <= 1024))),
+    CONSTRAINT interactive_decision_version_check CHECK ((version > 1))
+);
+
+
+--
+-- Name: interactive_object; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.interactive_object (
+    route integer NOT NULL,
+    object_id uuid NOT NULL,
+    package_version_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    part_index integer NOT NULL,
+    byte_count integer NOT NULL,
+    sha256 text NOT NULL,
+    state text DEFAULT 'staged'::text NOT NULL,
+    due timestamp with time zone,
+    CONSTRAINT interactive_object_check CHECK (((byte_count >= 1) AND (byte_count <=
+CASE
+    WHEN (part_index = '-1'::integer) THEN 16777216
+    ELSE 1048576
+END))),
+    CONSTRAINT interactive_object_check1 CHECK (((state = 'held'::text) = (due IS NULL))),
+    CONSTRAINT interactive_object_check2 CHECK ((route = ((get_byte(uuid_send(object_id), 10) * 256) + get_byte(uuid_send(object_id), 11)))),
+    CONSTRAINT interactive_object_check3 CHECK ((route = ((get_byte(uuid_send(package_version_id), 10) * 256) + get_byte(uuid_send(package_version_id), 11)))),
+    CONSTRAINT interactive_object_part_index_check CHECK (((part_index >= '-1'::integer) AND (part_index <= 16))),
+    CONSTRAINT interactive_object_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT interactive_object_state_check CHECK ((state = ANY (ARRAY['staged'::text, 'held'::text, 'retired'::text])))
+);
+
+
+--
+-- Name: interactive_package; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.interactive_package (
+    route integer NOT NULL,
+    package_version_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    target jsonb NOT NULL,
+    post_id uuid,
+    state text DEFAULT 'uploading'::text NOT NULL,
+    source_bytes integer NOT NULL,
+    source_sha256 text NOT NULL,
+    output_bytes integer NOT NULL,
+    output_sha256 text NOT NULL,
+    next_index integer DEFAULT 0 NOT NULL,
+    output_key text,
+    script_hashes text[],
+    style_hashes text[],
+    manifest jsonb,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone,
+    CONSTRAINT interactive_package_check CHECK (((next_index >= 0) AND (next_index <= ((source_bytes + 1048575) / 1048576)))),
+    CONSTRAINT interactive_package_check1 CHECK ((route = ((get_byte(uuid_send(package_version_id), 10) * 256) + get_byte(uuid_send(package_version_id), 11)))),
+    CONSTRAINT interactive_package_check2 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT interactive_package_check3 CHECK (((post_id IS NULL) OR ((state = 'sealed'::text) AND (expires_at IS NULL) AND (route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))))),
+    CONSTRAINT interactive_package_check4 CHECK (((state = 'sealed'::text) OR (expires_at IS NOT NULL))),
+    CONSTRAINT interactive_package_check5 CHECK (((state = 'sealed'::text) = (output_key IS NOT NULL))),
+    CONSTRAINT interactive_package_check6 CHECK (((state = 'sealed'::text) = (script_hashes IS NOT NULL))),
+    CONSTRAINT interactive_package_check7 CHECK (((state = 'sealed'::text) = (style_hashes IS NOT NULL))),
+    CONSTRAINT interactive_package_check8 CHECK (((state = 'sealed'::text) = (manifest IS NOT NULL))),
+    CONSTRAINT interactive_package_check9 CHECK (((state <> 'sealed'::text) OR ((next_index = ((source_bytes + 1048575) / 1048576)) AND (octet_length(output_key) <= 64) AND ((cardinality(script_hashes) + cardinality(style_hashes)) <= 48) AND (jsonb_typeof(manifest) = 'object'::text) AND (octet_length((manifest)::text) <= 131072)))),
+    CONSTRAINT interactive_package_output_bytes_check CHECK (((output_bytes >= 1) AND (output_bytes <= 16777216))),
+    CONSTRAINT interactive_package_output_sha256_check CHECK ((output_sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT interactive_package_source_bytes_check CHECK (((source_bytes >= 1) AND (source_bytes <= 16908288))),
+    CONSTRAINT interactive_package_source_sha256_check CHECK ((source_sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT interactive_package_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'sealed'::text, 'cancelled'::text]))),
+    CONSTRAINT interactive_package_target_check CHECK (((jsonb_typeof(target) = 'object'::text) AND (octet_length((target)::text) <= 2048)))
+);
+
+
+--
+-- Name: interactive_submission; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.interactive_submission (
+    route integer NOT NULL,
+    approval_id uuid NOT NULL,
+    package_version_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    place_id uuid NOT NULL,
+    author_id uuid NOT NULL,
+    author_principal_id uuid,
+    reviewer_id uuid,
+    target jsonb NOT NULL,
+    title text,
+    body bytea NOT NULL,
+    body_sha256 bytea GENERATED ALWAYS AS (sha256(body)) STORED,
+    excerpt text NOT NULL,
+    licence text NOT NULL,
+    media_ids uuid[] NOT NULL,
+    cover_image_id uuid,
+    subject_id uuid,
+    subject_ids uuid[] NOT NULL,
+    draft boolean NOT NULL,
+    state text DEFAULT 'pending'::text NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    reason text,
+    post_id uuid,
+    revision_id uuid,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT interactive_submission_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 2097152))),
+    CONSTRAINT interactive_submission_check CHECK ((route = ((get_byte(uuid_send(approval_id), 10) * 256) + get_byte(uuid_send(approval_id), 11)))),
+    CONSTRAINT interactive_submission_check1 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT interactive_submission_check2 CHECK ((reviewer_id IS DISTINCT FROM author_id)),
+    CONSTRAINT interactive_submission_check3 CHECK (((cover_image_id IS NULL) OR (cover_image_id = ANY (media_ids)))),
+    CONSTRAINT interactive_submission_check4 CHECK (((subject_id IS NULL) OR (subject_id = ANY (subject_ids)))),
+    CONSTRAINT interactive_submission_check5 CHECK (((state = ANY (ARRAY['published'::text, 'suspended'::text])) = (post_id IS NOT NULL))),
+    CONSTRAINT interactive_submission_check6 CHECK (((post_id IS NULL) = (revision_id IS NULL))),
+    CONSTRAINT interactive_submission_check7 CHECK (((post_id IS NULL) OR (route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11))))),
+    CONSTRAINT interactive_submission_check8 CHECK (((revision_id IS NULL) OR (route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11))))),
+    CONSTRAINT interactive_submission_excerpt_check CHECK (((length(excerpt) >= 1) AND (length(excerpt) <= 160))),
+    CONSTRAINT interactive_submission_licence_check CHECK (((length(licence) >= 1) AND (length(licence) <= 128))),
+    CONSTRAINT interactive_submission_media_ids_check CHECK ((cardinality(media_ids) <= 32)),
+    CONSTRAINT interactive_submission_reason_check CHECK (((length(reason) >= 1) AND (length(reason) <= 1024))),
+    CONSTRAINT interactive_submission_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'published'::text, 'suspended'::text, 'withdrawn'::text]))),
+    CONSTRAINT interactive_submission_subject_ids_check CHECK ((cardinality(subject_ids) <= 128)),
+    CONSTRAINT interactive_submission_target_check CHECK (((jsonb_typeof(target) = 'object'::text) AND (octet_length((target)::text) <= 2048))),
+    CONSTRAINT interactive_submission_title_check CHECK (((length(title) >= 1) AND (length(title) <= 1024))),
+    CONSTRAINT interactive_submission_version_check CHECK ((version > 0))
+);
+
+
+--
 -- Name: knowledge_document; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -9782,6 +10029,7 @@ CREATE TABLE content.revision (
     translations jsonb,
     translation_body bytea,
     fic jsonb,
+    interactive_presentation jsonb,
     body_sha256 bytea,
     search_text text,
     licence text NOT NULL,
@@ -9804,6 +10052,7 @@ CREATE TABLE content.revision (
     CONSTRAINT revision_check3 CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
     CONSTRAINT revision_check4 CHECK ((((availability = 'erased'::text) AND (body IS NULL) AND (search_text IS NULL)) OR ((availability = 'available'::text) AND (body IS NOT NULL) AND (search_text IS NOT NULL)))),
     CONSTRAINT revision_fic_available CHECK (((fic IS NULL) OR ((availability = 'available'::text) AND (octet_length((fic)::text) <= 32768)))),
+    CONSTRAINT revision_interactive_available CHECK (((interactive_presentation IS NULL) OR ((availability = 'available'::text) AND (fic IS NULL) AND (jsonb_typeof(interactive_presentation) = 'object'::text) AND (octet_length((interactive_presentation)::text) <= 512)))),
     CONSTRAINT revision_licence_size CHECK ((((char_length(licence) >= 1) AND (char_length(licence) <= 128)) AND ((licence ~ '^[A-Za-z0-9.+-]+$'::text) OR (licence ~ '^LicenseRef-[A-Za-z0-9.-]+$'::text)))),
     CONSTRAINT revision_media_ids_limit CHECK ((cardinality(media_ids) <= 32)),
     CONSTRAINT revision_media_routes_check CHECK (content.media_routes_match(route, media_ids)),
@@ -9995,6 +10244,7 @@ CREATE TABLE content.subject_thread (
 --
 
 CREATE TABLE content.thread (
+    interactive_pilot boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
     thread_id uuid NOT NULL,
     author_account_id uuid NOT NULL,
@@ -10039,6 +10289,8 @@ CREATE TABLE content.thread (
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
     CONSTRAINT thread_classification_check CHECK (((classification_revision >= 0) AND (cardinality(classification_choices) <= 32) AND (array_position(classification_choices, NULL::uuid) IS NULL) AND (((kind = 'discussion'::text) AND (classification_revision > 0)) OR ((classification_revision = 0) AND (classification_choices = '{}'::uuid[]) AND (classification_opening IS NULL))))),
     CONSTRAINT thread_discussion_subject_check CHECK (((discussion_subject_id IS NULL) OR (kind = 'discussion'::text))),
+    CONSTRAINT thread_interactive_author CHECK (((NOT interactive_pilot) OR (NOT published_by_delegate))),
+    CONSTRAINT thread_interactive_pilot_check CHECK (((NOT interactive_pilot) OR ((kind = 'discussion'::text) AND (NOT question) AND (NOT video_comment)))),
     CONSTRAINT thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
     CONSTRAINT thread_publication_choices_check CHECK (((cardinality(publication_choices) <= 32) AND (array_position(publication_choices, NULL::uuid) IS NULL) AND (publication_choices <@ classification_choices))),
     CONSTRAINT thread_publication_lineage_check CHECK (((jsonb_typeof(publication_lineage) = 'object'::text) AND (octet_length((publication_lineage)::text) <= 5120))),
@@ -11420,6 +11672,46 @@ ALTER TABLE ONLY content.hosted_version_revision
 
 ALTER TABLE ONLY content.imported_field
     ADD CONSTRAINT imported_field_pkey PRIMARY KEY (route, id);
+
+
+--
+-- Name: interactive_balance interactive_balance_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_balance
+    ADD CONSTRAINT interactive_balance_pkey PRIMARY KEY (owner_id);
+
+
+--
+-- Name: interactive_decision interactive_decision_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_decision
+    ADD CONSTRAINT interactive_decision_pkey PRIMARY KEY (route, approval_id, version);
+
+
+--
+-- Name: interactive_object interactive_object_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_object
+    ADD CONSTRAINT interactive_object_pkey PRIMARY KEY (route, object_id);
+
+
+--
+-- Name: interactive_package interactive_package_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_package
+    ADD CONSTRAINT interactive_package_pkey PRIMARY KEY (route, package_version_id);
+
+
+--
+-- Name: interactive_submission interactive_submission_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_submission
+    ADD CONSTRAINT interactive_submission_pkey PRIMARY KEY (route, approval_id);
 
 
 --
@@ -13683,6 +13975,139 @@ CREATE INDEX hosted_version_revision_generation_kind ON content.hosted_version_r
 
 
 --
+-- Name: interactive_author_principal; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_author_principal ON content.interactive_submission USING btree (author_principal_id, approval_id) WHERE (author_principal_id IS NOT NULL);
+
+
+--
+-- Name: interactive_author_queue; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_author_queue ON content.interactive_submission USING btree (author_id, approval_id);
+
+
+--
+-- Name: interactive_author_state; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_author_state ON content.interactive_submission USING btree (author_id, state, approval_id);
+
+
+--
+-- Name: interactive_decision_reviewer; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_decision_reviewer ON content.interactive_decision USING btree (reviewer_id, approval_id, version) WHERE (reviewer_id IS NOT NULL);
+
+
+--
+-- Name: interactive_object_claim; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX interactive_object_claim ON content.interactive_object USING btree (route, package_version_id, part_index) WHERE (state = 'held'::text);
+
+
+--
+-- Name: interactive_object_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_object_due ON content.interactive_object USING btree (((route >> 4)), due, object_id) WHERE (due IS NOT NULL);
+
+
+--
+-- Name: interactive_object_global_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_object_global_due ON content.interactive_object USING btree (due, object_id) WHERE (due IS NOT NULL);
+
+
+--
+-- Name: interactive_object_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_object_owner ON content.interactive_object USING btree (owner_id, object_id);
+
+
+--
+-- Name: interactive_package_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_package_due ON content.interactive_package USING btree (((route >> 4)), expires_at, package_version_id) WHERE (expires_at IS NOT NULL);
+
+
+--
+-- Name: interactive_package_global_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_package_global_due ON content.interactive_package USING btree (expires_at, package_version_id) WHERE (expires_at IS NOT NULL);
+
+
+--
+-- Name: interactive_package_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_package_owner ON content.interactive_package USING btree (owner_id, package_version_id);
+
+
+--
+-- Name: interactive_package_uploads; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_package_uploads ON content.interactive_package USING btree (owner_id, package_version_id) WHERE ((post_id IS NULL) AND (state <> 'cancelled'::text));
+
+
+--
+-- Name: interactive_review_cleanup; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_review_cleanup ON content.interactive_submission USING btree (route, package_version_id, approval_id);
+
+
+--
+-- Name: interactive_review_current; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX interactive_review_current ON content.interactive_submission USING btree (route, package_version_id) WHERE (state = ANY (ARRAY['pending'::text, 'approved'::text]));
+
+
+--
+-- Name: interactive_review_package; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_review_package ON content.interactive_submission USING btree (route, package_version_id, state);
+
+
+--
+-- Name: interactive_review_queue; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_review_queue ON content.interactive_submission USING btree (approval_id);
+
+
+--
+-- Name: interactive_review_reviewer; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_review_reviewer ON content.interactive_submission USING btree (reviewer_id, approval_id) WHERE (reviewer_id IS NOT NULL);
+
+
+--
+-- Name: interactive_review_state; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX interactive_review_state ON content.interactive_submission USING btree (state, approval_id);
+
+
+--
+-- Name: interactive_revision; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX interactive_revision ON content.interactive_submission USING btree (route, thread_id, post_id, revision_id) WHERE (revision_id IS NOT NULL);
+
+
+--
 -- Name: knowledge_document_hold; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -15456,6 +15881,20 @@ CREATE TRIGGER imported_field_immutable BEFORE DELETE OR UPDATE ON content.impor
 
 
 --
+-- Name: interactive_object interactive_intent_usage; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER interactive_intent_usage AFTER INSERT OR DELETE OR UPDATE OF state ON content.interactive_object FOR EACH ROW EXECUTE FUNCTION content.interactive_intent_usage();
+
+
+--
+-- Name: interactive_package interactive_package_usage; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER interactive_package_usage AFTER INSERT OR DELETE OR UPDATE OF state, next_index, post_id ON content.interactive_package FOR EACH ROW EXECUTE FUNCTION content.interactive_package_usage();
+
+
+--
 -- Name: knowledge_document knowledge_document_account_fence; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -15991,7 +16430,7 @@ CREATE TRIGGER thread_claim_owner BEFORE UPDATE OF author_account_id ON content.
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'video_comment', 'recorded_transaction_id', 'published_by_delegate');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'interactive_pilot', 'video_comment', 'recorded_transaction_id', 'published_by_delegate');
 
 
 --
@@ -16827,6 +17266,22 @@ ALTER TABLE ONLY content.hosted_version_revision
 
 ALTER TABLE ONLY content.hosted_version_revision
     ADD CONSTRAINT hosted_version_revision_snapshot_fkey FOREIGN KEY (route, catalogue_id, generation_id, sequence) REFERENCES content.hosted_tree_snapshot_version(route, catalogue_id, generation_id, sequence);
+
+
+--
+-- Name: interactive_decision interactive_decision_route_approval_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_decision
+    ADD CONSTRAINT interactive_decision_route_approval_id_fkey FOREIGN KEY (route, approval_id) REFERENCES content.interactive_submission(route, approval_id) ON DELETE CASCADE;
+
+
+--
+-- Name: interactive_submission interactive_submission_route_package_version_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.interactive_submission
+    ADD CONSTRAINT interactive_submission_route_package_version_id_fkey FOREIGN KEY (route, package_version_id) REFERENCES content.interactive_package(route, package_version_id) ON DELETE CASCADE;
 
 
 --

@@ -36,7 +36,7 @@ SELECT m.media_id::text AS id, COALESCE(m.claimed_item_id, m.container_id)::text
          WHEN t.thread_id IS NOT NULL THEN 'available'
          ELSE NULL
        END AS container_availability,
-       COALESCE(p.thread_id, t.thread_id)::text AS thread_id,
+       COALESCE(p.thread_id, t.thread_id)::text AS thread_id, t.interactive_pilot,
        COALESCE(variant_list.items, '[]'::jsonb)::text AS variants_json
 FROM input i
 CROSS JOIN LATERAL (

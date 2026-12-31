@@ -2,10 +2,12 @@ import { byteRange, matchesIfNoneMatch, matchesIfRange } from './conditions.ts';
 import { manuscriptMediaFromUrl, type ManuscriptMediaSelection } from './manuscript.ts';
 import { parseKnowledgeMediaQuery, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { viewerCredential } from '../session/request.ts';
-import { authorizeDownload, mediaClient, notFound, problem, problemResponse } from './kernel.ts';
+import { authorizeDownload, dependencyUnavailable, mediaClient, notFound, problem, problemResponse } from './kernel.ts';
 import type { MediaEnv } from './index.ts';
+import { validVariant } from './cover-src.ts';
+import { localMediaStorage, verifiedMediaBody, type LocalMediaBindings } from './storage.ts';
 
-export { validVariant } from './cover-src.ts';
+export { validVariant };
 
 function extension(type: string): string {
   const extensions: Record<string, string> = {
@@ -27,6 +29,46 @@ function extension(type: string): string {
     'text/plain': 'txt',
   };
   return extensions[type] ?? 'bin';
+}
+
+function mediaHeaders(headers: Headers, mediaType: string, disposition: string) {
+  headers.set('content-type', mediaType);
+  headers.set('content-disposition', disposition);
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('content-security-policy', "default-src 'none'; sandbox");
+}
+
+/** Review has already admitted an exact unpublished derivative. Never substitute the original or another width. */
+export async function privateWebp(
+  bindings: Partial<LocalMediaBindings & { MEDIA: Pick<R2Bucket, 'get'> }>,
+  decision: { key: string; byteCount: number; sha256: string; mediaType: 'image/webp' },
+) {
+  const variant = /^m\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(webp-[0-9]{1,4})$/.exec(
+    decision.key,
+  )?.[1];
+  if (!variant || !validVariant(variant)) throw dependencyUnavailable();
+  let storage: Pick<MediaEnv['MEDIA'], 'get'> | undefined = bindings.MEDIA;
+  if (bindings.LOCAL_MEDIA_ORIGIN && bindings.LOCAL_MEDIA_TOKEN) {
+    const origin = new URL(bindings.LOCAL_MEDIA_ORIGIN);
+    if (origin.origin !== bindings.LOCAL_MEDIA_ORIGIN || origin.protocol !== 'http:' || origin.hostname !== '127.0.0.1')
+      throw dependencyUnavailable(503);
+    storage = localMediaStorage({
+      LOCAL_MEDIA_ORIGIN: bindings.LOCAL_MEDIA_ORIGIN,
+      LOCAL_MEDIA_TOKEN: bindings.LOCAL_MEDIA_TOKEN,
+    });
+  }
+  if (!storage) throw dependencyUnavailable(503);
+  const object = await storage.get(decision.key, {});
+  if (!object) throw notFound();
+  const body = await verifiedMediaBody(object, decision);
+  if (!body) throw dependencyUnavailable();
+  const headers = new Headers({
+    'cache-control': 'private, no-store, no-transform',
+    'content-length': String(decision.byteCount),
+    'referrer-policy': 'no-referrer',
+  });
+  mediaHeaders(headers, decision.mediaType, 'inline; filename="cover.webp"');
+  return new Response(body, { headers });
 }
 
 export async function download(request: Request, id: string, variant: string, env: MediaEnv): Promise<Response> {
@@ -81,13 +123,11 @@ export async function download(request: Request, id: string, variant: string, en
     response.headers.set('cache-control', decision.cacheControl);
     return new Response(request.method === 'HEAD' ? null : response.body, response);
   }
-  headers.set('content-type', decision.mediaType);
   headers.set('content-length', String(range?.length ?? metadata.size));
   headers.set('accept-ranges', 'bytes');
-  headers.set('x-content-type-options', 'nosniff');
-  headers.set('content-security-policy', "default-src 'none'; sandbox");
-  headers.set(
-    'content-disposition',
+  mediaHeaders(
+    headers,
+    decision.mediaType,
     `${variant === 'original' ? 'attachment' : 'inline'}; filename="${id}-${variant}.${extension(decision.mediaType)}"`,
   );
   if (range) headers.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${metadata.size}`);

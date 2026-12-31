@@ -119,6 +119,36 @@ publishers last. Remove the relevant direct grants to stop subsequent deliveries
 a gate. [Display capacity](../../content/files/capacity.md) also checks the current Subject read.
 Native music, video, image and save workflows keep their own operation authority.
 
+### Interactive Posts
+
+Use [Account administration](../../../../../apps/auth/home.md#platform-administration) to invite one person.
+There are four independent direct grants on the Global Context, initially absent. Give reading first.
+Keep the ordinary Post scopes on the client. Require current authority over the destination and Post.
+
+| Direct Global grant | Client scope | Effect |
+| --- | --- | --- |
+| `gate:interactive_post_read` | `post:read` | Find and read the text of otherwise readable pilot discussions and replies |
+| `gate:interactive_post_run` | `post:read` | Run an eligible, approved version or request an authorized preview |
+| `gate:interactive_post_author` | `post:revise` | Stage, submit and manage one's own candidates under ordinary writing authority |
+| `gate:interactive_post_review` | `moderation:takedown` | Inspect and decide on submissions or suspend execution under destination moderation authority |
+
+Every branch needs reading, including private previews. Cancellation and withdrawal also require
+`account:read` for the owner. A preview requires execution and the matching author or reviewer
+authority. Removing execution alone leaves the text available. Revoking
+reading blocks the pilot even when other grants remain. Review those grants before restoring reading.
+Thread enrollment survives removing the presentation. Public Post routes check enrollment natively.
+
+An actor and a distinct delegated principal each need their own current grant. Openings, broad roles,
+group grants and `gate:any` cannot admit a reader. A governor can delegate each gate through the
+existing grant writer. Each check reads at most two exact temporal keys before the native gate formula.
+Metered reads reserve one `access.exposure-grant` probe per represented account. Notification delivery
+checks the recipient's direct key and standing authority, including Global denials.
+
+Discovery returns exact `interactive_post.*` markers for visible operations covered by the current
+scopes. Use `interactive_post.begin` for the author entry, `interactive_post.decide` for review and
+`interactive_post.admission` for execution. Shared list, inspection and source reads check the
+requested author or reviewer branch again in Content. Their markers alone cannot authorize a queue.
+
 ### Hosted music
 
 The [three music actions](../contract/hosted-media.ts) use independent gates. Each represented
@@ -182,10 +212,11 @@ The ordinary grant routes manage `gate:<group>` and `gate:any` as direct actions
 receive `gate:any`, `access:grant`, `exposure:open`, and `exposure:close` through the additive
 `platform.governance` action list.
 
-For Realm classification, book labels, Economy and Platform Agent, follow the operator page to
+For Realm classification, book labels, Economy, Platform Agent and Interactive Posts, follow the operator page to
 [Account administration](../management-contract.md#platform-administration). A governor verifies
 with a passkey on the Account origin, looks up one person and grants or revokes each product.
-The dedicated profile contains the exact gate actions. The default Website client does not.
+The dedicated profile permits delegation through existing Global governance authority. The default
+Website client has no gate delegation scopes.
 
 The operator page also links to ordinary Global resource-access management for scoped grantors. That
 reader prepares the current native Context owner, forwards authoritative T, and offers installed mounted gate

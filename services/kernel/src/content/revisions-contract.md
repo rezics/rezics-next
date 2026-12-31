@@ -3,6 +3,23 @@
 Choose between [revision headers](post-history-metadata.ts) and the exact document body. Recheck the current
 Post, ancestors and container for each. Keep reversible removal separate from terminal purge.
 
+## Interactive pilot audience
+
+A Thread created for the interactive pilot retains its audience for its entire lifetime. A public Realm,
+a detached presentation, a text-only reply or a historical revision cannot widen that audience. In addition
+to ordinary native access, the reader and any delegating principal each need a direct Global
+`interactive_post_read` grant. Wildcard grants do not qualify. Running a package needs separate admission.
+
+[Content reads](reads.ts) check the [pilot audience](interactive-audience.ts) before disclosure and
+on revalidation. This includes Thread titles, drafts, search results, media, notifications, saved positions
+and retained case references. Exclude pilot Threads from public activity counts and shared pin positions,
+Book and edition sources, Realm rules and Subject introductions. Search uses the author's separately
+submitted text. Only an available authorized Post revision can return its exact presentation descriptor.
+Native reads never return executable bytes or storage URLs.
+
+The [native reading test](../../test/content/thread-reading-page-native.test.ts) covers a protected Realm
+becoming public, text-only replies, inbox and position reads, and direct grant withdrawal.
+
 ## Native post history selection
 
 Ordinary Post read access belongs to the Post and its current container/account admission, so every

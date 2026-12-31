@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { SessionEnv } from '../src/session/client';
@@ -281,7 +281,11 @@ test('a product switches accounts on its own origin and returns to its localized
   expect(authorizationUrl.searchParams.has('return_to')).toBe(false);
   expect(authorizationUrl.searchParams.get('scope')).toBe(web.env.WEBSITE_SCOPES);
   expect(start.headers.get('referrer-policy')).toBe('no-referrer');
-  const headers = { cookie: cookiePair(start, LOGIN_COOKIE) };
+  web.env.INTERACTIVE_RENDERER_ORIGIN = 'https://run.example.net';
+  const previous = 'a'.repeat(43);
+  const replaced = web.env.SESSIONS.get(web.env.SESSIONS.idFromName('site:' + product + ':' + previous));
+  const retired = spyOn(replaced, 'retireInteractiveTickets');
+  const headers = { cookie: cookiePair(start, LOGIN_COOKIE) + '; ' + SESSION_COOKIE + '=' + previous };
   const state = authorizationUrl.searchParams.get('state')!;
   const code = 'product-switch';
   grants.set(code, {
@@ -294,8 +298,10 @@ test('a product switches accounts on its own origin and returns to its localized
   expect(wrongSite.status).toBe(400);
   expect(wrongSite.headers.getSetCookie()).toEqual([]);
   expect(grants.has(code)).toBe(true);
+  expect(retired).not.toHaveBeenCalled();
   const completed = await authRequest(new Request(product + responsePath, { headers }), web.env);
   expect(completed.status).toBe(303);
+  expect(retired).toHaveBeenCalledTimes(1);
   expect(completed.headers.get('location')).toBe(target);
   expect(setCookie(completed, SESSION_COOKIE)).not.toMatch(/Domain=/i);
   const session = { cookie: cookiePair(completed, SESSION_COOKIE) };

@@ -11,6 +11,7 @@ import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, AccountActor, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS } from './events.ts';
+import { canReadInteractivePilot } from './interactive-audience.ts';
 import { appealPartyPresent } from './appeal-party.ts';
 import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { createAppealEffect } from './appeals.ts';
@@ -56,7 +57,11 @@ type DecisionSource = NonNullable<Awaited<ReturnType<typeof readDecisionSource.r
 /** Equality includes retained fields, appeal facts and current target placement.
  * Compare source text as well: statement retention may expire without a write. */
 function sameDecisionSource(left: DecisionSource, right: DecisionSource) {
-  return left.witness === right.witness && left.statement === right.statement;
+  return (
+    left.interactive_pilot === right.interactive_pilot &&
+    left.witness === right.witness &&
+    left.statement === right.statement
+  );
 }
 
 /** Only these retained fields leave the source reader. In particular, the
@@ -135,7 +140,8 @@ export async function composeModerationDecision<T extends object>(
   const selected = await snapshot(deps.pool, route, context.deadline, (client) =>
     readDecisionSource.run(client, { route, decision_id: id }),
   );
-  if (!selected.value) return null;
+  if (!selected.value || (selected.value.interactive_pilot && !(await canReadInteractivePilot(deps, context))))
+    return null;
   const needsModerator =
     selected.value.target_kind === 'board' || selected.value.author_account_id !== viewer.accountId;
   if (needsModerator && !selected.value.available) return null;
@@ -165,7 +171,8 @@ export async function composeModerationDecision<T extends object>(
     if (check && !(await check(client))) return null;
     return { source, page: await page.value(client, source) };
   });
-  if (!final.value) return null;
+  if (!final.value || (final.value.source.interactive_pilot && !(await canReadInteractivePilot(deps, context))))
+    return null;
   if (
     needsModerator &&
     final.value.source.target_kind === 'manuscript' &&
@@ -209,6 +216,7 @@ export async function readModerationDecisionForAuthor(
   const after = await reference('verify');
   if (
     !after.value ||
+    (after.value.interactive_pilot && !(await canReadInteractivePilot(deps, context))) ||
     before.anchor.epoch !== after.anchor.epoch ||
     current.anchor.epoch !== after.anchor.epoch ||
     !sameDecisionSource(before.value, after.value)

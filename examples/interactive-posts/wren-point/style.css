@@ -1,0 +1,187 @@
+body {
+  --sky: #765b82;
+  --horizon: #ffa679;
+  --sea: #27617a;
+  display: grid;
+  min-height: 100dvh;
+  margin: 0;
+  color: #112e3d;
+  background: #fff9ec;
+  font-family: Georgia, serif;
+}
+main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 844px;
+  margin: auto;
+  padding: clamp(12px, 3vw, 32px);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+}
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  letter-spacing: -0.04em;
+  font-weight: normal;
+}
+span,
+fieldset {
+  font:
+    600 0.875rem system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+span {
+  letter-spacing: 0.035em;
+}
+svg {
+  display: block;
+  width: 100%;
+}
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 14px 0 10px;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  margin: 0 auto 4px;
+  font-weight: normal;
+}
+label {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 54px;
+  cursor: pointer;
+  background: linear-gradient(#8c998f, #8c998f) 50% 15px / 100% 1px no-repeat;
+}
+label:has(input:checked) {
+  color: #a23c21;
+}
+label:focus-within {
+  outline: 2px solid;
+}
+input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #a23c21;
+  cursor: inherit;
+}
+p {
+  margin: auto;
+  max-width: 49ch;
+  font-size: clamp(1.1rem, 3vw, 1.5rem);
+  line-height: 1.45;
+}
+#light,
+#stars {
+  opacity: 0;
+}
+#boat {
+  transform: translate(693px, 213px);
+}
+[data-watch='evening'],
+[data-watch='midnight'] {
+  --sky: #152341;
+  --horizon: #776c91;
+  --sea: #17435e;
+}
+[data-watch='evening'] #boat {
+  transform: translate(586px, 219px);
+}
+[data-watch='evening'] #moon {
+  transform: translate(-42px, -38px);
+}
+[data-watch='midnight'] {
+  --horizon: #395470;
+  --sea: #12344a;
+}
+[data-watch='midnight'] #moon {
+  transform: translate(-154px, -76px);
+}
+[data-watch='midnight'] #boat {
+  transform: translate(410px, 211px);
+}
+[data-watch='midnight'] #water {
+  transform: translateY(-11px);
+}
+[data-watch='evening'] :is(#light, #stars),
+[data-watch='midnight'] :is(#light, #stars) {
+  opacity: 1;
+}
+[data-watch='morning'] {
+  --sky: #6bb3d2;
+  --horizon: #ffe3b8;
+  --sea: #3c8093;
+}
+[data-watch='morning'] #boat {
+  transform: translate(304px, 243px);
+}
+[data-watch='morning'] #moon {
+  transform: translate(-246px, -17px);
+}
+@media (max-width: 32rem) and (min-height: 30rem) {
+  main {
+    padding: 1rem;
+  }
+  header {
+    display: block;
+    margin-bottom: 1.5rem;
+  }
+  h1 {
+    font-size: 2.6rem;
+    margin-bottom: 0.25rem;
+  }
+  fieldset {
+    margin: 1.25rem 0;
+  }
+  p {
+    font-size: 1.25rem;
+  }
+}
+@media (min-width: 32rem) and (max-height: 40rem) {
+  main {
+    /* Keep the selected entry beside its controls in an inline reading frame. */
+    max-width: clamp(460px, calc((100dvh - 218px) * 2.53 + 32px), 812px);
+    padding: 10px 16px;
+  }
+  header {
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 2.25rem;
+  }
+  fieldset {
+    margin: 8px 0;
+  }
+  p {
+    font-size: 1.125rem;
+    max-width: 60ch;
+    line-height: 1.38;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #boat,
+  #water,
+  #moon {
+    transition: transform 0.65s ease;
+  }
+  #light,
+  #stars {
+    transition: opacity 0.5s ease;
+  }
+  stop {
+    transition: stop-color 0.6s ease;
+  }
+}

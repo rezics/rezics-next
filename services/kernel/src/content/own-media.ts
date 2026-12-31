@@ -7,7 +7,8 @@ import { GrantDeniedError } from '../access/contract/index.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { authoritativeTimeValue, mintReadTime, noEffect, runCommand } from '../command/command.ts';
-import { accessCheck, prepareReadDecisions } from './access-port.ts';
+import { accessCheck } from './access-port.ts';
+import { prepareThreadReadDecisions, type ThreadReadDecisions } from './interactive-audience.ts';
 import type { AccessCheck, Access, AccountActor, Actor, AccessClient, ReadDecisions } from '../request/access.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { authorizedRealmMedia, realmMediaVariants } from './realm-media-read.ts';
@@ -44,6 +45,7 @@ type MediaRow = Readonly<{
   container_visibility: string | null;
   container_availability: string | null;
   thread_id: string | null;
+  interactive_pilot: boolean | null;
   variants_json: string;
   browser_reservation: boolean;
   observation_json: string;
@@ -308,7 +310,7 @@ async function readObjectHome(
   pool: Pool,
   actor: AccountActor,
   home: ReadHome,
-  decisions: ReadDecisions,
+  decisions: ThreadReadDecisions,
   clock: () => Date,
   deadline: number,
 ): Promise<readonly Candidate[]> {
@@ -316,11 +318,15 @@ async function readObjectHome(
   return withOwnMediaReadSnapshot(pool, deadline, async (bounded) => {
     const partition = await readPartition(bounded, home.partition);
     if (!partition || partition.writeState === 'moved') throw new ProblemError('partition_unavailable');
-    const rows = (await objects.run(bounded, {
+    const selected = (await objects.run(bounded, {
       routes,
       ids: [...home.ids],
       uploader_id: actor.accountId,
     })) as readonly MediaRow[];
+    const rows =
+      selected.some((row) => row.interactive_pilot) && !(await decisions.allowsPilot(bounded, actor))
+        ? selected.filter((row) => !row.interactive_pilot)
+        : selected;
     if (rows.length === 0) return [];
     const time = await mintReadTime(bounded, clock);
     const ids = rows.map(({ id }) => id);
@@ -524,7 +530,7 @@ export async function readOwnMediaInventory(
   const raw = await readLocatorPage(deps.pool, locatorRoute, actor, input.cursor, deps, viewer, deadline);
   const rawIds = raw.ids;
   const homes = homesFor(rawIds);
-  const decisions = await prepareReadDecisions(deps.access, {
+  const decisions = await prepareThreadReadDecisions(deps.access, {
     actor,
     actions: new Set(mediaActions),
     context: { pool: deps.pool, deadline },
@@ -543,7 +549,7 @@ export async function readOwnMediaInventory(
   // Foreign Realm preparation releases its checkouts. Reprepare native media and
   // container Access and repeat exact object/variant episodes afterward; any
   // changed selected advice retires the response, preserving the input frontier.
-  const finalDecisions = await prepareReadDecisions(deps.access, {
+  const finalDecisions = await prepareThreadReadDecisions(deps.access, {
     actor,
     actions: new Set(mediaActions),
     context: { pool: deps.pool, deadline },

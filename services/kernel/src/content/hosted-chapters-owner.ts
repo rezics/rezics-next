@@ -174,7 +174,13 @@ async function prepareEntry(
     observation.current = current;
   });
   anchors.push(initial.anchor);
-  if (!initial.value || initial.value.authorId !== accountId || !sameHome(initial.anchor) || !observation.current)
+  if (
+    !initial.value ||
+    initial.value.interactivePilot ||
+    initial.value.authorId !== accountId ||
+    !sameHome(initial.anchor) ||
+    !observation.current
+  )
     return null;
   const revise = await accessCheck(
     deps.access,

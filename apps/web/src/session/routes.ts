@@ -152,7 +152,7 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
   const transaction = await env.SESSIONS.get(env.SESSIONS.idFromName(`login:${id}`)).takeLogin(state, url.origin);
   if (!transaction) throw invalid();
 
-  const response = await completeLogin(url, env, transaction).catch((error) => problemResponse(error));
+  const response = await completeLogin(request, env, transaction).catch((error) => problemResponse(error));
   // The shared selector expires or is replaced by sign-in. A delayed callback can clear only its own hint.
   response.headers.append('set-cookie', clearCookie(loginReturnCookieName(id)));
   return response;
@@ -164,7 +164,8 @@ function isPublicSaveReview(target: string, origin: string) {
   return !!path && target === `${path}?slot=save` && !!path.split('/')[4] && !!publicSubjectId(origin + path, origin);
 }
 
-async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Promise<Response> {
+async function completeLogin(request: Request, env: SessionEnv, transaction: Login): Promise<Response> {
+  const url = new URL(request.url);
   const returnTo = transaction.native
     ? nativeReturnTarget(transaction.returnTo, url.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true')
     : websiteDestination(transaction.returnTo, url.origin, env);
@@ -225,13 +226,13 @@ async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Pro
     appLink.searchParams.set('grant', grant);
     return redirect(appLink.href);
   }
-  const response = await startWebsiteSession(url, env, session, returnTo);
+  const response = await startWebsiteSession(request, env, session, returnTo);
   response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
   return response;
 }
 
 async function startWebsiteSession(
-  request: Request | URL,
+  request: Request,
   env: SessionEnv,
   session: Session,
   returnTo: string,
@@ -239,6 +240,13 @@ async function startWebsiteSession(
   const sessionId = randomId();
   const name = sessionStoreName(request, sessionId, env);
   await env.SESSIONS.get(env.SESSIONS.idFromName(name)).create(session);
+  if (env.INTERACTIVE_RENDERER_ORIGIN) {
+    const previous = cookie(request, SESSION_COOKIE);
+    if (validId(previous)) {
+      const replaced = sessionStoreName(request, previous, env);
+      await env.SESSIONS.get(env.SESSIONS.idFromName(replaced)).retireInteractiveTickets();
+    }
+  }
   const response = redirect(returnTo);
   response.headers.append('set-cookie', setCookie(SESSION_COOKIE, sessionId, SESSION_SECONDS));
   return response;

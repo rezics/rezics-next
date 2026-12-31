@@ -14,6 +14,7 @@ import type { SlowModeVisitOwner } from './slow-mode/contract';
 
 export function ThreadReplyComposer({
   parentId,
+  interactivePilot,
   threadTitle,
   docked = false,
   parents,
@@ -25,6 +26,7 @@ export function ThreadReplyComposer({
   ...composer
 }: {
   parentId: string | null;
+  interactivePilot?: boolean;
   threadTitle?: string | null | undefined;
   docked?: boolean;
   parents: ReplyParents;
@@ -105,6 +107,7 @@ export function ThreadReplyComposer({
     <PostComposer<CreatedPost>
       destination={destination || m.threads_untitled()}
       {...composer}
+      interactive={interactivePilot ? {} : undefined}
       docked={docked}
       canSubmit={canSubmit}
       replyTargetId={parentId}

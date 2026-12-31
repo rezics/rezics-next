@@ -24,6 +24,8 @@ type DocumentImageProps = {
   caption?: ReactNode;
   /** Fit the admitted pixels into a bounded carousel stage and move controls onto that stage. */
   stage?: boolean;
+  /** Fixed thumbnail slots can request a smaller admitted derivative than the full stage. */
+  sizes?: string;
 };
 
 /** Render only delivered derivative facts. The existing Worker route independently authorizes the bytes. */
@@ -44,6 +46,7 @@ function DocumentImageDisclosure({
   caption,
   inspectable = true,
   feedHref,
+  sizes: slotSize,
   tile,
   stage = false,
 }: DocumentImageProps) {
@@ -83,11 +86,13 @@ function DocumentImageDisclosure({
   const admitted = image !== null && fallback !== null;
   const recovering = phase === 'retrying';
   const available = admitted && phase !== 'failed' && !recovering;
-  const sizes = tile
-    ? '(min-width: 48rem) 36rem, 85vw'
-    : stage
-      ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
-      : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
+  const sizes =
+    slotSize ??
+    (tile
+      ? '(min-width: 48rem) 36rem, 85vw'
+      : stage
+        ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
+        : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)');
   const srcSet = (values: typeof variants) =>
     image ? values.map((variant) => `${documentImageSrc(image, variant)} ${variant.width}w`).join(', ') : '';
   // A failed derivative may reflect a newer disclosure decision than the page summary. Do not keep

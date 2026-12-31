@@ -1,3 +1,4 @@
+import type { InteractiveAttachment } from '@rezics/operations/interactive-post';
 import { useDiscussionForm } from '../discussion-form';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -106,12 +107,16 @@ export function OwnDraftEditor({
       revisionId,
       idempotencyKey,
       mediaIds: nextMedia,
+      presentation,
+      licence,
     }: {
       body: DocumentSnapshot;
       title?: string;
       revisionId: string;
       idempotencyKey: string;
       mediaIds: string[];
+      presentation?: InteractiveAttachment | null;
+      licence?: string;
     }) => {
       if (!current() || revisionId !== selection.revision)
         return { ok: false as const, reason: 'unavailable' as const };
@@ -151,6 +156,8 @@ export function OwnDraftEditor({
             revisionId,
             idempotencyKey,
             mediaIds: nextMedia,
+            ...(presentation === undefined ? {} : { presentation }),
+            ...(licence ? { licence } : {}),
           },
           request.signal,
         );
@@ -192,6 +199,16 @@ export function OwnDraftEditor({
         initialBody={body}
         initialTitle={initialTitle}
         initialMediaIds={mediaIds}
+        interactiveEdit={
+          selection.interactivePilot || selection.post.presentation
+            ? {
+                presentation: selection.post.presentation,
+                licence: selection.post.licence,
+                subjectIds: entry.subjectIds,
+                title: selection.discussionTitle,
+              }
+            : undefined
+        }
         ownDraftContext={{
           publication,
           previewContext: [

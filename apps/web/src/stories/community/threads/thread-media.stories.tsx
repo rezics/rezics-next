@@ -21,7 +21,7 @@ import { PageHeading } from '../../../shell/page-heading';
 import { ThreadReading, type ThreadReadingPage } from '../../../threads/thread-reading';
 import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-page-view';
 import { loadThreadPageWithAuthors } from '../../../identity/page-loaders';
-import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
+import { authoredReadingPage, discussionReaderId } from '../../../kernel/fake/thread-reading-page';
 import type { ReadingPage, ThreadPost } from '../../../threads/thread-page';
 import type { DocumentImagePresentation } from '../../../threads/document-media';
 import { AppShell } from '../../../shell/shell';
@@ -131,14 +131,16 @@ async function examplePage(state: State): Promise<ThreadReadingPage> {
 
 function ThreadMediaExample({ page }: { page?: ThreadReadingPage }) {
   if (!page) return <PendingPage />;
+  const member = page.thread.interactivePilot ? discussionReaderId : undefined;
   return (
-    <PatternStory visitor="Signed Out" path={threadHref(page.thread)}>
+    <PatternStory visitor={member ? 'Signed In' : 'Signed Out'} accountId={member} path={threadHref(page.thread)}>
       <AppShell>
         <ThreadReading
           page={page}
           Post={ThreadReadingPost}
           personal={undefined}
-          session="signed-out"
+          session={member ? 'signed-in' : 'signed-out'}
+          readerSubject={member}
           returnTo={threadHref(page.thread)}
           renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
           onMutation={async () => {}}
@@ -166,6 +168,46 @@ export const Available: Story = {
     const picture = await canvas.findByRole('img', { name: alt });
     await expect(picture).toHaveAttribute('src', coverSrc(image.id, 'webp', image.variants[0]!.width));
     await expect(canvas.getByText(image.credit!.rightsHolder, { exact: false })).toBeVisible();
+  },
+};
+export const InteractiveCover: Story = {
+  parameters: { admitted: ['interactive_post.admission'] },
+  loaders: [
+    async () => {
+      const page = await examplePage('available');
+      const presentation = {
+        kind: 'web',
+        version: 1,
+        packageVersionId: '01970000-0000-7000-8000-000000000001',
+        byteCount: 741_002,
+        coverImageId: image.id,
+      } as const;
+      const firstPost = page.thread.firstPost;
+      if (firstPost.availability !== 'available') throw new Error('An interactive cover needs a current opening');
+      return {
+        page: {
+          ...page,
+          ...(page.composed && {
+            composed: { ...page.composed, viewer: { kind: 'account' as const, id: discussionReaderId } },
+          }),
+          thread: { ...page.thread, interactivePilot: true, firstPost: { ...firstPost, presentation } },
+          posts: {
+            ...page.posts,
+            posts: page.posts.posts.map((post) =>
+              post.availability === 'available' ? { ...post, presentation } : post,
+            ),
+          },
+        } satisfies ThreadReadingPage,
+      };
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const launch = await within(canvasElement).findByRole('button', { name: m.interactive_player_open() });
+    const player = launch.closest<HTMLElement>('[data-slot="interactive-player"]')!;
+    await expect(within(player).getByRole('img', { name: alt })).toHaveAttribute(
+      'src',
+      coverSrc(image.id, 'webp', image.variants[0]!.width),
+    );
   },
 };
 export const Unavailable: Story = {
