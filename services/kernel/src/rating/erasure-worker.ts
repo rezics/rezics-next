@@ -1,3 +1,5 @@
+import type { RatingCounter } from '../access/rating-counter.ts';
+import { advanceRatingTerminalDispatch } from './erasure-dispatch.ts';
 import type { Pool } from 'pg';
 import {
   authoritativeTimeValue,
@@ -79,7 +81,6 @@ async function retract(tx: CommandTransaction, target: Address) {
     events: [
       {
         type: CLASSIFICATION_AGGREGATE_CHANGED,
-        subject: row.subjectId,
         data: { subjectId: row.subjectId, associationId: row.associationId, generation, asOf },
       },
     ],
@@ -224,19 +225,20 @@ export async function advanceRatingErasure(pool: Pool, capabilities?: RatingCapa
   return true;
 }
 
-export function startRatingErasure(pool: Pool, capabilities: RatingCapabilities) {
+export function startRatingErasure(pool: Pool, capabilities: RatingCapabilities, counter: RatingCounter) {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void>;
   const tick = () => {
-    running = advanceRatingErasure(pool, capabilities)
-      .catch(() => {
-        console.error('rating_erasure_retry');
-        return false;
-      })
-      .then((active) => {
-        if (!stopped) timer = setTimeout(tick, active ? 10 : 500);
-      });
+    running = Promise.allSettled([
+      advanceRatingTerminalDispatch(pool, counter, capabilities),
+      advanceRatingErasure(pool, capabilities),
+    ]).then((results) => {
+      if (results.some((r) => r.status === 'rejected')) console.error('rating_erasure_retry');
+      const active = results.some((r) => r.status === 'fulfilled' && r.value);
+
+      if (!stopped) timer = setTimeout(tick, active ? 10 : 500);
+    });
   };
   tick();
   return {

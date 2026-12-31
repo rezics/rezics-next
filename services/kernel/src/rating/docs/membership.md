@@ -48,20 +48,29 @@ again while its pages run so newer vote revisions can be applied idempotently al
 
 Suspension starts a `leaving` transition and reinstatement starts a `returning` transition. They use the same durable
 segment workflow, page step and `com.rezics.rating.segment.page.v1` event as Realm membership jobs. Each page reads
-at most 100 votes by keyset from the voter partition. Each vote carries the populations where that key currently
+at most 100 votes by keyset from the voter partition, lowering the limit for larger population sets to keep each receipt and event below 64 KiB. Each vote carries the populations where that key currently
 counts: Global and the Realm populations admitted by their `counted`, `adding` or `removing` cursor. Removal
 subtracts those populations; return adds them. The page checkpoint commits with the event, so replay resumes from
 the stored cursor without applying a page twice.
 
-An account tombstone uses the removal transition with source deletion enabled. Each page records the shared vote and its
-populations in the removal event before deleting those vote rows in the same voter-partition command. Once the final
-shared page is empty, the worker deletes [personal answers and definitions](personal-questions.md#erasure),
-then remaining `voter_realm` rows. The voter remains `ineligible`. A suspension retains definitions,
-votes and Realm memberships for reinstatement.
+A suspension retains definitions, votes and Realm memberships for reinstatement. Before replaying a
+membership or segment receipt, the voter home checks the Access deletion and the History seal.
+A superseded job stops without reading the old payload. Its runner still finishes the pending counts.
 
 ## Account erasure
 
-The Rating purge belongs to participant `community`. The voter transition and the classification
+The Rating purge belongs to participant `community`. The original Access tombstone and its fenced,
+deleted account admit a [native dispatch](../erasure-dispatch.ts) at the voter home. Each turn
+reserves or releases one population, removes one bounded page, or delivers the saved page.
+An opaque identifier makes each population count transition replayable. The source transaction
+saves the exact removal and command time with the vote deletion. Only an empty progress event
+enters the outbox. The next page waits for the prior delivery and its acknowledgement. A lost
+response leaves the lease retryable and the removal intact. After shared votes, the worker
+deletes [personal answers and definitions](personal-questions.md#erasure), then remaining
+`voter_realm` rows. The voter remains `ineligible`. The dispatch retires after every pending count
+has been released.
+
+The voter transition and the classification
 actor tombstone must both finish. Each nonempty voter page remains outstanding until its target
 commands, totals, figures and ranks have committed. Deleted-account membership and eligibility
 replays cannot restart the transition. A delayed page after controller retirement requires the

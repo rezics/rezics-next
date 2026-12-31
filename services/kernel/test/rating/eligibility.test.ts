@@ -6,7 +6,7 @@ import { createVoterEligibilityEffect, readRatingEligibilityJob } from '../../sr
 import { processRatingSegmentPage, type RatingSegmentJob, type SegmentCursor } from '../../src/rating/segment-job.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 const route = 0x3a09;
@@ -16,6 +16,7 @@ const target = (ordinal: number) => `00000000-0000-7000-8000-3a09${ordinal.toStr
 let database: GrowthDatabase;
 let eligibilityEffect: ReturnType<typeof createVoterEligibilityEffect>;
 
+let sourcePosition = 0;
 function accountEvent(
   voterId: string,
   type:
@@ -27,12 +28,12 @@ function accountEvent(
   return {
     specversion: '1.0',
     id: randomUUID(),
-    source: 'urn:rezics:kernel',
+    source: 'urn:rezics:log:' + partitionOf(route) + '.1',
     subject: voterId,
     type,
     time: at,
     datacontenttype: 'application/json',
-    sequence: '1',
+    sequence: String(++sourcePosition),
     data:
       type === 'com.rezics.access.account.suspended.v1'
         ? { accountId: voterId, state: 'suspended', minimumAuthnEpoch: '2', receiptId }
@@ -159,34 +160,16 @@ test('suspended votes leave Global and every counted Realm in paged jobs and ret
   }
 });
 
-test("a tombstoned account's votes leave every aggregate and are then deleted", async () => {
+test('an unverified tombstone cannot delete votes or issue a purge', async () => {
   const voterId = newId(route);
   const realms = [newId(0x6b09), newId(0x6b0a)];
   await seedVotes(voterId, 135, realms, 1000);
-
-  await eligibilityEffect.run(accountEvent(voterId, 'com.rezics.access.account-tombstoned.v1'));
-  await pageAll(await activeJob(voterId));
-
-  const votes = await database.admin.query(
-    'SELECT count(*)::int AS count FROM rating.vote WHERE route = $1 AND voter_id = $2',
-    [route, voterId],
+  await expect(eligibilityEffect.run(accountEvent(voterId, 'com.rezics.access.account-tombstoned.v1'))).rejects.toThrow(
+    'Missing original Rating tombstone',
   );
-  const memberships = await database.admin.query(
-    'SELECT count(*)::int AS count FROM rating.voter_realm WHERE route = $1 AND voter_id = $2',
-    [route, voterId],
-  );
-  expect(votes.rows[0].count).toBe(0);
-  expect(memberships.rows[0].count).toBe(0);
-  for (const populationId of [GLOBAL_CONTEXT.id, ...realms]) {
-    expect(await countedVotes(populationId, voterId)).toBe(0);
-    expect(
-      await readAggregate(database.pool, {
-        questionId: STANDARD_QUESTION_ID,
-        populationId,
-        targetId: target(1001),
-      }),
-    ).toMatchObject({ count: 0n, sum: 0n });
-  }
+  expect(await readRatingEligibilityJob(database.pool, { voterId })).toBeNull();
+  for (const populationId of [GLOBAL_CONTEXT.id, ...realms])
+    expect(await countedVotes(populationId, voterId)).toBe(135);
 });
 
 test('eligibility jobs resume from their cursor and never apply a page twice', async () => {

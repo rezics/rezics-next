@@ -9,10 +9,10 @@ export async function ratingProjectionOpen(
   tx: CommandTransaction,
   accountId: string,
   role: 'actor' | 'author' | 'creator' | 'voter',
+  partition = currentCommand(tx).partition,
 ) {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Invalid rating projection owner');
-  const partition = currentCommand(tx).partition;
   try {
     await guardHistoryAccounts(tx, partition, [{ accountRoute: route, accountId, roles: ACCOUNT_ROLE_BITS[role] }]);
     return true;

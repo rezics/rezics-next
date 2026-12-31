@@ -15,6 +15,7 @@ WHERE p.route=:route::integer AND p.voter_id=:voter_id::uuid
   AND p.terminal AND p.page_id=v.transition_id AND v.state='ineligible'
   AND c.tombstoned AND c.source_epoch>0 AND c.source_position>0 AND NOT c.eligible AND NOT c.cleanup_pending
   AND e.version=1 AND a.state='deleted' AND a.authn_fenced
+  AND NOT EXISTS (SELECT FROM rating.erasure_dispatch q WHERE q.route=p.route AND q.voter_id=p.voter_id)
   AND NOT EXISTS (SELECT FROM rating.erasure_page b
     WHERE b.route=p.route AND b.voter_id=p.voter_id AND NOT b.terminal)
   AND NOT EXISTS (SELECT FROM rating.vote b WHERE b.route=p.route AND b.voter_id=p.voter_id)

@@ -19,6 +19,7 @@ WITH input AS (
   WHERE voter.route = input.route
     AND voter.voter_id = input.voter_id
     AND voter.state = 'ineligible'
+    AND NOT EXISTS (SELECT FROM rating.erasure_dispatch d WHERE d.route=voter.route AND d.voter_id=voter.voter_id)
 )
 SELECT
   EXISTS (SELECT 1 FROM terminal WHERE certified)

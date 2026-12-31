@@ -9,22 +9,39 @@ JOIN core.consumer_checkpoint effects ON effects.partition_no=o.partition_no
 WHERE (o.partition_no,o.position,o.event_seq)=(:partition_no::integer,:position::text::bigint,:event_seq::integer)
   AND o.type=:event_type::text AND o.history_roles=:owner_count::integer
   AND (o.payload_state='present' OR (o.payload_state='minimized' AND o.subject IS NULL AND o.data='{}'::jsonb))
+  AND (NOT :maintenance_actor::boolean OR (
+    o.type IN ('com.rezics.rating.classification-ballot.changed.v1','com.rezics.rating.classification-ballot.cleanup.v1',
+               'com.rezics.rating.vote.changed.v1','com.rezics.rating.segment.page.v1',
+               'com.rezics.rating.voter-realm.changed.v1','com.rezics.rating.eligibility.changed.v1')
+    AND o.history_roles=1 AND NOT EXISTS (
+    SELECT FROM editorial.write_basis w WHERE (w.partition_no,w.position)=(o.partition_no,o.position)
+  )))
   AND (NOT :ballot::boolean OR EXISTS (
     SELECT FROM core.consumer_checkpoint b
     WHERE b.partition_no=o.partition_no AND b.epoch=o.epoch
       AND b.consumer='rating_classification_ballot' AND b.position>=o.position
     FOR SHARE OF b
   ))
-  AND (NOT :vote::boolean OR EXISTS (
+  AND (o.type NOT IN ('com.rezics.rating.voter-realm.changed.v1','com.rezics.rating.eligibility.changed.v1') OR EXISTS (
+    SELECT FROM core.history_event_consumer s
+    WHERE (s.partition_no,s.position,s.event_seq)=(o.partition_no,o.position,o.event_seq)
+      AND s.consumer='rating_segment_job' AND s.state='completed' AND s.coordinate_only
+      AND s.workflow_id='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':'||s.consumer
+    FOR SHARE OF s
+  ))
+  AND ((NOT :vote::boolean AND o.type<>'com.rezics.rating.segment.page.v1') OR EXISTS (
     SELECT FROM core.history_event_consumer v
     WHERE (v.partition_no,v.position,v.event_seq)=(o.partition_no,o.position,o.event_seq)
       AND v.consumer='rating_aggregate' AND v.state='completed' AND v.coordinate_only
+      AND v.workflow_id='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':'||v.consumer
     FOR SHARE OF v
   ))
   AND NOT EXISTS (
     SELECT FROM core.history_event_consumer c
     WHERE (c.partition_no,c.position,c.event_seq)=(o.partition_no,o.position,o.event_seq)
-      AND NOT ((:vote::boolean AND c.consumer='rating_aggregate') OR
+      AND NOT (((:vote::boolean OR o.type='com.rezics.rating.segment.page.v1') AND c.consumer='rating_aggregate') OR
+               (o.type IN ('com.rezics.rating.voter-realm.changed.v1','com.rezics.rating.eligibility.changed.v1')
+                 AND c.consumer='rating_segment_job') OR
                (:continuation::boolean AND c.consumer IN ('identity_rating_repair_continuation','semantic_erasure_locator')))
   )
 LIMIT 1 FOR SHARE OF o,p,effects;

@@ -1,8 +1,10 @@
+import tombstone from './erasure-tombstone.sql';
+import admitTerminal from './erasure-dispatch-admit.sql';
 import { coordinateRatingEffect } from './effect-source.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import type { RatingCapabilities } from './contract/capabilities.ts';
-import { createHash } from 'node:crypto';
-import canonicalize from 'canonicalize';
+import { ratingProjectionOpen } from './erasure-guard.ts';
+import { declareVoterEvents } from './history-voter-projection.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { ACCESS_EVENTS } from '../access/events.ts';
@@ -74,31 +76,32 @@ export function createVoterEligibilityEffect(pool: Pool, capabilities?: RatingCa
       if (route === null || event.subject !== accountId) throw new TypeError('Invalid account eligibility address');
       await (capabilities?.command ?? runCommand)(
         pool,
-        {
-          maintenance: true,
-          principal: { kind: 'account', id: accountId },
-          partition: partitionOf(route),
-          receipt: {
-            kind: 'rating.voter-eligibility.event',
-            key: createHash('sha256')
-              .update(canonicalize([event.source, event.id])!)
-              .digest('hex'),
-            digest: createHash('sha256').update(canonicalize(event.data)!).digest(),
-          },
-        },
+        { maintenance: true, partition: partitionOf(route) },
         async (tx, command) => {
+          const source = ratingSourcePosition(event, accountId);
+          if (!source) throw new TypeError('Missing Rating eligibility position');
+          if (type === TOMBSTONED) {
+            if (
+              !(await tombstone.run(tx, {
+                route,
+                account_id: accountId,
+                epoch: source.epoch,
+                position: source.position,
+                event_id: event.id,
+              }))
+            )
+              throw new TypeError('Missing original Rating tombstone');
+          } else if (!(await ratingProjectionOpen(tx, accountId, 'voter'))) return noEffect(null);
           const barrier = await erased.run(tx, { route, voter_id: accountId });
           if (!barrier) throw new Error('Missing rating voter fence');
           if (barrier.erased && (type !== TOMBSTONED || barrier.recorded)) return noEffect(null);
-          if (
-            !(await advanceRatingSource(tx, route, 'eligibility', [accountId], ratingSourcePosition(event, accountId)))
-          )
-            return { value: null, events: [] };
+          if (!(await advanceRatingSource(tx, route, 'eligibility', [accountId], source))) return noEffect(null);
           await ensureVoterState.run(tx, { route, voter_id: accountId });
           const current = await readVoterState.run(tx, { route, voter_id: accountId });
           if (!current) throw new Error('Could not create rating voter state');
           const change = eventState(type, current.state as EligibilityState, current.purgeVotes);
-          if (!change) return { value: null, events: [] };
+          const progressed = { value: null, events: [{ type: 'com.rezics.rating.erasure-progressed.v1', data: {} }] };
+          if (!change) return progressed;
           const realms = await readCapped.run(tx, { route, voter_id: accountId });
           const populations = [...new Set([GLOBAL_CONTEXT.id, ...realms.map(({ realmId }) => realmId)])];
           await updateVoterState.run(tx, {
@@ -111,10 +114,18 @@ export function createVoterEligibilityEffect(pool: Pool, capabilities?: RatingCa
             purge_votes: change.purgeVotes,
             populations,
           });
-          return {
-            value: null,
-            events: [{ type: ELIGIBILITY_CHANGED, subject: accountId, data: { voterId: accountId } }],
-          };
+          if (change.purgeVotes) {
+            await admitTerminal.run(tx, {
+              route,
+              voter_id: accountId,
+              transition_id: command.transactionId,
+              populations,
+            });
+            return progressed;
+          }
+          const events = [{ type: ELIGIBILITY_CHANGED, subject: accountId, data: { voterId: accountId } }];
+          await declareVoterEvents(tx, accountId, events);
+          return { value: null, events };
         },
       );
     },
@@ -129,7 +140,7 @@ export async function readRatingEligibilityJob(
   const route = routeOf(input.voterId);
   if (route === null) throw new TypeError('Invalid rating eligibility address');
   const row = await withConnection(pool, (client) => readVoterStateJob.run(client, { route, voter_id: input.voterId }));
-  if (!row || (row.state !== 'leaving' && row.state !== 'returning')) return null;
+  if (!row || row.purgeVotes || (row.state !== 'leaving' && row.state !== 'returning')) return null;
   const populations = row.populations.filter((id): id is string => id !== null);
   if (
     typeof row.transitionId !== 'string' ||
