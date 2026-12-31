@@ -14,7 +14,7 @@ const scope = {
   work,
   node: 'editions',
   address: address + '#literary-reader',
-  facets: ['schema:exampleOfWork', 'schema:inLanguage'],
+  facets: ['schema:exampleOfWork', 'schema:inLanguage', 'schema:datePublished', 'wdt:P437'],
 };
 const choices = {
   picks: [
@@ -25,8 +25,7 @@ const choices = {
       returnTo: `/en/subjects/${work}/old-title/editions?node=editions&cursor=native&focus=editions%3Afirst#literary-reader`,
     },
   ],
-  selection: { title: 'Bunko', filters: { 'schema:datePublished': '2024' } },
-  search: { language: 'ja', cursor: 'second', trail: { page: 2, prior: [undefined] } },
+  search: { language: 'ja', year: '2024', format: work, cursor: 'second', trail: { page: 2, prior: [undefined] } },
 } satisfies EditionChoices;
 
 test('a saved printing uses the current Work address and cannot supply a destination or unvisited page', () => {
@@ -48,12 +47,15 @@ test('a saved printing uses the current Work address and cannot supply a destina
   expect(
     read(JSON.stringify({ ...saved, search: { ...saved.search, trail: { page: 2, prior: ['second'] } } })),
   ).toBeUndefined();
-  expect(read(JSON.stringify({ ...saved, selection: { title: 'Bunko', filters: { unknown: work } } }))).toBeUndefined();
+  // A hidden page filter must never survive a whole-Work search.
+  expect(read(JSON.stringify({ ...saved, selection: { title: 'Bunko', filters: {} } }))).toBeUndefined();
+  expect(read(JSON.stringify({ ...saved, search: { ...saved.search, year: '0' } }))).toBeUndefined();
+  expect(readEditionBookmark(raw, 'visit', { ...scope, facets: scope.facets.slice(0, -1) })).toBeUndefined();
 });
 
-test.each(['inline', 'more', 'header'] as const)(
-  'Back from %s with a fresh router keeps choices only for the original reader and entry',
-  async (opener) => {
+test(
+  'Back from advanced filters with a fresh router keeps choices only for the original reader and entry',
+  async () => {
     const { Window } = await import('happy-dom');
     const browser = new Window({ url: 'https://site.test' + address });
     const restore = installLayoutGlobals(browser, { scrollTo: browser.scrollTo.bind(browser) });
@@ -71,7 +73,7 @@ test.each(['inline', 'more', 'header'] as const)(
       visit = useEditionFilterVisit({ ...scope, scope: work, preparingReader: false, account, current: () => true });
       return (
         <section tabIndex={-1}>
-          <button>{opener}</button>
+          <button>Advanced filters</button>
         </section>
       );
     }
@@ -103,13 +105,12 @@ test.each(['inline', 'more', 'header'] as const)(
         visit.setPicks(choices.picks);
         visit.setSearch(choices.search);
       });
-      visit.rememberSearch(opener, choices.selection, target());
+      visit.rememberSearch(target());
       await act(async () => router.navigate({ href: '/en/search' }));
       await traverse('back');
       expect(visit.search).toEqual(choices.search);
-      visit.restoreFocus(opener, null);
-      visit.restoreFocus(opener === 'inline' ? 'header' : 'inline', other);
-      visit.restoreFocus(opener, target());
+      visit.restoreSearch(null);
+      visit.restoreSearch(target());
       expect(document.activeElement).toBe(target());
 
       await traverse('forward');
@@ -118,13 +119,13 @@ test.each(['inline', 'more', 'header'] as const)(
       router = await mount();
       await traverse('back');
       expect(visit.search).toEqual(choices.search);
-      expect(visit.initial).toEqual(choices.selection);
+      expect(visit.initial).toBeUndefined();
       expect(visit.picks.map((pick) => pick.id)).toEqual([edition]);
-      visit.restoreFocus(opener, target());
+      visit.restoreSearch(target());
       expect(document.activeElement).toBe(target());
       other.focus();
       other.blur();
-      visit.restoreFocus(opener, target());
+      visit.restoreSearch(target());
       expect(document.activeElement).not.toBe(target());
 
       for (const reader of [undefined, 'second']) {
@@ -138,7 +139,7 @@ test.each(['inline', 'more', 'header'] as const)(
       await traverse('forward');
       account = 'first';
       await traverse('back');
-      expect(visit.initial).toEqual(choices.selection);
+      expect(visit.initial).toBeUndefined();
       const section = host.querySelector('section')!;
       visit.restoreFallback(section);
       expect(document.activeElement).toBe(section);

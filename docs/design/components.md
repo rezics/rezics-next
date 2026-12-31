@@ -80,7 +80,9 @@ Copy link comes first when sharing is admitted. **Save** creates a private bookm
 removes it. **Add to collection** opens a separate list choice with explicit audience confirmation.
 When the toolbar already contains a bookmark, keep only list placement in More.
 The primary Report comes last when the report target and verification are available.
-Use shared icons. Context or type-specific actions belong between them.
+Use shared icons. Context or type-specific actions belong between them. For example, an Edition row offers
+**Keep for comparison** and **View sources** from the same trigger as a feed item. Keep these commands
+independent of reading availability. See [list selection](lists.md#search-and-order).
 
 Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies
 the canonical Subject link. A discussion or review reports its thread, and a reply reports its exact post. A Realm

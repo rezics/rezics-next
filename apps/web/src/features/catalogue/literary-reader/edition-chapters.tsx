@@ -366,6 +366,10 @@ export function EditionChapters({
         owner,
         () => placementLink(root, active, visit?.source) ?? placementLink(root, active),
       );
+      // The document scroll position cannot reveal a row inside the comparison dialog.
+      const focused = root.ownerDocument.activeElement;
+      if (focused && root.contains(focused) && focused.closest('[role="dialog"]'))
+        focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [router, owner, active, waiting, visit, selection?.reviewing]);
   function open(event: MouseEvent<HTMLAnchorElement>, entry: Entry) {

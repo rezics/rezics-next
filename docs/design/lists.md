@@ -24,7 +24,19 @@ suggestions and history within their admitted context.
 
 Search the complete matching set. Retain compatible filters and order, restart pagination on change and
 restore the committed search on return. Retire stale requests when the list, identity or permission changes.
-An in-page find over loaded items must say what it covers.
+An in-page find over loaded items must say what it covers. Never apply a hidden page filter to
+a complete result or restore it when a complete search clears.
+
+Give each editable criterion one home. Use the [shared groups](../../packages/ui/src/components/filter-panel.tsx)
+for a desktop rail with longer lists and a row of short choices above results. On a narrow surface use one
+**Filters** control and compose those groups in one sheet. Keep the applied values visible and removable.
+Editing a draft never changes results until Apply. The owner decides whether dismissal discards the draft
+or retains an unfinished search. Clearing filters, clearing text and clearing a selection are separate actions.
+
+Keep per-item commands in the existing resource menu. Once selection begins, expose direct choices in the rows
+and mount one [selection bar](../../packages/ui/docs/lists.md#order-and-view) beside the list. Each product owns
+identity, limits, actions and return behavior. Preserve eligible choices through paging, empty results and
+compatible filter changes. Recheck membership before using a retained choice.
 
 Show the current order and its control where readers start scanning a feed. Offer orders that answer a
 real reading question, such as finding newly published reviews versus returning to an active discussion.

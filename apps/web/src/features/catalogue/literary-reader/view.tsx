@@ -4,6 +4,7 @@ import { m } from '../../../paraglide/messages.js';
 import type { LiteraryWorkIdentity } from './model';
 import type { LiteraryView } from './presentation';
 import { BookShelfLink } from '../../../books/catalogue/shelf-link';
+import { SubjectListSlot } from '../../pages/subject-list-heading';
 import { literaryStyle as style } from './style';
 
 function LiteraryNames({ identity, locale }: { identity: LiteraryWorkIdentity; locale: string }) {
@@ -153,7 +154,7 @@ export function LiteraryReader({
         compactContents && !retired
           ? 'min-w-0 text-foreground'
           : composed && view === 'editions'
-            ? 'min-w-0 space-y-3 text-foreground'
+            ? 'min-w-0 text-foreground'
             : style.section
       }
       onClickCapture={(event) => {
@@ -190,12 +191,14 @@ export function LiteraryReader({
             )}
             {composed && view === 'editions' ? (
               identity.descriptions.length > 0 && (
-                <details className="space-y-2">
-                  <NativeDisclosureSummary className={style.disclosure}>
-                    {m.subject_about({}, o)}
-                  </NativeDisclosureSummary>
-                  <LiteraryDescription identity={identity} locale={locale} />
-                </details>
+                <SubjectListSlot at="tools">
+                  <details className="space-y-2">
+                    <NativeDisclosureSummary className={style.disclosure}>
+                      {m.subject_about({}, o)}
+                    </NativeDisclosureSummary>
+                    <LiteraryDescription identity={identity} locale={locale} />
+                  </details>
+                </SubjectListSlot>
               )
             ) : (
               <LiteraryDescription identity={identity} locale={locale} />

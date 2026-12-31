@@ -9,6 +9,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { editionFigures, notes } from '../../support/edition-ratings';
 import { EditionReviewStory, reviewTitle } from '../../support/edition-reviews';
 import { editions } from '../../support/release-ratings';
+import { compareEditions } from '../../support/edition-choices';
 import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
 
 const meta = {
@@ -24,21 +25,9 @@ async function compare(canvasElement: HTMLElement, prefix?: string, byAddress = 
   await bookReady({ canvasElement });
   await openView({ canvasElement }, 'editions');
   await within(canvasElement).findByRole('link', { name: bookEditions[3]!.labels.en! });
-  // The first catalogue window can remount as the reader's preferences arrive.
-  await waitFor(async () => {
-    const current = canvasElement.querySelector<HTMLDetailsElement>('[data-slot="literary-edition-comparison"]')!;
-    if (!current.open) await userEvent.click(current.querySelector('summary')!);
-    const options = within(current);
-    for (const edition of [bookEditions[2]!, bookEditions[3]!]) {
-      const choice = options.getByRole('checkbox', { name: edition.labels.en! });
-      if (choice.getAttribute('aria-checked') !== 'true') await userEvent.click(choice);
-    }
-    expect(options.getByRole('button', { name: m.literary_reader_editions() })).toBeEnabled();
-    expect(current).toBeInTheDocument();
-  });
-  await userEvent.click(within(canvasElement).getByRole('button', { name: m.literary_reader_editions() }));
+  const dialog = await compareEditions(canvasElement, [bookEditions[2]!.id, bookEditions[3]!.id]);
   const ratings = await waitFor(() => {
-    const node = canvasElement.querySelector<HTMLElement>('[data-slot="edition-ratings"]');
+    const node = dialog.querySelector<HTMLElement>('[data-slot="edition-ratings"]');
     expect(node?.querySelector('summary')).toBeVisible();
     return node!;
   });

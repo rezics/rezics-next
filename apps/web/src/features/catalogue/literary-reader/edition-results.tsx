@@ -1,3 +1,4 @@
+import { WORK_EDITION_FACTS } from '@rezics/filter';
 import { useRouter } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
@@ -10,14 +11,14 @@ import { advanceTrail, startTrail } from '../../../search/visited-pages';
 import { useSearchQuery } from '../../../search/use-search-query';
 import { languageName } from '../../../subject/language';
 import { pageText } from '../../pages/shared';
-import { workDescription } from '../../pages/work-shelf';
+import { SubjectListSlot } from '../../pages/subject-list-heading';
 import type { EditionSearch, useEditionFilterVisit } from './edition-filter-visit';
 import type { LiteraryRow } from './model';
 
 export type EditionListing = {
-  row: Pick<LiteraryRow, 'key' | 'id' | 'type' | 'label' | 'cover'> & Partial<Pick<LiteraryRow, 'statement'>>;
+  row: Pick<LiteraryRow, 'key' | 'id' | 'type' | 'label' | 'cover' | 'description'> &
+    Partial<Pick<LiteraryRow, 'statement'>>;
   notes: string[];
-  description: ReactNode;
   duplicate: boolean;
   ordinal?: number | undefined;
   nextKey: string | undefined;
@@ -91,6 +92,9 @@ export function EditionResults({
   for (const { text } of labels) occurrences.set(text, (occurrences.get(text) ?? 0) + 1);
   return (
     <div ref={region} tabIndex={-1} className="min-w-0 scroll-mt-24 space-y-2">
+      {valid && recovery?.status === 'ready' && (
+        <SubjectListSlot at="count">{m.library_subject_page_rows({ count: hits.length }, o)}</SubjectListSlot>
+      )}
       {recovery && recovery.status !== 'ready' ? (
         <SearchRecovery
           state={recovery}
@@ -112,7 +116,7 @@ export function EditionResults({
             const text = pageText(descriptions, locale);
             const caption = summary.description ?? { value: text.text, language: text.lang ?? locale };
             const notes: string[] = [];
-            for (const property of ['schema:inLanguage', 'schema:datePublished', 'schema:publisher']) {
+            for (const property of WORK_EDITION_FACTS) {
               for (const fact of facts?.[property] ?? []) {
                 const value =
                   fact.kind === 'code'
@@ -127,15 +131,14 @@ export function EditionResults({
             }
             const duplicate = occurrences.get(label.text)! > 1;
             return (
-              <li key={id} className="min-w-0 py-4 sm:py-5">
+              <li key={id} className="min-w-0 scroll-my-20 py-4">
                 {renderEdition({
-                  row: { key: id, id, type, label, ...(cover && { cover }) },
+                  row: { key: id, id, type, label, description: caption, ...(cover && { cover }) },
                   titleId: instance + '-' + id,
                   rowReturn: returnTo,
                   duplicate,
                   ordinal: duplicate && !caption.value ? index + 1 : undefined,
                   nextKey: hits[index + 1]?.key.id,
-                  description: workDescription(caption, label.text),
                   notes,
                 })}
               </li>

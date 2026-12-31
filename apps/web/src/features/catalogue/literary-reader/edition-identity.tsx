@@ -85,7 +85,14 @@ export function editionSearchIdentity(
   )
     return;
   if (link.value.content !== work && !related[link.value.content]) return;
-  return { body, fields, membership: link.id, sameWork: link.value.content === work };
+  return {
+    body,
+    fields,
+    link,
+    definitions: catalogue.definitions,
+    membership: link.id,
+    sameWork: link.value.content === work,
+  };
 }
 
 // A fresh overview must still describe the same printing and the exact link back to this Work.
@@ -175,7 +182,7 @@ export function EditionIdentity({
   const missing = m.literary_edition_identity_missing({}, o);
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm wrap-anywhere">
+      <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 text-sm wrap-anywhere">
         <div ref={status} tabIndex={-1} id={id} role="status" className="min-w-0">
           {read.isPending || read.isFetching ? (
             <span className="text-muted-foreground">{m.route_loading_detail({}, o)}</span>

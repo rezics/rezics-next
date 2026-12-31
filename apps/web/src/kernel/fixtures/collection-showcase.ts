@@ -45,6 +45,7 @@ export type ReviewItem = {
   creator?: Reference;
   translator?: Reference;
   publisher?: Reference;
+  format?: { id: string; labels: Record<string, string> };
   creatorProperty?: 'schema:author' | 'schema:director' | 'wdt:P178';
   year?: number;
   words?: number;
@@ -324,6 +325,7 @@ export function reviewFacts(entry: ReviewItem): Facts {
     facts['rezics:chapterCount'] = [{ kind: 'quantity', amount: String(entry.chapters), unit: '1' }];
   if (entry.exampleOfWork)
     facts['schema:exampleOfWork'] = [{ kind: 'item', id: entry.exampleOfWork.id, labels: entry.exampleOfWork.labels }];
+  if (entry.format) facts['wdt:P437'] = [{ kind: 'item', ...entry.format }];
   if (entry.language) facts['schema:inLanguage'] = [{ kind: 'code', value: entry.language }];
   for (const property of ['translator', 'publisher'] as const) {
     const party = entry[property];

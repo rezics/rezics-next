@@ -1576,10 +1576,11 @@ function HeaderSearchController({
     dispatch({ type: 'sync-scope', scope: undefined });
     dispatch({ type: 'sync-query', query: previous?.query ?? (next === undefined ? (list?.query ?? '') : '') });
   };
-  const close = (reason: 'escape' | 'outside', restore = false) => {
+  const close = (reason: 'escape' | 'outside' | 'submit', restore = false) => {
     request.current?.();
     setAlternate(undefined);
-    if (local && (reason === 'escape' || local.results)) {
+    // Unsubmitted list text and match mode must always describe the committed rows after dismissal.
+    if (local && reason !== 'submit') {
       local.onCancelDraft?.();
       dispatch({ type: 'sync-query', query: local.query });
     }
@@ -1588,7 +1589,7 @@ function HeaderSearchController({
       list.onCancelDraft?.();
       resetListSelection(undefined);
     }
-    dispatch({ type: reason });
+    dispatch({ type: reason === 'submit' ? 'outside' : reason });
     // A new opening reads current native data; no result survives dismissal or account navigation.
     dispatch({ type: 'invalidate' });
     pendingSelection.current = undefined;
@@ -1851,7 +1852,7 @@ function HeaderSearchController({
   const selectSubject = (href: string, hit: SuggestionResult['subjects'][number]) => {
     if (!canSelectSuggestion()) return;
     if (local?.subjects) {
-      close('outside');
+      close('submit');
       // Closing the phone sheet reports the final draft before the page receives its new preset.
       dispatch({ type: 'sync-query', query: localizedLabel(hit.labels, locale).text });
       if (visibleState.result) local.subjects.select(hit, visibleState.result.types);
@@ -1870,8 +1871,8 @@ function HeaderSearchController({
   };
   const submitList = () => {
     if (!local || composing || !presetIsCurrent()) return;
-    if (local.subjects && !validateDraft(requestState.query)) return;
-    if (!local.results) close('outside');
+    if ((local.subjects || local.catalogue) && !validateDraft(requestState.query)) return;
+    if (!local.results) close('submit');
     local.onSubmit(local.subjects ? requestState.query : requestState.query.trim());
   };
   const switchList = (next: string | null | undefined) => {
@@ -2182,7 +2183,7 @@ function HeaderSearchController({
       locale={locale}
       queryLimitError={queryLimitError}
       syntaxError={syntaxError}
-      usesSearchQueryLimit={(!local || !!local.subjects) && usesSearchQueryLimit(requestScope)}
+      usesSearchQueryLimit={(!local || !!local.subjects || !!local.catalogue) && usesSearchQueryLimit(requestScope)}
       fields={formFields}
       region={effectiveFilters}
       inputRef={input}

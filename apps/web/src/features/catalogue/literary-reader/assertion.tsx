@@ -54,6 +54,7 @@ export function LiteraryAssertionView({
   link,
   membership = false,
   showValue = true,
+  showReferences = false,
   inspection,
   focusId,
 }: {
@@ -63,6 +64,7 @@ export function LiteraryAssertionView({
   link: PageLink;
   membership?: boolean;
   showValue?: boolean;
+  showReferences?: boolean;
   inspection?: { holder: ReactNode; candidate: ReactNode } | undefined;
   focusId?: string | undefined;
 }) {
@@ -88,6 +90,18 @@ export function LiteraryAssertionView({
       statement={statement.id}
     />
   );
+  const references = statement.references.length > 0 && (
+    <>
+      <ol className="space-y-3 border-s border-border ps-3 text-sm">
+        {statement.references.map((reference, index) => (
+          <li key={index}>
+            <ul className="space-y-1">{reference.parts.map(part)}</ul>
+          </li>
+        ))}
+      </ol>
+      {groupInspection && inspect}
+    </>
+  );
   return (
     <div
       id={focusId ? literaryFocusId(focusId) : undefined}
@@ -103,21 +117,16 @@ export function LiteraryAssertionView({
         !statement.qualifiers.some((snak) => ['schema:position', 'wdt:P1545'].includes(snak.property.id)) && (
           <p className="text-sm text-muted-foreground">{m.literary_grain_position_unknown({}, o)}</p>
         )}
-      {statement.references.length > 0 && (
-        <details className="min-w-0 text-sm">
-          <NativeDisclosureSummary className={literaryStyle.disclosure}>
-            {m.subject_sources({}, o)}
-          </NativeDisclosureSummary>
-          <ol className="space-y-3 border-l border-border pl-3">
-            {statement.references.map((reference, index) => (
-              <li key={index}>
-                <ul className="space-y-1">{reference.parts.map(part)}</ul>
-              </li>
-            ))}
-          </ol>
-          {groupInspection && inspect}
-        </details>
-      )}
+      {showReferences
+        ? references
+        : references && (
+            <details className="min-w-0 text-sm">
+              <NativeDisclosureSummary className={literaryStyle.disclosure}>
+                {m.subject_sources({}, o)}
+              </NativeDisclosureSummary>
+              {references}
+            </details>
+          )}
       {!groupInspection && inspect}
     </div>
   );

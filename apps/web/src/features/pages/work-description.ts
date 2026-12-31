@@ -13,4 +13,22 @@ export function editionDescriptionLabel(description: NonNullable<SubjectSummary>
   return sentence && sentence.length <= 60 ? sentence.replace(/[.。]$/u, '') : undefined;
 }
 
+/** In a list for one Work, shorten only an exact repeated title with an independently supplied printing clue. */
+export function editionClue(
+  workTitles: readonly string[],
+  title: string,
+  description: NonNullable<SubjectSummary>['description'],
+) {
+  if (workTitles.includes(title)) return editionDescriptionLabel(description, title);
+  if (!description?.language || typeof description.value !== 'string') return;
+  const text = description.value.trim();
+  for (const work of workTitles) {
+    const prefix = work + ' — ';
+    if (!work || !title.startsWith(prefix)) continue;
+    const clue = title.slice(prefix.length);
+    if (clue && clue.length <= 60 && (text === clue || text.startsWith(clue + '.') || text.startsWith(clue + '。')))
+      return clue;
+  }
+}
+
 const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' });

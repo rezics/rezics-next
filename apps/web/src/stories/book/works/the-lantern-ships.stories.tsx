@@ -1,3 +1,4 @@
+import { compareEditions } from '../../support/edition-choices';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Suspense, use } from 'react';
@@ -254,7 +255,7 @@ export const Editions: Story = {
   name: 'Compare chapter placements',
   render: () => <Serial view="editions" />,
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(m.literary_reader_editions(), { selector: 'summary' }, { timeout: 10_000 });
+    await within(canvasElement).findAllByRole('button', { name: m.literary_edition_reading() }, { timeout: 10_000 });
   },
 };
 export const Volumes: Story = { name: 'Chapters across volumes', render: () => <Serial subject={longSerial.series} /> };
@@ -294,16 +295,16 @@ export const Removed: Story = {
 
 async function compareChapters(canvasElement: HTMLElement, includePocket = false) {
   const canvas = within(canvasElement);
-  const trigger = await canvas.findByText(m.literary_reader_editions(), { selector: 'summary' });
-  const picker = within(trigger.closest('details')!);
-  await userEvent.click(trigger);
-  for (const id of [longSerial.edition, longSerial.revised, ...(includePocket ? [longSerial.pocket] : [])]) {
-    await userEvent.click(picker.getByRole('checkbox', { name: classicSummary(id, getLocale()).label.value }));
-  }
-  await userEvent.click(picker.getByRole('button', { name: m.literary_reader_editions() }));
+  const picker = within(
+    await compareEditions(canvasElement, [
+      longSerial.edition,
+      longSerial.revised,
+      ...(includePocket ? [longSerial.pocket] : []),
+    ]),
+  );
   await userEvent.click(await picker.findByRole('tab', { name: m.book_contents_chapters() }));
   const placement = (n: number) =>
-    canvasElement.querySelector<HTMLAnchorElement>(
+    canvasElement.ownerDocument.querySelector<HTMLAnchorElement>(
       `[data-slot="edition-chapters"] a[data-placement="${longSerial.membership(n)}"]`,
     );
   await waitFor(() => expect(placement(2001)).toBeVisible());
@@ -340,7 +341,11 @@ export const EditionPlacements: Story = {
     if (!searchVisit) throw new Error('Missing the mounted edition visit');
     searchVisit.router.history.back();
     await waitFor(() => expect(placement(2018)).toHaveFocus());
-    await userEvent.click(await page.findByRole('button', { name: m.literary_edition_chapters_first() }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('button', {
+        name: m.literary_edition_chapters_first(),
+      }),
+    );
     await waitFor(() => expect(placement(2010)).toBeVisible());
     await userEvent.click(placement(2010)!);
     await page.findByText(m.book_catalogue_unlinked());
@@ -371,7 +376,9 @@ export const EditionPlacements: Story = {
     }
     await userEvent.click(readings()[0]!);
     await page.findByText((await releaseStoryChapter('current')).text);
-    await userEvent.click(await page.findByRole('link', { name: m.book_reader_back_to_chapter() }));
+    const back = await page.findByRole('link', { name: m.book_reader_back_to_chapter() });
+    back.focus({ preventScroll: true });
+    await userEvent.keyboard('{Enter}');
     const returned = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
     await waitFor(() => expectSelectValue(returned, longSerial.membership(2016)));
     const contents = within(page.getByRole('navigation', { name: m.subject_contents() }));

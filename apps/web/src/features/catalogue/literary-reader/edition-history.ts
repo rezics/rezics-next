@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { isWithinGlobalSearchQueryLimit } from '../../../search/query-text-limit';
 import { SEARCH_CURSOR_LIMIT, type PageTrail } from '../../../search/visited-pages';
 import { languageName } from '../../../subject/language';
 import { referenceId } from '../../../subject/pasted-reference';
@@ -7,9 +8,16 @@ import { literaryVisitLocation } from '../literary-visit/navigation';
 
 export const comparisonLimit = 3;
 export type EditionPick = { id: string; type: string; membership: string; returnTo: string };
-export type EditionSearch = {
-  language?: string;
-  publisher?: string;
+export const editionFields = {
+  language: 'schema:inLanguage',
+  publisher: 'schema:publisher',
+  format: 'wdt:P437',
+  year: 'schema:datePublished',
+} as const;
+export type EditionField = keyof typeof editionFields;
+export type EditionFilters = Partial<Record<EditionField, string>>;
+export type EditionSearch = EditionFilters & {
+  query?: string;
   cursor?: string;
   trail?: PageTrail;
 };
@@ -41,8 +49,11 @@ const local = v.strictObject({
   }),
 });
 const search = v.strictObject({
+  query: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.check(isWithinGlobalSearchQueryLimit))),
   language: v.exactOptional(language),
   publisher: v.exactOptional(id),
+  format: v.exactOptional(id),
+  year: v.exactOptional(v.pipe(v.string(), v.regex(/^[1-9]\d{0,3}$/u))),
   cursor: v.exactOptional(searchCursor),
   trail: v.exactOptional(
     v.strictObject({
@@ -59,10 +70,7 @@ const pick = v.strictObject({
   cursor: v.nullable(cursor(8192)),
   history: v.nullable(v.pipe(v.string(), v.maxLength(32768))),
 });
-const opener = v.union([
-  v.picklist(['inline', 'more', 'header']),
-  v.strictObject({ id, type, statement: v.nullable(membership) }),
-]);
+const opener = v.union([v.literal('more'), v.strictObject({ id, type, statement: v.nullable(membership) })]);
 export type EditionOpener = v.InferOutput<typeof opener>;
 const bookmark = v.strictObject({
   owner: v.string(),
@@ -126,10 +134,10 @@ export function readEditionBookmark(
   const { search, selection, opener, top } = result.output;
   if (typeof opener !== 'string' && opener.id === work) return;
   const { cursor, trail, ...fields } = search;
-  const filtered = !!(fields.language || fields.publisher);
-  if (filtered && !facets?.includes('schema:exampleOfWork')) return;
-  if (fields.language && !facets?.includes('schema:inLanguage')) return;
-  if (fields.publisher && !facets?.includes('schema:publisher')) return;
+  const filtered = Object.keys(fields).length > 0;
+  if ((selection && (filtered || opener === 'more')) || (filtered && !facets?.includes('schema:exampleOfWork'))) return;
+  for (const field of Object.keys(editionFields) as EditionField[])
+    if (fields[field] && !facets?.includes(editionFields[field])) return;
   if (cursor && (!filtered || !trail)) return;
   if (typeof opener !== 'string' && (opener.statement === null) !== filtered) return;
   if (trail) {

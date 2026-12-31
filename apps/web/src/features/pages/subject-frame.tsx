@@ -6,6 +6,7 @@ import { BookReviewsContext } from './subject-community-view';
 import { AnchoredDisclosure } from '../anchored-disclosure';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
+import { useNativeReleaseReturn } from '../catalogue/native-release-visit';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { literaryReaderType, relatedWorkDirectory } from '@rezics/composition';
 import { CreditRoleDirectory, SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
@@ -45,7 +46,8 @@ import { candidateContext } from '../../subject/candidates';
 import { conceptPublicReturnHref, mangaObservedOrigin } from './subject-page-composition';
 import type { AuthoredPublicOrigin } from './semantic-render-port';
 import { VIEWS, type View } from '@rezics/composition';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { SubjectListFrame, SubjectListHeading } from './subject-list-heading';
+import { useContext, useState, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, Ellipsis, MessagesSquare } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -140,6 +142,8 @@ export function SubjectFrame({
   /** A companion review route may select a Context independently of its public overview read. */
   context?: string | undefined;
 }) {
+  const list = useContext(SubjectListHeading);
+  const returnToRelease = useNativeReleaseReturn();
   const location = useLocation();
   const title = frame.title.text || unlabelled;
   const base = subjectHref({ id: frame.id, label: title }, locale).href;
@@ -231,6 +235,7 @@ export function SubjectFrame({
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
           cover={coverOf(frame.summary ?? undefined)}
           size="xs"
+          {...(list && { className: 'max-w-10 sm:max-w-12' })}
           src={coverSrc}
           suitability={reader.suitability}
           decorative
@@ -245,7 +250,7 @@ export function SubjectFrame({
                 linkClass,
                 frame.title.text ? linkColor : 'text-muted-foreground',
                 'flex min-h-11 w-fit max-w-full items-center gap-[8px] font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                book && 'font-work-title text-lg',
+                list ? 'min-h-6 text-sm font-medium text-muted-foreground' : book && 'font-work-title text-lg',
               )}
               {...(frame.title.lang ? { lang: frame.title.lang } : {})}
             >
@@ -254,6 +259,12 @@ export function SubjectFrame({
                 {title}
               </span>
             </Link>
+            {list && (
+              <div data-slot="view-heading" className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <h1 className="text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">{list.label}</h1>
+                <span ref={list.setCount} className="text-sm text-muted-foreground tabular-nums empty:hidden" />
+              </div>
+            )}
             {editionReviews && frame.date && <p className="ms-6 text-sm text-muted-foreground">{frame.date}</p>}
           </div>
           {questions && (
@@ -267,11 +278,17 @@ export function SubjectFrame({
             </a>
           )}
         </div>
+        {list && (
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden">
+            {list.actions}
+            <div ref={list.setControls} className="empty:hidden" />
+          </div>
+        )}
       </header>
       <AnchoredDisclosure
         key={JSON.stringify([viewBase, activeTab ?? view, realm, observedContext])}
         data-slot="subject-tools"
-        className="group/tools absolute end-0 top-0 z-30"
+        className={cn('group/tools absolute end-0 z-30', list ? 'top-1.5 sm:top-3' : 'top-0')}
         summaryClassName="flex size-[44px] list-none items-center justify-center rounded-full text-foreground no-underline marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring group-open/tools:bg-muted"
         title={toolsLabel}
         label={
@@ -293,6 +310,7 @@ export function SubjectFrame({
           )}
           {facts.length > 0 && <MetaLine items={facts} />}
         </div>
+        {list && <div ref={list.setTools} className="space-y-2 empty:hidden" />}
         {!navigation && !(book && (view === 'contents' || view === 'reviews' || view === 'relations')) && (
           <SubjectViewDirectory {...destinations} active={activeTab ?? view} />
         )}
@@ -441,6 +459,7 @@ export function SubjectFrame({
       {returnTo && !collectionVisit && !navigationOwnsReturn ? (
         <a
           href={returnTo}
+          onClick={returnToRelease}
           className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
         >
           {isSeriesReturn(returnTo)
@@ -604,7 +623,12 @@ export function SubjectViewPage({
     directory &&
     directory.entries.length > 1;
   const content = (
-    <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' || bookContents ? 'gap-4' : 'gap-8')}>
+    <div
+      className={cn(
+        'flex w-full min-w-0 flex-col',
+        page.view === 'reviews' || bookContents || literaryEditions ? 'gap-4' : 'gap-8',
+      )}
+    >
       {frame}
       {!catalogueDetail &&
         !bookContents &&
@@ -630,6 +654,7 @@ export function SubjectViewPage({
           streamDirectory
         ))}
       {!credits &&
+        !literaryEditions &&
         (ownHeading ? (
           actions ? (
             <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere">
@@ -696,6 +721,12 @@ export function SubjectViewPage({
       ) : null}
     </div>
   );
+  if (literaryEditions)
+    return (
+      <SubjectListFrame label={label} actions={actions}>
+        {content}
+      </SubjectListFrame>
+    );
   return catalogueDetail === 'gallery' ? (
     <GalleryReturn key={page.currentHref} currentHref={page.currentHref}>
       {content}

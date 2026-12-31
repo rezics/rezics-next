@@ -13,7 +13,7 @@ export const AcrossPages: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Choose an edition and keep the revised Japanese hardback from Reading options. Filter to Japanese and apply the filters to the next page. In Compare editions add the first printing and Web serial. Compare the two credits, check each printing for online text, read the Web serial and change editions. Narrow to Bunko to see all three retained choices outside the current results.',
+          'Choose an edition and add the revised Japanese hardback from its row menu. Filter to Japanese and turn the page. Add the first printing and Web serial, then open the comparison from the floating bar. Compare the two credits, check each printing for online text, read the Web serial and change editions. Narrow to Bunko to see all three retained choices outside the current results.',
       },
     },
   },

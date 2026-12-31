@@ -14,6 +14,8 @@ import {
   type View,
 } from '@rezics/composition';
 import {
+  WORK_EDITION_FACTS,
+  workEditionSelection,
   bookCardFactOrder,
   calendarRangeMatches,
   compareDecimals,
@@ -879,16 +881,19 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         'statement' in node && 'range' in node.statement ? [node.statement.property] : [],
       )
     : [];
+  const workEditions = !!input.filter && workEditionSelection(input.filter);
   const cardFacts = (entry: ReviewItem) => {
     const facts = reviewFacts(entry);
     if (entry.type !== 'schema:Book' && entry.type !== 'bf:Instance') return facts;
     const keys = definitions.release.types[entry.type].listPresentation.keyFacts;
-    const ordered = bookCardFactOrder(
-      keys,
-      ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'],
-      activeCounts,
-      entry.type === 'schema:Book' ? 'schema:genre' : 'schema:inLanguage',
-    );
+    const ordered = workEditions
+      ? WORK_EDITION_FACTS
+      : bookCardFactOrder(
+          keys,
+          ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'],
+          activeCounts,
+          entry.type === 'schema:Book' ? 'schema:genre' : 'schema:inLanguage',
+        );
     return Object.fromEntries(
       ordered
         .filter((key) => facts[key]?.length)
@@ -928,6 +933,8 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ? [...new Set(catalogue.map((entry) => entry.type))]
       : (['schema:Book', 'schema:BookSeries', 'bf:Instance'] as const);
   const presentation = (entry: ReviewItem) => {
+    if (workEditions)
+      return { listPresentation: { imageAspect: 'portrait' as const, keyFacts: Object.keys(cardFacts(entry)) } };
     const definition = definitions.release.types[entry.type];
     if ('listPresentation' in definition)
       return { listPresentation: definition.listPresentation as NonNullable<CatalogueHit['listPresentation']> };
@@ -964,7 +971,7 @@ function scopedCollection(filter: unknown): string | undefined {
   if ('collection' in filter) return (filter.collection as { id: string }).id;
   if ('and' in filter) return (filter.and as unknown[]).map(scopedCollection).find(Boolean);
 }
-const facetFrontiers = Array.from({ length: 10 }, (_, index) => `facet review /+== native frontier : ${index + 1}`);
+const facetFrontier = (offset: number) => `facet review /+== native frontier : ${offset}`;
 const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const scope = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
@@ -1000,11 +1007,11 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     as_of: reviewDate,
     facets: facets.map(({ property, size = 10, cursor, values }) => {
       const rows = [...values.values()];
-      const offset = cursor ? facetFrontiers.indexOf(cursor) + 1 : 0;
+      const offset = cursor ? rows.findIndex((_, index) => facetFrontier(index + 1) === cursor) + 1 : 0;
       return {
         property,
         values: rows.slice(offset, offset + size),
-        next: rows.length > offset + size ? facetFrontiers[offset + size - 1]! : null,
+        next: rows.length > offset + size ? facetFrontier(offset + size) : null,
       };
     }),
   };

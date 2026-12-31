@@ -491,7 +491,12 @@ export function LiteraryReaderEntry({
                     view === 'editions' &&
                     native.property === 'schema:exampleOfWork' &&
                     native.direction === 'inverse' &&
-                    state === 'ready'
+                    native.status === 200 &&
+                    // A readable continuation can have no disclosed rows. Keep the visit alive
+                    // through that window without admitting denied or invalid responses.
+                    (state === 'ready' ||
+                      state === 'sparse' ||
+                      (!!rowContinuation && (state === 'empty' || state === 'withheld')))
                       ? digest
                       : undefined;
                   return (
@@ -516,7 +521,8 @@ export function LiteraryReaderEntry({
                       returnToFor={rowReturnTo}
                       realm={realm}
                       context={context}
-                      rootLabel={literaryWorkIdentity(work, locale).title.text}
+                      rootLabel={workIdentity.title.text}
+                      rootTitles={workIdentity.titles.map((title) => title.text)}
                       nextHref={nextHref}
                       retryHref={state === 'unavailable' ? returnHref : undefined}
                       restartHref={literaryAddress({

@@ -511,16 +511,18 @@ selection bound of fifteen applies to the entire observation. The reader does no
 
 ### Find and compare editions
 
-On an inverse edition list, filter the current page by title and by distinguishing, disclosed language,
-format, platform, year or publisher values. Only the matching membership’s current release card can provide
-these values. Keep filtered and total counts scoped to this page, preserve native order and let readers clear
-the filters. A missing or stale card leaves the membership readable. A filter never scans a continuation.
-Software release history keeps its dedicated reader.
+Use the [list conventions](../../design/lists.md#search-and-order). An admitted Global Work offers one
+[edition search across pages](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions).
+The exact Work, keyword, language, publisher, format and year constrain the same Edition before paging.
+Keep each condition in one group and show the matching count for the displayed window.
 
-On the literary list, show the editions under one visible heading. Keep page filters in a disclosure with
-the matching count, and keep original assertion inspection with the row’s sources when available.
-Select two or three distinct literary editions from the visible list to compare. Fetch exact edition facts
-only after the reader requests comparison. Keep the edition identity and available language, format, date,
-publisher, translator, ISBN and page count in each column. Changing the filter retires the comparison.
-The game work page keeps its existing release comparison. The [literary window](books.md#read-a-literary-work) still
-owns continuation and return to an individual edition.
+Where only the native inverse list is available, offer a page finder on title and disclosed language,
+format, platform, year or publisher. The matching membership's current release card supplies these facts.
+Keep the count local and carry the conditions through native page turns without scanning continuations.
+Missing or stale cards leave memberships readable. [Games and software](games.md) retain their release
+evidence, dedicated comparisons and inspection returns.
+
+On literary rows, the resource menu offers comparison and inspection of the original statement when
+available. The first choice reveals direct row actions and one floating bar. Retain exact choices through
+filtering and paging. Compare two or three distinct printings, rechecking each membership before showing
+its facts, reading status or chapters. A missing membership affects only its own column.

@@ -26,8 +26,7 @@ type Visit = {
   account: string | null | undefined;
   current(): boolean;
 };
-type Handoff = EditionChoices & { arrivalKey?: string; destination: string };
-type SearchOpener = Extract<EditionOpener, string>;
+type Handoff = EditionChoices & { arrivalKey?: string; destination: string; skipEntry?: string | undefined };
 
 // Explicit page turns and Change editions can arrive at a new history entry.
 const pending = new WeakMap<AnyRouter, Handoff>();
@@ -96,6 +95,7 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     if (!router || !visit) return;
     const saved = pending.get(router);
     if (saved?.arrivalKey && saved.arrivalKey !== entry) return;
+    if (saved?.skipEntry && saved.skipEntry === entry) return;
     return saved?.destination === destination(visit.cursor, visit.focus) ? saved : undefined;
   });
   const [back] = useState(() => {
@@ -175,11 +175,12 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     else element.scrollIntoView({ block: 'nearest' });
   }
 
-  function carry(href: string, selection?: EditionSelection, search?: EditionSearch) {
+  function carry(href: string, selection?: EditionSelection, search?: EditionSearch, skipEntry?: string) {
     if (!router || !visit?.current()) return;
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     pending.set(router, {
       destination: destination(params.get('cursor') ?? undefined, params.get('focus') ?? undefined),
+      skipEntry,
       picks,
       selection,
       // A link back to an exact native statement must reveal it, even after comparing across streams.
@@ -203,11 +204,11 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     picks,
     setPicks,
     next,
-    rememberSearch(opener: SearchOpener, selection?: EditionSelection, element?: HTMLElement | null) {
-      rememberBack(opener, selection, element);
+    rememberSearch(element: HTMLElement | null) {
+      rememberBack('more', undefined, element);
     },
-    restoreFocus(opener: SearchOpener, element: HTMLElement | null) {
-      if (back?.opener === opener) restore(element);
+    restoreSearch(element: HTMLElement | null) {
+      if (back?.opener === 'more') restore(element);
     },
     restoreFallback(region: HTMLElement | null) {
       if (back && (typeof back.opener === 'string' || back.opener.statement === null)) restore(region);
@@ -232,16 +233,19 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
       const href = link.getAttribute('href');
       if (!router || !visit || !href?.startsWith('/') || !ordinaryLink(event)) return;
       rememberBack(opener, selection, link);
+      // A new Change editions entry needs the same picks. Browser Back uses the original row bookmark.
+      const via = new URL(link.href).searchParams.get('via');
+      if (via) carry(via, selection, search, entry);
       event.preventDefault();
       void router.navigate({ href });
     },
-    turn(event: MouseEvent<HTMLAnchorElement>) {
-      if (!next || !picks.length || !ordinaryLink(event)) return;
+    turn(event: MouseEvent<HTMLAnchorElement>, selection?: EditionSelection) {
+      if (!next || (!picks.length && !selection) || !ordinaryLink(event)) return;
       const href = event.currentTarget.getAttribute('href');
       if (!href?.startsWith('/')) return;
-      // Keep picks in this router. Only Apply carries the current page's filters.
+      // A native page turn carries private criteria and exact picks, never a Search cursor.
       event.preventDefault();
-      next(href);
+      next(href, selection);
     },
     remember(event: MouseEvent | undefined, returnTo?: string, selection?: EditionSelection) {
       if (event && !ordinaryLink(event)) return;

@@ -1,8 +1,8 @@
 import { useId, useMemo, useState, useRef } from 'react';
-import { ListFilter, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { WorkReleaseCardField } from '@rezics/client';
 import { FilterChip, FilterGroup, FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
-import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { ReleaseFilterDialog, ReleaseFilterTrigger } from './release-filter-dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -354,7 +354,6 @@ function EditionControls({
   const search = useRef<HTMLInputElement>(null);
   const [draft, edit] = useState<Filters>();
   const clear = m.favorites_filter_clear({}, o);
-  const heading = m.search_filters({}, o);
   const selected = selectors.flatMap(({ property, label, active }) => (active ? [{ property, label, active }] : []));
   const apply = (selection: Filters) => {
     setFilters(selection);
@@ -406,19 +405,13 @@ function EditionControls({
             )}
           </InputGroup>
           {selectors.length > 0 && (
-            <Button
+            <ReleaseFilterTrigger
               ref={trigger}
-              type="button"
-              variant="secondary"
-              className="ui-control shrink-0"
-              aria-haspopup="dialog"
-              aria-expanded={!!draft}
-              aria-label={heading}
-              onClick={() => edit(filters)}
-            >
-              <ListFilter aria-hidden />
-              {heading}
-            </Button>
+              locale={locale}
+              open={!!draft}
+              count={selected.length}
+              onOpen={() => edit(filters)}
+            />
           )}
         </div>
         <p role="status" className="text-sm text-muted-foreground">
@@ -442,13 +435,16 @@ function EditionControls({
         </div>
       )}
       {selectors.length > 0 && (
-        <ResponsiveDialog
+        <ReleaseFilterDialog
           open={!!draft}
-          onOpenChange={(open) => edit(open ? filters : undefined)}
-          title={heading}
+          locale={locale}
           description={m.favorites_filter_page({}, o)}
-          closeLabel={m.search_close_filters({}, o)}
           finalFocus={() => trigger.current ?? search.current ?? false}
+          clear={() => edit({})}
+          close={() => edit(undefined)}
+          apply={() => {
+            if (draft) setFilters(draft);
+          }}
         >
           <FilterPanel placement="stack">
             {selectors.map(({ property, label, options }) => (
@@ -462,22 +458,7 @@ function EditionControls({
               />
             ))}
           </FilterPanel>
-          <div className="sticky -bottom-4 mt-4 grid grid-cols-2 gap-3 border-t bg-popover py-4">
-            <Button variant="outline" type="button" className="ui-control" onClick={() => edit({})}>
-              {clear}
-            </Button>
-            <Button
-              type="button"
-              className="ui-control"
-              onClick={() => {
-                if (draft) setFilters(draft);
-                edit(undefined);
-              }}
-            >
-              {m.search_apply({}, o)}
-            </Button>
-          </div>
-        </ResponsiveDialog>
+        </ReleaseFilterDialog>
       )}
       {checkPackages && languageChoice(m.game_reader_all_languages({}, o), checkPackages)}
       {recover && languageChoice(m.game_reader_missing_language({}, o), recover)}

@@ -27,7 +27,7 @@ export const SavedPrinting: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Choose an edition. Filter to Japanese and apply the filter to the next page. Select all three printings under Compare editions. Check reading options. The Web serial starts from its opening, the bunko edition has a saved passage and the first printing has no confirmed text. Continue the bunko edition and use Change editions to return.',
+          'Choose an edition and filter to Japanese. On the next page, open a printing’s menu and add it to comparison. Add the other two printings, open the floating comparison bar and check Reading options. The Web serial starts from its opening, the bunko edition has a saved passage and the first printing has no confirmed text. Continue the bunko edition and use Change editions to return.',
       },
     },
   },

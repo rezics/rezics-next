@@ -209,8 +209,8 @@ window for chapter and volume returns. A selected stream that disappears or chan
 unavailable until the reader explicitly reloads the current Subject.
 
 A Global Work can also offer [edition filters across pages](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions).
-A filtered Search window retains the exact Work predicate. The local page finder still applies only to
-the original native membership window.
+The exact Work predicate, keyword and admitted criteria apply before pagination. The page finder is
+available only when complete Work search is unavailable. Its selection follows native page turns.
 
 Keep stream choices in native order within their destination, render one active stream, and restart a
 deliberate stream change at its own node without carrying another node's cursor.

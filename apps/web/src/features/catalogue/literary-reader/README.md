@@ -43,8 +43,8 @@ facts and shared value/source rendering are independent of correction admission.
 
 **Choose an edition** opens the Work’s existing Editions window. A repeated title can show the first
 sentence of the Edition’s own description and its publication facts. A local number distinguishes
-otherwise identical entries. Only a current inverse `schema:exampleOfWork` row with a disclosed
-Edition target offers **Reading options**.
+otherwise identical entries. A disclosed inverse `schema:exampleOfWork` row offers **Reading options**.
+On a matching Search result the same action first confirms a current forward link to this Work.
 
 Expand a row to resolve its [reading action](../../../books/reader/contents.md). Keep several rows
 open to compare credits and reading options. The Edition ID scopes both discovery and the reader’s
@@ -80,47 +80,39 @@ alone. Ordinary literary links and chapter lists retain their own destinations.
 
 ## Finding and comparing editions
 
-On a Global Work’s active Editions page, [filter across pages](./linked-edition-search.tsx) by
-language, publisher or both. Admission requires Search, advanced Search and the released facets.
-Without the Work predicate or either grant, keep the native window, page finder and paging.
-The [Search reader](../../../search/scoped-search-session.md) owns the header, choices and rows.
-Reselecting a language or publisher always waits for a fresh eligible page and continuation.
-The content sidebar applies a choice immediately. On a narrow screen or from the header, **Filters**
-opens the same groups with a draft. Apply commits the draft. Dismiss it to retain the previous choices.
+On a Global Work's active Editions page, [one catalogue](./linked-edition-search.tsx) owns the header
+query, criteria and results. Require both Search grants and the released `bf:Instance` facet
+`schema:exampleOfWork` set to the exact Work ID. A header submission updates the list in place.
+Use one fallback input only in a host without that header. Advanced Search is a separate Work command.
+The [Search reader](../../../search/scoped-search-session.md) owns requests and admission.
 
-The catalogue and [Search](../../../search/README.md) both use type `bf:Instance` and the forward
-`schema:exampleOfWork` facet set to the exact Work ID. The title labels the scope. Submitting the header
-or following the Search link starts on the first result page and carries the applied facets, including
-when the query is blank. Language and length apply to the same Edition. Check tags and completion on
-the Work separately. Back restores the Work’s native window and applied filters in this tab. Reset
-returns to the original page with its local finder and comparison choices. A Realm visit keeps its
-own scope and offers only the local controls below.
+[Language and publisher](./edition-facets.tsx) occupy the rail. Format and publication year sit above the results. A narrow
+view composes all four in the [shared sheet](../release-filter-dialog.tsx). Apply commits its draft.
+Dismissal discards it. The initial
+vocabulary request reads at most twelve options for each of three fields. Each group's independent
+pager replaces that window. Publication year is an exact numeric range. Do not build a year menu
+from the loaded hits. Each change starts at the first match while retaining the other conditions.
+Clearing the last criterion and the keyword returns to the original native window.
 
-The [filtered list](./edition-results.tsx) uses the returned Search page. Only opening **Reading options**
-requests an Edition overview. Before offering reading or comparison, confirm one current, disclosed
-forward link to this Work with the same [identity check](./edition-identity.tsx) as the ISBN picker.
-A filtered hit has no inverse statement to focus, so return to its original Work window. A return
-address that names a native statement always takes priority. Try [Filter all editions of one work](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx).
+The [filtered list](./edition-results.tsx) and the native stream share [one row](./edition-row.tsx).
+Use the four disclosed printing facts. A short printing clue can stand for a repeated Work title when
+the description supports it. Keep the identifying title on the link. Reading, comparison and sources
+are independent commands. Results never fetch an overview per row. Opening a Search action verifies
+one current disclosed forward link with the [same check](./edition-identity.tsx) as ISBN inspection.
+Try [Filter all editions of one work](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx).
 Five Japanese editions match across two native pages, including three with identical titles.
 
-The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
-publication years and publishers. Generic inverse work edition lists also show platform when supplied.
-Search **this page** by title or the short edition name from its description, then combine the available
-dimensions. Filtering closes the comparison and keeps its choices, native order and current cursor.
-Omit option groups that cannot narrow the list unless they hold a carried choice.
+Without the Work facet, either grant or a Global context, show only the native finder. It matches
+titles and disclosed printing details on the current page and carries the criteria to the next or
+previous window. A missing publisher or format retains its exact ID without repeating an earlier
+label. Keep paging and clearing available through an empty page. Never combine this predicate with
+a Work search.
 
-**More** opens the next page unfiltered. **Apply filters to next page** advances one native cursor and
-tries the same criteria there. With zero matches, clear the filters or continue where available. A
-publisher or format absent from this page keeps its selected ID without repeating an earlier label.
-
-The [same-tab handoff](edition-filter-visit.ts) also lets **Change editions** restore the filter on an
-exact statement return. The new page must still match the Work, stream, cursor, reader, preferences,
-Context, locale and release. Drop the filter if it would hide the returned row.
-
-An ordinary click on a title, Search or **Browse filter options** uses the same router as
-header submission. Modified clicks and new tabs keep the anchor destination. On Back, restore
-the current link or header input. A closed filter sheet returns focus to **Filters**. If the
-selected printing disappeared, focus the surviving results section. Leave moved focus alone.
+The [same-tab handoff](edition-filter-visit.ts) keeps exact picks and eligible conditions for
+**Change editions**. An exact native return takes priority over a filter that would hide the row.
+Back from a title restores the search or native window, its opener and position. Back from advanced
+filters restores an available list control. When a row disappears focus the surviving list. Respect
+intervening reader movement. Modified clicks keep the ordinary anchor destination.
 
 For a return after a reload, a [history entry](edition-history.ts) can hold the validated inputs,
 up to three comparison references, visited cursors and the opener. Rebuild the return addresses
@@ -137,14 +129,16 @@ The [same native response](../../../../../../services/kernel/src/semantic/work-r
 at most 20 memberships, 13 properties per membership and 2 MiB of card data. The browser groups at most
 five dimensions from the active page and neither reads adjacent pages nor requests edition details to filter.
 
-Choose **Keep for comparison** under Reading options or select editions in the comparison picker.
-Keep up to three distinct Edition IDs for this Work across local filtering and page turns in this tab.
-The collapsed control shows the count. Each choice keeps the Type, exact membership statement and
-original Work return address. Neither the shared link nor a saved shelf contains these choices.
-Opening the picker rechecks choices outside the displayed list against their own Edition pages.
-Remove one or clear the selection even when a lookup fails or the current filter matches nothing.
+Choose **Keep for comparison** in a row's More menu. Show direct add and remove actions while any
+printing is selected. The [floating bar](edition-choice.tsx) opens comparison for two or three choices.
+Its count opens management, including choices outside the current results. Keep the Type, membership,
+order and original Work address for each distinct ID in this tab. A fourth printing requires an explicit
+replacement. A fresh overview verifies each choice before use. A failed lookup still allows removal.
+The Details grid keeps corresponding fields aligned and provides a jump to the third column on phones.
+Closing it returns to the selection. Clearing the bar leaves the filters untouched.
 
-With space for a choice in the Global picker, enter an ISBN-10 or ISBN-13 and choose **Check ISBN**.
+Open ISBN inspection from the Work menu or from selection management. Enter an ISBN-10 or ISBN-13
+and choose **Check ISBN**.
 [Check the printing](edition-isbn.tsx) before choosing **Keep for comparison**. Several editions can share
 the number. Only complete public ISBN results qualify for inspection, up to eight IDs. Every choice needs
 a fresh Edition overview with the matching ISBN and one disclosed, single-valued link to this Work.
@@ -159,8 +153,8 @@ leaving. [The handoff](../cite/edition-visit.ts) sends the IDs in column order
 in this router only. It never supplies a title, Work claim, chapter or locator.
 
 Compare two or three choices in selection order. Scroll across columns on narrow screens.
-**Change editions** reopens the picker with those choices intact. Compare requests the selected editions’
-ordinary pages together. The comparison reconfirms the exact inverse membership and uses each current Edition's own
+**Back to editions** keeps the choices. Open the count in the bar to remove an edition.
+[Comparison](./edition-comparison.tsx) requests the selected editions’ ordinary pages together. The comparison reconfirms the exact inverse membership and uses each current Edition's own
 language, format, publisher, publication date, page count, ISBN and translation credit. The column and the
 opened book label the holder's own [recorded length](../../pages/recorded-book-length.tsx) as a catalogue
 fact. It can differ from the chapter entries shown or the text published here. If an edition no longer
@@ -168,8 +162,7 @@ matches the work, its column withholds the facts and offers an independent retry
 the original node and cursor. Restore assertion focus only for an actual row. A choice found by ISBN
 outside the visible rows returns to the Work window where it was chosen.
 
-With two or three choices, use **Check reading options** in the picker or **Reading options** beside
-**Details** and **Chapters**. [Compare the printings](./edition-choice.tsx) in choice order. Each row
+Choose **Reading options** beside **Details** and **Chapters** to see printings in selection order. Each row
 keeps the edition language, translator and ISBN beside its own reading action. A missing credit
 does not prevent reading. An unverified Work link prevents checking that edition. Retry just the
 affected row. In **Details**, open or close each column’s reading options independently.

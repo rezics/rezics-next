@@ -187,6 +187,47 @@ primary.statements['rezics:furtherReadingUrl'] = [
 primary.statements['wdt:P973'] = [
   bookStatement('wdt:P973', bookSource, [snak('schema:name', { text: 'Publisher’s page', language: 'en' })]),
 ];
+export const editionFormats = [
+  {
+    id: bookId(41),
+    labels: {
+      en: 'Hardcover',
+      'zh-Hans': '精装',
+      'zh-Hant': '精裝',
+      ja: '上製本',
+      ko: '양장본',
+      de: 'Gebunden',
+      fr: 'Relié',
+      es: 'Tapa dura',
+    },
+  },
+  {
+    id: bookId(42),
+    labels: {
+      en: 'Paperback',
+      'zh-Hans': '平装',
+      'zh-Hant': '平裝',
+      ja: '並製本',
+      ko: '무선제본',
+      de: 'Taschenbuch',
+      fr: 'Broché',
+      es: 'Tapa blanda',
+    },
+  },
+  {
+    id: bookId(43),
+    labels: {
+      en: 'E-book',
+      'zh-Hans': '电子书',
+      'zh-Hant': '電子書',
+      ja: '電子書籍',
+      ko: '전자책',
+      de: 'E-Book',
+      fr: 'Livre numérique',
+      es: 'Libro electrónico',
+    },
+  },
+];
 export const editionSpecs = [
   ['First Japanese hardback', 'ja', '2014-09-18', 384, '9784991000003', bookId(41)],
   ['Japanese paperback', 'ja', '2016-04-12', 416, '9784991000010', bookId(42)],
@@ -480,9 +521,7 @@ export const bookSubjects: Subject[] = [
   ...tideSeries,
   ...seriesVolumes.slice(1),
   ...bookEditions,
-  subject(bookId(41), 'skos:Concept', 'Hardcover'),
-  subject(bookId(42), 'skos:Concept', 'Paperback'),
-  subject(bookId(43), 'skos:Concept', 'E-book'),
+  ...editionFormats.map(({ id, labels }) => ({ ...subject(id, 'skos:Concept', labels.en), labels })),
   subject(bookId(44), 'schema:Organization', 'Tide Archive Press'),
   ...bookParts,
   ...bookContents,
