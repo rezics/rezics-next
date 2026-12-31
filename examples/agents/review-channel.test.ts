@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
+import { resolve } from 'node:path';
 import type { AgentDecision, AgentPolicy, RezicsAgentOptions } from '@rezics/client/agent';
+import { personalAgentStarts } from '@rezics/client/agent-starts';
 import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/client/personal-agent';
 import { optionsFromEnvironment } from './environment.ts';
 import { reviewQuestion, reviewRequests } from './review-channel.ts';
+import { readOnlyReviewConfig } from './review-terminal.ts';
 import { McpReviewStream } from './stdio.ts';
 
 const tool = 'knowledge_memo_create';
@@ -99,6 +102,43 @@ test('a reviewer cannot be selected by an approval-file workflow or another host
   const task = { ...env, REZICS_AGENT_CHECKPOINT: '/unused' };
   await expect(optionsFromEnvironment(rule, 'review')).rejects.toThrow('live review');
   await expect(optionsFromEnvironment(task, 'session')).rejects.toThrow('live review');
+});
+
+test('a read-only start prints only its matching stdio settings and preserves an explicit account pin', () => {
+  const env = {
+    REZICS_AGENT_SESSION: '/private/desk\u202e/session.sqlite',
+    REZICS_AGENT_REVIEW_SOCKET: '/private/desk\u202e/review.sock',
+    REZICS_AGENT_TOPICS: 'api,knowledge',
+    REZICS_AGENT_ACCESS: 'read',
+  };
+  for (const start of personalAgentStarts) {
+    const settings = {
+      ...env,
+      REZICS_AGENT_TOPICS: 'api,' + start.topic,
+      ...(start.id === 'notes' && { REZICS_ACCOUNT_ID: crypto.randomUUID() }),
+    };
+    const text = readOnlyReviewConfig({ ...settings, PROVIDER_KEY: 'private' }, start.scopes);
+    expect(text).not.toContain('\u202e');
+    expect(JSON.parse(text)).toEqual({
+      mcpServers: {
+        rezics: {
+          command: process.execPath,
+          args: ['--cwd=' + resolve(import.meta.dir, '../..'), '--no-env-file', 'examples/agents/cli.ts', 'mcp'],
+          env: settings,
+        },
+      },
+    });
+  }
+  for (const scopes of [['agent_memos:read', 'agent_memos:create'], ['agent_memos:create'], ['agent_feeds:read']])
+    expect(() => readOnlyReviewConfig(env, scopes)).toThrow('--show-config');
+  for (const extra of [
+    { REZICS_AGENT_ACCESS: 'draft' },
+    { REZICS_AGENT_TOPICS: 'api,knowledge,feeds' },
+    { REZICS_AGENT_POLICY_FILE: '/private/policy' },
+    { REZICS_AGENT_ALLOW_DISCARD: '1' },
+    { REZICS_WEB_ORIGIN: 'https://example.test' },
+  ])
+    expect(() => readOnlyReviewConfig({ ...env, ...extra }, ['agent_memos:read'])).toThrow('--show-config');
 });
 
 const call = (id: number) => Buffer.from(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call' }) + '\n');

@@ -43,6 +43,7 @@ export function commandHelp(name?: string) {
     '  rezics-agent status                Inspect this connection.',
     '  rezics-agent disconnect            End the connection.',
     '  rezics-agent review                Review calls in a separate trusted terminal.',
+    '  rezics-agent review --show-config  Show private MCP settings for a read-only start.',
     '  rezics-agent approve FILE OUT [MINUTES]',
     '                                     Save a fixed policy after review.',
     '  rezics-agent activity              Read the optional local log.',

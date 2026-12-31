@@ -9,6 +9,25 @@ Unix sockets and hard links. Keep the terminal, pairing, launcher and host setti
 control. Another process running as the same user can read private files or control the socket.
 Do not give a model shell access, terminal control or permission to change those settings.
 
+## Copy settings for a read-only task
+
+After [connecting from Settings or an offline preview](personal.md#choose-how-to-start), keep the
+same private terminal, session, `api,<topic>` and `read` access. Check `rezics-agent status`.
+Use a new socket name in the private directory from installation.
+
+```sh
+export REZICS_AGENT_REVIEW_SOCKET="$PRIVATE/review.sock"
+rezics-agent review --show-config
+```
+
+When the reviewer is ready, copy only the JSON into your trusted client's local stdio MCP
+settings. Keep the paths private. The block uses this Bun executable and checkout, and includes
+your account pin only if you set one. Nothing is installed or saved for you. Leave the terminal
+open, start the client and [review each call](#decide-once).
+
+This shortcut requires the task's single read permission and matching topics. For another grant,
+a saved policy or additional host settings, use the manual setup below.
+
 ## Start the owner terminal
 
 [Install and pair](personal.md#install-the-host) the Reading desk with `agent_memos:read` and
