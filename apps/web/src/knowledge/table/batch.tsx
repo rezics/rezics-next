@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -65,7 +66,7 @@ type SelectionProps = {
   selected: Selection;
 };
 
-export function SelectionBar({
+export function RecordSelection({
   here,
   matches,
   copy,
@@ -83,35 +84,44 @@ export function SelectionBar({
 }) {
   const outside = selected.size - matches.filter((row) => selected.has(row.id)).length;
   return (
-    <div className="z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-background py-2 text-sm [@media(min-height:36rem)]:sticky bottom-0">
-      <div role="status" className="tabular-nums">
-        <strong>{m.library_selection_page_count({ total: selected.size, here })}</strong>
-        {outside > 0 && (
-          <span>
-            {' '}
-            · {copy.hidden} · {outside}
-          </span>
-        )}
-      </div>
-      <div
-        className={`grid w-full ${sources ? 'grid-cols-2' : 'grid-cols-3'} gap-1 @max-md:[&_button]:px-2 @max-md:[&_button]:text-center @md:flex @md:w-auto @md:flex-wrap`}
-      >
-        <Button className={knowledgeControl} variant="ghost" onClick={clear}>
-          {m.library_selection_clear()}
-        </Button>
-        <Button className={knowledgeControl} variant="outline" data-action="exportChecked" onClick={exportChecked}>
-          {exportCopy[getLocale()].exportChecked}
-        </Button>
-        {sources && (
-          <Button className={knowledgeControl} variant="outline" data-action="sources" onClick={sources}>
-            {sourceCopy[getLocale()].action}
-          </Button>
-        )}
-        <Button className={knowledgeControl} data-action="batch" onClick={review}>
+    <SelectionBar
+      floating
+      ariaLabel={copy.records}
+      count={selected.size}
+      label={(total) => (
+        <>
+          {total === here
+            ? m.library_collection_selection_count({ count: total })
+            : m.library_selection_page_count({ total, here })}
+          {outside > 0 && (
+            <span>
+              {' '}
+              · {copy.hidden} · {outside}
+            </span>
+          )}
+        </>
+      )}
+      cancelLabel={m.library_selection_clear()}
+      onCancel={clear}
+      primaryAction={
+        <Button className="ui-control max-w-full whitespace-normal" data-action="batch" onClick={review}>
           {m.library_selection_review()}
         </Button>
-      </div>
-    </div>
+      }
+      moreLabel={m.library_selection_more()}
+      actions={
+        <>
+          <Button className={knowledgeControl} variant="outline" data-action="exportChecked" onClick={exportChecked}>
+            {exportCopy[getLocale()].exportChecked}
+          </Button>
+          {sources && (
+            <Button className={knowledgeControl} variant="outline" data-action="sources" onClick={sources}>
+              {sourceCopy[getLocale()].action}
+            </Button>
+          )}
+        </>
+      }
+    />
   );
 }
 

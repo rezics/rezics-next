@@ -31,13 +31,16 @@ function useFloatingSelection(floating: boolean) {
     if (!floating || !space || !bar || !list) return;
     const view = space.ownerDocument.defaultView;
     if (!view?.ResizeObserver) return;
+    // Remounted lists can restore focus to More before the first resize notification.
+    const measure = () => setCompact(space.clientWidth > 0 && space.clientWidth < 768);
+    measure();
     let frame: number | undefined;
     const update = () => {
       frame ??= view.requestAnimationFrame(() => {
         frame = undefined;
         const bounds = bar.getBoundingClientRect();
         // A desktop rail can leave the list narrower than a tablet.
-        setCompact(space.clientWidth > 0 && space.clientWidth < 768);
+        measure();
         space.style.height = `calc(${bounds.height}px + 1.5rem)`;
         const target = space.ownerDocument.activeElement;
         if (!target || !list.contains(target) || space.contains(target) || !target.matches(':focus-visible')) return;
@@ -118,7 +121,14 @@ export function SelectionBar({
               title={moreLabel}
               content={actions}
               trigger={
-                <Button type="button" variant="outline" size="icon" className="ui-touch-target" aria-label={moreLabel}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="ui-touch-target"
+                  data-selection-more=""
+                  aria-label={moreLabel}
+                >
                   <EllipsisIcon aria-hidden="true" />
                 </Button>
               }

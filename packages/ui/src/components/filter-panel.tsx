@@ -17,7 +17,13 @@ export function FilterPanel({
     <Placement.Provider value={placement}>
       <div
         data-filter-panel={placement}
-        className={cn('min-w-0', placement === 'top' ? 'space-y-2' : 'divide-y divide-border/70', className)}
+        className={cn(
+          'min-w-0',
+          placement === 'top' ? 'space-y-2' : 'divide-y divide-border/70',
+          // Keep the focused choice above Apply in scrollable filter dialogs.
+          placement === 'stack' && '[&_button]:scroll-mb-24 [&_input]:scroll-mb-24 [&_a]:scroll-mb-24',
+          className,
+        )}
         {...props}
       >
         {children}
@@ -79,7 +85,7 @@ type Choice = { selected: boolean; unrestricted?: boolean };
 
 /** Keep a selected menu trigger or a native form choice consistent with the visible options. */
 export const activeFilterClass =
-  'bg-destination/12 font-semibold text-destination hover:bg-destination/18 forced-colors:underline';
+  'bg-destination/12 font-semibold text-destination hover:bg-destination/18 hover:text-destination forced-colors:underline';
 
 const target =
   'ui-touch-target inline-flex min-h-8 min-w-0 max-w-full items-center gap-1 rounded-md px-2.5 py-1 text-start text-sm leading-5 whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destination disabled:opacity-50 aria-disabled:opacity-50';

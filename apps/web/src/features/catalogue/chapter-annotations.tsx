@@ -227,7 +227,7 @@ export function ChapterAnnotations({
     );
   }
   return (
-    <section className="grid min-w-0 gap-4 pb-32">
+    <section className="grid min-w-0 gap-4">
       <RelationEditorNavigation
         dirty={!!selected.length && (!submitted || uncertain)}
         pending={busy}
@@ -359,6 +359,8 @@ export function ChapterAnnotations({
           )}
           {selected.length > 0 && (
             <SelectionBar
+              floating
+              ariaLabel={title}
               count={selected.length}
               actions={null}
               cancelLabel={m.candidate_cancel({}, o)}
@@ -366,7 +368,7 @@ export function ChapterAnnotations({
               onCancel={clear}
               label={(count) => m.facts_selection({ count, limit: orderingLimit }, o)}
               primaryAction={
-                <Button className="ui-control" onClick={() => show('edit')}>
+                <Button className="ui-control max-w-full whitespace-normal" onClick={() => show('edit')}>
                   {m.chapter_edit_change({}, o)}
                 </Button>
               }

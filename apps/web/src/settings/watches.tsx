@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -359,35 +360,29 @@ function OwnedWatches({
           <ContentSectionDescription>{m.settings_watches_text()}</ContentSectionDescription>
         </ContentSectionHeader>
         <ContentSectionBody className="min-w-0 space-y-5">
-          <div role="group" aria-label={m.settings_watches_heading()} className="flex min-w-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              className={controlClass}
-              variant="outline"
-              aria-pressed={state.kind === 'thread'}
-              disabled={readWaiting || state.read === 'loading' || state.command !== null || state.write === 'sending'}
-              onClick={(event) => {
-                if (state.kind !== 'thread') rememberWindowFocus(event);
-                void controller.selectKind('thread');
-              }}
-            >
-              {m.settings_watches_thread()}
-            </Button>
-            <Button
-              type="button"
-              className={controlClass}
-              variant="outline"
-              aria-pressed={state.kind === 'publication'}
-              disabled={readWaiting || state.read === 'loading' || state.command !== null || state.write === 'sending'}
-              onClick={(event) => {
-                if (state.kind !== 'publication') rememberWindowFocus(event);
-                void controller.selectKind('publication');
-              }}
-            >
-              {m.settings_watches_board()}
-            </Button>
+          <FilterPanel
+            placement="top"
+            role="group"
+            aria-label={m.settings_watches_heading()}
+            className="flex flex-wrap items-center gap-2 space-y-0"
+          >
+            {(['thread', 'publication'] as const).map((kind) => (
+              <FilterOption
+                key={kind}
+                selected={state.kind === kind}
+                disabled={
+                  readWaiting || state.read === 'loading' || state.command !== null || state.write === 'sending'
+                }
+                onClick={(event) => {
+                  if (state.kind !== kind) rememberWindowFocus(event);
+                  void controller.selectKind(kind);
+                }}
+              >
+                {kind === 'thread' ? m.settings_watches_thread() : m.settings_watches_board()}
+              </FilterOption>
+            ))}
             <DiscussionViews accountId={accountId} current={current} />
-          </div>
+          </FilterPanel>
           {state.returnOutcome === 'restored' ? (
             <p role="status">{m.settings_watches_returned()}</p>
           ) : state.returnOutcome === 'changed' ? (
@@ -619,35 +614,6 @@ function OwnedWatches({
                   }
                 />
               ) : null}
-              {selection.available && selection.selected.length > 0 && (
-                <SelectionBar
-                  ariaLabel={m.settings_watches_heading()}
-                  count={selection.selected.length}
-                  label={(count) => (
-                    <>
-                      {state.kind === 'thread' ? m.settings_watches_thread() : m.settings_watches_board()}
-                      <span className="sr-only"> {m.library_collection_selection_count({ count })}</span>
-                    </>
-                  )}
-                  actions={null}
-                  primaryAction={
-                    <Button
-                      type="button"
-                      ref={reviewButton}
-                      className={controlClass}
-                      onClick={() => selection.review(true)}
-                    >
-                      {m.settings_watches_batch_review({ count: selection.selected.length })}
-                    </Button>
-                  }
-                  cancelLabel={m.settings_watches_batch_clear()}
-                  onCancel={() => {
-                    selection.clear();
-                    selectPage.current?.focus();
-                  }}
-                  moreLabel={m.library_selection_more()}
-                />
-              )}
               {(state.cursor !== null || state.next !== null) && (
                 <Pagination
                   aria-label={m.settings_watches_heading()}
@@ -895,6 +861,36 @@ function OwnedWatches({
                   {m.settings_watches_refresh()}
                 </Button>
               </div>
+              {selection.available && selection.selected.length > 0 && (
+                <SelectionBar
+                  floating
+                  ariaLabel={m.settings_watches_heading()}
+                  count={selection.selected.length}
+                  label={(count) => (
+                    <>
+                      {state.kind === 'thread' ? m.settings_watches_thread() : m.settings_watches_board()}
+                      <span className="sr-only"> {m.library_collection_selection_count({ count })}</span>
+                    </>
+                  )}
+                  actions={null}
+                  primaryAction={
+                    <Button
+                      type="button"
+                      ref={reviewButton}
+                      className="ui-control max-w-full text-start whitespace-normal"
+                      onClick={() => selection.review(true)}
+                    >
+                      {m.settings_watches_batch_review({ count: selection.selected.length })}
+                    </Button>
+                  }
+                  cancelLabel={m.settings_watches_batch_clear()}
+                  onCancel={() => {
+                    selection.clear();
+                    selectPage.current?.focus();
+                  }}
+                  moreLabel={m.library_selection_more()}
+                />
+              )}
             </>
           ) : null}
           <AccountConfirmationDialog

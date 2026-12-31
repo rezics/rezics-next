@@ -223,7 +223,9 @@ test('the shelf recovers lost confirmation, refreshes a competing move and expos
     (radios[1] as unknown as HTMLInputElement).click();
   });
   await click(m.library_entry_reading_close());
-  expect(host.textContent).toContain(m.library_selection_clear());
+  const selectionActions = () =>
+    Array.from(host.querySelectorAll('[data-slot="selection-bar"] button'), (button) => button.getAttribute('aria-label'));
+  expect(selectionActions()).toContain(m.library_selection_clear());
   expect(host.textContent).toContain(m.library_consolidation_destination({ name: alternative.name }));
   expect(host.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(5);
   expect(calls).toEqual([]);
@@ -254,8 +256,8 @@ test('the shelf recovers lost confirmation, refreshes a competing move and expos
   await click(m.library_consolidation_next_review());
   await click(m.library_consolidation_confirm());
   await click(m.library_entry_reading_close());
-  expect(host.textContent).toContain(m.library_consolidation_discard_review());
-  expect(host.textContent).not.toContain(m.library_selection_clear());
+  expect(selectionActions()).toContain(m.library_consolidation_discard_review());
+  expect(selectionActions()).not.toContain(m.library_selection_clear());
   await click(m.library_consolidation_open());
   await click(m.library_consolidation_replay());
   expect(calls[2]).toEqual(calls[3]);

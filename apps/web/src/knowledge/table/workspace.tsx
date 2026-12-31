@@ -36,7 +36,7 @@ import {
 import { ViewControls } from './controls';
 import { PropertyEditor, ViewEditor } from './properties';
 import { SourceChanges } from './source-changes';
-import { SelectionBar, BatchReview, pick, type Selection } from './batch';
+import { RecordSelection, BatchReview, pick, type Selection } from './batch';
 import { answerLabel, propertyLabel } from './labels';
 import { TotalsPanel } from './totals-panel';
 import { StudyViews } from './views';
@@ -214,6 +214,16 @@ function TableVisit({
     const target = focus.current;
     if (target === null) return;
     focus.current = null;
+    if (target === 'exportChecked' || target === 'sources') {
+      // On narrow lists the secondary action lives in the collapsed selection menu.
+      const frame = requestAnimationFrame(() => {
+        const button = results.current?.querySelector<HTMLButtonElement>(
+          `[data-action="${target}"], [data-selection-more]`,
+        );
+        (button ?? results.current)?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     const button =
       target === 'add'
         ? add.current
@@ -643,7 +653,7 @@ function TableVisit({
               />
             )}
             {!!selected.size && (
-              <SelectionBar
+              <RecordSelection
                 copy={copy}
                 here={here}
                 matches={matches}

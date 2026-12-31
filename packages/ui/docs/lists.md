@@ -141,7 +141,10 @@ Library and Collection routes. Their owner document covers membership, route sta
   layout, size and field overrides while keeping the order, filters and position.
   [Toolbar](https://storybook.rezics.com/ui/?path=/story/data-display-shelf-page--configurable)
 - `ShelfEmpty` displays supplied copy and recovery actions for a new shelf, an empty status or a filtered result.
-  `SelectionBar` keeps secondary actions in the phone More sheet when the caller supplies them.
+  Mount a `floating` [SelectionBar](../src/components/selection-bar.tsx) after the list and its pager, inside
+  the list column. It reserves room for the final row, keeps the primary action visible and moves secondary
+  actions into More on phones and narrow lists. The owner supplies an accessible count and clear action and
+  restores focus if an operation retires the selection.
   [Empty state](https://storybook.rezics.com/ui/?path=/docs/feedback-shelf-empty--docs)
 
 Browse each example at both toolbar widths. [Cover cards](covers.md#cover-cards) explains the tile and container contract.

@@ -64,7 +64,7 @@ export const CorrectDestination: StoryObj<typeof meta> = {
 const moveThree: NonNullable<StoryObj<typeof meta>['play']> = async ({ canvas, canvasElement, userEvent }) => {
   await userEvent.click(await canvas.findByRole('button', { name: m.library_consolidation_select() }));
   for (const box of canvas.getAllByRole('checkbox').slice(0, 3)) await userEvent.click(box);
-  await userEvent.click(canvas.getAllByRole('button', { name: m.library_consolidation_open() })[0]!);
+  await userEvent.click(canvas.getByRole('button', { name: m.library_consolidation_open() }));
   const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
   const press = async (name: string) => userEvent.click(await dialog.findByRole('button', { name }));
   await press(m.library_consolidation_search());

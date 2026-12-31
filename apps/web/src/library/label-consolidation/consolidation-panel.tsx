@@ -22,6 +22,7 @@ type TargetRequest = { query: string; cursor?: string };
 type ResultItem = ConsolidationResult['items'][number];
 
 export type ConsolidationPanelProps = {
+  open: boolean;
   source: LabelContext;
   target: LibraryLabelSummary | null;
   picked: readonly ConsolidationPicked[];
@@ -60,6 +61,7 @@ export type ConsolidationPanelProps = {
 
 /** Stage presentation for the visit-local workspace. All commands and operands stay with its owner. */
 export function ConsolidationPanel({
+  open,
   source,
   target,
   picked,
@@ -131,7 +133,7 @@ export function ConsolidationPanel({
 
   return (
     <Dialog
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!busy && isCurrent()) onOpenChange(open);
       }}

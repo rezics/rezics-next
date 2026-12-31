@@ -257,19 +257,18 @@ export function ConsolidationWorkspace({
           ref={launcher}
           variant="outline"
           disabled={busy}
-          aria-pressed={picked.length || visit ? undefined : active}
-          onClick={(event) => {
+          aria-pressed={active}
+          onClick={() => {
             if (!current()) return;
-            if (picked.length || visit) showPanel(event.currentTarget);
-            else if (active) discard();
+            if (active) discard();
             else setActive(true);
           }}
         >
-          {picked.length || visit
-            ? openLabel
-            : active
-              ? m.library_consolidation_exit()
-              : m.library_consolidation_select()}
+          {!active
+            ? m.library_consolidation_select()
+            : reviewLocked || finished
+              ? discardLabel
+              : m.library_consolidation_exit()}
         </Button>
         {active && !visit ? (
           <p role="status" className="text-sm text-muted-foreground">
@@ -290,7 +289,7 @@ export function ConsolidationWorkspace({
           : null
       }
     >
-      <div className={active ? 'space-y-4 pb-28' : 'space-y-4'}>
+      <div className="space-y-4">
         {typeof children === 'function' ? (
           children(move)
         ) : (
@@ -299,11 +298,10 @@ export function ConsolidationWorkspace({
             {children}
           </>
         )}
-      </div>
-      {/* Keep the original launcher mounted while the review owns focus. */}
-      {active && picked.length > 0 && controls ? (
-        <div className={open ? 'invisible' : undefined}>
+        {/* Keep the review launcher mounted for focus restoration. */}
+        {active && picked.length > 0 && controls ? (
           <SelectionBar
+            floating
             count={picked.length}
             label={(count) =>
               result ? (
@@ -325,7 +323,10 @@ export function ConsolidationWorkspace({
             }
             actions={null}
             primaryAction={
-              <Button className="ui-control" onClick={(event) => showPanel(event.currentTarget)}>
+              <Button
+                className="ui-control max-w-full whitespace-normal"
+                onClick={(event) => showPanel(event.currentTarget)}
+              >
                 {openLabel}
               </Button>
             }
@@ -334,10 +335,11 @@ export function ConsolidationWorkspace({
             moreLabel={m.library_entry_actions({ title: page.label.name })}
             ariaLabel={m.library_consolidation_heading()}
           />
-        </div>
-      ) : null}
-      {open && controls ? (
+        ) : null}
+      </div>
+      {active && picked.length > 0 && controls ? (
         <ConsolidationPanel
+          open={open}
           source={{ id: page.label.id, name: page.label.name }}
           target={target}
           picked={picked}

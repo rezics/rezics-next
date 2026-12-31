@@ -107,6 +107,10 @@ export const ChapterLibrary: Story = {
     }
   },
 };
+export const Batch: Story = {
+  name: 'Edit several chapters',
+  render: () => <Chapters view="relation-edit" query="property=rezics%3Achapter&chapters=edit" />,
+};
 export const Add: Story = {
   name: 'Add a chapter',
   render: () => <Chapters view="relation-edit" query="property=rezics%3Achapter" />,

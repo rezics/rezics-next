@@ -431,7 +431,9 @@ or other files. See [the comparison with Joplin and Notion](../../research/produ
    on a focused checkbox or tap it. **Select this page** toggles only these
    results, across the board’s groups. Continue on another page. Changing
    search, filters, layout or saved view keeps your picks. The bar counts the
-   whole selection, those on this page and any outside the filters.
+   whole selection and shows a separate count for this page when it differs.
+   Records outside the filters stay identified. On narrow screens use
+   **More selection actions** for exports and source review.
 2. Choose **Review selection** even when the view has no results. Compare
    record numbers, sources and years in file order. Uncheck a mistaken pick.
    Choose a **New status** and check which records will leave the results
