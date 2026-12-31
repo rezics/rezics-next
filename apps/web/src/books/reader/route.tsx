@@ -1136,6 +1136,7 @@ export function HostedBookVisitView({
         )}
         renderQuote={(page, current, article) => (
           <ChapterQuote
+            viewer={viewer}
             key={JSON.stringify(page.address)}
             page={page}
             current={current}

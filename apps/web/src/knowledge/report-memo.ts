@@ -57,7 +57,7 @@ export function useReadingMemo(
   const admitted = access && viewer === reader && owner !== retired && access.can('create');
   if (!admitted) return;
 
-  async function save(signal: AbortSignal) {
+  async function save(signal: AbortSignal, current: () => boolean = () => true) {
     if (sending.current || !access?.current() || !access.can('create') || !title.trim() || !sections?.length || memoId)
       return '';
     let intent = retry;
@@ -76,6 +76,7 @@ export function useReadingMemo(
         return m.knowledge_memo_rejected();
       }
     }
+    if (signal.aborted || !current() || !access.current() || !access.can('create')) return '';
     sending.current = true;
     const outcome = await access.write(intent).finally(() => {
       sending.current = false;

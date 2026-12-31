@@ -2,7 +2,7 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { fromPlainText } from '@rezics/document';
 import { quotationSha256, selectedQuotation, type QuotationLocation } from '../src/knowledge/quotation-location';
-import { hostedBookAddressHref } from '../src/books/reader/address';
+import { exactChapter, hostedBookAddressHref, hostedBookHref, hostedBookSearch } from '../src/books/reader/address';
 import { createPassageReopen } from '../src/books/reader/passage-reopen';
 import { createCheckpointPosition } from '../src/books/reader/checkpoint-position';
 import type { DevicePassageBookmark } from '../src/books/reader/device-passage-bookmarks';
@@ -395,4 +395,130 @@ test('the route consumes a quotation selector only for its original viewer, occu
   expect(href).not.toContain(address.quotation!.sha256);
   expect(href).not.toContain(encodeURIComponent(quotation));
   expect(JSON.stringify(address)).not.toContain(quotation);
+});
+
+test('a reader reply stays within the selected occurrence and its memo reopens only the verified words', async () => {
+  const fixture = mountQuotedPassages();
+  try {
+    const { handoffPrompt, isAgentHandoff, readHandoffReply } = await import('@rezics/operations/agent-handoff');
+    const { captureReaderSelection, readerLinks } = await import('../src/books/reader/reader-selection');
+    const { readReportSources, reportParagraphId } = await import('../src/knowledge/report-passages');
+    const { illustrativeBookIds: ids, illustrativePublication } =
+      await import('../src/books/reader/illustrative-source');
+    const later = ' Another ferry arrived at midnight.';
+    const second = fixture.article.querySelector<HTMLElement>('[data-block-id="second"]')!;
+    second.append(later);
+    const paragraphs = ['first', 'second'];
+    const page = chapter({
+      kind: 'chapter',
+      publication: illustrativePublication,
+      selection: {
+        occurrenceId: ids.reused,
+        bodyLanguage: 'en',
+        body: { postId: ids.post, revisionId: ids.revision, sha256: selection.body.sha256 },
+      },
+    });
+    const source = fromPlainText([firstPrefix + quotation, secondPrefix + quotation + later].join('\n'), 'text', () =>
+      paragraphs.shift()!,
+    );
+    const quote = { offset: secondPrefix.length, length: quotation.length, text: quotation };
+    await fixture.position.revealQuotation('second', quote, null);
+    const chosen = captureReaderSelection({ ...page, body: { document: source } }, fixture.article, () => true);
+    if (!chosen) throw new Error('Expected the selected occurrence');
+    const { context } = chosen;
+    const request = { version: 1 as const, ticket: 'e'.repeat(32), request: 'What returned?', context };
+    expect(context).toEqual({
+      kind: 'reader',
+      chapter: {
+        catalogueId: ids.catalogue,
+        publicationRevisionId: ids.release,
+        occurrenceId: ids.reused,
+        bodyLanguage: 'en',
+        targetPostId: ids.post,
+        targetRevisionId: ids.revision,
+        targetSha256: selection.body.sha256,
+      },
+      position: { passage: 2, offset: quote.offset, through: quote.offset + quotation.length },
+      text: quotation,
+    });
+    expect(handoffPrompt(request)).not.toMatch(/At dawn|By dusk|midnight|Crossing/);
+    expect(
+      isAgentHandoff({ ...request, context: { ...context, position: { ...context.position, through: 99 } } }),
+    ).toBe(false);
+    const cite = { offset: 4, text: 'ferry' };
+    const reply = { version: 1, ticket: request.ticket, kind: 'reader', answer: 'A ferry.', citations: [cite] };
+    for (const citations of [
+      [{ ...cite, offset: 0 }],
+      [cite, { offset: 5, text: 'erry' }],
+      [{ offset: quotation.length, text: later }],
+    ]) {
+      expect(readHandoffReply(request, { ...reply, citations })).toBeNull();
+    }
+    const answer = readHandoffReply(request, reply);
+    if (answer?.kind !== 'reader') throw new Error('Expected an evidenced answer');
+    const origin = 'https://example.test';
+    const pin = exactChapter(hostedBookSearch(page.address));
+    const href = origin + hostedBookHref(ids.catalogue, 'en', pin!.search);
+    const [link] = await readerLinks(chosen, answer, href, page.title);
+    if (!link?.position) throw new Error('Expected a citation');
+    const id = await reportParagraphId(link.label, href, link.position);
+    const memo = (text: string) => ({
+      ...source,
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            attrs: { id },
+            content: [{ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] }],
+          },
+        ],
+      },
+    });
+    expect(await readReportSources(memo(link.label + ' edited'), origin)).toEqual([]);
+    const [reference] = await readReportSources(memo(link.label), origin);
+    expect(reference?.chapter.selection.occurrenceId).toBe(ids.reused);
+    expect(reference?.position).toEqual({
+      index: 2,
+      total: 2,
+      quotation: {
+        offset: quote.offset + cite.offset,
+        length: cite.text.length,
+        sha256: await quotationSha256(cite.text),
+      },
+    });
+    const strong = second.querySelector('strong')!;
+    strong.className = 'document-spoiler';
+    expect(chosen.range()).toBeUndefined();
+    strong.removeAttribute('class');
+    await fixture.position.revealQuotation('first', { ...quote, offset: firstPrefix.length }, null);
+    expect(chosen.range()).toBeUndefined();
+    await fixture.position.revealQuotation('second', reference!.position.quotation!, null);
+    expect(selectedQuotation(fixture.article)).toBe(cite.text);
+    expect(window.getSelection()?.anchorNode).toBe(strong.firstChild);
+  } finally {
+    await fixture.restore();
+  }
+});
+
+test('a reused body cannot authorize a different placement or an unavailable publication', async () => {
+  const { checkPassageChapter } = await import('../src/books/reader/passage-admission');
+  const { createIllustrativeHostedBook, illustrativeBookIds: ids } =
+    await import('../src/books/reader/illustrative-source');
+  const { api, exact } = await createIllustrativeHostedBook().ready;
+  const chapter = {
+    catalogueId: ids.catalogue,
+    publicationRevisionId: ids.release,
+    occurrenceId: ids.reused,
+    targetPostId: exact.postId,
+    targetRevisionId: exact.revisionId,
+    targetSha256: exact.sha256,
+  };
+  expect((await checkPassageChapter(chapter, api)).state).toBe('ready');
+  const wrong = await checkPassageChapter(chapter, { metadata: (id, _, query) => api.metadata(id, ids.first, query) });
+  expect(wrong.state).toBe('withheld');
+  expect((await checkPassageChapter(chapter, { metadata: async () => ({ state: 'denied' }) })).state).toBe('withheld');
+  expect((await checkPassageChapter(chapter, { metadata: async () => ({ state: 'unavailable' }) })).state).toBe(
+    'unavailable',
+  );
 });

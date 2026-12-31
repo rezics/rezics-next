@@ -16,7 +16,14 @@ export type QuotationMatches = { state: 'matches'; matches: QuotationMatch[] } |
 /** Text quote coordinates are local to an admitted, rendered paragraph. */
 type TextVisibility = (element: HTMLElement) => boolean;
 
-function paragraphText(paragraph: HTMLElement, isVisible?: TextVisibility) {
+// Opening a review dialog makes the rest of the app inert. Keep checking the original
+// article and all its descendants while that dialog owns focus.
+function concealed(element: HTMLElement, article?: HTMLElement) {
+  const ancestor = element.closest(hidden);
+  return !!ancestor && (!article || article.contains(ancestor));
+}
+
+function paragraphText(paragraph: HTMLElement, isVisible?: TextVisibility, article?: HTMLElement) {
   const document = paragraph.ownerDocument;
   const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
   const runs: { node: Text; offset: number }[] = [];
@@ -25,7 +32,7 @@ function paragraphText(paragraph: HTMLElement, isVisible?: TextVisibility) {
     const parent = node.parentElement;
     if (
       !parent ||
-      parent.closest(hidden) ||
+      concealed(parent, article) ||
       isVisible?.(parent) === false ||
       !parent.getClientRects().length ||
       document.defaultView?.getComputedStyle(parent).visibility !== 'visible'
@@ -40,8 +47,8 @@ function paragraphText(paragraph: HTMLElement, isVisible?: TextVisibility) {
   return { text, runs };
 }
 
-function isReadingParagraph(element: HTMLElement) {
-  return element.tagName === 'P' && !element.closest(hidden) && element.getClientRects().length > 0;
+function isReadingParagraph(element: HTMLElement, article?: HTMLElement) {
+  return element.tagName === 'P' && !concealed(element, article) && element.getClientRects().length > 0;
 }
 
 // A compound block retains its authored ID. Each rendered part starts at a
@@ -89,6 +96,7 @@ export function locateQuotationRange(
   block: HTMLElement,
   { offset, length }: Pick<QuotationSelector, 'offset' | 'length'>,
   isVisible?: TextVisibility,
+  article?: HTMLElement,
 ): { range: Range; text: string } | null {
   if (!Number.isSafeInteger(offset) || offset < 0) return null;
   if (!Number.isSafeInteger(length) || length < 1 || length > quotationLengthLimit) return null;
@@ -101,8 +109,8 @@ export function locateQuotationRange(
     paragraph = part;
     offset -= partStart(part);
   }
-  if (!isReadingParagraph(paragraph) || isVisible?.(paragraph) === false) return null;
-  const { text, runs } = paragraphText(paragraph, isVisible);
+  if (!isReadingParagraph(paragraph, article) || isVisible?.(paragraph) === false) return null;
+  const { text, runs } = paragraphText(paragraph, isVisible, article);
   const end = offset + length;
   const retained = text.slice(offset, end);
   if (retained.length !== length || retained.includes('\0')) return null;
@@ -116,14 +124,16 @@ export function locateQuotationRange(
 }
 
 /** Selection is confined to one visible paragraph. Concealed runs remain hard boundaries. */
-export function selectedQuotation(article: HTMLElement, isVisible?: TextVisibility): string | null {
+export function selectedQuotationRange(article: HTMLElement, isVisible?: TextVisibility) {
   const selection = article.ownerDocument.getSelection();
   if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0);
   const paragraph = range.startContainer.parentElement?.closest<HTMLElement>(paragraphSelector);
+  const block = paragraph?.closest<HTMLElement>('[data-block-id]');
   if (
     !paragraph ||
-    !article.contains(paragraph.closest('[data-block-id]')) ||
+    !block ||
+    !article.contains(block) ||
     !paragraph.contains(range.endContainer) ||
     !isReadingParagraph(paragraph) ||
     !range.getClientRects().length
@@ -137,5 +147,10 @@ export function selectedQuotation(article: HTMLElement, isVisible?: TextVisibili
   const end = to.offset + range.endOffset;
   if (end <= start || end - start > quotationLengthLimit) return null;
   const quote = text.slice(start, end);
-  return quote.includes('\0') || !quote.trim() || !quote.isWellFormed() ? null : quote;
+  if (quote.includes('\0') || !quote.trim() || !quote.isWellFormed()) return null;
+  return { block, offset: partStart(paragraph) + start, text: quote };
+}
+
+export function selectedQuotation(article: HTMLElement, isVisible?: TextVisibility): string | null {
+  return selectedQuotationRange(article, isVisible)?.text ?? null;
 }
