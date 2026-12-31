@@ -75,7 +75,13 @@ export type PersonalContinueRead = {
 export type ShelfLabelReviewPage = {
   sessionSubject: string;
   requested: PersonalLibraryAddress;
-  entries: { subjectId: string; revision: number; incarnationId?: string | null; inventory?: InventoryRow | null }[];
+  entries: {
+    subjectId: string;
+    revision: number;
+    incarnationId?: string | null;
+    audience?: 'private' | 'public';
+    inventory?: InventoryRow | null;
+  }[];
 };
 export type ShelfTitlePreparationReceipt = NonNullable<
   Awaited<ReturnType<KernelClient['libraryShelfTitlePreparation']['post']>>['data']
@@ -270,6 +276,7 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
             subjectId,
             revision,
             ...(incarnationId === undefined ? {} : { incarnationId }),
+            ...(data.inventory && row.audience ? { audience: row.audience } : {}),
             ...(data.inventory ? { inventory: inventoryRow({ ...row, subject: subjectOf(row.subject) }) } : {}),
           },
         ];

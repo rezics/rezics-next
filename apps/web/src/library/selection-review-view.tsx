@@ -3,7 +3,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { selectionIdentity, type SelectionIdentityItem } from './selection-identity';
@@ -11,9 +11,11 @@ import type { ShelfWorkContext } from './shelf/shelf-work-context/context';
 
 export type SelectionReviewItem = Readonly<{
   subjectId: string;
+  number?: number;
   title: string;
   state?: string;
   stateLabel?: string;
+  audience?: 'private' | 'public';
   context?: ShelfWorkContext | null;
 }>;
 
@@ -89,7 +91,7 @@ function ReviewItems({ items, labelledBy, summary, requestedState, peers = [] }:
             className="grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] items-baseline gap-x-1 py-3"
           >
             <span aria-hidden className="text-xs text-muted-foreground tabular-nums">
-              {start + index + 1}
+              {item.number ?? start + index + 1}
             </span>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               {identity(item)}
@@ -105,6 +107,23 @@ function ReviewItems({ items, labelledBy, summary, requestedState, peers = [] }:
         ))}
       </ol>
     </div>
+  );
+}
+
+export function StatusAudience({ items, state }: { items: readonly SelectionReviewItem[]; state: string }) {
+  const publicCount = items.filter((item) => item.audience === 'public').length;
+  const privateCount = items.filter((item) => item.audience === 'private').length;
+  return (
+    <>
+      <p>
+        {items.length === publicCount + privateCount
+          ? m.ai_handoff_status_effect({ publicCount, privateCount })
+          : m.ai_handoff_status_unknown()}
+      </p>
+      {state === 'in_progress' && items.some((item) => item.state !== state) ? (
+        <p>{m.ai_handoff_status_follow()}</p>
+      ) : null}
+    </>
   );
 }
 
@@ -144,6 +163,7 @@ export function StatusChangeSummary({
         )}
       </p>
       {known && !single ? <p>{m.library_bulk_status_estimate({ changes: items.length - already, already })}</p> : null}
+      <StatusAudience items={items} state={state} />
       {excluded > 0 ? <p>{m.library_selection_excluded({ count: excluded })}</p> : null}
     </div>
   );
@@ -156,6 +176,8 @@ export function SelectionReviewView({
   excluded = 0,
   peers,
   correction,
+  assistant,
+  onSuggest,
   nextFocus,
   statusChoices,
   statusValue,
@@ -175,6 +197,8 @@ export function SelectionReviewView({
   excluded?: number;
   peers?: readonly SelectionIdentityItem[];
   correction?: ReactNode;
+  assistant?: ReactNode;
+  onSuggest?: (() => void) | undefined;
   nextFocus?: () => HTMLElement | null;
   statusChoices: readonly { id: string; label: { text: string; lang: string } }[];
   statusValue: string;
@@ -189,6 +213,8 @@ export function SelectionReviewView({
   isCurrent: () => boolean;
 }) {
   const selectionStateSelectId = useId();
+  const suggestionTrigger = useRef<HTMLButtonElement>(null);
+  const wasSuggesting = useRef(false);
   const observedEpisodeKey = useRef(episodeKey);
   const episodeEpoch = useRef(0);
   if (observedEpisodeKey.current !== episodeKey) {
@@ -204,6 +230,10 @@ export function SelectionReviewView({
   const isCurrentEpisode = () =>
     activeEpisode.current?.key === episodeKey && activeEpisode.current.epoch === episodeEpoch.current;
   const current = open && isCurrentEpisode() && isCurrent();
+  useLayoutEffect(() => {
+    if (current && !assistant && wasSuggesting.current) suggestionTrigger.current?.focus();
+    wasSuggesting.current = current && !!assistant;
+  }, [current, assistant]);
   const selectedChoice = statusChoices.find((choice) => choice.id === statusValue);
   const canReviewStatus =
     statusAllowed && !statusBlocked && !pending && hydrated && !!selectedChoice && items.length > 0;
@@ -233,6 +263,17 @@ export function SelectionReviewView({
           : m.library_selection_review_description();
   const summary = (
     <>
+      {onSuggest && (
+        <Button
+          ref={suggestionTrigger}
+          type="button"
+          variant="outline"
+          className="ui-control h-auto whitespace-normal"
+          onClick={onSuggest}
+        >
+          {m.ai_handoff_status_title()}
+        </Button>
+      )}
       <SelectionReviewList
         items={items}
         labelledBy={m.library_selection_heading()}
@@ -299,13 +340,19 @@ export function SelectionReviewView({
     <ResponsiveDialog
       open={current}
       onOpenChange={close}
-      title={items.length === 1 ? m.library_selection_review() : m.library_selection_review_title()}
-      description={description}
+      title={
+        assistant
+          ? m.ai_handoff_status_title()
+          : items.length === 1
+            ? m.library_selection_review()
+            : m.library_selection_review_title()
+      }
+      description={assistant ? null : description}
       closeLabel={m.library_entry_reading_close()}
       className="sm:max-w-lg"
       finalFocus={returnFocus}
     >
-      <div className="space-y-4">{current ? summary : null}</div>
+      <div className="space-y-4">{current ? (assistant ?? summary) : null}</div>
     </ResponsiveDialog>
   );
 }

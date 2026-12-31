@@ -203,6 +203,22 @@ Explain why they cannot change status and omit its controls. The expected change
 loaded state keys to the requested key. Keep every reviewed target in the preview, including matches.
 Cancel dismisses an unconfirmed preview locally and keeps the selection. Only reported outcomes count
 as actual changes. Open admitted note and priority corrections from the selection review.
+
+**Suggest a status** works with a single selected shelf page. It needs current status choices, known
+audiences, entry incarnations, operation reads and the same preview and confirmation access as the manual
+path. Share a numbered prompt for up to twenty entries or open the private JSON file from
+`library_status_proposal`. That read-only tool can prepare up to sixteen existing entries. Select all
+of them in the same account and page. An extra, missing, duplicate or changed file target rejects the file.
+No account or entry identifiers travel in the numbered prompt. Both paths lead to an editable subset.
+Keep the original numbers and distinguish same-title works across the full selection.
+
+**Preview checked entries** freezes just the checked targets and one status. Before enabling confirmation,
+compare the native pending outcomes to those targets in order and reread the current owner shelf window.
+An unavailable or changed revision, incarnation, audience or status blocks confirmation. Show the audience
+counts and any possible private follow for `in_progress`. A lost response keeps the original request key.
+Check the operation or retry the same confirmation in this visit. The operation address can still show
+outcomes and request cancellation. An assistant suggestion never submits a command on its own.
+
 [Suggest priorities](../selected-entry-correction.md#ask-for-priorities) starts with the
 retained checked entries across pages. Choose up to 16 for one request and confirm each edit in Library.
 

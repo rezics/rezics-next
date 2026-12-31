@@ -5,6 +5,7 @@ import { selectionGroups } from '../selection-identity';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { OperationReference } from '../bulk-operation-presentation';
 import { useShelfReturn, type useShelfSortReturn } from './shelf-return';
+import { ShelfStatusAssistant } from './status-assistant';
 import { useShelfAssistant } from '../selected-entry-correction/assistant';
 import { useSelectedEntryCorrection, useSelectedEntryCorrectionAccess } from '../selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
@@ -83,6 +84,7 @@ import type { LabelShelfEntry } from './label-shelf-read';
 import {
   SelectionReviewView,
   SelectionReviewList,
+  StatusAudience,
   StatusChangeSummary,
   type SelectionReviewItem,
 } from '../selection-review-view';
@@ -403,6 +405,7 @@ function ShelfSelectionBar({
   selectionLimitReached: boolean;
 }) {
   const [chosen, setChosen] = useState('');
+  const [suggesting, suggest] = useState(false);
   const count = controls.labelTargets.length;
   const inventory = useShelfInventory(controls.inventory, controls.locale, controls.columns);
   const pageOnly = count > 0 && controls.selected.length === count;
@@ -417,10 +420,27 @@ function ShelfSelectionBar({
     ...reviewStatus(entry),
   }));
   const signature = selectionReviewSignature(controls.selectedEntries);
-  const reviewOpen = canReview && !!reviewSnapshot && reviewSnapshot === signature && controls.isCurrent();
+  const statusSource =
+    pageOnly &&
+    controls.inventory &&
+    controls.bulkStatusWriteAdmitted &&
+    controls.bulkStatusReadAdmitted &&
+    controls.commonStates.length &&
+    !controls.selectionBlocked &&
+    !controls.pending &&
+    controls.selectedEntries.every((entry) => entry.audience && entry.incarnationId)
+      ? { ...controls.inventory, entries: controls.selectedEntries, choices: controls.commonStates }
+      : null;
+  const reviewOpen =
+    (!suggesting || !!statusSource) &&
+    canReview &&
+    !!reviewSnapshot &&
+    reviewSnapshot === signature &&
+    controls.isCurrent();
   const openReview = () => {
     if (canReview && controls.isCurrent()) {
       nextFocus.current = null;
+      suggest(false);
       setReviewSnapshot(signature);
     }
   };
@@ -553,6 +573,23 @@ function ShelfSelectionBar({
         excluded={count - reviewTargets.length}
         peers={controls.reviewPeers}
         nextFocus={() => nextFocus.current?.current ?? null}
+        onSuggest={statusSource ? () => suggest(true) : undefined}
+        assistant={
+          suggesting && statusSource && reviewOpen ? (
+            <ShelfStatusAssistant
+              source={statusSource}
+              items={reviewTargets}
+              peers={controls.reviewPeers}
+              back={() => suggest(false)}
+              preview={(proposal) => {
+                if (!statusSource.current() || reviewSnapshot !== signature) return;
+                nextFocus.current = previewRef;
+                closeReview();
+                void controls.previewSelectedState(proposal.state, proposal);
+              }}
+            />
+          ) : null
+        }
         correction={
           pageOnly && correction.available ? (
             <Button
@@ -609,10 +646,21 @@ function BulkStatusReview({
   const statuses = new Map(controls.selectedEntries.map((entry) => [entry.subjectId, reviewStatus(entry)] as const));
   const items = review.targets.map((target) => ({
     ...target,
+    ...(review.proposal && { number: controls.selected.indexOf(target.subjectId) + 1 }),
     context: contexts.get(target.subjectId) ?? null,
     ...statuses.get(target.subjectId),
   }));
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
+  const peers = [
+    ...controls.reviewPeers,
+    ...controls.selectedEntries
+      .filter((entry) => !targetTitles.has(entry.subjectId))
+      .map((entry) => ({
+        subjectId: entry.subjectId,
+        title: titleOf(entry, controls.locale).text,
+        context: contexts.get(entry.subjectId) ?? null,
+      })),
+  ];
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
     subjectId: outcome.subjectId,
@@ -631,7 +679,10 @@ function BulkStatusReview({
       className="max-w-2xl scroll-mt-20 space-y-2 rounded-sm text-sm"
       data-bulk-status-phase={review.phase}
     >
-      {review.operationId && review.phase === 'complete' && controls.bulkStatusReadAdmitted && !controls.pending ? (
+      {review.operationId &&
+      (review.phase === 'complete' || review.phase === 'unverified') &&
+      controls.bulkStatusReadAdmitted &&
+      !controls.pending ? (
         <OperationDetailsLink id={review.operationId} />
       ) : review.operationId && review.phase !== 'ready' ? (
         <OperationReference id={review.operationId} />
@@ -645,14 +696,23 @@ function BulkStatusReview({
           excluded={controls.labelTargets.length - items.length}
         />
       ) : null}
+      {review.phase === 'uncertain' || review.phase === 'preview-uncertain' ? (
+        <div className="space-y-1">
+          <p className="font-medium">
+            {m.library_bulk_status_review_summary({ count: items.length, status: review.stateLabel })}
+          </p>
+          <StatusAudience items={items} state={review.state} />
+        </div>
+      ) : null}
       {review.phase === 'ready' || hasOutstandingTargets(review.targets, review.outcomes) ? (
         <SelectionReviewList
           items={items}
-          peers={controls.reviewPeers}
+          peers={peers}
           requestedState={review.phase === 'ready' ? review.state : undefined}
           labelledBy={m.library_selection_heading()}
         />
       ) : null}
+      {review.phase === 'unverified' && !review.readError ? <p role="alert">{m.ai_handoff_status_check()}</p> : null}
       {review.phase === 'previewing' ? <p role="status">{m.library_bulk_status_previewing()}</p> : null}
       {review.phase === 'preview-uncertain' ? (
         <Button
@@ -664,6 +724,7 @@ function BulkStatusReview({
           {m.library_bulk_status_retry_preview()}
         </Button>
       ) : null}
+      {review.phase === 'uncertain' ? <p role="alert">{m.library_bulk_status_confirmation_uncertain()}</p> : null}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {review.operationId && (review.phase === 'ready' || review.phase === 'uncertain') ? (
           <Button
@@ -681,7 +742,7 @@ function BulkStatusReview({
               : m.library_bulk_status_confirm()}
           </Button>
         ) : null}
-        {review.phase === 'ready' ? (
+        {review.phase === 'ready' || review.phase === 'unverified' ? (
           <Button
             className="ui-control"
             variant="outline"
@@ -698,7 +759,6 @@ function BulkStatusReview({
       </div>
       {review.phase === 'confirming' ? <p role="status">{m.library_bulk_status_confirming()}</p> : null}
       {review.phase === 'recovering' ? <p role="status">{m.library_bulk_status_recovering()}</p> : null}
-      {review.phase === 'uncertain' ? <p role="alert">{m.library_bulk_status_confirmation_uncertain()}</p> : null}
       {review.readError ? <p role="alert">{m.library_bulk_status_read_error()}</p> : null}
       {review.operationId && (review.phase !== 'ready' || controls.bulkStatusReadAdmitted) ? (
         <Button
@@ -710,13 +770,8 @@ function BulkStatusReview({
           {m.library_bulk_status_recover()}
         </Button>
       ) : null}
-      {review.phase !== 'ready' ? (
-        <SelectionResultView
-          peers={controls.reviewPeers}
-          results={results}
-          requestedStatus={review.stateLabel}
-          contexts={contexts}
-        />
+      {review.phase !== 'ready' && review.phase !== 'unverified' ? (
+        <SelectionResultView peers={peers} results={results} requestedStatus={review.stateLabel} contexts={contexts} />
       ) : null}
     </section>
   );
@@ -802,7 +857,11 @@ function ShelfEntryIdentity({
 
 function reviewStatus(entry: PersonalLibraryEntry) {
   const stateLabel = visibleStateLabel(entry);
-  return { state: entry.state, ...(stateLabel ? { stateLabel } : {}) };
+  return {
+    state: entry.state,
+    ...(entry.audience && { audience: entry.audience }),
+    ...(stateLabel ? { stateLabel } : {}),
+  };
 }
 
 function visibleStateLabel(entry: PersonalLibraryEntry) {

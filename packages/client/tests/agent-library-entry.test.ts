@@ -466,3 +466,25 @@ test('withdrawing a legacy public status preserves its state and receives the ne
   });
   expect(await sent[1]!.json()).toEqual({ exactSubject: true, state: before.state, audience: 'private', revision: 5 });
 });
+
+test('a paired read-only status proposal hands off just current identities and never creates a bulk operation', async () => {
+  const { call, sent } = paired([status(), status({ subjectId: Bun.randomUUIDv7() })], {
+    scopes: read,
+    access: 'read',
+  });
+  const proposal = { subjectIds: [subjectId], state: 'custom.queue' };
+  await expect(call('library_status_proposal', { ...proposal, confirmed: true })).rejects.toThrow();
+  await expect(call('library_status_proposal', { ...proposal, subjectIds: [subjectId, subjectId] })).rejects.toThrow();
+  const result = (await call('library_status_proposal', proposal)) as { file: unknown };
+  expect(result.file).toEqual({
+    format: 'rezics.shelf-status/1',
+    accountId,
+    state: proposal.state,
+    targets: [{ subjectId, incarnationId, revision: entry.revision }],
+  });
+  await expect(call('library_status_proposal', proposal)).rejects.toThrow();
+  expect(sent.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
+    ['GET', '/v1/libraryEntries/' + subjectId],
+    ['GET', '/v1/libraryEntries/' + subjectId],
+  ]);
+});

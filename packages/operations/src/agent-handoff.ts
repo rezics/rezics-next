@@ -43,8 +43,16 @@ import {
   readingMatches,
   readingValid,
 } from './agent-handoff-reading.ts';
+import {
+  ShelfStatusContextSchema,
+  ShelfStatusProposalSchema,
+  shelfStatusInstructions,
+  shelfStatusMatches,
+  shelfStatusValid,
+} from './agent-handoff-shelf-status.ts';
 import { inferenceReplyLimit } from './inference.ts';
 
+export { isShelfStatusFile, shelfStatusFileLimit, type ShelfStatusFile } from './agent-handoff-shelf-status.ts';
 export { readingChanges } from './agent-handoff-reading.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -60,6 +68,7 @@ export const AgentHandoffSchema = T.Object(
       PassageContextSchema,
       ReadingContextSchema,
       LibraryContextSchema,
+      ShelfStatusContextSchema,
       ListContextSchema,
       ReaderContextSchema,
       ComparisonContextSchema,
@@ -71,6 +80,7 @@ export const AgentHandoffProposalSchema = T.Union([
   PassageProposalSchema,
   ReadingProposalSchema,
   LibraryProposalSchema,
+  ShelfStatusProposalSchema,
   ListProposalSchema,
   ReaderProposalSchema,
   ComparisonProposalSchema,
@@ -92,6 +102,8 @@ export function isAgentHandoff(value: unknown): value is AgentHandoff {
       return readingValid(context);
     case 'library':
       return libraryValid(context);
+    case 'shelfStatus':
+      return shelfStatusValid(context);
     case 'list':
       return listValid(context);
     case 'reader':
@@ -110,6 +122,8 @@ export function handoffInstructions(context: AgentHandoffContext) {
       return readingInstructions();
     case 'library':
       return libraryInstructions(context);
+    case 'shelfStatus':
+      return shelfStatusInstructions();
     case 'list':
       return listInstructions(context);
     case 'reader':
@@ -171,6 +185,8 @@ export function matchesHandoff(context: AgentHandoffContext, value: unknown): va
       return value.kind === context.kind && readingMatches(context, value);
     case 'library':
       return value.kind === context.kind && libraryMatches(context, value);
+    case 'shelfStatus':
+      return value.kind === context.kind && shelfStatusMatches(context, value);
     case 'list':
       return value.kind === context.kind && listMatches(context, value);
     case 'reader':

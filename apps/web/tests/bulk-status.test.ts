@@ -1,4 +1,13 @@
 import { expect, test } from 'bun:test';
+import { matchesHandoff } from '@rezics/operations/agent-handoff';
+import {
+  matchesStatusPreview,
+  matchesStatusTargets,
+  matchStatusFile,
+  statusContext,
+  statusTarget,
+  type StatusSource,
+} from '../src/library/shelf/status-proposal';
 import type { ShelfSelectionCandidate } from '../src/library/shelf/shelf-selection';
 import {
   bulkStatusReviewMatches,
@@ -89,6 +98,7 @@ test('an uncertain confirmation reuses the retained sender, headers, body, and i
   const manifest = createBulkStatusManifest(
     captured,
     { authorization: 'Bearer owner', cookie: 'session=owner', 'x-csrf-token': 'csrf-owner' },
+    'owner',
     sender,
   );
   const confirm = () => manifest.sender.confirm({ ...manifest.confirm, operationId: 'operation-1' });
@@ -133,4 +143,96 @@ test('authoritative conflicts and skips stay separate from applied targets', () 
   expect(groups.conflicts.map(({ subjectId }) => subjectId)).toEqual([id(2)]);
   expect(groups.skipped.map(({ subjectId }) => subjectId)).toEqual([id(3)]);
   expect(groups.noChange.map(({ subjectId }) => subjectId)).toEqual([id(4)]);
+});
+
+const selected: StatusSource = {
+  viewer: id(100),
+  current: () => true,
+  choices: [completed],
+  entries: [1, 2].map((n) => ({
+    subjectId: id(n),
+    incarnationId: id(10 + n),
+    revision: 3,
+    state: 'reading',
+    audience: n === 1 ? 'private' : 'public',
+    createdAt: '',
+    updatedAt: '',
+    changeKey: 'private-key',
+    removeKey: 'private-key',
+    subject: null,
+  })),
+};
+
+test('status handoffs keep private identities local and reject unknown, repeated or unoffered choices', () => {
+  const context = statusContext(selected, 'Untitled');
+  const proposal = { kind: 'shelfStatus', state: completed.id, numbers: [2] };
+  expect(matchesHandoff(context, proposal)).toBe(true);
+  expect(JSON.stringify(context)).not.toContain(id(1));
+  expect(JSON.stringify(context)).not.toContain('private');
+  for (const input of [
+    { ...proposal, numbers: [1, 1] },
+    { ...proposal, numbers: [1, 3] },
+    { ...proposal, state: 'in_progress' },
+    { ...proposal, operationId: id(99) },
+  ])
+    expect(matchesHandoff(context, input)).toBe(false);
+
+  const target = { subjectId: id(2), revision: 3, incarnationId: id(12) };
+  const file = { format: 'rezics.shelf-status/1', targets: [target], state: completed.id, accountId: selected.viewer };
+  expect(matchStatusFile(selected, file)).toEqual(proposal);
+  for (const input of [
+    { ...file, accountId: id(101) },
+    { ...file, targets: [target, target] },
+    { ...file, targets: [target, { ...target, subjectId: id(3) }] },
+    { ...file, targets: [{ ...target, incarnationId: id(13) }] },
+    { ...file, targets: [{ ...target, revision: 4 }] },
+    { ...file, confirmed: true },
+  ])
+    expect(matchStatusFile(selected, input)).toBeNull();
+});
+
+test('a subset needs its exact pending native preview and the same current audience, incarnation and revision', () => {
+  const target = statusTarget(selected.entries[1]!);
+  const selection = { state: completed.id, targets: [target] };
+  expect(matchesStatusTargets(selection.targets, selected.entries)).toBe(false);
+  const operation = {
+    id: id(50),
+    phase: 'preview',
+    action: 'set_status',
+    selectionKind: 'explicit',
+    selectionComplete: true,
+    cancelRequested: false,
+    state: completed.id,
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    counts: { targets: 1, pending: 1 },
+  } as BulkStatusOperation;
+  const row: BulkStatusTargetOutcome = {
+    ordinal: '0',
+    target: { family: 'subject', id: target.subjectId },
+    subjectId: target.subjectId,
+    memberId: null,
+    state: 'pending',
+    reason: null,
+    resultingMemberId: null,
+    deletion: null,
+    memberDeletion: null,
+  };
+  const fresh = {
+    ...target,
+    inventory: {
+      title: 'Winter Light',
+      subjectId: target.subjectId,
+      type: 'schema:Book',
+      edition: '',
+      status: target.state,
+      added: '',
+      finished: '',
+      lastActivity: '',
+    },
+  };
+  const result = { operation, outcomes: [row] };
+  expect(matchesStatusPreview(selection, operation.id, result, [fresh])).toBe(true);
+  expect(matchesStatusPreview(selection, operation.id, { operation, outcomes: [row, row] }, [fresh])).toBe(false);
+  for (const change of [{ audience: 'private' as const }, { incarnationId: id(42) }, { revision: 4 }])
+    expect(matchesStatusPreview(selection, operation.id, result, [{ ...fresh, ...change }])).toBe(false);
 });

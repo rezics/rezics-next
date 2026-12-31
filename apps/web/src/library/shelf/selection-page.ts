@@ -26,3 +26,6 @@ export async function readSelectionPage(
   );
   return page?.sessionSubject === viewer && samePersonalLibraryAddress(page.requested, requested) ? page.entries : null;
 }
+
+/** Re-read the exact current window after a suggested native preview. */
+export const statusSelectionReader = { read: readSelectionPage };

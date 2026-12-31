@@ -9,6 +9,10 @@ import {
   type BulkStatusPreviewRequest,
 } from '../../../library/bulk-status';
 import type { PersonalLibraryEntry, PersonalLibraryView } from '../../../library/shelf/entries-read';
+import { PersonalShelfOrigin, type ShelfOrigin } from '../../../library/shelf/personal-shelf-origin';
+import { createShelfLabelWork, PersonalShelfLabelSelection } from '../../../library/shelf/shelf-label-selection';
+import { statusSelectionReader } from '../../../library/shelf/selection-page';
+import { inventoryRow } from '../../../library/shelf/inventory/csv';
 import { PersonalLibraryPage } from '../../../library/shelf/entries-page';
 import { continueProgress } from '../../../library/continue/continue-read';
 import type { ContinueView } from '../../../library/continue/continue-source';
@@ -389,7 +393,7 @@ function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' | 
     },
   };
 }
-function statusResponses(loseConfirmation = false, count = 4) {
+function statusResponses(loseConfirmation = false, count = 4, shelf?: PersonalLibraryEntry[]) {
   const id = selectionId(500);
   const outcomes = (
     [
@@ -411,6 +415,9 @@ function statusResponses(loseConfirmation = false, count = 4) {
     memberDeletion: null,
   }));
   let state = '';
+  let targets: readonly string[] = [];
+  let confirmed = false;
+  let confirmationKey: string | undefined;
   const operation = (phase: BulkStatusOperation['phase']): BulkStatusOperation => {
     const landed = phase === 'completed' ? 1 : 0;
     return {
@@ -433,30 +440,38 @@ function statusResponses(loseConfirmation = false, count = 4) {
         targets: count,
         pending: landed ? 0 : count,
         reconciling: 0,
-        applied: landed ? count - 3 : 0,
-        no_effect: landed,
-        conflict: landed,
-        denied: landed,
+        applied: landed ? count - (shelf ? 0 : 3) : 0,
+        no_effect: shelf ? 0 : landed,
+        conflict: shelf ? 0 : landed,
+        denied: shelf ? 0 : landed,
         failed: 0,
         cancelled: 0,
       },
       summary: null,
       admittedAt: '2026-11-03T01:00:00.000Z',
       targetBoundAt: null,
-      expiresAt: '2026-11-04T01:00:00.000Z',
-      resultsExpireAt: '2026-11-05T01:00:00.000Z',
+      expiresAt: shelf ? new Date(Date.now() + 3600000).toISOString() : '2026-11-04T01:00:00.000Z',
+      resultsExpireAt: shelf ? new Date(Date.now() + 7200000).toISOString() : '2026-11-05T01:00:00.000Z',
       finishedAt: landed ? '2026-11-03T02:00:00.000Z' : null,
       reason: null,
     };
   };
   const preview = spyOn(bulkStatusSender, 'preview').mockImplementation(async ({ body }) => {
     const request = JSON.parse(body) as BulkStatusPreviewRequest;
-    expect(request.selection.targets.map((target) => target.subjectId)).toEqual(outcomes.map((item) => item.subjectId));
+    targets = request.selection.targets.map((target) => target.subjectId);
+    if (shelf) {
+      count = targets.length;
+      confirmed = false;
+      confirmationKey = undefined;
+    } else expect(targets).toEqual(outcomes.map((item) => item.subjectId));
     state = request.state;
     return operation('preview');
   });
-  const confirm = spyOn(bulkStatusSender, 'confirm').mockImplementation(async ({ operationId }) => {
+  const confirm = spyOn(bulkStatusSender, 'confirm').mockImplementation(async ({ operationId, idempotencyKey }) => {
     expect(operationId).toBe(id);
+    confirmationKey ??= idempotencyKey;
+    expect(idempotencyKey).toBe(confirmationKey);
+    confirmed = true;
     if (loseConfirmation) {
       loseConfirmation = false;
       throw new TypeError('Confirmation response lost');
@@ -465,7 +480,17 @@ function statusResponses(loseConfirmation = false, count = 4) {
   });
   const read = spyOn(bulkStatusSender, 'read').mockImplementation(async ({ operationId }) => {
     expect(operationId).toBe(id);
-    return { operation: operation('completed'), outcomes };
+    if (!shelf) return { operation: operation('completed'), outcomes };
+    return {
+      operation: operation(confirmed ? 'completed' : 'preview'),
+      outcomes: targets.map((subjectId, index) => ({
+        ...outcomes[0]!,
+        ordinal: String(index),
+        target: { family: 'subject' as const, id: subjectId },
+        subjectId,
+        state: confirmed ? ('applied' as const) : ('pending' as const),
+      })),
+    };
   });
   return () => {
     preview.mockRestore();
@@ -473,6 +498,86 @@ function statusResponses(loseConfirmation = false, count = 4) {
     read.mockRestore();
   };
 }
+
+function assistantEntries() {
+  const entries = selectionEntries([
+    'Winter Light',
+    'Night Ferry',
+    'Quiet Waters',
+    'North Star',
+    'Whisper',
+    'Winter Light',
+    'Atlas',
+  ]);
+  entries.forEach((entry, index) => {
+    entry.audience = index === 5 ? 'public' : 'private';
+    if (index === 0 || index === 5) {
+      entry.facts = { 'schema:datePublished': [{ kind: 'time', year: index === 0 ? 1997 : 2018 }] };
+      entry.workContext = prepareShelfWorkContext(entry, contextExampleRelease, getLocale());
+    }
+  });
+  return entries;
+}
+
+function assistantStory(changed: boolean): Story {
+  return {
+    ...selectionExample(),
+    beforeEach() {
+      setLibraryEntriesStoryMode('recorded');
+      const entries = assistantEntries();
+      const reset = statusResponses(true, entries.length, entries);
+      const read = spyOn(statusSelectionReader, 'read').mockImplementation(async () =>
+        entries.map((entry, index) => ({
+          subjectId: entry.subjectId,
+          revision: changed && index === 0 ? entry.revision + 1 : entry.revision,
+          incarnationId: entry.incarnationId!,
+          audience: entry.audience!,
+          inventory: inventoryRow(entry),
+        })),
+      );
+      return () => {
+        reset();
+        read.mockRestore();
+      };
+    },
+    render() {
+      const origin: ShelfOrigin = {
+        viewer: () => selectionId(990),
+        current: () => true,
+        capture: () => () => true,
+        watch: () => () => {},
+        headers: () => new Headers({ 'x-csrf-token': 'shelf-story' }),
+        version: () => 'shelf-story',
+      };
+      const locale = getLocale();
+      return (
+        <PatternStory visitor="Signed In" path="/library">
+          <AppShell>
+            <PersonalShelfOrigin.Provider value={origin}>
+              <PersonalShelfLabelSelection.Provider
+                value={{
+                  address: { locale, orderBy: 'lastActivity', direction: 'desc', state: null, type: null },
+                  selection: null,
+                  work: createShelfLabelWork(),
+                }}
+              >
+                <PersonalLibraryPage
+                  page={{ signedIn: true, entries: assistantEntries(), next: null }}
+                  continueState={{ state: 'loaded', entries: [], next: null }}
+                  locale={locale}
+                  display={{ layout: 'grid', size: 'm' }}
+                />
+              </PersonalShelfLabelSelection.Provider>
+            </PersonalShelfOrigin.Provider>
+          </AppShell>
+        </PatternStory>
+      );
+    },
+  };
+}
+
+export const AssistantStatus = assistantStory(false);
+export const AssistantStatusChanged = assistantStory(true);
 
 async function reviewSelection(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
