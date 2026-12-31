@@ -129,6 +129,15 @@ Already issued tokens keep their ordinary lifetime and Access checks. Use native
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
 
+## Optional catalogue review
+
+Leave `AUTH_CATALOGUE_REVIEW` unset by default. For the [private catalogue review host](../kernel/scripts/catalogue-agent/README.md),
+set it to `<installation>/<generation>` from the [Platform primary](../kernel/src/access/catalogue-review-installation.sql).
+Only the production issuer and audience pair can register this first-party client. The client ID
+includes a digest of the verified store and restore generation. Create-or-match requires exactly
+`subject:read`. No Website scopes, editor roles or product grants are created. Removing the setting
+stops registration. Retire old clients and sessions separately when withdrawing a deployment.
+
 ## Drive permissions
 
 Website consent includes the installed Drive actions. The [Drive grant pairs](../kernel/src/access/gates/README.md#drive)

@@ -15,7 +15,7 @@ import { issuerOrigin } from '../src/issuer.ts';
 import { hostedWebsiteEndpoints } from '../src/website-origins.ts';
 import { withAuthTransport } from '../src/rate-limit.ts';
 import { sanitizedClientIp } from '../src/turnstile.ts';
-import { mountedWebsiteConfiguration, registerUsageReviewers } from './website-composition.ts';
+import { mountedWebsiteConfiguration, registerCatalogueReview, registerUsageReviewers } from './website-composition.ts';
 import { accessActionCatalogue, declaredAccountActions } from '../../kernel/src/access/action-declarations.ts';
 import { vaultGrantorRegistration } from '../../kernel/scripts/vault-grantor.ts';
 
@@ -377,6 +377,12 @@ async function run() {
     stopAuth = host.stop;
     service = host.service;
     await registerUsageReviewers(service, catalogue);
+    await registerCatalogueReview(service, catalogue, process.env.AUTH_CATALOGUE_REVIEW, production.host, async () => {
+      const { withManagementReadSnapshot } = await import('../../kernel/src/access/management-read-connection.ts');
+      const { deadlineFor } = await import('../../kernel/src/request/deadline.ts');
+      const { default: store } = await import('../../kernel/src/access/catalogue-review-installation.sql');
+      return withManagementReadSnapshot(kernelPool, deadlineFor(5_000), (client) => store.run(client, {}));
+    });
     if (production.vault) {
       await service.internal.registerVaultClient(production.vault);
       await service.internal.registerClient(vaultGrantorRegistration);
