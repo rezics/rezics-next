@@ -7,6 +7,9 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
 import { bodySearch, hostedBookHref, hostedBookLanguageSearch } from './address';
 import { withBookCatalogueReturn, type BookCatalogueReturn } from './catalogue-navigation';
+import { checkpointPassageChapter } from './passage-bookmarks';
+import { ChapterChangeAction } from './chapter-change-action';
+import type { BookReaderNavigation } from './reader-state';
 import { HostedBookCheckpointControls, type CheckpointDestination } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
@@ -95,6 +98,7 @@ export type HostedBookCheckpointProps = {
   locale: Locale;
   isCurrent: () => boolean;
   reload: () => void;
+  openChapter?: BookReaderNavigation;
   navigate?: (href: string, keyboard?: boolean) => void;
   position: CheckpointPosition & Partial<Pick<ReaderPassagePosition, 'passageText'>>;
   fromChapterStart?: boolean;
@@ -115,6 +119,7 @@ export function HostedBookCheckpoint({
   locale,
   isCurrent,
   reload,
+  openChapter,
   navigate,
   position,
   fromChapterStart = false,
@@ -672,6 +677,31 @@ export function HostedBookCheckpoint({
           ending,
         )
       : null;
+  function reviewChanges() {
+    if (
+      !openChapter ||
+      page.kind !== 'chapter' ||
+      value?.state !== 'saved' ||
+      busy ||
+      blocked ||
+      comparison ||
+      replacement
+    )
+      return null;
+    const chapter = checkpointPassageChapter(value);
+    if (!chapter) return null;
+    return (
+      <ChapterChangeAction
+        page={page}
+        viewer={{ kind: 'session', subject: viewer }}
+        locale={locale}
+        current={owner.current}
+        navigate={openChapter}
+        chapter={chapter}
+        boundary={{ kind: 'checkpoint', subjectId, revision: value.revision }}
+      />
+    );
+  }
   return (
     <>
       {updates}
@@ -703,6 +733,7 @@ export function HostedBookCheckpoint({
         saved={value?.state === 'saved'}
         withheld={withheldResume !== null}
         resume={resume}
+        changes={reviewChanges()}
         navigate={navigate}
         publicContentsHref={withheldResume?.publicContentsHref}
         busy={busy}

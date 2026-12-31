@@ -1136,6 +1136,7 @@ export function HostedBookVisitView({
         )}
         renderQuote={(page, current, article) => (
           <ChapterQuote
+            navigate={open}
             viewer={viewer}
             key={JSON.stringify(page.address)}
             page={page}
@@ -1218,6 +1219,7 @@ export function HostedBookVisitView({
                   <>
                     {subjectId && (
                       <HostedBookCheckpoint
+                        openChapter={open}
                         ending={ending}
                         returnToList={savedExit?.preview === false ? savedExit.go : undefined}
                         fromChapterStart={!!memo || location?.search.start === 'chapter'}
@@ -1296,6 +1298,8 @@ export function HostedBookVisitView({
                 return (
                   <>
                     <AccountPassageBookmarks
+                      page={page}
+                      openChapter={open}
                       title={page.title}
                       reopen={reopen}
                       key={viewer.subject}

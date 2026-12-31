@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { nativeBodyTarget } from './languages';
-import { readingAddressSchema, sameReadingTarget } from './checkpoint-api';
+import { checkpointBody, readingAddressSchema, sameReadingTarget, type CheckpointView } from './checkpoint-api';
 import { hostedId } from './native-api';
 import type { BookChapterPage } from './source';
 
@@ -28,6 +28,23 @@ export function passageBookmarkChapterOf(page: BookChapterPage): PassageBookmark
     occurrenceId: selection.occurrenceId,
     ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
     ...nativeBodyTarget(selection.body),
+  };
+}
+
+/** Resolve the canonical language without copying the private checkpoint position into the chapter. */
+export function checkpointPassageChapter({
+  address,
+  resume,
+}: Extract<CheckpointView, { state: 'saved' }>): PassageBookmarkChapter | null {
+  if (resume.availability !== 'available') return null;
+  const { catalogueId, publicationRevisionId, occurrenceId } = address;
+  const bodyLanguage = address.bodyLanguage ?? resume.canonicalLanguage;
+  return {
+    catalogueId,
+    publicationRevisionId,
+    occurrenceId,
+    ...(bodyLanguage === undefined ? {} : { bodyLanguage }),
+    ...nativeBodyTarget(checkpointBody(address)),
   };
 }
 

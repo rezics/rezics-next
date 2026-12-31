@@ -25,6 +25,23 @@ replaced session retires the request. The source receives no selection or privat
 body revision, passage count and range digest. A mismatch leaves the ordinary chapter link usable
 without searching elsewhere for similar words.
 
+## Compare a changed chapter
+
+Open **Saved Chapter Changes** in [Installed Reader](../../stories/book/reader/installed-reader.stories.tsx).
+In Bookmarks, choose **Changes before my place**. Check the lantern wording, then go back one change.
+The skiff moves while its words stay the same. Check both exact versions, then return to the lanterns
+and ask for a comparison. The request must omit the letter, the other passages, the block ID and all
+account information. Try citing the earlier words on both sides. Only a reply citing both excerpts
+correctly should reach review. Keep reading here, then reopen the comparison and choose the current
+chapter. Bookmarks must still offer the earlier place. Open the earlier chapter and compare
+the named account bookmark. It stops before the lanterns and offers two order changes. Select the
+whole lantern sentence to compare its wording, close the sheet and check the exact restored selection.
+
+Use **Unmatched Saved Place** for an identical sentence with a replaced block ID and **Withdrawn Saved
+Place** for lost historical access. Neither permits an assistant request or a guessed difference.
+The [regression cases](../../../tests/hosted-book-chapter-changes.test.ts) also cover crossed boundaries,
+concealed text, repeated words, long passages, release changes during the read and invalid evidence.
+
 ## Bounds and evidence
 
 The Subject catalogue chooser retains eight observed predecessor coordinates plus current/staged

@@ -12,6 +12,49 @@ cannot appear in a shared link.
 Keep the article visible while the reader inspects, saves or clears a position.
 Check the current account and chapter before acting on a saved block.
 
+### Review changes at a saved place
+
+Open **Bookmarks** in the saved chapter or the current version of the same chapter.
+Choose **Changes before my place** beside an earlier checkpoint. For a named account bookmark,
+open its original chapter and choose **Changes before this bookmark**. The reader starts with
+the closest paired change before the saved block. Use **Previous change** and **Next change**
+to move through the changes in the order you originally read them. If the paired wording and order
+match, the last paired passage is available for a recap. A chapter-only checkpoint has no passage
+boundary. A save at the first paragraph has no earlier text.
+
+To review a smaller range, reopen the earlier quotation or select text in the earlier publication
+and choose **Compare selection**. A partial selection must still match exactly in the same block.
+If its surrounding text changed, the words must appear only once on each side. Selecting an entire
+paragraph can also show revised wording within the same paragraph when its ending is unique, the final word and
+punctuation match, the sentence count stays the same and both versions fit. The reader leaves a missing or ambiguous match unresolved.
+[Ask assistant](reading.md#ask-about-a-passage) remains available for the original selection alone.
+
+Check both versions under **Publication details**. **Ask your assistant** passes the two shown
+excerpts, their exact chapter addresses, visible passage numbers and UTF-16 ranges with your question.
+The assistant can recap or compare these excerpts. Its reply must cite both. The review marks the
+supporting words on each side. Changing passages or closing the review retires the request. A recap
+makes no edit to Notes, quotations or bookmarks. **Keep reading here** closes the review. Opening the
+other chapter starts an explicit visit to that publication and keeps your language preferences.
+Save a new place separately.
+
+The [private review](native-chapter-change.ts) rechecks the viewer, checkpoint revision or bounded
+account bookmark list and the admitted [published occurrences](chapter-change-read.ts). An account
+bookmark must still point to the expected block, even when its name and ID are unchanged. A selected
+quotation supplies a block ID, offset, length and digest in a private Web request. Content receives only
+publication and chapter selectors. Each review step reads at most two canonical chapter bodies
+(up to 2 MiB each), verifies both digests and returns at most one [paired excerpt](chapter-change.ts)
+of up to 240 UTF-16 units per side. It never requests a neighbour or chapter list. Before showing a
+reply or switching editions it verifies the exact pair again. A temporary failure can retry. A changed
+save or head requires a fresh visit. Unavailable historical evidence cannot support a text comparison.
+
+A saved position identifies the beginning of a block. Stop before the same stable block in both
+editions. Compare only visible top-level paragraphs or headings with shared IDs, the same occurrence,
+source and language. Blocks found on only one side might have crossed the reading boundary. Leave them
+out. A change of paragraph number alone cannot prove reordering. The reader checks the relative order
+of shared IDs. A changed parent establishes a chapter move independently of wording. An excerpt of
+a long passage centers on its first difference. Neither matching details nor matching excerpts prove
+that the whole chapter is unchanged.
+
 ### Passage bookmarks
 
 Open **Bookmarks** at the paragraph to remember and choose **Add current position**. Use the first visible block

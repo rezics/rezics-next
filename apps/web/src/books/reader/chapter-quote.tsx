@@ -3,6 +3,8 @@ import { AddQuote } from '../../features/catalogue/quotation/add-quote';
 import { selectedQuotation } from '../../knowledge/quotation-location';
 import type { Locale } from '../../paraglide/runtime.js';
 import { exactChapter, hostedBookHref, hostedBookSearch } from './address';
+import { ChapterChangeAction } from './chapter-change-action';
+import type { BookReaderNavigation } from './reader-state';
 import { isVisibleChapterBlock } from './chapter-find-text';
 import type { HostedBookViewer } from './native-read';
 import { ReaderHandoff, type CheckReading } from './reader-handoff';
@@ -15,9 +17,11 @@ export function ChapterQuote({
   locale,
   viewer,
   check,
+  navigate,
 }: {
   viewer: HostedBookViewer;
   check?: CheckReading;
+  navigate?: BookReaderNavigation;
   page: BookChapterPage;
   current: () => boolean;
   article: RefObject<HTMLElement | null>;
@@ -57,6 +61,16 @@ export function ChapterQuote({
         viewer={viewer}
         check={check}
       />
+      {navigate && (
+        <ChapterChangeAction
+          page={page}
+          locale={locale}
+          current={current}
+          viewer={viewer}
+          article={article}
+          navigate={navigate}
+        />
+      )}
       <AddQuote
         locale={locale}
         title={page.title}

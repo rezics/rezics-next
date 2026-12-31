@@ -21,16 +21,23 @@ import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { prepareHostedBookProgressReturn } from '../../../kernel/fake/hosted-book-progress-return';
 import {
   afterwordCatalogue,
+  comparisonStoryChapter,
+  type ChapterChangeStory,
   prepareWithdrawnRelease,
   releaseStoryChapter,
   releaseStoryChapterTitle,
   type ReleaseStoryEdition,
 } from '../../../kernel/fake/hosted-book-release-story';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
-import { chapterReaderId, prepareFirstChapterSave } from '../../../kernel/fake/library-checkpoint-story';
+import {
+  chapterReaderId,
+  prepareFirstChapterSave,
+  prepareChangedChapter,
+} from '../../../kernel/fake/library-checkpoint-story';
 import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import {
+  harborBook,
   catalogueStressChapterTitle,
   catalogueStressPartLabel,
   catalogueStressVolume,
@@ -308,6 +315,33 @@ export const EarlierPublishedVersion: Story = {
     await expect(heading).toHaveAccessibleDescription(m.book_reader_earlier_published_version());
   },
 };
+
+function SavedPlace({ mode }: { mode: ChapterChangeStory }) {
+  const { address } = use(comparisonStoryChapter(mode, mode === 'withdrawn' ? 'current' : 'earlier'));
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={hostedBookAddressHref(address, 'en', null, harborBook.id)}
+      prepareFixture={() => prepareLibrary('populated', prepareChangedChapter(mode))}
+    />
+  );
+}
+
+const placeStory = (mode: ChapterChangeStory): Story => ({
+  decorators: [scrollMode],
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <Suspense fallback={null}>
+      <SavedPlace mode={mode} />
+    </Suspense>
+  ),
+});
+
+export const SavedChapterChanges: Story = placeStory('revised');
+export const UnmatchedSavedPlace: Story = placeStory('uncertain');
+export const WithdrawnSavedPlace: Story = placeStory('withdrawn');
 
 export const OriginalContents: Story = {
   render: () => <PageStory visitor="Signed Out" path={hostedBookHref(afterwordCatalogue, getLocale())} />,

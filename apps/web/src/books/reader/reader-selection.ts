@@ -86,3 +86,20 @@ export async function readerLinks(
     })),
   );
 }
+
+export function restoreReaderSelection(selection: ReaderSelection, button: HTMLElement | null) {
+  const { block } = selection;
+  const document = block.ownerDocument;
+  if (document.activeElement !== document.body && document.activeElement !== block && document.activeElement !== button)
+    return;
+  const range = selection.range();
+  if (!range) return;
+  if (!block.hasAttribute('tabindex')) {
+    block.tabIndex = -1;
+    block.addEventListener('blur', () => block.removeAttribute('tabindex'), { once: true });
+  }
+  block.focus({ preventScroll: true });
+  const target = document.getSelection();
+  target?.removeAllRanges();
+  target?.addRange(range);
+}
