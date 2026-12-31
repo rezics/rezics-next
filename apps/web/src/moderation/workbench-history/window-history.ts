@@ -63,6 +63,7 @@ export class WorkbenchHistoryWindows {
     move: WorkbenchWindowMove | 'retry',
     source?: HTMLElement,
     keyboard = false,
+    targetPage?: number,
   ) {
     const input = {
       visitId,
@@ -71,8 +72,9 @@ export class WorkbenchHistoryWindows {
       ...(source ? { source } : {}),
       keyboard,
     };
-    const previous = this.windows.previousAddress(visitId, input.search);
-    const started = move === 'retry' ? this.windows.beginRetry(input) : this.windows.beginMove({ ...input, move });
+    const previous = this.windows.previousAddress(visitId, input.search, targetPage);
+    const started =
+      move === 'retry' ? this.windows.beginRetry(input) : this.windows.beginMove({ ...input, move, targetPage });
     if (!started) return null;
     this.staged = true;
     this.closeRow = undefined;

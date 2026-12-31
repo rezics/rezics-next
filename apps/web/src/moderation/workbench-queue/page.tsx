@@ -202,9 +202,23 @@ export function WorkbenchPage({
     }
     onSearch(next);
   }
-  function historyMove(move: WorkbenchWindowMove | 'retry', source?: HTMLButtonElement, keyboard = false) {
+  function historyMove(
+    move: WorkbenchWindowMove | 'retry',
+    source?: HTMLButtonElement,
+    keyboard = false,
+    targetPage?: number,
+  ) {
     if (!isCurrent()) return;
-    const next = historyWindows?.begin(navigation?.visitId, search, data, locale.current, move, source, keyboard);
+    const next = historyWindows?.begin(
+      navigation?.visitId,
+      search,
+      data,
+      locale.current,
+      move,
+      source,
+      keyboard,
+      targetPage,
+    );
     if (!next) return;
     if (move === 'retry') onRetry?.();
     else if (move === 'refresh') void refresh();
@@ -218,16 +232,18 @@ export function WorkbenchPage({
     historyWindows?.closing(search.historyDecision);
     navigateSearch(next);
   }
-  function windowMove(move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard = false) {
+  function windowMove(move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard = false, targetPage?: number) {
     if (!isCurrent() || !windowHistory || !navigation?.visitId || !windowFence) return;
     if (move === 'next' && (!page.next || page.next.length > 4096)) return;
-    if (move === 'previous' && windowHistory.previousAddress(navigation.visitId, search) === undefined) return;
+    if (move === 'previous' && windowHistory.previousAddress(navigation.visitId, search, targetPage) === undefined)
+      return;
     if (
       !windowHistory.beginMove({
         visitId: navigation.visitId,
         search,
         fence: windowFence,
         move,
+        targetPage,
         ...(source ? { source } : {}),
         keyboard,
       })
@@ -247,7 +263,7 @@ export function WorkbenchPage({
       onSearch(workbenchSearch({ ...search, cursor: page.next }));
       return;
     }
-    const cursor = windowHistory.previousAddress(navigation.visitId, search);
+    const cursor = windowHistory.previousAddress(navigation.visitId, search, targetPage);
     onSearch(workbenchSearch({ ...search, cursor: cursor ?? undefined }));
   }
   function retryWindow(source?: HTMLButtonElement, keyboard = false) {

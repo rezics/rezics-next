@@ -167,13 +167,13 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { name: m.moderation_workbench_history() });
-    const next = view.getByRole('button', { name: m.threads_next_page() });
+    const next = view.getByRole('button', { name: m.library_window_number({ page: 2 }) });
     next.focus();
     await userEvent.keyboard('{Enter}');
     await view.findByText(m.moderation_history_empty());
     await waitFor(() => expect(view.getByRole('heading', { name: m.moderation_workbench_history() })).toHaveFocus());
 
-    const previous = view.getByRole('button', { name: m.moderation_workbench_previous() });
+    const previous = view.getByRole('button', { name: m.library_window_number({ page: 1 }) });
     previous.focus();
     await userEvent.keyboard('{Enter}');
     const inspect = await view.findByRole('button', { name: m.moderation_history_open_receipt() });
@@ -184,7 +184,7 @@ export const Populated: Story = {
     close.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(view.getByRole('button', { name: m.moderation_history_open_receipt() })).toHaveFocus());
-    const back = view.getByRole('button', { name: m.moderation_workbench_history_return() });
+    const back = await view.findByRole('button', { name: m.moderation_workbench_history_return() });
     back.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvasElement.querySelector('#workbench-queue-reports')).toHaveFocus());
@@ -230,7 +230,7 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.moderation_workbench_denied());
-    await expect(view.queryByRole('button', { name: m.threads_next_page() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.library_window_number({ page: 2 }) })).toBeNull();
     await expect(view.queryByRole('button', { name: m.moderation_history_open_receipt() })).toBeNull();
   },
 };

@@ -40,7 +40,7 @@ import { RelatedReports } from './related-reports-view';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
 import type { WorkbenchWindowMove, WorkbenchWindowRetry, WorkbenchWindowView } from './window-history';
-import { WorkbenchWindowNavigation } from './window-navigation';
+import { WorkbenchWindowNavigation, type WindowClick } from './window-navigation';
 
 const control = moderationControl;
 
@@ -74,11 +74,21 @@ export type WorkbenchViewProps = {
   onUnresolvedAppealChange?: (unresolved: boolean) => void;
   refreshBlocked?: boolean;
   historyWindow?: WorkbenchWindowView;
-  onHistoryMove?: (move: WorkbenchWindowMove | 'retry', source?: HTMLButtonElement, keyboard?: boolean) => void;
+  onHistoryMove?: (
+    move: WorkbenchWindowMove | 'retry',
+    source?: HTMLButtonElement,
+    keyboard?: boolean,
+    targetPage?: number,
+  ) => void;
   onHistoryClose?: (source: HTMLButtonElement, keyboard: boolean) => void;
   queueWindow?: WorkbenchWindowView;
   retryWindow?: WorkbenchWindowRetry;
-  onWindowMove?: (move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard?: boolean) => void;
+  onWindowMove?: (
+    move: WorkbenchWindowMove,
+    source?: HTMLButtonElement,
+    keyboard?: boolean,
+    targetPage?: number,
+  ) => void;
   onRetryWindow?: (source?: HTMLButtonElement, keyboard?: boolean) => void;
   onOpenCase?: (item: WorkbenchCaseActivation, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
   onReturnAppeal?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
@@ -265,10 +275,7 @@ export function WorkbenchView({
   const usesCursorPaging = search.queue === 'appeals' || scope.kind === 'catalogue';
   const showFirst = usesCursorPaging && Boolean(search.cursor);
   const related = isWindowQueue && page.state === 'ready' ? relatedReportAnchors(page.cases) : undefined;
-  const leaveFor = (
-    event: MouseEvent<HTMLButtonElement>,
-    proceed: (source: HTMLButtonElement, keyboard: boolean) => void,
-  ) => {
+  const leaveFor = (event: WindowClick, proceed: (source: HTMLButtonElement, keyboard: boolean) => void) => {
     const source = event.currentTarget;
     const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
     departure.requestNavigation(() => proceed(source, keyboard));
@@ -279,7 +286,9 @@ export function WorkbenchView({
       windows={queueWindow}
       hasNext={page.state === 'ready' && Boolean(next)}
       bordered
-      onMove={(move, event) => leaveFor(event, (source, keyboard) => onWindowMove?.(move, source, keyboard))}
+      onMove={(move, event, targetPage) =>
+        leaveFor(event, (source, keyboard) => onWindowMove?.(move, source, keyboard, targetPage))
+      }
       onRetry={onRetryWindow ? (event) => leaveFor(event, onRetryWindow) : undefined}
     />
   );

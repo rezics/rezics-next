@@ -1,3 +1,5 @@
+import { PageButton, numberedPageClass } from '@rezics/ui/page-navigation';
+import { RetainedPageNumbers } from '../../search/visited-page-navigation';
 import type { MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -12,7 +14,7 @@ const retryLabels = {
   current: m.moderation_workbench_retry_current,
 } satisfies Record<WorkbenchWindowRetry, () => string>;
 
-type WindowClick = MouseEvent<HTMLButtonElement>;
+export type WindowClick = Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>;
 
 export function WorkbenchWindowNavigation({
   label,
@@ -26,14 +28,40 @@ export function WorkbenchWindowNavigation({
   windows?: WorkbenchWindowView | undefined;
   hasNext?: boolean;
   bordered?: boolean;
-  onMove: (move: WorkbenchWindowMove, event: WindowClick) => void;
+  onMove: (move: WorkbenchWindowMove, event: WindowClick, targetPage?: number) => void;
   onRetry?: ((event: WindowClick) => void) | undefined;
 }) {
   if (!hasNext && !windows?.previous && !windows?.refresh && !windows?.first && !(windows?.retry && onRetry))
     return null;
+  const position = windows?.position;
+  const select = (number: number, event: WindowClick) => {
+    if (!position) return;
+    if (number === 1) onMove('first', event);
+    else if (number < position.page) onMove('previous', event, number);
+    else if (number === position.page + 1 && hasNext) onMove('next', event);
+  };
   return (
     <nav aria-label={label} className={`flex min-w-0 flex-wrap gap-2${bordered ? ' border-t pt-4' : ''}`}>
-      {windows?.previous ? (
+      {position && (hasNext || position.page > 1) ? (
+        <RetainedPageNumbers
+          page={position.page}
+          from={position.from <= 2 ? 1 : position.from}
+          to={position.page + Number(hasNext)}
+          position={m.library_window_number({ page: position.page })}
+          onJump={(number, currentTarget) => select(number, { currentTarget, detail: 0 })}
+        >
+          {(number) => (
+            <PageButton
+              className={numberedPageClass}
+              aria-label={m.library_window_number({ page: number })}
+              onClick={(event) => select(number, event)}
+            >
+              {number}
+            </PageButton>
+          )}
+        </RetainedPageNumbers>
+      ) : null}
+      {!position && windows?.previous ? (
         <Button
           type="button"
           variant="outline"
@@ -43,7 +71,7 @@ export function WorkbenchWindowNavigation({
           {m.moderation_workbench_previous()}
         </Button>
       ) : null}
-      {hasNext ? (
+      {!position && hasNext ? (
         <Button
           type="button"
           variant="outline"
@@ -63,7 +91,7 @@ export function WorkbenchWindowNavigation({
           {m.moderation_workbench_refresh_window()}
         </Button>
       ) : null}
-      {windows?.first ? (
+      {windows?.first && (!position || position.from > 2) ? (
         <Button
           type="button"
           variant="outline"
