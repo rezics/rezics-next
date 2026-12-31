@@ -18,9 +18,9 @@ export interface ContinuitySelection {
   assistantId: string;
 }
 
-const count = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+export const count = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 export const version = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
-const position = t.Integer({ minimum: 1, maximum: 20 });
+export const position = t.Integer({ minimum: 1, maximum: 20 });
 export const picks = t.Array(position, { maxItems: 20, uniqueItems: true });
 export const reasons = t.Array(t.Object({ position, text: t.String({ maxLength: 160, pattern: '\\S' }) }, closed), {
   maxItems: 20,
@@ -31,7 +31,7 @@ export const scope = t.Union([
 ]);
 export type ContinuityScope = Static<typeof scope>;
 
-const shelfItem = t.Object(
+export const shelfItem = t.Object(
   {
     kind: t.Literal('shelf'),
     subjectId: id,
@@ -42,7 +42,7 @@ const shelfItem = t.Object(
   closed,
 );
 const decimal = t.String({ pattern: '^[0-9]{1,20}$' });
-const change = t.Object(
+export const change = t.Object(
   {
     kind: t.Literal('collection'),
     changeNo: decimal,
@@ -89,7 +89,7 @@ const pendingLink = t.Object(
   closed,
 );
 export type PendingLink = Static<typeof pendingLink>;
-const state = t.Union([t.Literal('running'), t.Literal('paused'), t.Literal('completed'), t.Literal('cancelled')]);
+export const state = t.Union([t.Literal('running'), t.Literal('paused'), t.Literal('completed'), t.Literal('cancelled')]);
 const task = t.Object(
   {
     taskId: id,

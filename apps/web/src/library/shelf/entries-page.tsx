@@ -5,9 +5,10 @@ import { ShelfPagination, VisitedPages } from './shelf-pagination';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
 import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../../search/result-empty-state';
-import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
+import { lazy, Suspense, useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { DocumentMenu } from '../../features/document-menu';
 import { Menu } from '@rezics/ui/menu';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ActionBar, ListToolbar } from '@rezics/ui/toolbar';
 import { ManageRecordVisibility } from '../record-links';
 import {
@@ -72,6 +73,7 @@ import {
 import type { EntriesWindowControls } from './entries-window-navigation';
 
 type Display = ShelfDisplay;
+const TaskReview = lazy(() => import('./task-review'));
 
 const shelfRecoveryAction = buttonVariants({
   variant: 'outline',
@@ -262,6 +264,8 @@ export function PersonalLibraryPage({
   const hydrated = useHydrated();
   // Keep the write lease while a predicate replaces rows or temporarily shows no matches.
   const [fallbackLease] = useState(shelfMutationLease);
+  const [reviewOpen, showReview] = useState(false);
+  const organize = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLElement>(null);
   const rememberSort = useShelfSortReturn(results, isCurrent);
   const mutationLease = originatingLease ?? fallbackLease;
@@ -401,7 +405,7 @@ export function PersonalLibraryPage({
           ? currentContinue.entries
           : undefined
         : continueEntries;
-  const organization = (
+  const organization = (close?: () => void) => (
     <div className="ui-menu-list min-w-0">
       {landing ? (
         <Exposure operation="progress_session.list">
@@ -438,6 +442,19 @@ export function PersonalLibraryPage({
         />
       ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
+      {close && entriesAdmitted && (
+        <button
+          type="button"
+          className="ui-menu-row"
+          aria-haspopup="dialog"
+          onClick={() => {
+            close();
+            if (isCurrent?.() ?? true) showReview(true);
+          }}
+        >
+          {m.library_task_review_title()}
+        </button>
+      )}
       <a className="ui-menu-row border-t" href={`/${locale}/settings#shelf`}>
         {m.settings_shelf_heading()}
       </a>
@@ -668,6 +685,7 @@ export function PersonalLibraryPage({
               title={m.library_shelf_organize()}
               trigger={
                 <Button
+                  ref={organize}
                   className="ui-control-sm max-[28rem]:px-0"
                   variant="ghost"
                   size="sm"
@@ -681,7 +699,7 @@ export function PersonalLibraryPage({
               content={organization}
             />
           ) : (
-            <DocumentMenu title={m.library_shelf_organize()}>{organization}</DocumentMenu>
+            <DocumentMenu title={m.library_shelf_organize()}>{organization()}</DocumentMenu>
           )}
           {hydrated && <WishList locale={locale} compact />}
           {offerDiscovery ? null : (
@@ -716,6 +734,23 @@ export function PersonalLibraryPage({
         </header>
       }
     >
+      {hydrated && entriesAdmitted && (
+        <ResponsiveDialog
+          open={reviewOpen}
+          onOpenChange={showReview}
+          title={m.library_task_review_title()}
+          description={m.library_task_review_subtitle()}
+          closeLabel={m.library_destination_close()}
+          finalFocus={() => organize.current ?? false}
+          className="sm:max-w-xl"
+        >
+          {reviewOpen && (
+            <Suspense fallback={<p role="status">{m.discovery_loading()}</p>}>
+              <TaskReview key={currentHref} current={isCurrent ?? (() => true)} />
+            </Suspense>
+          )}
+        </ResponsiveDialog>
+      )}
       {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
       {summary && !titleTerm ? <ShelfSummaryNotice summary={summary} /> : null}

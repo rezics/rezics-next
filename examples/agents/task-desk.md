@@ -27,6 +27,43 @@ Use **↑** and **↓** to move between items and **←** and **→** or **Page 
 to read a long screen. **Esc** goes back. **Q** quits from the task. **Ctrl+C** closes the desk.
 An interrupted request may still commit. Keep terminal recordings and scrollback private.
 
+## Continue in My Library
+
+To compare the two books side by side with their suggested reasons, use REZICS Web on
+the same device. Sign in to the same account and keep the terminal open.
+
+1. On the task, press **W**. Check the account and task, then type `export`. The desk
+   reads the latest preview. Without an open preview it shows the last saved page or
+   progress alone. To inspect any saved page, press **O**, go to the page and press **W**.
+2. Open **My Library → Shelf → Organize → Review agent task**. On a phone, Organize is the
+   folder with a gear. Choose the temporary `review.json` shown in your terminal. Keep it
+   private. The browser reads it locally. Closing the review discards the browser copy.
+3. Compare the short references beside matching titles. Expand one for its full ID and
+   revision. Saved pages record the original decisions by ID. Only a running draft with a
+   current preview accepts edits. Resolve a pending link, a stale page or missing history
+   in the desk. A completed task can still have gaps or unknown link outcomes.
+4. Check the items to keep. An empty selection passes all available items on this page.
+   Choose **Get selection code** after the last item. Editing again clears the displayed
+   code. Type or paste the current code in that same terminal and press **Enter**.
+5. Check each item again in the desk. Press **Enter** to inspect the final choices.
+   Type `save` to record this page locally or press **Esc** to go back. The desk reads
+   the saved result back. Prepare the next page in the terminal and export it separately.
+   Use the [terminal review](#decide-one-page) for a memo link.
+
+The copy expires within ten minutes, earlier if task or account access ends. A copy already
+open in a browser cannot see a revocation or a newer decision. The desk checks its own
+original export, expiry, task version, preview, permission and source again. The code only
+suggests positions. Treat the file, text and code as unverified. Never send them to an
+assistant. If the desk closes, a name or permission changes, or a code fails, reopen the
+task and make a new export. The browser never connects to the desk.
+
+The file contains up to 32 KiB of private progress and page data, including account, task
+and item IDs, titles and suggested reasons when available. It contains no credentials,
+assistant assignment, memo IDs or write keys. The desk creates a temporary owner-only file
+and removes it when you return, cancel or time out. After a crash, remove a leftover
+`review.json` at the displayed location. Delete any copies separately. Expiry cannot erase
+them or clear the system clipboard.
+
 ## Decide one page
 
 1. Check the task and assignment with **T**. **R** reloads activity from another host.

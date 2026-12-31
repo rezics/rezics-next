@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { parseTaskReview, readTaskSelection, taskSelectionCode } from '@rezics/client/task-review';
 import {
   createContinuityHost,
   purgeContinuity,
@@ -13,6 +14,7 @@ import {
 import { mcpSession } from './cli.ts';
 import { openContinuityStore } from './reader-store.ts';
 import { runTaskDesk } from './task-desk.ts';
+import { taskSnapshot, webReview } from './task-web.ts';
 import type { Screen } from './task-terminal.ts';
 
 const token = (sub: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
@@ -478,4 +480,98 @@ test('the desk edits one suggestion, backs out of a memo link and reads back bot
     expect(lines(screens.at(-4)!)).toContain(f.rows[6]!.subjectId);
     expect(lines(screens.at(-3)!)).toContain(first.subjectId);
     expect(lines(screens.at(-2)!)).toContain(f.rows[6]!.subjectId);
+  }));
+
+test('a Library selection belongs to one export and still needs an exact owner decision', () =>
+  review(7, async (f) => {
+    const owner = f.owner();
+    const settings = { ...f.connection, ...f.selection() };
+    f.rows[0]!.subject = null;
+    const task = await owner.start({ kind: 'shelf', memoId: f.memo.memoId });
+    await owner.step(task.version);
+    const view = await owner.status();
+    const { file } = await taskSnapshot(settings, owner, view.version);
+    const title = f.rows[1]!.subject!.label;
+    f.rows[1]!.subject!.label = f.memo.memoId;
+    await expect(taskSnapshot(settings, owner, view.version)).rejects.toThrow();
+    f.rows[1]!.subject!.label = title;
+    const serialize = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+    const bytes = serialize(file);
+    for (const privateValue of [settings.assistantId, f.memo.memoId, f.memo.versionId, f.connection.token])
+      expect(JSON.stringify(file)).not.toContain(privateValue);
+    expect(() => parseTaskReview(bytes, crypto.randomUUID())).toThrow();
+    expect(() => parseTaskReview(serialize({ ...file, approved: true }), file.accountId)).toThrow();
+    expect(() => parseTaskReview(serialize({ ...file, expiresAt: Date.now() }), file.accountId)).toThrow();
+    await expect(taskSelectionCode(file, [1])).rejects.toThrow();
+    const previous = await taskSelectionCode(file, [2]);
+    const changed = structuredClone(file);
+    const row = changed.page!.items[1]!;
+    if (row.kind !== 'shelf') throw Error();
+    row.title = 'Other book';
+    await expect(readTaskSelection(file, await taskSelectionCode(changed, [2]))).rejects.toThrow();
+
+    let path = '';
+    let prompts = 0;
+    const returned = await webReview(settings, owner, view, [], async (screen) => {
+      if (screen.confirm === 'export') return 'export';
+      if (screen.code) {
+        path = String(screen.lines[1]);
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+        if (!prompts++) return previous;
+        const current = parseTaskReview(readFileSync(path), settings.accountId);
+        return taskSelectionCode(current, [2, 6]);
+      }
+      expect(existsSync(path)).toBe(false);
+      expect((await owner.status()).pages).toBe(0);
+      if (screen.confirm === 'save') {
+        expect(screen.lines.join(' ')).toContain(f.rows[5]!.subjectId);
+        return 'save';
+      }
+      expect(screen.keys.m).toBeUndefined();
+      return 'enter';
+    });
+    expect(prompts).toBe(2);
+    expect(returned).toBe(1);
+    expect((await owner.outcomes(1)).outcomes.map((row) => row.outcome)).toEqual([
+      'unavailable',
+      'selected',
+      'passed',
+      'passed',
+      'passed',
+      'selected',
+    ]);
+    const saved = await taskSnapshot(settings, owner, (await owner.status()).version, 1);
+    await expect(taskSelectionCode(saved.file, [2])).rejects.toThrow();
+    expect(f.writes).toHaveLength(0);
+  }));
+
+test('a renamed Subject or a changed assignment invalidates a returning Web selection before approval', () =>
+  review(2, async (f) => {
+    const owner = f.owner();
+    const settings = { ...f.connection, ...f.selection() };
+    await owner.start({ kind: 'shelf' });
+    await owner.step(1);
+    for (const change of ['title', 'assignment']) {
+      const view = await owner.status();
+      let approvals = 0;
+      let returned = false;
+      await expect(
+        webReview(settings, owner, view, [], async (screen) => {
+          if (screen.confirm === 'export') return 'export';
+          if (!screen.code) {
+            approvals++;
+            return 'escape';
+          }
+          const file = parseTaskReview(readFileSync(String(screen.lines[1])), settings.accountId);
+          const code = await taskSelectionCode(file, [2]);
+          if (change === 'title') f.rows[1]!.subject!.label = 'Changed while reviewing';
+          else owner.control(view.version, 'takeover');
+          returned = true;
+          return code;
+        }),
+      ).rejects.toThrow();
+      expect(returned).toBe(true);
+      expect(approvals).toBe(0);
+    }
+    expect(await owner.status()).toMatchObject({ state: 'paused', pages: 0 });
   }));

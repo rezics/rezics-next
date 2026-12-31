@@ -7,6 +7,8 @@ export interface Screen {
   keys: Record<string, string>;
   confirm?: string;
   jump?: number;
+  code?: boolean;
+  until?: number;
 }
 
 export type ReadScreen = (screen: Screen) => Promise<string>;
@@ -50,11 +52,13 @@ function layout(screen: Screen, columns: number, rows: number, offset: number, i
   const more = end < lines.length;
   const body = lines.slice(start, end);
   if (start || more) body.push(accent('← → or PgUp/PgDn') + '   ' + (start + 1) + '–' + end + ' of ' + lines.length);
-  if (screen.confirm || screen.jump) {
+  if (screen.confirm || screen.jump || screen.code) {
     if (more) body.push(warning('Read to the end to continue.'));
     else {
-      const prompt = screen.confirm ? 'Type ' + heading(screen.confirm) : 'Page';
-      body.push(Bun.sliceAnsi(prompt + ' + Enter  › ' + input + '▏', 0, width, { ellipsis: '…' }));
+      const prompt = screen.code
+        ? 'Code  '
+        : (screen.confirm ? 'Type ' + heading(screen.confirm) : 'Page') + ' + Enter  › ';
+      body.push(Bun.sliceAnsi(prompt + input + '▏', 0, width, { ellipsis: '…' }));
     }
   }
   const rule = accent('─'.repeat(width));
@@ -70,15 +74,24 @@ export function openTaskTerminal() {
   const clear = '\x1b[H\x1b[2J';
   let waiting: ((key: string) => void) | undefined;
   let pasting = false;
+  let enteringCode = false;
   let stopped = false;
   const stop = () => {
     stopped = true;
     waiting?.('stop');
   };
-  function press(_text: string, key: Key) {
+  function press(text: string, key: Key) {
     if (key.ctrl && (key.name === 'c' || key.name === 'd')) return stop();
-    if (key.name === 'paste-start') pasting = true;
-    if (key.name === 'paste-end') pasting = false;
+    if (key.name === 'paste-start') {
+      pasting = true;
+      return;
+    }
+    if (key.name === 'paste-end') {
+      pasting = false;
+      return;
+    }
+    // Only the proposal field takes pasted text. A paste cannot submit or confirm a decision.
+    if (enteringCode && /^[0-9a-f-]$/i.test(text)) return waiting?.(text.toLowerCase());
     // Bun marks a lone Escape as Meta. It still needs to dismiss the current question.
     if (pasting || key.ctrl || (key.meta && key.sequence !== '\x1b')) return;
     if (!key.name) return waiting?.('invalid');
@@ -100,13 +113,14 @@ export function openTaskTerminal() {
       function finish(key?: string) {
         clearInterval(timer);
         waiting = undefined;
+        enteringCode = false;
         output.write(clear + ' Checking task…');
         if (key) resolve(key);
         else reject(new TaskInterrupted());
       }
       function check() {
         try {
-          if (!stopped && current()) return true;
+          if (!stopped && (!screen.until || Date.now() < screen.until) && current()) return true;
         } catch {
           // The private checkpoint or paired session may no longer be accessible.
         }
@@ -128,6 +142,10 @@ export function openTaskTerminal() {
           typed = '';
         } else if (Object.hasOwn(screen.keys, key) || (screen.keys.move && (key === 'up' || key === 'down'))) {
           return finish(key);
+        } else if (!view.more && screen.code) {
+          if (key === 'enter' && typed) return finish(typed);
+          if (key === 'backspace') typed = typed.slice(0, -1);
+          else if (/^[a-f0-9-]$/.test(key) && typed.length < 26) typed += key;
         } else if (!view.more && (screen.confirm || screen.jump)) {
           if (key === 'enter') {
             if (screen.confirm && typed === screen.confirm) return finish(typed);
@@ -139,6 +157,7 @@ export function openTaskTerminal() {
         const next = layout(screen, output.columns, output.rows, offset, typed);
         if (next) output.write(clear + next.output);
       }
+      enteringCode = !!screen.code;
       waiting = draw;
       draw('resize');
     });

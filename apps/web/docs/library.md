@@ -17,6 +17,26 @@ Publishers can [add Save to REZICS](../save-to-rezics.md) using the public link 
   at most 100 entries. No per-entry reads.
 - **Growth check:** `tests/library-entries-cost.test.ts`: `personal library view and state change stay within their bounds as entries grow`
 
+## Review an agent task
+
+On a signed-in shelf choose **Organize → Review agent task** to open a temporary
+[task desk export](../../../examples/agents/task-desk.md#continue-in-my-library).
+The [review](../src/library/shelf/task-review.tsx) reads one page locally. Only the desk can check the current
+task and save a choice. The [file contract](../../../packages/client/src/agent/task-review.ts)
+limits an export to 32 KiB, six Planned entries or 20 Collection changes and ten minutes.
+An indexed saved page can be opened separately. A saved page identifies Subjects by ID
+even when the same title now appears on a different entry.
+
+The existing private export visit retires the open file on reader replacement. Keep it out
+of route state, shared caches and persistent storage. No page data goes to a server.
+The desk compares a returned position mask and checksum with its in-memory export, then
+checks the actual preview and asks the owner to approve the local decision. A checksum
+can detect a different file or a copying error. Anyone with the file can suggest a subset.
+
+This adds no Kernel requests to the shelf. The trusted desk reads status and optionally one
+indexed result before export. Returning a selection uses the ordinary local review with a
+source check on both sides of owner approval. No memo read or write is needed.
+
 ## Continue watching
 
 The [player](../src/library/video-positions.tsx) reads one IndexedDB key for the

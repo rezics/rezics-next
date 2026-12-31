@@ -30,6 +30,7 @@
     "./inference": "./src/inference.ts",
     "./reading-choice": "./src/reading-choice.ts",
     "./series-review": "./src/agent/series-review.ts",
+    "./task-review": "./src/agent/task-review.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./reading-signals": "./src/reading-signals.ts",
     "./collection-designation": "./src/collection-designation.ts",

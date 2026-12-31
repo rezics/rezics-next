@@ -41,7 +41,9 @@ Give only the selected assistant host the printed `REZICS_AGENT_ASSISTANT_ID`. B
 the same local checkpoint. Never put these settings in model prompts or tool arguments.
 
 To compare suggestions, edit your selection and check saved results in one private terminal,
-open the [task desk](task-desk.md). The individual commands below also work on the same task.
+open the [task desk](task-desk.md). Press **W** there to
+[continue in My Library](task-desk.md#continue-in-my-library) with a private local copy.
+The individual commands below also work on the same task.
 
 ```sh
 bun --no-env-file examples/agents/task-desk.ts
@@ -192,7 +194,8 @@ copying those fields to the checkpoint. Optional assistant reasons are private f
 Only the active proposal retains them, up to 20 × 160 Unicode characters (12,800 UTF-8 bytes
 plus bounded field names and positions). They leave the checkpoint on replacement, submission,
 discard, cancellation or revocation. They stay out of saved pages, retry records and activity
-metadata. The assistant's original inputs and exact approval files can still contain them.
+metadata. The assistant's original inputs, exact approval files and a deliberate owner
+export of the open page can still contain them.
 
 The Collection reader returns at most 20 changes per step, preserving the upper bound and the
 next change number. Each saved page appends one row of at most 16 KiB and replaces a single

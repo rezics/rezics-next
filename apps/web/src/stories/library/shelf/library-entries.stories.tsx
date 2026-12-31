@@ -1,3 +1,4 @@
+import { taskReviewFormat, taskReviewLifetime, type TaskReview } from '@rezics/client/task-review';
 import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
 import { chooseSortOption } from '../../support/sort-option';
@@ -92,6 +93,72 @@ export const MixedShelf: Story = {
       prepareFixture={prepareMixedShelf}
     />
   ),
+};
+
+export const PrivateAgentReview: Story = {
+  ...MixedShelf,
+  name: 'Compare two books with the same title in a private task',
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const canvas = within(context.canvasElement);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_shelf_organize() }));
+    const title = m.library_task_review_title();
+    await userEvent.click(await body.findByRole('button', { name: title }));
+    const dialog = within(await body.findByRole('dialog', { name: title }));
+    const input = await dialog.findByLabelText(m.library_task_review_file());
+    const createdAt = Date.now();
+    const id = (n: number) => 'daab41ea-f562-42cc-812a-' + String(n).padStart(12, '0');
+    const titles = [
+      'The River Atlas',
+      'A Letter from the Northern Observatory',
+      'The River Atlas',
+      null,
+      '夜の庭に残されたガラスの靴',
+      'Field Notes · A Pocket Guide to Coastal Birds',
+    ];
+    const file: TaskReview = {
+      format: taskReviewFormat,
+      exportId: id(100),
+      taskId: id(101),
+      accountId: chapterReaderId,
+      createdAt,
+      expiresAt: createdAt + taskReviewLifetime,
+      version: 3,
+      scope: { kind: 'shelf' },
+      state: 'running',
+      processed: 0,
+      selected: 0,
+      pages: 0,
+      unavailable: 0,
+      uncertainLinks: 0,
+      gaps: 0,
+      stale: false,
+      pending: null,
+      page: {
+        kind: 'preview',
+        previewId: id(102),
+        end: false,
+        gap: false,
+        editable: true,
+        proposed: [1, 3],
+        reasons: [
+          { position: 1, text: 'The title matches the river maps you asked about.' },
+          { position: 3, text: 'The same title appears twice. Compare the two Subjects before choosing.' },
+        ],
+        items: titles.map((title, index) => ({
+          kind: 'shelf' as const,
+          title,
+          subjectId: id(index + 1),
+          revision: index + 2,
+          incarnationId: id(300 + index),
+          available: title !== null,
+        })),
+      },
+    };
+    await userEvent.upload(input, new File([JSON.stringify(file)], 'review.json', { type: 'application/json' }));
+    await dialog.findByRole('heading', { name: m.library_task_review_shelf() });
+  },
 };
 
 export const ShelfRecord: Story = {

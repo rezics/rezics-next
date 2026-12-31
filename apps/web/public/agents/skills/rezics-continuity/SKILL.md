@@ -43,6 +43,8 @@ preview. Use the returned task `version` for each change. Reread after a conflic
    the latest version. Only the owner can resume, accept or change the selection, approve
    an exact private memo link, transfer control, cancel or revoke. The owner can open
    `bun --no-env-file examples/agents/task-desk.ts` in their own trusted terminal.
+   To inspect a private copy, the owner can press W there and open My Library → Organize →
+   Review agent task. Never ask for the file or selection code. Neither proves approval.
 4. After the owner's review, check status again. Continue past an empty selection while
    the task is running. Report partial coverage, `gaps`, `uncertainLinks` and the saved page
    count when the task completes.

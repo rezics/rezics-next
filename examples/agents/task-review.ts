@@ -208,7 +208,13 @@ async function resolveLink(
 }
 
 /** Edit only the fresh view supplied by the owner callback. Escape leaves the checkpoint untouched. */
-export function reviewPage(read: ReadScreen, identity: string[], status: Status, initialFocus: number): Approve {
+export function reviewPage(
+  read: ReadScreen,
+  identity: string[],
+  status: Status,
+  initialFocus: number,
+  imported?: number[],
+): Approve {
   return async (view) => {
     const { preview, memo } = view;
     if (!preview || preview.previewId !== status.preview?.previewId || view.version !== status.version) return 'cancel';
@@ -227,7 +233,7 @@ export function reviewPage(read: ReadScreen, identity: string[], status: Status,
       return answer === 'gap' ? 'acknowledge_gap' : 'cancel';
     }
     let focus = initialFocus;
-    const picks = new Set(preview.proposed);
+    const picks = new Set(imported ?? preview.proposed);
     let link: number | undefined;
     for (;;) {
       const current = preview.items[focus];
@@ -238,6 +244,7 @@ export function reviewPage(read: ReadScreen, identity: string[], status: Status,
         title: 'Edit page ' + (status.pages + 1) + '  ·  ' + selected.length + ' to keep',
         lines: [
           preview.proposed ? 'Suggested  ' + positions(preview.proposed) : 'No suggestion yet.',
+          ...(imported ? [warning('Web selection (unverified)  ' + positions(imported))] : []),
           'Keeping    ' + positions(selected),
           ...previewRows(preview, focus, selected, link),
           '',
