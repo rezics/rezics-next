@@ -9,6 +9,7 @@ import { assetFormatName, assetValueLabel, releasedCodeOptions } from '../featur
 import type { ConditionMetadata } from './contracts/condition-metadata';
 import type { RefinementProperty, RefinementData } from './refinement/model';
 import type { FacetPage } from './refinement/request';
+import { tagLabels } from './book-criteria';
 import { bookConditions, bookKeywords, type BookTag } from './book-criteria-model';
 import { languageDisplayName } from './language-display-name';
 import { localizedLabel } from './results';
@@ -126,6 +127,30 @@ export function cataloguePanels({ groups, lengths, tags }: Choices) {
   };
 }
 
+// Keep ordinary names short, but disambiguate repeated identities and non-default meanings.
+export function catalogueTagName(
+  tag: BookTag,
+  picked: readonly BookTag[],
+  labels: ReadonlyMap<string, string>,
+  locale: Locale,
+  choices: Choice[] = [],
+) {
+  const text = (id: string) =>
+    choices.find((item) => item.value === id)?.name || labels.get(id) || shortenIdentifier(id);
+  const name = text(tag.id);
+  const peers = picked.filter((item) => text(item.id) === name);
+  const detail = peers.length > 1 && tag.scheme ? text(tag.scheme) : undefined;
+  const short = peers.some((item) => item.id !== tag.id)
+    ? shortenIdentifier(
+        tag.id,
+        peers.map((item) => item.id),
+      )
+    : undefined;
+  return [name, short, detail, tag.includeChildren && m.search_book_descendants({}, { locale })]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 type Props = Choices & {
   placement: FilterPlacement;
   locale: Locale;
@@ -139,7 +164,15 @@ export function CatalogueFilters(props: Props) {
   const book = bookConditions(selection.condition);
   const [excluded, setExcluded] = useState(() => book.tags.length > 0 && book.tags.every((tag) => tag.excluded));
   const options = { locale };
-  function choice(key: string, name: string, selected: boolean, change: CatalogueChange, disabled = false) {
+  function choice(
+    key: string,
+    name: string,
+    selected: boolean,
+    change: CatalogueChange,
+    disabled = false,
+    negative = false,
+    action?: string,
+  ) {
     const unrestricted = key === 'any';
     if ('hrefFor' in props) {
       const href = disabled ? undefined : props.hrefFor(change);
@@ -148,6 +181,8 @@ export function CatalogueFilters(props: Props) {
           key={key}
           selected={selected}
           unrestricted={unrestricted}
+          excluded={negative}
+          aria-label={action}
           href={href}
           aria-disabled={!href || undefined}
         >
@@ -160,6 +195,8 @@ export function CatalogueFilters(props: Props) {
         key={key}
         selected={selected}
         unrestricted={unrestricted}
+        excluded={negative}
+        aria-label={action}
         disabled={disabled}
         onClick={() => props.onChange(change)}
       >
@@ -189,17 +226,24 @@ export function CatalogueFilters(props: Props) {
     );
   }
 
-  const selectedTags = book.tags.filter((item) => item.excluded === excluded);
   const availableTags = tagChoices.filter((item) => !book.tags.some((tag) => tag.id === item.value));
-  const tagName = (tag: BookTag) =>
-    tagChoices.find((item) => item.value === tag.id)?.name || tags?.get(tag.id) || shortenIdentifier(tag.id);
-  const tagButton = (tag: BookTag, name: string, index?: number) =>
-    choice('tag:' + (index ?? JSON.stringify(tag)), name, index !== undefined, {
-      condition: index === undefined ? book.add(tag) : book.without(index),
-    });
+  const fullTag = tags && tagLabels(book.tags, tags, options);
+  function tagButton(tag: BookTag, name: string, index?: number) {
+    const mode = (tag.excluded ? m.search_book_exclude : m.search_book_include)({}, options);
+    const caption = mode + ' ' + name;
+    const selected = index !== undefined;
+    return choice(
+      'tag:' + (index ?? tag.id),
+      selected && tag.excluded ? caption : name,
+      selected,
+      { condition: selected ? book.without(index) : book.add(tag) },
+      false,
+      tag.excluded,
+      selected ? m.refinement_remove({ value: fullTag?.(tag) ?? caption }, options) : caption,
+    );
+  }
   return (
     <FilterPanel placement={placement}>
-      {groups.map(group)}
       {lengths && (
         <BookCharacterChoices
           locale={locale}
@@ -210,13 +254,13 @@ export function CatalogueFilters(props: Props) {
             : { onChange: (lengths: BookCharacterBand[]) => props.onChange({ lengths }) })}
         />
       )}
+      {groups.map(group)}
       {tags && (
         <FilterGroup
           label={m.search_book_tags({}, options)}
           labelAction={
-            <div className={placement === 'stack' ? 'flex flex-wrap gap-x-4' : 'flex w-full flex-wrap gap-x-4'}>
+            <div className="flex flex-wrap gap-x-3.5">
               {[false, true].map((negative) => {
-                const count = book.tags.filter((item) => item.excluded === negative).length;
                 return (
                   <button
                     key={String(negative)}
@@ -225,27 +269,21 @@ export function CatalogueFilters(props: Props) {
                     aria-label={
                       m.search_book_tags({}, options) +
                       ' · ' +
-                      (negative ? m.search_book_exclude : m.search_book_require)({}, options) +
-                      (count ? ' ' + count : '')
+                      (negative ? m.search_book_exclude : m.search_book_include)({}, options)
                     }
                     aria-pressed={negative === excluded}
                     onClick={() => setExcluded(negative)}
                   >
-                    {(negative ? m.search_book_exclude : m.search_book_require)({}, options)}
-                    {count ? ' ' + count : ''}
+                    {(negative ? m.search_book_exclude : m.search_book_include)({}, options)}
                   </button>
                 );
               })}
             </div>
           }
         >
-          {selectedTags
-            .slice(0, placement === 'stack' ? FILTER_LIMITS.leaves : 4)
-            .map((tag) => tagButton(tag, tagName(tag), tag.index))}
-          {book.tags
-            .filter((tag) => tag.excluded !== excluded)
-            .slice(0, 4)
-            .map((tag) => tagButton({ ...tag, excluded }, tagName(tag)))}
+          {book.tags.map((tag) =>
+            tagButton(tag, catalogueTagName(tag, book.tags, tags, locale, tagChoices), tag.index),
+          )}
           {availableTags
             .slice(0, placement === 'stack' ? 12 : 5)
             .map(({ value, name }) => tagButton({ id: value, includeChildren: false, excluded }, name))}

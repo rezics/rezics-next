@@ -1,11 +1,24 @@
 import { bookCharacters, isBookCount } from '../subject/book-count-properties';
-import { CatalogueFilters, catalogueGroups, cataloguePanels, type CatalogueChange } from './catalogue-filters';
+import {
+  CatalogueFilters,
+  catalogueGroups,
+  cataloguePanels,
+  catalogueTagName,
+  type CatalogueChange,
+} from './catalogue-filters';
 import { bookCharacterBandLabel } from '../subject/book-character-choices';
 import { useSubjectLabelPage } from '../subject/public-labels';
 import { referenceId } from '../subject/pasted-reference';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { FilterChip } from '@rezics/ui/filter-panel';
-import { Menu } from '@rezics/ui/menu';
+import {
+  FilterChip,
+  FilterLayout,
+  FilterRail,
+  FilterSummary,
+  FilterTrigger,
+  useFilterRail,
+} from '@rezics/ui/filter-panel';
+import { CatalogueScope } from './catalogue-scope';
 import { useSearchLibraryActionHost } from './library-action-port';
 import { SearchCriteria } from './search-context/coverage';
 import { SaveSearchFeed } from '../feeds/search-editor';
@@ -56,7 +69,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 
-import { PencilIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
+import { Bookmark, PencilIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
@@ -454,6 +467,8 @@ export function SearchPage({
   hrefForState,
   formAction,
   heading,
+  railPreference,
+  searchLinks,
   embedded = false,
   standalone = false,
   catalogueHost = false,
@@ -481,6 +496,8 @@ export function SearchPage({
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
   formAction?: string | undefined;
   heading?: ReactNode;
+  railPreference?: readonly [boolean, (value: boolean) => void];
+  searchLinks?: ReactNode;
   embedded?: boolean;
   standalone?: boolean;
   catalogueHost?: boolean;
@@ -591,14 +608,14 @@ export function SearchPage({
       invalidation && invalidation.owner === sourceData ? invalidation.state : data.recovery,
     );
   const initialOptionsPending = presentationPending || Boolean(data?.refinement?.deferred && !data.refinement.initial);
-  const [viewport, setViewport] = useState<FilterSurface>();
-  const hydrated = viewport !== undefined;
+  const railControl = useFilterRail(railPreference);
+  const hydrated = railControl.desktop !== undefined;
+  const viewport: FilterSurface | undefined = !hydrated ? undefined : railControl.desktop ? 'desktop' : 'mobile';
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterSurface = filtersOpen ? viewport : undefined;
   const router = useRouter({ warn: false });
   const typeControlId = useId();
   const applyDescriptionId = useId();
-  const constraintId = useId();
   const filterCopy = filterApplicationCopy(locale);
   const filterPanelId = 'search-filters';
   const personal = useDiscoveryPersonalResults({
@@ -1386,22 +1403,9 @@ export function SearchPage({
   }
   const showScope = !standalone && !fixedResourceScope ? currentScope : undefined;
   const activeFilterCount = constraints.length;
-  const filterTitle =
-    activeFilterCount > 0
-      ? `${m.search_filters({}, options)} (${number.format(activeFilterCount)})`
-      : m.search_filters({}, options);
-  useLayoutEffect(() => {
-    const media = window.matchMedia('(min-width: 1024px)');
-    const resize = () => {
-      filterFocus.retire();
-      setViewport(media.matches ? 'desktop' : 'mobile');
-    };
-    resize();
-    media.addEventListener('change', resize);
-    return () => media.removeEventListener('change', resize);
-  }, [filterFocus]);
+  useLayoutEffect(() => () => filterFocus.retire(), [filterFocus, viewport]);
   const [advancedPanel, setAdvancedPanel] = useState<string>();
-  const [collapsedPanel, setCollapsedPanel] = useState(false);
+  const [inspectFilters, setInspectFilters] = useState<string>();
   const desktopPanel = useRef<HTMLDivElement>(null);
   const openFilters = useCallback(() => {
     const owner = latestStateKey.current;
@@ -1430,6 +1434,7 @@ export function SearchPage({
     });
     dismissTagSearch();
     setAdvancedPanel(undefined);
+    setInspectFilters(undefined);
     setFiltersOpen(false);
     filterFocus.schedule(id, owner);
   }, [dismissTagSearch, filterFocus]);
@@ -1451,10 +1456,23 @@ export function SearchPage({
       ? m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)
       : text;
 
+  const catalogue =
+    standalone && !catalogueHost && publicCatalogue && !filtersOnly
+      ? bookCatalogueSelection(committedState)
+      : undefined;
   const subjectPrefix = m.search_subject_type({}, options) + ': ';
-  const hasSubjectType = Boolean(
-    type || selectedFacets.type?.length || simpleConditions.some(({ property }) => property === 'type'),
+  const conditionTypes = simpleConditions.flatMap(({ property }, index) =>
+    property === 'type' ? ['condition:' + index] : [],
   );
+  const hasSubjectType = Boolean(type || selectedFacets.type?.length || conditionTypes.length || catalogue);
+  const scopeKeys = new Set([
+    'type',
+    'asset-types',
+    ...conditionTypes,
+    ...(selectedFacets.type ?? []).map((item) => 'facet:type:' + item),
+  ]);
+  if (catalogue && committedState.condition) scopeKeys.add('condition');
+  if (catalogue && committedState.filter) scopeKeys.add('filter');
   const chipLabel = (text: string, index: number) =>
     standalone &&
     hasSubjectType &&
@@ -1469,49 +1487,36 @@ export function SearchPage({
     ['rezics:AIModel', 'rezics:AIModelRelease', 'rezics:AIModelFamily'].every((value) =>
       selectedFacets.type?.includes(value),
     );
+  const singleType =
+    type ?? (catalogue?.length === 1 ? catalogue[0] : undefined) ?? (projectCondition ? baseline.type : undefined);
   const catalogueLabel = !typedCatalogue
     ? undefined
-    : type
-      ? label(data?.typeLabels ?? data?.conditionMetadata?.types[type]?.labels, '')
+    : singleType
+      ? label(data?.typeLabels, '') || label(data?.conditionMetadata?.types[singleType]?.labels, '')
       : modelFamily
         ? m.discover_ai_models({}, options)
         : assetTypes?.length === 2
           ? m.asset_search_scope({}, options)
-          : catalogueAlternatives && selectedFacets.type?.length === BOOK_CATALOGUE_TYPES.length
+          : catalogue?.length === BOOK_CATALOGUE_TYPES.length
             ? m.books_catalogue_title({}, options)
             : undefined;
 
-  // Keep the individual removal routes in the results. The header only describes the selection.
-  const tagGroups = [false, true].flatMap((excluded) => {
-    const tags = appliedBook.tags.filter((tag) => tag.excluded === excluded);
-    if (!tags.length) return [];
-    return [
-      {
-        keys: new Set(tags.map((tag) => 'book-tag:' + tag.index)),
-        text:
-          (excluded ? m.search_book_exclude : m.search_book_require)({}, options) + ' ' + number.format(tags.length),
-      },
-    ];
-  });
-  const summaries = [
-    ...constraints.flatMap(({ key, text }, index) =>
-      key.startsWith('book-tag:') ||
-      (catalogueLabel && (key === 'type' || key === 'asset-types' || key.startsWith('facet:type:')))
-        ? []
-        : [chipLabel(text, index)],
-    ),
-    ...tagGroups.map((group) => group.text),
-  ];
+  const summaries = constraints.flatMap(({ key, text }, index) =>
+    catalogueLabel && scopeKeys.has(key) ? [] : [chipLabel(text, index)],
+  );
   const summary =
     summaries.length > 4
       ? [...summaries.slice(0, 2), '+' + number.format(summaries.length - 4), ...summaries.slice(-2)].join(' · ')
       : summaries.join(' · ');
+  const cataloguePlaceholder =
+    (singleType ?? bookType) === 'schema:Book' ? m.search_book_placeholder({}, options) : undefined;
   const filterRegion = useMemo(
     () => ({
       activeCount: activeFilterCount,
       pendingLabel: editing ? filterCopy.pending : undefined,
       catalogue: typedCatalogue,
       catalogueLabel,
+      cataloguePlaceholder,
       summary,
       open: openFilters,
       expanded: filterSurface !== undefined,
@@ -1526,6 +1531,7 @@ export function SearchPage({
       filterPanelId,
       typedCatalogue,
       catalogueLabel,
+      cataloguePlaceholder,
       summary,
     ],
   );
@@ -1620,7 +1626,8 @@ export function SearchPage({
       <AccountActionDialog
         returnTo={searchHref}
         trigger={
-          <Button type="button" variant="outline" className="ui-control">
+          <Button type="button" variant="ghost" className="ui-control">
+            <Bookmark aria-hidden className="size-4" />
             {m.library_saved_query_create({}, options)}
           </Button>
         }
@@ -1663,7 +1670,9 @@ export function SearchPage({
       return;
     }
     const source = document.activeElement;
-    const removing = source?.matches('[data-search-constraints] a:focus-visible');
+    const removing = source?.matches(
+      '[data-search-constraints] a:focus-visible, [data-filter-option][aria-current]:focus-visible',
+    );
     void router.navigate({ href, resetScroll: false, hashScrollIntoView: false }).then(() => {
       requestAnimationFrame(() => {
         if (
@@ -1819,113 +1828,86 @@ export function SearchPage({
     navigate(anchor.getAttribute('href')!);
   };
   const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
-  const catalogue =
-    standalone && !catalogueHost && publicCatalogue && !filtersOnly && committedState.query.trim()
-      ? bookCatalogueSelection(committedState)
-      : undefined;
-  const criteriaToolbar = Boolean(
-    standalone &&
-    (typedCatalogue || bookType || catalogue || assets) &&
-    !filtersOnly &&
-    !textError &&
-    (result || discovery || data?.recovery),
-  );
-  const [expandedCriteria, setExpandedCriteria] = useState<string>();
-  const grouped = tagGroups.filter((group) => group.keys.size > 1);
-  if (modelFamily && catalogueLabel)
-    grouped.unshift({
-      keys: new Set(constraints.filter((item) => item.key.startsWith('facet:type:')).map((item) => item.key)),
-      text: catalogueLabel,
-    });
-  const chipCount = constraints.length - grouped.reduce((sum, group) => sum + group.keys.size - 1, 0);
-  const compactList = typedCatalogue && chipCount > 3 && chipCount <= 6;
-  const visibleFilterCount = compactList
-    ? chipCount
-    : assetTypes
-      ? 6
-      : standalone || (hasSubjectType && committedState.kinds?.length === 1)
-        ? 3
-        : 2;
-  const filterChip = (
-    { key, text, chip, state, lang, description, descriptionLang }: (typeof constraints)[number],
-    index: number,
-  ) => (
-    <li key={key} className="min-w-0 max-w-full">
-      <FilterChip
-        title={text}
-        aria-describedby={description ? `${constraintId}-${index}` : undefined}
-        aria-label={m.refinement_remove(
-          {
-            value: m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options),
-          },
-          options,
+  const browsing = isRealmDiscoverySearch(committedState) && !result && !discovery && !data?.recovery;
+  const criteriaToolbar = standalone && !filtersOnly && !textError && !browsing && hasFilterPanel;
+  const scopeEntries =
+    criteriaToolbar && typedCatalogue && !catalogueHost && !committedState.kinds?.length
+      ? constraints.filter(({ key }) => scopeKeys.has(key))
+      : [];
+  const optionsWithTypes = data?.recovery?.status === 'ready' && typeRefinementAvailable && !editing;
+  const typeName =
+    catalogueLabel ||
+    (scopeEntries.length === 1
+      ? chipLabel(scopeEntries[0]!.text, constraints.indexOf(scopeEntries[0]!))
+      : m.search_subject_types({}, options));
+  const scopeMenu = scopeEntries.length > 0 && (
+    <CatalogueScope title={m.search_subject_type({}, options)} label={typeName} navigationAddress={searchHref}>
+      <div onClick={follow} className="grid min-w-0 gap-1 text-sm wrap-anywhere">
+        {scopeEntries.map((item) => (
+          <a
+            key={item.key}
+            href={hrefFor(item.state)}
+            className="ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md px-2 py-1 font-medium hover:bg-muted"
+          >
+            <XIcon aria-hidden className="size-4 shrink-0" />
+            {m.search_empty_remove_type(
+              { type: scopeEntries.length === 1 ? typeName : chipLabel(item.text, constraints.indexOf(item)) },
+              options,
+            )}
+          </a>
+        ))}
+        {catalogue && optionsWithTypes && data?.conditionMetadata && (
+          <BookCatalogueNavigation
+            state={committedState}
+            selection={catalogue}
+            metadata={data.conditionMetadata}
+            locale={locale}
+            hrefFor={hrefFor}
+          />
         )}
-        href={hrefFor(state)}
-      >
-        <span lang={lang}>{chip && labelCounts.get(text) === 1 ? chip : chipLabel(text, index)}</span>
-      </FilterChip>
-      {description && (
-        <span hidden id={`${constraintId}-${index}`} lang={descriptionLang}>
-          {description}
-        </span>
-      )}
-    </li>
+      </div>
+    </CatalogueScope>
   );
-  const filterChips = constraints.flatMap((item, index) => {
-    const group = grouped.find((entry) => entry.keys.has(item.key));
-    if (!group) return [filterChip(item, index)];
-    if (item.key !== group.keys.values().next().value) return [];
-    return [
-      <li key={item.key} className="max-w-full">
-        <Menu
-          title={group.text}
-          closeOnNavigation
-          trigger={
-            <Button variant="outline" size="sm" className="ui-touch-target" type="button">
-              {group.text}
-            </Button>
-          }
-          content={
-            <ul data-search-constraints aria-label={group.text} className="flex min-w-0 flex-wrap gap-1.5">
-              {constraints.map((entry, position) => group.keys.has(entry.key) && filterChip(entry, position))}
-            </ul>
-          }
-        />
-      </li>,
-    ];
-  });
-  const editAction = (dismiss?: (then: () => void) => void) =>
-    standalone &&
-    composer && (
-      <Button
-        type="button"
-        variant="ghost"
-        aria-haspopup="dialog"
-        className={cn('ui-touch-target', !criteriaToolbar && 'size-9 p-0 sm:h-auto sm:w-auto sm:px-3')}
-        title={m.search_edit_criteria({}, options)}
-        onClick={() => {
-          const edit = () => composer.current?.editFilters();
-          if (dismiss) dismiss(edit);
-          else edit();
-        }}
-      >
-        <PencilIcon aria-hidden="true" />
-        <span className={criteriaToolbar ? undefined : 'sr-only sm:not-sr-only'}>
-          {m.search_edit_criteria({}, options)}
-        </span>
-      </Button>
-    );
   const resultHeading = standalone && heading == null && !filtersOnly && (
-    <PageHeading className={criteriaToolbar && query && visibleQuery === query ? 'sr-only' : 'text-lg sm:text-2xl'}>
-      {query ? (
-        <>
+    <PageHeading
+      className={cn(
+        'text-[1.0625rem] tracking-normal text-pretty sm:text-lg',
+        criteriaToolbar &&
+          !scopeMenu &&
+          ((query && visibleQuery === query) || (!query && !catalogueLabel && discovery)) &&
+          'sr-only',
+      )}
+    >
+      {scopeMenu || (!query && catalogueLabel) || (!query && m.search_page_title({}, options))}
+      {query && (
+        <span className={scopeMenu ? 'sr-only' : undefined}>
           <span className="sr-only">{m.search_page_title({}, options)} </span>
           <bdi>{query}</bdi>
-        </>
-      ) : (
-        catalogueLabel || m.search_page_title({}, options)
+        </span>
       )}
     </PageHeading>
+  );
+  const technicalDetails = constraints.some(({ details }) => details !== undefined) && (
+    <dl data-search-constraint-details className="space-y-3">
+      {constraints.map(({ key, text, details, description, descriptionLang }, index) =>
+        details !== undefined ? (
+          <div key={key} className="min-w-0 space-y-1">
+            <dt className="font-medium wrap-anywhere">
+              {m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
+            </dt>
+            {description && <dd lang={descriptionLang}>{description}</dd>}
+            <dd className="min-w-0">
+              <code
+                tabIndex={0}
+                className="block max-w-full rounded-sm select-text whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {JSON.stringify(details, null, 2)}
+              </code>
+            </dd>
+          </div>
+        ) : null,
+      )}
+    </dl>
   );
   const resetRequest: SearchLoaderDeps = {
     ...committedState,
@@ -1936,6 +1918,8 @@ export function SearchPage({
   };
   const canReset =
     typedCatalogue &&
+    !catalogue &&
+    !plainBook &&
     !committedState.filter &&
     !projectCondition &&
     (committedState.condition || ranges.length || Object.keys(selectedFacets).some((key) => key !== 'type'));
@@ -1956,75 +1940,18 @@ export function SearchPage({
     conditionDraftState.current = undefined;
     setRevertVersion((previous) => previous + 1);
   };
-  const inResultToolbar = criteriaToolbar && catalogueHost && !query && !activeFilterCount;
-  const filterEntrance = (
-    <div
-      className={criteriaToolbar ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'min-w-0 flex-1 space-y-2'}
+  const clearFilters = !!canReset && !editing && (
+    <a
+      href={hrefFor(resetRequest)}
       onClick={follow}
+      aria-label={m.refinement_clear({}, options)}
+      className="relative inline-flex min-h-8 items-center rounded-md px-1.5 text-[0.8125rem] text-muted-foreground whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-destination sm:text-sm"
     >
-      {(!editor || standalone) && (
-        <div
-          className={cn(
-            'flex min-w-0 items-center justify-between gap-2',
-            (!standalone || criteriaToolbar) && 'flex-wrap',
-          )}
-        >
-          {resultHeading}
-          {((!resultHeading && query) || showScope) && (
-            <div className="min-w-0 space-y-1">
-              {!resultHeading && query && <bdi className="block text-lg font-semibold wrap-anywhere">{query}</bdi>}
-              {showScope && (
-                <p className="text-sm text-muted-foreground wrap-anywhere">
-                  {showScope.kind === 'realm'
-                    ? m.realm_resource_label({}, options)
-                    : m.library_following_kind_collection({}, options)}{' '}
-                  <ResourceIdentifier value={showScope.id} locale={locale} />
-                </p>
-              )}
-            </div>
-          )}
-          <div
-            className={cn(
-              'flex shrink-0 flex-wrap items-center justify-end gap-1',
-              standalone && !criteriaToolbar && 'max-w-[65%]',
-              criteriaToolbar && 'max-w-full',
-            )}
-          >
-            {!criteriaToolbar && feedAction}
-            {!criteriaToolbar && editAction()}
-            <Button
-              title={filterTitle}
-              id="search-filter-entry"
-              type="button"
-              variant="outline"
-              className="ui-touch-target h-auto min-h-9 max-w-full self-start rounded-md whitespace-normal wrap-anywhere"
-              aria-controls={filterSurface ? filterPanelId : undefined}
-              aria-haspopup="dialog"
-              aria-expanded={(!standalone && !hydrated) || filterSurface !== undefined}
-              onClick={filterSurface ? closeFilters : openFilters}
-            >
-              <SlidersHorizontalIcon aria-hidden="true" />
-              {assets ? (
-                <span>
-                  {assets.kind === 'model' ? m.asset_search_models({}, options) : m.asset_search_grid({}, options)}
-                </span>
-              ) : criteriaToolbar && fields?.tags && counts.length ? (
-                <>
-                  <span className={inResultToolbar ? 'sm:sr-only' : 'sr-only'}>{filterTitle}</span>
-                  <span className="sr-only"> · </span>
-                  <span className={inResultToolbar ? 'sr-only sm:not-sr-only' : undefined}>
-                    {m.search_book_length_tags({}, options)}
-                  </span>
-                </>
-              ) : (
-                <span className={!criteriaToolbar && feedAction ? 'sr-only sm:not-sr-only' : undefined}>
-                  {filterTitle}
-                </span>
-              )}
-            </Button>
-          </div>
-        </div>
-      )}
+      {m.search_filter_clear_short({}, options)}
+    </a>
+  );
+  const filterStatus = (
+    <>
       {plainBook && (
         <a
           className={cn(
@@ -2032,6 +1959,7 @@ export function SearchPage({
             'ui-touch-target h-auto max-w-full whitespace-normal wrap-anywhere',
           )}
           href={hrefFor(plainBook)}
+          onClick={follow}
         >
           {m.search_book_remove_filters({}, options)}
         </a>
@@ -2051,162 +1979,8 @@ export function SearchPage({
           {m.search_reader_condition_filter_review({}, options)}
         </p>
       )}
-      {constraints.length > 0 && (
-        <div className={criteriaToolbar ? 'contents' : 'flex min-w-0 flex-wrap items-center gap-1'}>
-          <div className={criteriaToolbar ? 'contents' : 'flex min-w-0 max-w-full items-start gap-1'}>
-            <ul
-              role="list"
-              aria-label={filterCopy.current}
-              data-search-constraints
-              className={cn(
-                criteriaToolbar ? 'contents' : 'flex min-w-0 flex-wrap gap-1.5',
-                compactList && expandedCriteria !== stateKey && 'max-sm:[&>li:nth-child(n+4):not(:last-child)]:hidden',
-              )}
-            >
-              {filterChips.slice(0, visibleFilterCount)}
-              {compactList && (
-                <li className="sm:hidden">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="ui-touch-target min-h-9 px-1"
-                    aria-expanded={expandedCriteria === stateKey}
-                    onClick={() => setExpandedCriteria(expandedCriteria === stateKey ? undefined : stateKey)}
-                  >
-                    {expandedCriteria === stateKey ? '−' : '+'}
-                    {number.format(filterChips.length - 3)}
-                    <span className="sr-only"> · {filterCopy.current}</span>
-                  </Button>
-                </li>
-              )}
-              {filterChips.length > visibleFilterCount && (
-                <li className="min-w-0 max-w-full">
-                  <Menu
-                    title={filterCopy.current}
-                    closeOnNavigation
-                    trigger={
-                      <Button
-                        data-search-more-constraints
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="ui-touch-target min-h-9 px-1"
-                      >
-                        +{number.format(filterChips.length - visibleFilterCount)}
-                        <span className="sr-only"> · {filterCopy.current}</span>
-                      </Button>
-                    }
-                    content={
-                      <ul
-                        data-search-constraints
-                        aria-label={filterCopy.current}
-                        className="flex min-w-0 flex-wrap gap-1.5"
-                      >
-                        {filterChips.slice(visibleFilterCount)}
-                      </ul>
-                    }
-                  />
-                </li>
-              )}
-            </ul>
-            {constraints.some(({ details }) => details !== undefined) && (
-              <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
-                <dl data-search-constraint-details className="space-y-3">
-                  {constraints.map(({ key, text, details, description, descriptionLang }, index) =>
-                    details !== undefined ? (
-                      <div key={key} className="min-w-0 space-y-1">
-                        <dt className="font-medium wrap-anywhere">
-                          {m.search_constraint_identity_filter(
-                            { number: number.format(index + 1), label: text },
-                            options,
-                          )}
-                        </dt>
-                        {description && <dd lang={descriptionLang}>{description}</dd>}
-                        <dd className="min-w-0">
-                          <code
-                            tabIndex={0}
-                            className="block max-w-full rounded-sm select-text whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            {JSON.stringify(details, null, 2)}
-                          </code>
-                        </dd>
-                      </div>
-                    ) : null,
-                  )}
-                </dl>
-              </ResourceDetails>
-            )}
-          </div>
-        </div>
-      )}
-      {catalogue &&
-      !editing &&
-      result?.subjects.length &&
-      data?.recovery?.status === 'ready' &&
-      typeRefinementAvailable &&
-      data.conditionMetadata ? (
-        <BookCatalogueNavigation
-          state={committedState}
-          selection={catalogue}
-          metadata={data.conditionMetadata}
-          locale={locale}
-          hrefFor={hrefFor}
-        />
-      ) : null}
-      {!!canReset && !editing && (
-        <a
-          href={hrefFor(resetRequest)}
-          className="ui-touch-target inline-flex items-center text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          {m.refinement_clear({}, options)}
-        </a>
-      )}
-    </div>
+    </>
   );
-
-  const results = (
-    <SearchResultsRegion
-      ratingViewer={advancedSearch && standalone && session ? searchSessionSubject(session) : undefined}
-      subjectRestricted={standalone && hasSubjectType}
-      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
-      query={query}
-      result={result}
-      locale={locale}
-      type={type}
-      selectedFacets={selectedFacets}
-      criteriaToolbar={
-        criteriaToolbar
-          ? {
-              edit: editAction,
-              filters: inResultToolbar ? filterEntrance : undefined,
-              feed: feedAction,
-              bookTagNames: bookType ? tagNames : undefined,
-            }
-          : undefined
-      }
-      share={share}
-      save={editing ? null : save}
-      saveAccess={saveAccess}
-      data={data}
-      pendingWindow={pendingWindow}
-      onRetry={onRetry}
-      onCheckSpelling={onCheckSpelling}
-      retryState={committedState}
-      recoveryOwnerKey={recoveryOwnerKey}
-      onNavigate={navigate}
-      onResultLink={standalone ? followResult : undefined}
-      retryFocus={retryFocus}
-      currentSearchHref={searchHref}
-      personal={personal}
-      windowNavigation={windowNavigation}
-      hrefForState={hrefFor}
-      formAction={formAction}
-      standalone={standalone}
-      onEditQuery={onEditQuery}
-    />
-  );
-
   const resourceLanguageCurrentness = resourceLanguage?.asOf
     ? m.search_resource_language_current(
         {
@@ -2777,6 +2551,7 @@ export function SearchPage({
   const panels = cataloguePanels({ groups, lengths, tags: quickTags ? selectedTags : undefined });
   const panelAvailable = typedCatalogue && !!(panels.side || panels.top);
   const common = panelAvailable && !advanced;
+  const sheetChoices = common && filterSurface === 'mobile' && !editor && !editingBookTag;
   const compactProps = {
     locale: options.locale,
     selection: { facets: draftFacets, condition: draft.condition },
@@ -2784,7 +2559,6 @@ export function SearchPage({
   // Desktop links work before hydration. Drop the hidden panels once a narrow viewport is known.
   const showQuickPanel =
     viewport !== 'mobile' && !filtersOnly && standalone && panelAvailable && !editing && !localIssues.length;
-  const collapsible = showQuickPanel && !catalogueHost && !!query.trim();
   function quickHref(change: CatalogueChange) {
     const next: SearchLoaderDeps = { ...committedState, ...baseline, cursor: undefined };
     if ('lengths' in change) {
@@ -2799,10 +2573,12 @@ export function SearchPage({
   }
   function quickPanel(placement: 'side' | 'top') {
     const panel = panels[placement];
-    if (!showQuickPanel || (collapsible && collapsedPanel) || !panel) return null;
+    if (!showQuickPanel || (panels.side && !railControl.expanded) || !panel) return null;
     return (
       <div
-        className={cn('hidden min-w-0 lg:block', placement === 'side' ? 'border-e pe-5' : 'border-b pb-2')}
+        className={cn('hidden min-w-0 lg:block', placement === 'top' && 'pt-1 pb-2.5')}
+        id={placement === 'top' && !panels.side ? 'search-filter-entry' : undefined}
+        tabIndex={placement === 'top' && !panels.side ? -1 : undefined}
         onClick={follow}
         data-catalogue-filters=""
       >
@@ -2831,7 +2607,265 @@ export function SearchPage({
       </div>
     );
   }
-  const rail = quickPanel('side');
+  const side = quickPanel('side');
+  const top = quickPanel('top');
+  const rail = side && (
+    <FilterRail
+      id="search-filter-entry"
+      tabIndex={-1}
+      control={railControl}
+      title={m.search_filters({}, options)}
+      collapseLabel={m.search_filters_collapse({}, options)}
+      clear={clearFilters}
+    >
+      {side}
+    </FilterRail>
+  );
+  const openAdvanced = () => {
+    setAdvancedPanel(stateKey);
+    openFilters();
+  };
+  const expandRail = showQuickPanel && panels.side && !railControl.expanded;
+  const count = activeFilterCount - scopeEntries.length;
+  const filterTitle = count
+    ? `${m.search_filters({}, options)} (${number.format(count)})`
+    : m.search_filters({}, options);
+  const entrance = !side && !top && (
+    <FilterTrigger
+      id="search-filter-entry"
+      control={railControl}
+      label={m.search_filter_short({}, options)}
+      title={filterTitle}
+      aria-label={
+        assets
+          ? assets.kind === 'model'
+            ? m.asset_search_models({}, options)
+            : m.asset_search_grid({}, options)
+          : filterTitle
+      }
+      aria-controls={filterSurface ? filterPanelId : undefined}
+      aria-haspopup={expandRail ? undefined : 'dialog'}
+      aria-expanded={(!standalone && !hydrated) || filterSurface !== undefined}
+      onClick={expandRail ? railControl.show : filterSurface ? closeFilters : openFilters}
+    />
+  );
+  const editAction = (dismiss?: (then: () => void) => void) => (
+    <>
+      {panelAvailable && (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-haspopup="dialog"
+          className="ui-touch-target h-auto gap-2 rounded-md px-2 whitespace-normal"
+          onClick={() => (dismiss ? dismiss(openAdvanced) : openAdvanced())}
+        >
+          <SlidersHorizontalIcon aria-hidden />
+          {m.search_advanced_filters({}, options)}
+        </Button>
+      )}
+      {composer && (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-haspopup="dialog"
+          className="ui-touch-target h-auto gap-2 rounded-md px-2 whitespace-normal"
+          onClick={() => {
+            const edit = () => composer.current?.editFilters();
+            if (dismiss) dismiss(edit);
+            else edit();
+          }}
+        >
+          <PencilIcon aria-hidden />
+          {m.search_edit_criteria({}, options)}
+        </Button>
+      )}
+      {searchLinks}
+    </>
+  );
+
+  // A chip represents one condition with no visible control. Its destination always
+  // removes the original occurrence, even when several meanings have the same name.
+  const represented = new Set(scopeEntries.map((item) => item.key));
+  const inSheet = new Set<string>();
+  const concise = new Map<string, string>();
+  const negatives = new Set<string>();
+  for (const group of groups) {
+    const visible = (side && panels.side?.groups.includes(group)) || (top && panels.top?.groups.includes(group));
+    for (const choice of group.choices) {
+      const projected = projectCondition
+        ? simpleConditions.findIndex(({ property, value }) => property === group.property && value === choice.value)
+        : -1;
+      const key = projected < 0 ? 'facet:' + group.property + ':' + choice.value : 'condition:' + projected;
+      if (visible) represented.add(key);
+      if (panels.stack.groups.includes(group)) inSheet.add(key);
+      if (group.property === 'schema:genre') concise.set(key, choice.name);
+    }
+  }
+  if (lengths && !lengths.custom) {
+    const fields = lengths.selected.map((band) => 'book-length:' + band);
+    if (exactBand) fields.push('range:' + bookCharacters);
+    for (const key of fields) {
+      inSheet.add(key);
+      if (top) represented.add(key);
+    }
+  }
+  for (const tag of appliedBook.tags) {
+    const key = 'book-tag:' + tag.index;
+    if (side && quickTags) represented.add(key);
+    if (quickTags) inSheet.add(key);
+    if (tag.excluded) negatives.add(key);
+    const name = catalogueTagName(tag, appliedBook.tags, tagNames, options.locale, panels.stack.tagChoices);
+    concise.set(key, (tag.excluded ? m.search_book_exclude : m.search_book_include)({}, options) + ' ' + name);
+  }
+  const removals = constraints.flatMap(({ key, text, chip, state, lang, description }, index) => {
+    if (represented.has(key)) return [];
+    const name = constraintLabel(text, index);
+    return [
+      {
+        key,
+        link: (
+          <FilterChip
+            key={key}
+            title={text}
+            aria-description={description}
+            aria-label={m.refinement_remove({ value: name }, options)}
+            href={hrefFor(state)}
+            excluded={negatives.has(key)}
+          >
+            <span lang={lang}>
+              {labelCounts.get(text) === 1 ? (concise.get(key) ?? chip ?? chipLabel(text, index)) : name}
+            </span>
+          </FilterChip>
+        ),
+      },
+    ];
+  });
+  const review = (hidden: number) => {
+    const extra = removals.slice(-hidden);
+    if (extra.some(({ key }) => !inSheet.has(key))) {
+      setInspectFilters(stateKey);
+      openAdvanced();
+    } else openFilters();
+  };
+  const otherRemovals =
+    inspectFilters === stateKey && !editing && !editor
+      ? removals.filter(({ key }) => !inSheet.has(key) && !counts.some((field) => key === 'range:' + field))
+      : [];
+  const summaryRow = removals.length ? (
+    <FilterSummary
+      data-search-constraints=""
+      label={filterCopy.current}
+      moreLabel={(count) => m.search_filters_overflow({ count: number.format(count) }, options)}
+      onMore={review}
+      clear={!side && clearFilters}
+      onClick={follow}
+    >
+      {removals.map(({ link }) => link)}
+    </FilterSummary>
+  ) : (
+    !side && clearFilters
+  );
+  const filterEntrance = (
+    <div className="min-w-0 flex-1 space-y-2">
+      {(!editor || standalone) && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          {resultHeading}
+          {!resultHeading && query && <bdi className="block text-lg font-semibold wrap-anywhere">{query}</bdi>}
+          {showScope && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {showScope.kind === 'realm'
+                ? m.realm_resource_label({}, options)
+                : m.library_following_kind_collection({}, options)}{' '}
+              <ResourceIdentifier value={showScope.id} locale={locale} />
+            </p>
+          )}
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
+            {feedAction}
+            {standalone && editAction()}
+            {entrance}
+          </div>
+        </div>
+      )}
+      {filterStatus}
+      {summaryRow}
+      {technicalDetails && (
+        <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
+          {technicalDetails}
+        </ResourceDetails>
+      )}
+    </div>
+  );
+  const results = (
+    <SearchResultsRegion
+      ratingViewer={advancedSearch && standalone && session ? searchSessionSubject(session) : undefined}
+      subjectRestricted={standalone && hasSubjectType}
+      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
+      query={query}
+      result={result}
+      locale={locale}
+      type={type}
+      selectedFacets={selectedFacets}
+      criteriaToolbar={
+        criteriaToolbar
+          ? {
+              edit: editAction,
+              scope: heading ?? resultHeading,
+              filters: entrance,
+              technicalDetails: technicalDetails && (
+                <details className="min-w-0 basis-full border-t pt-2 text-sm wrap-anywhere" data-search-technical="">
+                  <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
+                    {m.search_constraint_identity_details({}, options)}
+                  </NativeDisclosureSummary>
+                  <div className="mt-3 space-y-3">
+                    {catalogueHost && type && <code>{type}</code>}
+                    <p>
+                      {m.search_context_languages(
+                        {
+                          languages:
+                            (committedState.languages ?? requestLanguages(locale)).join(', ') ||
+                            m.search_context_default_languages({}, options),
+                        },
+                        options,
+                      )}
+                    </p>
+                    {technicalDetails}
+                  </div>
+                </details>
+              ),
+              refinements: (
+                <div className="min-w-0 border-b">
+                  {top}
+                  {filterStatus}
+                  {summaryRow}
+                </div>
+              ),
+              feed: feedAction,
+              bookTagNames: bookType ? tagNames : undefined,
+            }
+          : undefined
+      }
+      share={share}
+      save={editing ? null : save}
+      saveAccess={saveAccess}
+      data={data}
+      pendingWindow={pendingWindow}
+      onRetry={onRetry}
+      onCheckSpelling={onCheckSpelling}
+      retryState={committedState}
+      recoveryOwnerKey={recoveryOwnerKey}
+      onNavigate={navigate}
+      onResultLink={standalone ? followResult : undefined}
+      retryFocus={retryFocus}
+      currentSearchHref={searchHref}
+      personal={personal}
+      windowNavigation={windowNavigation}
+      hrefForState={hrefFor}
+      formAction={formAction}
+      standalone={standalone}
+      onEditQuery={onEditQuery}
+    />
+  );
+
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div
       className={cn(
@@ -2868,21 +2902,38 @@ export function SearchPage({
         !editor &&
         query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>
       )}
-      {!panelAvailable && !compact && constraints.length > 0 && (
-        <details className="min-w-0 border-t border-border pt-3 lg:hidden">
-          <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {filterCopy.current} ({number.format(activeFilterCount)})
-          </NativeDisclosureSummary>
-          <ul className="space-y-2 pt-2 text-sm text-muted-foreground">
-            {constraints.map(({ key, text, lang }) => (
-              <li key={key} lang={lang} className="wrap-anywhere">
-                {text}
-              </li>
-            ))}
-          </ul>
-        </details>
+      {otherRemovals.length > 0 ? (
+        <ul
+          role="list"
+          data-search-review-removals=""
+          aria-label={filterCopy.current}
+          className="flex min-w-0 flex-wrap items-center gap-1"
+        >
+          {otherRemovals.map(({ key, link }) => (
+            <li key={key} className="min-w-0 max-w-full">
+              {link}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !panelAvailable &&
+        !compact &&
+        constraints.length > 0 && (
+          <details className="min-w-0 border-t border-border pt-3 lg:hidden">
+            <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              {filterCopy.current} ({number.format(activeFilterCount)})
+            </NativeDisclosureSummary>
+            <ul className="space-y-2 pt-2 text-sm text-muted-foreground">
+              {constraints.map(({ key, text, lang }) => (
+                <li key={key} lang={lang} className="wrap-anywhere">
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )
       )}
-      {panelAvailable && !editingBookTag && (
+      {panelAvailable && !editingBookTag && !sheetChoices && (
         <div className="flex w-full gap-1 rounded-lg bg-muted p-1">
           {[false, true].map((value) => (
             <Button
@@ -2940,38 +2991,51 @@ export function SearchPage({
           {pageValues && refinementFields(surface)}
         </>
       )}
-      {compactBooks && (
-        <BookCriteria
-          key={bookDraftOwner}
-          counts={counts}
-          lengths={lengths}
-          advanced={!common}
-          compactTags={common}
-          tags={showBookTags}
-          tagOnly={editingBookTag}
-          tagDraft={tagDraft}
-          ranges={committedState.ranges}
-          drafts={rangeDraftState}
-          condition={draft.condition}
-          lookup={conceptLookup}
-          labels={selectedTags}
-          options={options}
-          accessHint={!advancedSearch && isBookCatalogueSearch(committedState)}
-          preventImplicitSubmit={composition.preventImplicitSubmit}
-          onRange={(property, value) => {
-            if (property === bookCharacters && lengths && draftBook.bands)
-              setDraft((previous) => ({ ...previous, condition: draftBook.withBands([]) }));
-            setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, value));
-          }}
-          onCondition={(condition, names) =>
-            setDraft((previous) => ({
-              ...previous,
-              condition,
-              ...(names && { tagNames: { owner: conditionDraftOwner, values: names } }),
-            }))
-          }
-        />
-      )}
+      <div className={sheetChoices ? 'flex min-w-0 flex-wrap items-center justify-between gap-1' : 'contents'}>
+        {compactBooks && (
+          <BookCriteria
+            key={bookDraftOwner}
+            counts={counts}
+            lengths={lengths}
+            advanced={!common}
+            compactTags={common}
+            tags={showBookTags}
+            tagOnly={editingBookTag}
+            tagDraft={tagDraft}
+            ranges={committedState.ranges}
+            drafts={rangeDraftState}
+            condition={draft.condition}
+            lookup={conceptLookup}
+            labels={selectedTags}
+            options={options}
+            accessHint={!advancedSearch && isBookCatalogueSearch(committedState)}
+            preventImplicitSubmit={composition.preventImplicitSubmit}
+            onRange={(property, value) => {
+              if (property === bookCharacters && lengths && draftBook.bands)
+                setDraft((previous) => ({ ...previous, condition: draftBook.withBands([]) }));
+              setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, value));
+            }}
+            onCondition={(condition, names) =>
+              setDraft((previous) => ({
+                ...previous,
+                condition,
+                ...(names && { tagNames: { owner: conditionDraftOwner, values: names } }),
+              }))
+            }
+          />
+        )}
+        {sheetChoices && (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-pressed={false}
+            className="ui-touch-target ms-auto h-auto min-w-0 rounded-md px-2 text-sm text-muted-foreground whitespace-normal wrap-anywhere"
+            onClick={() => setAdvancedPanel(stateKey)}
+          >
+            {m.search_advanced_filters({}, options)}
+          </Button>
+        )}
+      </div>
       {!showBookTags && tagDraft.pending && <PendingBookTag draft={tagDraft} locale={options.locale} />}
       {!common && !editingBookTag && preferredReading.length > 0 && refinementFields(surface, true)}
       {!common && !editingBookTag && moreFields(surface)}
@@ -3009,8 +3073,8 @@ export function SearchPage({
         {panelAvailable && !editor && !tagDraft.pending && !committedState.filter && !projectCondition && (
           <Button
             type="button"
-            variant="secondary"
-            className="ui-touch-target grow"
+            variant="ghost"
+            className="ui-touch-target me-auto rounded-md px-0 text-muted-foreground"
             disabled={!(canReset || editing) || editingResource}
             onClick={clearDraft}
           >
@@ -3024,13 +3088,20 @@ export function SearchPage({
           variant={tagDraft.pending ? 'link' : 'default'}
           className={cn(
             'ui-touch-target',
-            panelAvailable && !editor && 'grow',
+            panelAvailable && !editor && 'rounded-md',
             tagDraft.pending &&
               'h-auto max-w-full px-1 whitespace-normal wrap-anywhere text-destination underline underline-offset-4',
           )}
           aria-describedby={tagDraft.pending ? undefined : `${applyDescriptionId}-${surface}`}
         >
-          {submitLabel}
+          {common && !editor && !tagDraft.pending ? (
+            <>
+              <span className="sr-only">{submitLabel}</span>
+              <span aria-hidden>{m.search_apply({}, options)}</span>
+            </>
+          ) : (
+            submitLabel
+          )}
         </Button>
         {editor && (
           <Button
@@ -3203,7 +3274,6 @@ export function SearchPage({
   }
 
   const suggestion = standalone && !editing && data?.recovery?.status === 'ready' && refineSearch(committedState);
-  const browsing = isRealmDiscoverySearch(committedState) && !result && !discovery && !data?.recovery;
   const content =
     textError && textError.query === query && committedState.query === query ? (
       standalone ? (
@@ -3244,27 +3314,11 @@ export function SearchPage({
 
   return (
     <section
-      className={cn('mx-auto min-w-0 space-y-2', standalone && 'px-1', standalone ? 'max-w-[60rem]' : 'max-w-7xl')}
+      className={cn('mx-auto min-w-0', standalone ? 'max-w-[65rem] max-sm:px-1' : 'max-w-7xl')}
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
-      {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
-      {!inResultToolbar && (
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          {hasFilterPanel ? filterEntrance : resultHeading}
-          {collapsible && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="hidden shrink-0 lg:inline-flex"
-              type="button"
-              aria-expanded={!collapsedPanel}
-              onClick={() => setCollapsedPanel((current) => !current)}
-            >
-              {collapsedPanel ? m.search_basic_filters({}, options) : m.disclosure_less({}, options)}
-            </Button>
-          )}
-        </div>
-      )}
+      {!criteriaToolbar && (heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>))}
+      {!criteriaToolbar && (hasFilterPanel ? filterEntrance : resultHeading)}
       {suggestion && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-md bg-muted px-3 py-1.5 text-sm">
           {suggestion.type !== committedState.type && <span>{m.work_franchise_kind_book({}, options)}</span>}
@@ -3281,22 +3335,18 @@ export function SearchPage({
         <>
           {mountedPanel && createPortal(panelForm, mountedPanel.target)}
           {filterControls}
-          <div className={cn('grid min-w-0 items-start gap-2', rail && 'lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6')}>
-            {rail}
-            <div className="min-w-0 space-y-2">
-              {quickPanel('top')}
-              {standalone && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
-                <SearchMapHandoff
-                  state={data.queryState}
-                  locale={locale}
-                  reader={session}
-                  isCurrent={() => isCurrent() && currentData.current === sourceData}
-                  onNavigate={router ? navigate : undefined}
-                />
-              )}
-              {content}
-            </div>
-          </div>
+          <FilterLayout rail={rail} className={!standalone ? 'max-w-none' : undefined}>
+            {standalone && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
+              <SearchMapHandoff
+                state={data.queryState}
+                locale={locale}
+                reader={session}
+                isCurrent={() => isCurrent() && currentData.current === sourceData}
+                onNavigate={router ? navigate : undefined}
+              />
+            )}
+            {content}
+          </FilterLayout>
         </>
       ) : (
         content

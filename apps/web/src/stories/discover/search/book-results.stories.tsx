@@ -25,7 +25,14 @@ import {
   stargazing,
   warfare,
 } from './glass-almanac';
-import { openStorySearch, searchStoryField, searchStoryResults, searchPageAction } from './search-results-story';
+import {
+  openStoryFilters,
+  openStorySearch,
+  searchStoryField,
+  searchStoryResults,
+  searchPageAction,
+  storyRemoval,
+} from './search-results-story';
 
 const meta = {
   title: 'Discover/Search/Book Results',
@@ -61,6 +68,39 @@ export const CompleteBookList: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-search-hit]')).toBeVisible(), { timeout: 15000 });
   },
 };
+
+export const CoastalArchives: Story = {
+  ...CompleteBookList,
+  name: 'Find a coastal novel with two required tags',
+  parameters: {
+    ...searchExamples,
+    docs: {
+      description: {
+        story:
+          'Life by the sea, Archives and Letters match A Garden for the Rain. Collapse the rail or use a phone to remove one selection. Clear filters to find the other titles without losing the Book scope.',
+      },
+    },
+  },
+  render: () => (
+    <BookListVisit
+      key={getLocale()}
+      path={
+        bookSearchPath +
+        '&' +
+        new URLSearchParams({
+          'f.schema:genre': reviewGenres[2].id,
+          condition: JSON.stringify({
+            and: [reviewId(7602), reviewId(7603)].map((id) => ({
+              statement: { property: 'schema:keywords', in: [id] },
+            })),
+          }),
+        })
+      }
+      scenario={browseBooks}
+    />
+  ),
+};
+
 export const CharacterBands: Story = {
   name: 'Read a short novel or a long one',
   parameters: {
@@ -126,14 +166,7 @@ export const EmptyLengthReturn: Story = {
   globals: { locale: 'en' },
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const results = await searchStoryResults(canvasElement);
-    const entry = await waitFor(() => {
-      const control = results.querySelector<HTMLButtonElement>('#search-filter-entry');
-      expect(control).toBeVisible();
-      return control!;
-    });
-    await userEvent.click(entry);
-    const dialog = within(await page.findByRole('dialog'));
+    const dialog = within(await openStoryFilters(canvasElement, 'common'));
     const genre = reviewGenres[0].label;
     await userEvent.click(
       await dialog.findByRole('button', { name: bookCharacterBandLabel('100k-200k', getLocale()) }),
@@ -141,7 +174,10 @@ export const EmptyLengthReturn: Story = {
     await userEvent.click(await dialog.findByRole('button', { name: genre }));
     await userEvent.click(dialog.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
     const clear = await page.findByRole('link', { name: m.search_book_remove_characters() });
-    const retained = () => expect(canvasElement.querySelector('[data-search-constraints]')).toHaveTextContent(genre);
+    const retained = () =>
+      expect(
+        canvasElement.querySelector('[data-filter-panel="side"] [aria-current], [data-search-constraints]'),
+      ).toHaveTextContent(genre);
     await waitFor(retained);
     await userEvent.click(clear);
     await waitFor(() => {
@@ -403,7 +439,7 @@ async function almanacResults(canvasElement: HTMLElement) {
   await waitFor(() => expect(region.querySelector('[data-search-results]')).toHaveTextContent(miraWork.creator.label), {
     timeout: 10_000,
   });
-  return within(region).findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+  return within(region).findByRole('button', { name: m.search_context_about() });
 }
 
 export const GlassAlmanac: Story = {
@@ -413,7 +449,7 @@ export const GlassAlmanac: Story = {
     docs: {
       description: {
         story:
-          'Two authors use the same title. Choose Advanced filters in Length & tags. Set minimums of 1,000,000 characters and 100 chapters. Require Stargazing and exclude Warfare. Remove only Warfare to compare the surviving books.',
+          'Two authors use the same title. Choose Advanced filters in Search options. Set minimums of 1,000,000 characters and 100 chapters. Require Stargazing and exclude Warfare. Remove only Warfare to compare the surviving books.',
       },
     },
   },
@@ -432,9 +468,9 @@ export const LengthAndTags: Story = {
   parameters: searchExamples,
   name: 'Add an exclusion to a book search',
   render: () => <BookResultsReturn path={almanacPath(false)} prepare={prepareAlmanacs} />,
-  play: async ({ canvasElement, userEvent }) => {
-    const filters = await almanacResults(canvasElement);
-    if (filters.getAttribute('aria-expanded') !== 'true') await userEvent.click(filters);
+  play: async ({ canvasElement }) => {
+    await almanacResults(canvasElement);
+    await openStoryFilters(canvasElement, 'common');
     await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.search_book_add_tag() });
   },
 };
@@ -452,9 +488,8 @@ export const AdvancedRanges: Story = {
   ...MatchingAlmanac,
   name: 'Edit exact character and chapter limits',
   play: async ({ canvasElement, userEvent }) => {
-    const filters = await almanacResults(canvasElement);
-    await userEvent.click(filters);
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await almanacResults(canvasElement);
+    const dialog = within(await openStoryFilters(canvasElement, 'common'));
     await expect(
       dialog.queryByRole('textbox', { name: m.search_book_characters() + ' · ' + m.search_book_min() }),
     ).toBeNull();
@@ -525,26 +560,23 @@ export const GlassAlmanacReturn: Story = {
         ['chapterCount', '100'],
       ] as const)
         expect(JSON.parse(params.get('r.rezics:' + property)!)).toEqual({ type: 'quantity', unit: '1', gte });
-      const filters = canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current });
-      expect(filters).toHaveTextContent(
-        m.search_book_tag_required({ tag: stargazing.label + ' · ' + stargazing.scheme.label }),
-      );
+      const panel = canvasElement.querySelector<HTMLElement>('[data-search-page]')!;
+      const active = within(panel);
+      expect(active.getByRole('link', { name: (name) => name.includes(stargazing.label) })).toBeVisible();
       expect(canvas.queryByRole('button', { name: m.rw_catalogue_change() })).toBeNull();
-      expect(filters).toHaveTextContent(m.search_book_characters() + ' ≥ 1,000,000');
-      expect(filters).toHaveTextContent(m.search_book_chapters() + ' ≥ 100');
-      if (withExclusion) expect(filters).toHaveTextContent(excluded);
-      else expect(filters).not.toHaveTextContent(warfare.label);
+      const length = panel.querySelector('[data-filter-panel="top"] [aria-current]');
+      if (length) expect(length).toHaveTextContent(bookCharacterBandLabel('1m-plus', getLocale()));
+      else expect(panel).toHaveTextContent(m.search_book_characters() + ' ≥ 1,000,000');
+      expect(panel).toHaveTextContent(m.search_book_chapters() + ' ≥ 100');
+      const removal = active.queryByRole('link', { name: (name) => name.includes(excluded) });
+      if (withExclusion) expect(removal ?? panel.querySelector('[data-filter-more]:not([inert])')).toBeVisible();
+      else expect(removal).toBeNull();
       expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(almanacQuery);
       expect(searchStoryField(canvasElement)).toHaveValue(almanacQuery);
     };
 
     await step('Require both minimums and Stargazing, then exclude Warfare', async () => {
-      await userEvent.click(
-        await canvas.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }),
-      );
-      await userEvent.click(
-        await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
-      );
+      await openStoryFilters(canvasElement);
       const minimum = (label: string) => page.findByRole('textbox', { name: label + ' · ' + m.search_book_min() });
       await userEvent.type(await minimum(m.search_book_characters()), '1000000');
       await userEvent.type(await minimum(m.search_book_chapters()), '100');
@@ -556,7 +588,10 @@ export const GlassAlmanacReturn: Story = {
     });
 
     await step('Remove only Warfare and return from Mira Vale’s Work', async () => {
-      await userEvent.click(canvas.getByText(excluded));
+      const removal = await storyRemoval(canvasElement, (name) => name.includes(excluded));
+      await userEvent.click(removal);
+      if (removal.tagName === 'BUTTON')
+        await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
       const [link] = await rows(miraWork, siege);
       await waitFor(() => checkSearch(false));
       const results = router.state.location.publicHref;
@@ -665,7 +700,6 @@ export const EditionFilterReturn: Story = {
   globals: { locale: 'en' },
   play: async ({ canvasElement, userEvent, step }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const results = await searchStoryResults(canvasElement);
     const printings = (...indexes: number[]) =>
       waitFor(() => {
         const rows = canvasElement.querySelectorAll<HTMLAnchorElement>('[data-search-hit] [data-slot="list-row-link"]');
@@ -674,8 +708,7 @@ export const EditionFilterReturn: Story = {
       });
     await step('Combine a displayed language with a publisher absent from the card', async () => {
       await printings(0, 1, 2, 3, 4, 5);
-      await userEvent.click(results.querySelector<HTMLButtonElement>('#search-filter-entry')!);
-      const dialog = within(await page.findByRole('dialog'));
+      const dialog = within(await openStoryFilters(canvasElement, 'common'));
       await userEvent.click(await dialog.findByRole('button', { name: 'French' }));
       await userEvent.click(dialog.getByRole('button', { name: m.search_advanced_filters() }));
       await userEvent.click(await dialog.findByRole('checkbox', { name: 'Slate Press' }));
@@ -684,8 +717,11 @@ export const EditionFilterReturn: Story = {
       await printings(2);
     });
     await step('Remove only the publisher and recover both French editions', async () => {
-      const applied = within(await page.findByRole('list', { name: filterApplicationCopy(getLocale()).current }));
-      await userEvent.click(await applied.findByRole('link', { name: /Slate Press/ }));
+      const publisher = await storyRemoval(canvasElement, (name) => name.includes('Slate Press'));
+      await userEvent.click(publisher);
+      if (publisher.tagName === 'BUTTON') {
+        await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+      }
       await printings(2, 3);
     });
   },
@@ -743,7 +779,7 @@ export const WinterTypeReturn: Story = {
       expect(center?.closest('a')).toBe(restored);
     });
     expect(router.state.location.publicHref).toBe(mixed);
-    await userEvent.click(page.getByRole('button', { name: m.rw_catalogue_change() }));
+    await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('[data-search-scope]')!);
     const choices = within(
       await within(canvasElement.ownerDocument.body).findByRole('navigation', { name: m.rw_catalogue_change() }),
     );
@@ -779,14 +815,19 @@ export const EditionPageReturn: Story = {
     const canvas = within(canvasElement);
     const readyLink = (selector: string) =>
       waitFor(() => {
-        const link = canvasElement.querySelector<HTMLAnchorElement>(selector);
+        const link = canvasElement.querySelector<HTMLElement>(selector);
         expect(link).toBeVisible();
         return link!;
       });
     const catalogue = await readyLink('main a[href="/en/books?view=catalogue"]');
     catalogue.focus();
     await userEvent.keyboard('{Enter}');
-    const browse = await readyLink('[data-book-type="bf:Instance"] a');
+    await userEvent.click(await readyLink('[data-search-scope]'));
+    const browse = await waitFor(() => {
+      const link = canvasElement.ownerDocument.querySelector<HTMLAnchorElement>('[data-book-type="bf:Instance"] a');
+      expect(link).toBeVisible();
+      return link!;
+    });
     const first = browse.getAttribute('href')!;
     expect(first).toBe('/en/books?view=catalogue&type=bf%3AInstance');
     browse.focus();

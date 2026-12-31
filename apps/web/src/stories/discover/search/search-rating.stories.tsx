@@ -56,13 +56,13 @@ export const SignedOut: Story = {
   play: async (context) => {
     await searchReady(context);
     const results = within(await searchStoryResults(context.canvasElement));
-    const about = results.getByText(m.search_context_about());
+    const about = results.getByRole('button', { name: m.search_context_about() });
     await expect(about).toHaveAttribute('aria-expanded', 'false');
     await expect(results.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
-    await expect(results.getByRole('button', { name: m.rwsearchshare_url() })).toBeVisible();
     await context.userEvent.click(about);
     const details = await within(about.ownerDocument.body).findByRole('dialog', { name: m.search_context_about() });
     await expect(await within(details).findByRole('button', { name: m.search_context_refresh() })).toBeVisible();
+    await expect(within(details).getByRole('button', { name: m.rwsearchshare_url() })).toBeVisible();
     await expect(within(details).getByRole('status')).toHaveTextContent(m.search_context_unavailable());
     await context.userEvent.keyboard('{Escape}');
     await waitFor(() => expect(about).toHaveFocus());

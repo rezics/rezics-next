@@ -589,6 +589,8 @@ async function runBookCatalogueJourney(): Promise<void> {
   });
 
   for (const type of types) {
+    const scope = books.locator('[data-slot="book-catalogue"] [data-search-scope]');
+    await scope.click();
     const row = books.locator(`[data-book-type="${type}"]`);
     const browse = row.getByRole('link');
     await browserExpect(browse).toBeVisible();
@@ -600,7 +602,10 @@ async function runBookCatalogueJourney(): Promise<void> {
     expect(browseAddress.searchParams.getAll('type')).toEqual([type]);
     await followBookLink(books, browse, `released-type browse ${type}`);
     const browsePage = books;
+    await scope.click();
     await browserExpect(browse).toHaveAttribute('aria-current', 'page');
+    await books.keyboard.press('Escape');
+    await browserExpect(scope).toBeFocused();
     await browserExpect(browsePage.locator(searchResultsSelector)).toBeVisible();
     // Submit the title through the current catalogue's header to exercise the real GET and Back.
     const input = browsePage.locator('[data-header-search] form').getByRole('searchbox');

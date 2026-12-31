@@ -96,7 +96,7 @@ export async function openBooksCatalogue(page: Page, web: string): Promise<void>
     .getByRole('link', { name: 'Catalogue', exact: true });
   await followBookLink(page, catalogue, 'Books Catalogue');
   await browserExpect(page).toHaveURL(new URL('/en/books?view=catalogue', web).href);
-  await browserExpect(page.locator('[data-slot="book-catalogue-types"]')).toBeVisible();
+  await browserExpect(page.locator('[data-slot="book-catalogue"] [data-search-scope]')).toBeVisible();
 }
 
 export async function followBookLink(page: Page, link: Locator, label: string): Promise<void> {
