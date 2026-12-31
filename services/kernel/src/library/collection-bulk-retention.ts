@@ -99,7 +99,8 @@ export async function expireCollectionBulkPage(
       if (destination !== route && !(await nativeSourceQuery(tx, lockHome, { partition_no: partition })))
         return noEffect(next);
       const revision = page?.revision ?? root.revision;
-      const ordinals = await nativeSourceQuery(tx, targets, { ...key, after_ordinal: page?.ordinal ?? -1n });
+      const rows = await nativeSourceQuery(tx, targets, { ...key, after_ordinal: page?.ordinal ?? -1n });
+      const ordinals = rows.map(({ ordinal }) => ordinal);
       const retired =
         destination !== route && root.confirmed && ordinals.length
           ? await observeRetiredLibraryBulkReceipts(tx, {

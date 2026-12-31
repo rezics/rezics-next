@@ -3,7 +3,7 @@ import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { CommandTransaction } from '../command/command.ts';
-import { jsonParameter } from '../database/json.ts';
+import { jsonObjectParameter } from '../database/json.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { localBulkEvidence } from './collection-bulk-local.ts';
 import settleTarget from './collection-bulk-settle.sql';
@@ -578,7 +578,7 @@ async function writeLocalBulkResult(
       state: outcome.state,
       reason: outcome.reason,
       member_id: outcome.resultingMemberId ?? null,
-      evidence: evidence ? jsonParameter(evidence) : null,
+      evidence: evidence ? jsonObjectParameter(evidence) : null,
     }),
   );
   if (settled.rowCount !== 1) throw new Error('Bulk target lost its pending outcome');

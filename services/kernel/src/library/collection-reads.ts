@@ -1911,12 +1911,7 @@ export function createCollectionReads(
         releaseOperationalTime(time);
       }
     }
-    await admitPersonalPopulation(
-      dependencies,
-      viewer,
-      collection.builtinKind === 'state' || collection.builtinKind === 'liked' ? collection.builtinKind : null,
-      deadline,
-    );
+    await admitPersonalPopulation(dependencies, viewer, collection.builtinKind, deadline);
     const pagePlan = ordinaryCollectionPagePlan(
       options.limit ?? DEFAULT_PAGE_SIZE,
       options.view === 'FULL' ? 'FULL' : 'BASIC',
