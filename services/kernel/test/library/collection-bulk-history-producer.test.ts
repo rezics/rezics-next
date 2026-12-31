@@ -237,6 +237,7 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   const added = await executeCollectionAddTarget(add.dependencies, add.command);
   expect(added.kind).toBe('terminal');
   if (added.kind !== 'terminal') throw new Error('Expected a committed Collection add receipt');
+  expect(added.evidence).not.toHaveProperty('localTarget');
   expect(await executeCollectionAddTarget(add.dependencies, add.command)).toEqual(added);
   await expectTargetHistory(actor, curator.actor.accountId, added.evidence.transactionId!, false);
 
@@ -274,6 +275,7 @@ test('remote add and remove receipts retain verified actor and curator roles wit
   const removed = await executeCollectionRemoveTarget(remove.dependencies, remove.command);
   expect(removed).toMatchObject({ kind: 'terminal', evidence: { outcome: 'applied' } });
   if (removed.kind !== 'terminal') throw new Error('Expected a committed Collection removal');
+  expect(removed.evidence).not.toHaveProperty('localTarget');
   expect(await executeCollectionRemoveTarget(remove.dependencies, remove.command)).toEqual(removed);
   await expectTargetHistory(actor, curator.actor.accountId, removed.evidence.transactionId!, true);
 });

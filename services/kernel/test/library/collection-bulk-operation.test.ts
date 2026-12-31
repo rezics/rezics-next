@@ -100,6 +100,15 @@ test('confirmation checks each stored Subject independently of its entry revisio
   expect(page.outcomes.map((row) => row.subjectId)).toEqual([a.subjectId]);
   expect((await f.commands.readEntry(f.owner.actor, a.subjectId)).revision).toBe(a.revision + 1);
   const snapshot = await f.inspect();
+  for (const row of rows) {
+    const receipt = snapshot.receipts.find(({ row: saved }) => saved.transaction_id === row.evidence?.transactionId);
+    expect(receipt?.row.response).toEqual(row.evidence);
+    expect(row.evidence).toMatchObject({
+      localTarget: { action: 'set_status', route: input.route },
+      ordinal: row.ordinal,
+      outcome: row.state,
+    });
+  }
   expect(snapshot.follows.filter(({ row }) => row.target_id === a.subjectId)).toMatchObject([
     { row: { state: 'following', reason: 'library' } },
   ]);
@@ -593,8 +602,17 @@ test('native add receipt replay survives partial cancellation; results stay priv
     deadline: workStepDeadline(),
   };
   const accepted = await executeCollectionAddTarget(runtimeDependencies, command);
-  expect(accepted).toMatchObject({ kind: 'terminal' });
+  expect(accepted).toMatchObject({
+    kind: 'terminal',
+    evidence: { localTarget: { action: 'add_to_collection', route: sourceRoute } },
+  });
   expect(await executeCollectionAddTarget(runtimeDependencies, command)).toEqual(accepted);
+  expect(
+    await executeCollectionAddTarget(runtimeDependencies, {
+      ...command,
+      target: { ...command.target, subjectId: captured[1]!.subjectId },
+    }),
+  ).toEqual({ kind: 'stop', reason: 'evidence_missing' });
   const checkpoint = await f.pool.query<{ state: string }>(
     'SELECT state FROM library.bulk_target WHERE route=$1 AND operation_id=$2 AND ordinal=0',
     [sourceRoute, operationId],

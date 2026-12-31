@@ -3,6 +3,10 @@ import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { CommandTransaction } from '../command/command.ts';
+import { jsonParameter } from '../database/json.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { localBulkEvidence } from './collection-bulk-local.ts';
+import settleTarget from './collection-bulk-settle.sql';
 import type { DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CollectionVisibility } from './collection-model.ts';
@@ -11,9 +15,11 @@ import type {
   BulkAdmission,
   BulkSelectionSource,
   BulkReason,
+  ImmutableTarget,
   OccurrenceTarget,
   ReceiptLocator,
   SubjectTarget,
+  TargetCommand,
   TargetEvidence,
   TargetState,
   TerminalOutcome,
@@ -58,8 +64,9 @@ export type CollectionBulkOutcome = {
 };
 export type CollectionBulkManifestRow = {
   ordinal: string;
-  target: CollectionBulkTarget;
+  target: ImmutableTarget;
   receipt: ReceiptLocator;
+  evidence: TargetEvidence | null;
   state: Extract<TargetState, 'pending' | 'reconciling'> | TerminalOutcome;
   reason: BulkReason | null;
   resultingMemberId: string | null;
@@ -343,10 +350,10 @@ export async function pageCollectionBulkManifest(
     throw new RangeError('Invalid manifest page');
   // Separate predicates let PostgreSQL use the installed partial pending index.
   const rows = await tx.query<CollectionBulkManifestRow>(
-    `SELECT ordinal::text, target, receipt, state, reason, resulting_member_id AS "resultingMemberId"
+    `SELECT ordinal::text, target, receipt, evidence, state, reason, resulting_member_id AS "resultingMemberId"
     FROM library.bulk_target WHERE route=$1 AND operation_id=$2 AND account_id=$3
       AND ordinal>$4 AND ordinal<1000 ${input.pendingOnly ? "AND state IN ('pending','reconciling')" : ''}
-    ORDER BY ordinal LIMIT $5`,
+    ORDER BY bulk_target.ordinal LIMIT $5`,
     [input.route, input.operationId, input.accountId, after, limit],
   );
   return rows.rows;
@@ -474,7 +481,8 @@ export async function applyCollectionBulkTarget(
   tx: CommandTransaction,
   input: CollectionBulkKey & { ordinal: number; now: string },
   apply: ApplyCollectionBulkTarget,
-): Promise<CollectionBulkOutcome | null> {
+  native?: { command: TargetCommand; transactionId: string; action: 'set_status' | 'add_to_collection' },
+): Promise<(CollectionBulkOutcome & { evidence?: TargetEvidence }) | null> {
   key(input);
   if (!Number.isSafeInteger(input.ordinal) || input.ordinal < 0 || input.ordinal >= COLLECTION_BULK_TARGET_LIMIT)
     throw new RangeError('Invalid manifest ordinal');
@@ -487,12 +495,21 @@ export async function applyCollectionBulkTarget(
   const operation = await readCollectionBulk(tx, input);
   if (!operation || operation.phase === 'preview') return null;
   const found = await tx.query<CollectionBulkManifestRow>(
-    `SELECT ordinal::text,target,receipt,state,reason,resulting_member_id AS "resultingMemberId"
+    `SELECT ordinal::text,target,receipt,evidence,state,reason,resulting_member_id AS "resultingMemberId"
     FROM library.bulk_target WHERE route=$1 AND operation_id=$2 AND account_id=$3 AND ordinal=$4 FOR UPDATE`,
     [input.route, input.operationId, input.accountId, input.ordinal],
   );
   const row = found.rows[0];
   if (!row) return null;
+  if (
+    native &&
+    (operation.request.action !== native.action ||
+      operation.sourceDigest !== native.command.sourceDigest ||
+      !isDeepStrictEqual(operation.initiator.operation, native.command.source) ||
+      !isDeepStrictEqual(row.target, native.command.target) ||
+      !isDeepStrictEqual(row.receipt, native.command.receipt))
+  )
+    return null;
   if (row.state !== 'pending' && row.state !== 'reconciling')
     return { state: row.state, reason: row.reason, resultingMemberId: row.resultingMemberId };
   if (row.target.kind === 'occurrence' && routeOf(row.target.collectionId) !== input.route)
@@ -517,24 +534,58 @@ export async function applyCollectionBulkTarget(
   }
   if (!['applied', 'no_effect', 'conflict', 'denied', 'failed', 'cancelled'].includes(outcome.state))
     throw new TypeError('Native effect must return a terminal outcome');
-  await tx.query(
-    `UPDATE library.bulk_target SET state=$5,reason=$6,resulting_member_id=$7
-    WHERE route=$1 AND operation_id=$2 AND account_id=$3 AND ordinal=$4 AND state IN ('pending','reconciling')`,
-    [
-      input.route,
-      input.operationId,
-      input.accountId,
-      input.ordinal,
-      outcome.state,
-      outcome.reason,
-      outcome.resultingMemberId ?? null,
-    ],
+  const evidence = native
+    ? localBulkEvidence(native.command, native.action, {
+        operationId: input.operationId,
+        ordinal: String(input.ordinal),
+        sourceDigest: operation.sourceDigest,
+        receipt: row.receipt,
+        transactionId: native.transactionId,
+        outcome: outcome.state,
+        reason: outcome.reason,
+        resultingMemberId: outcome.resultingMemberId ?? null,
+      })
+    : undefined;
+  await writeLocalBulkResult(tx, input, outcome, evidence);
+  return { ...outcome, resultingMemberId: outcome.resultingMemberId ?? null, ...(evidence ? { evidence } : {}) };
+}
+
+/** The caller holds the operation and target locks. A local removal also uses
+ * this transition so a reconciling target cannot commit an unrecorded effect. */
+export function settleLocalBulkRemoval(tx: CommandTransaction, evidence: ReturnType<typeof localBulkEvidence>) {
+  const input = {
+    route: evidence.localTarget.route,
+    operationId: evidence.operationId,
+    accountId: evidence.receipt.principalId,
+    ordinal: Number(evidence.ordinal),
+  };
+  return writeLocalBulkResult(tx, input, { state: evidence.outcome, reason: evidence.reason }, evidence);
+}
+
+async function writeLocalBulkResult(
+  tx: CommandTransaction,
+  input: CollectionBulkKey & { ordinal: number },
+  outcome: CollectionBulkOutcome,
+  evidence: TargetEvidence | undefined,
+) {
+  const settled = await tx.query(
+    settleTarget.sql,
+    nativeQueryValues(settleTarget, {
+      route: input.route,
+      operation_id: input.operationId,
+      account_id: input.accountId,
+      ordinal: BigInt(input.ordinal),
+      state: outcome.state,
+      reason: outcome.reason,
+      member_id: outcome.resultingMemberId ?? null,
+      evidence: evidence ? jsonParameter(evidence) : null,
+    }),
   );
+  if (settled.rowCount !== 1) throw new Error('Bulk target lost its pending outcome');
   await tx.query(
     `UPDATE library.bulk_operation SET phase='completed' WHERE route=$1 AND operation_id=$2
     AND account_id=$3 AND NOT EXISTS (SELECT 1 FROM library.bulk_target WHERE route=$1 AND operation_id=$2
       AND state IN ('pending','reconciling') ORDER BY ordinal LIMIT 1)`,
     [input.route, input.operationId, input.accountId],
   );
-  return { ...outcome, resultingMemberId: outcome.resultingMemberId ?? null };
 }

@@ -26,7 +26,7 @@ import type {
   OccurrenceTarget,
 } from './bulk-contract.ts';
 import { BULK_COMMAND_DEADLINE_MS } from './contract/index.ts';
-import { destinationConflict } from './collection-bulk-store.ts';
+import { destinationConflict, settleLocalBulkRemoval } from './collection-bulk-store.ts';
 import { deleteMembers, readCollection, readMemberDeletion } from './collection-store.ts';
 import { assertCollectionOrderWritable } from './collection-order.ts';
 import {
@@ -38,6 +38,7 @@ import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { isForeignReadNext } from './read-next.ts';
 import { readableMemberTargets } from './member-target.ts';
 import { resolveBulkSubject } from './collection-bulk-subject.ts';
+import { localBulkEvidence, matchesBulkReceiptHome } from './collection-bulk-local.ts';
 
 type Source = {
   accountId: string;
@@ -47,6 +48,7 @@ type Source = {
   expiresAt: string;
   resultsExpireAt: string;
   state: string;
+  evidence: TargetEvidence | null;
 };
 class RemovalReceiptMissing extends Error {}
 type RemovalCommand = TargetCommand & {
@@ -57,7 +59,7 @@ type RemovalCommand = TargetCommand & {
 async function source(client: CommandTransaction, command: TargetCommand): Promise<Source | null> {
   const result = await client.query<Source>(
     `SELECT o.account_id AS "accountId",o.initiator,o.phase,o.expires_at::text AS "expiresAt",
-      o.results_expire_at::text AS "resultsExpireAt",o.request->>'destinationVisibility' AS "destinationVisibility",t.state
+      o.results_expire_at::text AS "resultsExpireAt",o.request->>'destinationVisibility' AS "destinationVisibility",t.state,t.evidence
      FROM library.bulk_operation o JOIN library.bulk_target t USING(route,operation_id,account_id)
      WHERE o.route=$1 AND o.operation_id=$2 AND t.ordinal=$3 AND o.source_digest=$4
        AND t.source_digest=o.source_digest AND t.target=$5::jsonb AND t.receipt=$6::jsonb
@@ -109,7 +111,8 @@ async function committed(
   client: CommandTransaction,
   command: TargetCommand,
 ): Promise<TargetEvidence | null> {
-  if (!(await source(client, command))) return null;
+  const manifest = await source(client, command);
+  if (!manifest) return null;
   const receipt = command.receipt;
   const found = await client.query<{ transactionId: string; digest: string; response: TargetEvidence }>(
     `SELECT transaction_id AS "transactionId",encode(request_digest,'hex') AS digest,response
@@ -133,6 +136,9 @@ async function committed(
     value.ordinal !== command.target.ordinal ||
     value.sourceDigest !== command.sourceDigest ||
     !isDeepStrictEqual(value.receipt, receipt) ||
+    !matchesBulkReceiptHome(command, 'remove_from_collection', value) ||
+    (Object.hasOwn(value, 'localTarget') &&
+      (manifest.state !== value.outcome || !isDeepStrictEqual(manifest.evidence, value))) ||
     !['applied', 'no_effect', 'conflict', 'denied', 'cancelled'].includes(value.outcome)
   )
     return null;
@@ -294,39 +300,20 @@ export async function executeCollectionRemoveTarget(
         }
         if (original.state !== 'pending' && original.state !== 'reconciling') throw new RemovalReceiptMissing();
         const settle = async (value: TargetEvidence) => {
-          if (!sameHome) return;
-          const updated = await tx.query(
-            `UPDATE library.bulk_target SET state=$4,reason=$5,evidence=$6::jsonb
-              WHERE route=$1 AND operation_id=$2 AND ordinal=$3
-                AND state IN ('pending','reconciling') RETURNING ordinal`,
-            [
-              command.source.route,
-              command.source.id,
-              target.ordinal,
-              value.outcome,
-              value.reason,
-              JSON.stringify(value),
-            ],
-          );
-          if (updated.rowCount !== 1) throw new Error('Captured removal target is no longer active');
-          await tx.query(
-            `UPDATE library.bulk_operation SET phase='completed' WHERE route=$1 AND operation_id=$2
-              AND NOT EXISTS(SELECT 1 FROM library.bulk_target WHERE route=$1 AND operation_id=$2
-                AND state IN ('pending','reconciling') ORDER BY ordinal LIMIT 1)`,
-            [command.source.route, command.source.id],
-          );
+          if (!sameHome) return value;
+          const local = localBulkEvidence(command, 'remove_from_collection', value);
+          await settleLocalBulkRemoval(tx, local);
+          return local;
         };
         if (!readable) {
           const value = outcome('denied', 'target_denied');
           await declareCollectionBulkTargetHistory(tx, curatorAccountId, false);
-          await settle(value);
-          return noEffect(value);
+          return noEffect(await settle(value));
         }
         if (Date.parse(at) >= Date.parse(original.expiresAt)) {
           const value = outcome('cancelled', 'execution_expired');
           await declareCollectionBulkTargetHistory(tx, curatorAccountId, false);
-          await settle(value);
-          return noEffect(value);
+          return noEffect(await settle(value));
         }
         await assertCollectionOrderWritable(tx, route, target.collectionId);
         const parent = await readCollection(tx, route, target.collectionId);
@@ -341,8 +328,7 @@ export async function executeCollectionRemoveTarget(
         if (reason) {
           const value = outcome('conflict', reason);
           await declareCollectionBulkTargetHistory(tx, curatorAccountId, false);
-          await settle(value);
-          return noEffect(value);
+          return noEffect(await settle(value));
         }
         const found = await tx.query<{
           targetFamily: string;
@@ -361,8 +347,7 @@ export async function executeCollectionRemoveTarget(
         if (!member || member.deletionId) {
           const value = outcome('no_effect', 'missing_target');
           await declareCollectionBulkTargetHistory(tx, curatorAccountId, false);
-          await settle(value);
-          return noEffect(value);
+          return noEffect(await settle(value));
         }
         if (
           member.targetFamily !== nativeTargetFamily(target.resource) ||
@@ -373,8 +358,7 @@ export async function executeCollectionRemoveTarget(
         ) {
           const value = outcome('conflict', 'revision_mismatch');
           await declareCollectionBulkTargetHistory(tx, curatorAccountId, false);
-          await settle(value);
-          return noEffect(value);
+          return noEffect(await settle(value));
         }
         // The native parent CAS and member lock protect the captured stamps through deletion. Sibling edits
         // use the current locked parent revision, rather than turning one removal into conflicts for its peers.
@@ -401,9 +385,8 @@ export async function executeCollectionRemoveTarget(
         };
         if (parent.visibility === 'public')
           await recordPublicCollectionReduction(tx, route, target.collectionId, native.transactionId);
-        await settle(value);
         return {
-          value,
+          value: await settle(value),
           events: [
             {
               type: 'com.rezics.library.collection.member.changed.v1',

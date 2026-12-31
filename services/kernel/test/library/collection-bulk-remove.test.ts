@@ -148,6 +148,9 @@ test('captured occurrence removal preserves an unselected duplicate, ordering, n
   expect(result.kind).toBe('terminal');
   if (result.kind !== 'terminal') throw new Error('Missing result');
   expect(result.evidence.outcome).toBe('applied');
+  expect(result.evidence).toMatchObject({
+    localTarget: { action: 'remove_from_collection', route: routeOf(collection.id) },
+  });
   const bulk = createCollectionBulkOperations({ ...c.deps, tokens: f.tokens });
   expect((await bulk.outcomes(f.owner.actor, c.commands[0]!.source.id, {})).outcomes[0]).toMatchObject({
     memberId: first.id,

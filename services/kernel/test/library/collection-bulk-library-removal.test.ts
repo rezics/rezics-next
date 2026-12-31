@@ -258,6 +258,11 @@ test('captured removal retains independent facts, native deletion event and orig
   if (result.kind !== 'terminal') throw new Error('Expected removal');
   expect(result.evidence.outcome).toBe('applied');
   const after = await f.inspect();
+  const receipt = after.receipts.find(({ row }) => row.transaction_id === result.evidence.transactionId)?.row;
+  expect(receipt?.response).toEqual(result.evidence);
+  expect(result.evidence).toMatchObject({
+    localTarget: { action: 'remove_from_library', route: command!.source.route },
+  });
   const deletion = after.deletedEntries.find((item) => item.row.deletion_id === result.evidence.transactionId)!.row;
   expect(result.evidence.deletion).toMatchObject({
     deletionId: deletion.deletion_id,
@@ -270,7 +275,7 @@ test('captured removal retains independent facts, native deletion event and orig
   for (const key of ['copies', 'sessions', 'entitlements', 'follows'] as const) expect(after[key]).toEqual(before[key]);
   expect(
     after.events
-      .filter((item) => item.row.transaction_id === result.evidence.transactionId)
+      .filter(({ row }) => row.epoch === receipt.epoch && row.position === receipt.position)
       .map((item) => item.row.type),
   ).toEqual(['com.rezics.library.entry.deleted.v1']);
   expect(await attempt(command!)).toEqual(result);
