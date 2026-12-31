@@ -1,6 +1,7 @@
 import { expect, setSystemTime, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { personalAgentAllows } from '@rezics/client/personal-agent';
 import {
   createWatchHost,
   inspectWatch,
@@ -403,6 +404,179 @@ test('sparse Following pages survive restart and a busy inbox can advance only t
     await expect(host().acknowledge('posts', missing.view.receipt, 'gap')).rejects.toThrow();
     await host().edit('posts', inspectWatch(f.file('posts')), source);
     expect((await host().openPage('posts')).view).toMatchObject({ items: [], gapAt: expect.any(Number) });
+  }));
+
+test('a related Books watch rechecks sparse pages and exact evidence across fresh owner sessions', () =>
+  review(async (f) => {
+    const id = () => Bun.randomUUIDv7();
+    const scope = {
+      kind: 'related_books',
+      subjectId: id(),
+      relation: 'editions',
+      resourceLanguage: 'zh-Hant',
+    } as const;
+    const release = 'sha256:' + 'a'.repeat(64);
+    const property = 'schema:exampleOfWork';
+    const common = { context: '00000000-0000-8000-8000-000000000000', revision: 7, release, resolution: {} };
+    const work = { ...common, id: scope.subjectId, type: 'schema:Book' };
+    const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
+    function fact(propertyId: string, value: string, dataType: string) {
+      return {
+        id: id(),
+        property: { id: propertyId, data_type: dataType },
+        rank: 'normal',
+        value: { type: 'value', content: value },
+        qualifiers: [],
+        references: [],
+        rezics: { revision: 5, release },
+      };
+    }
+    function edition() {
+      const assertion = fact(property, work.id, 'wikibase-item');
+      const tag = fact('schema:inLanguage', scope.resourceLanguage, 'string');
+      const subject = {
+        ...common,
+        id: id(),
+        type: 'bf:Instance',
+        relationCounts: { [property]: 1 },
+        statements: { [property]: [assertion], 'schema:inLanguage': [tag] },
+      };
+      const summary = { id: subject.id, type: subject.type, label: { language: 'en', value: 'Selected Edition' } };
+      const link = { subject: subject.id, type: subject.type, statement: assertion.id, assertion, property, summary };
+      return { subject, link, tag };
+    }
+    const first = edition();
+    const second = edition();
+    const selection = [first, second];
+    const initial = 'a_' + 'a'.repeat(80);
+    const completed = 'a_' + 'b'.repeat(80);
+    const reads: string[] = [];
+    const pending = () => 'p_' + 'c'.repeat(80) + reads.length;
+    let stage: 'sparse' | 'expired' | 'partial' | 'ready' | 'lost' = 'sparse';
+    const scopes = ['agent_subjects:read'];
+    const session: PersonalAgentSession = {
+      origin,
+      accountId,
+      sessionId: uuid(),
+      clientId: 'test',
+      scopes,
+      expiresAt: Date.now() + 100_000,
+      isActive: () => true,
+      allows: (op) => personalAgentAllows(scopes, op),
+      fetch: (async (input, init) => {
+        const url = new URL(new Request(input, init).url);
+        const [, , , selected, method] = url.pathname.split('/');
+        if (selected === work.id && !method) return Response.json({ subject: work });
+        if (selected === work.id && method === 'links') {
+          const from = url.searchParams.get('arrivals')!;
+          reads.push(from);
+          if (from === 'start') return Response.json({ links: [], freshness, next: null, arrivalCheckpoint: initial });
+          if (stage === 'expired' || stage === 'lost') return staleCursor();
+          if (stage === 'partial')
+            return Response.json({ links: [], freshness, next: null, arrivalCheckpoint: completed, partial: true });
+          if (from === initial) {
+            const next = pending();
+            return Response.json({ links: [], freshness, next, arrivalCheckpoint: next });
+          }
+          return Response.json({
+            links: from === completed ? [] : selection.map(({ link }) => link),
+            freshness,
+            next: null,
+            arrivalCheckpoint: completed,
+          });
+        }
+        const row = selection.find(({ subject }) => subject.id === selected);
+        if (!row) throw new Error('Unexpected Subject.');
+        if (!method) return Response.json({ subject: row.subject });
+        if (method !== 'relations' || url.searchParams.get('property') !== property)
+          throw new Error('Unexpected proof.');
+        return Response.json({
+          freshness,
+          next: null,
+          relations: [{ target: work.id, statement: row.link.assertion, summary: work }],
+        });
+      }) as typeof fetch,
+    };
+    const connection = { personalSession: session };
+    const host = () => f.host(connection, 'arrivals');
+    const inspect = () => inspectWatch(f.file('arrivals'));
+    await f.add(connection, 'arrivals', { scope });
+    const missing = { ...session, allows: (op: string) => op !== 'subject.relations' && session.allows(op) };
+    expect(f.host({ personalSession: missing }, 'arrivals').agent.tools).toHaveLength(0);
+    const sparse = await host().openPage('arrivals');
+    expect(sparse.acceptDisplayed).toBeUndefined();
+    expect(sparse.view).not.toHaveProperty('checkpoint');
+    expect(sparse.view).toMatchObject({
+      state: 'changed',
+      coverage: 'arrivals',
+      next: 'acknowledge',
+      end: false,
+      items: [],
+    });
+    expect(JSON.stringify(sparse.view)).not.toContain(pending());
+    f.reopen();
+    await host().acknowledge('arrivals', sparse.view.receipt, 'acknowledge');
+    const reissued = pending();
+    f.reopen();
+    const interrupted = inspect();
+    expect(interrupted).toMatchObject({ continuing: true, completedAt: sparse.view.completedAt });
+    stage = 'expired';
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
+    expect(reads.at(-1)).toBe(reissued);
+    expect(inspect()).toEqual(interrupted);
+
+    host().restart('arrivals', interrupted);
+    stage = 'partial';
+    const blocked = (await host().digest()).entries[0];
+    if (blocked?.state !== 'unavailable') throw new Error('Expected incomplete evidence.');
+    expect(blocked.next).toBe('retry');
+    expect(reads.at(-1)).toBe(initial);
+    stage = 'ready';
+    const again = firstPage(await host().digest(blocked.retry));
+    await host().acknowledge('arrivals', again.receipt, 'acknowledge');
+    const { view, acceptDisplayed } = await host().openPage('arrivals');
+    expect(acceptDisplayed).toBeUndefined();
+    expect(view).toMatchObject({
+      end: true,
+      items: selection.map(({ subject, link, tag }) => ({
+        evidence: {
+          kind: 'related_book',
+          subjectId: subject.id,
+          statementId: link.statement,
+          evidence: {
+            target: work.id,
+            resourceLanguage: { code: scope.resourceLanguage, fact: { statementId: tag.id } },
+          },
+        },
+      })),
+    });
+    // A new language assertion can support the same visible language at review time.
+    first.tag.id = id();
+    await expect(host().acknowledge('arrivals', view.receipt, [1])).rejects.toThrow('changed');
+    expect(inspect().version).toBe(view.receipt.version);
+    const current = firstPage(await host().digest());
+    await host().acknowledge('arrivals', current.receipt, [1]);
+    f.reopen();
+    const remaining = firstPage(await host().digest());
+    expect(remaining).toMatchObject({
+      acknowledged: [1],
+      items: [{ position: 2, evidence: { subjectId: second.subject.id } }],
+    });
+    await host().acknowledge('arrivals', remaining.receipt, 'acknowledge');
+    const idle = firstPage(await host().digest());
+    expect(idle).toMatchObject({ state: 'unchanged', end: true, items: [] });
+    // An unrelated edit can advance the home without installing a link. The completed tuple still matches.
+    work.revision++;
+    await host().acknowledge('arrivals', idle.receipt, 'acknowledge');
+    expect(reads.at(-1)).toBe(completed);
+    stage = 'lost';
+    const before = inspect();
+    expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'rebaseline' }]);
+    expect(inspect()).toEqual(before);
+    expect(await host().edit('arrivals', before, { scope })).toMatchObject({
+      baselineReady: true,
+      gapAt: expect.any(Number),
+    });
   }));
 
 test('a reopened Subject watch resumes after a fully acknowledged page and keeps partial decisions on the next', () =>

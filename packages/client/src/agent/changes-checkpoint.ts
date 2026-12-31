@@ -13,6 +13,21 @@ const scope = t.Union([
   t.Object({ kind: t.Literal('subject'), subjectId: id }, closed),
   t.Object(
     {
+      kind: t.Literal('related_books'),
+      subjectId: id,
+      relation: t.Union([t.Literal('editions'), t.Literal('translations'), t.Literal('authored')]),
+      resourceLanguage: t.Optional(
+        t.String({
+          pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$',
+          maxLength: 12,
+          description: 'Exact language of the linked Edition or Book, independent of its display label.',
+        }),
+      ),
+    },
+    closed,
+  ),
+  t.Object(
+    {
       kind: t.Literal('publication'),
       catalogueId: hostedId,
       chapter: t.Optional(
@@ -94,7 +109,7 @@ export function checkpointFor(context: AgentContext, selected: ChangeScope) {
   return { encode, decode };
 }
 
-export function quiet(position: unknown, baseline: boolean, coverage: 'history' | 'head' = 'history') {
+export function quiet(position: unknown, baseline: boolean, coverage: 'history' | 'head' | 'arrivals' = 'history') {
   return { state: baseline ? 'baseline' : 'unchanged', coverage, position, end: true, items: [] } as const;
 }
 

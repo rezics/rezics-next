@@ -1,6 +1,6 @@
 ---
 name: rezics-changes
-description: Check one Library entry, progress session, Collection, Subject, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.
+description: Check one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.
 ---
 
 # Check what changed
@@ -30,6 +30,7 @@ tracking a curated list, substitute its ID in this input.
 | `progress` | `sessionId` | `progress_session:read`. Recorded intents in ascending revision order. Unit counts describe requested additions and removals. Journal edits are separate. |
 | `collection` | `collectionId` | Current curator with `collection:update`. Newest changes to occurrences first, including additions, moves, note changes, deletions, restorations and transfers. Repeated Subjects can have distinct occurrence IDs. |
 | `subject` | `subjectId` | `subject:read`. Newest revisions first with any disclosed field and language hints. |
+| `related_books` | `subjectId`, `relation`, optional `resourceLanguage` | `agent_subjects:read` when paired. Newly linked Editions or authored Books with current evidence. |
 | `publication` | `catalogueId`, optional `chapter` | `agent_progress:read` when paired. Checks the current published head of one accessible hosted Book. |
 | `manuscript` | `catalogueId`, `documentId` | Author with `manuscript:revise`. Compares the current Studio revision ID with the saved one. |
 | `knowledge` | `notebookId`, `documentId` | Owner with `account:read`. On a changed head, compares two saved revisions. Reports outgoing reference IDs added, removed or changed within the document, including retargeted citations. |
@@ -38,6 +39,47 @@ tracking a curated list, substitute its ID in this input.
 For a memo, keep source and target in the original order. A link can be added, removed or
 replaced. `endpoint_changed` means a memo version changed while the observed relation ID stayed
 the same. A document citation can point to a resource that needs its own fresh access check.
+
+## Check newly linked Books
+
+Choose an exact [Work or creator](../rezics-subjects/SKILL.md#separate-a-work-an-edition-and-a-placement).
+For example, to check for Editions credited to a translator and recorded in French, substitute
+the Work's ID below. A paired connection must support multiple reads.
+
+```json
+{
+  "scope": {
+    "kind": "related_books",
+    "subjectId": "01984389-42ec-7055-9130-31e3d01990ba",
+    "relation": "translations",
+    "resourceLanguage": "fr"
+  }
+}
+```
+
+| `relation` | Watched `subjectId` | Evidence on the linked record |
+| --- | --- | --- |
+| `editions` | Book Work | An Edition links to the Work through `schema:exampleOfWork`. |
+| `translations` | Book Work | The Edition links to the Work and has a disclosed translator credit. |
+| `authored` | Person or Organization | A Book identifies this creator through `schema:author`. |
+
+`resourceLanguage` tests an exact `schema:inLanguage` value on the linked record. Omit it
+to allow any language. Neither a translated label nor the resource language proves a translator
+credit. A link may arrive long after a Book appeared. Check separate evidence for the publication
+date and reading access. A later credit or language edit on an existing link creates no new arrival.
+
+With `coverage: "arrivals"`, each item names the linked record in `subjectId` and the incoming
+statement in `statementId`. `evidence.target` identifies the watched `scope.subjectId`. Check
+`evidence.link`, `evidence.resourceLanguage.fact` and `evidence.translator.fact` separately when
+present. Each gives the statement's own revision. Its `release` identifies the Definitions
+version. Citations remain unverified. With the `subjects` tools enabled, the item's `next`
+points to `subject_revision` for the link. This reads the selected revision without advancing.
+
+The baseline excludes earlier links. A previously removed link can arrive again. Links removed
+or withheld before review can be absent. A page considers at most four incoming links, or one
+Edition and one translator page for `translations`. An empty page can be part of the credit
+check. If `end` is false, process it and continue. Even the end of this visit cannot establish
+that there were no publications.
 
 ## Check a published Book
 
@@ -84,7 +126,7 @@ If the head moved during the check, retry the same input. Never substitute a nei
 1. Omit `checkpoint` on the first call. Save the returned `scope` and `checkpoint` privately.
    `baseline` starts at the current position and makes no claim about earlier history.
 2. Pass that same `scope` and the exact `checkpoint` to the next call. `unchanged` means the tracked
-   head or link still matches. `changed` returns a page of recorded changes in `items`.
+   position still matches. A `changed` page can have no visible matches in `items`.
 3. Process the page before advancing. While `end` is false, keep its checkpoint separately
    from the last completed checkpoint and continue even after an empty page. Each call returns
    at most 20 items. A later edit may belong to the following run.
@@ -149,9 +191,14 @@ scope. It can contain private identifiers. Keep it in trusted host storage with 
 separate from logs and shared prompts. Commit each processed page and position together.
 Prevent concurrent runs from overwriting a newer position. A checkpoint grants no access.
 
-- Checkpoints have no timer. Subject, Library, Collection and progress history resume by
+- Subject, Library, Collection and progress history resume by
   exact number. Reopen the same selection with the most recent processed page's checkpoint.
   No native cursor refresh is needed. The account connection still has its own lifetime.
+- For `related_books`, keep the completed checkpoint while processing a new visit. On
+  `arrival_evidence_incomplete`, recheck the selected records and retry the same input.
+  Intermediate pages have a 15-minute continuation. On `arrival_visit_lost`, restart from
+  the last completed checkpoint and expect repeats. On `arrival_baseline_lost`, stop and
+  explain the unknown interval before asking the person to choose a fresh baseline.
 - A Library conflict during a resumed read can mean the entry was replaced. Keep the saved
   position and check the current entry. Review any new baseline with the person first.
 - On a wrong or damaged checkpoint, recover the matching private copy. Starting again without

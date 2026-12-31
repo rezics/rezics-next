@@ -69,6 +69,7 @@ to finish the baseline. Changes before the baseline are outside this watch.
 | `knowledge` and `notebookId`, `documentId` | `agent_notes:read` | Two saved heads and outgoing reference IDs added, removed or changed |
 | `memo_reference` and `sourceMemoId`, `targetMemoId` | `agent_memos:read` | Directed link and endpoint versions |
 | `subject` and `subjectId` | `agent_subjects:read` | Revision number and operation |
+| `related_books` with `subjectId` and `relation` | `agent_subjects:read` | Newly linked Editions, translations or authored Books. Optional exact `resourceLanguage`. |
 | `collection` and `collectionId` | `agent_collections:read` | Curator history with exact occurrence, member revision and decimal change number |
 | `rule.kind: collection_additions` and `collectionId` | `agent_collections:read` | Additions, transfers in and restorations. Optional live titles require current member access. |
 | `rule.kind: following` | `agent_feeds:read` | Visible activity ID, time, destination, previews and available Post revision IDs |
@@ -81,6 +82,31 @@ For a Subject, `add` shows the accepted baseline in `subjectHead.through`. On la
 The digest and owner review keep that number fixed across pages. `through` is the observed upper
 bound until the owner accepts the final page. The [window](../../apps/web/public/agents/skills/rezics-changes/SKILL.md#resume-one-page-at-a-time)
 reports coverage independently of acknowledgement. Never share a checkpoint or receipt with Web.
+
+Use [related Books](../../apps/web/public/agents/skills/rezics-changes/SKILL.md#check-newly-linked-books)
+when another record can link to the watched Work or creator. For example, replace the Work ID
+below and save this selection as `editions.json` in the same private directory.
+
+```json
+{
+  "scope": {
+    "kind": "related_books",
+    "subjectId": "01984389-42ec-7055-9130-31e3d01990ba",
+    "relation": "editions",
+    "resourceLanguage": "zh-Hant"
+  }
+}
+```
+
+```sh
+bun examples/agents/watch.ts add editions "$PRIVATE/editions.json"
+bun examples/agents/watch.ts review editions
+```
+
+Add `editions` to the private set file to include it in the assistant's digest. `translations`
+also requires a translator credit. Use `authored` with an exact Person or Organization ID for
+newly linked Books. A Wiki link can arrive years after publication. Neither its arrival nor
+a language match tells you when or where the Book became available.
 
 For a hosted Book, use the [publication selector](../../apps/web/public/agents/skills/rezics-changes/SKILL.md#check-a-published-book).
 Omit `chapter` to watch only the release. To follow one placement, supply `chapter.occurrenceId`
@@ -136,12 +162,21 @@ only if the approved watch and local version still match. The receipt expires in
 After a lost reply, inspect the version, `acknowledged`, `continuing` and `completedAt` before retrying.
 Acknowledging one watch leaves every other position alone.
 
+For `coverage: "arrivals"`, acknowledge even an empty page to continue past filtered links.
+The host rechecks that same page, including membership and any required credits. It never
+offers `displayed` for these pages. Only the final page replaces the completed position.
+For each match, `items[].evidence` contains the related Book item from `changes_check`.
+Later edits to credits, language or dates alone do not create a new link.
+
 | Situation | Owner decision |
 | --- | --- |
 | New arrivals keep replacing the page during review | When offered, type `displayed` to accept only the entire page just shown. The host checks access from that exact position. Later arrivals remain for a later visit. |
 | `next: review` | Check the changed heads or link. Type `review` to accept those exact versions. |
 | `next: gap` | Check the source independently. Type `gap` only to accept incomplete history or a changed entry identity. The watch retains the latest `gapAt`. |
 | Stale cursor or changed partly acknowledged page | Use `restart NAME` to discard incomplete decisions locally. The next review replays from the last completed position. Expect repeats. |
+| Related Books evidence incomplete (`next: retry`) | Check the current relationship and any required credits. Retry the same page. An incomplete read leaves both positions intact. |
+| Related Books continuation lost (`next: restart`) | After 15 minutes an intermediate position can expire. Use `restart NAME` to replay the visit. |
+| Completed Related Books position lost (`next: rebaseline`) | Check the unknown interval independently before choosing `rebaseline NAME`. A fresh approval records the gap in `gapAt`. |
 | Missing inbox boundary, pruned list monitor, changed filter or interrupted initial baseline with no usable cursor | Review current state. Use `rebaseline NAME` to give up the missing interval and start from the current selection. |
 | Lost connection, changed account or denied read | Keep the position. Restore access to the same account and origin. Use `resume NAME` to approve a replacement session explicitly. |
 
@@ -188,7 +223,10 @@ The [SDK](../../packages/client/src/agent/watch.ts) reads one page of at most 20
 with at most 256 KiB of evidence per page. Most sources use one or two Kernel reads. A whole
 Book takes one read at baseline or while unchanged and three after a release change. A chapter
 watch uses three or four point reads, including a final check of the current published head.
-It never fetches chapter bodies or scans the outline. A list monitor with live titles can need
+It never fetches chapter bodies or scans the outline. A Related Books page takes at most 15
+reads for four Editions, 11 for four authored Books or seven for one Edition and a translator
+page. Follow the visit through every page even when a credit check spans several pages.
+A list monitor with live titles can need
 20 member lookups plus two curator reads. Normal acknowledgement rereads one page.
 A single versioned compare-and-swap stores the approval,
 last completed and interrupted positions and partial decisions in at most 128 KiB.
