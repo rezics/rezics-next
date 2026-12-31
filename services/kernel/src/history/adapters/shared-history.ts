@@ -7,7 +7,7 @@ import { PARTITIONS, routeOf } from '../../route/route.ts';
 import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { stageSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { LOCAL_HISTORY_WORK_PENDING } from './local-history-work.ts';
-import { isProgressRecord, PROGRESS_ORIGINAL_UNAVAILABLE, PROGRESS_RECORD } from './library-progress-record.ts';
+import { isProgressRecord, PROGRESS_ORIGINAL_UNAVAILABLE } from './library-progress-record.ts';
 import { RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.ts';
 import { stageAccountCopy } from './account-copy-work.ts';
 import { LIBRARY_BULK_TARGET_HISTORY_OWNER } from './library-bulk-receipt-owner.ts';
@@ -308,7 +308,7 @@ export async function advanceSharedHistory(
               ownerName = kind === 'library.collectionBulk.target' ? LIBRARY_BULK_TARGET_HISTORY_OWNER : kind;
               recoveryCandidate = kind === 'access.agent-identity.recover';
               resource =
-                (kind === RESOURCE_COMMAND || kind === PROGRESS_RECORD) &&
+                (kind === RESOURCE_COMMAND || isProgressRecord(selectedLocator)) &&
                 selectedLocator.principalKind === 'account' &&
                 selectedLocator.principalId === job.account_id;
             } else if (selectedLocator.artifactType === 'outbox-event/v1') {

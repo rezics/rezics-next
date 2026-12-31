@@ -259,7 +259,7 @@ export function createLibraryCommandRunner(config: {
     // Capture original command identity before any permission preparation awaits.
     const commandInput = followPlan?.original.input ?? plan?.original.input ?? request.input;
     const progressOwner =
-      request.kind === 'progress_session.record'
+      request.kind === 'progress_session.record' || request.kind === 'progress_session.start'
         ? [{ accountRoute: route, accountId: owner.accountId, roles: ACCOUNT_ROLE_BITS.owner }]
         : undefined;
     const native = config.access

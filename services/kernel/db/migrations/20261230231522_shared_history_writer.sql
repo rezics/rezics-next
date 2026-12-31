@@ -181,6 +181,20 @@ BEGIN
             $review$ INTO bound USING NEW.partition_no,NEW.data;
             IF bound THEN variant_name:='technical'; END IF;
           END IF;
+        ELSIF writer='com.rezics.content.report.resolved.v1' THEN
+          -- Automatic resolutions without a personal decision have an exact
+          -- native source. A human resolver requires an associated event.
+          IF to_regclass('content.report') IS NOT NULL
+             AND NEW.subject ~ '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'
+             AND NEW.data=jsonb_build_object('reportId',NEW.subject) THEN
+            EXECUTE $resolution$
+              SELECT EXISTS (SELECT FROM content.report r
+                WHERE r.route=get_byte(uuid_send($2::uuid),10)*256+get_byte(uuid_send($2::uuid),11)
+                  AND r.route/16=$1 AND r.report_id=$2::uuid AND r.xmin=pg_current_xact_id()::xid
+                  AND r.outcome='actioned' AND r.resolved_by IS NULL AND NOT r.resolver_erased)
+            $resolution$ INTO bound USING NEW.partition_no,NEW.subject;
+            IF bound THEN variant_name:='technical'; END IF;
+          END IF;
         ELSIF (CASE
           WHEN writer IN ('com.rezics.rating.public_figure.changed.v1','com.rezics.rating.realm_rank.changed.v1',
                           'com.rezics.library.subject.listed.v1') THEN NEW.subject=NEW.data->>'subjectId'

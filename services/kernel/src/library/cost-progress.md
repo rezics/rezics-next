@@ -166,7 +166,7 @@ bounded by the native 20000-key cap, with no history scan; this adds one indexed
 - Growth check: the native journey above measures all actual statements at 64/512/4096 background rows, with
   constant rows/statements and logarithmic indexed blocks.
 
-Each `progress_session.record` attempt also pays for [History](../command/docs/history.md).
+Each `progress_session.start` and `progress_session.record` attempt also pays for [History](../command/docs/history.md).
 The owner is the authenticated actor. Access can also identify one distinct principal.
 For `k` distinct accounts, replay holds `k` local account seals. A fresh attempt checks those seals again
 before shelf initialization and writes two locator statements for `2k` role rows. This adds `2k + 2`
@@ -174,11 +174,11 @@ direct statements, constant rows and logarithmic index work. The [catalog](adapt
 reserves four [seal and locator terms](../history/core/operational-work-budget.ts) per attempt, including
 nested triggers. The [plan](core/progress-operations.ts) also charges four guard SQL texts, each within
 512 bytes, and serialization of the full session result and one ID-only event. Archive recovery and list
-imports pay the same costs for each record command, including an interrupted command's replay.
+imports pay the same costs for each start and record command, including an interrupted command's replay.
 
 After deletion, History pays separately for the [selected receipt](retention-inventory.md#progress-record-receipts).
-One indexed receipt and write basis supply at most one original response (1,024 stored bytes and 2,048 UTF-8
-JSON bytes) and one digest comparison. No session, profile or change-history read is needed.
+One indexed receipt, event slot and write basis supply at most one original response (1,024 stored bytes and 2,048 UTF-8
+JSON bytes) and one digest comparison. Event release rechecks the receiving proof and exact effects position. No session, profile or change-history read is needed.
 
 ## Independent scalar measures
 
