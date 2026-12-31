@@ -6,6 +6,7 @@ import { approve } from './approve.ts';
 import { reviewTerminal } from './review-terminal.ts';
 import { personalAgentCommand } from './personal.ts';
 import { optionsFromEnvironment } from './environment.ts';
+import { commandHelp } from './commands.ts';
 
 // Read the site's exact skills from the installed checkout. No caller can choose a file or a remote guide.
 export const guides: Guide[] = manifest.skills.map((entry) => {
@@ -32,7 +33,9 @@ export function mcpSession(options: RezicsAgentOptions = {}) {
 
 if (import.meta.main) {
   try {
-    if (process.argv[2] === 'review') {
+    if (process.argv[2] === '--help' || process.argv[2] === 'help') {
+      console.log(commandHelp(process.argv[3]));
+    } else if (process.argv[2] === 'review') {
       await reviewTerminal(process.argv.slice(3));
     } else if (process.argv[2] === 'approve') {
       await approve(process.argv.slice(3));

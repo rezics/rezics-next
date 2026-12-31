@@ -32,6 +32,10 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 
 ## Start locally
 
+For a single terminal command across hosts, [install the launcher](personal.md#install-the-host)
+and run `rezics-agent --help`. The [dedicated hosts](personal.md#find-a-dedicated-host) still
+use their own account, selection and approval checks.
+
 From a trusted checkout with the [Bun workspace installed](../../docs/development/README.md#commands),
 run these commands without configuring an account or origin. Each verb takes one JSON object on stdin.
 

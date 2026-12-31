@@ -15,6 +15,7 @@ volume or supply a secure store to the [SDK](#use-your-own-host).
 ```sh
 bun --no-env-file examples/agents/install.ts
 export PATH="$HOME/.local/bin:$PATH"
+rezics-agent --help
 umask 077
 PRIVATE="$HOME/.local/state/rezics/reading-desk"
 mkdir -p "$PRIVATE"
@@ -27,6 +28,21 @@ single argument. It refuses to replace an existing executable. Keep this checkou
 The launcher returns to the trusted checkout and disables automatic dotenv loading. For direct use,
 substitute `bun examples/agents/cli.ts` for `rezics-agent` from the checkout root. For example, a read-only
 connection starts with `bun examples/agents/cli.ts connect --name "Reading desk" --scope agent_memos:read`.
+
+### Find a dedicated host
+
+The installed launcher also opens the separate hosts from their own guides. For example, replace
+`bun examples/agents/watch.ts` with `rezics-agent watch` and keep the remaining arguments. Each host
+retains its own permission checks. A general MCP connection cannot start an owner command.
+
+| Goal | Inspect first |
+| --- | --- |
+| Check a tool's permission combinations | `rezics-agent audit --tool collection_list` |
+| Follow [new completions](watch.md) or [review a recipe](rules.md) | `rezics-agent watch --help` or `rezics-agent review-rule --help` |
+| Start or transfer a [task](continuity.md), then [review it](task-desk.md) | `rezics-agent continuity --help` and `rezics-agent task-desk --help` |
+| Return an order to [Lists](list-review.md) | `rezics-agent list-review --help` |
+| Compare an [external reader](../../docs/capabilities/library/reader-position.md#ongoing-sync) | `rezics-agent reader-sync --help` |
+| Review a [community action](community.md) or [opening](README.md#review-an-opening) using a separate account token | `rezics-agent review-community --help` or `rezics-agent review-opening --help` |
 
 ## Check the request
 
