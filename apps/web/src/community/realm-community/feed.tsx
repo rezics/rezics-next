@@ -72,6 +72,17 @@ export function realmDiscussionRow({
           revision={thread.continuation}
         />
       ) : undefined,
+    menu: !waitingForReader && (
+      <>
+        {pinControl}
+        <ThreadCardMenu
+          key={origin.key}
+          {...card}
+          {...(canonicalHref ? { shareHref: canonicalHref } : {})}
+          {...(verification ? { verification } : {})}
+        />
+      </>
+    ),
     actions: (
       <FeedActionBar
         locale={locale}
@@ -80,19 +91,6 @@ export function realmDiscussionRow({
         signedIn={origin.signedIn}
         origin={origin}
         layout="engagement"
-        allowGuestOverflow
-        overflowPending={waitingForReader}
-        overflow={
-          <>
-            {pinControl}
-            <ThreadCardMenu
-              key={origin.key}
-              {...card}
-              {...(canonicalHref ? { shareHref: canonicalHref } : {})}
-              {...(verification ? { verification } : {})}
-            />
-          </>
-        }
         reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
         reply={{ href: threadCommentsHref(href), public: true }}
         replyCount={thread.comments.state === 'current' ? thread.comments : undefined}

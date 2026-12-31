@@ -1,4 +1,4 @@
-import { storyCover } from '../../../../../../scripts/storybook/media';
+import { archiveCover } from '../../../../../../fixtures/storybook/photos';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,35 +20,25 @@ import { PatternStory } from '../../page';
 
 const examples = [...reviewMedia.slice(0, 4), ...reviewBooks.slice(0, 6)];
 const entries = [...classicCatalogueBooks, ...examples];
-// Assign slots before removal so the other jackets never move to a different work.
-const sampleKeys = new Map(examples.map(({ id }, index) => [id, 'jacket-' + index]));
+// Assign the ten different jackets before any removal, so restoring a card never changes its neighbours.
+const jackets = new Map(examples.map(({ id }, index) => [id, archiveCover(index)]));
 
 const meta = {
   title: 'Library/Collections/Cover Wall',
   id: 'patterns-library-cover-wall',
-  args: { seed: 0 },
-  argTypes: {
-    seed: {
-      name: 'Image seed',
-      description: 'Change which sample jacket each invented work uses. The same seed restores the same arrangement.',
-      control: { type: 'number', min: 0, step: 1 },
-      if: { global: 'media', neq: 'pinned' },
-    },
-  },
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Use Images to compare sample jackets on the invented works. The four classics retain their own covers. Online photos request reviewed images from Picsum.',
+        component: 'The four classics keep their own covers. The other cards use sample photographs from Picsum.',
       },
     },
   },
-} satisfies Meta<{ seed: number }>;
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Wall({ density, media, seed }: { density?: CoverDensity; media: unknown; seed: number }) {
+function Wall({ density }: { density?: CoverDensity }) {
   const locale = getLocale();
   const [removed, setRemoved] = useState<string[]>([]);
   const visible = entries.filter(({ id }) => !removed.includes(id));
@@ -64,14 +54,7 @@ function Wall({ density, media, seed }: { density?: CoverDensity; media: unknown
         ? classicSummary(entry.creator.id, locale).label.value
         : entry.creator?.label;
     const subject = { id: entry.id, title, types: summary.types ?? [entry.type], ...(byline ? { byline } : {}) };
-    const key = sampleKeys.get(entry.id);
-    const sample =
-      key && summary.cover && (media === 'online' || media === 'alternate')
-        ? storyCover(seed ? seed + '-' + key : key, media)
-        : null;
-    const image = sample
-      ? { cover: { ...sample.cover, aspectRatio: 5 / 7 }, src: sample.src }
-      : { cover: summary.cover ?? null, src: coverSrc };
+    const image = { cover: summary.cover ? (jackets.get(entry.id) ?? summary.cover) : null, src: coverSrc };
     return { subject, type: summary.type, image, secondary: byline ?? entry.year?.toString() };
   });
   const ratio = sharedRatio(tiles.map(({ subject }) => subject));
@@ -118,25 +101,25 @@ function Wall({ density, media, seed }: { density?: CoverDensity; media: unknown
 
 export const Default: Story = {
   name: 'Mixed media wall',
-  render: ({ seed }, { globals }) => (
+  render: () => (
     <PatternStory>
-      <Wall seed={seed} media={globals.media} />
+      <Wall />
     </PatternStory>
   ),
 };
 export const Small: Story = {
   name: 'Small cards',
-  render: ({ seed }, { globals }) => (
+  render: () => (
     <PatternStory>
-      <Wall seed={seed} media={globals.media} density="small" />
+      <Wall density="small" />
     </PatternStory>
   ),
 };
 export const Large: Story = {
   name: 'Large cards',
-  render: ({ seed }, { globals }) => (
+  render: () => (
     <PatternStory>
-      <Wall seed={seed} media={globals.media} density="large" />
+      <Wall density="large" />
     </PatternStory>
   ),
 };

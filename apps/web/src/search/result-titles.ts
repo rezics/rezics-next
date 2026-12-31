@@ -9,6 +9,10 @@ import { releaseDateText } from './release-search-date';
 import type { ResultHit, ResultPresentation } from './results';
 import { resultPreview } from './work-context/facts';
 
+export function isDistributionResult(type: string) {
+  return type === 'wd:Q20631656' || type === 'rezics:SoftwareRelease';
+}
+
 export function resultDescription(hit: ResultHit, locale: string) {
   const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
   if (selected) return { text: selected.value, lang: selected.language };
@@ -36,7 +40,7 @@ export function resultTitles(
     seen.add(title);
     const asset = assetIdentity(hit);
     if (asset) assets.push({ ...asset, title });
-    if (hit.type === 'wd:Q20631656' || hit.type === 'rezics:SoftwareRelease') {
+    if (isDistributionResult(hit.type)) {
       const { dateFact } = resultPreview(hit, title, presentation);
       distributions.push({
         id: hit.id,

@@ -1,6 +1,6 @@
 import type { SelectionSearchPage } from '@rezics/client';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Pagination, PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
+import { PageButton, PageNavigation } from '@rezics/ui/page-navigation';
+import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { VisitedPages } from '../library/shelf/shelf-pagination';
 import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useRef, type Ref, type SyntheticEvent } from 'react';
@@ -13,7 +13,6 @@ export type ReplyPosition = { number: number; cursor: string | null; previous: r
 export type ReplyPage = { position: ReplyPosition; result: ReplySearchResult | { state: 'loading' } };
 
 export const firstReplyPosition: ReplyPosition = { number: 1, cursor: null, previous: [] };
-const control = 'ui-control';
 const link = 'ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4';
 const external = { target: '_blank', rel: 'noopener noreferrer', className: link } as const;
 
@@ -180,22 +179,20 @@ export function ReplySearchResults({
         </ol>
       )}
       {page && canPage && (page.position.cursor || next || partial || page.result.state !== 'ready') && (
-        <Pagination aria-label={name} className="justify-start">
-          <PaginationContent className="flex-wrap">
+        <PageNavigation aria-label={name}>
+          <PaginationContent className="flex-wrap justify-center">
             {(partial ||
               (page.position.cursor && !page.position.previous.includes(null)) ||
               page.result.state === 'expired') && (
               <PaginationItem>
-                <Button type="button" className={control} variant="ghost" onClick={() => go(firstReplyPosition)}>
-                  {m.board_directory_restart()}
-                </Button>
+                <PageButton onClick={() => go(firstReplyPosition)}>{m.board_directory_restart()}</PageButton>
               </PaginationItem>
             )}
             {previous !== undefined && !(previous === null && page.result.state === 'expired') && (
               <PaginationItem>
-                <Button type="button" className={control} variant="ghost" onClick={() => revisit(previous)}>
+                <PageButton direction="previous" onClick={() => revisit(previous)}>
                   {m.public_account_previous_page()}
-                </Button>
+                </PageButton>
               </PaginationItem>
             )}
             {page.result.state !== 'expired' && (
@@ -203,17 +200,13 @@ export function ReplySearchResults({
             )}
             {page.result.state === 'unavailable' && (
               <PaginationItem>
-                <Button type="button" className={control} variant="outline" onClick={() => go(page.position)}>
-                  {m.status_retry()}
-                </Button>
+                <PageButton onClick={() => go(page.position)}>{m.status_retry()}</PageButton>
               </PaginationItem>
             )}
             {next && (
               <PaginationItem>
-                <Button
-                  type="button"
-                  className={control}
-                  variant="ghost"
+                <PageButton
+                  direction="next"
                   onClick={() =>
                     go({
                       number: page.position.number + 1,
@@ -223,11 +216,11 @@ export function ReplySearchResults({
                   }
                 >
                   {m.threads_next_page()}
-                </Button>
+                </PageButton>
               </PaginationItem>
             )}
           </PaginationContent>
-        </Pagination>
+        </PageNavigation>
       )}
     </>
   );

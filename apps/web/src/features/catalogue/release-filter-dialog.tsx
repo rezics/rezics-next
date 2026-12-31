@@ -1,6 +1,7 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ListFilter } from 'lucide-react';
+import { ToolbarButton } from '@rezics/ui/toolbar';
+import { SlidersHorizontal } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -10,32 +11,24 @@ export function ReleaseFilterTrigger({
   locale,
   open,
   onOpen,
-  count,
-  compact,
 }: {
   ref: Ref<HTMLButtonElement>;
   locale: string;
   open: boolean;
   onOpen(): void;
-  count: number;
-  compact?: boolean;
 }) {
   const o = { locale: locale as Locale };
   return (
-    <Button
+    <ToolbarButton
       ref={ref}
-      type="button"
-      variant="secondary"
-      className={'ui-control shrink-0 rounded-md px-2.5' + (compact ? ' @3xl:hidden' : '')}
+      label={m.search_filter_short({}, o)}
+      icon={<SlidersHorizontal className="size-4" />}
+      className="ui-touch-target shrink-0 gap-1 px-1.5 text-[0.8125rem] sm:gap-1.5 sm:px-2 sm:text-sm"
       aria-label={m.search_filters({}, o)}
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={onOpen}
-    >
-      <ListFilter aria-hidden />
-      {m.library_shelf_filters({}, o)}
-      {count > 0 && <span className="rounded-full bg-foreground px-1.5 text-xs text-background">{count}</span>}
-    </Button>
+    />
   );
 }
 
@@ -83,11 +76,11 @@ export function ReleaseFilterDialog({
         }}
       >
         {children}
-        <div className="sticky -bottom-4 z-10 grid grid-cols-2 gap-3 border-t bg-popover py-4">
+        <div className="sticky -bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-popover py-3">
           <Button
-            variant="outline"
+            variant="ghost"
             type="button"
-            className="ui-control h-auto max-w-full whitespace-normal"
+            className="ui-control h-auto max-w-full px-1 text-muted-foreground whitespace-normal"
             onClick={clear}
           >
             {m.favorites_filter_clear({}, o)}

@@ -207,15 +207,9 @@ export function SubjectCommunityInteractions({
         layout="engagement"
       >
         <ThreadCardSave threadId={thread.id} title={title} href={href} origin={lifetime} reader={actionReader} />
-        {review ? (
-          <div className="contents" data-slot="subject-review-overflow">
-            {overflow}
-          </div>
-        ) : (
-          watch
-        )}
+        {!review && watch}
       </FeedActionBar>
     </div>
   );
-  return children(actions, review ? null : overflow);
+  return children(actions, overflow);
 }

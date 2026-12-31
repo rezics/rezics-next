@@ -484,7 +484,6 @@ test(
         await input.fill('Mira');
         await input.press('Enter');
         const results = page.locator('main [data-search-page]');
-        const order = page.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
         const relevance = `/${locale}/search?syntax=advanced&q=Mira`;
         const rating = `/${locale}/search?syntax=advanced&sort=rating&q=Mira`;
         const checkResults = async (url: string) => {
@@ -522,10 +521,10 @@ test(
         await input.press('Escape');
         await edit.and(page.locator(':focus')).waitFor();
         await results.locator('button[data-search-order]').click();
-        await order.click();
-        await page.getByRole('option', { name: m.search_sort_rating({}, { locale }), exact: true }).click();
+        const order = page.locator('[role="menu"], [role="dialog"]').locator('a[href*="sort=rating"]');
+        expect(await order.getAttribute('href')).toBe(rating);
         await atRoute(page, 'Signed Out', relevance);
-        await page.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
+        await order.click();
         await checkResults(rating);
         await page.evaluate(() => history.back());
         await checkResults(relevance);

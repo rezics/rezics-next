@@ -1,5 +1,5 @@
 import { ActivityTime } from '@rezics/ui/relative-time';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { ContentSection } from '@rezics/ui/content-section';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { useId } from 'react';
@@ -30,13 +30,12 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
           {page.threads.map((thread) => {
             const count = thread.comments;
             return (
-              <ContentItem
+              <FeedCard
                 key={thread.id}
                 title={thread.title ?? m.threads_untitled()}
                 href={threadLocation(locale, thread)}
                 primaryLinkDataSlot={thread.id}
                 headingLevel={3}
-                density="compact"
                 state={thread.pinned ? <Badge variant="secondary">{m.board_pin_badge()}</Badge> : undefined}
                 metadata={
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

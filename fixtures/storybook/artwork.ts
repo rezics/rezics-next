@@ -1,4 +1,6 @@
-// Each number is a permanent media identity. Only the smaller WebP derivatives ship with the stories.
+import { variantUrl } from './images.ts';
+
+// Each number identifies a permanent set of credited derivatives on R2.
 function print(
   number: number,
   accession: string | { name: string; url: string },
@@ -15,7 +17,7 @@ function print(
     width,
     height,
     color,
-    src: `./media/${id}/webp-${width}`,
+    src: variantUrl(id, width),
     credit: {
       rightsHolder: artist,
       license: 'CC0-1.0',
@@ -83,7 +85,7 @@ export const artwork = {
 
 export type ArtworkKey = keyof typeof artwork;
 
-/** Only declare variants present on disk. Keep any authored crop separate from the source dimensions. */
+/** Only declare variants published on R2. Keep any authored crop separate from the source dimensions. */
 export function illustratedCover(key: ArtworkKey) {
   const image = artwork[key];
   return {
@@ -96,21 +98,4 @@ export function illustratedCover(key: ArtworkKey) {
     focalPoint: key === 'wave' ? { x: 0.23, y: 0.5 } : null,
     credit: image.credit,
   };
-}
-
-// Keep both occurrences and the destination on the same illustration across cursor boundaries.
-const archiveImages = [
-  'bay',
-  'bridge',
-  'snow',
-  'coast',
-  'island',
-  'road',
-  'wave',
-  'mountains',
-  'storm',
-  'moon',
-] as const;
-export function archiveCover(index: number) {
-  return illustratedCover(archiveImages[index % archiveImages.length]!);
 }

@@ -1,3 +1,4 @@
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import { illustratedCover } from '../../../../../fixtures/storybook/artwork';
 import { chooseArtwork } from '@rezics/composition/display';
 import { atlasLandscapeCover } from './atlas-about';
@@ -691,7 +692,7 @@ function printedArtwork(media: string): NonNullable<Summary['cover']> {
       obligations: [],
       via: {
         name: 'Book showcase cover artwork',
-        url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
+        url: variantUrl(media, 640),
       },
     },
   };

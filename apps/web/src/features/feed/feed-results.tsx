@@ -1,10 +1,11 @@
 import type { HTMLAttributes, ReactNode, Ref } from 'react';
-import { ContentItem, type ContentItemHeadingLevel, type ContentItemProps } from '@rezics/ui/content-item';
+import type { ContentItemHeadingLevel } from '@rezics/ui/content-item';
+import { FeedCard, type FeedCardProps } from '@rezics/ui/feed-card';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { FeedEmptyState, feedAvailability, type FeedEmptyContext, type FeedEmptyKind } from './feed-empty-state';
 
-export type FeedItemPresentation = Omit<Extract<ContentItemProps, { as?: 'li' }>, 'as' | 'headingLevel'> & {
+export type FeedItemPresentation = Omit<Extract<FeedCardProps, { as?: 'li' }>, 'as' | 'headingLevel'> & {
   'data-feed-id'?: string;
   'data-feed-source'?: string;
   'data-feed-card-kind'?: string;
@@ -74,7 +75,7 @@ export type FeedResultsProps<T> = {
       rows?: never;
     }
   | {
-      /** A stream can bind ContentItem rows to separate, independently retired native responses. */
+      /** A stream can bind FeedCard rows to separate, independently retired native responses. */
       rows: ReactNode;
       getItemKey?: never;
       itemPresentation?: never;
@@ -83,11 +84,17 @@ export type FeedResultsProps<T> = {
 
 /** A flat list of feed rows, also used when the page owns its status and continuation. */
 export function FeedRows({
-  as: List = 'ul',
   className,
   ...props
-}: HTMLAttributes<HTMLUListElement | HTMLOListElement> & { as?: 'ol' | 'ul' }) {
-  return <List {...props} role="list" className={cn('min-w-0 list-none divide-y divide-border', className)} />;
+}: HTMLAttributes<HTMLUListElement | HTMLOListElement> &
+  ({ as?: 'ul'; ref?: Ref<HTMLUListElement> } | { as: 'ol'; ref?: Ref<HTMLOListElement> })) {
+  const classes = cn('min-w-0 list-none divide-y divide-border', className);
+  if (props.as === 'ol') {
+    const { as: List, ...list } = props;
+    return <List {...list} role="list" className={classes} />;
+  }
+  const { as: List = 'ul', ...list } = props;
+  return <List {...list} role="list" className={classes} />;
 }
 
 /** One ordered, named result region. Its owner keeps selection, data access and continuation authority. */
@@ -187,7 +194,7 @@ export function FeedResults<T>({
           <FeedRows as={listAs} aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
             {itemPresentation
               ? result.items.map((item) => (
-                  <ContentItem key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
+                  <FeedCard key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
                 ))
               : rows}
           </FeedRows>

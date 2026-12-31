@@ -3,10 +3,11 @@ import { bookCharacterBandLabel } from '../../subject/book-character-choices';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { ClientOnly } from '@tanstack/react-router';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronDown } from 'lucide-react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { ChevronDown, Ellipsis, RefreshCw } from 'lucide-react';
 import { isConditionEntityIdentifier } from '../condition-entity';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { ResourceDetails, ResourceDetailsDialog } from '../../resource-details';
+import { ResourceDetails } from '../../resource-details';
 import { useMemo, useRef, useState } from 'react';
 import type { Labels } from '../../subject/public-labels';
 import { bookConditions, bookCriteriaType, isBookCountRange } from '../book-criteria-model';
@@ -31,11 +32,13 @@ import type { SearchPageData } from '../search-query-contract';
 import type { SearchLoaderDeps } from '../search-params';
 import { languageDisplayName } from '../language-display-name';
 import { localizedLabel } from '../results';
+import { searchSortLabel } from '../sort';
 import { resultFreshness } from './observation';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { searchQuantityUnitText } from '../condition-quantity';
 
-const refreshClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere ui-touch-target';
+const refreshClass =
+  'ui-touch-target flex h-auto min-h-10 max-w-full items-center gap-2 rounded-md px-2 text-start font-medium whitespace-normal wrap-anywhere hover:bg-muted';
 
 type CriteriaProps = {
   state: SearchLoaderDeps;
@@ -51,6 +54,7 @@ type CriteriaProps = {
   >;
   locale: string;
   bookTagNames?: Labels | undefined;
+  technicalDetails?: ReactNode;
 };
 
 /** Result context always consumes the executed state, independently of the editable form. */
@@ -62,23 +66,90 @@ export function SearchCoverage({
   refreshHref,
   onRefresh,
   refreshRef,
-  onFocus,
   actions,
   analysis,
   savedSearch,
   bookTagNames,
+  technicalDetails,
 }: CriteriaProps & {
   savedSearch?: boolean;
-  observation: { as_of: string; freshness?: unknown };
+  observation: { as_of: string; freshness?: unknown } | undefined;
   refreshHref?: string;
   onRefresh?: (() => void) | undefined;
   refreshRef?: Ref<HTMLButtonElement> | undefined;
-  onFocus?: ((button: HTMLButtonElement) => void) | undefined;
   actions?: (dismiss: (then: () => void) => void) => ReactNode;
   analysis?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  const freshness = resultFreshness(observation.freshness, observation.as_of);
+  const freshness = observation && resultFreshness(observation.freshness, observation.as_of);
+  const indexStatus = freshness && (
+    <p role="status" className="w-full">
+      {freshness.state === 'current'
+        ? m.search_context_current({}, options)
+        : freshness.state === 'catching-up'
+          ? m.search_context_catching_up({}, options)
+          : m.search_context_unavailable({}, options)}
+    </p>
+  );
+  const showStatus = freshness?.state === 'catching-up';
+  return (
+    <SearchOptions locale={locale} observed={!!observation} status={showStatus && indexStatus}>
+      {(dismiss, open) => (
+        <div data-search-criteria className="min-w-0 space-y-3 text-sm wrap-anywhere">
+          <div className="grid min-w-0 items-center gap-1 text-foreground empty:hidden sm:grid-cols-2 *:h-auto *:min-h-10 *:justify-start *:gap-2 *:rounded-md *:border-transparent *:bg-transparent *:px-2 *:text-start *:whitespace-normal *:hover:bg-muted [&>.contents>button]:justify-start [&>.contents>button]:gap-2 [&>.contents>button]:rounded-md">
+            {actions?.(dismiss)}
+            {onRefresh && !state.cursor ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className={refreshClass}
+                ref={refreshRef}
+                onClick={() => dismiss(onRefresh)}
+              >
+                <RefreshCw aria-hidden className="size-4" />
+                {m.search_context_refresh({}, options)}
+              </Button>
+            ) : refreshHref ? (
+              <a href={refreshHref} className={cn(buttonVariants({ variant: 'ghost' }), refreshClass)}>
+                <RefreshCw aria-hidden className="size-4" />
+                {m.search_context_refresh({}, options)}
+              </a>
+            ) : null}
+          </div>
+          {analysis}
+          {!showStatus && indexStatus && <div className="text-muted-foreground">{indexStatus}</div>}
+          {!observation ? (
+            technicalDetails
+          ) : savedSearch ? (
+            open && <SavedSearchCriteria state={state} data={data} locale={locale} />
+          ) : (
+            <SearchCriteria
+              state={state}
+              data={data}
+              locale={locale}
+              bookTagNames={bookTagNames}
+              technicalDetails={technicalDetails}
+            />
+          )}
+        </div>
+      )}
+    </SearchOptions>
+  );
+}
+
+/** A failed or pending result still offers editing and navigation, without asserting coverage. */
+function SearchOptions({
+  locale,
+  observed,
+  status,
+  children,
+}: {
+  locale: string;
+  observed: boolean;
+  status?: ReactNode;
+  children(dismiss: (then: () => void) => void, open: boolean): ReactNode;
+}) {
+  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const nextAction = useRef<(() => void) | null>(null);
@@ -90,7 +161,7 @@ export function SearchCoverage({
     if (shown || !nextAction.current) return;
     const run = nextAction.current;
     nextAction.current = null;
-    // Wait for the outgoing dialog to release focus before opening the search editor.
+    // Let the outgoing dialog release focus before opening the editor or refreshing the results.
     requestAnimationFrame(() => {
       const opener = trigger.current;
       if (!opener?.isConnected || opener.getAttribute('aria-expanded') !== 'false') return;
@@ -100,55 +171,20 @@ export function SearchCoverage({
       run();
     });
   }
-  const indexStatus = (
-    <p role="status" className="w-full">
-      {freshness.state === 'current'
-        ? m.search_context_current({}, options)
-        : freshness.state === 'catching-up'
-          ? m.search_context_catching_up({}, options)
-          : m.search_context_unavailable({}, options)}
-    </p>
-  );
-  const showStatus = freshness.state === 'catching-up';
-  const contents = (
-    <div data-search-criteria className="min-w-0 space-y-2 text-sm wrap-anywhere">
-      <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground">
-        {actions?.(dismiss)}
-        {onRefresh && !state.cursor ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={refreshClass}
-            ref={refreshRef}
-            onClick={(event) => {
-              onFocus?.(event.currentTarget);
-              onRefresh();
-            }}
-          >
-            {m.search_context_refresh({}, options)}
-          </Button>
-        ) : refreshHref ? (
-          <a href={refreshHref} className={cn(buttonVariants({ variant: 'outline' }), refreshClass)}>
-            {m.search_context_refresh({}, options)}
-          </a>
-        ) : null}
-      </div>
-      {analysis}
-      {!showStatus && indexStatus}
-      {savedSearch ? (
-        open && <SavedSearchCriteria state={state} data={data} locale={locale} />
-      ) : (
-        <SearchCriteria state={state} data={data} locale={locale} bookTagNames={bookTagNames} />
-      )}
-    </div>
-  );
+  const contents = children(dismiss, open);
+  const shortLabel = ['zh-Hans', 'zh-Hant', 'ja', 'ko'].includes(locale);
+  const title = m.search_context_about({}, options);
   return (
-    <div data-search-coverage className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      {showStatus && indexStatus}
+    <div
+      data-search-options=""
+      data-search-coverage={observed ? '' : undefined}
+      className="min-w-0 max-w-full shrink-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+    >
+      {status}
       <ClientOnly
         fallback={
           <details className="relative">
-            <NativeDisclosureSummary>{m.search_context_about({}, options)}</NativeDisclosureSummary>
+            <NativeDisclosureSummary>{title}</NativeDisclosureSummary>
             <div className="absolute end-0 z-20 max-h-[60dvh] w-96 max-w-[80vw] overflow-auto rounded-xl bg-popover p-3 shadow-lg">
               {contents}
             </div>
@@ -160,7 +196,9 @@ export function SearchCoverage({
           ref={trigger}
           variant="ghost"
           size="sm"
-          className="ui-touch-target h-auto min-h-9 max-w-full px-1 whitespace-normal"
+          className="ui-touch-target -me-1 h-auto min-h-9 max-w-full gap-1 rounded-md px-1.5 text-[0.8125rem] whitespace-nowrap sm:gap-1.5 sm:px-2 sm:text-sm"
+          aria-label={title}
+          title={title}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => {
@@ -168,19 +206,25 @@ export function SearchCoverage({
             setOpen(true);
           }}
         >
-          {m.search_context_about({}, options)}
-          <ChevronDown aria-hidden />
+          <span className={!shortLabel ? '@max-[24rem]/toolbar:sr-only' : undefined}>{title}</span>
+          <ChevronDown
+            aria-hidden
+            className={cn('size-3.5!', shortLabel ? '@max-[20rem]/toolbar:hidden' : '@max-[24rem]/toolbar:hidden')}
+          />
+          {!shortLabel && <Ellipsis aria-hidden className="hidden size-4 @max-[24rem]/toolbar:block" />}
         </Button>
-        <ResourceDetailsDialog
-          label={m.search_context_about({}, options)}
-          locale={locale}
-          triggerRef={trigger}
+        <ResponsiveDialog
+          title={title}
+          description={null}
+          closeLabel={m.post_sections_close({}, options)}
+          className="sm:max-w-lg"
+          finalFocus={() => trigger.current ?? false}
           open={open}
           onOpenChange={setOpen}
           onOpenChangeComplete={onSettled}
         >
           {contents}
-        </ResourceDetailsDialog>
+        </ResponsiveDialog>
       </ClientOnly>
     </div>
   );
@@ -202,29 +246,13 @@ function SavedSearchCriteria({ state, data, locale }: CriteriaProps) {
   return <SearchCriteria state={state} data={data} locale={locale} bookTagNames={names} />;
 }
 
-export function searchSortLabel(
-  sort: SearchPageData['sort'],
-  options: { locale: (typeof locales)[number] },
-  state?: SearchLoaderDeps,
-) {
-  if (sort === 'rating' && state?.ratingPopulation)
-    return `${m.search_sort_rating({}, options)} · ${m.realm_resource_label({}, options)}`;
-  return {
-    relevance:
-      !state?.query && state?.resourceScope?.kind === 'collection'
-        ? m.release_search_sort_name
-        : m.search_sort_relevance,
-    rating: m.search_sort_rating,
-    distance: m.search_sort_distance,
-  }[sort]({}, options);
-}
-
 /** Keep the editable Feed name separate from the executed Search explanation. */
 export function SearchCriteria({
   state,
   data,
   locale,
   bookTagNames,
+  technicalDetails,
   confirmation,
 }: CriteriaProps & { confirmation?: boolean }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -430,6 +458,7 @@ export function SearchCriteria({
           saved={saved}
         />
       )}
+      {state.sort === 'rating' && !state.ratingPopulation && <p>{m.rating_public_ordering({}, options)}</p>}
       {state.sort === 'rating' && state.ratingPopulation && (
         <p>
           {m.search_population_label({}, options)} ·{' '}
@@ -449,54 +478,56 @@ export function SearchCriteria({
             {preferences}
           </div>
         )}
-        <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
-          <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-            {state.type && (
-              <p>
-                {m.search_context_catalogue_type({}, options)} {reference(state.type)}
-              </p>
-            )}
-            {!!state.kinds?.length && (
-              <p>
-                {m.search_context_exact_type({}, options)}{' '}
-                {state.kinds.map((id) => (
-                  <span key={id} className="me-1">
-                    {reference(id)}
-                  </span>
-                ))}
-              </p>
-            )}
-            <p>
-              {m.search_context_languages(
-                { languages: technicalLanguages || m.search_context_default_languages({}, options) },
-                options,
+        {technicalDetails || (
+          <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
+            <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
+              {state.type && (
+                <p>
+                  {m.search_context_catalogue_type({}, options)} {reference(state.type)}
+                </p>
               )}
-            </p>
-            <ul className="min-w-0 space-y-1 empty:hidden">
-              {Object.entries(state.facets).map(([propertyId, values]) => (
-                <li key={propertyId}>
-                  {reference(propertyId)}:{' '}
-                  {values.map((id) => (
+              {!!state.kinds?.length && (
+                <p>
+                  {m.search_context_exact_type({}, options)}{' '}
+                  {state.kinds.map((id) => (
                     <span key={id} className="me-1">
-                      {technicalValue(id)}
+                      {reference(id)}
                     </span>
                   ))}
-                </li>
-              ))}
-              {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
-                <li key={propertyId}>
-                  {reference(propertyId)}: <code className="break-all">{JSON.stringify(range)}</code>
-                </li>
-              ))}
-            </ul>
-            {state.condition && (
-              <PredicateDescription value={state.condition} locale={locale} presentation={technicalPresentation} />
-            )}
-            {resourcePredicate && (
-              <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
-            )}
-          </div>
-        </ResourceDetails>
+                </p>
+              )}
+              <p>
+                {m.search_context_languages(
+                  { languages: technicalLanguages || m.search_context_default_languages({}, options) },
+                  options,
+                )}
+              </p>
+              <ul className="min-w-0 space-y-1 empty:hidden">
+                {Object.entries(state.facets).map(([propertyId, values]) => (
+                  <li key={propertyId}>
+                    {reference(propertyId)}:{' '}
+                    {values.map((id) => (
+                      <span key={id} className="me-1">
+                        {technicalValue(id)}
+                      </span>
+                    ))}
+                  </li>
+                ))}
+                {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
+                  <li key={propertyId}>
+                    {reference(propertyId)}: <code className="break-all">{JSON.stringify(range)}</code>
+                  </li>
+                ))}
+              </ul>
+              {state.condition && (
+                <PredicateDescription value={state.condition} locale={locale} presentation={technicalPresentation} />
+              )}
+              {resourcePredicate && (
+                <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
+              )}
+            </div>
+          </ResourceDetails>
+        )}
       </div>
     </>
   );

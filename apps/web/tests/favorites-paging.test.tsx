@@ -92,7 +92,7 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
   try {
     await router.load();
     await act(async () => root.render(<RouterProvider router={router} />));
-    await settle(() => !!button(m.favorites_next()));
+    await settle(() => button(m.favorites_next())?.disabled === false);
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(filter(), 'translation');
       filter().dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -102,6 +102,9 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
     button(m.favorites_next()).focus();
     await act(async () => button(m.favorites_next()).click());
     await settle(() => !!host.querySelector('[data-favorite-id="b"]'));
+    expect(button(m.favorites_previous()).closest('nav')?.querySelector('[aria-current=page]')?.textContent).toBe(
+      m.library_window_number({ page: 2 }),
+    );
     expect(document.activeElement).toBe(host.querySelector('[data-favorite-id="b"]'));
     expect(filter().value).toBe('translation');
     expect(history.location.href).toContain('cursor=later');
@@ -126,7 +129,7 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
     expect(JSON.stringify(reads)).not.toContain('translation');
     button(m.favorites_previous()).focus();
     await act(async () => button(m.favorites_previous()).click());
-    await settle(() => !!button(m.favorites_next()));
+    await settle(() => button(m.favorites_next())?.disabled === false);
     expect(reads.at(-1)?.cursor).toBeUndefined();
     expect(filter().value).toBe('translation');
     expect(document.activeElement?.textContent).toBe(m.favorites_filter_none({ total: 1 }));

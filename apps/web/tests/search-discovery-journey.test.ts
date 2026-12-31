@@ -16,6 +16,7 @@ import { DiscoveryResults } from '../src/search/discovery-results';
 import { DiscoveryKinds } from '../src/search/discovery-kinds';
 import { refinementHref } from '../src/search/refinement/model';
 import { SearchSort } from '../src/search/sort';
+import { renderedDocument } from './support/rendered-document';
 
 function params(cursor?: string) {
   return searchLoaderDeps(
@@ -240,10 +241,12 @@ test('current native refinement and mixed discovery retain the same predicate th
       state,
     }),
   );
-  expect(html).toContain('name="r.schema:datePublished"');
-  expect(html).toContain('name="condition"');
-  expect(html).toContain('name="language" value="ja"');
-  expect(html).toContain('name="kinds" value="account"');
+  const link = renderedDocument(html).querySelector('a[href*="sort=rating"]')!;
+  const ranking = new URL(link.getAttribute('href')!, 'https://search.test').searchParams;
+  expect(ranking.get('r.schema:datePublished')).toBe(JSON.stringify(state.ranges!['schema:datePublished']));
+  expect(ranking.get('condition')).toBe(JSON.stringify(state.condition));
+  expect(ranking.getAll('language')).toEqual(state.languages!);
+  expect(ranking.getAll('kinds')).toEqual(state.kinds!);
   let sent: unknown;
   await readDiscoveryKinds(body, 'metadata', async (request) => {
     sent = request.filter;

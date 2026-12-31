@@ -1,3 +1,4 @@
+import { variantPath } from '../../../../media/cover-src';
 import type {
   RealmAppearanceAdapter,
   RealmAppearanceCommand,
@@ -6,7 +7,6 @@ import type {
   RealmAppearanceChoice,
 } from '../../../../community/realm-presentation';
 import { createKernelClient } from '@rezics/client';
-import { coverSrc } from '../../../../media/cover-src';
 import { prepareRealmRules } from '../../../../community/realm-rules-authoring/native';
 import { readRealmAppearance } from '../../../../community/realm-presentation-native';
 import {
@@ -20,7 +20,8 @@ import {
 } from '../../../../kernel/fake/community';
 export { available, configured, image, bannerImage, imageId, revisionId } from '../../../../kernel/fake/community';
 
-export const imageLink = coverSrc(imageId, 'webp', 320);
+// The editor accepts a site reference. Only the resulting preview loads the external image.
+export const imageLink = variantPath(imageId, 'webp', 320);
 export const rulesLink = `/posts/${imageId}/revisions/${revisionId}`;
 
 /** An exact revision fixture keeps the selection contract explicit and does not imply authored content. */

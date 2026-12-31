@@ -1,3 +1,4 @@
+import { useNativeReleaseReturn } from '../native-release-visit';
 import { CorrectionSubject } from '../correction-subject';
 import { CorrectionContext } from '../correction-context';
 import { ArrowRight, ChevronRight } from 'lucide-react';
@@ -137,6 +138,7 @@ function ReleaseFidelityLive({
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
   const router = useRouter({ warn: false });
+  const returnToMembership = useNativeReleaseReturn();
   const [returning] = useState(() => {
     // A routed return can carry the locator in its own history. Independent visits use the document.
     const hash = router?.history.location.hash || (typeof window === 'undefined' ? '' : window.location.hash);
@@ -751,7 +753,7 @@ function ReleaseFidelityLive({
             <CorrectionContext context={context} locale={locale} />
           </div>
           {originHref && (
-            <a className={linkClass} href={originHref}>
+            <a className={linkClass} href={originHref} onClick={returnToMembership}>
               {originVisit?.id === id && originVisit.context !== context
                 ? m.release_fidelity_global_return({}, o)
                 : m.release_fidelity_origin({}, o)}

@@ -31,7 +31,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 function pageLink(position: number | string) {
   return [
-    typeof position === 'number' ? m.library_window_number({ page: position }) : position,
+    ...(typeof position === 'number'
+      ? [
+          position === 1 ? m.search_window_previous() : m.search_window_next(),
+          m.library_window_number({ page: position }),
+        ]
+      : [position]),
     m.orders_pagination(),
   ].join(' · ');
 }

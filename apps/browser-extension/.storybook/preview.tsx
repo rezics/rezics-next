@@ -26,6 +26,12 @@ function Canvas({ dark, locale, children }: { dark: boolean; locale: string; chi
 const preview: Preview = {
   beforeAll: catalogueLinks,
   ...toolbar,
+  async beforeEach({ title }) {
+    if (title.startsWith('Connect/')) {
+      const { prepareAttachment } = await import('../src/stories/conversations/records');
+      await prepareAttachment();
+    }
+  },
   parameters: {
     layout: 'fullscreen',
     backgrounds: { disable: true },

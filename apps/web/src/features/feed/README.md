@@ -21,7 +21,7 @@ Decision: A newer ready server seed replaces only the mounted anonymous default 
 read and rejects its late result; filtered, returned and signed-in windows keep their own reader ownership.
 
 `FeedResults<T>` is the shared ordered list, availability, empty-state and recovery region. It renders one named
-`section` and `FeedRows` with `ContentItem` rows. `FeedRows` supplies an `ol` or `ul`, row dividers and the
+`section` and `FeedRows` with [FeedCard](../../../../../packages/ui/docs/lists.md#feed-cards) rows. `FeedRows` supplies an `ol` or `ul`, row dividers and the
 explicit list role that preserves semantics when markers are hidden. Board and Subject reuse that list with
 their native pinned and ordinary windows, review citation and author presentation, and signed navigation.
 Board and Realm Home share `CommunityFeedLayout` for the discussion column and About rail. Discussion
@@ -36,10 +36,10 @@ The caller projects its existing owner result to `FeedResultsResult<T>`:
 - `loading` and each existing failure state keep their discriminator and optional owner code. Localized loading,
   failure, partial, empty, sparse, retry, and restart text comes from `messages`.
 - `getItemKey` uses the owner's occurrence or entity identity. `itemPresentation` returns the existing
-  `ContentItemProps` except `headingLevel`, which belongs to this region. Rows stay in the supplied order; the
+  `FeedCardProps` except `headingLevel`, which belongs to this region. Rows stay in the supplied order; the
   renderer does not fetch, merge, sort, filter, deduplicate, accumulate, or interpret them.
 
-A continuous stream can pass `rows` with the same `ContentItem` elements grouped under their original
+A continuous stream can pass `rows` with the same `FeedCard` elements grouped under their original
 response providers. [Home](home.md#feed-browsing) owns that grouping and its lifetime.
 
 The owner keeps `busy`, retry/restart callbacks, and the actual continuation control. `nextControl` is an existing button,
@@ -203,8 +203,13 @@ A reply can share its discussion’s title. Include its displayed kind, author a
 without disclosing the reply or its parent. Keep the shared link and Watch target independent. Copy feedback
 belongs with that card and should leave the More button in place.
 
-Place More at the top trailing edge of each feed card, including books. Put Share beside Copy link there
-when sharing is admitted. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
+Use the [same byline](work-byline.tsx) for the authors of a Work in Home and Search.
+Each source supplies the visible names and the links that return to that result.
+
+Place More at the top trailing edge of each feed card, including books. Use the same resource
+menu for Search, editions and releases. Start with Copy link, then admitted saving, collection
+and sharing commands, then the actions specific to that resource. Separate path management from
+these commands. Open the exact bookmark read only when the menu is requested. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
 For a thread or reply, Save toggles a private bookmark on that exact target. More offers Add to collection
 as a separate action. Guests sign in and return to the selected discussion or post. Retire the picker when
 the card or reader changes. For works, More includes Save, and the book icon opens the Subject Library slot.
@@ -315,7 +320,7 @@ parents generic and reveal concealed excerpts only on request.
 
 A [Subject introduction](../../../../../services/kernel/src/content/feed-delivery.md#subject-introductions)
 starts with one compact identity line when available. A small image, name and credits share that line.
-Prioritize the name on narrow screens. Without an identity start with the Post and put the Subject link and
+Let the name and byline wrap on narrow screens so two titles can still be distinguished. Without an identity start with the Post and put the Subject link and
 overflow in the action row. The original and credits command always uses the supplied Post revision.
 When an introduction has no presentable text or photos, show this link in the reading area.
 Catalogue descriptions can inform tuning. They never replace the selected opening.

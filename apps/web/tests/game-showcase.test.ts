@@ -1,3 +1,5 @@
+import { storyImages } from '../.storybook/images.ts';
+import { variantUrl } from '../../../fixtures/storybook/images.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { createKernelClient, type SubjectLinksResponse } from '@rezics/client';
 import { readPackagePlan } from '@rezics/distribution/catalogue';
@@ -452,7 +454,7 @@ test('tool suggestions do not turn a download address into a preview input', () 
   expect(acceptsFile('image', { name: 'sample.json', size: 12 })).toBe(false);
 });
 
-test('every internal assertion destination and local cover variant belongs to the coherent fixture family', async () => {
+test('game destinations and their published artwork belong to the same fixture family', () => {
   for (const item of gameSubjects) {
     for (const statement of Object.values(item.statements).flat()) {
       for (const snak of [statement, ...statement.qualifiers]) {
@@ -463,11 +465,8 @@ test('every internal assertion destination and local cover variant belongs to th
     }
     const summary = gameSummary(item.id);
     for (const variant of summary.cover?.variants ?? []) {
-      expect(
-        await Bun.file(
-          new URL(`../.storybook/media/${summary.cover!.media}/${variant.format}-${variant.width}`, import.meta.url),
-        ).exists(),
-      ).toBe(true);
+      const path = `/media/${summary.cover!.media}/${variant.format}-${variant.width}`;
+      expect(storyImages[path]).toBe(variantUrl(summary.cover!.media, variant.width));
     }
   }
 });

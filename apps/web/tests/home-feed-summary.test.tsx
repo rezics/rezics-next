@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import type { FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { HomeFeed } = await import('../src/features/feed/home-feed');
@@ -54,7 +54,7 @@ function row(kind: 'thread' | 'post', identity = true): FeedItem {
 test('Thread and post rows expose supplied identity beside the primary destination without reads', () => {
   for (const kind of ['thread', 'post'] as const) {
     const presentation = homeFeedItemPresentation(row(kind), 'en');
-    const html = renderToStaticMarkup(<ContentItem {...presentation} />);
+    const html = renderToStaticMarkup(<FeedCard {...presentation} />);
     expect(html).toContain('Current Reader');
     expect(html).toContain('@reader');
     expect(html).toContain('/media/12345678-1234-1234-1234-123456789def/webp-96');
@@ -65,7 +65,7 @@ test('Thread and post rows expose supplied identity beside the primary destinati
     expect(html).not.toContain('<script>');
     const omitted = row(kind, false);
     delete (omitted.summary as { excerpt?: string }).excerpt;
-    const hidden = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(omitted, 'en')} />);
+    const hidden = renderToStaticMarkup(<FeedCard {...homeFeedItemPresentation(omitted, 'en')} />);
     expect(hidden).not.toContain('Current Reader');
     expect(hidden).not.toContain('/@');
     expect(hidden).not.toContain('Opening');
@@ -223,7 +223,7 @@ test('Collection, review and Realm rows keep native identity and omit missing en
   expect(review.href).toContain(`/en/threads/${reviewId}`);
   expect(review.href).not.toContain('/subjects/');
   expect(homeFeedDestination(realmRow(), 'en')).toBe('/en/realms/by-address/home-reading-room');
-  const html = [collection, review, realm].map((item) => renderToStaticMarkup(<ContentItem {...item} />));
+  const html = [collection, review, realm].map((item) => renderToStaticMarkup(<FeedCard {...item} />));
   expect(html[0]).toContain('Collection');
   expect(html[0]).toContain('Books I come back to');
   expect(html[0]).toContain('Short novels.');
@@ -254,7 +254,7 @@ test('Collection, review and Realm rows keep native identity and omit missing en
   expect(list).toContain('data-feed-has-next="true"');
   for (const locale of locales) {
     setLocale(locale, { reload: false });
-    const labeled = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(reviewRow(), locale)} />);
+    const labeled = renderToStaticMarkup(<FeedCard {...homeFeedItemPresentation(reviewRow(), locale)} />);
     expect(labeled).toContain(m.home_feed_kind_review({}, { locale }));
     expect(labeled).toContain('A careful reread');
   }
@@ -262,7 +262,7 @@ test('Collection, review and Realm rows keep native identity and omit missing en
 });
 
 test('Home review and reply cards keep current citation and immediate-parent identities exact', () => {
-  const review = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(reviewRow(), 'en')} />);
+  const review = renderToStaticMarkup(<FeedCard {...homeFeedItemPresentation(reviewRow(), 'en')} />);
   expect(review).toContain('data-feed-card-reviewed-subject');
   expect(review).toContain(`href="/en/subjects/${reviewedSubjectId}/`);
   expect(review).toContain(`data-question-id="${questionId}"`);
@@ -270,7 +270,7 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   expect(review).toContain('data-units="8"');
 
   const absentHtml = renderToStaticMarkup(
-    <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'absent' }), 'en')} />,
+    <FeedCard {...homeFeedItemPresentation(reviewWithCitation({ state: 'absent' }), 'en')} />,
   );
   expect(absentHtml).toContain('data-feed-card-reviewed-subject');
   expect(absentHtml).not.toContain('data-feed-review-citation');
@@ -278,7 +278,7 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   expect(absentHtml).not.toContain(questionId);
 
   const withheldHtml = renderToStaticMarkup(
-    <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'withheld' }), 'en')} />,
+    <FeedCard {...homeFeedItemPresentation(reviewWithCitation({ state: 'withheld' }), 'en')} />,
   );
   expect(withheldHtml).toContain(m.post_history_score_concealed({}, { locale: 'en' }));
   expect(withheldHtml).not.toContain(questionId);
@@ -286,7 +286,7 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   const threadId = '12345678-1234-1234-1234-123456789abc';
   const thread = { id: threadId, title: 'A discussion' };
   const available = renderToStaticMarkup(
-    <ContentItem
+    <FeedCard
       {...homeFeedItemPresentation(
         postWithParent({
           state: 'available',
@@ -314,13 +314,13 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   );
 
   const removed = renderToStaticMarkup(
-    <ContentItem {...homeFeedItemPresentation(postWithParent({ state: 'removed', id: parentId }), 'en')} />,
+    <FeedCard {...homeFeedItemPresentation(postWithParent({ state: 'removed', id: parentId }), 'en')} />,
   );
   expect(removed).toContain(m.thread_reply_parent_deleted({}, { locale: 'en' }));
   expect(removed).toContain(`href="${threadLocation('en', thread, undefined, parentId)}"`);
 
   const concealed = renderToStaticMarkup(
-    <ContentItem {...homeFeedItemPresentation(postWithParent({ state: 'withheld' }), 'en')} />,
+    <FeedCard {...homeFeedItemPresentation(postWithParent({ state: 'withheld' }), 'en')} />,
   );
   expect(concealed).toContain(m.thread_reply_parent_unavailable({}, { locale: 'en' }));
   expect(concealed).not.toContain(parentId);

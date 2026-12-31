@@ -1,3 +1,4 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
@@ -106,20 +107,12 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await expect(composer.getByRole('link', { name: replyParentLink })).toHaveAttribute('href', `#post-${parent.id}`);
   await waitFor(() => expect(send).toBeEnabled());
 };
-function imageFile(name: string) {
-  const bytes = Uint8Array.from(
-    atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/F5sAAAAASUVORK5CYII='),
-    (char) => char.charCodeAt(0),
-  );
-  return new File([bytes], name, { type: 'image/png' });
-}
-
 const imageReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const { composer, editor } = await replyControls(canvasElement);
   await userEvent.click(editor);
   await userEvent.click(await composer.findByRole('button', { name: m.editor_image() }));
   const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.editor_insert_image() });
-  await userEvent.upload(within(dialog).getByLabelText(m.editor_upload_file()), imageFile('pixel.png'));
+  await userEvent.upload(within(dialog).getByLabelText(m.editor_upload_file()), await sampleImageFile('pixel.png'));
   await userEvent.type(within(dialog).getByLabelText(m.editor_image_alt()), 'A small test image');
   await userEvent.click(within(dialog).getByRole('button', { name: m.editor_insert_image() }));
 };
@@ -308,7 +301,10 @@ export const NewThreadLong: Story = {
     const attach = async (name: string) => {
       await userEvent.click(view.getByRole('button', { name: m.editor_image() }));
       const dialog = await screen.findByRole('dialog', { name: m.editor_insert_image() });
-      await userEvent.upload(within(dialog).getByLabelText(m.editor_upload_file()), imageFile(name));
+      await userEvent.upload(
+        within(dialog).getByLabelText(m.editor_upload_file()),
+        await sampleImageFile('pixel.png', name),
+      );
       await userEvent.type(within(dialog).getByLabelText(m.editor_image_alt()), 'Station clock detail');
       await userEvent.click(within(dialog).getByRole('button', { name: m.editor_insert_image() }));
     };

@@ -1,13 +1,12 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { draftAssetIntake } from '@rezics/distribution/intake';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import foxUrl from './Fox.glb?url';
-import { lanternIllustration } from './local-illustration';
 import { linkedLantern, localLantern } from './local-lantern';
 import { incompleteModel, localModels, repeatedModel } from './local-models';
-import { paperBoat } from './paper-boat';
 import { CatalogueFileCreateSession } from '../../../features/catalogue/catalogue-file-create-session';
 import { CatalogueCreatePage } from '../../../features/catalogue/create-subject-layout';
 import { allowedCreateAuthority } from '../../../features/catalogue/identity-intake';
@@ -132,31 +131,6 @@ export const CompareImages: Story = {
 };
 
 // The two backgrounds have the same red component. Only the lighter one separates from the star in grayscale.
-async function starBlock(background: 'forest' | 'lime') {
-  const block = document.createElement('canvas');
-  block.width = block.height = 256;
-  const ctx = block.getContext('2d')!;
-  ctx.fillStyle = '#ffe8b6';
-  ctx.fillRect(8, 8, 240, 240);
-  ctx.strokeStyle = '#944430';
-  ctx.setLineDash([4, 3]);
-  ctx.strokeRect(16.5, 16.5, 223, 223);
-  ctx.fillStyle = background === 'forest' ? '#004c00' : '#00d000';
-  ctx.fillRect(24, 24, 208, 208);
-  ctx.fillStyle = '#ff0000';
-  ctx.fill(new Path2D('M80 32 128 80 176 32V80H224L176 128 224 176H176V224L128 176 80 224V176H32L80 128 32 80H80Z'));
-  const diamond = new Path2D('M52 32 72 52 52 72 32 52Z');
-  ctx.fillStyle = '#ffbd5c';
-  for (let i = 0; i < 4; i++) {
-    ctx.fill(diamond);
-    ctx.translate(256, 0);
-    ctx.rotate(Math.PI / 2);
-  }
-  const png = await new Promise<Blob | null>((resolve) => block.toBlob(resolve));
-  if (!png) throw new Error('Could not draw the quilt block');
-  return new File([png], `star-${background}.png`, { type: 'image/png' });
-}
-
 export const Grayscale: Story = {
   ...CompareImages,
   name: 'Compare a red star on two green backgrounds',
@@ -169,7 +143,7 @@ export const Grayscale: Story = {
     },
   },
   play: async ({ canvasElement, canvas }) => {
-    await chooseFiles(canvasElement, await starBlock('forest'), await starBlock('lime'));
+    await chooseFiles(canvasElement, await sampleImageFile('star-forest.png'), await sampleImageFile('star-lime.png'));
     for (const side of ['A', 'B']) {
       const pane = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' ' + side }));
       await pane.findByText('256 × 256 px', {}, { timeout: 15_000 });
@@ -194,7 +168,11 @@ export const ClearMargins: Story = {
     },
   },
   play: async ({ canvasElement, canvas }) => {
-    await chooseFiles(canvasElement, await paperBoat(true), await paperBoat(false));
+    await chooseFiles(
+      canvasElement,
+      await sampleImageFile('paper-boat.png'),
+      await sampleImageFile('paper-boat-revised.png'),
+    );
     for (const side of ['A', 'B']) {
       const pane = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' ' + side }));
       const summary = await pane.findByText(m.asset_media_margins(), {}, { timeout: 15_000 });
@@ -206,47 +184,11 @@ export const ClearMargins: Story = {
 };
 
 // An original walking parcel. The smaller export is missing the last pose of its fourth direction.
-function courierSheet(size: 48 | 32) {
-  const sheet = document.createElement('canvas');
-  sheet.width = size * 3;
-  sheet.height = size * 4;
-  const ctx = sheet.getContext('2d')!;
-  function box(color: string, x: number, y: number, w: number, h: number) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  }
-  for (let i = 0; i < (size === 48 ? 12 : 11); i++) {
-    const row = Math.floor(i / 3);
-    const step = (i % 3) - 1;
-    ctx.setTransform(size / 16, 0, 0, size / 16, (i % 3) * size, row * size);
-    for (const side of [-1, 1]) {
-      const front = side * step;
-      box('#66d7ca', 7 + side * 3, 10, 2, 4 + front);
-      box('#fff2b1', 6 + side * 3 + (row === 1 ? -1 : row === 2 ? 1 : 0), 13 + front, 4, 1);
-    }
-    ctx.translate(0, Math.abs(step));
-    box('#bb552c', 2, 3, 12, 8);
-    box('#ffac53', 2, 2, 12, 7);
-    box('#ffdc83', 2, 2, 12, 1);
-    box('#fbefc8', 7, 2, 2, 7);
-    if (row === 3) {
-      box('#fff4d0', 9, 4, 4, 3);
-      box('#923928', 10, 5, 2, 1);
-    } else {
-      const x = [4, 1, 7][row]!;
-      box('#132b41', x, 4, 8, 4);
-      for (const eye of [1, 5]) box('#97ffdd', x + eye, 5, 2, 2);
-    }
-  }
-  const bytes = Uint8Array.from(atob(sheet.toDataURL().split(',')[1]!), (c) => c.charCodeAt(0));
-  return new File([bytes], `courier-${size}.png`, { type: 'image/png' });
-}
-
 export const WalkingRows: Story = {
   ...CompareImages,
   name: 'Compare a walk with a missing pose in row four',
   play: async ({ canvasElement, canvas }) => {
-    await chooseFiles(canvasElement, courierSheet(48), courierSheet(32));
+    await chooseFiles(canvasElement, await sampleImageFile('courier-48.png'), await sampleImageFile('courier-32.png'));
     for (const side of ['A', 'B']) {
       const pane = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' ' + side }));
       await pane.findByText(side === 'A' ? '144 × 192 px' : '96 × 128 px', {}, { timeout: 15_000 });
@@ -285,7 +227,7 @@ export const LanternReference: Story = {
     time.focus();
     await userEvent.keyboard('{ArrowRight>50/}');
     const pose = canvas.getByText('0.50 / 4.00 s');
-    await userEvent.upload(await addReference(canvasElement), await lanternIllustration());
+    await userEvent.upload(await addReference(canvasElement), await sampleImageFile('signal-lantern.png'));
     const image = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' B' }));
     await image.findByText('512 × 512 px', {}, { timeout: 15_000 });
     await expect(canvas.getByText('0.50 / 4.00 s')).toBe(pose);
@@ -297,7 +239,7 @@ export const IllustrationReference: Story = {
   tags: ['!dev', 'interaction'],
   name: 'Keep an inspected pixel while replacing a linked model',
   play: async ({ canvasElement, canvas }) => {
-    const icon = await lanternIllustration();
+    const icon = await sampleImageFile('signal-lantern.png');
     await chooseFiles(canvasElement, icon);
     await canvas.findByText('512 × 512 px', {}, { timeout: 15_000 });
     await userEvent.click(canvas.getByRole('button', { name: '1:1' }));

@@ -11,10 +11,11 @@ import {
 import { MineCollectionsAddressRecovery } from './mine-collections-address-recovery';
 import { Exposure, useOperation, useOperationAdmission } from '../../../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { rememberCollection, restoreCollection } from './mine-collections-return';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
-import { ChevronsLeftIcon, PlusIcon, LibraryBig } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, PlusIcon, LibraryBig } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -539,7 +540,7 @@ export function MineCollectionsPageView({
                 : 'jump';
         if (onMove && !onMove(action, target, event.currentTarget)) event.preventDefault();
       }}
-      className={buttonVariants({ variant: 'ghost', className: 'ui-control min-w-11 px-3' })}
+      className={pageActionClass}
     >
       {content}
     </Link>
@@ -784,9 +785,9 @@ export function MineCollectionsPageView({
       )}
       {paged ? (
         <Exposure operation="collection.list">
-          <nav
+          <PageNavigation
             aria-label={lists ? m.collection_lists_mine() : m.library_collections_heading()}
-            className="flex flex-wrap items-center gap-2 border-t border-border pt-3"
+            className="border-t border-border pt-3"
           >
             {currentCursor &&
               trail.previous !== null &&
@@ -794,19 +795,34 @@ export function MineCollectionsPageView({
                 null,
                 m.library_collections_first_page(),
                 <>
-                  <ChevronsLeftIcon aria-hidden />
+                  <ChevronsLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
                   <span className="max-sm:sr-only">{m.library_collections_first_page()}</span>
                 </>,
               )}
             {trail.previous !== undefined &&
-              pageLink(trail.previous, m.library_collections_previous(), m.library_collections_previous())}
-            {trail.start !== null ? (
-              <span className="text-sm text-muted-foreground">
-                {m.subject_connections_page_status({ page: trail.start + trail.index })}
-              </span>
-            ) : null}
-            {trail.next && pageLink(trail.next, m.library_next_page(), m.library_next_page())}
-          </nav>
+              pageLink(
+                trail.previous,
+                m.library_collections_previous(),
+                <>
+                  <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
+                  {m.library_collections_previous()}
+                </>,
+              )}
+            <PagePosition>
+              {trail.start === null
+                ? m.subject_connections_current_page()
+                : m.subject_connections_page_status({ page: trail.start + trail.index })}
+            </PagePosition>
+            {trail.next &&
+              pageLink(
+                trail.next,
+                m.library_next_page(),
+                <>
+                  {m.library_next_page()}
+                  <ChevronRightIcon aria-hidden className="size-4 rtl:rotate-180" />
+                </>,
+              )}
+          </PageNavigation>
         </Exposure>
       ) : null}
     </section>

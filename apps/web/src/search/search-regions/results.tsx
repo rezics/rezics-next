@@ -1,14 +1,11 @@
-import { ClientOnly } from '@tanstack/react-router';
 import { hasPublicationRange } from '../release-search-date';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { appliedFilterExpression } from '../search-context/predicate';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ResourceDetailsDialog } from '../../resource-details';
-import { useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
+import type { ReactNode, MouseEventHandler } from 'react';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import type { Labels } from '../../subject/public-labels';
-import { SearchCoverage, searchSortLabel } from '../search-context/coverage';
+import { SearchCoverage } from '../search-context/coverage';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
@@ -16,9 +13,9 @@ import { m } from '../../paraglide/messages.js';
 import { localizedLabel, ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
 import { RatingReadinessMessage } from '../rating-population-control';
-import { SearchSort } from '../sort.tsx';
+import { SearchSort, searchSortLabel } from '../sort.tsx';
 import { type CatalogueSearchPage } from '../discovery';
-import { SearchRecovery } from '../search-recovery-view';
+import { SearchRecovery, searchRecoveryRestarts } from '../search-recovery-view';
 import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
 import {
@@ -37,7 +34,6 @@ import { realmCatalogueSubjectHref } from '../realm-catalogue-handoff';
 import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 
-import { ArrowDownUp, ChevronDown } from 'lucide-react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
 import type { useDiscoveryPersonalResults } from '../discovery-personal-host';
@@ -89,7 +85,10 @@ export type SearchResultsRegionProps = {
   criteriaToolbar?:
     | {
         edit: (dismiss?: (then: () => void) => void) => ReactNode;
+        scope?: ReactNode;
         filters?: ReactNode;
+        refinements?: ReactNode;
+        technicalDetails?: ReactNode;
         feed: ReactNode;
         bookTagNames?: Labels | undefined;
       }
@@ -101,59 +100,6 @@ export type SearchResultsRegionProps = {
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
 };
-function SearchOrder({
-  label,
-  sort,
-  order,
-  locale,
-  className,
-  children,
-}: {
-  label: string;
-  sort: string;
-  order: string;
-  locale: string;
-  className: string;
-  children: (close: () => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <ClientOnly
-      fallback={
-        <details className={cn('relative', className)}>
-          <NativeDisclosureSummary>
-            {label} · {order}
-          </NativeDisclosureSummary>
-          <div className="absolute end-0 z-20 max-h-[60dvh] w-xl max-w-[80vw] overflow-auto rounded-xl bg-popover p-3 shadow-lg">
-            {children(() => {})}
-          </div>
-        </details>
-      }
-    >
-      <Button
-        data-search-order={sort}
-        ref={trigger}
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={cn('ui-touch-target h-auto min-h-9 max-w-full gap-1.5 px-1 whitespace-normal', className)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      >
-        <ArrowDownUp aria-hidden className="size-4 shrink-0" />
-        <span className="sr-only">{label} </span>
-        {order}
-        <ChevronDown aria-hidden />
-      </Button>
-      <ResourceDetailsDialog label={label} locale={locale} triggerRef={trigger} open={open} onOpenChange={setOpen}>
-        {children(() => setOpen(false))}
-      </ResourceDetailsDialog>
-    </ClientOnly>
-  );
-}
-
 const linkClass = cn(
   buttonVariants({ variant: 'link', size: 'sm' }),
   'ui-touch-target h-auto min-h-8 justify-start p-0',
@@ -218,6 +164,10 @@ export function SearchResultsRegion({
     data?.queryState && observation && (!data.recovery || data.recovery.status === 'ready')
       ? { state: retryState ?? data.queryState, data, observation }
       : undefined;
+  // Keep an open menu and its dialogs mounted when a pending request settles.
+  const searchOptions =
+    coverage ??
+    (criteriaToolbar && data && executedState ? { state: executedState, data, observation: undefined } : undefined);
   const terminalMiss = data?.discovery
     ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
     : result?.subjects.length === 0 && result.next === null;
@@ -226,6 +176,13 @@ export function SearchResultsRegion({
     standalone && !fixedSearch && !invalid && !pendingWindow && executedState
       ? originalOpeningTitle(executedState)
       : undefined;
+  const openings = originalTitle && (
+    <OriginalOpeningDialog
+      key={JSON.stringify([locale, originalTitle])}
+      title={originalTitle}
+      locale={options.locale}
+    />
+  );
   const isbnHref =
     standalone && !invalid && executedState && (missed || data?.recovery?.status === 'closed')
       ? bookIsbnLookupHref(executedState, locale)
@@ -332,18 +289,11 @@ export function SearchResultsRegion({
       ) : (
         <ListToolbar
           label={m.search_results({}, options)}
-          className="gap-x-2 gap-y-1 border-b pb-2 sm:gap-x-4 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0"
-          filters={
+          className={cn('min-h-12 gap-x-0 gap-y-1 sm:gap-x-1', !criteriaToolbar && 'border-b')}
+          scope={
             <>
-              {criteriaToolbar?.filters}
-              {originalTitle ? (
-                <OriginalOpeningDialog
-                  key={JSON.stringify([locale, originalTitle])}
-                  title={originalTitle}
-                  locale={options.locale}
-                />
-              ) : null}
-              {!coverage && criteriaToolbar?.edit()}
+              {criteriaToolbar?.scope}
+              {!criteriaToolbar && openings}
               {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
               {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
                 <ResultKindNavigation
@@ -356,48 +306,41 @@ export function SearchResultsRegion({
               )}
             </>
           }
+          filters={criteriaToolbar?.filters}
           sort={
-            <SearchOrder
-              label={m.search_sort_label({}, options)}
+            <SearchSort
+              key={JSON.stringify([ratingViewer, data?.recovery?.status])}
               sort={sort}
-              order={sortLabel}
               locale={locale}
-              className={subjectRestricted ? 'me-auto' : 'sm:ms-auto'}
-            >
-              {(close) => (
-                <SearchSort
-                  key={JSON.stringify([ratingViewer, data?.recovery?.status])}
-                  sort={sort}
-                  locale={locale}
-                  query={query}
-                  type={type}
-                  facets={selectedFacets}
-                  state={retryState}
-                  viewer={ratingViewer}
-                  confirmed={data?.recovery?.status === 'ready'}
-                  ratingPopulations={data?.ratingPopulations}
-                  ratingPopulation={retryState?.ratingPopulation}
-                  ratingReadiness={data?.ratingReadiness}
-                  onApply={close}
-                  disabled={invalid}
-                  formAction={formAction}
-                  {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
-                />
-              )}
-            </SearchOrder>
+              query={query}
+              type={type}
+              facets={selectedFacets}
+              state={retryState}
+              viewer={ratingViewer}
+              confirmed={data?.recovery?.status === 'ready'}
+              ratingPopulations={data?.ratingPopulations}
+              ratingPopulation={retryState?.ratingPopulation}
+              ratingReadiness={data?.ratingReadiness}
+              className={criteriaToolbar ? undefined : 'ms-auto'}
+              disabled={invalid}
+              formAction={formAction}
+              {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
+            />
           }
           actions={
             <>
               {coverage && standalone && !criteriaToolbar && share}
-              {coverage ? (
+              {searchOptions && (
                 <SearchCoverage
                   bookTagNames={criteriaToolbar?.bookTagNames}
+                  technicalDetails={criteriaToolbar?.technicalDetails}
                   actions={(dismiss) => (
                     <>
                       {criteriaToolbar?.edit(dismiss)}
-                      {(!standalone || criteriaToolbar) && share}
-                      {save}
-                      {criteriaToolbar?.feed}
+                      {criteriaToolbar && openings}
+                      {coverage && (!standalone || criteriaToolbar) && share}
+                      {coverage && save}
+                      {coverage && criteriaToolbar?.feed}
                     </>
                   )}
                   analysis={
@@ -416,17 +359,25 @@ export function SearchResultsRegion({
                       </div>
                     )
                   }
-                  {...coverage}
+                  {...searchOptions}
                   locale={locale}
-                  refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
-                  onRefresh={retryWithoutWaiting}
-                  onFocus={retryFocus?.captureRetryFocus}
+                  {...(coverage && {
+                    refreshHref: hrefFor({ ...coverage.state, cursor: undefined }),
+                    onRefresh:
+                      retryWithoutWaiting &&
+                      (() => {
+                        // The region survives refresh, including responses that settle before a loading frame.
+                        retryFocus?.regionRef.current?.focus({ preventScroll: true });
+                        retryWithoutWaiting();
+                      }),
+                  })}
                 />
-              ) : null}
+              )}
             </>
           }
         />
       )}
+      {criteriaToolbar?.refinements}
       {!fixedSearch && !unavailableOrder && retryState?.ratingPopulation && data?.ratingReadiness && (
         <RatingReadinessMessage
           readiness={data.ratingReadiness}
@@ -459,17 +410,6 @@ export function SearchResultsRegion({
           </a>
         </p>
       )}
-      {data?.queryState && windowNavigation && recovery?.status !== 'collection-order-unsupported' && (
-        <SearchWindowControls
-          window={windowNavigation}
-          compact={standalone}
-          cursor={data.queryState.cursor}
-          query={data.queryState.query}
-          locale={locale}
-          next={next}
-          enabled={continuationAllowed && !invalid && data.recovery?.status !== 'loading'}
-        />
-      )}
       <section
         id="search-results"
         ref={(element) => {
@@ -484,9 +424,8 @@ export function SearchResultsRegion({
         className={
           standalone
             ? cn(
-                'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100',
-                // Allow for the sticky page controls above and the first identifying line below the title.
-                '[&_a]:scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] [&_a]:scroll-mb-[calc(var(--bottom-nav-height,0px)+3rem)]',
+                'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [&_.list-row-overlay:focus]:before:opacity-100',
+                '[&_a]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_a]:scroll-mb-[calc(var(--bottom-nav-height,0px)+3rem)]',
               )
             : undefined
         }
@@ -530,6 +469,7 @@ export function SearchResultsRegion({
                   key={recovery.status === 'collection-preparing' ? recoveryOwnerKey : undefined}
                   headingLevel={standalone ? 2 : 3}
                   state={recovery}
+                  windowNavigation={windowNavigation}
                   closedAction={bookRecoveryAction}
                   retryHref={fixedSearch?.href ?? hrefFor(retryState ?? data.queryState)}
                   {...(fixedSearch && { onRestart: fixedSearch.restart })}
@@ -609,6 +549,18 @@ export function SearchResultsRegion({
           </>
         )}
       </section>
+      {data?.queryState && windowNavigation && recovery?.status !== 'collection-order-unsupported' && (
+        <SearchWindowControls
+          window={windowNavigation}
+          restartInResults={searchRecoveryRestarts(recovery)}
+          compact={standalone}
+          cursor={data.queryState.cursor}
+          query={data.queryState.query}
+          locale={locale}
+          next={next}
+          enabled={continuationAllowed && !invalid && data.recovery?.status !== 'loading'}
+        />
+      )}
     </>
   );
 }

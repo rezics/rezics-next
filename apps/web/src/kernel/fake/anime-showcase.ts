@@ -1,3 +1,4 @@
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import { progressListSession, recordedProgressPresentation } from './library-progress-labels';
 import { discoveryActions } from './library-progress-story';
 import { emptyProgressJournal } from './empty-progress-journal';
@@ -790,7 +791,7 @@ export const routes: FakeRoute[] = [
           rightsHolder: 'REZICS Film Demo',
           via: {
             name: 'Authored Observatory artwork',
-            url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
+            url: variantUrl(id, 640),
           },
           license: 'CC0-1.0',
           obligations: [],

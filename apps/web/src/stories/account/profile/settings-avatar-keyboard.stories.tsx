@@ -1,3 +1,4 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -27,25 +28,6 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj;
-
-async function imageFixture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 200;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Could not create the avatar fixture');
-  context.fillStyle = '#326c91';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = '#f4cf49';
-  context.fillRect(200, 120, 70, 60);
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (result) => (result ? resolve(result) : reject(new Error('Could not encode the avatar fixture'))),
-      'image/png',
-    ),
-  );
-  return new File([blob], 'avatar-fixture.png', { type: 'image/png' });
-}
 
 export const KeyboardJourney: Story = {
   render: () => <PageStory visitor="Signed In" path="/settings#reading" />,
@@ -104,7 +86,10 @@ export const KeyboardJourney: Story = {
     );
     const avatar = within(profile.getByRole('group', { name: m.settings_profile_avatar() }));
     const biography = profile.getByRole('textbox', { name: m.settings_profile_biography() });
-    await userEvent.upload(avatar.getByLabelText(m.settings_profile_choose_avatar()), await imageFixture());
+    await userEvent.upload(
+      avatar.getByLabelText(m.settings_profile_choose_avatar()),
+      await sampleImageFile('avatar-fixture.png'),
+    );
     const crop = within(await avatar.findByRole('region', { name: m.settings_profile_crop_heading() }));
     const useOriginal = crop.getByRole('button', { name: m.settings_profile_crop_use_original() });
     useOriginal.focus();

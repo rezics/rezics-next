@@ -1,5 +1,5 @@
 import type { coverImagePreload, CoverSummary } from '@rezics/ui/cover';
-import { coverSrc } from './cover-src';
+import { coverSrc, variantPath } from './cover-src';
 import { publicCover } from './public-card';
 
 export type PublicCardImage = { url: string; width: number; height: number; alt: string };
@@ -10,7 +10,8 @@ function cardImage(visible: CoverSummary, alt: string): PublicCardImage {
     next.width > current.width || (next.width === current.width && next.format === 'webp') ? next : current,
   );
   return {
-    url: coverSrc(visible.media, variant.format, variant.width),
+    // Share metadata always resolves at the public site, even when a preview loads a hosted example.
+    url: variantPath(visible.media, variant.format, variant.width),
     width: variant.width,
     height: Math.max(1, Math.round((visible.height * variant.width) / visible.width)),
     alt,

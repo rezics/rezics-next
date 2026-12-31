@@ -150,21 +150,20 @@ test('Realm catalogue return rejects global, cross-locale, private, and oversize
   expect(realmCatalogueReturnHref(`${scopedVisit}&layout=${'x'.repeat(2048)}`, 'en')).toBeUndefined();
 });
 
-test('sort submission stays on the Realm visit and keeps the independent shelf cursor', () => {
+test('a Realm catalogue has a fixed order and its own independent shelf cursor', () => {
+  const state = realmCatalogueSearchLoaderDeps({ q: 'Mira', cursor: 'shelf', searchCursor: 'results' }, realm);
+  expect(state.cursor).toBe('results');
   const html = renderToStaticMarkup(
     createElement(SearchSort, {
       sort: 'relevance',
       locale: 'en',
-      query: 'Mira',
-      facets: { 'schema:genre': ['mystery'] },
+      query: state.query,
+      facets: state.facets,
+      state,
       formAction: `/en/realms/${realm}?node=publications&cursor=shelf`,
     }),
   );
-  expect(html).toContain(`action="/en/realms/${realm}"`);
-  expect(html).toContain('name="node"');
-  expect(html).toContain('value="publications"');
-  expect(html).toContain('name="cursor"');
-  expect(html).toContain('value="shelf"');
+  expect(html).toBe('');
 });
 
 test('named Realm returns retain the Realm predicate and independent shelf/works cursors', () => {

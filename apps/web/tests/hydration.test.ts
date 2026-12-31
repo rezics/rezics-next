@@ -135,25 +135,15 @@ test(
       expect(await query.inputValue()).toBe('Steins;Gate');
       expect(rejected).toBeGreaterThan(0);
 
-      const orderPanel = page.locator('form[data-search-order-form]');
       await results.locator('button[data-search-order]').click();
-      const population = orderPanel.getByLabel(m.search_population_label({}, zh), { exact: true });
-      expect((await population.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const help = orderPanel.locator(`[id="${await population.getAttribute('aria-describedby')}"]`);
-      await orderPanel
-        .locator('summary')
-        .filter({ hasText: m.search_reader_rating_help_title({}, zh) })
-        .click();
-      await help.waitFor();
-      const box = (await population.boundingBox())!;
-      expect((await help.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
-
-      // Changing the order stays local until Apply, including while results are unavailable.
-      const sort = orderPanel.getByRole('combobox', { name: m.search_sort_label({}, zh), exact: true });
-      await sort.click();
-      await page.getByRole('option', { name: m.search_sort_rating({}, zh), exact: true }).click();
+      const menu = page.getByRole('dialog', { name: m.search_sort_label({}, zh) });
+      const rating = menu.locator('a[href*="sort=rating"]');
+      expect(await rating.innerText()).toBe(m.search_sort_rating({}, zh));
+      expect((await rating.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // The failed session cannot authorize a directory. Global order remains a real link.
+      expect(await menu.getByText(m.search_population_label({}, zh)).count()).toBe(0);
       expect(page.url()).toBe(visit.href);
-      await orderPanel.getByRole('button', { name: m.search_sort_submit_button({}, zh) }).click();
+      await rating.tap();
       await page.waitForURL((url) => url.searchParams.get('sort') === 'rating');
       const destination = new URL(page.url());
       expect(destination.pathname).toBe('/zh-Hant/search');
@@ -170,10 +160,10 @@ test(
       await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
       await results.locator('button[data-search-order]').click();
-      await orderPanel.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
-      expect(await orderPanel.getByRole('combobox', { name: m.search_sort_label({}, ja) }).innerText()).toBe(
-        m.search_sort_rating({}, ja),
-      );
+      const localized = page.getByRole('dialog', { name: m.search_sort_label({}, ja) });
+      expect(await localized.locator('a[aria-current="page"]').innerText()).toBe(m.search_sort_rating({}, ja));
+      await page.keyboard.press('Escape');
+      await results.locator('button[data-search-order]:focus').waitFor();
       expect(await query.inputValue()).toBe('Steins;Gate');
       expect(new URL(page.url()).search).toBe(destination.search);
     } finally {

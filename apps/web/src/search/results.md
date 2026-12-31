@@ -4,24 +4,27 @@
 
 ## Catalogue presentation
 
-Keep the executed query and its applied constraints visible. For public Book and Edition
-searches and [catalogue title searches](#change-the-type-of-a-title-search), let the header
-show the title on the standalone page. Keep an accessible page heading. Show it visibly
-if the header holds a different draft. Put the
-[filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
-including on an empty page. On phones, multiple length filters can place each quantity name
-above its exact bounds to fit side by side. Keep separate removal links and let long ranges wrap.
-Elsewhere show the first two filters and one more if both a Subject
-family and an exact kind would hide the next facet. Open the remaining removal links in a menu. Keep the same order and individual removal action in the phone sheet.
+Give the submitted query one home in the header. Use an accessible page heading and show the
+executed query when a different draft is in the input. On the catalogue toolbar, the result type
+opens its eligible alternatives. Keep the current order and Search options beside it. Preserve the
+same controls and recovery on an empty result.
+
+One [filter system](criteria.md#edit-a-book-search) composes short groups such as character ranges
+above the rows and longer vocabularies such as genres and Book tags in a collapsible right rail.
+Keep visible choices selected in place. Show a removable chip only when its control is hidden.
+A measured summary reserves room for Clear and exposes remaining values through the editor.
+Collapsed and phone layouts use the same groups. The phone sheet stages choices until Apply.
+Include and Exclude are explicit. A change restarts the same search at its first matching window.
+
 Number duplicate labels to match the operands in details. Name a [released filter](criteria.md#inspect-a-released-filter)
 by its current public label and stable reference. Keep the reference visible if the name disappears.
 Label a whole expression by its outer operator. Its details show exactly what that action removes,
 apart from separately controlled resource scopes, ranges and Book tags.
 
-Show the current order above the rows.
-Open the order and rating controls, help and Apply together in a dialog or phone sheet.
-Keep the proposed order on dismissal. Only Apply commits it. Show readiness and recovery
-for a selected Realm population with the results, even when the order dialog is closed.
+[Order](sort.tsx) uses the Feed selector with ordinary destinations for each direct choice.
+Preserve modified clicks and Back. Only the rating source needs a separate form with Apply, help and
+its dependencies. Keep the current order until submission. Show readiness and recovery for a
+selected Realm population with the results.
 
 [Search options](search-context/coverage.tsx) holds criteria, refresh and index status. Keep any
 catch-up warning visible outside it. On the compact catalogue toolbar, group **Edit search**,
@@ -31,15 +34,15 @@ in Search options. Elsewhere place Search link beside the order and an admitted
 read a link and when it is the available way to repeat a query. Offer signed-out readers a way
 back to the same search after sign-in.
 
-| Shared view | Caller’s responsibility |
-| --- | --- |
-| [CatalogueFilterForm](catalogue-filter-form.tsx) | Use a cursor-free GET action, distinct field names and a committed visit key. Supply labels, options and admitted hidden criteria. Keep `page` and `cursor` out. Replace drafts on Apply and history traversal. The route validates fixed scopes and clear links |
-| [GetChoiceField](get-choice-field.tsx) | Offer fixed GET choices from the same options before and after hydration. The shared trigger inherits the native select's draft and focus |
-| [PublicResultWindow](public-result-window.tsx) | Supply ready rows, sparse when a continuation exists or terminal when exhausted. Keep navigation outside the polite status. Use only producer counts. Preserve exact recovery addresses for unavailable and refused reads |
-| [CataloguePageNavigation](catalogue-page-navigation.tsx) | Supply known page and count plus the full address per page. Ordinary clicks and jumps can use `onPageChange` and `disabled`. Preserve modified clicks. Omit addresses for private in-memory selections to use buttons |
+| Shared view                                              | Caller’s responsibility                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [CatalogueFilterForm](catalogue-filter-form.tsx)         | Use a cursor-free GET action, distinct field names and a committed visit key. Supply labels, options and admitted hidden criteria. Keep `page` and `cursor` out. Replace drafts on Apply and history traversal. The route validates fixed scopes and clear links |
+| [GetChoiceField](get-choice-field.tsx)                   | Offer fixed GET choices from the same options before and after hydration. The shared trigger inherits the native select's draft and focus                                                                                                                        |
+| [PublicResultWindow](public-result-window.tsx)           | Supply ready rows, sparse when a continuation exists or terminal when exhausted. Keep navigation outside the polite status. Use only producer counts. Preserve exact recovery addresses for unavailable and refused reads                                        |
+| [CataloguePageNavigation](catalogue-page-navigation.tsx) | Supply known page and count plus the full address per page. Ordinary clicks and jumps can use `onPageChange` and `disabled`. Preserve modified clicks. Omit addresses for private in-memory selections to use buttons                                            |
 
-For known totals, pair numbers with the count and repeat navigation below long lists. A gap
-opens the jump control on narrow layouts. Use the inline field on wide layouts. Each page URL
+Place one navigation below the results. Use previous and next controls and render the
+current position as text. For known totals, keep exact jumps available within the served range. Each page URL
 retains filters and sort. The caller supplies detail and return destinations with the current
 page and source anchor. Editorial examples use their own ordered fixtures. Opaque cursors use
 [the visit controller](#result-traversal-and-native-windows).
@@ -49,7 +52,7 @@ page and source anchor. Editorial examples use their own ordered fixtures. Opaqu
 A [title match](../../../../docs/capabilities/search/conditions.md#book-title-results) can group a printing
 under its work. Even when the first hit is right, the reader may need a particular translation.
 On a populated standalone [public catalogue](criteria.md#choose-the-native-request)
-title search, offer [Change type](book-catalogue-navigation.tsx) beside the removable filters.
+title search, place [the type menu](book-catalogue-navigation.tsx) in the result heading.
 Keep the type choices in one menu so the applied alternatives remain recognizable.
 Explain what each destination finds. Escape returns to the opener without changing the search.
 
@@ -82,10 +85,19 @@ an edition. A new Type search can also find printings beyond this window.
 
 ## Distinguish same-name results
 
-[Subject rows](results.tsx) use the UI library’s SearchResultRow. One wrapping title link
+[Subject rows](results.tsx), public discovery rows and Home use the same
+[FeedCard](../../../../packages/ui/docs/lists.md#feed-cards) presentation. It takes the facts
+admitted to this result, without constructing a Home item or reading extra detail per hit.
+The upper-right resource menu copies the canonical destination. It excludes private search
+state and the return address. Personal bookmark state opens with that menu. One wrapping title link
 covers artwork and plain text. A drag can select text. Linked credits and controls keep
 their own targets. Keep qualifiers and links with the corresponding admitted statement.
 Put aliases after the identifying facts. A named scope can supply the repeated type.
+
+**Choose a game or application release.** Put the published date below each title, including
+unique titles beside homonyms. Keep the available date precision. Add a short reference when
+the title, type and date still tie. Preserve the same identifying facts in the link name and
+[page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
 
 **Choose a Book.** Lead with the cover, title, linked author, available length and premise.
 Use the [facts in this result](work-context/facts.ts), including a genre when supplied for
@@ -114,7 +126,7 @@ date and printing into same-title links, shelf actions, sign-in and expanded ana
 For Books still tied by credit and date, compare returned lengths and a short description.
 Use a short reference for unresolved ties. Never replace a destination with a matching label.
 
-**Shelf** opens a choice for the exact Book or Edition. A guest sees the target before
+**Shelf status** below the summary opens a choice for the exact Book or Edition. A guest sees the target before
 sign-in. A confirmed entry offers **Manage shelf status**. When a Work and Edition share
 a title, name each target on the signed-in actions and use **Shelf options** if status is
 unavailable. Keep the result's `slot=collections` destination and the same control mounted
@@ -128,7 +140,7 @@ review, Realm and template summaries. The results region supplies admitted actio
 
 Compare [the matched Book and its author](https://storybook.rezics.com/?path=/story/discover-search-result-components--subjects)
 and [homonyms](../stories/discover/search/search-work-context.stories.tsx). The UI library’s
-**Data Display → Search Result** shows the primitive. Web’s **Discover → Search → Result Components**
+[Data Display → Feed Card](https://storybook.rezics.com/ui/?path=/story/data-display-feed-card--with-match-and-credit) shows the primitive. Web’s **Discover → Search → Result Components**
 shows complete synthetic row examples.
 
 ## Inspect asset specifications
@@ -162,11 +174,11 @@ unchanged. Do not issue a second search, fetch missing facts or infer totals for
 [The grouping code](result-analysis.tsx) counts each Subject ID once. Bars use that distinct
 page count. A Subject can have several links, so link counts need not sum to the page total.
 
-| Breakdown | Identity and evidence |
-| --- | --- |
-| Type | Use the exact type ID when named. Put missing labels together as unnamed. Order by frequency. Omit a single type when shared links already distinguish the page |
-| Date | Group the first recorded date by property and year, newest first. Include dates omitted from compact rows. Show the precise date in the expanded entry. Keep missing dates separate. Label a single property once. Suppress a mixed-property breakdown when names are missing or ambiguous |
-| Shared facts | Require a property label and linked Subject ID. Group by property and target ID, count a row once per pair and keep groups shared by at least two rows. Translated names alone cannot join groups |
+| Breakdown    | Identity and evidence                                                                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Type         | Use the exact type ID when named. Put missing labels together as unnamed. Order by frequency. Omit a single type when shared links already distinguish the page                                                                                                                            |
+| Date         | Group the first recorded date by property and year, newest first. Include dates omitted from compact rows. Show the precise date in the expanded entry. Keep missing dates separate. Label a single property once. Suppress a mixed-property breakdown when names are missing or ambiguous |
+| Shared facts | Require a property label and linked Subject ID. Group by property and target ID, count a row once per pair and keep groups shared by at least two rows. Translated names alone cannot join groups                                                                                          |
 
 Rows and analysis use the [same preview](work-context/facts.ts). Inspect at most four date
 properties and three values each. For key facts inspect at most four properties and three values
@@ -218,7 +230,7 @@ under **Discover → Search → Results**.
 [Character and People](character-person-window.md) and [Release groups](release-window.md).
 Supply the full cursor-free address, locale, reader, sort, criteria, languages, scope,
 rating basis and native checkpoint. Routes provide localized actions and positions.
-[ResultWindowNavigation](search-window/navigation.tsx) renders the visit’s links and busy state.
+[ResultWindowNavigation](search-window/navigation.tsx) renders links and busy state below this window.
 
 - [History](search-window/history.ts) accepts only successful addresses for this browser entry
   and reader observation. Keep up to 12 positions total, including the first while retained.
@@ -293,12 +305,12 @@ A work starts collapsed with at most three preview children. Opening it performs
 [Continue](release-child-window.tsx) captures one request per work synchronously. Different
 works can proceed independently. Never persist child data or cursors in browser storage.
 
-| Native outcome | Rows and continuation |
-| --- | --- |
-| Ready | Replace the preview or accepted window, even with a sparse empty page. Announce the current window in the supplied locale |
-| Preparing | Keep the last accepted rows and offer explicit Retry with the supplied next token. The same token can be valid here |
-| Unavailable | Keep the last accepted rows and requested token |
-| Restart, denied, invalid or unsupported | Withhold the old window |
+| Native outcome                          | Rows and continuation                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Ready                                   | Replace the preview or accepted window, even with a sparse empty page. Announce the current window in the supplied locale |
+| Preparing                               | Keep the last accepted rows and offer explicit Retry with the supplied next token. The same token can be valid here       |
+| Unavailable                             | Keep the last accepted rows and requested token                                                                           |
+| Restart, denied, invalid or unsupported | Withhold the old window                                                                                                   |
 
 Each work uses the same bounded cursor history for its own ready and preparing responses.
 Continue through sparse pages until native exhaustion. A cycle offers **First window** using

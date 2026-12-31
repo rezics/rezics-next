@@ -1,7 +1,7 @@
 import { parseFilter, readGameGenreFilter, walkFilter, type FilterDocument } from '@rezics/filter';
 import type { Fixtures, KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
-import { gameStorySubjects } from '../fixtures/game-showcase';
+import { gameStorySubjects, gameSummary } from '../fixtures/game-showcase';
 import { releaseDateFacts, visualNovelSubjects } from './game-genre-selector';
 import defaultFixtures from '../fixtures.json' with { type: 'json' };
 import { isRecord } from './languages';
@@ -13,7 +13,9 @@ const story = {
   ...defaults,
   subjects: [
     ...defaults.subjects,
-    ...gameStorySubjects.filter(({ type }) => works.has(type) || type === 'wd:Q20631656'),
+    ...gameStorySubjects
+      .filter(({ type }) => works.has(type) || type === 'wd:Q20631656')
+      .map((entry) => ({ ...entry, cover: gameSummary(entry.id).cover })),
   ],
 };
 

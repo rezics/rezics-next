@@ -8,13 +8,14 @@ export type BookCardWork = {
   title: string;
   author: string;
   cover: CoverSummary | null;
+  src?: typeof coverSrc;
 };
 
 export function bookCoverProps(book: BookCardWork) {
   return {
     subject: { id: book.id, title: book.title, byline: book.author, types: ['schema:Book'] },
     cover: book.cover,
-    src: coverSrc,
+    src: book.src ?? coverSrc,
     ratio: '5:7',
   } as const;
 }

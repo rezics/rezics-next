@@ -1,5 +1,7 @@
 import { SubjectListSlot } from '../../pages/subject-list-heading';
 import { Cover } from '@rezics/ui/cover';
+import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
+import { PageButton, PageLink as PageAddress, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
@@ -60,6 +62,7 @@ type WindowProps = {
   rootLabel: string;
   rootTitles?: readonly string[];
   nextHref?: string | undefined;
+  pageNumber?: number | undefined;
   retryHref?: string | undefined;
   restartHref?: string | undefined;
   previousHref?: string | undefined;
@@ -117,6 +120,7 @@ function NativeWindow({
   rootTitles = [rootLabel],
   access,
   nextHref,
+  pageNumber,
   retryHref,
   restartHref,
   previousHref,
@@ -213,38 +217,45 @@ function NativeWindow({
   const readingOptions = useRef(new Map<string, () => void>());
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
+  const showContinuation = continued && !(editionVisit && pageNumber && state === 'ready');
   const showRestart = restartHref && (continued || state === 'unavailable');
   const visible = editionVisit && local ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
   const selection = local ? filter.selection : undefined;
   const revision = local ? filter.selectionKey : JSON.stringify(visit.search);
   function renderEdition(item: EditionListing, evidence?: ReactNode) {
-    const { row, rowReturn, titleId, nextKey, notes } = item;
+    const { row, rowReturn, titleId, nextKey, byline, publishers } = item;
     if (!editionVisit) {
       const label = row.label.text || m.subject_value_unlabelled({}, o);
       return (
-        <div className="flex min-w-0 gap-3">
-          <Cover
-            subject={{ id: row.id, title: label, types: [row.type] }}
-            size="xs"
-            decorative
-            src={coverSrc}
-            cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
-            suitability={reader.suitability}
-          />
-          <div className="min-w-0 space-y-1">
-            <a
-              id={titleId}
-              lang={row.label.lang}
-              className={action}
-              href={literaryDestination(row.id, label, locale, rowReturn, realm, context)}
-            >
-              {label}
-            </a>
-            {workDescription(row.description, label)}
-            <MetaLine items={notes} />
-            {evidence}
-          </div>
-        </div>
+        <FeedCard
+          as="div"
+          headingLevel={3}
+          title={label}
+          {...(row.label.lang && { titleLang: row.label.lang })}
+          primaryLinkProps={{ id: titleId }}
+          href={literaryDestination(row.id, label, locale, rowReturn, realm, context)}
+          visual={
+            <FeedCardVisual>
+              <Cover
+                subject={{ id: row.id, title: label, types: [row.type] }}
+                size="fill"
+                frameClassName="rounded-sm"
+                decorative
+                src={coverSrc}
+                cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
+                suitability={reader.suitability}
+              />
+            </FeedCardVisual>
+          }
+          byline={byline.length ? <MetaLine items={byline} /> : null}
+          metadata={publishers.length ? <MetaLine items={publishers} /> : null}
+          preview={
+            <>
+              {workDescription(row.description, label)}
+              {evidence}
+            </>
+          }
+        />
       );
     }
     return (
@@ -286,10 +297,10 @@ function NativeWindow({
       )}
       {local && filter.controls}
       {((state !== 'ready' && (!rows.length || state === 'preparing')) ||
-        (!inline && (continued || showNextNotice))) && (
+        (!inline && (showContinuation || showNextNotice))) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
           {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
-          {!inline && continued && (
+          {!inline && showContinuation && (
             <p role="status" className="text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {m.literary_grain_stream_continued({}, o)}
             </p>
@@ -372,14 +383,20 @@ function NativeWindow({
                 )}
                 <li
                   data-statement-id={row.statement.id}
-                  className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 scroll-my-20 space-y-3 py-4'}
+                  className={
+                    edition
+                      ? 'min-w-0 scroll-my-20'
+                      : compact
+                        ? 'min-w-0 space-y-1 py-2'
+                        : 'min-w-0 scroll-my-20 space-y-3 py-4'
+                  }
                 >
                   {edition ? (
                     renderEdition(
                       {
                         row,
                         titleId,
-                        notes,
+                        ...filter.printing(row),
                         nextKey: nextEdition?.key,
                         duplicate,
                         rowReturn,
@@ -425,31 +442,40 @@ function NativeWindow({
       {!inline &&
         (!compact || state === 'unavailable' || continued || native.next) &&
         (previousHref || retryHref || nextHref || showRestart) && (
-          <nav
-            aria-label={title.text || m.subject_relations({}, o)}
-            className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3"
-          >
-            {previousHref && (
-              <a href={previousHref} onClick={(event) => visit.turn(event, selection)} className={action}>
-                {m.literary_visit_previous({}, o)}
-              </a>
-            )}
-            {retryHref && state === 'unavailable' && (
-              <a href={retryHref} className={action}>
-                {m.subject_section_retry({}, o)}
-              </a>
-            )}
-            {nextHref && native.status === 200 && canRead && (
-              <a href={nextHref} onClick={(event) => visit.turn(event, selection)} className={action}>
-                {m.subject_section_more({ label: title.text }, o)}
-              </a>
-            )}
-            {showRestart && (
-              <a href={restartHref} onClick={(event) => visit.turn(event, selection)} className={action}>
+          <PageNavigation aria-label={title.text || m.subject_relations({}, o)} className="border-t">
+            {showRestart && restartHref && pageNumber !== 2 && (
+              <PageAddress href={restartHref} onClick={(event) => visit.turn(event, selection)}>
                 {m.subject_relation_restart({}, o)}
-              </a>
+              </PageAddress>
             )}
-          </nav>
+            {previousHref ? (
+              <PageAddress direction="previous" href={previousHref} onClick={(event) => visit.turn(event, selection)}>
+                {m.search_window_previous({}, o)}
+              </PageAddress>
+            ) : (
+              pageNumber === 1 && (
+                <PageButton direction="previous" disabled>
+                  {m.search_window_previous({}, o)}
+                </PageButton>
+              )
+            )}
+            <PagePosition aria-current={pageNumber ? 'page' : undefined}>
+              {pageNumber
+                ? m.library_window_number({ page: pageNumber }, o)
+                : m.subject_connections_current_page({}, o)}
+            </PagePosition>
+            {retryHref && state === 'unavailable' ? (
+              <PageAddress href={retryHref}>{m.subject_section_retry({}, o)}</PageAddress>
+            ) : nextHref && native.status === 200 && canRead ? (
+              <PageAddress direction="next" href={nextHref} onClick={(event) => visit.turn(event, selection)}>
+                {m.search_window_next({}, o)}
+              </PageAddress>
+            ) : (
+              <PageButton direction="next" disabled>
+                {m.search_window_next({}, o)}
+              </PageButton>
+            )}
+          </PageNavigation>
         )}
     </section>
   );
@@ -469,6 +495,7 @@ function NativeWindow({
       reader={reader}
       {...editionVisit}
       returnToFor={returnToFor}
+      previews={visit.previews}
       picks={visit.picks}
       setPicks={visit.setPicks}
       remember={(event, returnTo) => visit.remember(event, returnTo, selection)}

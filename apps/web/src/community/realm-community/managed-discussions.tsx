@@ -1,7 +1,7 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import type { ManagedPage } from './classification-labels';
-import { ContentItem } from '@rezics/ui/content-item';
+import { FeedCard } from '@rezics/ui/feed-card';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
@@ -451,12 +451,11 @@ function Results({
           {page.discussions.map((row) => {
             const values = row.choices.flatMap((key) => labels.get(key) ?? []);
             return (
-              <ContentItem
+              <FeedCard
                 key={row.id}
                 onClick={opening.onClick}
                 id={`discussion-${row.id}`}
                 className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [overflow-wrap:anywhere]"
-                density="compact"
                 headingLevel={3}
                 primaryLinkDataSlot={row.id}
                 title={row.title ?? m.threads_untitled()}

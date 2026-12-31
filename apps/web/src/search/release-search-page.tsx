@@ -109,21 +109,12 @@ export function ReleaseSearchPage({
           />
         </NativeDisclosure>
       )}
-      {parsed && (
-        <ReleaseWindowControls
-          visit={visit}
-          locale={locale}
-          cursor={parsed.search.cursor}
-          next={next}
-          status={state.status}
-          enabled={state.status !== 'loading' && !parsed.invalid.length && current()}
-        />
-      )}
       <section
         ref={visit.regionRef}
         tabIndex={-1}
         aria-label={m.release_search_window_results({}, options)}
         aria-busy={state.status === 'loading' || visit.busy || undefined}
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
         data-release-group-results
       >
         {(!parsed?.invalid.length || parsed.invalid.every((field) => field === 'cursor')) && !page && (
@@ -136,13 +127,15 @@ export function ReleaseSearchPage({
             className="grid justify-items-start gap-3"
           >
             <p>{discoveryMessage(state.status, locale)}</p>
-            {state.status !== 'loading' && state.status !== 'unavailable' && (
-              <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
-                {state.status === 'restart'
-                  ? m.discovery_restart_action({}, options)
-                  : m.search_facet_retry({}, options)}
-              </a>
-            )}
+            {state.status !== 'loading' &&
+              state.status !== 'unavailable' &&
+              (state.status !== 'restart' || !parsed || parsed.invalid.length > 0) && (
+                <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+                  {state.status === 'restart'
+                    ? m.discovery_restart_action({}, options)
+                    : m.search_facet_retry({}, options)}
+                </a>
+              )}
           </div>
         )}
         {pageEmpty && <ResultEmptyState locale={locale} title={m.release_search_page_empty({}, options)} />}
@@ -181,6 +174,16 @@ export function ReleaseSearchPage({
           </p>
         )}
       </section>
+      {parsed && !parsed.invalid.length && (
+        <ReleaseWindowControls
+          visit={visit}
+          locale={locale}
+          cursor={parsed.search.cursor}
+          next={next}
+          status={state.status}
+          enabled={state.status !== 'loading' && current()}
+        />
+      )}
     </div>
   );
 }

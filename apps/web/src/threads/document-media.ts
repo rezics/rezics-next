@@ -6,6 +6,7 @@ import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import * as v from 'valibot';
 
 export { NativeDocumentImage } from './document-media-image';
+export { selectDocumentImageInspectionVariant } from './document-image-inspection';
 
 // Native presentation metadata; source and byte authority remain with Media.
 export type DocumentImagePresentation = Readonly<{

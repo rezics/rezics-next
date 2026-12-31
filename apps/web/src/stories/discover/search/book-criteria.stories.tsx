@@ -15,7 +15,7 @@ import { PageStory, type PageStoryContext, type PreparePageFixture } from '../..
 import { openResourceDetails } from '../../support/resource-details';
 import { hostedOpeningHref } from '../../../books/reader/address';
 import { lanternBooks } from './book-namesakes';
-import { searchStoryResults } from './search-results-story';
+import { openStoryCriteria, openStoryFilters, searchStoryResults, storyRemoval } from './search-results-story';
 
 const independent = ['018f0000-0000-7000-8000-000000000031', '018f0000-0000-7000-8000-000000000032'];
 const openings = independent.map((catalogueId, i) => ({
@@ -164,7 +164,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Length & tags or choose Edit search in Search options. Choose Advanced filters. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Enter 猫 and choose Search all matches, then Next to find the ninth tag in Settings. Paste 018f0000-0000-7000-8001-000000000009 to reach it directly. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
+          'Choose Advanced filters in Search options. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Enter 猫 and choose Search all matches, then Next to find the ninth tag in Settings. Paste 018f0000-0000-7000-8001-000000000009 to reach it directly. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
       },
     },
   },
@@ -187,8 +187,7 @@ export const Namesakes: Story = {
   render: () => <NamesakeResults />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
-    await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
-    const options = page.getByRole('button', { name: m.search_context_about() });
+    const options = await page.findByRole('button', { name: m.search_context_about() });
     await expect(options).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(options);
     const panel = within(
@@ -211,11 +210,7 @@ export const NinthTag: Story = {
   render: () => <NamesakeResults />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
-    await userEvent.click(filters);
-    await userEvent.click(
-      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
-    );
+    await openStoryFilters(canvasElement);
     const minimum = await page.findByRole('textbox', { name: m.search_book_words() + ' · ' + m.search_book_min() });
     await userEvent.type(minimum, '250');
     const book = within(minimum.closest<HTMLElement>('[data-book-criteria]')!);
@@ -237,7 +232,7 @@ export const NinthTag: Story = {
       await expect(first.bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().bottom);
     }
     await userEvent.click(book.getByRole('button', { name: m.condition_concept_browse() }));
-    const nextPage = { name: m.library_window_number({ page: 2 }) + ' · ' + results };
+    const nextPage = { name: [m.search_window_next(), m.library_window_number({ page: 2 }), results].join(' · ') };
     await book.findByRole('button', nextPage);
     await userEvent.click(book.getByRole('button', { name: /000008/ }));
     await waitFor(() =>
@@ -287,12 +282,8 @@ export const RevisitNinthTag: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     const title = m.search_book_tag_required({ tag: '猫 · Settings' });
-    const current = await page.findByRole('list', { name: filterApplicationCopy(getLocale()).current });
-    await waitFor(() => expect(current).toHaveTextContent(title));
-    await userEvent.click(page.getByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }));
-    await userEvent.click(
-      await within(await page.findByRole('dialog')).findByRole('button', { name: m.search_advanced_filters() }),
-    );
+    await page.findByRole('link', { name: (name) => name.includes(title) });
+    await openStoryFilters(canvasElement);
     const chip = await page.findByRole('button', { name: m.refinement_remove({ value: title }) });
     const editor = chip.closest<HTMLElement>('[data-book-criteria]')!;
     const label = m.subject_details() + ' · ' + m.search_book_tags();
@@ -318,8 +309,10 @@ export const OriginalOpenings: Story = {
     const page = within(await searchStoryResults(canvasElement));
     const locale = getLocale();
     const copy = openingDiscoveryCopy[locale];
-    await userEvent.click(await page.findByRole('button', { name: copy.find }));
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: m.search_context_about() }));
+    await userEvent.click(await body.findByRole('button', { name: copy.find }));
+    const dialog = within(await body.findByRole('dialog', { name: copy.find }));
     const links = await dialog.findAllByRole('link', { name: (name) => name.startsWith(copy.read) });
     await expect(links.map((link) => link.getAttribute('href'))).toEqual(
       independent.map((id) => hostedOpeningHref(id, locale)),
@@ -327,7 +320,7 @@ export const OriginalOpenings: Story = {
     const previews = dialog.getAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
     for (const [index, preview] of previews.entries()) {
       await userEvent.click(preview);
-      await expect(await within(canvasElement.ownerDocument.body).findByText(introductions[index]!)).toBeVisible();
+      await waitFor(() => expect(body.getByText(introductions[index]!)).toBeVisible());
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(preview).toHaveFocus());
     }
@@ -343,13 +336,15 @@ export const OriginalOpeningChanged: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
     const copy = openingDiscoveryCopy[getLocale()];
-    await userEvent.click(await page.findByRole('button', { name: copy.find }));
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: m.search_context_about() }));
+    await userEvent.click(await body.findByRole('button', { name: copy.find }));
+    const dialog = within(await body.findByRole('dialog', { name: copy.find }));
     const previews = await dialog.findAllByRole('button', { name: (name) => name.startsWith(copy.preview) });
     await expect(previews).toHaveLength(2);
     for (const preview of previews) {
       await userEvent.click(preview);
-      await expect(await within(canvasElement.ownerDocument.body).findByText(copy.previewFailed)).toBeVisible();
+      await waitFor(() => expect(body.getByText(copy.previewFailed)).toBeVisible());
       for (const text of introductions)
         await expect(within(canvasElement.ownerDocument.body).queryByText(text)).toBeNull();
       await userEvent.keyboard('{Escape}');
@@ -427,10 +422,9 @@ export const ReviewBeforeChangingExclusion: Story = {
   render: () => <EmptyVisit />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    await openStoryFilters(canvasElement);
     const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
     const original = router.state.location.publicHref;
-    await userEvent.click(filters);
     await userEvent.click(await page.findByRole('button', { name: m.search_book_add_tag() }));
     const input = await page.findByRole('textbox', { name: m.search_book_find_tag() });
     const sheet = input.closest('[data-slot="bottom-sheet-body"]');
@@ -471,7 +465,14 @@ export const RemoveOne: Story = {
     const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
     const original = router.state.location.publicHref;
     const excluded = m.search_book_tag_excluded({ tag: 'Deserts · Settings' });
-    await userEvent.click(await canvas.findByText(excluded));
+    const remove = await storyRemoval(canvasElement, (text) => text.includes(excluded));
+    await userEvent.click(remove);
+    if (remove.tagName === 'BUTTON')
+      await userEvent.click(
+        await within(canvasElement.ownerDocument.body).findByRole('button', {
+          name: filterApplicationCopy(getLocale()).apply,
+        }),
+      );
     await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
     const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
     for (const key of ['q', 'type', 'language', 'filter', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
@@ -479,7 +480,7 @@ export const RemoveOne: Story = {
     await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!).and[0]);
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(original));
-    await expect(await canvas.findByText(excluded)).toBeVisible();
+    await expect(await storyRemoval(canvasElement, (text) => text.includes(excluded))).toBeVisible();
   },
 };
 
@@ -493,7 +494,7 @@ export const RemoveNamedFilter: Story = {
     await waitFor(() => expect(list()).toHaveTextContent(name));
     const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
     const original = router.state.location.publicHref;
-    const reference = within(list()).getByRole('link', { name: (text) => text.includes(id) && text.includes(name) });
+    const reference = await storyRemoval(canvasElement, (text) => text.includes(id) && text.includes(name));
     await userEvent.click(reference);
     await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
     const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
@@ -515,13 +516,17 @@ export const RemoveNamedFilter: Story = {
     });
     await router.navigate({ href: `/${getLocale()}/search?${scoped}` });
     await waitFor(() => expect(list()).toHaveTextContent(missing));
-    const group = within(list()).getByRole('link', { name: (text) => text.includes(m.search_constraint_expression()) });
+    const group = await storyRemoval(canvasElement, (text) => text.includes(m.search_constraint_expression()));
     await expect(group).toHaveTextContent(m.condition_or());
     await expect(group).not.toHaveTextContent(name);
     const after = new URL(group.getAttribute('href')!, location.origin).searchParams;
     await expect(JSON.parse(after.get('filter')!)).toEqual(scope);
     await expect(after.get('condition')).toBe(scoped.get('condition'));
-    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    if (group.closest('[role=dialog]')) {
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(group).not.toBeInTheDocument());
+    }
+    await openStoryCriteria(canvasElement);
     const details = canvasElement.ownerDocument.querySelectorAll('[data-search-constraint-details] code');
     await expect(Array.from(details, (element) => JSON.parse(element.textContent!))).toContainEqual({
       filter: expression,

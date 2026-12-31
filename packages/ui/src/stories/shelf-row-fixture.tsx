@@ -11,7 +11,7 @@ type ShelfFixture = {
   type: string;
   language: string;
   ratio: CoverRatio;
-  art?: string;
+  illustrated?: boolean;
   metadata: string[];
   status: string;
   progress: number | null;
@@ -22,7 +22,7 @@ type ShelfFixture = {
 export const shelfEntries: ShelfFixture[] = [
   {
     id: 'book',
-    art: 'fireworks',
+    illustrated: true,
     title: 'A long journey through the city of stars and the people who changed its history',
     type: 'schema:Book',
     language: 'en',
@@ -35,7 +35,7 @@ export const shelfEntries: ShelfFixture[] = [
   },
   {
     id: 'game',
-    art: 'mountains',
+    illustrated: true,
     title: '星を越えて — 彼方の記憶をたどる旅',
     type: 'schema:VideoGame',
     language: 'ja',
@@ -66,7 +66,7 @@ export function shelfCover(entry: ShelfFixture) {
   return {
     subject: { id: entry.id, title: entry.title, types: [entry.type] },
     ratio: entry.ratio,
-    ...(entry.art ? storyCover(entry.art) : { cover: null, src: () => '' }),
+    ...(entry.illustrated ? storyCover(entry.id) : { cover: null, src: () => '' }),
   };
 }
 

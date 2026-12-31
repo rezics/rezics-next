@@ -133,8 +133,8 @@ export function PublicationYear({
         render={
           <Button
             type="button"
-            variant="secondary"
-            className={'ui-control-sm ms-auto rounded-md ' + (value ? activeFilterClass : '')}
+            variant="ghost"
+            className={'ui-control-sm ms-auto rounded-md px-2 ' + (value ? activeFilterClass : '')}
           />
         }
       >
@@ -340,7 +340,7 @@ export function useEditionFacets(props: EditionFacetScope, filters: EditionFilte
                     field === 'language' && locale.startsWith('zh')
                       ? 'basis-[29%] gap-0.5 px-0.5'
                       : placement === 'top'
-                        ? 'min-w-14'
+                        ? 'min-w-12'
                         : undefined
                   }
                   selected={(value[field] ?? '') === option.value}

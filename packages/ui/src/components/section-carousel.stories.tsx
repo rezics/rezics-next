@@ -6,10 +6,10 @@ import { CoverCard } from './cover-card.tsx';
 import { SectionCarousel, type SectionCarouselProps } from './section-carousel.tsx';
 
 const books = [
-  { id: 'little-prince', art: 'moon', title: 'The Little Prince', creator: 'Antoine de Saint-Exupéry' },
-  { id: 'earthsea', art: 'coast', title: 'A Wizard of Earthsea', creator: 'Ursula K. Le Guin' },
-  { id: 'wind-in-the-willows', art: 'bridge', title: 'The Wind in the Willows', creator: 'Kenneth Grahame' },
-  { id: 'secret-garden', art: 'garden', title: 'The Secret Garden', creator: 'Frances Hodgson Burnett' },
+  { id: 'little-prince', title: 'The Little Prince', creator: 'Antoine de Saint-Exupéry' },
+  { id: 'earthsea', title: 'A Wizard of Earthsea', creator: 'Ursula K. Le Guin' },
+  { id: 'wind-in-the-willows', title: 'The Wind in the Willows', creator: 'Kenneth Grahame' },
+  { id: 'secret-garden', title: 'The Secret Garden', creator: 'Frances Hodgson Burnett' },
 ];
 type Book = (typeof books)[number];
 
@@ -28,7 +28,7 @@ const loadPage: SectionCarouselProps<Book>['loadPage'] = async (cursor, { signal
   return { items: books.slice(initialPage.items.length, initialPage.items.length + limit), nextCursor: null };
 };
 
-function Shelf({ mode }: { mode: unknown }) {
+function Shelf() {
   const id = useId();
   const bookAnchor = (book: Book) => `${id}-${book.id}`;
   return (
@@ -46,7 +46,7 @@ function Shelf({ mode }: { mode: unknown }) {
             title={book.title}
             secondary={book.creator}
             href={`#${bookAnchor(book)}`}
-            cover={{ subject: { ...book, types: ['schema:Book'] }, ...storyCover(book.art, mode) }}
+            cover={{ subject: { ...book, types: ['schema:Book'] }, ...storyCover(book.id) }}
           />
         )}
       />
@@ -81,7 +81,7 @@ const meta = {
       },
     },
   },
-  render: (_, { globals }) => <Shelf mode={globals.media} />,
+  render: () => <Shelf />,
 } satisfies Meta<SectionCarouselProps<Book>>;
 export default meta;
 type Story = StoryObj;

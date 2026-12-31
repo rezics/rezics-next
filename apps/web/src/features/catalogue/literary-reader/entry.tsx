@@ -434,6 +434,18 @@ export function LiteraryReaderEntry({
                     ...(continuation?.node === native.node ? { cursor: continuation.cursor } : {}),
                     ...(currentFocus ? { focus: currentFocus } : {}),
                   };
+                  // A deep link or a truncated return trail has no reliable numeric position.
+                  const knownStart =
+                    currentPrevious.length > 0 &&
+                    !currentPrevious[0]!.cursor &&
+                    currentPrevious.every(
+                      (item) =>
+                        item.view === streamView &&
+                        item.node === native.node &&
+                        item.streamProperty === native.property &&
+                        item.streamDirection === native.direction,
+                    );
+                  const pageNumber = !currentPage.cursor ? 1 : knownStart ? currentPrevious.length + 1 : undefined;
                   const nextHistory = appendLiteraryPrevious(currentPrevious, currentPage);
                   const rowContinuation = continuation?.node === native.node ? continuation : undefined;
                   const rowReturnTo = (focus: string, cursor?: string) =>
@@ -524,6 +536,7 @@ export function LiteraryReaderEntry({
                       rootLabel={workIdentity.title.text}
                       rootTitles={workIdentity.titles.map((title) => title.text)}
                       nextHref={nextHref}
+                      pageNumber={pageNumber}
                       retryHref={state === 'unavailable' ? returnHref : undefined}
                       restartHref={literaryAddress({
                         id: work.id,

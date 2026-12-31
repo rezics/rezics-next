@@ -315,7 +315,6 @@ function GlobalWindow<Data extends DiscussionResult, Key extends QueryKey>({
               {m.board_rank_refreshed({ time: timeText(page.rankRefreshedAt, page.now, locale) })}
             </time>
           ) : null}
-          {pages && <DiscussionPages {...pages} top ranked={page.state === 'ready' && !!page.rankRefreshedAt} />}
         </DiscussionToolbar>
       ) : null}
       <section

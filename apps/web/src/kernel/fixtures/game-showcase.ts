@@ -1,3 +1,4 @@
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -931,6 +932,8 @@ export const visualNovel = subject(
   ],
   'A visual novel about a letter for a passenger who never boarded the ferry.',
 );
+visualNovel.labels['zh-Hans'] = '渡船人的信';
+visualNovel.descriptions['zh-Hans'] = '一封写给未登船乘客的信，串起了这部视觉小说的故事。';
 visualNovel.labels['zh-Hant'] = '渡船人的信';
 visualNovel.descriptions['zh-Hant'] = '一部以未登上渡輪的旅客收到的信為線索的視覺小說。';
 
@@ -956,6 +959,7 @@ export const letterReleases = [
       gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/letters/' + version),
     ],
   );
+  release.labels['zh-Hans'] = '渡船人的信 · ' + (platform === 21 ? '卡带版' : '数字版');
   release.labels['zh-Hant'] = '渡船人的信 · ' + (platform === 21 ? '卡匣版' : '數位版');
   return release;
 });
@@ -1405,7 +1409,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
                   : promo
                     ? 'Original Harbour Lights landscape title art'
                     : 'Original Harbour Lights cover illustration',
-                url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media',
+                url: variantUrl(media, promo || assetCover ? 960 : 640),
               },
             },
           }

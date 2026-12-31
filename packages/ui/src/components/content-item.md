@@ -41,7 +41,7 @@ not add secrets, action labels or fabricated facts. Empty or whitespace-only val
 `href`, no primary link or hidden announcement is rendered.
 
 For [resource previews](../../../../docs/design/components.md#resource-link-previews), supply
-`linkPreview` to `ContentItem`, `ContentItemTitleLink` or `SearchResultRow`. `CoverCard` uses a supplied cover and
+`linkPreview` to `ContentItem`, `ContentItemTitleLink` or `FeedCard`. `CoverCard` uses a supplied cover and
 byline automatically. Custom link components forward anchor props and the ref to their final link.
 Use `ResourcePreview` from `@rezics/ui/resource-preview` directly around a standalone anchor.
 
@@ -84,7 +84,10 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
         </label>
         <ChoiceField
           aria-label="Chapter"
-          items={[{ value: '1', label: 'Chapter 1' }, { value: '2', label: 'Chapter 2' }]}
+          items={[
+            { value: '1', label: 'Chapter 1' },
+            { value: '2', label: 'Chapter 2' },
+          ]}
         />
         <textarea aria-label="Private note" />
       </details>

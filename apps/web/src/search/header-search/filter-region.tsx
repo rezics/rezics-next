@@ -9,6 +9,7 @@ export type HeaderSearchFilterRegion = {
   /** This public catalogue permits an explicit switch to site-wide Search. */
   catalogue?: boolean | undefined;
   catalogueLabel?: string | undefined;
+  cataloguePlaceholder?: string | undefined;
   expanded?: boolean;
   controls?: string;
   open(): void;

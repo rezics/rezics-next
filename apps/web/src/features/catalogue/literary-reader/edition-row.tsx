@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { activeFilterClass } from '@rezics/ui/filter-panel';
+import { FeedCard, FeedCardVisual } from '@rezics/ui/feed-card';
 import { Cover } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { BookOpen, Check, Columns2, Plus } from 'lucide-react';
+import { BookOpen, Check, Columns2, Minus } from 'lucide-react';
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
@@ -138,12 +138,11 @@ export function EditionRow({
   evidence?: ReactNode;
   current(): boolean;
 }) {
-  const { row, titleId, rowReturn, notes, ordinal, duplicate } = item;
+  const { row, titleId, rowReturn, byline, publishers, ordinal, duplicate } = item;
   const { realm, context, reader } = identity;
   const o = { locale };
   const [sources, showSources] = useState<boolean>();
   const menu = useRef<HTMLButtonElement>(null);
-  const quick = useRef<HTMLButtonElement>(null);
   const commands = useContext(EditionCommands);
   const verify = commands?.verify;
   const checking = commands?.verification?.id === row.id;
@@ -153,7 +152,6 @@ export function EditionRow({
     return () => verify?.((current) => (current?.id === row.id ? undefined : current));
   }, [checking, row.id, verify]);
   const picked = visit.picks.some((item) => item.id === row.id);
-  const choosing = !!visit.picks.length;
   const opener = { id: row.id, type: row.type, statement: row.statement?.id ?? null };
   const infoId = titleId + '-edition';
   const label = row.label.text || m.subject_value_unlabelled({}, o);
@@ -164,11 +162,7 @@ export function EditionRow({
   const canonicalHref = literaryAddress({ id: row.id, label, locale, view: 'overview', realm, context }).split('#')[0]!;
   const add = (membership: string) => {
     if (current())
-      commands?.add(
-        { id: row.id, type: row.type, membership, returnTo: rowReturn },
-        quick.current ?? menu.current,
-        row.cover,
-      );
+      commands?.add({ id: row.id, type: row.type, membership, returnTo: rowReturn }, menu.current, row.cover);
   };
   const toggle = () => {
     if (!current() || !commands) return;
@@ -178,13 +172,13 @@ export function EditionRow({
   };
   const maySelect = !!commands && row.id !== identity.work;
   const entries: MenuEntry[] = [];
-  if (maySelect && !choosing)
+  if (maySelect)
     entries.push({
       type: 'item',
-      label: m.literary_edition_keep({}, o),
-      icon: <Columns2 />,
+      label: picked ? m.literary_edition_remove_choice({}, o) : m.literary_edition_keep({}, o),
+      icon: picked ? <Minus /> : <Columns2 />,
       onSelect: toggle,
-      disabled: !!commands?.verification?.pending,
+      disabled: !picked && !!commands?.verification?.pending,
     });
   if (evidence || !row.statement)
     entries.push({
@@ -206,96 +200,108 @@ export function EditionRow({
       dismiss={() => verify?.(undefined)}
     />
   );
-  const quickChoice = maySelect && choosing && (
-    <Button
-      type="button"
-      ref={quick}
-      variant="ghost"
-      size="sm"
-      aria-pressed={picked}
-      aria-describedby={titleId + ' ' + infoId}
-      disabled={!picked && commands?.verification?.pending}
-      aria-label={picked ? m.literary_edition_remove({}, o) : m.literary_edition_keep({}, o)}
-      className={
-        'ui-control-sm max-w-full gap-1 rounded-md px-2 whitespace-normal ' + (picked ? activeFilterClass : '')
-      }
-      onClick={toggle}
-    >
-      {picked ? <Check aria-hidden /> : <Plus aria-hidden />}
-      {picked ? m.literary_edition_selected({}, o) : m.literary_edition_keep({}, o)}
-    </Button>
-  );
+  const language = short ? row.description?.language : row.label.lang;
+  const details = description || publishers.length || ordinal;
+  const bylineId = titleId + '-byline';
+  const facts = [byline.length && bylineId, details && infoId].filter(Boolean).join(' ');
   return (
     <div
       data-slot="edition-row"
-      className="flex min-w-0 items-start gap-3 sm:gap-4"
+      className="min-w-0"
       onClickCapture={(event) => visit.remember(event, rowReturn, selection)}
     >
-      <Cover
-        subject={{ id: row.id, title: label, types: [row.type] }}
-        cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
-        suitability={reader.suitability}
-        size="sm"
-        className="max-w-16 sm:max-w-[4.625rem]"
-        decorative
-        src={coverSrc}
-      />
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex min-w-0 items-start gap-2">
-          <a
-            id={titleId}
-            href={href}
-            title={label}
-            aria-label={short ? (label.endsWith(' — ' + short) ? label : label + ' · ' + short) : undefined}
-            data-edition-return={JSON.stringify(opener)}
-            onClick={(event) => visit.openRow(event, opener, selection)}
-            lang={short ? row.description?.language : row.label.lang}
-            aria-describedby={duplicate ? infoId : undefined}
-            className="my-1 min-w-0 flex-1 rounded-sm font-semibold wrap-anywhere underline-offset-4 hover:underline focus:bg-muted focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-          >
-            {name}
-          </a>
-          <div className="shrink-0">
-            <ResourceMoreActions
-              target={{ kind: 'subject', id: row.id }}
-              contentTitle={name}
-              canonicalHref={canonicalHref}
-              triggerRef={menu}
-              sourceIsCurrent={current}
-              favoriteMode="none"
-              extraEntries={entries}
+      <FeedCard
+        as="div"
+        headingLevel={3}
+        title={name}
+        {...(language && { titleLang: language })}
+        href={href}
+        primaryLinkProps={{
+          id: titleId,
+          title: label,
+          'aria-label': short ? (label.endsWith(' — ' + short) ? label : label + ' · ' + short) : undefined,
+          'data-edition-return': JSON.stringify(opener),
+          'aria-describedby': duplicate && facts ? facts : undefined,
+          onClick: (event) => visit.openRow(event, opener, selection),
+        }}
+        visual={
+          <FeedCardVisual>
+            <Cover
+              subject={{ id: row.id, title: label, types: [row.type] }}
+              cover={row.cover?.withheld && reader.suitability !== 'show' ? null : (row.cover ?? null)}
+              suitability={reader.suitability}
+              size="fill"
+              frameClassName="rounded-sm"
+              decorative
+              src={coverSrc}
             />
-          </div>
-        </div>
-        <div id={infoId} className="space-y-1 text-sm text-muted-foreground wrap-anywhere empty:hidden">
-          {description}
-          {notes.length > 0 && <MetaLine className="block" items={notes} />}
-          {ordinal && <span>{m.literary_edition_chapters_entry({ number: ordinal }, o)}</span>}
-        </div>
-        <EditionReadingOptions
-          ref={register}
-          identity={identity}
-          locale={locale}
-          titleId={titleId}
-          infoId={infoId}
-          returnTo={rowReturn}
-          next={next}
-          actions={quickChoice}
-        />
-        {action === 'compare' && confirm}
-        {sources !== undefined && (
-          <ResponsiveDialog
-            open={sources}
-            title={m.subject_sources({}, o)}
-            description={name}
-            closeLabel={m.subject_choice_close({}, o)}
-            finalFocus={() => menu.current ?? false}
-            onOpenChange={showSources}
-          >
-            {evidence ?? confirm}
-          </ResponsiveDialog>
-        )}
-      </div>
+          </FeedCardVisual>
+        }
+        byline={
+          byline.length ? (
+            <span id={bylineId}>
+              <MetaLine items={byline} />
+            </span>
+          ) : null
+        }
+        menu={
+          <ResourceMoreActions
+            target={{ kind: 'subject', id: row.id }}
+            contentTitle={duplicate ? [name, ...byline, ...publishers].join(' · ') : name}
+            canonicalHref={canonicalHref}
+            shareTitle={realm || context ? undefined : name}
+            triggerRef={menu}
+            sourceIsCurrent={current}
+            {...(realm || context ? { favoriteMode: 'none' as const } : {})}
+            extraEntries={entries}
+          />
+        }
+        metadata={
+          details ? (
+            <div id={infoId} className="min-w-0 space-y-1 wrap-anywhere">
+              {description}
+              {publishers.length > 0 && <MetaLine className="block" items={publishers} />}
+              {ordinal && <span>{m.literary_edition_chapters_entry({ number: ordinal }, o)}</span>}
+            </div>
+          ) : null
+        }
+        actions={
+          <EditionReadingOptions
+            ref={register}
+            identity={identity}
+            locale={locale}
+            titleId={titleId}
+            infoId={facts}
+            returnTo={rowReturn}
+            next={next}
+            actions={
+              maySelect &&
+              picked && (
+                <span
+                  data-edition-selected=""
+                  className="inline-flex items-center gap-1 text-[13px] font-medium text-destination"
+                >
+                  <Check aria-hidden className="size-3.5" />
+                  {m.literary_edition_added({}, o)}
+                </span>
+              )
+            }
+          />
+        }
+      />
+      {action === 'compare' && confirm}
+      {sources !== undefined && (
+        <ResponsiveDialog
+          open={sources}
+          title={m.subject_sources({}, o)}
+          description={name}
+          closeLabel={m.subject_choice_close({}, o)}
+          finalFocus={() => menu.current ?? false}
+          onOpenChange={showSources}
+        >
+          {evidence ?? confirm}
+        </ResponsiveDialog>
+      )}
     </div>
   );
 }

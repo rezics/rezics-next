@@ -44,7 +44,12 @@ export async function assertAppliedSearch(page: Page, query: string, type: BookC
   // Ordering resubmits the executed type even when the Filters draft has changed.
   const sort = page.locator('button[data-search-order]');
   await sort.click();
-  await browserExpect(page.locator('form[data-search-order-form] input[name="type"]')).toHaveValue(type);
+  const ranked = page.locator('[role="menu"], [role="dialog"]').locator('a[href*="sort=rating"]');
+  await browserExpect(ranked).toBeVisible();
+  const target = new URL((await ranked.getAttribute('href'))!, page.url()).searchParams;
+  expect(target.get('type')).toBe(type);
+  expect(target.get('q') ?? '').toBe(query);
+  expect(target.has('cursor')).toBe(false);
   await page.keyboard.press('Escape');
   await browserExpect(sort).toBeFocused();
 }
@@ -91,7 +96,7 @@ export async function openBooksCatalogue(page: Page, web: string): Promise<void>
     .getByRole('link', { name: 'Catalogue', exact: true });
   await followBookLink(page, catalogue, 'Books Catalogue');
   await browserExpect(page).toHaveURL(new URL('/en/books?view=catalogue', web).href);
-  await browserExpect(page.locator('[data-slot="book-catalogue-types"]')).toBeVisible();
+  await browserExpect(page.locator('[data-slot="book-catalogue"] [data-search-scope]')).toBeVisible();
 }
 
 export async function followBookLink(page: Page, link: Locator, label: string): Promise<void> {

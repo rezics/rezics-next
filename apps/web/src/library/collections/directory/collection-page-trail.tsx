@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pagination, PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
+import { PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 
@@ -88,15 +89,10 @@ export function CollectionPageTrail({ trail, link }: { trail: ReturnType<typeof 
     return (
       <PaginationItem key={position === index ? 'current' : position}>
         {position === index ? (
-          <span
-            ref={trail.positionRef}
-            tabIndex={-1}
-            aria-current="page"
-            className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 inline-flex min-h-9 items-center rounded-full bg-primary px-3 text-sm font-medium text-primary-foreground"
-          >
+          <PagePosition ref={trail.positionRef} tabIndex={-1} className="scroll-mt-24">
             {!mine && <span className="sr-only">{m.collection_member_pages()} · </span>}
             {label}
-          </span>
+          </PagePosition>
         ) : (
           link(
             pages[position]!,
@@ -119,7 +115,7 @@ export function CollectionPageTrail({ trail, link }: { trail: ReturnType<typeof 
     </PaginationItem>
   );
   return (
-    <Pagination
+    <PageNavigation
       data-collection-pager
       aria-label={
         scoped(m.rwshelfspot_page_links()) +
@@ -128,10 +124,10 @@ export function CollectionPageTrail({ trail, link }: { trail: ReturnType<typeof 
           ? m.subject_connections_current_page()
           : m.subject_connections_page_status({ page: start + index }))
       }
-      className={mine ? 'justify-start' : 'flex-wrap items-center justify-start gap-x-3 gap-y-1'}
+      className="gap-x-3"
     >
       {!mine && <span className="text-sm font-medium">{m.collection_member_pages()}</span>}
-      <PaginationContent className="max-w-full flex-wrap gap-1">
+      <PaginationContent className="max-w-full flex-wrap justify-center gap-1">
         {start !== 1 || offsetInTrail > 0 ? (
           <PaginationItem>{link(null, scoped(m.subject_connections_page_status({ page: 1 })), 1)}</PaginationItem>
         ) : null}
@@ -140,6 +136,6 @@ export function CollectionPageTrail({ trail, link }: { trail: ReturnType<typeof 
         {end < pages.length - 1 ? gap : null}
         {end < pages.length ? number(pages.length - 1) : null}
       </PaginationContent>
-    </Pagination>
+    </PageNavigation>
   );
 }
