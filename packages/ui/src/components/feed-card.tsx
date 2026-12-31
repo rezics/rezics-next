@@ -38,13 +38,38 @@ const selectableLink = {
   },
 } satisfies AnchorHTMLAttributes<HTMLAnchorElement>;
 
-export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1" data-slot="feed-card-header">
-      <div className="min-w-0 flex-1 self-center">{children}</div>
+export function FeedCardHeader({
+  children,
+  headerAction,
+  menu,
+  book,
+}: {
+  children?: ReactNode;
+  headerAction?: ReactNode;
+  menu: ReactNode;
+  book?: boolean;
+}) {
+  const controls = (
+    <>
+      {headerAction}
       <div className="contents" data-slot="feed-card-menu">
         {menu}
       </div>
+    </>
+  );
+  if (book)
+    return (
+      <div className="flow-root min-w-0" data-slot="feed-card-header">
+        <div className="float-end -mt-2 -me-1 -mb-1 ms-1 flex items-start gap-1 sm:-mt-1 sm:gap-2 @max-[20rem]/content-item:-me-2 @max-[20rem]/content-item:ms-0 @max-[20rem]/content-item:gap-0">
+          {controls}
+        </div>
+        {children}
+      </div>
+    );
+  return (
+    <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1" data-slot="feed-card-header">
+      <div className="min-w-0 flex-1 self-center">{children}</div>
+      {controls}
     </div>
   );
 }
@@ -62,7 +87,7 @@ export function FeedCardVisual({
     <div
       className={cn(
         'pointer-events-none shrink-0 [&_button]:pointer-events-auto',
-        shape === 'landscape' ? 'w-14' : shape === 'square' ? 'w-8' : 'w-6',
+        shape === 'landscape' ? 'w-14' : shape === 'square' ? 'w-8' : 'w-[var(--feed-portrait-width,1.5rem)]',
         className,
       )}
     >
@@ -73,16 +98,30 @@ export function FeedCardVisual({
 
 export type FeedCardProps = ContentItemProps & {
   byline?: ReactNode;
+  headerAction?: ReactNode;
+  layout?: 'standard' | 'book';
   menu?: ReactNode;
 };
 
 /** One reading row across streams, search results and catalogues. Each caller supplies only its admitted actions. */
-export function FeedCard({ visual, menu, byline, primaryLinkProps, context, className, ...props }: FeedCardProps) {
+export function FeedCard({
+  visual,
+  menu,
+  headerAction,
+  layout = 'standard',
+  byline,
+  primaryLinkProps,
+  context,
+  className,
+  ...props
+}: FeedCardProps) {
+  const book = layout === 'book';
   return (
     <ContentItem
       {...props}
       density="compact"
       railPlacement="below"
+      {...(book && { visual, metadataPlacement: 'footer' as const })}
       primaryLinkProps={{
         ...primaryLinkProps,
         draggable: false,
@@ -98,8 +137,10 @@ export function FeedCard({ visual, menu, byline, primaryLinkProps, context, clas
       }}
       className={cn(
         'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere [--action-fill:transparent]',
-        '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=preview]]:mt-1.5 [&_[data-content-item-slot=metadata]]:mt-1',
-        '[&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:text-foreground [&_[data-content-item-slot=title]]:font-medium',
+        '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=title]]:text-foreground',
+        book
+          ? 'gap-2.5 py-2.5 sm:gap-4 sm:py-3 [--feed-portrait-width:4rem] sm:[--feed-portrait-width:4.75rem] [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=preview]]:mt-1'
+          : '[&_[data-content-item-slot=preview]]:mt-1.5 [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:font-medium',
         '[&_:has(>[data-content-item-slot=actions])]:mt-1.5 @max-[22rem]/content-item:[&_[data-slot=feed-action-bar]>[data-slot=action-bar]]:gap-x-1',
         className,
       )}
@@ -109,17 +150,32 @@ export function FeedCard({ visual, menu, byline, primaryLinkProps, context, clas
           : (heading) => (
               <>
                 {context}
-                <FeedCardHeader menu={menu}>
-                  <div className="flex min-w-0 items-center gap-2">
-                    {visual && (
+                <FeedCardHeader menu={menu} headerAction={headerAction} book={book}>
+                  <div className={book ? 'min-w-0' : 'flex min-w-0 items-center gap-2'}>
+                    {!book && visual && (
                       <div data-content-item-slot="visual" className="shrink-0">
                         {visual}
                       </div>
                     )}
-                    <div className="-mx-1 flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-0.5 overflow-x-clip px-1">
+                    <div
+                      className={cn(
+                        '-mx-1 min-w-0 overflow-x-clip px-1',
+                        book
+                          ? '[&>[data-content-item-slot=title]]:inline'
+                          : 'flex flex-wrap items-baseline gap-x-3.5 gap-y-0.5',
+                      )}
+                    >
                       {heading}
+                      {book && byline && (
+                        <span aria-hidden className="tracking-[0.625rem]">
+                          {' '}
+                        </span>
+                      )}
                       {byline && (
-                        <div data-slot="feed-card-byline" className="relative min-w-0 max-w-full empty:hidden">
+                        <div
+                          data-slot="feed-card-byline"
+                          className="relative inline-block min-w-0 max-w-full empty:hidden"
+                        >
                           <span className="absolute -start-2.5" aria-hidden>
                             ·
                           </span>
