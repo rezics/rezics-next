@@ -179,7 +179,9 @@ while [ "$1" != --dir ]; do shift; done
     echo committed > "$PATH/$store"
     exit 1;;
   *" bindings") echo '{"WEBSITE_SCOPES":"scopes","AUTH_SECURITY_SCOPE_CONFIGURATION":"scope"}';;
-  *" up "*) echo activated >> "$PATH/writes";;
+  *" up "*)
+    echo activated >> "$PATH/writes"
+    if [ -f "$PATH/lost" ]; then exit 1; fi;;
   *State.Health*) exec /bin/cat "$PATH/live";;
 esac`,
     );
@@ -208,7 +210,16 @@ esac`,
     // The final save can succeed without the operator receiving the reply.
     await execute(p, 'migrate', name, id);
     await execute(p, 'resume', name, id);
-    expect(read(join(root, 'history.jsonl')).confirmed.auth.applied).toBe(1);
+    const history = join(root, 'history.jsonl');
+    const { at, action, result, ...intent } = read(history);
+    expect({ at, action, result }).toEqual({ at: intent.receipt.at, action: 'migrate', result: 'migrated' });
+    expect(intent.confirmed.auth.applied).toBe(1);
+    // Restore the last checkpoint before the final state rename. Another product has appended since.
+    json('installed.json', { ...state(), migrations: { [name]: intent }, migrated: {} });
+    const interleaved = readFileSync(history, 'utf8') + '{"action":"deploy","result":"verified"}\n';
+    writeFileSync(history, interleaved);
+    await execute(p, 'resume', name, id);
+    expect(readFileSync(history, 'utf8')).toBe(interleaved);
     rmSync(join(root, 'platform'));
     await expect(execute(p, 'resume', name, id)).rejects.toThrow('Cannot confirm');
     await expect(execute(p, 'deploy', name, id)).rejects.toThrow('Cannot confirm');
@@ -222,7 +233,15 @@ esac`,
     await expect(execute({ ...p, configRevision: '2' }, 'deploy', name, id)).rejects.toThrow('profile changed');
     const live = (digest: string, config: string) =>
       writeFileSync(join(root, 'live'), `ghcr.io/rezics/rezics-next/account-api@${digest} running healthy ${config}`);
-    live(first.digest, '1');
+    // Docker accepted the original deployment, then the workflow reran before the reply arrived.
+    writeFileSync(join(root, 'lost'), '');
+    await expect(execute(p, 'deploy', name, id)).rejects.toThrow('docker failed');
+    rmSync(join(root, 'lost'));
+    expect(state().pending[name].plan).toBe(id);
+    select(rerun);
+    live(first.digest, '1 12 2');
+    await expect(execute(p, 'deploy', name, id)).rejects.toThrow('changed since planning');
+    live(first.digest, '1 12 1');
     await execute(p, 'deploy', name, id);
     expect(state().current[name]).toMatchObject(first);
     expect(state().migrated).toEqual({});

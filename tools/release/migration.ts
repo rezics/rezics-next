@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, closeSync, fstatSync, fsyncSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { migrationStores, type Installed, type Store, type Target } from './catalogue.ts';
 import { requirePlan, type Selection } from './plans.ts';
@@ -11,6 +11,7 @@ type Intent = {
   started: string;
   before: Partial<Record<Store, Ledger>>;
   confirmed: Partial<Record<Store, Ledger>>;
+  receipt?: { at: string; offset: number };
 };
 export type Migrations = Partial<Record<Target, Intent>>;
 
@@ -104,6 +105,35 @@ export function migrate(
     intent.confirmed[store] = ledger;
     persist();
   }
-  const result = { at: new Date().toISOString(), action: 'migrate', result: 'migrated', ...intent };
-  appendFileSync(join(p.root, 'history.jsonl'), JSON.stringify(result) + '\n', { flush: true });
+  recordCompletion(p, intent, persist);
+}
+
+// A crash can leave the receipt durable while installed.json still says pending. Remember its
+// byte position before appending so unrelated releases can proceed without a history scan.
+function recordCompletion(p: Profile, intent: Intent, persist: () => void) {
+  const file = openSync(join(p.root, 'history.jsonl'), 'a+');
+  const line = (at: string) =>
+    Buffer.from(JSON.stringify({ at, action: 'migrate', result: 'migrated', ...intent }) + '\n');
+  try {
+    const { size } = fstatSync(file);
+    if (intent.receipt) {
+      const { offset, at } = intent.receipt;
+      if (size < offset) throw Error('Migration history was truncated');
+      const expected = line(at);
+      const found = Buffer.alloc(expected.length);
+      if (readSync(file, found, 0, found.length, offset) === found.length && found.equals(expected)) {
+        fsyncSync(file);
+        return;
+      }
+    }
+    const last = Buffer.alloc(1);
+    if (size && (readSync(file, last, 0, 1, size - 1) !== 1 || last[0] !== 10))
+      throw Error('Inspect the incomplete history entry before resuming');
+    intent.receipt = { offset: size, at: new Date().toISOString() };
+    persist();
+    appendFileSync(file, line(intent.receipt.at));
+    fsyncSync(file);
+  } finally {
+    closeSync(file);
+  }
 }

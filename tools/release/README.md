@@ -31,8 +31,9 @@ bun run release status --env production
 
 Replace the number with the successful Actions run ID. Set `STAGING_PLAN` and `PRODUCTION_PLAN`
 to the respective 64-character `Release plan` IDs printed by plan. Set `STAGING_BUILD` to the
-`Verified staging build` ID printed after staging activation. Verify the affected journeys before
-using that ID. It identifies the component, run, attempt, revision and digest. The staging and
+`Verified staging build` ID printed after staging activation. If the reply is lost, staging status
+prints the ID for each verified, healthy installation with no pending deployment. Verify the affected
+journeys before using that ID. It identifies the component, run, attempt, revision and digest. The staging and
 production profiles stay separate. Build defaults to main. A `--ref dev` build is staging-only.
 
 Plan downloads the candidate, checks the run and dependency graph, validates Compose or performs a
@@ -432,7 +433,8 @@ each ledger and finishes outstanding work in order. An already-current ledger fr
 cannot confirm the SDK installer. An interrupted installer can run again under its own migration rules.
 
 Only operations sharing a pending store wait. After all stores confirm, history retains the plan and
-per-store results. Until activation, status and deploy recheck each completed store. If the final
+per-store results. A retry checks the original receipt position even if other releases have since
+appended to history. Until activation, status and deploy recheck each completed store. If the final
 reply was lost, repeating migrate or resume with the completed plan only rechecks those ledgers.
 A missing version or unavailable ledger keeps activation on hold. Resume never activates code,
 reverses committed changes or admits a restored database.
@@ -446,6 +448,11 @@ current approved settings so a rollback cannot restore old credentials or re-ena
 A failed update attempts to restore the previous compatible artifact of that component. A failed first
 deploy has no fallback. Repair the input and redeploy the component. An interrupted operation remains
 visible through status. Check the actual process, retry or use rollback. Never delete history to clear a fault.
+
+Retrying deploy with the pending plan can confirm an already live installation without activating
+it again. Docker must report the selected image, configuration, run and attempt. A Worker must
+report the pending binding ID. Dependencies, rollback compatibility and completed migration ledgers
+are rechecked. Any new activation still requires the selected workflow attempt and digest.
 
 A Vault Sync replacement interrupts sync briefly. Compose drains the previous process before starting
 the next writer. The writer checks its database lock and journal before listening. Never use two writers
