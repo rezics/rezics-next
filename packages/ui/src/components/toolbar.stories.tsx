@@ -15,12 +15,12 @@ import { SortMenu } from './sort-selector.tsx';
 import { ActionBar, ListToolbar, ToolbarButton } from './toolbar.tsx';
 
 const books = [
-  { title: 'A Room of One’s Own', author: 'Virginia Woolf', type: 'Essays', added: 3, art: 'portrait' },
-  { title: 'Kokoro', author: 'Natsume Sōseki', type: 'Novels', added: 5, art: 'island' },
-  { title: 'The Garden Party', author: 'Katherine Mansfield', type: 'Stories', added: 1, art: 'garden' },
-  { title: 'The Blue Flower', author: 'Penelope Fitzgerald', type: 'Novels', added: 6, art: 'dragon' },
-  { title: 'Norwegian Wood', author: 'Haruki Murakami', type: 'Novels', added: 2, art: 'snow' },
-  { title: 'The Common Reader', author: 'Virginia Woolf', type: 'Essays', added: 4, art: 'lamp' },
+  { title: 'A Room of One’s Own', author: 'Virginia Woolf', type: 'Essays', added: 3 },
+  { title: 'Kokoro', author: 'Natsume Sōseki', type: 'Novels', added: 5 },
+  { title: 'The Garden Party', author: 'Katherine Mansfield', type: 'Stories', added: 1 },
+  { title: 'The Blue Flower', author: 'Penelope Fitzgerald', type: 'Novels', added: 6 },
+  { title: 'Norwegian Wood', author: 'Haruki Murakami', type: 'Novels', added: 2 },
+  { title: 'The Common Reader', author: 'Virginia Woolf', type: 'Essays', added: 4 },
 ];
 const fields = [
   { value: 'added', label: 'Date added' },
@@ -29,7 +29,7 @@ const fields = [
 ] as const;
 type Field = (typeof fields)[number]['value'];
 
-function ReadingList({ mode }: { mode: unknown }) {
+function ReadingList() {
   const [field, setField] = useState<Field>('added');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [group, setGroup] = useState<'none' | 'type'>('none');
@@ -128,7 +128,7 @@ function ReadingList({ mode }: { mode: unknown }) {
                 <div className={grid ? 'mb-2' : 'w-16 shrink-0'}>
                   <Cover
                     subject={{ id: book.title, title: book.title, types: ['schema:Book'] }}
-                    {...storyCover(book.art, mode)}
+                    {...storyCover(book.title)}
                     size="fill"
                     decorative
                   />
@@ -264,7 +264,7 @@ type Story = StoryObj<typeof meta>;
 
 export const OrganizeBooks: Story = {
   args: { label: 'Reading list controls' },
-  render: (_, { globals }) => <ReadingList mode={globals.media} />,
+  render: () => <ReadingList />,
 };
 
 export const SortAndGroup: Story = {

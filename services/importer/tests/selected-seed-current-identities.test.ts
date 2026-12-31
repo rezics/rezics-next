@@ -132,7 +132,7 @@ test('unchanged seed rereads Work identities and restores the same bindings afte
       return Response.json({
         subject: {
           id: externalId === 'v2' ? subjectId(999) : requestedId,
-          type: 'wd:Q689445',
+          type: 'schema:VideoGame',
           statements: { 'wdt:P3180': rows },
         },
       });

@@ -14,7 +14,7 @@ const subject = {
   statements: {},
 } as unknown as Subject;
 
-test.each(['schema:VideoGame', 'wd:Q689445', 'schema:TVSeries'])(
+test.each(['schema:VideoGame', 'schema:TVSeries'])(
   'exact released %s metadata reaches work-tag admission and settles a valid empty reading',
   (type) => {
     const current = { ...subject, type };

@@ -3,15 +3,15 @@ import { localeChain, pickText } from '@rezics/composition';
 import {
   maxVisualNovelSubjectQueryLength,
   rezicsSubjectIdPattern,
+  videoGameType,
   type VisualNovelSubjectMatch,
   type VisualNovelSubjectPage,
 } from '@rezics/launcher-contract';
 import { searchCatalogueSubjects } from '../catalogue-subjects.ts';
 import { humanText } from '../storage.ts';
 
-const visualNovelType = 'wd:Q689445';
 const linkPrefix = /^(?:https?:|file:|(?:[a-z][a-z0-9+.-]*:)?\/\/)/i;
-const subjectPath = /^(?:\/[a-z0-9-]+)?\/subjects\/([^/]+)(?:\/|$)/i;
+const subjectPath = /^(?:\/[a-z0-9-]+)?\/(?:subjects|id)\/([^/]+)(?:\/|$)/i;
 
 function requestOptions(signal?: AbortSignal) {
   signal?.throwIfAborted();
@@ -32,9 +32,17 @@ export function createVisualNovelSubjects(endpoint: string, website: URL, locale
   const client = createKernelClient(url.href.replace(/\/$/, ''), fetcher ? { fetch: fetcher } : {});
   const languages = [...new Set([...localeChain(locale), 'ja', 'zh-Hans'])];
 
-  function match({ id, type, labels }: { id: string; type: string; labels: Record<string, string> }) {
-    const title = pickText(labels, locale).text;
-    return type === visualNovelType && title ? { id, type, title } : null;
+  function match({
+    id,
+    type,
+    labels,
+  }: {
+    id: string;
+    type: string;
+    labels: Record<string, string>;
+  }): VisualNovelSubjectMatch | null {
+    const title = pickText(labels, locale).text.trim();
+    return type === videoGameType && title ? { id, type, title } : null;
   }
 
   async function search(input: string, signal?: AbortSignal, cursor?: string): Promise<VisualNovelSubjectPage> {
@@ -47,9 +55,10 @@ export function createVisualNovelSubjects(endpoint: string, website: URL, locale
       id = subjectPath.exec(link.pathname)?.[1] ?? '';
       if (!rezicsSubjectIdPattern.test(id)) return { matches: [], next: null };
     }
+    // A classification correction must never break a reviewed game link.
     if (rezicsSubjectIdPattern.test(id)) {
       if (cursor !== undefined) throw new Error('An exact Subject lookup has no next page.');
-      const subject = await read(id.toLowerCase(), signal);
+      const subject = await read(id, signal);
       return { matches: subject ? [subject] : [], next: null };
     }
     const title = humanText(query, 120, 'search title');
@@ -57,7 +66,7 @@ export function createVisualNovelSubjects(endpoint: string, website: URL, locale
       return await searchCatalogueSubjects(
         client,
         title,
-        [visualNovelType],
+        { types: [videoGameType], saved: 'visual-novel/all' },
         locale,
         languages,
         requestOptions(signal).fetch.signal,
@@ -69,7 +78,9 @@ export function createVisualNovelSubjects(endpoint: string, website: URL, locale
     }
   }
 
-  async function read(id: string, signal?: AbortSignal): Promise<VisualNovelSubjectMatch | null> {
+  async function read(input: string, signal?: AbortSignal): Promise<VisualNovelSubjectMatch | null> {
+    if (!rezicsSubjectIdPattern.test(input)) return null;
+    const id = input.toLowerCase();
     const result = await client.subjects({ id }).get(requestOptions(signal));
     signal?.throwIfAborted();
     if (result.status === 404) return null;

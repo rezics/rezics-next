@@ -25,7 +25,6 @@ const cooking = {
 const activities = new Map([
   ['book.reading', reading],
   ['book.edition', reading],
-  ['visual-novel.reading', reading],
   ['game.playing', playing],
   ['game.release', playing],
   ['game.addon', playing],

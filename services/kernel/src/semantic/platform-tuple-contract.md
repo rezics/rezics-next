@@ -58,10 +58,10 @@ returned IDs, not provider bindings.
 
 ## Source evidence and limits
 
-The actual catalogue sources read are `packages/definitions/catalogue/game.yaml`, `visual-novel.yaml`, `core.yaml`
-and `classification.yaml`. Game distinguishes work aggregates from identified software releases. VisualNovel is a
-work profile; it does not license manufacturing releases from its work-level facets. Classification Concepts and
-schemes use ordinary native creation/adoption.
+The catalogue sources are `packages/definitions/catalogue/game.yaml`, `core.yaml` and `classification.yaml`.
+A visual novel uses the same game work and release profiles as other games. Treat a list of platforms as
+an aggregate assertion about the game until a source identifies a specific distribution. Genre Concepts
+and schemes use ordinary native statements and selection.
 
 The pinned inventories `packages/definitions/sources/bangumi.yaml` and `vndb.yaml` distinguish source grain:
 

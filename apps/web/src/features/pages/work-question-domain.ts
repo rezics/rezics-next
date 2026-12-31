@@ -18,6 +18,5 @@ export function workQuestionDomain(
     return;
   if (type === 'rezics:CreativeAsset') return 'asset';
   const kind = showcaseWorkKind(type, types);
-  if (kind === 'visual-novel') return 'game';
   if (kind === 'book' || kind === 'screen' || kind === 'game') return kind;
 }

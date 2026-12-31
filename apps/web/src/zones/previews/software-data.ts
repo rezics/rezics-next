@@ -1,3 +1,4 @@
+import { artworkUrl } from '../../../../../fixtures/storybook/images';
 import {
   AudioLines,
   Crop,
@@ -12,12 +13,13 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import framecastSources from './art/framecast-sources.webp?url';
-import framecastWorkspace from './art/framecast-workspace.webp?url';
-import paperfoldWorkspace from './art/paperfold-workspace.webp?url';
-import tonepadWorkspace from './art/tonepad-workspace.webp?url';
 import { toolFixtureAuthors, toolFixtures } from './software-fixtures';
 import { sampleEntries, type SampleList, type SampleWork } from './sample-page';
+
+const framecastSources = artworkUrl('framecast-sources');
+const framecastWorkspace = artworkUrl('framecast-workspace');
+const paperfoldWorkspace = artworkUrl('paperfold-workspace');
+const tonepadWorkspace = artworkUrl('tonepad-workspace');
 
 export const tools = {
   framecast: {

@@ -1,12 +1,18 @@
+import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import definitions from '../../../kernel/recorded/definitions-release.json';
 import { openResourceDetails } from '../../support/resource-details';
-import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
+import {
+  chooseSelectOptionByName,
+  chooseSelectValue,
+  expectSelectOptionAvailability,
+} from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useMemo } from 'react';
-import { imageFile, modelFile } from './asset-intake-files';
+import { modelFile } from './asset-intake-files';
 import { RelatedWorkCreate } from '../../../features/catalogue/related-work-handoff-view';
 import { catalogueIntakeFixture } from './catalogue-create-fixture';
 import { clearMangaStory, selectMangaStory } from '../../../kernel/fake/catalogue-manga-profile';
@@ -157,7 +163,11 @@ async function assetDraft(canvasElement: HTMLElement, kind: 'model' | 'sprite' |
     await closed();
     await expect(canvas.queryByRole('textbox', { name: m.correction_amount() })).toBeNull();
   }
-  const panel = await open(kind === 'model' ? modelFile() : imageFile(kind === 'sprite'));
+  const panel = await open(
+    kind === 'model'
+      ? modelFile()
+      : await sampleImageFile(kind === 'sprite' ? 'intake-sprite.png' : 'intake-still.png', 'private-beacon.png'),
+  );
   await expect(panel.queryByRole('alert')).toBeNull();
   if (kind === 'model') {
     await expect(panel.getByText(m.asset_intake_model())).toBeVisible();
@@ -205,7 +215,7 @@ function assetJourney(kind: 'model' | 'sprite' | 'art'): Story {
         await userEvent.type(amount, digits[index]!);
       }
       if (kind === 'model') {
-        const conflict = await open(imageFile(true));
+        const conflict = await open(await sampleImageFile('intake-sprite.png', 'private-beacon.png'));
         await expect(conflict.getByRole('alert')).toHaveTextContent(m.asset_intake_blocked());
         await expect(conflict.getByRole('button', { name: m.asset_intake_apply() })).toBeDisabled();
         await userEvent.click(conflict.getByRole('button', { name: m.action_cancel() }));
@@ -364,12 +374,31 @@ export const Ready: Story = {
     await expect(await canvas.findByText(m.identity_intake_authority_allowed())).toBeVisible();
     const choices = within(directory);
     await expect(choices.getAllByRole('list')).toHaveLength(4);
-    await expect(choices.getAllByRole('link')).toHaveLength(13);
+    await expect(choices.getByRole('link', { name: m.rw_catalogue_visual_novel() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/catalogue/game?genre=visual-novel`,
+    );
     await expect(canvas.queryByRole('textbox', { name: m.catalogue_create_label() })).toBeNull();
     for (const link of choices.getAllByRole('link')) {
       await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
     await expect(directory.scrollWidth).toBeLessThanOrEqual(directory.clientWidth + 1);
+  },
+};
+export const ApplicationRelease: Story = {
+  render: () => (
+    <PageStory path="/catalogue/new" visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const entry = await canvas.findByRole('button', { name: m.rw_catalogue_software_release() });
+    await expect(await canvas.findByText(m.identity_intake_authority_allowed())).toBeVisible();
+    entry.focus();
+    await userEvent.keyboard('{Enter}');
+    const fields = await canvas.findByRole('combobox', { name: m.correction_add() });
+    await expectSelectOptionAvailability(fields, 'rezics:releaseOfSoftware', true);
+    const meaning = pickText(definitions.release.types['rezics:SoftwareRelease'].descriptions, getLocale());
+    await expect(canvas.getByText(meaning.text)).toBeVisible();
   },
 };
 export const ChooseMangaAndReturn: Story = {

@@ -1,5 +1,5 @@
 import { createContributionAuthorization } from '../contribution-authorization.ts';
-import { COLLECTION_CAPABILITIES } from '@rezics/definitions/contract';
+import { COLLECTION_CAPABILITIES, relationHasTargetSlot } from '@rezics/definitions/contract';
 import { collectionTargetSchema, resourceSummarySchema } from '../../resource/schemas.ts';
 import type { ManagedCollectionReader } from '../contract/collection-subject.ts';
 import {
@@ -805,9 +805,9 @@ function relationSlotAddress(
   const fail = (pointers: string[]) =>
     new SubjectInputError(pointers.map((pointer) => ({ pointer: `/${pointer}`, code: 'invalid_format' as const })));
   const relation = release.properties[property]?.relation;
-  const isRelation = isRelationProperty(release, property);
+  const targetSlot = isRelationProperty(release, property) && relationHasTargetSlot(property, relation);
   if (input.target !== undefined && input.sameAs !== undefined) throw fail(['target', 'sameAs']);
-  if (!isRelation && (input.target !== undefined || input.sameAs !== undefined || input.key !== undefined))
+  if (!targetSlot && (input.target !== undefined || input.sameAs !== undefined || input.key !== undefined))
     throw fail([input.target !== undefined ? 'target' : input.sameAs !== undefined ? 'sameAs' : 'key']);
   if (input.target !== undefined && routeOf(input.target) === null) throw fail(['target']);
   if (input.sameAs !== undefined && !/^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(input.sameAs)) throw fail(['sameAs']);

@@ -224,7 +224,7 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
         rows = [{ ...complete, statement: { ...complete.statement, references: [] } }];
         await render();
         rows = [structuredClone(complete)];
-      } else if (retire === 'type') type = 'wd:Q689445';
+      } else if (retire === 'type') type = 'wd:Q20631656';
       else if (retire === 'metadata') {
         admitted = false;
         editAllowed = () => admitted;

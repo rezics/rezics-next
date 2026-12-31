@@ -1,3 +1,4 @@
+import { parseFilter, readGameGenreFilter } from '@rezics/filter';
 import { diagnoseText, readTextDiagnostic, type TextDiagnostic } from '../../../../packages/search-text/src/index.ts';
 import type { SearchPageRequest } from './search-request';
 import { isPlatformClosedError } from '../kernel/platform-closed';
@@ -178,7 +179,10 @@ export async function readSearchOutcome(
           return { recovery: { status: 'collection-preparing', mode: 'owner', retryAt: now + delay, delay } };
         }
         if (preparation.visitor && marker === 'visitor') {
-          const cache = headers.get('cache-control')?.toLowerCase().split(/\s*,\s*/);
+          const cache = headers
+            .get('cache-control')
+            ?.toLowerCase()
+            .split(/\s*,\s*/);
           if (cache?.includes('private') && cache.includes('no-store') && !cache.includes('public')) {
             const delay = recovery.retryAt - now;
             return { recovery: { status: 'collection-preparing', mode: 'visitor', retryAt: now + delay, delay } };
@@ -231,8 +235,20 @@ export async function readSearchOutcome(
       const result = parseCatalogueSearchPage(pageBody);
       if (result && request.cursor && result.subjects.length === 0 && result.next === null)
         return { recovery: { status: 'exhausted', asOf: result.as_of } };
-      if (result && result.subjects.length === 0 && result.next !== null)
+      if (result && result.subjects.length === 0 && result.next !== null) {
+        // Game release membership is checked after the bounded native window, so an empty page can advance.
+        if (
+          request.filter &&
+          typeof request.filter === 'object' &&
+          'saved' in request.filter &&
+          usableContinuation(result.next, request.cursor)
+        ) {
+          const parsed = parseFilter(request.filter);
+          const genre = 'saved' in parsed && readGameGenreFilter(parsed);
+          if (genre === 'releases' || genre === 'before-2000') return { recovery: { status: 'ready' }, result };
+        }
         return { recovery: { status: 'sparse', asOf: result.as_of } };
+      }
       if (result && usefulPage(result.subjects.length, result.next, request.cursor))
         return { recovery: { status: 'ready' }, result, ...preview };
     }
@@ -274,8 +290,12 @@ export function searchUnavailablePage(
   };
 }
 
+function usableContinuation(next: string, cursor: string | undefined) {
+  return next.length > 0 && next.length <= 4864 && next !== cursor;
+}
+
 function usefulPage(length: number, next: string | null, cursor: string | undefined): boolean {
-  return next === null || (length > 0 && next.length > 0 && next.length <= 4864 && next !== cursor);
+  return next === null || (length > 0 && usableContinuation(next, cursor));
 }
 
 /** Checked Book results own their ranked cursor. Other public results can have a separate advanced gate. */

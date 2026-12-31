@@ -1,5 +1,5 @@
 import { Tabs } from '@base-ui/react/tabs';
-import { X } from 'lucide-react';
+import { ListVideo, TextQuote, TvMinimalPlay, X } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { WatchTab } from './watch-surface';
@@ -7,7 +7,12 @@ import styles from './watch-layout.module.css';
 
 export type WatchSection = { tab: WatchTab; label: string; body: ReactNode };
 
-/** One reader for the discussion rail and the player. A single section needs no tab stop. */
+export function WatchIcon({ tab }: { tab: WatchTab }) {
+  const Icon = tab === 'chapters' ? ListVideo : tab === 'sequence' ? TvMinimalPlay : TextQuote;
+  return <Icon aria-hidden size={18} />;
+}
+
+/** A single section needs no tab stop. */
 export function WatchReader({
   id,
   pane,
@@ -37,6 +42,7 @@ export function WatchReader({
           <Tabs.List className={styles.tabs} aria-label={label}>
             {sections.map(({ tab, label }) => (
               <Tabs.Tab key={tab} value={tab}>
+                <WatchIcon tab={tab} />
                 {label}
               </Tabs.Tab>
             ))}

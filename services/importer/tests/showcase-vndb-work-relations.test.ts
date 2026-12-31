@@ -25,7 +25,7 @@ const reading = (externalId: string, id: string) => ({
   route: `/subjects/${id}/work`,
   selection: 'selected' as const,
   subject: {
-    subject: { id, type: 'wd:Q689445', statements: {} },
+    subject: { id, type: 'schema:VideoGame', statements: {} },
   } as unknown as ReviewedSubjectRead,
 });
 
@@ -212,10 +212,10 @@ test('selected VNDB relation handoff keeps mapped direction, cited source and ex
     const deliver = () =>
       typedGraph.deliver({
         claim: ({ external_id }) => ({ state: 'bound', subject: identities.get(external_id)! }),
-        nativeType: () => 'wd:Q689445',
+        nativeType: () => 'schema:VideoGame',
         currentRelationEndpoint: async (externalId, nativeId, type) => {
           currentCalls.push(externalId);
-          return currentIdentities.get(externalId) === nativeId && type === 'wd:Q689445'
+          return currentIdentities.get(externalId) === nativeId && type === 'schema:VideoGame'
             ? 'current'
             : 'identity_mismatch';
         },
@@ -356,7 +356,7 @@ test('selected VNDB relation handoff keeps mapped direction, cited source and ex
     let sent = false;
     const delivered = await graph.deliver({
       claim: ({ external_id }) => ({ state: 'bound', subject: external_id === 'v7983' ? holderId : targetId }),
-      nativeType: () => 'wd:Q689445',
+      nativeType: () => 'schema:VideoGame',
       currentRelationEndpoint: async () => 'current',
       fence: async ({ externalId }) => {
         fencedTuples.push(externalId);

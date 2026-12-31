@@ -465,6 +465,19 @@ export class RecordBindings {
     });
   }
 
+  /** The first confirmed grain remains authoritative across category corrections and source disappearance. */
+  bootstrapJournal(input: Owner): Journal | null {
+    const owner = ownerInput(input);
+    const row = this.get<Journal>(
+      `SELECT j.key, j.bytes, j.signature FROM binding_records r
+       JOIN binding_journal j ON j.source=r.source AND j.external_id=r.external_id AND j.key=r.bootstrap_key
+       WHERE r.source=? AND r.external_id=?`,
+      owner.source,
+      owner.external_id,
+    );
+    return row ? journal(row) : null;
+  }
+
   /** Seek the original serialized request by exact owner/key, including retired journals. */
   journal(input: Owner, key: string): Journal | null {
     const o = ownerInput(input);
@@ -495,6 +508,7 @@ export class RecordBindings {
       }
       if (command.op === 'create') {
         ensure(binding.state === 'pending' && binding.bootstrap_key === key && 'id' in returned);
+        if (command.reviewedGame) ensure(command.reviewedGame.subjectId === returned.id && response.status === 200);
         this.run(
           'UPDATE binding_records SET state=?, subject=? WHERE source=? AND external_id=?',
           'bound',

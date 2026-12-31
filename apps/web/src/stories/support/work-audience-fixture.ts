@@ -16,7 +16,7 @@ export const workAudienceFixtures = {
     [game.id]: ['game.playing', 'completed', 'in_progress'],
     [gameAddon.id]: ['game.addon', 'planned'],
     [gameReleases[0]!.id]: ['game.release', 'in_progress'],
-    [visualNovel.id]: ['visual-novel.reading', 'completed'],
+    [visualNovel.id]: ['game.playing', 'completed'],
   },
   screen: {
     [anime.id]: ['anime.series', 'in_progress', 'completed'],

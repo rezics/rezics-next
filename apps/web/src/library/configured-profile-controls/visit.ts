@@ -231,7 +231,12 @@ export async function loadConfiguredLibraryVisit(
   const observed = observeLibraryWork(client, (name) => {
     calls.push(name);
   });
-  const capabilities = readConfiguredProfileCapabilities(release, input.type, input.locale);
+  const capabilities = readConfiguredProfileCapabilities(
+    release,
+    input.type,
+    input.locale,
+    input.sessionId && input.sessionUnit ? new Set([input.sessionUnit]) : undefined,
+  );
   const workFor = (projection: unknown, rows = 0) =>
     finishVisitWork(calls, capabilities.state === 'ready' ? capabilities.admittedFields : 0, rows, projection);
 
@@ -306,8 +311,23 @@ export async function loadConfiguredLibraryVisit(
           entryResult.status === 'ok' ? entryResult.entry : null,
         )
       : { meaning: 'unsupported' };
+    // A game may have a percent session without minutes. Reuse the active page and its exact units
+    // before offering Start. A point refresh stays on the reviewed unit even if the session has several.
+    let active = capabilities;
+    if (capabilities.measure && sessionsPage.sessions.length && !input.sessionId) {
+      const units = new Set<string>();
+      for (const session of sessionsPage.sessions) {
+        if (session.mode !== capabilities.measure.mode) continue;
+        units.add(session.unit);
+        for (const measure of session.measures ?? []) units.add(measure.unit);
+      }
+      if (units.size && !units.has(capabilities.measure.unit.id)) {
+        const match = readConfiguredProfileCapabilities(release, input.type, input.locale, units);
+        if (match.state === 'ready' && match.measure) active = match;
+      }
+    }
     const progress =
-      input.scope === 'copies' ? { meaning: 'unsupported' as const } : presentProgress(capabilities, sessionsPage);
+      input.scope === 'copies' ? { meaning: 'unsupported' as const } : presentProgress(active, sessionsPage);
     // An exact refresh cannot prove the absence of other active sessions.
     if (input.sessionId && !('session' in progress))
       return { state: 'unavailable', restartProgress: true, work: workFor({ viewer }) };
@@ -337,7 +357,7 @@ export async function loadConfiguredLibraryVisit(
     return {
       state: 'ready',
       identity: capabilities.identity,
-      capabilities,
+      capabilities: active,
       entry,
       progress,
       copies,

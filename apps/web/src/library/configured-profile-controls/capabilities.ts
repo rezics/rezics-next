@@ -51,29 +51,20 @@ export function readConfiguredProfileCapabilities(
   release: Release | undefined,
   type: string,
   locale: string,
+  available?: ReadonlySet<string>,
 ): ConfiguredProfileCapabilities {
   const identity = mangaLibraryIdentity(type);
   const descriptor = libraryDescriptor(release, type);
   if (descriptor.state === 'unavailable' || !release) return { state: 'unavailable' };
   if (descriptor.state === 'unsupported') return { state: 'unsupported', identity };
   const copies = copyProfileState(release, type, locale);
-  if (copies.state !== 'ready')
-    return {
-      state: 'ready',
-      identity,
-      admittedFields: admittedFieldCount(descriptor.choices),
-      states: libraryStateOptions(release, type, locale),
-      copies: { kinds: [] },
-      measure: singleManualProgress(descriptor.choices),
-      measureRules: measureRules(release, type, singleManualProgress(descriptor.choices)),
-    };
-  const measure = singleManualProgress(descriptor.choices);
+  const measure = singleManualProgress(descriptor.choices, available);
   return {
     state: 'ready',
     identity,
     admittedFields: admittedFieldCount(descriptor.choices),
     states: libraryStateOptions(release, type, locale),
-    copies: copies.profile,
+    copies: copies.state === 'ready' ? copies.profile : { kinds: [] },
     measure,
     measureRules: measureRules(release, type, measure),
   };

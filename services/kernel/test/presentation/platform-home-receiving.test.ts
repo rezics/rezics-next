@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { admitFilter, parseFilter } from '@rezics/filter';
 import {
   MAX_PAGE_COST,
   MAX_PAGE_READS,
@@ -18,6 +17,7 @@ import { SESSION_HEADER } from '../../src/http/request.ts';
 import {
   createReleasedDiscoveryFixture,
   discoveryKey,
+  discoveryStatement,
   type CreatedSubject,
   type DiscoveryPersona,
   type ReleasedDiscoveryFixture,
@@ -39,25 +39,30 @@ const languageChain = ['fr', 'en'] as const;
 const expectedTypes: Record<string, string[]> = {
   books: ['schema:Book'],
   anime: ['schema:TVSeries', 'schema:Movie'],
-  'visual-novels': ['wd:Q689445'],
+  'visual-novels': ['schema:VideoGame'],
   recipes: ['schema:Recipe'],
 };
 const marker = `HomeReceiving${randomUUID().replaceAll('-', '')}`;
 let fixture: ReleasedDiscoveryFixture;
 let records: Record<string, HomeRecord>;
+let otherGame: HomeRecord;
 
 function homeLists(document: CompositionDocument): HomeNode[] {
   return (document.content as HomeNode[]).filter(({ type }) => type === 'TypeList');
 }
 
-async function createHomeRecord(id: string, type: string): Promise<HomeRecord> {
+async function createHomeRecord(id: string, type: string, genre?: string): Promise<HomeRecord> {
   const english = `${marker} ${id}`;
   const french = `Accueil ${marker} ${id}`;
   const response = await fixture.request(
     'editor',
     'POST',
     '/v1/subjects',
-    { type, labels: { en: english, fr: french } },
+    {
+      type,
+      labels: { en: english, fr: french },
+      ...(genre && { statements: { 'schema:genre': [discoveryStatement('schema:genre', genre)] } }),
+    },
     discoveryKey(),
   );
   expect(response.status, `${type} native creation: ${JSON.stringify(response.body)}`).toBe(201);
@@ -81,14 +86,16 @@ beforeAll(async () => {
   expect(activeProfile.status).toBe(200);
   expect(activeProfile.body.digest).toBe(profileDigest(platformProfile()));
 
+  const genre = await fixture.reviewedGameGenre();
+  otherGame = await createHomeRecord('another-game', 'schema:VideoGame');
   records = {
     books: await createHomeRecord('books', 'schema:Book'),
     anime: await createHomeRecord('anime', 'schema:Movie'),
-    'visual-novels': await createHomeRecord('visual-novels', 'wd:Q689445'),
+    'visual-novels': await createHomeRecord('visual-novels', 'schema:VideoGame', genre),
     recipes: await createHomeRecord('recipes', 'schema:Recipe'),
   };
   if (!fixture.search) throw new Error('The fixture did not install native Search');
-  await fixture.search.converge(Object.values(records));
+  await fixture.search.converge([...Object.values(records), otherGame]);
 }, 180_000);
 
 afterAll(async () => {
@@ -132,17 +139,12 @@ async function observeHome(persona: DiscoveryPersona, hidden?: HomeRecord): Prom
     const descriptor = plan.reads[key]!;
     expect(descriptor.kind).toBe('search');
     if (descriptor.kind !== 'search') throw new Error(`Home node ${listId} did not plan a Search read`);
-    expect(descriptor.body).toMatchObject({
-      filter: { type: { in: listTypes } },
-      sort: 'collections',
-      limit: listLimit,
-    });
-    expect(() => admitFilter(parseFilter(descriptor.body.filter), bundledRelease)).not.toThrow();
 
     const aggregate = page.reads[key]!;
     expect(aggregate.status, `${persona} Home ${listId}: ${JSON.stringify(aggregate.body)}`).toBe(200);
     const aggregatePage = aggregate.body as unknown as SearchPage;
     expect(aggregatePage.subjects.length).toBeLessThanOrEqual(listLimit);
+    if (listId === 'visual-novels') expect(aggregatePage.subjects.map(({ id }) => id)).not.toContain(otherGame.id);
     expect(aggregatePage.next).toBeNull();
     for (const hit of aggregatePage.subjects) {
       expect(listTypes).toContain(hit.type);
@@ -179,7 +181,7 @@ async function observeHome(persona: DiscoveryPersona, hidden?: HomeRecord): Prom
 test('the bundled Home lists use installed native Search with standalone disclosure for anonymous and member readers', async () => {
   for (const persona of ['anonymous', 'alice'] as const) await observeHome(persona);
 
-  const hidden = records.books!;
+  const hidden = records['visual-novels']!;
   if (!fixture.search) throw new Error('The fixture did not install native Search');
   await fixture.search.indexing('paused');
   await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);

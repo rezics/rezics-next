@@ -1,3 +1,4 @@
+import { coverSrc } from '../../../media/cover-src';
 import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { pickText } from '@rezics/composition';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -166,7 +167,7 @@ export const Rich: Story = {
     const first = fieldnotesScreenshots[0]!;
     const image = await waitFor(() => within(gallery()).getByRole('img', { name: new RegExp(first.caption) }));
     await expect(image).toBeVisible();
-    await expect(image).toHaveAttribute('src', `/media/${first.id}/webp-960`);
+    await expect(image).toHaveAttribute('src', coverSrc(first.id, 'webp', 960));
     await expect(
       within(gallery()).getByRole('group', { name: m.subject_gallery_choose() }).querySelectorAll('button'),
     ).toHaveLength(4);
@@ -635,7 +636,7 @@ export const GalleryAndAbout: Story = {
     await userEvent.keyboard('{Enter}');
     const page = within(context.canvasElement.ownerDocument.body);
     const dialog = await page.findByRole('dialog', { name: second.caption });
-    await expect(dialog.querySelector('img')).toHaveAttribute('src', `/media/${second.id}/webp-960`);
+    await expect(dialog.querySelector('img')).toHaveAttribute('src', coverSrc(second.id, 'webp', 960));
     await expect(within(dialog).getByRole('link', { name: second.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(inspect).toHaveFocus());

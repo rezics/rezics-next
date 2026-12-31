@@ -316,26 +316,31 @@ export async function readEntryPage(
   limit?: number,
   sort?: ShelfSort,
   type?: string,
-  title?: ShelfTitleFilter,
+  filter?: ShelfTitleFilter & { genre?: string },
   pageNumber?: number,
 ) {
-  const titleTerm = title?.titleContains ?? title?.titlePrefix;
+  const titleTerm = filter?.titleContains ?? filter?.titlePrefix;
   const addressIssues = shelfAddressIssues({
     type,
     state,
     cursor,
     page: pageNumber,
-    ...title,
+    ...filter,
     orderBy: sort?.orderBy,
   });
   if (addressIssues.length) throw new InvalidShelfAddressError(addressIssues);
   const result = await client.libraryEntries.get({
     query: {
       ...libraryListQuery(cursor, limit),
-      ...(sort && !cursor && numberedShelf(sort.orderBy, state) && limit === PERSONAL_SHELF_PAGE_LIMIT
+      ...(sort &&
+      !cursor &&
+      filter?.genre === undefined &&
+      numberedShelf(sort.orderBy, state) &&
+      limit === PERSONAL_SHELF_PAGE_LIMIT
         ? { page: pageNumber ?? 1 }
         : {}),
-      ...(title ? shelfTitleFilter(title) : {}),
+      ...(filter ? shelfTitleFilter(filter) : {}),
+      ...(filter?.genre === undefined ? {} : { genre: filter.genre }),
       ...(state ? { state } : {}),
       ...sort,
       ...(type ? { type } : {}),
@@ -365,7 +370,7 @@ export async function readEntryPage(
   return page;
 }
 
-function presentShelfEntries(rows: RawEntry[]): PersonalLibraryEntry[] {
+export function presentShelfEntries(rows: RawEntry[]): PersonalLibraryEntry[] {
   return rows.map((entry, index) => ({
     ...presentEntry(entry),
     viewerRowKey: String(index),

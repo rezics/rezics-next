@@ -88,7 +88,7 @@ async function writeCrossMediaDump(directory: string, platform: string): Promise
   }
   await writeFile(
     join(bangumi, 'subject.jsonlines'),
-    `${JSON.stringify({ id: 1, type: 4, name: 'Selected Work', infobox: '{{Infobox Game\n|平台=PC\n}}' })}\n`,
+    `${JSON.stringify({ id: 1, type: 4, platform: 4001, name: 'Selected Work', infobox: '{{Infobox Game\n|平台=PC\n}}' })}\n`,
   );
 
   const tables: Record<string, { columns: string[]; rows?: Record<string, string | number | null>[] }> = {
@@ -314,7 +314,7 @@ test('ordinary selected-family seed publishes current VNDB release dates and sta
       };
     };
     const workView = await read(workId!);
-    expect(workView.subject.type).toBe('wd:Q689445');
+    expect(workView.subject.type).toBe('schema:VideoGame');
     expect(workView.subject.statements['schema:keywords'] ?? []).toEqual([]);
     const exactView = await read(exactId!);
     expect(exactView.subject.type).toBe('wd:Q20631656');
@@ -642,7 +642,7 @@ test('cross-media CLI retains selected release classifications through later voc
     const values = (subject: typeof release, property: string) =>
       (subject.statements[property] ?? []).map((statement) => statement.value.content);
     expect(release.type).toBe('wd:Q20631656');
-    expect(work.type).toBe('wd:Q689445');
+    expect(work.type).toBe('schema:VideoGame');
     expect(values(release, 'schema:exampleOfWork')).toEqual([workId]);
     expect(values(release, 'schema:inLanguage')).toEqual(['ja']);
     expect(values(release, 'schema:gamePlatform')).toHaveLength(1);

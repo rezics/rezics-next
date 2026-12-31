@@ -126,6 +126,7 @@ export function ConversationBranches({
   onStreamOrder,
   onRefreshNewest,
   menuTools = false,
+  embedded = false,
   commentHeader,
   replyComposer,
   acceptedPostId,
@@ -154,6 +155,7 @@ export function ConversationBranches({
   streamOrder?: 'oldest' | 'new';
   onStreamOrder?: ((order: 'oldest' | 'new') => void) | undefined;
   menuTools?: boolean;
+  embedded?: boolean;
   commentHeader?: (firstAnchor?: string) => ReactNode;
   replyComposer?: {
     parentId: string | null;
@@ -485,7 +487,9 @@ export function ConversationBranches({
     // The post may have been inert until the phone sheet finished closing.
     if (post && post.ownerDocument.activeElement === post.ownerDocument.body) post.focus({ preventScroll: true });
   }
-  const comments = (
+  const comments = embedded ? (
+    beforeReplies
+  ) : (
     <div
       data-slot="conversation-comments"
       data-inline-tools={first && !beforeReplies && menuTools && openingRow?.readable ? '' : undefined}
@@ -683,7 +687,7 @@ export function ConversationBranches({
       </div>
     ) : null;
   const header = (
-    <div className="conversation-tools min-w-0">
+    <div className={embedded ? 'min-w-0' : 'conversation-tools min-w-0'}>
       {replyComposer?.activity}
       {inlineTarget ? (
         trigger || receipt ? (

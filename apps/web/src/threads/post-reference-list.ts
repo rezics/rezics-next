@@ -121,6 +121,8 @@ export function projectPostReading(
   identities?: { mentions: DocumentMentions; locale: string },
   // A draft checker can page exact citations even beyond the reader's displayed reference limit.
   visitVisibleLink?: (entry: PostReferenceEntry) => void,
+  // Inline player controls do not consume citation ordinals or the reader's source limit.
+  inlineControl?: (position: number, href: string, label: string) => boolean,
 ): PostReadingProjection {
   const outlineEntries: ReadingOutlineEntry[] = [];
   const outlineByPosition = new Map<number, ReadingOutlineEntry>();
@@ -222,7 +224,7 @@ export function projectPostReading(
     if (node.type === 'text' && !hidden && linkMarks.length) {
       for (const link of linkMarks) {
         const destination = referenceDestination(link.readHref());
-        if (!destination) continue;
+        if (!destination || inlineControl?.(link.position, destination.href, node.text ?? '')) continue;
         referenceEligible++;
         if (!visitVisibleLink && referenceEntries.length === postReferenceLimit) continue;
         const label: Label = { characters: [], space: false, truncated: false, hidden: false };

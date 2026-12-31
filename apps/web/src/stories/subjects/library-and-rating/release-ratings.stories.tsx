@@ -8,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
-import { editions, releases, prepareReleaseRatings, realmName } from '../../support/release-ratings';
+import { editions, gameReleases, releases, prepareReleaseRatings, realmName } from '../../support/release-ratings';
 import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
 
 const meta = {
@@ -31,6 +31,10 @@ function journey(pair: typeof editions, interrupt = false): Story {
         accountId={accounts.accounts[0]!.id}
         credentialMode="session"
         prepareFixture={prepare}
+        {...(pair === gameReleases && {
+          audienceFixture: 'game' as const,
+          ratingsFixture: 'subject-ratings-empty' as const,
+        })}
         path={href(0)}
         onReady={(visit) => {
           context = visit;
@@ -123,3 +127,4 @@ export const FirstTranslationRating: Story = {
 
 export const TranslationByEdition = journey(editions, true);
 export const ReliabilityByRelease = journey(releases);
+export const ReliabilityByGameRelease = journey(gameReleases);

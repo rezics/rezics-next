@@ -9,7 +9,7 @@ import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
-import { readSubjectReference } from '../semantic/references.ts';
+import { readSubjectReference, readSubjectReferenceVersion } from '../semantic/references.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { loadRelated, loadRelatedLabelChoice, type RelatedState } from '../semantic/related-subject-read.ts';
 import { chooseLabel } from '@rezics/definitions/language';
@@ -118,6 +118,7 @@ export async function prepareSubjectThreadContext(
   kind: SubjectThreadContext['kind'],
   context: ReadContext,
   displayLanguages?: readonly string[],
+  requiredType?: string,
 ): Promise<
   Readonly<{
     initial: SubjectThreadContext;
@@ -151,6 +152,8 @@ export async function prepareSubjectThreadContext(
           // Read the label on the exact authorized Subject snapshot, with the
           // same partition, redirect and visibility fences as edition labels.
           const { client: home, partition } = await partitionReadClientObservation(client, reference.component.partition);
+          if (requiredType && (await readSubjectReferenceVersion(home, subjectId))?.acceptingType !== requiredType)
+            throw new ContentNotFoundError();
           const current: (RelatedState & { original?: string | null }) | undefined = languages
             ? await loadRelatedLabelChoice(home, subjectId)
             : (await loadRelated(home, [subjectId])).get(subjectId);

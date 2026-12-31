@@ -1,7 +1,10 @@
+import recordedSubject from '../../../kernel/recorded/subject.json';
+import { coverSrc } from '../../../media/cover-src';
 import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { visualNovelGenre } from '../../../kernel/fixtures/game-genres';
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
@@ -479,24 +482,8 @@ export const CoverViewerOpen: Story = {
 };
 
 const viewerSubject: CoverSubject = { id: 'story-cover', title: 'The Little Prince', types: ['schema:Book'] };
-const viewerCover: CoverSummary = {
-  media: 'story-cover',
-  width: 1200,
-  height: 1800,
-  placeholder: { thumbhash: '', color: '#526879' },
-  variants: [
-    { format: 'webp', width: 320 },
-    { format: 'webp', width: 640 },
-  ],
-  focalPoint: null,
-  credit: {
-    rightsHolder: 'Story cover artist',
-    via: { name: 'Story archive', url: 'https://archive.example.test/covers' },
-    license: 'CC-BY-4.0',
-  },
-};
-const viewerImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="960"><rect width="640" height="960" fill="#526879"/><circle cx="430" cy="270" r="120" fill="#f4d58d"/><path d="M0 740 Q320 620 640 760 V960 H0Z" fill="#223843"/></svg>')}`;
-const viewerSource = () => viewerImage;
+const viewerCover = recordedSubject.summary.cover as CoverSummary;
+const viewerSource = () => coverSrc(viewerCover.media, 'webp', 320);
 const failedViewerSource = () => 'data:image/png;base64,AAAA';
 
 function CoverViewerInteractionStory() {
@@ -652,14 +639,15 @@ export const ImportedScores: Story = {
   play: pageReady,
   render: () => {
     const subject = storySubjects.find(({ id }) => id === IMPORTED_VN_SUBJECT_ID);
-    if (!subject) throw new Error('The admitted visual-novel story subject is missing.');
+    if (!subject || !('genres' in subject) || !subject.genres.includes(visualNovelGenre.id))
+      throw new Error('The imported game is missing its visual novel genre.');
     const locale = getLocale();
     const label = (subject.labels as Record<string, string>)[locale] ?? subject.labels.en;
     return (
       <main className="mx-auto w-full max-w-5xl space-y-8 p-6">
         <header className="space-y-2">
           <h1 className="font-sans text-3xl font-semibold tracking-tight">{label}</h1>
-          <p className="text-muted-foreground">Visual novel.</p>
+          <p className="text-muted-foreground">{visualNovelGenre.labels[locale] ?? visualNovelGenre.labels.en}</p>
         </header>
         <RatingsView
           control={{

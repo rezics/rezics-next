@@ -126,6 +126,7 @@ export type ImportCliConfig = {
   acquisitionMode: 'complete' | 'selected';
   refreshWordCount?: string;
   maintenance?: 'start' | 'update' | 'stop';
+  reviewedGameBindings?: string;
   bangumiGameGenreBindings?: string;
   bangumiPersonCareerBindings?: string;
   disappearanceThreshold?: number;
@@ -172,6 +173,7 @@ export function importCliUsage(): string {
     '       [--source-alias <name>] [--acquisition-mode <complete|selected>] [--disappearance-threshold <0..1>] [--progress <human|jsonl>]',
     '       [--refresh-word-count <QID>]  One Wikidata item for a bound Book. Propose only its changed P6570.',
     '       [--maintenance start|update|stop]  Explicit word-count maintenance. Omit --dump for stop.',
+    '       [--reviewed-game-bindings-file <finite-json-path>]',
     '       [--bangumi-game-genre-bindings-file <finite-json-path>]',
     '       [--bangumi-person-career-bindings-file <finite-json-path>]',
     '       [--compression none|gzip|zstd] [--decode-budget <bytes>] [--zstd-executable <absolute-path>]',
@@ -272,6 +274,7 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
     '--acquisition-mode',
     '--refresh-word-count',
     '--maintenance',
+    '--reviewed-game-bindings-file',
     '--bangumi-game-genre-bindings-file',
     '--bangumi-person-career-bindings-file',
     '--disappearance-threshold',
@@ -349,6 +352,14 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
   if (dumpSet !== undefined && values.has('--compression')) throw new ImportCliInputFailure();
   if (!state.trim() || state === '-') throw new ImportCliInputFailure();
   if (!accountKey.trim()) throw new ImportCliInputFailure();
+  const reviewedGameBindings = values.get('--reviewed-game-bindings-file');
+  if (
+    reviewedGameBindings !== undefined &&
+    (!reviewedGameBindings.trim() ||
+      (source !== 'bangumi' && source !== 'vndb') ||
+      ![source, `${source}_cross_media`].includes(values.get('--source-alias') ?? source))
+  )
+    throw new ImportCliInputFailure();
   const bangumiGameGenreBindings = values.get('--bangumi-game-genre-bindings-file');
   if (bangumiGameGenreBindings !== undefined && (source !== 'bangumi' || !bangumiGameGenreBindings.trim()))
     throw new ImportCliInputFailure();
@@ -410,6 +421,7 @@ export function parseImportCliConfig(argv: readonly string[]): ImportCliConfig |
             : 'ordinary',
     ...(generation ? { generation } : {}),
     ...(acquisition ? { acquisition } : {}),
+    ...(reviewedGameBindings === undefined ? {} : { reviewedGameBindings }),
     ...(bangumiGameGenreBindings === undefined ? {} : { bangumiGameGenreBindings }),
     ...(bangumiPersonCareerBindings === undefined ? {} : { bangumiPersonCareerBindings }),
   };

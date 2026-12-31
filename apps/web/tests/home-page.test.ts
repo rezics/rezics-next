@@ -3,10 +3,14 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { renderedDocument } from './support/rendered-document';
+import type { Fixtures } from '../src/kernel/fake';
+import fixtures from '../src/kernel/fixtures.json';
+import { gameDate, gameId, gameStatement, letterReleases, visualNovel } from '../src/kernel/fixtures/game-showcase';
+import { storySubjects, storyVisualNovelGenreId } from '../src/kernel/story-subjects';
 import home from '../src/kernel/recorded/home-page-ja.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake.ts');
+const { createStoryRecordedKernelFetch, createFakeKernelFetch } = await import('../src/kernel/fake.ts');
 const { loadRoutePage } = await import('../src/features/pages/route-page-load.ts');
 const { HomeCatalogue } = await import('../src/features/pages/home-catalogue');
 const { m } = await import('../src/paraglide/messages.js');
@@ -27,9 +31,76 @@ test('the Home catalogue consumes the native route template from one page read',
   const html = renderToString(createElement(HomeCatalogue, { result: loaded, locale: 'ja' }));
   expect(html).toContain('href="/ja/search"');
   expect(html).toContain('href="/ja/search/list?list=books');
+  expect(html).toContain('href="/ja/search/list?list=visual-novels');
   const book = home.reads.r0.body.subjects[0]!;
   expect(html).toContain(`href="/ja/subjects/${book.id}/`);
   expect(html).toContain(book.labels.ja!);
+});
+
+test('fixture Home and standalone Search select classified games even when a different game says visual novel', async () => {
+  const source = structuredClone(fixtures) as unknown as Fixtures;
+  const plain = {
+    ...source.subjects.find(({ type }) => type === 'schema:VideoGame')!,
+    id: '01a1773a-f700-7078-8000-000000000009',
+    labels: { en: 'A visual novel companion' },
+    statements: {},
+  };
+  source.subjects.push(plain);
+  const post = async (request: typeof fetch, path: string, body: unknown) => {
+    const response = await request('https://kernel.invalid/v1/' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const fake = createFakeKernelFetch(source);
+  const page = await post(fake, 'pages:read', { target: { route: '/' } });
+  const ids = (rows: { id: string }[]) => rows.map(({ id }) => id).sort();
+  const homeIds = ids(page.reads.r2.body.subjects);
+  expect(homeIds).not.toContain(plain.id);
+  for (const subject of storySubjects)
+    if ('genres' in subject && subject.genres.includes(storyVisualNovelGenreId)) expect(homeIds).toContain(subject.id);
+  const filter = { saved: 'visual-novel/all' };
+  const search = await post(fake, 'subjects:search', { filter, sort: 'name', languages: ['en'] });
+  expect(ids(search.subjects)).toEqual(homeIds);
+  const unbound = createFakeKernelFetch({
+    ...source,
+    subjects: source.subjects.filter(({ id }) => id !== storyVisualNovelGenreId),
+  });
+  const missing = await post(unbound, 'subjects:search', { filter });
+  expect(missing.subjects).toEqual([]);
+});
+
+test('release discovery follows the linked game and the publication year selected on each release', async () => {
+  const source = structuredClone(fixtures) as unknown as Fixtures;
+  const plain = { ...visualNovel, id: gameId(8100), statements: {} };
+  const edition = (n: number, game: string, year: string) => ({
+    ...letterReleases[0]!,
+    id: gameId(n),
+    statements: {
+      'schema:exampleOfWork': [gameStatement('schema:exampleOfWork', game)],
+      'schema:datePublished': [gameStatement('schema:datePublished', gameDate(year + '-00-00', 9))],
+    },
+  });
+  const old = edition(8101, visualNovel.id, '1999');
+  const recent = edition(8102, visualNovel.id, '2000');
+  const unrelated = edition(8103, plain.id, '1998');
+  source.subjects.push(plain, visualNovel, old, recent, unrelated);
+  const fake = createFakeKernelFetch(source);
+  const search = async (saved: string) => {
+    const response = await fake('https://kernel.invalid/v1/subjects:search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ filter: { saved }, languages: ['en'] }),
+    });
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as { subjects: { id: string }[] };
+    return page.subjects.map(({ id }) => id).sort();
+  };
+  expect(await search('visual-novel/releases')).toEqual([old.id, recent.id]);
+  expect(await search('visual-novel/before-2000')).toEqual([old.id]);
 });
 
 test('only an absent page is missing; an inactive publication is preparing', async () => {

@@ -1,9 +1,10 @@
+import { artworkUrl } from '../../../../fixtures/storybook/images.ts';
 import { useId, useState } from 'react';
 import { useLocale } from '@rezics/ui/locale';
 import { Slider } from '@rezics/ui/shadcn/slider';
 
 const percent = { style: 'unit', unit: 'percent', unitDisplay: 'narrow' } as const;
-const observatory = new URL('./gallery-observatory.webp', import.meta.url).href;
+const observatory = artworkUrl('gallery-observatory');
 
 export function AvatarZoom({ disabled, step = 10 }: { disabled?: boolean; step?: number }) {
   const id = useId();

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { storyImages } from '../.storybook/images.ts';
 import { join } from 'node:path';
 import { chromium, type Locator, type Page } from 'playwright';
 import { compile } from 'tailwindcss';
@@ -150,11 +150,10 @@ async function assertList(list: Locator, subjects: ThreadSubject[], titles: stri
 // Authored UNRUN for integration: actual client-rendered production components and real generated utilities.
 // Presentation fixtures and media interception do not establish native disclosure or published evidence.
 test('Finish the related thread subjects shared-family list', async () => {
-  const [bundle, css, image] = await Promise.all([
-    componentBundle(),
-    componentStyles(),
-    readFile(join(app, '.storybook/media', cover.media, 'webp-320')),
-  ]);
+  const [bundle, css] = await Promise.all([componentBundle(), componentStyles()]);
+  const path = coverSrc(cover.media, 'webp', 320);
+  const url = storyImages[path];
+  if (!url) throw new Error('Missing published thread cover');
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -165,9 +164,10 @@ test('Finish the related thread subjects shared-family list', async () => {
         body: '<html><body><button id="start">Start</button><main style="max-width:768px;margin:auto;padding:16px"><h1>Flight notes</h1><div id="app"></div></main><button id="end">End</button></body></html>',
       }),
     );
-    await page.route(`https://rezics.test${coverSrc(cover.media, 'webp', 320)}`, (route) =>
-      route.fulfill({ contentType: 'image/webp', body: image }),
-    );
+    await page.route(`https://rezics.test${path}`, async (route) => {
+      const response = await route.fetch({ url });
+      await route.fulfill({ response });
+    });
     await page.goto('https://rezics.test/fixture');
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));

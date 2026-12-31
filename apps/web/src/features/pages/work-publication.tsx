@@ -45,7 +45,7 @@ function workPublication({ page, subject, related, reader, locale }: Publication
   if (!subject || page.subject !== subject.id) return;
   const { type } = subject;
   if (!isPublicationWork(type)) return;
-  const definitions = subjectCatalogueTagDefinitions(subject, page.catalogue);
+  const definitions = subjectCatalogueTagDefinitions(subject, page.catalogue ?? page.zoneSubjectVocabulary);
   if (!definitions?.types[type]) return;
   const o = { locale: locale as never };
   const statements = new Set<string>();

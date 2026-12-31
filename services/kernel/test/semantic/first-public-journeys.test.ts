@@ -77,7 +77,7 @@ const verticals = [
   ['schema:BookSeries', 'First-public series'],
   ['schema:Recipe', 'First-public recipe'],
   ['schema:VideoGame', 'First-public game'],
-  ['wd:Q689445', 'First-public visual novel'],
+  ['schema:SoftwareApplication', 'First-public application'],
   ['wd:Q209163', 'First-public add-on'],
   ['schema:ComicSeries', 'First-public manga'],
   ['schema:Movie', 'First-public film'],

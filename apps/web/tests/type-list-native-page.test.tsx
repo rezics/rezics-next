@@ -192,6 +192,30 @@ test('a raw configured limit above the registry maximum stays unavailable when p
   expect(html).not.toContain('role="status"');
 });
 
+test('a genre list declines a same-type read without the configured genre restriction', () => {
+  for (const [type, saved] of [
+    ['schema:VideoGame', 'visual-novel/all'],
+    ['wd:Q20631656', 'visual-novel/releases'],
+  ] as const) {
+    const body = { subjects: [hit({ type })], next: null };
+    const types = [type];
+    const typeOnly = { type: { in: types } };
+    const props = { filter: { saved } };
+    const render = (filter: unknown, scoped = true) =>
+      renderPage(body, {
+        types,
+        props: scoped ? props : {},
+        read: { kind: 'search', body: { filter, sort: 'name', limit: 24 } },
+      });
+    const narrowed = { and: [typeOnly, props.filter] };
+    expect(render(narrowed)).toContain(id);
+    expect(render(narrowed, false)).toContain('role="alert"');
+    const unscoped = render(typeOnly);
+    expect(unscoped).toContain('role="alert"');
+    expect(unscoped).not.toContain(id);
+  }
+});
+
 test('recorded native home pages admit each configured TypeList only through its own planned descriptor', () => {
   const document = recorded.document as CompositionDocument;
   const plan = planReads(platformRegistry, document, { subject: null });
@@ -217,21 +241,13 @@ test('recorded native home pages admit each configured TypeList only through its
     );
   const keyOf = (listId: unknown) => plan.nodes[String(listId)]!;
   const rowsOf = (key: string) => (reads[key]!.body as { subjects: { id: string }[] }).subjects;
-  const repeatsSubject = (key: string) => {
-    const ids = rowsOf(key).map((hit) => hit.id.toLowerCase());
-    return new Set(ids).size !== ids.length;
-  };
-
-  // The native Search producer normally returns unique subjects; if a page repeats one, keep its first occurrence.
-  expect(lists.filter((props) => repeatsSubject(keyOf(props.id))).map((props) => props.id)).toEqual(['books']);
+  expect(rowsOf(keyOf('visual-novels'))).toHaveLength(2);
   for (const props of lists) {
     const key = keyOf(props.id);
     const html = render(props, { ok: true, read: plan.reads[key]!, body: reads[key]!.body });
     expect(html).not.toContain('role="alert"');
     for (const hit of rowsOf(key)) expect(html).toContain(`/en/subjects/${hit.id}/`);
   }
-  const books = render(lists[0]!, { ok: true, read: plan.reads[keyOf('books')]!, body: reads[keyOf('books')]!.body });
-  expect(books).not.toContain('role="alert"');
 
   // A complete anime page cannot fill the recipes list: its rows name other types, so the whole page is refused.
   const foreign = render(lists[3]!, {

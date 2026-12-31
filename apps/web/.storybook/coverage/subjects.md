@@ -8,15 +8,20 @@ A pattern demonstrates only its own controls.
 ## Video works and placements
 
 Start on the work or on a gallery entry. Storybook supplies the source list and playback grant.
-Play on REZICS loads a [text playlist](../media/video/play/storybook/master.m3u8) that selects three
-AVC renditions and stereo AAC from [Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/).
-The segments require network access. The [local poster](../media/video/play/storybook/t6-1.jpg) is a JPEG
-of the [observatory fixture](../../../../packages/ui/src/stories/gallery-observatory.webp).
-Chapters and the [English](../media/video/play/storybook/t5-1.vtt) and
-[Traditional Chinese](../media/video/play/storybook/t7-1.vtt) caption tracks are illustrative.
-On Video Work, expand the description. Check the chapter row without preview images and open
-See all before playing. Switch to Transcript and select a timestamp with playback paused.
-Change theater mode, then fold the description. Play, scroll past the picture and follow a reviews link.
+On Video Work and Video Transcript, open Chapters before playing the
+[Harbour Lights trailer](../media/video/play/harbour-lights/master.m3u8). Compare the four
+thumbnails with the frames at 00:00, 00:12, 00:30 and 00:48. Open Transcript, select 00:36
+and switch back to Chapters. The beacon scene should stay selected. Try English, Simplified
+Chinese and Traditional Chinese. Storybook serves the silent cut and captions. Check the matching published gallery images.
+[Recreate the cut](../../../../fixtures/storybook/README.md#harbour-lights).
+
+The separate gallery quality example loads three AVC renditions and stereo AAC from
+[Apple’s Bip Bop example](https://developer.apple.com/streaming/examples/). Its
+[playlist](../media/video/play/storybook/master.m3u8) needs network access to play.
+The [poster](https://storybook-media.rezics.com/art/observatory.jpg) comes from the
+[observatory fixture](https://storybook-media.rezics.com/art/gallery-observatory.webp).
+
+On Video Work, change theater mode and toggle the description. Play, scroll past the picture and follow a reviews link.
 Return with the miniplayer.
 Check the same route with automatic minimization disabled. For automatic system picture in picture use
 a standalone HTTPS canvas with browser permission. Use Stream Failure to exercise recovery without a provider. The game story checks that expansion keeps the selected frame.
@@ -32,14 +37,17 @@ a standalone HTTPS canvas with browser permission. Use Stream Failure to exercis
 | Select episode 22 by keyboard, close the list and return to its visible 21–22 range and row. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#ChooseNearbyEpisode (interaction) |
 | Seek to a chapter, switch to Transcript and select the next episode in the same panel. | anonymous | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#EpisodeWithVideo |
 | Start the trailer. Toggle settings twice, widen the picture and return from browser and device fullscreen. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
-| Expand three lines, browse chapters before Play and return focus after folding the description. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript (interaction) |
+| Open Chapters and Transcript above recommendations. Follow 00:37 from a Post and 00:12 from its reply. Write a comment with a time link, reply and change the order. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoTranscript |
+| Browse chapters before Play. Keep the paused cut, search and position while switching tabs. Close to the opener. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#WatchPanelNavigation (interaction) |
+| Retry the gallery while other suggestions remain usable. Continue to the second gallery window. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoRecommendationRetry |
+| Read the comments before choosing to sign in. | anonymous | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoGuest |
 | Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
 | Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
 | Open the selected trailer on its own page and go back. Keep the trailer selected and restore focus to its title. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#ReturnToTrailer (interaction) |
 | Select the Fieldnotes walkthrough on Overview and check its address without embedding it. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#OverviewVideo (interaction) |
 | Follow the same walkthrough from Gallery and check the credit. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#GalleryVideoSelection |
 | Change quality, seek by chapter, search the fullscreen transcript in another language and save two frames from the gallery. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
-| Send a local timed comment, change speed and seek back to it. Only this example enables comments. | anonymous | apps/web/src/stories/catalogue/presentation/video-danmaku.stories.tsx#Danmaku |
+| Send a local timed comment, change speed and seek back to it. Only this example enables on-screen timed comments. | anonymous | apps/web/src/stories/catalogue/presentation/video-danmaku.stories.tsx#Danmaku |
 | Preview a captions filter, close the source picker and reopen it with all options intact. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#PreviewSourceFilters (interaction) |
 | Choose an external option after a simulated stream failure. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#StreamFailure |
 | See that a withdrawn source no longer opens. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#RemovedBeforeOpening |

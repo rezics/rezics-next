@@ -22,6 +22,7 @@ import {
   Gauge,
   LibraryBig,
   MessagesSquare,
+  BookOpenText,
   Palette,
   PanelsTopLeft,
   PenLine,
@@ -127,7 +128,16 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
           heading={m.discover_works()}
           items={[
             { title: m.rw_home_books(), icon: BookOpen, href: root + '/books' },
+            { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
             { title: m.discover_games(), icon: Gamepad2, href: search('schema:VideoGame') },
+            {
+              title: m.library_playlog_visual_novels(),
+              icon: BookOpenText,
+              href: searchPageHref(
+                locale,
+                new URLSearchParams({ condition: JSON.stringify({ saved: 'visual-novel/all' }) }),
+              ),
+            },
             {
               title: m.discover_ai_models(),
               icon: BrainCircuit,
@@ -141,8 +151,21 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
               ),
             },
             { title: m.discover_benchmark_methods(), icon: Gauge, href: search('rezics:Benchmark') },
-            { title: m.footprint_software(), icon: AppWindow, href: search('schema:SoftwareApplication') },
-            { title: m.library_anilist_media_manga(), icon: PanelsTopLeft, href: search('schema:ComicSeries') },
+            {
+              title: m.zone_statistic_applications(),
+              icon: AppWindow,
+              href: search('schema:SoftwareApplication'),
+              all: {
+                label: m.discover_apps_and_games(),
+                href: searchPageHref(
+                  locale,
+                  new URLSearchParams([
+                    ['f.type', 'schema:SoftwareApplication'],
+                    ['f.type', 'schema:VideoGame'],
+                  ]),
+                ),
+              },
+            },
             { title: m.discover_films(), icon: Film, href: search('schema:Movie') },
             { title: m.discover_tv(), icon: Clapperboard, href: search('schema:TVSeries') },
             { title: m.discover_videos(), icon: Video, href: search('rezics:VideoWork') },

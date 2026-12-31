@@ -921,6 +921,8 @@ export async function createContentReadingCardBatch(
   actor: Actor,
   deadline: number,
   options: Readonly<{
+    /** Video comment cards display the opening Post's own votes. */
+    openingPostReactionsOnly?: boolean;
     /** Native caller-owned disclosure; preparation and finish each get a fresh observation. */
     observeThreads?: (
       ids: readonly string[],
@@ -1058,7 +1060,7 @@ export async function createContentReadingCardBatch(
   for (const group of groups.values()) {
     if (group.state !== 'current') continue;
     addAction('content.thread', group.threadId, { threadId: group.threadId });
-    addReaction('content.thread', group.threadId);
+    if (!options.openingPostReactionsOnly) addReaction('content.thread', group.threadId);
     if (group.openingPostId && group.openingState === 'available' && group.openingRevisionId) {
       addAction(
         'content.post',
@@ -1118,23 +1120,21 @@ export async function createContentReadingCardBatch(
       );
       const counted = await withReactionCountsAndCoverage(dependencies, personalized, deadline);
       const covered = new Set(counted.targetFreshness.map((target) => target.id));
-      if (
-        readingPageReactionCoverageState(
-          reactionTargets.map((target) => target.id),
-          covered,
-        ) !== 'current'
-      ) {
-        reactionState = 'unavailable';
-      } else {
+      reactionState = readingPageReactionCoverageState(
+        reactionTargets.map((target) => target.id),
+        covered,
+      );
+      if (reactionState === 'current' || options.openingPostReactionsOnly) {
         reactionsAsOf = counted.reactionsAsOf;
         reactionValues = reactionTargets.map((target, index) => {
           const value = counted.items[index]!;
           const counts = 'reactions' in value ? value.reactions : undefined;
           const viewerSelection = 'viewerReaction' in value ? value.viewerReaction : undefined;
+          const current = covered.has(target.id);
           return {
             ...target,
-            state: 'current' as const,
-            ...(counts ? { counts } : {}),
+            state: current ? 'current' : 'unavailable',
+            ...(current && counts ? { counts } : {}),
             ...(viewerSelection === undefined ? {} : { viewerSelection }),
           };
         });
@@ -1146,7 +1146,7 @@ export async function createContentReadingCardBatch(
       reactionsAsOf = null;
     }
   }
-  if (reactionState === 'unavailable') {
+  if (reactionState === 'unavailable' && !reactionValues.length) {
     reactionValues = reactionTargets.map((target) => ({ ...target, state: 'unavailable' as const }));
     reactionsAsOf = null;
   }
@@ -1816,6 +1816,7 @@ export async function readContentReadingPage(
 
   const eligible =
     finalThread.value.kind === 'discussion' &&
+    !finalThread.value.comment &&
     (finalPolicy.value?.realm_id ?? GLOBAL_CONTEXT) === finalThread.value.placeId &&
     allowsAnswer(finalPolicy.value?.answer_mode, finalThread.value.question);
   const answer =

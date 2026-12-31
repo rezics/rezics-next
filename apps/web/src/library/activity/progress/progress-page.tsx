@@ -968,7 +968,10 @@ function ProgressIndexPageContent({
   const [total, setTotal] = useState('');
   const [withPercent, setWithPercent] = useState(false);
   const elapsed = mode === 'scalar_amount' && pair?.dimension === 'elapsed_seconds';
-  const percent = elapsed ? units.find((item) => item.dimension === 'percent' && item.total !== 'required') : undefined;
+  const percent =
+    elapsed || (mode === 'scalar_amount' && pair?.id === 'minute')
+      ? units.find((item) => item.dimension === 'percent' && item.id !== unit && item.total !== 'required')
+      : undefined;
   const additionalUnit = withPercent && percent ? percent.id : undefined;
   const totalInput = measureInput(total, pair?.dimension);
   const [validateTotal, setValidateTotal] = useState(false);
@@ -2449,9 +2452,7 @@ function SessionRow({
                   }
                   onClick={() => void finish(confirming)}
                 >
-                  {confirming === 'complete'
-                    ? completionLabel(session, true)
-                    : m.library_progress_confirm_abandon()}
+                  {confirming === 'complete' ? completionLabel(session, true) : m.library_progress_confirm_abandon()}
                 </Button>
                 <Button
                   className="ui-control"

@@ -2,11 +2,12 @@ import {
   createFilterConstruction,
   FilterError,
   parseFilter,
+  readGameGenreFilter,
   type FilterRelease,
   type FilterAdmissionOptions,
   type FilterDocument,
 } from '@rezics/filter';
-import { discoveryRequest } from './search-request';
+import { discoveryRequest, gameGenreSelection } from './search-request';
 import type { SearchLoaderDeps } from './search-params';
 import { facetProblem } from './refinement/request';
 import { requestResourceAdmissionShadow } from './resource-condition-model';
@@ -87,6 +88,12 @@ function constructionIssues(
 ): ConditionIssue[] {
   const construction = createFilterConstruction(metadata);
   const admissionOptions = { ...options, inverse: true as const };
+  // The public catalogue owns the exact saved selector. A collection or a Boolean child
+  // would need ordinary expansion and must pass through the existing checks below.
+  if (options?.requestResources && !options.owner && 'saved' in condition && readGameGenreFilter(condition))
+    return construction
+      .validateFilter(condition, { catalogueTemplate: true })
+      .map(({ pointer, code }) => ({ pointer: '/and/0' + pointer, code }));
   if (!options?.requestResources)
     return construction
       .validateFilter({ and: [condition] }, admissionOptions)
@@ -124,7 +131,9 @@ export function conditionTreeAdmission(metadata: ConditionMetadata, options?: Co
 export function conditionAdmission(metadata: ConditionMetadata) {
   return (condition: FilterDocument | undefined, state: SearchLoaderDeps): ConditionIssue[] => {
     if (condition) {
-      // The request has the same outer AND even when this is its only condition.
+      if ('saved' in condition && readGameGenreFilter(condition) && !gameGenreSelection({ ...state, condition }))
+        return [{ pointer: CONDITION_POINTER, code: 'unsupported' }];
+      // General Discovery requests wrap even a single condition in an AND group.
       const errors = constructionIssues(metadata, condition, { requestResources: true, inverse: true });
       if (errors.length) return errors.map(({ pointer, code }) => ({ pointer: `/filter${pointer}`, code }));
     }

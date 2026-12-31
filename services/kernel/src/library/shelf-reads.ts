@@ -327,6 +327,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
       const value = input(raw, [
         'state',
         'type',
+        'genre',
         'orderBy',
         'direction',
         'limit',
@@ -356,6 +357,16 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
       )
         throw new ProblemError('invalid_argument');
       const type = publicType(value.type);
+      const genre = value.genre;
+      if (
+        genre !== undefined &&
+        (typeof genre !== 'string' ||
+          routeOf(genre) === null ||
+          type !== 'schema:VideoGame' ||
+          value.orderBy !== 'lastActivity' ||
+          number !== undefined)
+      )
+        throw new ProblemError('invalid_argument');
       let languages: string[] = [];
       try {
         languages = titleLanguages(value.languages ?? []);
@@ -374,9 +385,18 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
         actor,
         true,
         async (client, route, accountId, epoch, generation) => {
-          const typeId = await resolve(client, route, accountId, type);
+          const typeId =
+            genre === undefined
+              ? await resolve(client, route, accountId, type)
+              : await deps.typeKeys.lookup(client, route, accountId, 'schema:VideoGame');
+          if (genre !== undefined && typeId === null) {
+            // No game key in this admitted owner generation. Never broaden to the untyped shelf.
+            if (selected.cursor !== undefined) throw new ProblemError('invalid_cursor');
+            return { rows: { entries: [], more: false }, page: { entries: [], next: null } };
+          }
           const query = normalizeShelfQuery({
             ...selected,
+            ...(genre === undefined ? {} : { genre }),
             state: (value.state as string | undefined) ?? null,
             typeId,
             ...match,

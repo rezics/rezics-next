@@ -1,3 +1,4 @@
+import { readVisualNovelGenre } from '../../subject/game-genre';
 import { parseGameVisit } from './game-current-visit';
 import { originalReaderInput } from './editor-reader-input';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
@@ -13,6 +14,11 @@ import { readCandidates, type CandidateRead } from '../../subject/candidates';
 import { factCommandInput, proposeFact, type FactResult } from './subject-facts';
 import { createGameProfile, gameFields, gameUuid, readGameProfile, type GameCommand } from './game-profile';
 import type { CreateResult } from './create-subject';
+
+export const loadVisualNovelGenre = createServerFn({ method: 'GET' }).handler(async () => {
+  setResponseHeader('cache-control', 'private, no-store');
+  return readVisualNovelGenre(kernelClient());
+});
 
 /** Creation and direct Global entry keep their original input. Source visits validate at the HTTP boundary. */
 export const loadGameProfile = createServerFn({ method: 'GET', strict: false })

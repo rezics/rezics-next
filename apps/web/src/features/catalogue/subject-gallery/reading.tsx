@@ -5,6 +5,7 @@ import { galleryItemHref } from './placement';
 import { GalleryBoundary } from './view';
 
 export { GalleryReturn, useGalleryOverviewHref } from './return';
+export { VideoRecommendations } from './recommendations';
 export { VideoDiscussion, VideoOverview, videoTools } from './video';
 export { videoType } from './model';
 

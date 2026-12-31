@@ -9,15 +9,7 @@ import { relationItemRows } from '../relation-item-identity';
 import type { ProfileRelationWindow } from '../profile-relation-windows';
 
 /** Relation target kinds. `showcaseWorkKind` decides whether a Subject is a Work; `workTargetKind` adds people, organizations and episodes. */
-export type ShowcaseWorkKind =
-  | 'visual-novel'
-  | 'game'
-  | 'screen'
-  | 'episode'
-  | 'book'
-  | 'book-series'
-  | 'person'
-  | 'organization';
+export type ShowcaseWorkKind = 'game' | 'screen' | 'episode' | 'book' | 'book-series' | 'person' | 'organization';
 
 type Statement = NonNullable<SubjectRead['subject']['statements'][string]>[number];
 type RelatedSubject = NonNullable<Related[string]>;
@@ -37,7 +29,6 @@ export function showcaseWorkKind(
   types: readonly string[] = [],
 ): ShowcaseWorkKind | undefined {
   const declared = [type, ...types].filter((value): value is string => typeof value === 'string');
-  if (declared.includes('wd:Q689445')) return 'visual-novel';
   if (declared.includes('schema:BookSeries')) return 'book-series';
   if (declared.includes('schema:Book')) return 'book';
   // Episodes are screen grain, never a Work reader. Keep them as relation targets only.

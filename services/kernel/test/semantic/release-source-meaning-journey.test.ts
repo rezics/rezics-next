@@ -101,7 +101,7 @@ test('sourced release status, directed release targets and episode kinds keep th
   const mainStory = await concept(episodeTypes, 'https://rezics.com/schemes/bangumi/episode-types/0', 'Main story');
   const special = await concept(episodeTypes, 'https://rezics.com/schemes/bangumi/episode-types/1', 'Special');
 
-  const work = await fixture.createSubject('wd:Q689445', 'Visual novel work');
+  const work = await fixture.createSubject('schema:VideoGame', 'Visual novel work');
   await adopted(work, discoveryStatement('schema:creativeWorkStatus', finished.id));
   const prior = await fixture.createSubject('wd:Q20631656', 'Prior complete release');
   const current = await fixture.createSubject('wd:Q20631656', 'Current trial release');

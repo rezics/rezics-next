@@ -2,7 +2,7 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { candidateContext, candidateFailure, type CandidateFailure } from '../visit-host-port';
-import { relationFields } from '../../../subject/relation-candidates';
+import { graphRelationFields } from '../../../subject/relation-candidates';
 
 /** Native graph.ts: per-expansion neighbour page, not a vertex or whole-graph cap. */
 export const GRAPH_DEPTHS = [1, 2] as const;
@@ -213,7 +213,7 @@ export function mergeGraphPage(current: GraphPage, extra: GraphPage, branch: Gra
 
 function relationOptions(release: Definitions, type: string, locale: string, counts: NativeCounts): GraphRelation[] {
   const counted = counts.properties ?? {};
-  return relationFields(release as Release, type, locale).flatMap((field) => {
+  return graphRelationFields(release as Release, type, locale).flatMap((field) => {
     const property = release.properties[field.id];
     const inverse = property?.relation?.inverseLabels ? pickText(property.relation.inverseLabels, locale) : null;
     const tally = counted[field.id];

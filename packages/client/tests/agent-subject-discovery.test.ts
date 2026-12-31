@@ -485,3 +485,37 @@ test('Book discovery supplies ready-to-use band conditions without adding an adv
   const body = { ...selection, languages: ['en'], descriptions: true, emptyRecovery: false, limit: 10 };
   expect(queries).toEqual([body, { ...body, cursor: 'later' }]);
 });
+
+test('the agent distinguishes represented games from the single application of an upstream release', async () => {
+  const describe = (typeId: string, propertyId: string, target: string) => {
+    const agent = rezicsAgent({
+      origin,
+      topics: ['subjects'],
+      fetch: (async () =>
+        Response.json({
+          typeId,
+          definition: { properties: [propertyId] },
+          properties: {
+            [propertyId]: {
+              datatype: 'wikibase-item',
+              labels: { en: 'Release of' },
+              targets: [target],
+              multivalued: false,
+              relation: { group: 'derivation' },
+            },
+          },
+        })) as typeof fetch,
+    });
+    return agent.call('subject_describe', { typeId, propertyId });
+  };
+  expect(await describe('rezics:SoftwareRelease', 'rezics:releaseOfSoftware', 'schema:SoftwareApplication')).toMatchObject({
+    role: { kind: 'release', application: { direction: 'forward' } },
+    properties: [{ relation: true, multivalued: false, slot: { kind: 'property' } }],
+  });
+  expect(await describe('wd:Q20631656', 'schema:exampleOfWork', 'schema:CreativeWork')).toMatchObject({
+    role: { kind: 'release', works: { direction: 'forward' } },
+    properties: [
+      { relation: true, multivalued: true, slot: { kind: 'target' }, targets: ['schema:VideoGame', 'wd:Q209163'] },
+    ],
+  });
+});

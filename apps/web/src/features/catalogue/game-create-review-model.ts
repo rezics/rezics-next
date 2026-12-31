@@ -84,10 +84,9 @@ export function applyGameCreateReuse(
 }
 
 /** Grain follows the current Type descriptor; admission stays on gameType/gameDefinitions. */
-export function gameCreateGrain(release: Release, type: string): GameCreateGrain {
-  const bases = release.types[type]?.bases ?? [];
-  if (type === 'wd:Q20631656' || bases.includes('wd:Q20631656')) return 'release';
-  if (type === 'wd:Q209163' || bases.includes('wd:Q209163')) return 'addon';
+export function gameCreateGrain(type: string): GameCreateGrain {
+  if (type === 'wd:Q20631656') return 'release';
+  if (type === 'wd:Q209163') return 'addon';
   return 'work';
 }
 

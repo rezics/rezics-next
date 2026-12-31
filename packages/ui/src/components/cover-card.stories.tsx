@@ -1,4 +1,4 @@
-import { storyCover } from '../../../../scripts/storybook/media.ts';
+import { artworkCover, storyCover } from '../../../../scripts/storybook/media.ts';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
 import { ChoiceField } from '../patterns/choice-field';
@@ -15,29 +15,31 @@ const subjects = [
     id: 'book',
     title: 'The Moon over Port Meridian and Other Stories from the Bay',
     types: ['schema:Book'],
-    art: 'moon',
+    illustrated: true,
   },
-  { id: 'album', title: '夜空中最亮的星與漫長旅途的故事', types: ['schema:MusicAlbum'], art: 'fireworks' },
-  { id: 'other', title: 'Night Crossing', types: ['schema:Book'], art: 'bridge' },
-  { id: 'four', title: '四季', types: ['schema:MusicAlbum'], art: 'mountains' },
-  { id: 'person', title: 'The Painter', types: ['schema:Person'], art: 'portrait' },
-  { id: 'organization', title: 'Haru Works', types: ['schema:Organization'], art: 'lamp' },
+  { id: 'album', title: '夜空中最亮的星與漫長旅途的故事', types: ['schema:MusicAlbum'], illustrated: true },
+  { id: 'other', title: 'Night Crossing', types: ['schema:Book'], illustrated: true },
+  { id: 'four', title: '四季', types: ['schema:MusicAlbum'], illustrated: true },
+  { id: 'person', title: 'The Painter', types: ['schema:Person'], illustrated: true },
+  { id: 'organization', title: 'Haru Works', types: ['schema:Organization'], illustrated: true },
   { id: 'recipe', title: 'Miso soup', types: ['schema:Recipe'] },
-  { id: 'screen', title: '波の下', types: ['schema:Movie'], art: 'wave' },
+  { id: 'screen', title: '波の下', types: ['schema:Movie'], illustrated: true },
 ];
 const ratio = sharedRatio(subjects);
-function cardCover(subject: (typeof subjects)[number], mode?: unknown) {
-  return { subject, ...(subject.art ? storyCover(subject.art, mode) : { cover: null, src: () => '' }) };
+function cardCover(subject: (typeof subjects)[number]) {
+  // The final card demonstrates fitting an entire wide print in a portrait frame.
+  if (subject.id === 'screen') return { subject, ...artworkCover('wave') };
+  return { subject, ...(subject.illustrated ? storyCover(subject.id) : { cover: null, src: () => '' }) };
 }
 
-const cards = (mode?: unknown, remove?: () => void) =>
+const cards = (remove?: () => void) =>
   subjects.map((subject, index) => (
     <CoverCard
       key={subject.id}
       href={`/${subject.id}`}
       title={subject.title}
       titleLang={subject.id === 'screen' ? 'ja' : index === 1 || index === 3 ? 'zh' : 'en'}
-      cover={cardCover(subject, mode)}
+      cover={cardCover(subject)}
       secondary={index === 0 ? 'Rin Mori' : index === 1 ? '陳初' : undefined}
       progress={index === 0 ? { value: 0.42, label: '42%' } : undefined}
       state={index === 1 ? 'Reading' : undefined}
@@ -59,7 +61,7 @@ async function cardActions() {
   return { panel, remove: within(panel).getByRole(isSheet ? 'button' : 'menuitem', { name: 'Remove' }) };
 }
 
-function ShelfGrid({ mode }: { mode: unknown }) {
+function ShelfGrid() {
   const [removed, setRemoved] = useState(false);
   return (
     <>
@@ -71,18 +73,18 @@ function ShelfGrid({ mode }: { mode: unknown }) {
           </Button>
         </div>
       )}
-      <CoverGrid ratio={ratio}>{cards(mode, () => setRemoved(true)).slice(removed ? 1 : 0)}</CoverGrid>
+      <CoverGrid ratio={ratio}>{cards(() => setRemoved(true)).slice(removed ? 1 : 0)}</CoverGrid>
     </>
   );
 }
 
 export const Grid: Story = {
-  render: (_, { globals }) => <ShelfGrid mode={globals.media} />,
+  render: () => <ShelfGrid />,
 };
 
 export const GridInteraction: Story = {
   tags: ['!dev', '!autodocs'],
-  render: () => <ShelfGrid mode="pinned" />,
+  render: () => <ShelfGrid />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const container = canvasElement.querySelector<HTMLElement>('.\\@container')!;
@@ -128,9 +130,9 @@ export const GridInteraction: Story = {
 export const Row: Story = {
   name: 'Work Shelf',
   parameters: { padded: false },
-  render: (_, { globals }) => (
+  render: () => (
     <CoverRow ratio={ratio} label="Work shelf">
-      {cards(globals.media)}
+      {cards()}
     </CoverRow>
   ),
   async play({ canvasElement }) {
@@ -230,9 +232,9 @@ export const Shelf: Story = {
   args: { density: 'medium' },
   argTypes: { density: { control: 'inline-radio', options: ['small', 'medium', 'large'] } },
   parameters: { controls: { include: ['density'] } },
-  render: ({ density }, { globals }) => (
+  render: ({ density }) => (
     <CoverGrid ratio={ratio} density={density}>
-      {cards(globals.media)}
+      {cards()}
     </CoverGrid>
   ),
 };

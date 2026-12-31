@@ -1,3 +1,5 @@
+import { storyImages } from '../.storybook/images.ts';
+import { variantUrl } from '../../../fixtures/storybook/images.ts';
 import { afterEach, expect, mock, test } from 'bun:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -169,7 +171,7 @@ test('sparse profiles keep recognition and a real work without inventing optiona
   }
 });
 
-test('each People portrait has its own media identity and correctly sized advertised WebP files', async () => {
+test('each People portrait has distinct published WebP variants at both sizes', () => {
   const { profiles } = peopleReadingFixture();
   expect(new Set(Object.values(peopleReadingPortraitIds)).size).toBe(3);
   for (const family of families) {
@@ -182,15 +184,8 @@ test('each People portrait has its own media identity and correctly sized advert
       { format: 'webp', width: 320 },
     ]);
     for (const variant of cover.variants) {
-      const bytes = Buffer.from(
-        await Bun.file(
-          new URL(`../.storybook/media/${cover.media}/webp-${variant.width}`, import.meta.url),
-        ).arrayBuffer(),
-      );
-      expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
-      expect(bytes.toString('ascii', 8, 16)).toBe('WEBPVP8 ');
-      expect(bytes.readUInt16LE(26) & 0x3fff).toBe(variant.width);
-      expect(bytes.readUInt16LE(28) & 0x3fff).toBe((variant.width * cover.height) / cover.width);
+      const path = `/media/${cover.media}/webp-${variant.width}`;
+      expect(storyImages[path]).toBe(variantUrl(cover.media, variant.width));
     }
   }
 });

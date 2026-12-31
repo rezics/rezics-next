@@ -507,6 +507,10 @@ export function SearchResultsRegion({
                   restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
                   emptyAction={bookRecoveryAction}
                 />
+              ) : result?.subjects.length === 0 && next ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {m.search_recovery_sparse({}, options)}
+                </p>
               ) : result?.subjects.length === 0 ? (
                 <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
               ) : (

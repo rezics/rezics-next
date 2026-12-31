@@ -4,6 +4,10 @@ The [ordinary CLI](providers.md) accepts public COPY archives. The selected deve
 uses current reviewed catalogue dependencies. A private export uses the [Library caller](#private-list-preview)
 and its own consent, review and retention rules.
 
+A `vN` work is a game. An `rN` release keeps its own Subject and links to verified works.
+[Review an existing game](graph.md#bind-two-reviewed-game-identifiers) before importing its second
+identifier. Visual-novel classification has a separate reviewed genre decision.
+
 ## Pin the capture
 
 [Archive acquisition](../src/providers/vndb/vndb-snapshot.ts) checks one `TIMESTAMP` file of at most

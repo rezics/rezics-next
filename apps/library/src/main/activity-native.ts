@@ -1,4 +1,5 @@
 import { createKernelClient } from '@rezics/client';
+import { acceptsProfileDecimal, MAX_PROGRESS_MEASURES, type ProgressScalarMeasure } from '@rezics/progress';
 import type { ActivityView, Delivery } from '../shared/activity-cloud';
 import type { CloudContext } from './cloud-context';
 import { ActivityError, rating, requireActivity, revision, uuid, type Pending } from './activity-store';
@@ -56,6 +57,33 @@ async function native(ctx: CloudContext, accountId: string, scopes: string[], fe
   const client = createKernelClient(root, { fetch: grant.signedFetch(fetcher) });
   const signal = AbortSignal.any([grant.signal, AbortSignal.timeout(15_000)]);
   return { client, options: { fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'error' } as const } };
+}
+
+// Keep one ordered projection for single- and multi-measure scalar sessions.
+function sessionMeasures(row: ProgressScalarMeasure & { mode: string; measures?: ProgressScalarMeasure[] }) {
+  if (row.mode !== 'scalar_amount') return [];
+  const measures = row.measures === undefined ? [row] : row.measures;
+  requireActivity(
+    Array.isArray(measures) &&
+      measures.length > 0 &&
+      measures.length <= MAX_PROGRESS_MEASURES &&
+      measures[0]?.unit === row.unit &&
+      measures[0].amount === row.amount &&
+      measures[0].total === row.total,
+  );
+  const seen = new Set<string>();
+  return measures.map(({ unit, amount, total }) => {
+    requireActivity(
+      typeof unit === 'string' &&
+        unit.length > 0 &&
+        unit.length <= 64 &&
+        !seen.has(unit) &&
+        (amount === null || acceptsProfileDecimal({}, amount)) &&
+        (total === null || acceptsProfileDecimal({}, total)),
+    );
+    seen.add(unit);
+    return { unit, amount, total };
+  });
 }
 
 type Page = { view: ActivityView; next: string | null };
@@ -127,18 +155,24 @@ export async function readNative(
       success(status, [200]);
       requireActivity(data && Array.isArray(data.progressSessions) && data.progressSessions.length <= 20);
       const sessions = data.progressSessions.map((row) => {
-        const { id, revision: version, state, unit, mode, amount, total, startedAt, versionSubjectId } = row;
+        const { id, revision: version, state, unit, mode, startedAt, versionSubjectId } = row;
         requireActivity(
           row.subjectId === subjectId &&
             uuid(id) &&
             revision(version) &&
             [state, unit, mode, startedAt].every((value) => typeof value === 'string' && value.length <= 120) &&
-            (versionSubjectId === null || uuid(versionSubjectId)) &&
-            [amount, total].every(
-              (value) => value === null || (typeof value === 'string' && Number.isFinite(Number(value))),
-            ),
+            (versionSubjectId === null || uuid(versionSubjectId)),
         );
-        return { id, revision: version, state, unit, mode, amount, total, startedAt, versionSubjectId };
+        return {
+          id,
+          revision: version,
+          state,
+          unit,
+          mode,
+          measures: sessionMeasures(row),
+          startedAt,
+          versionSubjectId,
+        };
       });
       return { view: { kind, sessions }, next: data.next };
     }
@@ -247,16 +281,21 @@ export async function sendNative(ctx: CloudContext, account: string, item: Pendi
       return;
     }
     case 'start': {
+      const [unit, additional] = change.units;
       const { status, data } = await client.progressSessions.post(
-        { subjectId, mode: 'scalar_amount', unit: change.unit },
+        { subjectId, mode: 'scalar_amount', unit, ...(additional && { additionalMeasures: [{ unit: additional }] }) },
         write,
       );
       success(status, [201]);
       requireActivity(
         data?.progressSession.subjectId === subjectId &&
           uuid(data.progressSession.id) &&
-          data.progressSession.unit === change.unit &&
+          data.progressSession.unit === unit &&
           revision(data.progressSession.revision),
+      );
+      const measures = sessionMeasures(data.progressSession);
+      requireActivity(
+        measures.length === change.units.length && measures.every((measure, i) => measure.unit === change.units[i]),
       );
       return;
     }
@@ -267,7 +306,7 @@ export async function sendNative(ctx: CloudContext, account: string, item: Pendi
       const body = { revision: change.revision };
       const { status, data } =
         change.kind === 'record'
-          ? await resource.$record.post({ ...body, amount: change.amount }, write)
+          ? await resource.$record.post({ ...body, measureId: change.unit, amount: change.amount }, write)
           : change.kind === 'complete'
             ? await resource.$complete.post(body, write)
             : await resource.$abandon.post(body, write);
@@ -277,6 +316,10 @@ export async function sendNative(ctx: CloudContext, account: string, item: Pendi
           data.progressSession.subjectId === subjectId &&
           revision(data.progressSession.revision),
       );
+      if (change.kind === 'record') {
+        const measure = sessionMeasures(data.progressSession).find(({ unit }) => unit === change.unit);
+        requireActivity(measure?.amount === change.amount);
+      }
     }
   }
 }

@@ -2,7 +2,7 @@ import { createKernelClient } from '@rezics/client';
 import { assetShelfTypes, isAssetShelf, kernelCatalogue } from '@rezics/client/distribution';
 import { readCatalogueFiles } from '@rezics/distribution/catalogue';
 import { localeChain, PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
-import { rezicsSubjectIdPattern, validPlatformTitle } from '@rezics/launcher-contract';
+import { rezicsSubjectIdPattern, validPlatformTitle, videoGameType } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader, searchCatalogueSubjects } from '@rezics/launcher-core';
 import type {
   AssetEntry,
@@ -20,7 +20,7 @@ import type { CloudContext } from './cloud-context';
 
 type Session = { accountId: string; signal: AbortSignal };
 const limit = 24;
-const gameTypes = new Set(['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163']);
+const gameTypes = new Set([videoGameType, 'wd:Q20631656', 'wd:Q209163']);
 
 function problem(status: number): SourceProblem {
   switch (status) {
@@ -186,7 +186,7 @@ async function publicChoices(
     const page = await searchCatalogueSubjects(
       client,
       value,
-      types,
+      { types },
       ctx.locale,
       localeChain(ctx.locale),
       signal,

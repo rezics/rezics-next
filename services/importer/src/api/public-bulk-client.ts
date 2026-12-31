@@ -39,6 +39,7 @@ type PublicationReadMode = 'after-create' | 'after-adoption';
 export type PublicBulkClient = Readonly<{
   readSubject(id: string, signal?: AbortSignal, mode?: PublicationReadMode): Promise<ReviewedSubjectRead>;
   readSelectedSynopsis(id: string, query: string, signal?: AbortSignal): Promise<ReviewedSubjectRead>;
+  readGameGenres?(): Promise<readonly { member: string; id: string }[]>;
   readSubjectRelations?(
     id: string,
     property: string,
@@ -333,6 +334,23 @@ export function createPublicBulkClient(options: Parameters<typeof createBoundedP
     },
     async readSelectedSynopsis(id, query, signal) {
       return readCurrentSubject(read, origin, id, signal, query);
+    },
+    async readGameGenres() {
+      const response = await read(new URL('/v1/subjects/game-genres', origin).href);
+      if (!response.ok) throw new Error(`Public game genre read returned ${response.status}`);
+      const body: unknown = await response.json();
+      if (!isRecord(body) || !Array.isArray(body.items) || body.items.length > 256)
+        throw new TypeError('Invalid public game genre list');
+      return body.items.map((item: unknown) => {
+        if (
+          !isRecord(item) ||
+          typeof item.member !== 'string' ||
+          typeof item.id !== 'string' ||
+          !subjectId.test(item.id)
+        )
+          throw new TypeError('Invalid public game genre');
+        return { member: item.member, id: item.id };
+      });
     },
     async readSubjectRelations(id, property, cursor) {
       if (!subjectId.test(id)) throw new TypeError('Invalid public subject identity');

@@ -1,4 +1,5 @@
-import type { VideoPlayback } from '@rezics/definitions/video';
+import { imageUrl } from '../media/cover-src';
+import { videoPreviewName, type VideoPlayback, type VideoPreview } from '@rezics/definitions/video';
 import type Hls from 'hls.js';
 
 export type PlaybackFault = 'access' | 'media' | 'unsupported';
@@ -18,9 +19,16 @@ const resourcePath = /^(\/media\/video\/play\/(?!\.{1,2}\/)[A-Za-z0-9_.-]{1,4096
 
 /** The preplay handle serves one image. Never use provider artwork or guess a stream URL. */
 export function videoPoster(url?: string) {
-  return url && /^\/media\/video\/play\/[A-Za-z0-9_-]{1,4096}\/t(?:[1-9]|[1-5]\d|6[0-4])-1\.jpg$/u.test(url)
-    ? url
-    : undefined;
+  if (!url) return;
+  const name = resourcePath.exec(url)?.[2];
+  if (name && /^t(?:[1-9]|[1-5]\d|6[0-4])-1\.jpg$/u.test(name)) return imageUrl(url);
+}
+
+export function videoPreviewImage(sheet: VideoPreview | undefined, ms: number) {
+  if (!sheet || typeof sheet.baseUrl !== 'string' || !Number.isFinite(ms) || sheet.trackId > 64) return;
+  if (![sheet.trackId, sheet.intervalMs, sheet.count].every((n) => Number.isSafeInteger(n) && n > 0)) return;
+  const url = sheet.baseUrl + videoPreviewName(sheet, ms);
+  if (resourcePath.exec(url)?.[1] === sheet.baseUrl) return imageUrl(url);
 }
 
 /** Only the current handle's closed namespace can supply the native element, captions or previews. */

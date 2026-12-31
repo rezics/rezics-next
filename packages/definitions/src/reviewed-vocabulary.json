@@ -1112,5 +1112,69 @@
         "citations": ["https://rezics.com/schemes/chapter-kind"]
       }
     ]
+  },
+  {
+    "key": "game-genre-scheme",
+    "schemeURI": "https://rezics.com/schemes/game-genre",
+    "literalMember": "",
+    "type": "skos:ConceptScheme",
+    "labels": {
+      "en": "Video game genre",
+      "de": "Videospielgenre",
+      "es": "Género de videojuegos",
+      "fr": "Genre de jeu vidéo",
+      "ja": "ゲームジャンル",
+      "ko": "비디오 게임 장르",
+      "zh-Hans": "游戏类型",
+      "zh-Hant": "遊戲類型"
+    },
+    "metadata": {
+      "name": "REZICS video game genres",
+      "url": "https://rezics.com/schemes/game-genre"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "https://rezics.com/schemes/game-genre",
+        "citations": ["https://rezics.com/schemes/game-genre"]
+      }
+    ]
+  },
+  {
+    "key": "game-genre-visual-novel",
+    "schemeURI": "https://rezics.com/schemes/game-genre",
+    "literalMember": "visual-novel",
+    "type": "skos:Concept",
+    "labels": {
+      "en": "Visual novel",
+      "de": "Visual Novel",
+      "es": "Novela visual",
+      "fr": "Visual novel",
+      "ja": "ビジュアルノベル",
+      "ko": "비주얼 노벨",
+      "zh-Hans": "视觉小说",
+      "zh-Hant": "視覺小說"
+    },
+    "metadata": {
+      "name": "REZICS visual novel genre",
+      "url": "https://rezics.com/schemes/game-genre/visual-novel",
+      "licence": {
+        "id": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "attribution": "Wikidata contributors, structured Q689445 meaning only"
+    },
+    "facts": [
+      {
+        "property": "schema:sameAs",
+        "value": "http://www.wikidata.org/entity/Q689445",
+        "citations": ["https://www.wikidata.org/wiki/Q689445"]
+      },
+      {
+        "property": "skos:inScheme",
+        "target": "game-genre-scheme",
+        "citations": ["https://rezics.com/schemes/game-genre"]
+      }
+    ]
   }
 ]

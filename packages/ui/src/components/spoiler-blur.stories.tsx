@@ -1,3 +1,4 @@
+import { swatchSrc } from '../stories/media-fixtures.ts';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -221,17 +222,15 @@ export const DeferredInteraction: Story = {
 };
 
 const portrait: CoverSummary = {
-  media: 'portrait',
-  width: 32,
-  height: 32,
-  placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#5f6b80' },
-  variants: [{ format: 'webp', width: 32 }],
+  media: 'swatch',
+  width: 30,
+  height: 45,
+  placeholder: { thumbhash: '', color: '#5a4632' },
+  variants: [{ format: 'webp', width: 30 }],
   focalPoint: null,
   credit: null,
   withheld: 'suitability',
 };
-const swatch = () =>
-  `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#5f6b80"/></svg>')}`;
 
 export const NestedMedia: Story = {
   args: { allowRehide: true },
@@ -239,13 +238,19 @@ export const NestedMedia: Story = {
     <div className="max-w-xs">
       <SpoilerBlur {...args}>
         <div className="flex items-center gap-4">
-          <Cover subject={subject} cover={portrait} src={swatch} size="xs" suitability="blur" />
+          <Cover
+            subject={subject}
+            cover={portrait}
+            src={(media, format, width) => swatchSrc({ media, format, width })}
+            size="xs"
+            suitability="blur"
+          />
           <MediaImage
-            media="sample"
-            width={32}
-            height={32}
+            media={portrait.media}
+            width={portrait.width}
+            height={portrait.height}
             variants={portrait.variants}
-            src={swatch}
+            src={swatchSrc}
             sizes="32px"
             alt="Colour sample"
           />

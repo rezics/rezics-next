@@ -1,4 +1,5 @@
 import {
+  isProjectedRelation,
   relationHasTargetSlot,
   statementRelationSlot,
   type DataType,
@@ -59,7 +60,7 @@ export function factDataTypes(release: Release, facts: readonly ItemFactRow[]): 
 
 export function isRelationProperty(release: Release, property: string): boolean {
   const definition = release.properties[property];
-  if (!definition || !relationHasTargetSlot(property, definition.relation)) return false;
+  if (!definition || !isProjectedRelation(property, definition.relation)) return false;
   if (definition.relation?.group !== 'classification') return true;
   return (
     (property !== 'wdt:P106' || release.types['schema:Person']?.properties.includes(property) === true) &&

@@ -61,8 +61,8 @@ Canonical entries for published Book examples
 
 The Book module answers the released read plans, including ordinary continuations; it keeps work, edition,
 series and catalogue interlude identities separate. Interlude metadata does not promise hosted chapter text.
-Web serves its own `.storybook/media/` and the [shared catalogue artwork](../../../fixtures/storybook/media)
-at `/media/`. See [Storybook media](../../../fixtures/storybook/README.md) for external sources and crops.
+The [Storybook image table](../.storybook/images.ts) maps published example variants to
+[online sources](../../../fixtures/storybook/README.md). Keep the native media identity on the record.
 Personal library and vote writes read back per
 subject for the mounted visit; the limited member receives native write denials without changing saved state.
 Opt-in preview navigation keeps related-page links and GET forms in the mounted application router, including
@@ -109,7 +109,7 @@ pins transport, released views, locale readback and isolation across retired vis
 
 The canonical screen showcase lives at **Subjects → Screen Works → Film and TV**, with stable `pages-library-anime--*` IDs.
 Its invented production, The Last Observatory, has three exact Season identities, 28 exact Episode identities,
-a companion film, people, characters, original local vector/WebP art and synthetic community writing. All fixtures
+a companion film, people, characters, original artwork on R2 and synthetic community writing. All fixtures
 illustrate installed contracts; none is a provider recording or native API acceptance. Every entry shares canonical
 IDs across locale, theme and viewport globals. The common Subject shell and released composition serve all tabs.
 The main story has no play sequence: navigation and tab changes are deliberate reader actions.
@@ -128,13 +128,13 @@ Canonical Anime entries for the existing Web publisher:
 `src/kernel/fixtures/anime-showcase.ts` owns the shared identities and asserted graph;
 `src/kernel/fake/anime-showcase.ts` answers the released page/read contracts and native continuation shapes.
 The [page owner](../src/features/pages/work-readers.md#routed-anime-reading) owns reading composition and disclosure.
-Artwork is authored SVG with local 320/640 WebP variants, exact dimensions and CC0 credit in cover summaries;
-there is no external image dependency or CSS cover overlay. Publication remains with the existing Web publisher.
+Cover summaries give exact dimensions and CC0 credit for the 320 and 640 px WebP variants on R2.
+Publication remains with the Web publisher.
 
 ## Game product review
 
 The canonical Game product visit is `pages-library-games--main` in `src/stories/subjects/games/game-showcase.stories.tsx`.
-Harbour Lights is a synthetic CC0 catalogue with original local covers, six distinct software releases, native
+Harbour Lights is a synthetic CC0 catalogue with original covers on R2, six distinct software releases, native
 exact/partial/TBA dates, creators, characters, story acts, related games, community reviews and collections.
 Every installed tab uses the released composition and ordinary application loaders. The existing `PageStory`
 router also handles preview new-tab links; personal library and score changes read back per Subject.
@@ -211,9 +211,9 @@ database, search node or development Kernel.
 
 The thread and subject recordings carry story content the recorder keeps when it re-records: the thread's `subjectIds`,
 a cover `summary` on the recorded subject and a second recorded subject without a cover (`subject-uncovered.json`), so
-the thread page shows an image and a placeholder. The one cover image is generated, not copied, and lives in
-`.storybook/media/`, which Storybook serves at `/media/`. The recordings hold only the kernel contract's fields; the
-Storybook kernel adds the board row's reply count and last activity time, derived from the recorded posts.
+the thread page shows an image and a placeholder. The generated cover comes from R2.
+The recordings hold only the kernel contract's fields. The Storybook kernel derives the board row's reply
+count and last activity time from the recorded posts.
 
 The four `board-realm*.json` recordings use the native Realm publication place. They cover the Realm,
 its discussion list, one thread and that thread's posts. To rewrite only those responses, run the
@@ -235,8 +235,15 @@ locale and theme screenshot matrix in the review workflow.
 
 [The recorder](../scripts/record.ts) has a fixed set of fixtures, including the Subject, missing Subject,
 board, thread pages, posts and matching and empty searches. See the workflow above for additional setup.
-It writes status and JSON under `src/kernel/recorded/`. A named selection limits the output files. The
-`my-realms` selection alone returns its one file. Other requests return the recording directory.
+Native recording uses a private view of the Kernel SQL analysis cache for the disposable schema.
+The listener and worker share that view until shutdown. The recorder writes status and JSON under
+`src/kernel/recorded/`. A named selection limits the output files.
+Use `bun run --cwd apps/web record -- home-page` for the eight localized Home responses. The recorder
+publishes the reviewed genre in a disposable database and creates games with actual selected statements.
+Home runs the link consumer for the affected partitions before reading reviewed Subjects and indexing
+the games. Each locale must return exactly the classified works. A plain indexed title cannot exercise
+the genre filter. This selection skips unrelated Library and Studio setup. The `my-realms` selection
+returns one file. Other remote requests return the recording directory.
 `WEB_RECORD_OUTPUT` sets the native write directory. The declared artifact returns still use the standard paths.
 
 ## Screenshots

@@ -83,7 +83,7 @@ export const readDefinitionGuide = createServerFn({ method: 'GET' })
         data.address,
         (digest) => readReleaseForCaller({ client, ...(digest ? { digest } : {}), headers }),
         () => readGuideDirectory(client, data.locale, '', undefined, headers),
-        (typeId) => readGuideType(client, typeId, data.locale, headers),
+        (typeId) => readGuideType(client, typeId, data.locale, headers, data.address.property),
         () => fetchGuideActiveDigest(client, headers),
       ),
     );

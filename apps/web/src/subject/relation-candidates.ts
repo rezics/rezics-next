@@ -1,7 +1,12 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { PropertyDefinition, Release, TypeDefinition } from '@rezics/definitions';
 import { checkStatementInput } from '@rezics/definitions/validate';
-import { effectiveRelationTargets, relationHasTargetSlot, statementRelationSlot } from '@rezics/definitions/contract';
+import {
+  effectiveRelationTargets,
+  isProjectedRelation,
+  relationHasTargetSlot,
+  statementRelationSlot,
+} from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import {
   candidateContext,
@@ -124,6 +129,20 @@ export function relationFields(
   typeOrLocale: string,
   selectedLocale?: string,
 ): RelationField[] {
+  return releasedFields(metadata, typeOrLocale, selectedLocale, relationHasTargetSlot);
+}
+
+/** A release's single parent is a graph edge even though its editorial slot has no target key. */
+export function graphRelationFields(release: Release, type: string, locale: string): RelationField[] {
+  return releasedFields(release, type, locale, isProjectedRelation);
+}
+
+function releasedFields(
+  metadata: RelationTypeDescriptor | Release,
+  typeOrLocale: string,
+  selectedLocale: string | undefined,
+  includes: typeof isProjectedRelation,
+): RelationField[] {
   const descriptor = selectedLocale === undefined ? (metadata as RelationTypeDescriptor) : undefined;
   const release = selectedLocale === undefined ? undefined : (metadata as Release);
   const locale = selectedLocale ?? typeOrLocale;
@@ -138,12 +157,7 @@ export function relationFields(
     .flatMap((id) => {
       const property = properties[id];
       const field = named(id);
-      if (
-        !field ||
-        property?.datatype !== 'wikibase-item' ||
-        !property.relation ||
-        !relationHasTargetSlot(id, property.relation)
-      )
+      if (!field || property?.datatype !== 'wikibase-item' || !property.relation || !includes(id, property.relation))
         return [];
       return [
         {

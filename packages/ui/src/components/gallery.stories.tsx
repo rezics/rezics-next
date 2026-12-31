@@ -1,3 +1,4 @@
+import { artworkUrl } from '../../../../fixtures/storybook/images.ts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { storyImage } from '../../../../scripts/storybook/media.ts';
@@ -27,7 +28,7 @@ const trailer = {
   medium: 'video',
   title: 'Sample video',
 } satisfies GalleryEntry;
-const observatory = new URL('../stories/gallery-observatory.webp', import.meta.url).href;
+const observatory = artworkUrl('gallery-observatory');
 
 const meta = {
   title: 'Media/Gallery',
@@ -77,20 +78,21 @@ export const ImageAndTrailer: Story = {
 };
 
 export const Filmstrip: Story = {
-  render: (args, { globals }) => {
-    const image = (key: string) => storyImage(key, globals.media);
-    const frames = ['mountains', 'garden', 'bridge', 'wave'].map((id) => ({
+  render: (args) => {
+    const frames = ['frame-1', 'frame-2', 'frame-3', 'frame-4'].map((id) => ({
       id,
       kind: 'image' as const,
-      title: image(id).alt,
+      title: storyImage(id).alt,
     }));
     return (
       <Gallery
         {...args}
         entries={[...frames, trailer]}
         navigation="filmstrip"
-        renderImage={({ id, title }) => <img src={image(id).src} alt={title} className="size-full object-contain" />}
-        renderThumbnail={({ id }) => <img src={image(id).src} alt="" />}
+        renderImage={({ id, title }) => (
+          <img src={storyImage(id).src} alt={title} className="size-full object-contain" />
+        )}
+        renderThumbnail={({ id }) => <img src={storyImage(id).src} alt="" />}
       />
     );
   },

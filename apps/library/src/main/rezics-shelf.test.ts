@@ -126,11 +126,13 @@ test('rejects forged inputs, endpoint mismatches and verification URLs before an
 });
 
 test('explicit cancellation and window teardown abort only the matching request, including a live shelf read', async () => {
+  const genre = '018943aa-abcd-4abc-9abc-0123456789ac';
   const reading = Promise.withResolvers<AbortSignal>();
   const { handlers, abandonRendererRequests, resume, requests } = setup([
     response(offer),
     response(offer),
     response(grant),
+    response({ items: [{ id: genre, member: 'visual-novel', labels: { en: 'Visual novel' } }] }),
     async (signal) => {
       reading.resolve(signal);
       await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -149,7 +151,8 @@ test('explicit cancellation and window teardown abort only the matching request,
   const result = handlers.finishRezicsShelf(second);
   resume();
   const signal = await reading.promise;
-  expect(requests.at(-1)?.url.searchParams.get('type')).toBe('wd:Q689445');
+  expect(requests.at(-1)?.url.searchParams.get('type')).toBe('schema:VideoGame');
+  expect(requests.at(-1)?.url.searchParams.get('genre')).toBe(genre);
   abandonRendererRequests();
   expect(signal.aborted).toBe(true);
   expect(await result).toEqual({ status: 'cancelled' });

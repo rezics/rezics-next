@@ -1063,7 +1063,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await click(within(second).getByRole('button', { name: m.correction_add() }));
     await type(within(second).getByRole('textbox', { name: m.correction_url() }), 'https://example.test/original');
     // Switching Type retains its own rows, independently of the terms.
-    await chooseSelect(select, fixture.release.types['wd:Q689445']!.labels.en!);
+    await chooseSelect(select, fixture.release.types['wd:Q20631656']!.labels.en!);
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(0);
     await chooseSelect(select, fixture.release.types['schema:VideoGame']!.labels.en!);
     const term = host.querySelector<HTMLInputElement>('#create-label-1')!;

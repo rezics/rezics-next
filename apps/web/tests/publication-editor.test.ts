@@ -151,6 +151,10 @@ test('only emitted profiles at work grain, exact work links, native ISBN and con
   expect(publicationProfiles(fixture.release, 'rezics:AnimeRelease', 'en')).toEqual([]);
   expect(publicationProfiles(fixture.release, 'schema:Person', 'en')).toEqual([]);
   expect(publicationProfiles(fixture.release, 'schema:VideoGame', 'ja')[0]?.id).toBe('wd:Q20631656');
+  expect(publicationProfiles(fixture.release, 'wd:Q209163', 'en')[0]?.id).toBe('wd:Q20631656');
+  // A broader work range still cannot authorize an application to acquire a game release.
+  fixture.release.types['schema:SoftwareApplication']!.bases.push('schema:CreativeWork');
+  expect(publicationProfiles(fixture.release, 'schema:SoftwareApplication', 'en')).toEqual([]);
   expect(publicationProfiles(fixture.release, 'schema:Movie', 'en')[0]?.relations).toEqual([
     'schema:exampleOfWork',
     'bf:hasPart',

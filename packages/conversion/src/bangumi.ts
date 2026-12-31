@@ -33,7 +33,7 @@ import {
   type ConversionContext,
 } from './support.ts';
 
-export const converter_revision = 'bangumi@17';
+export const converter_revision = 'bangumi@18';
 
 // Only these source fields are visited. Unknown/private subtrees are never traversed.
 // Projection bytes <=64 KiB; tags <=64 x 200 characters; titles <=500 characters;
@@ -199,7 +199,7 @@ function retainedFieldDiagnostics(
       code:
         field === 'date'
           ? 'unsupported_date_mapping'
-          : field === 'platform' && (record.type === 1 || record.type === 3 || record.type === 6)
+          : field === 'platform' && record.type !== 2
             ? 'source_platform_selects_profile'
             : field === 'series'
               ? 'source_series_selects_profile'
@@ -274,7 +274,7 @@ function convert(input: ConversionInput, context: ConversionContext, revision: s
     };
   }
   const profile = selectBangumiProfile(record);
-  if (profile.outcome === 'unknown_live_action_platform') {
+  if (profile.outcome !== 'selected') {
     envelope('facts');
     return {
       ...metadata,
@@ -285,7 +285,7 @@ function convert(input: ConversionInput, context: ConversionContext, revision: s
       diagnostics: [
         {
           pointer: '/platform',
-          code: 'unknown_live_action_platform',
+          code: profile.outcome,
         },
       ],
       coverAssets: [],
@@ -315,6 +315,7 @@ function convert(input: ConversionInput, context: ConversionContext, revision: s
     references: references(),
   });
   const bookTitleProfile = record.type === 1 && profile.type === 'schema:Book';
+  const game = profile.type === 'schema:VideoGame';
   const gameNames = record.type === 4 ? extractBangumiGameNames(record) : undefined;
   const extractedFields = gameNames ? undefined : extractBangumiTVAnimeEvidence(record, profile.type);
   const extractedNames = gameNames ?? extractedFields!;
@@ -334,7 +335,7 @@ function convert(input: ConversionInput, context: ConversionContext, revision: s
     facts.push(statement);
   }
   facts.push(...(extractedFields?.workEvidence ?? []).map((item) => fact(item.property, item.value)));
-  const gameWebDestinations = record.type === 4 ? projectBangumiGameWebDestinations(record.infobox) : undefined;
+  const gameWebDestinations = game ? projectBangumiGameWebDestinations(record.infobox) : undefined;
   const gameDestinationKeys = new Map<number, string>();
   for (const destination of gameWebDestinations?.destinations ?? []) {
     gameDestinationKeys.set(facts.length, `game-destination:${destination.field}:${destination.pointer}`);
@@ -343,7 +344,7 @@ function convert(input: ConversionInput, context: ConversionContext, revision: s
       references: references([recordUrl, `${recordUrl}#${destination.pointer}`]),
     });
   }
-  if (record.meta_tags?.includes('后宫')) {
+  if (profile.type !== 'schema:SoftwareApplication' && record.meta_tags?.includes('后宫')) {
     const reference = reviewedReferenceKey(bangumiPublicTagScheme, '后宫');
     const dictionary = context.resolvedReferences;
     if (dictionary && (typeof dictionary !== 'object' || utilTypes.isProxy(dictionary)))
@@ -374,12 +375,18 @@ function convert(input: ConversionInput, context: ConversionContext, revision: s
     }
   }
   const gameInfobox = scanBangumiGameInfobox(record);
-  const playerCount = bangumiGamePlayerCount(record, gameInfobox, { handledFields: [bangumiGameSourceGenreKey] });
+  const playerCount = game
+    ? bangumiGamePlayerCount(record, gameInfobox, { handledFields: [bangumiGameSourceGenreKey] })
+    : { facts: [], diagnostics: [], handledInfobox: false };
   const gamePublication = bangumiGamePublication(record, gameInfobox);
-  const gameSourceGenres = convertBangumiGameSourceGenres(record, metadata, recordUrl, context, gameInfobox);
+  const gameSourceGenres = game
+    ? convertBangumiGameSourceGenres(record, metadata, recordUrl, context, gameInfobox)
+    : { proposals: [], diagnostics: [] };
   let environment;
   try {
-    environment = bangumiGameEnvironment(record, context);
+    environment = game
+      ? bangumiGameEnvironment(record, context)
+      : { facts: [], diagnostics: [], handledInfobox: false };
   } catch (error) {
     if (error instanceof TypeError && error.message === 'invalid_reference_context')
       invalid('', 'invalid_reference_context');
@@ -556,6 +563,7 @@ export {
   bangumiGameEnvironmentSourceHost,
   type BangumiGameEnvironmentProperty,
 } from './bangumi-game-environment.ts';
+export { bangumiGameType, isBangumiVideoGame } from './bangumi-subject-profile.ts';
 export { selectBangumiBookProfile, type BangumiBookGrain } from './bangumi-book-profile.ts';
 export {
   bangumiGameSourceGenreReference,

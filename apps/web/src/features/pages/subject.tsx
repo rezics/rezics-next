@@ -7,9 +7,16 @@ import { relationDefinitions } from '../../subject/relations';
 import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { videoSource } from '../../video/passage';
+import { VideoComments, VideoCommentButton } from '../../video/comments';
 import { WatchLayout } from '../../video/watch-layout';
 import { subjectPresentation } from './subject-presentation';
-import { VideoDiscussion, VideoOverview, videoTools, videoType } from '../catalogue/subject-gallery/reading';
+import {
+  VideoDiscussion,
+  VideoOverview,
+  VideoRecommendations,
+  videoTools,
+  videoType,
+} from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { isAssetShelf } from '../../library/asset-shelf';
 import { AssetDiscovery, AssetLead, AssetOverview, assetDetail, projectAsset } from './asset-overview';
@@ -90,6 +97,7 @@ import { AlbumProfileEntry } from '../catalogue/album-profile-entry';
 import { SubjectTermsEntry } from '../catalogue/subject-terms-entry';
 import { PublicationEditorEntry } from '../catalogue/publication-editor-entry';
 import {
+  PAGE_GLOBAL_CONTEXT,
   planReads,
   platformRegistry,
   walkStructuralContent,
@@ -115,7 +123,7 @@ import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview, useSeriesReturn } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
 import { BookPrivacyRatingContext } from '../../library/subject-entry-state-review/rating';
-import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
+import { ReleaseRatings, editionRatingFacts, gameRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions, VideoMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from './subject-cover-report';
@@ -1108,8 +1116,10 @@ export function SubjectPage({
     read && page.catalogue?.type === read.subject.type
       ? recipePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
       : undefined;
+  const zoneVocabulary =
+    geographyZone && read ? subjectCatalogueTagDefinitions(read.subject, page.zoneSubjectVocabulary) : undefined;
   const releaseReading = read
-    ? releasePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
+    ? releasePublicationReading(read.subject, releasedDefinitions ?? zoneVocabulary, locale, publicationReader)
     : undefined;
   const gameReading = read
     ? gamePublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
@@ -1655,6 +1665,8 @@ export function SubjectPage({
         )
       : undefined;
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
+  // A Zone may name the current release's visible fields without importing the global page's other projections.
+  const referenceVocabulary = vocabulary ?? (read?.subject.type === gameReleaseType ? zoneVocabulary : undefined);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const subjectQuotes =
     overview &&
@@ -1730,12 +1742,28 @@ export function SubjectPage({
   const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
     (node) => node.type === 'ReviewList',
   )?.props.id;
-  const detailCommunity = detailTop && !readingOverview && !chapter;
-  const communityLinks = compactWatch
-    ? [{ view: 'discussion' }]
-    : (inlineViews || profileLead) && detailCommunity
-      ? readingCommunityDestinations(typeof reviewNode === 'string')
-      : [];
+  const bookTop = detailTop && bookOverview;
+  const video =
+    overview &&
+    !framed &&
+    read &&
+    !page.account &&
+    !read.account &&
+    videoSource(read.subject.type) &&
+    read.subject.context === factsContext
+      ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
+      : undefined;
+  const watch = detailTop && !bookTop && (video?.subject.type === videoType || compactWatch) && video;
+  const videoWork = watch && watch.subject.type === videoType ? watch : undefined;
+  const detailCommunity = detailTop && !readingOverview && !chapter && !videoWork;
+  const videoReviews = !compactWatch && typeof reviewNode === 'string';
+  const communityLinks = videoWork
+    ? readingCommunityDestinations(videoReviews)
+    : compactWatch
+      ? [{ view: 'discussion' }]
+      : (inlineViews || profileLead) && detailCommunity
+        ? readingCommunityDestinations(typeof reviewNode === 'string')
+        : [];
   // The profile's Details disclosure owns the full record. Keep the directory available on other views.
   const profileDetails =
     profileLead &&
@@ -1852,6 +1880,7 @@ export function SubjectPage({
       />
     ) : null;
   const watchDiscussion =
+    !videoWork &&
     compactWatch &&
     (inlineThreads ??
       (viewNavigation && (
@@ -1888,7 +1917,6 @@ export function SubjectPage({
       )}
     </>
   );
-  const bookTop = detailTop && bookOverview;
   const detailScope = detailTop
     ? JSON.stringify([
         page.subject,
@@ -2017,8 +2045,8 @@ export function SubjectPage({
       </p>
     ));
   const workTypeLabel =
-    read && vocabulary && !peopleFamily
-      ? fieldLabel(pageText(vocabulary.types[read.subject.type]?.labels, locale), locale).text
+    read && referenceVocabulary && !peopleFamily
+      ? fieldLabel(pageText(referenceVocabulary.types[read.subject.type]?.labels, locale), locale).text
       : undefined;
   const workPublication =
     detailTop && read && isPublicationWork(read.subject.type) ? (
@@ -2254,9 +2282,7 @@ export function SubjectPage({
       ? projectAsset({
           subject: read.subject,
           related: read.related,
-          definitions:
-            vocabulary ??
-            (geographyZone ? subjectCatalogueTagDefinitions(read.subject, page.zoneAssetVocabulary) : undefined),
+          definitions: vocabulary ?? zoneVocabulary,
           locale,
           reader: publicationReader,
           readerPreferencesPending,
@@ -2271,17 +2297,6 @@ export function SubjectPage({
     detailTop && geographyZone && read && isAssetShelf(read.subject.type)
       ? assetDetail(assetReading, viewHref('gallery'), () => select('overview'))
       : undefined;
-  const video =
-    overview &&
-    !framed &&
-    read &&
-    !page.account &&
-    !read.account &&
-    videoSource(read.subject.type) &&
-    read.subject.context === factsContext
-      ? { subject: read.subject, locale, reader: publicationReader, realm: realm ?? factsRealm }
-      : undefined;
-  const watch = detailTop && !bookTop && (video?.subject.type === videoType || compactWatch) && video;
   const MoreActions = watch && requestVideoRating ? VideoMoreActions : SubjectMoreActions;
   const PageLayout = watch ? WatchLayout : 'div';
   const detailLead =
@@ -2325,31 +2340,34 @@ export function SubjectPage({
           reviewCount,
           showRatings: () => select('overview'),
           menu: actions && (
-            <MoreActions
-              key={requestVideoRating ? detailScope : undefined}
-              {...(requestVideoRating ? { requestVideoRating } : {})}
-              placement="detail-lead"
-              bookActions={bookActions}
-              showFollow={!peopleFamily}
-              favoriteMode={chapter ? 'none' : undefined}
-              extraEntries={
-                video
-                  ? videoTools(video)
-                  : claimable
-                    ? [
-                        {
-                          type: 'link',
-                          label: m.agentclaim_claim({}, { locale: locale as never }),
-                          href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
-                        },
-                      ]
-                    : []
-              }
-              id={read.subject.id}
-              canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
-              verification={verification}
-              getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
-            />
+            <>
+              {videoWork && <VideoCommentButton locale={locale} />}
+              <MoreActions
+                key={requestVideoRating ? detailScope : undefined}
+                {...(requestVideoRating ? { requestVideoRating } : {})}
+                placement="detail-lead"
+                bookActions={bookActions}
+                showFollow={!peopleFamily}
+                favoriteMode={chapter ? 'none' : undefined}
+                extraEntries={
+                  video
+                    ? videoTools(video)
+                    : claimable
+                      ? [
+                          {
+                            type: 'link',
+                            label: m.agentclaim_claim({}, { locale: locale as never }),
+                            href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
+                          },
+                        ]
+                      : []
+                }
+                id={read.subject.id}
+                canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
+                verification={verification}
+                getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
+              />
+            </>
           ),
           summary: peopleFamily ? (
             <PeopleProfileContext locale={locale} detailsHref={profileDetails}>
@@ -2376,11 +2394,11 @@ export function SubjectPage({
           ) : (
             <>
               {platformOverview}
-              {vocabulary && (
+              {referenceVocabulary && (
                 <ReferenceFacts
                   subject={read.subject}
                   related={read.related}
-                  definitions={vocabulary}
+                  definitions={referenceVocabulary}
                   title={subjectPageTitle(page, locale)}
                   locale={locale}
                   link={ContextLink}
@@ -2391,8 +2409,34 @@ export function SubjectPage({
                 />
               )}
               {read.subject.type === gameReleaseType && <GameReleasePackages />}
+              {ratingTarget && (read.subject.type === gameReleaseType || read.subject.type === 'rezics:GameEdition') && (
+                <ReleaseRatings
+                  target={{
+                    ...ratingTarget,
+                    type: read.subject.type,
+                    facts: gameRatingFacts(composedSubjectRead(read).subject, locale),
+                  }}
+                />
+              )}
               {benchmarkEntry}
               {!chapter && factLinks}
+              {videoWork && viewNavigation && (
+                <ReadingCommunity
+                  {...viewNavigation}
+                  linksOnly
+                  community={page.community}
+                  queryKey={communityQueryKey}
+                  hasReviewSection={videoReviews}
+                  labels={{
+                    ...viewNavigation.labels,
+                    names: {
+                      ...viewNavigation.labels.names,
+                      discussion: m.video_watch_topics({}, { locale: locale as never }),
+                      reviews: m.video_watch_reviews({}, { locale: locale as never }),
+                    },
+                  }}
+                />
+              )}
             </>
           ),
         }
@@ -2927,7 +2971,7 @@ export function SubjectPage({
             {...(read.documents !== undefined ? { documents: read.documents } : {})}
           />
         ) : null}
-        {overview && read && !page.account && releaseReading && (!detailTop || !vocabulary) ? (
+        {overview && read && !page.account && releaseReading && (!detailTop || !referenceVocabulary) ? (
           <PublicationOverlayView
             reading={{ kind: 'release', fields: releaseReading.fields }}
             subject={read.subject}
@@ -3079,7 +3123,7 @@ export function SubjectPage({
           />
         ) : null}
         {video && !watch && <VideoOverview {...video} />}
-        {video && !compactWatch && video.subject.type === videoType && <VideoDiscussion {...video} />}
+        {video && !watch && video.subject.type === videoType && <VideoDiscussion {...video} />}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>
             <AlbumTrackOverview
@@ -3353,7 +3397,6 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
-        {compactWatch && video?.subject.type === videoType && <VideoDiscussion {...video} />}
         {presentation.layout === 'program' && (
           <>
             {comparison}
@@ -3412,7 +3455,7 @@ export function SubjectPage({
                     propertyLabels={
                       page.catalogue?.state === 'released'
                         ? page.catalogue.definitions?.properties
-                        : assetReading?.definitions.properties
+                        : (assetReading?.definitions.properties ?? zoneVocabulary?.properties)
                     }
                     editionTranslator={editionTranslator}
                     bookLead={bookLead}
@@ -3493,6 +3536,18 @@ export function SubjectPage({
                     })}
                   >
                     <PageLayout
+                      {...(watch
+                        ? {
+                            more: renderDetailPanels(),
+                            recommendations: videoWork && read && (
+                              <>
+                                {!readerPreferencesPending && (
+                                  <VideoRecommendations {...videoWork} related={read.related} link={ContextLink} />
+                                )}
+                              </>
+                            ),
+                          }
+                        : {})}
                       data-subject-layout={overview && !page.account ? presentation.layout : undefined}
                       data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
                       data-software-layout={software ? '' : undefined}
@@ -3574,8 +3629,19 @@ export function SubjectPage({
                       ) : (
                         overviewHeader
                       )}
+                      {videoWork && (
+                        <VideoComments
+                          subjectId={videoWork.subject.id}
+                          placeId={videoWork.realm ?? PAGE_GLOBAL_CONTEXT}
+                          title={subjectPageTitle(page, locale)}
+                          locale={locale}
+                          incarnation={detailScope}
+                          readerId={page.requestedReader ?? null}
+                          returnTo={currentHref}
+                        />
+                      )}
                       {page.account && accountReading}
-                      {!gameOverview && renderDetailPanels()}
+                      {!watch && !gameOverview && renderDetailPanels()}
                     </PageLayout>
                   </PageData>
                 </PageHost>

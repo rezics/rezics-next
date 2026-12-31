@@ -83,6 +83,7 @@ LEFT JOIN LATERAL (
     AND rp.author_account_id::text = o.data->>'actorId'
 ) AS reply ON true
 WHERE o.partition_no = :partition_no::integer AND o.epoch = :epoch::integer AND o.position = :position::bigint
+  AND NOT t.video_comment
   AND o.id = :event_id::uuid AND o.type = :event_type::text AND o.payload_state = 'present'
   AND o.subject = (:subject::uuid)::text AND o.data = :payload::jsonb
   AND date_trunc('milliseconds', o.recorded_at) = :occurred_at::timestamptz

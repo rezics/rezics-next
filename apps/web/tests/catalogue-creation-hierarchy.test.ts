@@ -75,7 +75,13 @@ test('A contributor can choose every standalone creator before starting a draft 
       Array.from(groups, (group) => Array.from(group.querySelectorAll('a'), (link) => link.getAttribute('href'))),
     ).toEqual([
       ['/en/catalogue/literary', '/en/catalogue/manga', '/en/catalogue/story-arc', '/en/catalogue/character'],
-      ['/en/catalogue/screen', '/en/catalogue/game', '/en/catalogue/addon'],
+      [
+        '/en/catalogue/screen',
+        '/en/catalogue/game',
+        '/en/catalogue/game?genre=visual-novel',
+        '/en/catalogue/addon',
+        '/en/catalogue/game?type=wd%3AQ20631656',
+      ],
       ['/en/catalogue/people', '/en/catalogue/concept', '/en/catalogue/recipe'],
       ['/en/catalogue/album', '/en/catalogue/music-context', '/en/catalogue/file'],
     ]);

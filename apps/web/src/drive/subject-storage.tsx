@@ -30,7 +30,7 @@ export function purposeLabel(value: Purpose['purpose']) {
   }[value]();
 }
 function typeLabel(value: Policy['subjectType']) {
-  return { 'schema:VideoGame': m.work_franchise_kind_game, 'wd:Q689445': m.work_franchise_kind_visual_novel }[value]();
+  return { 'schema:VideoGame': m.work_franchise_kind_game }[value]();
 }
 function targetLabel(value: Target) {
   return { subject: m.drive_subject_only, type: m.drive_subject_default, reset: m.drive_subject_reset }[value]();

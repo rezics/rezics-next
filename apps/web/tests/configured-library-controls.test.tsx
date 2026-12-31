@@ -470,7 +470,7 @@ test('a released copy-only Subject needs only the owner inventory and distinguis
 
 test('released work profiles keep their exact manual Progress choices', () => {
   const releasedPairs = [
-    ['wd:Q689445', 'percent'],
+    ['schema:VideoGame', 'minute'],
     ['schema:TVSeries', 'episode'],
     ['schema:Book', 'page'],
   ] as const;
@@ -487,13 +487,13 @@ test('released work profiles keep their exact manual Progress choices', () => {
   });
 });
 
-test('released Subject Progress loads and links the exact session without Copy admission', async () => {
+test('game Progress resumes a percent-only session on the minute-first profile without Copy admission', async () => {
   const store = populate(0, {
     copies: [copyRow(1, SERIES)],
     sessions: [sessionRow(1, SERIES, '12', 'percent')],
     entryState: 'in_progress',
   });
-  const type = 'wd:Q689445';
+  const type = 'schema:VideoGame';
   const load = (subjectType: string) =>
     loadConfiguredLibraryVisit(
       kernel(store),
@@ -507,7 +507,11 @@ test('released Subject Progress loads and links the exact session without Copy a
     state: 'ready',
     identity: null,
     entry: { meaning: 'current', state: 'in_progress' },
-    progress: { meaning: 'recorded', session: { id: id(201), unit: 'percent' } },
+    progress: {
+      meaning: 'recorded',
+      session: { id: id(201), unit: 'percent' },
+      rules: { min: '0', max: '100', step: '0.01', total: 'forbidden' },
+    },
     work: { nativeCalls: ['libraryEntries.get', 'progressSessionDiscovery.get'], nativeCallCount: 2 },
   });
   expect(await load('schema:Person')).toMatchObject({ state: 'unsupported', work: { nativeCallCount: 0 } });

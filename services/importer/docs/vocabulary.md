@@ -28,6 +28,22 @@ Expose only the [safe diagnostic fields](seed.md#trace-a-refusal) with the seed 
 [Recovery cases](../tests/reviewed-catalogue-recovery.test.ts) distinguish a pending request from
 a completed action.
 
+## Confirm the game genre directory
+
+The operator command above publishes the full released inventory. An isolated recording can
+bind the complete game genre scheme to its own vocabulary port and ledger. It runs the same
+claim, citation, selection and public read checks. Only a vocabulary with both distinct Concepts
+can verify the separate Bangumi tag correspondence.
+
+After seeding, request `GET /v1/subjects/game-genres` without credentials. Check that the
+`visual-novel` member has a local Concept ID and public labels. The [directory contract](../../kernel/src/semantic/reviewed-catalogue-bindings-contract.md#game-genre-choices)
+describes the required selection and citation evidence. An empty result keeps the Game form usable.
+Inspect the scheme and member claims before attempting to publish the missing choice again.
+
+A provider's category and the canonical genre can have different meanings. Keep the provider
+record as evidence. Publish a separate, cited `schema:genre` statement on each qualifying game.
+A VNDB work ID alone cannot populate the list.
+
 ## Verify a dependency
 
 1. Read the native Subject type, exact Scheme URL, Concept URL and `skos:inScheme` membership.

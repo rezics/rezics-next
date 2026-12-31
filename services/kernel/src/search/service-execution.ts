@@ -13,6 +13,7 @@ import {
   searchGeoCohort,
 } from './geo-execution.ts';
 import { createScopePreparationStore } from './scope-preparation-store.ts';
+import { prepareGameGenreSearch } from './game-genre.ts';
 import type { SearchGeoMatch } from './geo-contract.ts';
 import { openScopedGeoClusters } from './geo-clusters.ts';
 import { GEO_BATCH_LIMIT } from '@rezics/geo-contract';
@@ -148,6 +149,8 @@ import {
   containsRealmPredicate,
   hasBookCharacterSearchShape,
   hasPublicBookSearchShape,
+  readGameGenreSearch,
+  isGameCatalogueTypeList,
   isBookPreviewWindow,
   isBasicSearchText,
   invalid,
@@ -1068,6 +1071,22 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const native = active === undefined && !releaseOverride ? await readActiveRelease() : active;
       const current = native?.release ?? (releaseOverride ? await release() : undefined);
       if (publicFilters && !native) throw indexNotReady();
+      const gameSelector = readGameGenreSearch(request, filter);
+      const zoneConsumer = readContext?.zoneConsumer;
+      if (zoneConsumer !== undefined) {
+        const actor = readContext?.scope?.actor;
+        if (
+          !/^[0-9a-f]{64}$/.test(zoneConsumer) ||
+          !native ||
+          readContext?.savedCollection ||
+          !actor ||
+          principal !== (actor.kind === 'anonymous' ? 'anonymous' : `account:${actor.accountId}`) ||
+          sort !== 'name' ||
+          text ||
+          (!gameSelector && !isGameCatalogueTypeList(request, filter))
+        )
+          throw new ProblemError('search_restart_required');
+      }
       if (admission.collection) {
         // The Library observation covers the relevant identities, including excluded
         // originals. Neither a catalogue-wide identity epoch nor a public prefix does.
@@ -1110,11 +1129,17 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }),
         );
       }
+      const gameGenre = gameSelector
+        ? await sourceRequest(() =>
+            prepareGameGenreSearch(pool, principal, current, readContext, gameSelector, deadline),
+          )
+        : undefined;
       const bookPage =
         readContext?.bookPage && !text && sort === 'name' && hasPublicBookSearchShape(request)
           ? readContext.bookPage
           : undefined;
       const recoverEmpty =
+        !gameGenre &&
         Boolean(publicFilters) &&
         readContext?.emptyRecovery === true &&
         Boolean(text) &&
@@ -1129,7 +1154,20 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const identityEpoch = await (bookPage
         ? (bookPage.identityEpoch ??= executedIdentity(deadline))
         : executedIdentity(deadline, freshRankedCatalogue));
-      const executedRequest = cursorPlanner.bindExecutionRequest(admission, identityEpoch);
+      const executedRequest = cursorPlanner.bindExecutionRequest(
+        gameGenre || zoneConsumer
+          ? {
+              ...admission,
+              bindingRequest: {
+                ...admission.bindingRequest,
+                catalogueRelease: native?.digest ?? kindDigest(current!),
+                ...(gameGenre && { gameGenre: { kind: gameSelector, id: gameGenre.id ?? null } }),
+                ...(zoneConsumer && { zoneConsumer }),
+              },
+            }
+          : admission,
+        identityEpoch,
+      );
       const bindingRequest = executedRequest.bindingRequest;
       const kinds: KindSnapshot | undefined = current
         ? compileKinds(current, native?.digest ?? kindDigest(current))
@@ -1138,7 +1176,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const assertCurrentRelease = async () => {
         if (!current) return;
         if (releaseBinding) {
-          if (readContext?.savedCollection || (geo && readContext?.geoConsumer)) {
+          if (readContext?.savedCollection || zoneConsumer || (geo && readContext?.geoConsumer)) {
             // The owner rechecks its selected immutable release after completing the configured query.
             return;
           }
@@ -1155,9 +1193,22 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       };
       if ((filter || hitOptions.properties) && !current)
         throw new ProblemError('semantic_not_ready', { headers: { 'retry-after': '1' } });
+      if (gameGenre && !gameGenre.id) {
+        if (request.cursor !== undefined) throw new ProblemError('search_restart_required');
+        const empty = resultAssembler.assemble(executedRequest, {
+          subjects: [],
+          next: null,
+          as_of: new Date(now).toISOString(),
+          freshness: { state: 'unavailable' },
+        }).page;
+        await requestStep(async () => readContext?.complete(empty));
+        await sourceRequest(gameGenre.confirm);
+        await assertCurrentRelease();
+        return empty;
+      }
       const admitted = await admitQuery(
         text,
-        filter,
+        gameGenre?.filter ?? filter,
         current ?? undefined,
         request.population !== undefined,
         spoilerThreshold,
@@ -1647,8 +1698,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       // precede its indexed marker, so an exact candidate total would also be unsafe there.
       const sourcePositions = new Map<number, bigint>();
       const evidenceById = new Map<string, NativeSearchHit['engineEvidence']>();
+      // Only the engine needs the value predicate for nomination. The batched
+      // current selection below checks every Game or release before projection.
       const disclosureSource: SubjectSource =
-        overflowProperties.length || rating
+        (!gameGenre && overflowProperties.length) || rating
           ? {
               async read(partition, ids) {
                 const snapshot = await source.read(partition, ids);
@@ -1767,9 +1820,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             ...(completeKeywords && { requireLiveKeyword: true }),
             // Both terminal checks and retained pages can span an unrelated home advance.
             // Prove every original again at the closing cut, including any live predicate rejects.
-            ...((taggedCatalogue || directKeyword || characterSearch) && { requireStablePage: true }),
+            ...((taggedCatalogue || directKeyword || characterSearch || gameGenre) && { requireStablePage: true }),
             ...(characterSearch && { bookCharacterDeadline: deadline }),
-            ...((rankTypes || text || (admitted && 'type' in admitted)) &&
+            ...((rankTypes || gameGenre || text || (admitted && 'type' in admitted)) &&
             !hitOptions.properties &&
             !preparedScope &&
             !rating
@@ -1777,8 +1830,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               : {}),
             ...(admitted && !preparedScope
               ? {
-                  filter: catalogueFilter(admitted),
-                  relationProperties,
+                  filter: gameGenre?.candidateType ?? catalogueFilter(admitted),
+                  relationProperties: gameGenre ? [] : relationProperties,
                   ...(spoilerThreshold === undefined ? {} : { spoilerThreshold }),
                   observeRelationRelease: async () => {
                     await assertCurrentRelease();
@@ -1788,7 +1841,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   },
                 }
               : {}),
-            ...((batchBookText || characterSearch) && currentTextDisclosure && text
+            ...((batchBookText || characterSearch || gameGenre) && currentTextDisclosure && text
               ? {
                   // checkHits supplies only current, eligible originals, including unconsumed lookahead.
                   async currentTextBatch(subjects: readonly IndexedSubject[]) {
@@ -2083,7 +2136,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       let published = false;
       let firstPagePit: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
       const indexedTypeList = !readContext?.savedCollection && !text && sort === 'name' && filter && 'type' in filter;
-      const orderedBands = characterIndex && !text && sort === 'name';
+      const orderedPredicate = (characterIndex || gameGenre) && !text && sort === 'name';
       const readNameOrder = () => indexRequest(() => hasSubjectNameOrder(client, prefix, generation!));
       const hasNameOrder = () => (bookPage ? (bookPage.nameOrdered ??= readNameOrder()) : readNameOrder());
       try {
@@ -2132,7 +2185,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (runtime && !rankPage && !terminal) {
           if (retained) {
             if (
-              (indexedTypeList || orderedBands) &&
+              (indexedTypeList || orderedPredicate) &&
               retained.queried.snapshot.kind === 'pit' &&
               !(await hasNameOrder())
             )
@@ -2141,7 +2194,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               runtime.resumeRequest(
                 retained.queried,
                 context,
-                readContext?.savedCollection ? native!.digest : undefined,
+                readContext?.savedCollection || zoneConsumer ? native!.digest : undefined,
                 bookPage,
               ),
             );
@@ -2153,15 +2206,18 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             // rejected ordinal and the original predicate through continuation.
             const boundedOrder =
               (taggedCatalogue && taggedCatalogue.branching) ||
-              ((indexedTypeList || orderedBands) && (await hasNameOrder()));
+              ((indexedTypeList || orderedPredicate) && (await hasNameOrder()));
             const boundedRelevance =
-              (rankedCatalogue || characterIndex) && !preparedScope && text && isBasicSearchText(text);
+              (rankedCatalogue || characterIndex || (gameGenre && sort === 'relevance')) &&
+              !preparedScope &&
+              text &&
+              isBasicSearchText(text);
             const snapshot = boundedOrder ? 'pit' : boundedRelevance ? 'bounded-relevance' : 'prepared';
             const bind = () =>
               runtime.bindRequest(
                 { plan: capturePlan, snapshot },
                 context,
-                readContext?.savedCollection ? native!.digest : undefined,
+                readContext?.savedCollection || zoneConsumer ? native!.digest : undefined,
                 bookPage,
               );
             const bound = await indexRequest(() => (capturedBook ? bookCapture(bind) : bind()));
@@ -2455,7 +2511,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const exhausted = useful.status === 'exhausted';
         const after = useful.frontier.after;
         ratingPhase = useful.frontier.ratingPhase;
-        const shown = [...useful.values];
+        // A complete release window may have no matching linked Games. Its signed
+        // successor still covers the whole checked window, including every exclusion.
+        const gameWindow = gameGenre
+          ? await sourceRequest(() => gameGenre.membership(useful.values.map(({ id }) => id)))
+          : undefined;
+        const shown = useful.values.filter((_, index) => !gameWindow || gameWindow.matches[index] === true);
         const results = boundMatchEvidencePage(
           shown.map((subject) => ({
             ...projectHit(subject, hitOptions),
@@ -2487,7 +2548,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             throw new ProblemError('search_restart_required');
         }
         const cursorBinding = overflow || inexact ? lowerBoundBinding : binding;
-        const metadata = (geo ? undefined : kinds)?.page(
+        const metadata = (geo || gameGenre ? undefined : kinds)?.page(
           kindAfter,
           hitOptions.languages ?? [],
           publicCatalogueKindCounts(kindTypes, {
@@ -2629,6 +2690,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           await indexRequest(retainedRead.finalize);
           await indexRequest(retainedRead.release);
         }
+        if (gameWindow) await sourceRequest(gameWindow.confirm);
         await ((bookPage &&
           composedBookCurrent('releaseCurrent', bookPage, JSON.stringify(releaseBinding), assertCurrentRelease)) ??
           assertCurrentRelease());

@@ -6,6 +6,7 @@ import {
 } from '../dev-fixtures/showcase/bangumi/bangumi-person-careers.ts';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
 import { type Importer, type ImporterOptions } from '../runtime/importer.ts';
+import { parseReviewedGameBindings } from '../runtime/reviewed-game-bindings.ts';
 import { refreshWikidataWordCount } from './wikidata-word-refresh.ts';
 import { formatImportTransportError, ImportTransportError } from '../api/import-client.ts';
 import { createReviewedCatalogueLookup } from '../ops/review/reviewed-catalogue.ts';
@@ -110,22 +111,21 @@ import {
 } from './cli-contract.ts';
 import type { ImportCliHost } from './cli-host.ts';
 
-const GAME_GENRE_BINDING_FILE_BYTES = 256 * 1024;
+const BINDING_FILE_BYTES = 256 * 1024;
 
-async function readBangumiBindings<T>(path: string, parse: (value: unknown) => T): Promise<T> {
+async function readBindings<T>(path: string, parse: (value: unknown) => T): Promise<T> {
   const handle = await open(path, 'r');
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > GAME_GENRE_BINDING_FILE_BYTES)
-      throw new TypeError('Invalid binding profile file');
+    if (!stat.isFile() || stat.size > BINDING_FILE_BYTES) throw new TypeError('Invalid binding profile file');
     const chunks: Buffer[] = [];
     let size = 0;
     for (;;) {
-      const chunk = Buffer.alloc(Math.min(8192, GAME_GENRE_BINDING_FILE_BYTES + 1 - size));
+      const chunk = Buffer.alloc(Math.min(8192, BINDING_FILE_BYTES + 1 - size));
       const read = await handle.read(chunk, 0, chunk.length, null);
       if (!read.bytesRead) break;
       size += read.bytesRead;
-      if (size > GAME_GENRE_BINDING_FILE_BYTES) throw new TypeError('Binding profile file exceeds its byte cap');
+      if (size > BINDING_FILE_BYTES) throw new TypeError('Binding profile file exceeds its byte cap');
       chunks.push(chunk.subarray(0, read.bytesRead));
     }
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size));
@@ -337,13 +337,18 @@ async function executeOrdinaryImport(
     };
   }
 
+  let reviewedGameBindings: ImporterOptions['reviewedGameBindings'];
+  if (config.reviewedGameBindings) {
+    try {
+      reviewedGameBindings = await readBindings(config.reviewedGameBindings, parseReviewedGameBindings);
+    } catch {
+      return { code: 2, stdout: '', stderr: diagnostic('Invalid reviewed game binding profile.'), openHandles: 0 };
+    }
+  }
   let bangumiGameGenreBindings: BangumiGameGenreBindings | undefined;
   if (config.bangumiGameGenreBindings) {
     try {
-      bangumiGameGenreBindings = await readBangumiBindings(
-        config.bangumiGameGenreBindings,
-        parseBangumiGameGenreBindings,
-      );
+      bangumiGameGenreBindings = await readBindings(config.bangumiGameGenreBindings, parseBangumiGameGenreBindings);
     } catch {
       return {
         code: 2,
@@ -357,7 +362,7 @@ async function executeOrdinaryImport(
   let bangumiPersonCareerBindings: SourceVocabularyBindings | undefined;
   if (config.bangumiPersonCareerBindings) {
     try {
-      bangumiPersonCareerBindings = await readBangumiBindings(
+      bangumiPersonCareerBindings = await readBindings(
         config.bangumiPersonCareerBindings,
         parseBangumiPersonCareerBindings,
       );
@@ -407,13 +412,14 @@ async function executeOrdinaryImport(
   let vndbCapture: VndbAcquisitionIdentity | undefined;
   let tableAcquisitionId = config.acquisition;
   const clock = options.clock ?? host.clock;
-  const scopes = config.refreshWordCount
+  const baseScopes = config.refreshWordCount
     ? ['subject:batch_write', 'statement:propose', 'source_fence:read', ...(config.maintenance ? ['subject:read'] : [])]
     : config.source === 'vndb'
       ? [...VNDB_IMPORTER_SCOPES]
       : config.source === 'bangumi'
         ? [...IMPORTER_SCOPES, 'subject:read']
         : IMPORTER_SCOPES;
+  const scopes = reviewedGameBindings ? [...baseScopes, 'subject:merge'] : baseScopes;
   const guardedFetch = (async (request: Request) => {
     const response = await (options.fetch ?? host.fetch)(request);
     lastHttpStatus = response.status;
@@ -711,6 +717,7 @@ async function executeOrdinaryImport(
     const importerOptions: ImporterOptions = {
       path: config.state,
       transport: signalTransport,
+      ...(reviewedGameBindings ? { reviewedGameBindings } : {}),
       destination: { origin: config.api },
       now: () => clock.now(),
       // Keep Importer's cancellable native timer unless a clock was explicitly supplied.

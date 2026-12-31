@@ -1,4 +1,5 @@
 import { releaseDigest } from './release-digest.ts';
+import { effectiveRelationTargets, typeExtends } from './type-inheritance.ts';
 import type {
   PropertyDefinition,
   RelationDirection,
@@ -22,13 +23,6 @@ export type ReleasedRelationDirectionResolver = {
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-function subtype(release: Release, type: string, base: string, seen = new Set<string>()): boolean {
-  if (type === base) return true;
-  if (seen.has(type)) return false;
-  seen.add(type);
-  return (release.types[type]?.bases ?? []).some((candidate) => subtype(release, candidate, base, seen));
-}
 
 /** Build one bounded index over a pinned release for page, Search and list-context producers. */
 export function createReleasedRelationDirectionResolver(
@@ -114,11 +108,14 @@ export function createReleasedRelationDirectionResolver(
           return failure(requestedProperty, direction, 'missing-inverse');
       }
 
-      const sourceTypes = [...(sources.get(propertyId) ?? [])].sort();
-      const targetTypes = [...(property.targets ?? [])].sort();
-      if (!sourceTypes.length || !targetTypes.length || targetTypes.some((type) => !typeAnchors.has(type)))
+      let sourceTypes = [...(sources.get(propertyId) ?? [])].sort();
+      const targets = property.targets ?? [];
+      if (!sourceTypes.length || !targets.length || targets.some((type) => !typeAnchors.has(type)))
         return failure(requestedProperty, direction, 'stale-descriptor', 'unavailable');
-      if (direction === 'forward' && !sourceTypes.some((type) => subtype(release, subjectType, type)))
+      const range = direction === 'forward' ? effectiveRelationTargets(subjectType, propertyId, targets) : targets;
+      const targetTypes = range.filter((type) => typeAnchors.has(type)).sort();
+      if (!targetTypes.length) return failure(requestedProperty, direction, 'inapplicable-type');
+      if (direction === 'forward' && !sourceTypes.some((type) => typeExtends(release, subjectType, type)))
         return failure(requestedProperty, direction, 'inapplicable-type');
 
       let viaQualifier: string | undefined;
@@ -130,12 +127,19 @@ export function createReleasedRelationDirectionResolver(
             !qualifier ||
             qualifier.datatype !== 'wikibase-item' ||
             !qualifier.targets?.length ||
-            !qualifier.targets.some((type) => typeAnchors.has(type) && subtype(release, subjectType, type))
+            !qualifier.targets.some((type) => typeAnchors.has(type) && typeExtends(release, subjectType, type))
           )
             return failure(requestedProperty, direction, 'inapplicable-type');
           viaQualifier = options.viaQualifier;
-        } else if (!targetTypes.some((type) => subtype(release, subjectType, type))) {
-          return failure(requestedProperty, direction, 'inapplicable-type');
+        } else {
+          const admits = (type: string) => typeExtends(release, subjectType, type);
+          if (!targetTypes.some(admits)) return failure(requestedProperty, direction, 'inapplicable-type');
+          // Shared properties can narrow the parent on a particular holder, e.g. game releases.
+          sourceTypes = sourceTypes.filter((holder) => {
+            const allowed = effectiveRelationTargets(holder, propertyId, targets);
+            return allowed === targets || allowed.some(admits);
+          });
+          if (!sourceTypes.length) return failure(requestedProperty, direction, 'inapplicable-type');
         }
       }
 

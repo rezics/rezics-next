@@ -1,3 +1,4 @@
+import { readGameGenreFilter, visualNovelGenre } from './game-genre.ts';
 import type { OwnerLeaf } from './owner-filter.ts';
 import { calendarRangeBounds, readCalendarDate, type CalendarRange } from './calendar-date.ts';
 import { canonicalQuantityDecimal, compareDecimals } from './decimal.ts';
@@ -789,7 +790,7 @@ export function createFilterConstruction(release: FilterRelease) {
   return {
     admitFilter: (filter: FilterDocument, options?: FilterAdmissionOptions) =>
       catalogueOnly(admitConstructed(filter, snapshot, options, construction)),
-    validateFilter: (input: unknown, options?: FilterAdmissionOptions) =>
+    validateFilter: (input: unknown, options?: FilterValidationOptions) =>
       validateConstructed(input, snapshot, options, construction),
     facetProperties: (types: readonly string[]) => displayFacets(construction, types),
     qualifiers: (property: string): ReadonlySet<string> => construction.qualifiers.get(property) ?? emptyFacets,
@@ -921,7 +922,12 @@ function mappedPointer(actual: string, source: string | undefined): string {
   return source ?? actual;
 }
 
-type AdmissionOptions = FilterAdmissionOptions & { kinds?: ReadonlySet<string> };
+export type FilterValidationOptions = FilterAdmissionOptions & {
+  /** Validate the exact named template or the corresponding composition read, without executing it. */
+  catalogueTemplate?: string | true;
+};
+const checkedTemplate = Symbol('checked catalogue template');
+type AdmissionOptions = FilterAdmissionOptions & { kinds?: ReadonlySet<string>; [checkedTemplate]?: true };
 
 function admitConstructed(
   filter: DiscoveryFilterDocument,
@@ -1096,8 +1102,10 @@ function admitConstructed(
         )
           reject(conceptPointer, source, 'unsupported', 'unsupported_query');
         validateUuidValues(statement.in, inPointer, source);
-      } else if (datatype === 'wikibase-item') validateUuidValues(statement.in, inPointer, source);
-      else if (datatype === 'string') {
+      } else if (datatype === 'wikibase-item') {
+        if (!options[checkedTemplate] || statement.in.length !== 1 || statement.in[0] !== visualNovelGenre)
+          validateUuidValues(statement.in, inPointer, source);
+      } else if (datatype === 'string') {
         const pattern = codePattern(definition, construction);
         if (!pattern) reject(inPointer, source, 'unsupported', 'unsupported_query');
         for (let index = 0; index < statement.in.length; index++) {
@@ -1453,12 +1461,29 @@ function admitConstructed(
 function validateConstructed(
   input: unknown,
   release: FilterRelease,
-  options: FilterAdmissionOptions | undefined,
+  options: FilterValidationOptions | undefined,
   construction: Construction,
 ): FilterValidationError[] {
   try {
     const parsed = parseFilter(input);
-    admitConstructed(parsed, release, options, construction);
+    const key = options?.catalogueTemplate && readGameGenreFilter(parsed);
+    if (typeof options?.catalogueTemplate === 'string') {
+      const reserved = readGameGenreFilter({ saved: options.catalogueTemplate });
+      if (reserved && (reserved !== key || containsSaved(parsed)))
+        throw new FilterError('unsupported_query', '', 'unsupported');
+    }
+    let admission: AdmissionOptions | undefined = options;
+    if (key) {
+      const id = 'visual-novel/' + key;
+      if (options?.catalogueTemplate === true) {
+        const entry = ownRecordValue(dataField(release, 'filters'), id);
+        const template = parseFilter(ownRecordValue(entry, 'filter'));
+        if (containsSaved(template) || readGameGenreFilter(template) !== key)
+          throw new FilterError('unsupported_query', '', 'unsupported');
+      } else if (options?.catalogueTemplate !== id) throw new FilterError('unsupported_query', '', 'unsupported');
+      admission = { ...options, [checkedTemplate]: true };
+    }
+    admitConstructed(parsed, release, admission, construction);
     return [];
   } catch (error) {
     if (error instanceof FilterError) {
@@ -1516,7 +1541,7 @@ export function validateDiscoveryFilter(
 export function validateFilter(
   input: unknown,
   release: FilterRelease,
-  options?: FilterAdmissionOptions,
+  options?: FilterValidationOptions,
 ): FilterValidationError[] {
   return validateConstructed(input, release, options, constructionFor(release));
 }

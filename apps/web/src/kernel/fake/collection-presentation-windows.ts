@@ -1,4 +1,4 @@
-import { archiveCover } from '../../../../../fixtures/storybook/artwork';
+import { archiveCover } from '../../../../../fixtures/storybook/photos';
 import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { KernelClient } from '@rezics/client';
 import type { ReviewItem } from '../fixtures/collection-showcase';

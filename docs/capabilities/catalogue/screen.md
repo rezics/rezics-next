@@ -12,12 +12,24 @@ film's gallery or in a post. The post keeps its reading and reply controls. The 
 video's own page. Duration, host and playback availability do not choose the form.
 
 - A [regular video](https://storybook.rezics.com/?path=/story/pages-library-games--video-work)
-  opens with playback, title, Like, Save and discussion. Expand the description for details, reviews
-  and the transcript when available. Save leads to collections and viewing records. On Global, More
+  opens with playback, title, Like, Save and inline comments. Expand the description for details,
+  reviews, topics and questions. Save leads to collections and viewing records. On Global, More
   opens a personal rating. Read the question and private vote on demand. Keep playback mounted.
 - A single current, selected `rezics:videoForm` of `standalone` gives a
   [video essay or one-off special](https://storybook.rezics.com/?path=/story/pages-library-games--standalone-video)
   prominent ratings and viewing status. Missing or conflicting forms keep the regular layout.
+
+Both forms share the [watch tools](../creation/video.md#watch-a-cut) and the
+[Post comment reader](../../../apps/web/src/threads/video-comments.tsx).
+Each top-level comment opens an independent reply thread on the current video in its publication
+place. Use the [comment range](../../../services/kernel/src/content/thread-reading-contract.md#video-comments)
+to sort and continue. A gallery placement, another topic about the video or a Post quoting it
+cannot supply the comment target.
+
+[Recommendations](../../../apps/web/src/features/catalogue/subject-gallery/README.md)
+use disclosed gallery placements, series, credits, topics and direct work relations. Check delivery
+before offering another video. Citing Posts link to the original passage. Reading the comments and
+playing the current video stay available during a recommendation retry.
 
 The released Library profile, exact rating question and reader permissions determine which actions
 are available. Page layout only determines where they appear.

@@ -47,7 +47,7 @@ const context: ThreadReviewContextValue = {
   source: { threadId, postId, revisionId },
   target: {
     state: 'available',
-    subject: { id: subjectId, kind: 'visualNovel', label: { value: 'Reviewed work', language: 'en' } },
+    subject: { id: subjectId, kind: 'schema:VideoGame', label: { value: 'Reviewed work', language: 'en' } },
   },
   citations: {
     state: 'current',

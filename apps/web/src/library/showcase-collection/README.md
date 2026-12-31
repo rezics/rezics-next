@@ -28,7 +28,7 @@ and [prior mixed-media link](https://storybook.rezics.com/?path=/story/pages-lib
 remain available as archived aliases. Use the locale, viewport and theme toolbar on each visit.
 
 These PageStory visits use the installed application router, Collection reader and Subject destinations. One
-isolated fake transport owns contract-shaped synthetic Books, Games and Anime, original local cover artwork,
+isolated fake transport owns contract-shaped synthetic Books, Games and Anime, original covers on R2,
 descriptions and supplied facts; it does not alter native recordings. A repeated Book has a separate occurrence,
 note and return anchor. A sparse Book deliberately has no creator, year or cover. Released Type presentation owns
 geometry and fact selection; Game key facts remain unavailable where its released configuration supplies none.

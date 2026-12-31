@@ -273,9 +273,10 @@ test('all supported subject types retain title facts Chinese labels and source r
       [2, 'TVSeries'],
       [4, 'VideoGame'],
     ] as const) {
-      const output = driver.convert(input({ ...structuredClone(fixture), type }), context);
+      const record = { ...structuredClone(fixture), type, ...(type === 4 ? { platform: 4001 } : {}) };
+      const output = driver.convert(input(record), context);
       expect(at(output, field(driver, output, 'title').value)).toBe(fixture.name);
-      const bootstrap = driver.convert(input({ ...structuredClone(fixture), type }));
+      const bootstrap = driver.convert(input(record));
       expect(classMeaning(at(bootstrap, field(driver, bootstrap, 'type', SOURCE, 'bootstrap').value))).toBe(
         `http://schema.org/${name}`,
       );

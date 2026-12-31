@@ -384,7 +384,7 @@ test('default cross-media seed binds the exact editor tag and resumes unchanged 
       external_id: `other:${index + 1}`,
       record_revision: '1',
       digest: 'a'.repeat(64),
-      converter_revision: 'bangumi@17',
+      converter_revision: 'bangumi@18',
       field_group: 'facts' as const,
     },
     statement: fillerStatement,

@@ -7,6 +7,7 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
   for (const name of [
     'place',
     'kind',
+    'comments',
     'q',
     'reviewTagId',
     'ratingQuestionId',
@@ -44,6 +45,7 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
           additionalProperties: false,
           properties: {
             card: expect.anything(),
+            comment: { const: true },
             reviewContext: expect.anything(),
             reactions: expect.anything(),
             viewerReaction: expect.anything(),

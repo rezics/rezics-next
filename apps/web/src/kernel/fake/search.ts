@@ -111,7 +111,7 @@ function subjectHit(
   } as SearchResponse['subjects'][number];
 }
 
-function fixtureSearch(fixtures: Fixtures, body: Record<string, unknown>): SearchResponse {
+export function fixtureSearch(fixtures: Fixtures, body: Record<string, unknown>): SearchResponse {
   const languages = languageList(body.languages);
   const query = typeof body.text === 'string' ? body.text.trim() : '';
   const type = requestType(body.filter);

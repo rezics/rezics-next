@@ -3,7 +3,7 @@ import animeStarter from '../../../../../../packages/definitions/presentation/an
 import characterStarter from '../../../../../../packages/definitions/presentation/character/zone.json';
 import recipeStarter from '@rezics/definitions/presentation/recipe/zone.json';
 import seriesStarter from '@rezics/definitions/presentation/series/zone.json';
-import visualNovelStarter from '../../../../../../packages/definitions/presentation/visual-novel/zone.json';
+import visualNovelStarter from '@rezics/definitions/presentation/visual-novel/zone.json';
 import { animeCandidateIds } from '../../../kernel/fake/zone-candidates/anime';
 import { BOOK_CANDIDATE_SAVED_SCOPES, BOOK_CANDIDATE_ZONE_IDS } from '../../../kernel/fake/zone-candidates/book';
 import { characterCandidateZoneIds } from '../../../kernel/fake/zone-candidates/character';

@@ -43,7 +43,7 @@ function editionTargets(type?: string) {
   if (type === 'schema:ComicSeries' || type === 'schema:PublicationVolume') return ['schema:PublicationVolume'];
   if (type === 'schema:Chapter')
     return ['bf:Instance', 'schema:PublicationVolume', 'rezics:DocumentWork', 'wd:Q20631656'];
-  if (type === 'schema:VideoGame' || type === 'wd:Q689445' || type === 'wd:Q209163' || type?.startsWith('rezics:Game'))
+  if (type === 'schema:VideoGame' || type === 'wd:Q209163' || type?.startsWith('rezics:Game'))
     return ['wd:Q20631656', 'rezics:GameEdition'];
   if (type === 'rezics:Scene') return ['rezics:AnimeRelease', 'rezics:VideoWork'];
   if (type === 'rezics:Performance' || type === 'schema:MusicEvent')

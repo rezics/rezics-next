@@ -319,7 +319,7 @@ CREATE TABLE content.file_public_cost (
 -- A display allowance belongs to one Subject. An entry with no material needs no row.
 -- Only production catalogue claims and independently approved encodes supply these dimensions.
 CREATE TABLE content.file_subject_policy (
-  subject_type text NOT NULL CHECK (subject_type IN ('schema:VideoGame','wd:Q689445')),
+  subject_type text NOT NULL CHECK (subject_type='schema:VideoGame'),
   subject_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
   revision bigint GENERATED ALWAYS AS IDENTITY,
   limit_bytes bigint NOT NULL CHECK (limit_bytes BETWEEN 0 AND 9007199254740991),
@@ -329,12 +329,12 @@ CREATE TABLE content.file_subject_policy (
   PRIMARY KEY (subject_type,subject_id)
 );
 INSERT INTO content.file_subject_policy(subject_type,limit_bytes,limits)
-SELECT t,1000000000,'{
+VALUES ('schema:VideoGame',1000000000,'{
   "cover":{"limitBytes":50000000,"limitFiles":16,"maxFileBytes":10000000},
   "screenshot":{"limitBytes":200000000,"limitFiles":64,"maxFileBytes":20000000},
   "trailer":{"limitBytes":900000000,"limitFiles":24,"maxFileBytes":900000000},
   "gameplay":{"limitBytes":500000000,"limitFiles":16,"maxFileBytes":500000000}
-}'::jsonb FROM unnest(ARRAY['schema:VideoGame','wd:Q689445']) t;
+}'::jsonb);
 
 CREATE FUNCTION content.file_subject_supported(p_type text) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS(SELECT FROM content.file_subject_policy

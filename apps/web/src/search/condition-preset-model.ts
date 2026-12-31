@@ -1,5 +1,12 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { createFilterConstruction, walkFilter, type FilterDocument } from '@rezics/filter';
+import {
+  createFilterConstruction,
+  walkFilter,
+  type FilterDocument,
+  readGameGenreFilter,
+  type GameGenreFilter,
+  gameGenreFilter,
+} from '@rezics/filter';
 import type { ConditionMetadata } from './condition-editor-model';
 import { localizedLabel } from './results';
 
@@ -41,8 +48,16 @@ export function conditionPresetCatalogue(metadata: ConditionMetadata, locale: st
       const at = Math.min(Math.max(0, page), last);
       return { choices: matches.slice(at * PRESET_WINDOW, (at + 1) * PRESET_WINDOW), page: at, last };
     },
-    preview(id: string): { value: FilterDocument; nodes: ReadonlySet<FilterDocument> } | undefined {
+    preview(
+      id: string,
+    ): { value: FilterDocument; nodes: ReadonlySet<FilterDocument>; gameGenre?: GameGenreFilter } | undefined {
       try {
+        const gameGenre = readGameGenreFilter({ saved: id });
+        if (gameGenre) {
+          if (construction.validateFilter({ saved: id }, { catalogueTemplate: true }).length) return;
+          const value = gameGenreFilter(gameGenre);
+          return { value, nodes: new Set(walkFilter(value)), gameGenre };
+        }
         // The outer AND is the request's existing condition envelope, including its depth charge.
         const expanded = construction.admitFilter({ and: [{ saved: id }] });
         if (!('and' in expanded) || !expanded.and[0]) return;

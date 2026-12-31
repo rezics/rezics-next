@@ -25,6 +25,7 @@ export function shelfListQuerySchema() {
         orderBy: t.Enum(SHELF_ORDERS),
         direction: t.Optional(t.Enum(SHELF_DIRECTIONS)),
         type: t.Optional(text),
+        genre: t.Optional(uuid),
       },
       closed,
     ),

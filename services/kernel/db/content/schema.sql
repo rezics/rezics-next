@@ -4048,7 +4048,7 @@ DECLARE
   item record;
 BEGIN
   IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
-  IF item.kind <> 'discussion' OR item.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid THEN
+  IF item.video_comment OR item.kind <> 'discussion' OR item.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid THEN
     RETURN NULL;
   END IF;
   IF TG_OP = 'UPDATE' AND
@@ -4101,7 +4101,7 @@ BEGIN
     END IF;
     edited := true;
   END IF;
-  IF opening.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid
+  IF opening.video_comment OR opening.publication_place_id = '00000000-0000-8000-8000-000000000000'::uuid
      OR (opening.published_at IS NULL AND opening.visibility = 'draft') THEN
     RETURN NULL;
   END IF;
@@ -6307,7 +6307,7 @@ CREATE TABLE content.file_subject_policy (
     limits jsonb NOT NULL,
     CONSTRAINT file_subject_policy_limit_bytes_check CHECK (((limit_bytes >= 0) AND (limit_bytes <= '9007199254740991'::bigint))),
     CONSTRAINT file_subject_policy_limits_check CHECK (((jsonb_typeof(limits) = 'object'::text) AND (limits ?& ARRAY['cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]) AND ((limits - ARRAY['cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]) = '{}'::jsonb))),
-    CONSTRAINT file_subject_policy_subject_type_check CHECK ((subject_type = ANY (ARRAY['schema:VideoGame'::text, 'wd:Q689445'::text])))
+    CONSTRAINT file_subject_policy_subject_type_check CHECK ((subject_type = 'schema:VideoGame'::text))
 );
 
 
@@ -9979,7 +9979,7 @@ CREATE TABLE content.subject_thread (
     published_at timestamp with time zone,
     question boolean DEFAULT false NOT NULL,
     CONSTRAINT subject_thread_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
-    CONSTRAINT subject_thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
+    CONSTRAINT subject_thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text, 'comment'::text]))),
     CONSTRAINT subject_thread_last_activity_finite CHECK (isfinite(last_activity_at)),
     CONSTRAINT subject_thread_publication_finite CHECK (isfinite(published_at)),
     CONSTRAINT subject_thread_route_check CHECK (((route >= 0) AND (route <= 65535))),
@@ -10020,6 +10020,7 @@ CREATE TABLE content.thread (
     discussion_subject_id uuid,
     publication_place_id uuid NOT NULL,
     question boolean DEFAULT false NOT NULL,
+    video_comment boolean DEFAULT false NOT NULL,
     published_at timestamp with time zone,
     classification_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     classification_revision integer DEFAULT 0 NOT NULL,
@@ -10051,6 +10052,7 @@ CREATE TABLE content.thread (
     CONSTRAINT thread_status_selection_check CHECK ((((status_selection_id IS NULL) AND (status_since_revision IS NULL) AND (status_choice_id IS NULL)) OR ((status_selection_id IS NOT NULL) AND (status_since_revision IS NOT NULL) AND (kind = 'discussion'::text)))),
     CONSTRAINT thread_status_since_revision_check CHECK ((status_since_revision > 0)),
     CONSTRAINT thread_title_size CHECK (((title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 1024)))),
+    CONSTRAINT thread_video_comment_check CHECK (((NOT video_comment) OR ((kind = 'discussion'::text) AND (NOT question) AND (title IS NULL) AND (discussion_subject_id IS NOT NULL) AND (visibility = ANY (ARRAY['published'::text, 'taken_down'::text]))))),
     CONSTRAINT thread_visibility_check CHECK ((visibility = ANY (ARRAY['published'::text, 'draft'::text, 'protected'::text, 'taken_down'::text])))
 );
 
@@ -15989,7 +15991,7 @@ CREATE TRIGGER thread_claim_owner BEFORE UPDATE OF author_account_id ON content.
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'recorded_transaction_id', 'published_by_delegate');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'video_comment', 'recorded_transaction_id', 'published_by_delegate');
 
 
 --

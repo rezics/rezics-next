@@ -438,7 +438,7 @@ test('unchanged VNDB rows refresh newly reviewed tag bindings and preserve unrel
                         code: 'g311',
                         category: 'cont',
                         spoiler: 0,
-                        subject: { id: context.subjectId, type: 'wd:Q689445', releaseDigest: bundledDigest },
+                        subject: { id: context.subjectId, type: 'schema:VideoGame', releaseDigest: bundledDigest },
                       },
                     ]
                   : [],

@@ -49,10 +49,10 @@ function sourceTables(order: unknown): CrossMediaTables {
   const rows: Record<string, Record<string, unknown>[]> = {
     'bangumi/subject': [
       { id: 101, name: 'STEINS;GATE', type: 2 },
-      { id: 103, name: 'STEINS;GATE Game', type: 4 },
+      { id: 103, name: 'STEINS;GATE Game', type: 4, platform: 4001 },
       { id: 104, name: 'CLANNAD', type: 2 },
       { id: 105, name: 'Fate/stay night', type: 2 },
-      { id: 201, name: 'Unrelated Game', type: 4 },
+      { id: 201, name: 'Unrelated Game', type: 4, platform: 4001 },
     ],
     'bangumi/subject-characters': [
       { subject_id: 101, character_id: 901, type: 1, order: 0 },

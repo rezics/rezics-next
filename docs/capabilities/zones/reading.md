@@ -124,6 +124,10 @@ lists, keep the issuing node in the next link and the Subject return even when t
 read. The same-Zone return retains the disclosed route, locale, selection, actual cursor and a
 focus locator. The reader checks the route and reopens the page under current authority.
 
+On a [visual novel release list](zone-membership.md#games-and-linked-releases), the next window
+can contain a match even if every release in the current window belongs to another kind of Game.
+Keep **Next** available whenever the slot supplies a continuation, including on an empty window.
+
 On Back, prefer the link or heading the reader just left over an older focus in the address.
 Resolve a row only in its own mounted section. Repeated editorial items also require the
 [exact occurrence](../catalogue/book-discovery-queries.md#a-bounded-native-page). A missing item

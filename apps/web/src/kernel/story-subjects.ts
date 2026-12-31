@@ -1,3 +1,5 @@
+export const storyVisualNovelGenreId = '01a1773a-f700-7078-84bf-098123850309';
+
 /** Canonical subjects used by the home, search, library, Collection and subject page stories. */
 export const storySubjects = [
   {
@@ -60,14 +62,16 @@ export const storySubjects = [
   },
   {
     id: '01a1773a-f700-7074-b1ee-5e05671d3be3',
-    type: 'wd:Q689445',
+    type: 'schema:VideoGame',
+    genres: [storyVisualNovelGenreId],
     labels: { en: 'Clannad', ja: 'クラナド', 'zh-Hans': 'CLANNAD' },
     originalLanguage: 'ja',
     cover: null,
   },
   {
     id: '01a1773a-f700-7075-8008-6f06740bee6d',
-    type: 'wd:Q689445',
+    type: 'schema:VideoGame',
+    genres: [storyVisualNovelGenreId],
     labels: { en: 'Steins Gate', ja: 'シュタインズ・ゲート', 'zh-Hans': '命运石之门' },
     originalLanguage: 'ja',
     cover: null,

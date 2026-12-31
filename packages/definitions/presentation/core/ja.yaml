@@ -13,6 +13,8 @@ types:
   schema:Country: '国'
   schema:Event: 'イベント'
 properties:
+  rezics:spinOffOf: 'スピンオフ元'
+  wdt:P361: 以下の一部分
   rezics:aboutPost: '紹介記事'
   rezics:background: '背景'
   rezics:history: '沿革'
@@ -124,6 +126,8 @@ properties:
   schema:startDate: '開始日'
   schema:endDate: '終了日'
 inverseProperties:
+  rezics:spinOffOf: 'スピンオフ作品'
+  wdt:P361: '構成作品'
   wdt:P840: 'この場所を舞台にした作品'
   wdt:P166: '受賞対象'
   schema:citation: 'この作品を引用した作品'
@@ -161,6 +165,8 @@ inverseProperties:
   rezics:releaseGroup: 'このリリースグループのファイル'
   schema:containedInPlace: '含まれる場所'
 propertyDescriptions:
+  rezics:spinOffOf: 'このスピンオフが派生した元の作品。'
+  wdt:P361: 'この作品を含む、より大きな作品。上位の物語や編集作品などを指定します。'
   rezics:aboutPost: '画像や動画を交えて詳しく紹介できます。この項目に紐づく記事の公開済みの版へのリンクを貼り付け、記事の言語を選択してください。'
   rezics:background: '成立の経緯や創作の背景を、出典を示して説明します。'
   rezics:history: '時代とともにどう変化したかを、出典を示して説明します。'
@@ -222,7 +228,7 @@ propertyDescriptions:
   wdt:P648: 'OL45804W、OL7353617M、OL23919AなどのOpen Library識別子。ページのURLではありません。'
   wdt:P5732: '123など、Bangumiの作品を表す数字の識別子。人物やキャラクターのIDとは別です。'
   wdt:P6298: 'Bangumiの人物を表す数字の識別子。作品やキャラクターのIDとは区別します。'
-  wdt:P3180: 'v17、r123、p1、s1など、種別の接頭辞を含むVNDB識別子。URLではありません。'
+  wdt:P3180: 'VNDBのIDはゲーム作品ならv17、リリースならr123のように入力します。ほかの項目もp1やs1のように接頭辞を付けてください。'
   schema:illustrator: 'この作品や刊行物の挿絵担当としてクレジットされた人物または組織。'
   schema:director: 'この作品や刊行物の監督としてクレジットされた人物または組織。'
   schema:musicBy: '音楽の作曲担当としてクレジットされた人物または組織。'

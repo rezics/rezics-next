@@ -1,5 +1,8 @@
 # Software details
 
+Use the application reader for application works and their own `rezics:SoftwareRelease` history. A broad software
+search can also return games. Those use the [game reader](../game-reader/README.md) and `wd:Q20631656` releases.
+
 The shared Subject lead shows the application identity, excerpt, library controls and actions. One unambiguous
 public `schema:url` supplies the project website. Multiple website assertions remain independent links. The
 overview groups screenshots with the current release, cited licence, release history and other links. A release
@@ -30,10 +33,10 @@ an inert text descriptor served by Storybook.
 
 ## Story artwork
 
-Built-in ImageGen produced the [app icon](../../../../.storybook/media/0193e100-0000-7000-8000-000000000010/webp-320),
-[notebook screenshot](../../../../.storybook/media/0193e100-0000-7000-8000-000000000011/webp-960),
-[map screenshot](../../../../.storybook/media/0193e100-0000-7000-8000-000000000012/webp-960), and
-[archive screenshot](../../../../.storybook/media/0193e100-0000-7000-8000-000000000013/webp-960).
+Built-in ImageGen produced the [app icon](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000010/webp-320),
+[notebook screenshot](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000011/webp-960),
+[map screenshot](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000012/webp-960), and
+[archive screenshot](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000013/webp-960).
 The prompts request an original fictional Fieldnotes app with a deep-teal notebook sidebar and ivory editorial
 canvas. The icon uses a cream botanical sprig. The screenshots show Weekend field log, Observation map and
 Notebook archive. The images contain original notebook text and scenery.

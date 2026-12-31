@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { readRatings } from '../src/features/pages/subject-ratings';
 import { createRecordedKernelFetch } from '../src/kernel/fake';
-import { storySubjects } from '../src/kernel/story-subjects';
+import { storySubjects, storyVisualNovelGenreId } from '../src/kernel/story-subjects';
 import {
   GLOBAL,
   IMPORTED_VN_SUBJECT_ID,
@@ -99,7 +99,8 @@ test('imported VNDB statistics are served only for their visual-novel subject', 
   selectRatingsFixture('subject-ratings-imported');
   expect(storySubjects.find(({ id }) => id === IMPORTED_VN_SUBJECT_ID)).toMatchObject({
     id: IMPORTED_VN_SUBJECT_ID,
-    type: 'wd:Q689445',
+    type: 'schema:VideoGame',
+    genres: [storyVisualNovelGenreId],
   });
 
   const imported = await fakeFetch(`http://kernel.local/v1/subjects/${IMPORTED_VN_SUBJECT_ID}/source-statistics`);

@@ -75,7 +75,7 @@ export const readSubjectCandidates = createServerFn({ method: 'POST', strict: fa
       if (!result.ok) return result;
       if (authority.disclosure === 'unreadable')
         return { ok: false, reason: 'unavailable', clearPrivate: true } as const;
-      // Relation slots require a target address; this picker lists descriptive property slots only.
+      // This picker lists property slots, including the single application of a software release.
       const admitted = new Set(release.types[result.public.subject.type]?.properties ?? []);
       const fields = Object.entries(release.properties)
         .flatMap(([id, definition]) => {

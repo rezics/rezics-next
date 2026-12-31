@@ -1,7 +1,7 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezics/composition';
-import { relationHasTargetSlot } from '@rezics/definitions/contract';
+import { isGameReleaseWorkLink, isProjectedRelation } from '@rezics/definitions/contract';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
 import { BOOK_CHARACTER_BANDS, bookCharacterFilter, searchFactKind } from '@rezics/filter';
 import { curie, detail, reviewDigest, statementDetail, statementPreview } from './subject-preview.ts';
@@ -169,11 +169,11 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
             id,
             label: pickText(labels, 'en').text,
             datatype,
-            multivalued,
+            multivalued: isGameReleaseWorkLink(typeId, id) || multivalued,
             filterable,
             ...(filterable && fact && { filterOperator: fact === 'item' || fact === 'code' ? 'in' : 'range' }),
             cardFact: !!fact,
-            relation: relationHasTargetSlot(id, field.relation),
+            relation: isProjectedRelation(id, field.relation),
             ...(propertyId
               ? {
                   ...propertyMeaning(typeId, id, field),
@@ -229,6 +229,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
       'subject_search',
       'Search by text, typeId or a native filter. Use subject_describe for filterable fields. ' +
         'For public Book lengths use filter.and with {"type":{"in":["schema:Book"]}} and one characterBands condition or {"or":[...]} of distinct conditions. Omit sort, properties and spoilerThreshold. ' +
+        'For visual novels use filter {"saved":"visual-novel/all"} on its own. For distributions use visual-novel/releases or visual-novel/before-2000. ' +
         'Keep the same arguments and pass nextCursor as cursor even after empty pages. ' +
         (mode === 'direct'
           ? 'For ordered Collection visits use one MCP session or a persistent SDK host with a fixed reader.'

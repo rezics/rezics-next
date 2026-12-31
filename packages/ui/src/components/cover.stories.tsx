@@ -1,18 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
-import { storyCover } from '../../../../scripts/storybook/media.ts';
-import { coverSrc, fixtureSrc } from '../stories/media-fixtures.ts';
+import { artworkCover, coverSrc } from '../../../../scripts/storybook/media.ts';
+import { swatchSrc } from '../stories/media-fixtures.ts';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
 import { Cover, sharedRatio, type CoverRatio, type CoverSize, type CoverSubject, type CoverSummary } from './cover.tsx';
 import { CoverViewer } from './cover-viewer.tsx';
 
 const brokenSrc = () => 'data:image/png;base64,AAAA';
-const bookArt = storyCover('moon');
-const characterArt = storyCover('portrait');
-const albumArt = storyCover('square');
-const gameArt = storyCover('wave');
-const recipeArt = storyCover('dragon');
+const bookArt = artworkCover('moon');
+const characterArt = artworkCover('portrait');
+const albumArt = artworkCover('square');
+const gameArt = artworkCover('wave');
+const recipeArt = artworkCover('dragon');
 const withheld: CoverSummary = { ...gameArt.cover, withheld: 'suitability' };
 
 const book: CoverSubject = {
@@ -37,7 +37,7 @@ const recipe: CoverSubject = {
 const game: CoverSubject = {
   id: '0192-game',
   title: 'Beneath the Wave',
-  types: ['wd:Q689445', 'schema:CreativeWork'],
+  types: ['schema:VideoGame', 'schema:CreativeWork'],
   byline: 'Haru Works',
 };
 const classic: CoverSubject = {
@@ -267,7 +267,7 @@ const mixed = [
   { subject: recipe, art: recipeArt },
   {
     subject: { id: 'screen', title: 'October in the White Mountains', types: ['schema:Movie'] },
-    art: storyCover('mountains'),
+    art: artworkCover('mountains'),
   },
 ];
 
@@ -355,7 +355,7 @@ function ViewerExample({
   );
 }
 
-// The synthetic long credit belongs only to the local colour swatch.
+// The synthetic long credit belongs only to the colour swatch.
 const longCredit: CoverSummary = {
   media: 'swatch',
   width: 30,
@@ -380,7 +380,7 @@ export const CreditViewer: Story = {
         id="long-rights-holder"
         subject={classic}
         cover={longCredit}
-        src={(media, format, width) => fixtureSrc({ media, format, width })}
+        src={(media, format, width) => swatchSrc({ media, format, width })}
       />
     </div>
   ),

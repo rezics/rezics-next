@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWorkspaceAdmission, useReaderAddress } from '../session/reader';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -33,6 +33,10 @@ export function ConditionPresetInspection({
   }
   const open = session.open;
   const region = useId();
+  const explanation = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) explanation.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open]);
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const preview = useMemo(() => (open ? catalogue.preview(id) : undefined), [catalogue, id, open]);
   const presetLabel = (key: string) => {
@@ -53,13 +57,30 @@ export function ConditionPresetInspection({
       </Button>
       {open && (
         <div
+          ref={explanation}
           id={region}
           role="region"
           aria-label={m.condition_preset_inspect({}, options)}
-          className="space-y-2 border-t border-border pt-2"
+          className="scroll-mb-24 space-y-2 border-t border-border pt-2"
         >
           <p>{m.condition_preset_preview({}, options)}</p>
-          {preview ? (
+          {preview?.gameGenre ? (
+            <p className="text-sm">
+              {preview.gameGenre !== 'all' && (
+                <>
+                  {presetLabel('wd:Q20631656')} → {presetLabel('schema:exampleOfWork')} →{' '}
+                </>
+              )}
+              {presetLabel('schema:VideoGame')} → {presetLabel('schema:genre')} →{' '}
+              {m.rw_catalogue_visual_novel({}, options)}
+              {preview.gameGenre === 'before-2000' && (
+                <>
+                  {' '}
+                  · {presetLabel('wd:Q20631656')} → {presetLabel('schema:datePublished')} &lt; 2000
+                </>
+              )}
+            </p>
+          ) : preview ? (
             <PredicateDescription
               value={preview.value}
               locale={locale}

@@ -2,9 +2,10 @@ import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import { publicationEditorReturn } from './publication-editor-address';
+import { gameCreatePath } from './game-create-path';
 import { createTypes } from './create-subject';
 import {
-  comparisonField,
+  guideField,
   guideCompareValue,
   type GuideComparison,
   type GuideComparisonSide,
@@ -33,6 +34,7 @@ export type GuideDirectoryPage = { types: GuideTypeSummary[]; next: string | nul
 export type GuideTypeDescriptor = GuideTypeSummary & {
   definition: Release['types'][string];
   properties: Record<string, PropertyDefinition>;
+  targetLabels?: Record<string, Record<string, string>>;
 };
 export type GuidePageRead = { ok: false; reason: GuideFailure } | { ok: true; page: GuideDirectoryPage };
 export type GuideTypeRead = { ok: false; reason: GuideFailure } | { ok: true; descriptor: GuideTypeDescriptor };
@@ -218,6 +220,7 @@ async function completeGuideQualifiers(
   client: KernelClient,
   descriptor: GuideTypeDescriptor,
   headers: Record<string, string>,
+  property?: string,
 ): Promise<GuideTypeDescriptor> {
   const missing = missingQualifierIds(descriptor);
   if (missing.length === 0) return descriptor;
@@ -234,7 +237,11 @@ async function completeGuideQualifiers(
     if (!definition) throw new DefinitionReadError('unavailable');
     properties[id] = definition;
   }
-  return { ...descriptor, properties };
+  // This exact release is already in hand. Carry only the open field's labels, with no target reads.
+  const targets = property ? guideField(release, descriptor.typeId, property).field?.targets : undefined;
+  if (!targets?.length) return { ...descriptor, properties };
+  const targetLabels = Object.fromEntries(targets.map((id) => [id, release.types[id]?.labels ?? {}]));
+  return { ...descriptor, properties, targetLabels };
 }
 
 /** Read one exact active Type descriptor; missing qualifiers come from that Type's digest. */
@@ -243,12 +250,13 @@ export async function fetchGuideType(
   typeId: string,
   locale: GuideLocale,
   headers: Record<string, string> = {},
+  property?: string,
 ): Promise<GuideTypeDescriptor> {
   if (typeId.length === 0 || typeId.length > guideIdentifierLimit) throw new DefinitionReadError('invalid');
   const response = await client.definitionTypes({ typeId }).get({ query: { locale }, headers });
   requireDirectorySuccess(response.status, true);
   if (!typeDescriptor(response.data) || response.data.typeId !== typeId) throw new DefinitionReadError('invalid');
-  return completeGuideQualifiers(client, response.data, headers);
+  return completeGuideQualifiers(client, response.data, headers, property);
 }
 
 function failure(error: unknown, exact = false): GuideFailure {
@@ -277,9 +285,10 @@ export async function readGuideType(
   typeId: string,
   locale: GuideLocale,
   headers: Record<string, string> = {},
+  property?: string,
 ): Promise<GuideTypeRead> {
   try {
-    return { ok: true, descriptor: await fetchGuideType(client, typeId, locale, headers) };
+    return { ok: true, descriptor: await fetchGuideType(client, typeId, locale, headers, property) };
   } catch (error) {
     return { ok: false, reason: failure(error, true) };
   }
@@ -312,7 +321,7 @@ async function readComparedGuide(
   const pinnedDigest = address.release;
   if (!typeId || !property || !isGuideDigest(pinnedDigest)) return { ok: false, reason: 'invalid' };
   const withField = (side: GuideComparisonSide): GuideComparisonSide =>
-    side.status === 'available' ? { ...side, ...comparisonField(side.release, typeId, property) } : side;
+    side.status === 'available' ? { ...side, ...guideField(side.release, typeId, property) } : side;
   const pinnedTask = readExactSide(readRelease, pinnedDigest);
   const currentTask = (async (): Promise<GuideComparisonSide> => {
     let digest: string;
@@ -392,6 +401,7 @@ export function guideReturnTo(value: unknown, locale: string): string | undefine
   if (url.origin !== 'https://guide.invalid') return;
   const path = url.pathname.slice(prefix.length);
   // A specialist draft or private handoff stays in its original tab. Only a direct entry can be reopened.
+  if (value === prefix + gameCreatePath('visual-novel') || value === prefix + gameCreatePath('release')) return value;
   if (
     /^\/catalogue\/(?:addon|album|character|concept|file|game|literary|manga|music-context|people|recipe|screen|story-arc)$/.test(
       path,
@@ -400,6 +410,7 @@ export function guideReturnTo(value: unknown, locale: string): string | undefine
     return value === prefix + path ? value : undefined;
   }
   if (path === '/catalogue/publication') return publicationEditorReturn(locale, value, url.searchParams);
+  if (/^\/subjects\/[0-9a-f-]{36}\/[^/]+\/game$/.test(path)) return value === prefix + path ? value : undefined;
   if (path === '/catalogue/new' || /^\/subjects\/[0-9a-f-]{36}\/[^/]+\/(?:edit|relation-edit)$/.test(path))
     return `${url.pathname}${url.search}${url.hash}`;
 }

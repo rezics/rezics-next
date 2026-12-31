@@ -55,29 +55,3 @@ export function modelFile(linked = false): File {
     { type: 'model/gltf-binary' },
   );
 }
-
-export function imageFile(sprite: boolean): File {
-  const sheet = document.createElement('canvas');
-  sheet.width = 128;
-  sheet.height = 64;
-  const ctx = sheet.getContext('2d')!;
-  ctx.fillStyle = '#112c4d';
-  ctx.fillRect(0, 0, sheet.width, sheet.height);
-  // The same dimensions also fit a single illustration of the beacon at sea.
-  if (!sprite) {
-    ctx.fillStyle = '#3c738e';
-    ctx.fillRect(0, 50, 128, 14);
-    ctx.fillStyle = '#ffe8bb';
-    ctx.fillRect(60, 23, 8, 27);
-  }
-  for (let i = 0; i < (sprite ? 8 : 1); i++) {
-    const x = sprite ? 16 + (i % 4) * 32 : 64;
-    const y = sprite ? 16 + Math.floor(i / 4) * 32 : 19;
-    ctx.beginPath();
-    ctx.arc(x, y, 8 + 5 * Math.sin((i * Math.PI) / 4), 0, Math.PI * 2);
-    ctx.fillStyle = '#ffd574';
-    ctx.fill();
-  }
-  const bytes = Uint8Array.from(atob(sheet.toDataURL().split(',')[1]!), (c) => c.charCodeAt(0));
-  return new File([bytes], 'private-beacon.png', { type: 'image/png' });
-}

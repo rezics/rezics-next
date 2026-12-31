@@ -17,7 +17,7 @@ import { createListPresentationFixture } from './support/list-presentation-fixtu
 test('composed release cards stay keyed at 64, 512 and 4096 unrelated Subjects and obsolete selections', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
-    const work = await f.create('wd:Q689445', {}, { en: 'Growth Visual Novel' });
+    const work = await f.create('schema:VideoGame', {}, { en: 'Growth Visual Novel' });
     const platform = await f.create('skos:Concept', {}, { en: 'Growth platform' });
     const release = await f.create('wd:Q20631656', {}, { en: 'Growth release' });
     for (const [property, value] of [

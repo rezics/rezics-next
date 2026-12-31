@@ -39,7 +39,7 @@ const review = (id: string, body: unknown) => json('POST', `${base}/${id}:review
 const apply = (id: string, rows: { ordinal: number; reviewId: string }[]) =>
   json('POST', `${base}/${id}:apply`, { rows });
 beforeAll(async () => {
-  f = await createProfileEntryFixture({ openLibraryPortability: true, gameUnits: ['minute', 'episode'] });
+  f = await createProfileEntryFixture({ openLibraryPortability: true, gameUnits: ['minute', 'percent'] });
   expect((await f.send('steward', 'POST', '/v1/platform/exposure/reading_progress:open')).status).toBe(200);
   const producer = await f.identity(['subject:batch_write', 'subject:create', 'subject:read']);
   producerBearer = producer.bearer;
@@ -146,7 +146,7 @@ test('VNDB Progress requires its declared current-profile unit, uses exported pl
       mode: 'scalar_amount',
       unit: 'minute',
       total: null,
-      additionalMeasures: [{ unit: 'episode', total: null }],
+      additionalMeasures: [{ unit: 'percent', total: null }],
     },
     entryKey(),
   );
@@ -156,10 +156,10 @@ test('VNDB Progress requires its declared current-profile unit, uses exported pl
     { revision: started.value.revision, measureId: 'minute', amount: '2' },
     entryKey(),
   );
-  const episode = await sessions.recordProgress(
+  const percent = await sessions.recordProgress(
     f.owner.actor,
     started.value.id,
-    { revision: minute.value.revision, measureId: 'episode', amount: '6' },
+    { revision: minute.value.revision, measureId: 'percent', amount: '35' },
     entryKey(),
   );
 
@@ -198,7 +198,7 @@ test('VNDB Progress requires its declared current-profile unit, uses exported pl
         amount: '0',
         measures: [
           { unit: 'minute', amount: '0' },
-          { unit: 'episode', amount: '6' },
+          { unit: 'percent', amount: '35' },
         ],
       },
     },
@@ -210,10 +210,10 @@ test('VNDB Progress requires its declared current-profile unit, uses exported pl
     state: 'active',
     unit: 'minute',
     amount: '0',
-    revision: episode.value.revision + 1,
+    revision: percent.value.revision + 1,
     measures: [
       { unit: 'minute', amount: '0' },
-      { unit: 'episode', amount: '6' },
+      { unit: 'percent', amount: '35' },
     ],
   });
   expect(applied.outcomes[1].progress.readback.revision).toBe(current.progressSession.revision);
@@ -236,7 +236,7 @@ test('VNDB Progress requires its declared current-profile unit, uses exported pl
     amount: '0',
     measures: [
       { unit: 'minute', amount: '0' },
-      { unit: 'episode', amount: '6' },
+      { unit: 'percent', amount: '35' },
     ],
   });
   const retained = await json('GET', `${base}/${unsupportedId}`);
@@ -267,7 +267,7 @@ test('VNDB Progress requires its declared current-profile unit, uses exported pl
     amount: null,
     measures: [
       { unit: 'minute', amount: null },
-      { unit: 'episode', amount: '6' },
+      { unit: 'percent', amount: '35' },
     ],
   });
   await json('DELETE', `${base}/${missingId}`);

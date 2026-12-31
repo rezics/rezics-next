@@ -10,3 +10,4 @@ inverseProperties:
   rezics:releaseOfSoftware: '發行記錄'
 typeDescriptions:
   schema:SoftwareApplication: '可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。'
+  rezics:SoftwareRelease: '由開發者發布的應用程式版本。請連結對應的應用程式，有獨立版本號的發行套件應另外記錄。'

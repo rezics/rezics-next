@@ -297,7 +297,7 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
        LEFT JOIN content.post p ON p.route=t.route AND p.thread_id=t.thread_id AND p.post_id=t.first_post_id
        LEFT JOIN content.revision r ON r.route=t.route AND r.thread_id=t.thread_id
          AND r.post_id=p.post_id AND r.revision_id=p.head_revision_id
-       WHERE t.route=$1 AND t.thread_id=$2`,
+       WHERE t.route=$1 AND t.thread_id=$2 AND NOT t.video_comment`,
         [route, thread],
       )
     ).rows,

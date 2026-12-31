@@ -178,7 +178,7 @@ test('missing, empty, suppressed and malformed source outcomes stay distinct; in
 
 test('a released source-weight statement survives native proposal, review, adoption, exact replay and anonymous page read', async () => {
   const concept = await fixture.createSubject('skos:Concept', 'Shared VNDB tag concept');
-  const work = await fixture.createSubject('wd:Q689445', 'Source-weighted visual novel');
+  const work = await fixture.createSubject('schema:VideoGame', 'Source-weighted visual novel');
   const genre = produceVndbSourceTagWeightCandidate({
     endpoint: vndbTagsRatingEndpoint,
     requestBody,

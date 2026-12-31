@@ -68,6 +68,12 @@ scope. Identify each occurrence by `placement.holder` and `placement.statement`.
 the volume ID and membership statement when present. A match for `chapter.id` alone
 cannot identify the occurrence or establish access to its body.
 
+Use `subject_game_genres` to resolve reviewed game genre IDs. A visual novel uses
+`schema:VideoGame`. Match the work first, then cite the returned `visual-novel`
+Concept on `schema:genre` alongside other applicable genres. An empty lookup leaves
+the classification unresolved. Use `{"saved":"visual-novel/all"}` for the games and
+`{"saved":"visual-novel/releases"}` for editions with a matching work link.
+
 Use `subject_chapter_kinds` for the reviewed placement vocabulary. Use a returned Concept
 `id` in `placementKinds`. A vocabulary entry alone gives no evidence of an occurrence.
 To find recorded Characters, kinds or tags call `subject_chapter_facets` with the same

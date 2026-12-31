@@ -47,6 +47,24 @@ function NestedPage() {
   return <PageStory visitor="Signed Out" path={discoverySearchHref(getLocale(), { ...state, cursor: undefined })} />;
 }
 
+function VisualNovelPage({ saved }: { saved: string }) {
+  return (
+    <PageStory
+      visitor="Signed Out"
+      path={discoverySearchHref(getLocale(), searchLoaderDeps({ condition: JSON.stringify({ saved }) }))}
+    />
+  );
+}
+
+/** A shared work can have several genres. The release view follows each selected work link. */
+export const VisualNovelGames: Story = {
+  render: () => <VisualNovelPage saved="visual-novel/all" />,
+};
+
+export const VisualNovelReleases: Story = {
+  render: () => <VisualNovelPage saved="visual-novel/releases" />,
+};
+
 async function editAndSubmit(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const form = await openStoryFilters(context.canvasElement);

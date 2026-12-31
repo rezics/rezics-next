@@ -48,13 +48,13 @@ test('native forward and reverse visits retain the original holder, direction an
   expect(workFranchisePeerStream('in', 'wdt:P144')).toBe('out:wdt:P144');
   const original = assertion('wdt:P144', vn);
   const outward = directedWorkRelations(anime, 'wdt:P144', 'out', {
-    relations: [{ target: vn, statement: original, summary: summary(vn, 'wd:Q689445') }],
+    relations: [{ target: vn, statement: original, summary: summary(vn, 'schema:VideoGame') }],
   })!;
   const returning = directedWorkRelations(vn, 'wdt:P144', 'in', {
     links: [{ subject: anime, statement: original.id, assertion: original, summary: summary(anime) }],
   })!;
   expect(outward.map(({ holder, direction, id, kind }) => ({ holder, direction, id, kind }))).toEqual([
-    { holder: anime, direction: 'out', id: vn, kind: 'visual-novel' },
+    { holder: anime, direction: 'out', id: vn, kind: 'game' },
   ]);
   expect(returning.map(({ holder, direction, id }) => ({ holder, direction, id }))).toEqual([
     { holder: anime, direction: 'in', id: anime },

@@ -40,6 +40,7 @@ function selectedPlan(releaseDate: string) {
     payload: {
       id: gameId,
       type: 4,
+      platform: 4001,
       name: 'Clockwork Orchard',
       date: '1999-12-31',
       infobox: `{{Infobox Game\n|发行日期=${releaseDate}\n}}`,
@@ -56,7 +57,7 @@ function selectedPlan(releaseDate: string) {
 }
 
 test('selected Bangumi Game date is independently adopted, read at source precision, refreshed on the same UUID and fenced', async () => {
-  expect(converter_revision).toBe('bangumi@17');
+  expect(converter_revision).toBe('bangumi@18');
   const runtime = await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65_536 });
   const directory = await mkdtemp(join(tmpdir(), 'bangumi-game-publication-native-'));
   const importPath = join(directory, 'import.sqlite');

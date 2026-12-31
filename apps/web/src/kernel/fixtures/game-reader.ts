@@ -1,5 +1,6 @@
 import { createKernelClient, type KernelClient, type SubjectRead, type WorkReleaseCards } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { visualNovelGenre } from './game-genres';
 import { candidateContext } from '../../subject/candidates';
 import {
   readGameReader,
@@ -23,7 +24,7 @@ export type GameExample = 'work' | 'visual-novel' | 'tba' | 'empty' | 'unconfigu
 /** Examples consume the bundled vocabulary unchanged; they do not publish provider or domain configuration. */
 export function gameExample(scenario: GameExample = 'work', locale = 'en') {
   const release = { ...structuredClone(bundledRelease), digest: `sha256:${'1'.repeat(64)}` };
-  const address = { ...gameAddress, type: scenario === 'visual-novel' ? 'wd:Q689445' : gameAddress.type };
+  const address = { ...gameAddress };
   if (scenario === 'unconfigured') delete release.types[address.type];
   const statement = (
     n: number,
@@ -100,6 +101,14 @@ export function gameExample(scenario: GameExample = 'work', locale = 'en') {
       [personId]: { type: 'schema:Organization', labels: { en: 'Harbour Studio Ltd' } },
     },
   };
+  if (scenario === 'visual-novel') {
+    const adventure = '00000000-0000-4000-8000-00000000c308';
+    publicRead.subject.statements['schema:genre'] = [visualNovelGenre.id, adventure].map((content, index) =>
+      statement(6 + index, 'schema:genre', 'wikibase-item', { type: 'value', content }),
+    );
+    publicRead.related[visualNovelGenre.id] = { type: 'skos:Concept', labels: visualNovelGenre.labels };
+    publicRead.related[adventure] = { type: 'skos:Concept', labels: { en: 'Narrative adventure' } };
+  }
   const association = statement(5, editionProperty, 'wikibase-item', { type: 'value', content: gameId });
   association.qualifiers.push({
     property: { id: 'source:version', data_type: 'string' },

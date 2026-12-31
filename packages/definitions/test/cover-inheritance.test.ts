@@ -11,7 +11,7 @@ version: 1.0.0
 prefixes:
   linkml: https://w3id.org/linkml/
   schema: http://schema.org/
-  wd: http://www.wikidata.org/entity/
+  ex: https://example.org/
 imports:
   - linkml:types
 classes:
@@ -37,16 +37,16 @@ classes:
   Game:
     is_a: GameBase
     class_uri: schema:VideoGame
-  VisualNovel:
+  FixtureGame:
     is_a: GameBase
-    class_uri: wd:Q689445
+    class_uri: ex:FixtureGame
 `,
     },
     presentation: {
       'covers/en': `types:
   schema:Person: person
   schema:VideoGame: game
-  wd:Q689445: visual novel
+  ex:FixtureGame: fixture game
 `,
     },
   });

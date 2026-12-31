@@ -118,7 +118,7 @@ export const Playback: Story = {
     docs: {
       description: {
         story:
-          'Start Apple’s Bip Bop test stream and open the bookmark. Resume at 00:42.137 or save the current time on this device.',
+          'Play the Harbour Lights trailer and open the bookmark. Resume at 00:42.137 or save the current time on this device.',
       },
     },
   },

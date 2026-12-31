@@ -1,3 +1,4 @@
+import { coverSrc } from '../../../media/cover-src';
 import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { chooseSortOption } from '../../support/sort-option';
@@ -151,9 +152,13 @@ async function bookRowFactsReady(context: { canvasElement: HTMLElement }, bookSh
     await expect(details).toHaveAttribute('data-context-state', 'supplied');
     await expect(details!.textContent).toBe(expected.join(' · '));
     const image = row.querySelector('img');
-    if (member.subject.cover)
-      await expect(image).toHaveAttribute('src', expect.stringContaining(member.subject.cover.media));
-    else await expect(image).toBeNull();
+    const cover = member.subject.cover;
+    if (cover) {
+      const sources = cover.variants.flatMap(({ format, width }) =>
+        format === 'webp' || format === 'avif' ? [coverSrc(cover.media, format, width)] : [],
+      );
+      await expect(sources).toContain(image?.getAttribute('src'));
+    } else await expect(image).toBeNull();
   }
 }
 
@@ -954,7 +959,7 @@ export const PublicVisitor: Story = {
     await expect(identity!.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', defaultCoverRatio);
     await expect(identity!.querySelector('img')).toHaveAttribute(
       'src',
-      `/media/${subjectRecording.summary.cover.media}/webp-320`,
+      coverSrc(subjectRecording.summary.cover.media, 'webp', 320),
     );
     const { credit } = subjectRecording.summary.cover;
     const article = identity!.closest('article')!;

@@ -18,7 +18,7 @@ REZICS decision. [Engineering reference](../engineering/README.md) · [How to co
 - **What should survive a switch?** Follow [a record across clients, communities and delivery](index/product-visits.md).
 - **What survives a new application?** Compare [removing a capability](index/product-boundaries.md),
   [a release and a book](index/shared-index.md) and [views of one index](index/views.md).
-- **Which entity does this claim describe?** Trace an [anime release](index/anime-releases.md),
+- **Which entity does this claim describe?** Trace a [game with two genres](index/game-identity.md), an [anime release](index/anime-releases.md),
   [merged identities](index/identity-merges.md) and [resource names](index/resource-addresses.md).
 - **Which facts should readers see first?** Compare an [encyclopedia front page](index/encyclopedia-home.md)
   with [evidence for a filter](index/metadata-filters.md).

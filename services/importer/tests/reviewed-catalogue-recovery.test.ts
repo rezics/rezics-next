@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BatchCommand, BatchStatement, BatchWriteResult } from '@rezics/definitions/bulk';
+import { gameGenreScheme, reviewedVocabularyByScheme } from '@rezics/definitions/reviewed-vocabulary';
 import { ImportTransportError } from '../src/api/import-client.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import { reviewedCatalogueReviewAttemptBound } from '../src/ops/review/reviewed-catalogue-actions.ts';
@@ -246,6 +247,23 @@ async function withCatalogue(
     await rm(directory, { recursive: true, force: true });
   }
 }
+
+test('publishing the game genre scheme cannot manufacture a Bangumi tag binding', () =>
+  withCatalogue(async ({ path, server }) => {
+    const { revision } = releasedReviewedVocabulary();
+    const inventory = reviewedVocabularyByScheme(gameGenreScheme);
+    const application = createReviewedCatalogueApplication({ vocabulary: { revision, inventory } });
+    const { subjects } = await application.seed({ path, port: server.port });
+    expect(Object.keys(subjects).sort()).toEqual(inventory.map(({ key }) => key).sort());
+    const session = new ImportSession(path);
+    try {
+      expect(await application.readBinding(session.bindings, server.port)).toBeNull();
+    } finally {
+      session.close();
+    }
+    server.state.omitPublicFacts = true;
+    await expect(application.seed({ path, port: server.port })).rejects.toThrow('current binding is invalid');
+  }));
 
 test('lost catalogue journal replays the original native acceptance and adoption without new writes', () =>
   withCatalogue(async ({ path, application, server }) => {

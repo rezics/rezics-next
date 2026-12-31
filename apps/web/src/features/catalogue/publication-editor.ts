@@ -16,6 +16,7 @@ import {
 import type { CreateAuthority } from './identity-intake';
 import { creationStatement, editableScalar, emptyCreationStatement, type StatementInput } from './statement-editor';
 import { definitionText } from './definition-guide';
+import { gameReleaseTarget, gameReleaseType } from './work-release-cards';
 import { publicationUuid } from './publication-editor-address';
 
 export type PublicationItem = InitialSubject & { statements: Record<string, StatementInput[]> };
@@ -39,7 +40,7 @@ export type PublicationTransport = {
   submit: (command: PublicationCommand) => Promise<CreateResult>;
   read: (id: string) => Promise<CreatedReader>;
 };
-const publicationTypes = new Set(['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656']);
+const publicationTypes = new Set(['bf:Instance', 'rezics:AnimeRelease', gameReleaseType]);
 const fields = [
   'schema:isbn',
   'schema:gtin',
@@ -65,8 +66,8 @@ export function publicationProfiles(release: Release, workType: string, locale: 
     ? 'bf:Instance'
     : videoWorks.some((type) => isA(release, workType, type))
       ? 'rezics:AnimeRelease'
-      : isA(release, workType, 'schema:VideoGame') || isA(release, workType, 'schema:SoftwareApplication')
-        ? 'wd:Q20631656'
+      : gameReleaseTarget(release, workType)
+        ? gameReleaseType
         : undefined;
   const definition = profile ? release.types[profile] : undefined;
   if (!profile || !definition) return [];

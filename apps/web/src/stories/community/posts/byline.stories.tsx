@@ -1,3 +1,4 @@
+import { coverSrc } from '../../../media/cover-src';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import type { PageAuthor } from '../../../identity/read';
@@ -141,7 +142,7 @@ export const CarolKeyboardTarget: Story = {
     await expect(next).toHaveAttribute('href', `/${getLocale()}/@${carol.handle}`);
     await waitFor(async () => {
       const image = next.querySelector('[data-slot="avatar-image"]');
-      await expect(image).toHaveAttribute('src', `/media/${avatar.media}/webp-160`);
+      await expect(image).toHaveAttribute('src', coverSrc(avatar.media, 'webp', 160));
       await expect(image).toHaveAttribute('alt', '');
       await expect(image).toHaveAttribute('loading', 'lazy');
     });

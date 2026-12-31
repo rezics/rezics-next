@@ -9,7 +9,7 @@ import { readHostedDiscovery } from '../src/books/reader/discovery.ts';
 import { createHostedCatalogueApi, hostedId } from '../src/books/reader/native-api.ts';
 import { readHostedBook } from '../src/books/reader/native-mapper.ts';
 import { isWithinGlobalSearchQueryLimit } from '../src/search/query-text-limit.ts';
-import { bookCatalogueSearchRequest } from '../src/search/search-request.ts';
+import { publicCatalogueSearchRequest } from '../src/search/search-request.ts';
 
 const language = v.pipe(
   v.string(),
@@ -96,7 +96,7 @@ async function discover(client: KernelClient, item: Sample, isbn: string | undef
     if (!complete) return 'incomplete';
     return editions.some((row) => row.id === item.id) ? 'found' : 'missing';
   }
-  const request = bookCatalogueSearchRequest(
+  const request = publicCatalogueSearchRequest(
     { query: item.query, type: item.type, cursor: undefined, facets: {}, sort: undefined },
     [item.language],
   );

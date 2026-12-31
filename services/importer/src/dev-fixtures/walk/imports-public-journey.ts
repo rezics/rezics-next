@@ -70,7 +70,7 @@ import {
 } from './showcase-bangumi-journey.ts';
 import type { CrossMediaSeedReport } from '../seed/cross-media-seed.ts';
 import { showcaseLimits } from '../showcase/showcase-contract.ts';
-import { publicValueStatementCurrent } from '../showcase/showcase-current-reads.ts';
+import { publicValueStatementCurrent, publicValueStatementMatches } from '../showcase/showcase-current-reads.ts';
 import {
   observePersonIdentity,
   personIdentityForSource,
@@ -1378,35 +1378,45 @@ export function assertUnchangedSeedReopen(first: PublishedWalkSeed, reopened: Pu
 
 async function walkGameReleaseCounterpart(api: string, publication: ShowcasePublicationResult) {
   const published = publication.published;
-  const game =
-    published.find((row) => row.nativeType === 'schema:VideoGame') ??
-    published.find((row) => row.provider === 'bangumi' && row.sourceKey === '3154');
-  assert.ok(game, 'seed published no Game identity');
+  const game = selectPublished(published, 'bangumi', '3154');
+  const vn = selectPublished(published, 'vndb', 'v2002');
+  assert.equal(game.subjectId, vn.subjectId, 'reviewed game identifiers must select one Subject');
   const gameRead = await currentSubject(api, game.subjectId);
   assert.equal(gameRead.subject.id, game.subjectId);
-  assert.ok(
-    gameRead.subject.type === 'schema:VideoGame' || gameRead.subject.type === game.nativeType,
-    `Game ${game.sourceKey} current type ${gameRead.subject.type}`,
-  );
-  const vn = selectPublished(published, 'vndb', 'v2002');
-  const vnRead = await currentSubject(api, vn.subjectId);
-  assert.equal(vnRead.subject.id, vn.subjectId);
+  assert.equal(gameRead.subject.type, 'schema:VideoGame');
+  for (const [property, value] of [
+    ['wdt:P5732', game.sourceKey],
+    ['wdt:P3180', vn.sourceKey],
+  ] as const)
+    assert.ok(
+      (gameRead.subject.statements[property] ?? []).some((row) => publicValueStatementMatches(row, property, value)),
+      'missing current work identifier ' + value,
+    );
   const release = published.find((row) => row.provider === 'vndb' && /^r[1-9][0-9]*$/u.test(row.sourceKey));
   assert.ok(release, 'seed published no VNDB Release');
   const releaseRead = await currentSubject(api, release.subjectId);
   assert.equal(releaseRead.subject.id, release.subjectId);
-  assert.equal(releaseRead.subject.type, release.nativeType);
+  assert.equal(releaseRead.subject.type, 'wd:Q20631656');
+  assert.notEqual(release.subjectId, game.subjectId);
   const counterpart = published.find((row) =>
-    row.assertions.some((assertion) => assertion.property === 'rezics:crossMediaCounterpart' && assertion.target),
+    row.assertions.some(
+      (assertion) =>
+        assertion.property === 'rezics:crossMediaCounterpart' &&
+        assertion.target &&
+        assertion.target.subjectId !== row.subjectId,
+    ),
   );
   assert.ok(counterpart, 'seed published no counterpart assertion');
   const edge = counterpart.assertions.find(
-    (assertion) => assertion.property === 'rezics:crossMediaCounterpart' && assertion.target,
+    (assertion) =>
+      assertion.property === 'rezics:crossMediaCounterpart' &&
+      assertion.target &&
+      assertion.target.subjectId !== counterpart.subjectId,
   )!;
   await assertCurrentRelations(api, counterpart.subjectId, edge.property, [edge]);
   return {
     game: { sourceKey: game.sourceKey, id: game.subjectId, type: gameRead.subject.type },
-    vn: { sourceKey: vn.sourceKey, id: vn.subjectId, type: vnRead.subject.type },
+    vn: { sourceKey: vn.sourceKey, id: vn.subjectId, type: gameRead.subject.type },
     release: { sourceKey: release.sourceKey, id: release.subjectId, type: release.nativeType },
     counterpart: { sourceKey: counterpart.sourceKey, id: counterpart.subjectId, target: edge.target!.subjectId },
   };

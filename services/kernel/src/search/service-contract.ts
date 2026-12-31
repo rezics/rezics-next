@@ -123,6 +123,8 @@ export type PublicSearchReadContext = Readonly<{
   scope?: LeafOptions;
   /** Stable owner binding for a configured geographic list; never a client selector. */
   geoConsumer?: string;
+  /** Digest of an installed Zone selector. Its continuation cannot be replayed on public Subject Search. */
+  zoneConsumer?: string;
   /** Aggregate only the complete, authorized native catalogue selection. */
   geoClusters?: Readonly<{ request: GeoScopedClusterRequest; complete(page: GeoClusterPage): void }>;
   realmAuthority?: RealmRatingQuery['authority'];

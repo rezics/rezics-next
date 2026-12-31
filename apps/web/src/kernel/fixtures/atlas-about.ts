@@ -1,3 +1,4 @@
+import { variantUrl } from '../../../../../fixtures/storybook/images';
 import { fromMarkdown } from '@rezics/document';
 
 /** The official version. The thread has since published a different head. */
@@ -68,6 +69,6 @@ export const atlasLandscapeCover = {
     rightsHolder: 'REZICS story illustration',
     license: 'CC0-1.0',
     obligations: [],
-    via: { name: 'Harbour at night', url: 'https://github.com/rezics/rezics-next/tree/main/apps/web/.storybook/media' },
+    via: { name: 'Harbour at night', url: variantUrl('0193d000-0000-7000-8000-000000002010', 960) },
   },
 };

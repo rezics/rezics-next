@@ -1,9 +1,11 @@
 types:
   schema:GameServer: "Spielserver"
   schema:VideoGame: Computerspiel
-  wd:Q20631656: 'Release'
+  wd:Q20631656: 'Spielveröffentlichung'
   wd:Q209163: 'Add-on'
 properties:
+  wdt:P1889: verschieden von
+  wdt:P144: basiert auf
   schema:game: "Spiel"
   rezics:serverAddress: "Serveradresse"
   rezics:serverRegion: "Serverregion"
@@ -31,6 +33,7 @@ properties:
   schema:minValue: Mindestwert
   wdt:P8646: Erweiterung von
 inverseProperties:
+  wdt:P144: 'Adaptionen'
   schema:game: "Server für dieses Spiel"
   schema:gamePlatform: 'Spiele auf dieser Plattform'
   wdt:P31: 'Veröffentlichungen dieses Typs'
@@ -41,8 +44,8 @@ inverseProperties:
   wdt:P8646: 'Erweiterungen'
 typeDescriptions:
   schema:GameServer: "Ein Mehrspielerserver, der bei einem Wechsel der Adresse oder der Spielversion denselben Eintrag behält."
-  schema:VideoGame: 'Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.'
-  wd:Q20631656: 'Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.'
+  schema:VideoGame: 'Ein Spiel, auch eine Visual Novel. Einem Werk können mehrere Genres zugeordnet werden.'
+  wd:Q20631656: 'Eine Veröffentlichung mit einem oder mehreren Spielen oder Erweiterungen. Prüfe die Angaben zur Veröffentlichung, bevor du Sprach- oder Plattformvarianten anlegst.'
   wd:Q209163: 'Ein eigenständig benennbares Zusatzwerk zu einem Spiel, einschließlich Erweiterungen und DLC; Patch, Download oder gebündelte Datei allein begründen kein Werk.'
 libraryProfiles:
   game.playing:
@@ -59,6 +62,7 @@ libraryProfiles:
           countForms:
             one: 'Minute'
             other: 'Minuten'
+        percent: 'Prozent'
     copyKinds:
       physical: 'Physisch'
       digital: 'Digital'
@@ -115,6 +119,8 @@ libraryProfiles:
       digital:
         owned: 'Im Besitz'
 propertyDescriptions:
+  wdt:P1889: 'Ein eigenständiges Spiel, das in derselben Welt eine alternative Geschichte erzählt.'
+  wdt:P144: 'Die Vorlage für dieses Spiel.'
   schema:game: "Das Spiel, das auf diesem Server gespielt wird."
   rezics:serverAddress: "Öffentlicher Hostname oder IP-Adresse mit optionalem Port. IPv6-Adressen in eckige Klammern setzen. Keine privaten Adressen, Einladungen oder Zugangsdaten eintragen."
   rezics:serverRegion: "Vom Betreiber angegebene Serverregion."
@@ -127,9 +133,9 @@ propertyDescriptions:
   wdt:P2899: 'Mindestalter der Altersfreigabe als nichtnegative ganzzahlige Menge in Jahren (wd:Q577).'
   wdt:P31: 'Ein Konzept für die Veröffentlichungsart, etwa vollständig, teilweise oder Testversion; nicht der Katalogtyp des Subjekts.'
   wdt:P155: 'Das vorherige Werk oder die vorherige Veröffentlichung, auf die dieses Werk oder diese Veröffentlichung folgt.'
-  rezics:releaseSupersedes: 'Die genaue Softwareveröffentlichung, die diese Veröffentlichung ersetzt; unabhängig von der zeitlichen Reihenfolge.'
+  rezics:releaseSupersedes: 'Die Spielveröffentlichung, die diese Ausgabe ersetzt. Ein späteres Datum allein belegt keinen Ersatz.'
   wdt:P437: 'Ein Konzept für Vertriebsform oder physischen Datenträger der Veröffentlichung, etwa eine optische Disc.'
   wdt:P408: 'Ein Konzept, das die verwendete Spiel-Engine bezeichnet.'
   schema:numberOfPlayers: 'Maximale Spielerzahl als einheitenlose ganze Zahl; bei einem angegebenen Bereich die Obergrenze verwenden und die Untergrenze separat qualifizieren.'
   schema:minValue: 'Die Untergrenze eines angegebenen Spielerzahlbereichs als einheitenloser ganzzahliger Qualifikator der Spielerzahl; aus einer Einzelzahl nicht ableiten.'
-  wdt:P8646: 'Das Grundspiel, das dieses eigenständig identifizierte Zusatzwerk erweitert; keine Werkzuordnung einer Softwareveröffentlichung.'
+  wdt:P8646: 'Das Grundspiel, das dieser Zusatzinhalt erweitert. Verknüpfen Sie eine Veröffentlichung separat mit den enthaltenen Werken.'

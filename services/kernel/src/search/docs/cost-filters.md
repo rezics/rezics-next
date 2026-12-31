@@ -2,6 +2,30 @@
 
 [Kernel Search](../README.md)
 
+## Game genre windows
+
+The [catalogue selectors](requests.md#game-genre-lists) use the ordinary candidate window and continuation.
+Name order uses the physical name order when installed. Game nomination includes the exact local genre and
+relation overflow. Release nomination uses the release type and any requested year bound. No reader walks
+backwards from a genre through an unbounded set of Games or materializes every linked release.
+
+The [selection reader](../../semantic/game-genre-membership.ts) checks at most 100 candidates in one
+repeatable-read snapshot. It reads each routed identity at most once per snapshot, including shared Games,
+the Concept and item qualifiers. It batches source headers, terminal identity mappings and public and viewer
+eligibility in groups of up to 100. It reads the complete selected release links, probes Games by the exact
+genre value and, for dated lists, reads the selected release dates. These are indexed property seeks.
+
+For `n` candidate originals the link allowance is `min(256, max(32, 4n))` for releases and zero for direct Games.
+The year predicate allows `2n + 2` date rows. Each stream admits at most 256 raw rows plus one sentinel, including
+withdrawn rows. The snapshot also bounds distinct routed identities at 512 and release definitions at eight.
+Each witness crosses the database boundary without references and with an 8 KiB limit. Exceeding a bound
+leaves selection unproven and fails the request. Search cannot publish an inferred negative from a prefix.
+
+Repeat the proof for the complete window at disclosure, including excluded candidates, and confirm the reviewed
+binding. A changed match restarts the read. The signed cursor advances across a complete checked window, even
+when the final join removes every candidate. The [Zone adapter](../game-genre.ts) uses the same proof and
+reserves per-batch identity, witness, seek, statement and byte allowances inside the caller's work budget.
+
 ## Book character bands
 
 A typed quantity may have no exact double. The general decimal query therefore nominates all

@@ -437,8 +437,14 @@ test('the software projection excludes account, game and game release identities
   expect(
     softwareOverviewReading({ ...page, account: { id: paperClock.id, handle: 'agent' } }, read, 'en'),
   ).toBeUndefined();
+  const definitions = structuredClone(page.catalogue!.definitions!);
   for (const type of ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163']) {
-    expect(softwareOverviewReading(page, { ...read, subject: { ...read.subject, type } }, 'en')).toBeUndefined();
+    const base = type === 'wd:Q20631656' ? 'rezics:SoftwareRelease' : 'schema:SoftwareApplication';
+    definitions.types[type] = { ...definitions.types[base]!, bases: [base] };
+    const game = { ...read, subject: { ...read.subject, type } };
+    const catalogue = { ...page.catalogue!, type, definitions };
+    expect(softwareOverviewReading({ ...page, catalogue }, game, 'en')).toBeUndefined();
+    expect(projectSoftwareFacts(game, definitions, 'en')).toBeUndefined();
   }
   expect(softwareOverviewReading(page, read, 'ja')?.title.text).toBe('野帳ノート');
 });

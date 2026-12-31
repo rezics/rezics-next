@@ -51,6 +51,23 @@ test('temporary Zone unavailability has a distinct status and accessible retry a
   expect(html).toContain(m.status_retry());
 });
 
+test('a Zone game release borrows display labels only from its exact matching public revision', async () => {
+  const { corroborateZoneSubject } = await import('../src/zones/subject-vocabulary');
+  const { subjectBody } = await import('../src/features/pages/subject-read');
+  const { gameShowcasePage } = await import('../src/kernel/fake/game-showcase');
+  const { letterReleases } = await import('../src/kernel/fixtures/game-showcase');
+  const overview = gameShowcasePage(letterReleases[1]!.id);
+  const local: SubjectPageData = { ...overview, reads: structuredClone(overview.reads) };
+  delete local.catalogue;
+  const labelled = corroborateZoneSubject(local, overview);
+  expect(labelled.zoneSubjectVocabulary?.definitions?.properties['schema:inLanguage']?.labels.en).toBeTruthy();
+  expect(labelled.catalogue).toBeUndefined();
+  expect(labelled.reads).toBe(local.reads);
+  const stale = structuredClone(overview);
+  subjectBody(stale)!.subject.revision++;
+  expect(corroborateZoneSubject(local, stale)).toBe(local);
+});
+
 test('a scoped Subject view returns to its Zone overview through its compact title and tabs', async () => {
   const base = `/en/zones/${zoneId}/subjects/${subjectId}`;
   const overview = recordedSubject as unknown as SubjectPageData;

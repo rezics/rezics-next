@@ -8,6 +8,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import { catalogueEditor, useEditorLifetime, useCurrentReadingVisible } from './editor-lifetime';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { isGameReleaseWorkLink } from '@rezics/definitions/contract';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -132,7 +133,9 @@ function GameItemControl({
             distinguishTargets(
               items.filter((item) =>
                 item.types.some((type) =>
-                  targetAdmitted ? targetAdmitted(property, type) : gameTarget(context.release, property, type),
+                  targetAdmitted
+                    ? targetAdmitted(property, type)
+                    : gameTarget(context.release, property, type, context.public.subject.type),
                 ),
               ),
             ),
@@ -171,6 +174,8 @@ function GameItemControl({
 }
 export function GameStatementFields({
   onPick,
+  guideReturn,
+  excludedTargets,
   parentHeading = false,
   statement,
   context,
@@ -190,6 +195,8 @@ export function GameStatementFields({
   onPick?: ((choice: EntityPickerSubject) => void) | undefined;
   parentHeading?: boolean;
   id?: string;
+  guideReturn?: string | undefined;
+  excludedTargets?: ReadonlySet<string> | undefined;
   feedback?: StatementFeedback | undefined;
   /** A profile-specific picker can own the main value while this editor keeps qualifiers and evidence. */
   valueControl?: ReactNode | undefined;
@@ -229,7 +236,11 @@ export function GameStatementFields({
           part={part}
           context={context}
           locale={locale}
-          search={search}
+          search={
+            part === statement && excludedTargets?.size
+              ? mapPicker(search, (items) => items.filter((item) => !excludedTargets.has(item.id)))
+              : search
+          }
           change={update}
           editAllowed={editAllowed}
           targetAdmitted={targetAdmitted}
@@ -240,6 +251,7 @@ export function GameStatementFields({
   return (
     <StatementFields
       heading={parentHeading ? 'parent' : 'h2'}
+      guideReturn={guideReturn}
       draft={statement}
       feedback={feedback ?? (id ? { id, errors: [] } : undefined)}
       current={context}
@@ -376,6 +388,7 @@ export function GameInitialFactRemove({
 
 export function GameInitialFacts({
   onPick,
+  guideReturn,
   type,
   release,
   locale,
@@ -389,6 +402,7 @@ export function GameInitialFacts({
   focusReference,
   stablePartAddresses,
   enableReuse = false,
+  related = {},
 }: {
   type: string;
   release: Release;
@@ -396,6 +410,7 @@ export function GameInitialFacts({
   search: EntityPickerSearch;
   onPick?: ((choice: EntityPickerSubject) => void) | undefined;
   statements: { key: string; statement: StatementInput }[];
+  guideReturn?: string | undefined;
   disabled: boolean;
   change: (rows: { key: string; statement: StatementInput }[]) => void;
   editAllowed?: (() => boolean) | undefined;
@@ -404,11 +419,21 @@ export function GameInitialFacts({
   focusReference?: { key: string; index: number; nonce: number } | undefined;
   stablePartAddresses?: boolean | undefined;
   enableReuse?: boolean | undefined;
+  related?: StatementFieldsRead['public']['related'];
 }) {
   const o = { locale: locale as never };
   const groups = gameGroups(release, type);
   const admitted = gameFields(release, type);
-  const context: StatementFieldsRead = { release, source: null, public: { subject: { type }, related: {} } };
+  const linkedWorks = new Set<string>();
+  for (const { statement } of statements) {
+    if (
+      isGameReleaseWorkLink(type, statement.property.id) &&
+      statement.value.type === 'value' &&
+      typeof statement.value.content === 'string'
+    )
+      linkedWorks.add(statement.value.content);
+  }
+  const context: StatementFieldsRead = { release, source: null, public: { subject: { type }, related } };
   const holder = useRef<HTMLFieldSetElement>(null);
   const observation = useMemo(() => ({}), [type, release, disabled, editAllowed]);
   const current = useRef({ observation, statements, change });
@@ -435,7 +460,7 @@ export function GameInitialFacts({
     ok: true as const,
     release,
     source: null,
-    public: { subject: { type }, related: {} },
+    public: { subject: { type }, related },
   } as FactsCurrent;
   return (
     <fieldset ref={holder} disabled={disabled} className="min-w-0 max-w-full space-y-5">
@@ -450,7 +475,9 @@ export function GameInitialFacts({
             }))
             .filter((group) => group.properties.length > 0)}
           release={release}
-          occupied={statements.map((row) => row.statement.property.id)}
+          occupied={statements
+            .map((row) => row.statement.property.id)
+            .filter((property) => !isGameReleaseWorkLink(type, property))}
           locale={locale}
           disabled={disabled}
           atLimit={statements.length >= 32}
@@ -509,6 +536,8 @@ export function GameInitialFacts({
                 <GameStatementFields
                   localDraft
                   onPick={onPick}
+                  guideReturn={guideReturn}
+                  excludedTargets={isGameReleaseWorkLink(type, row.statement.property.id) ? linkedWorks : undefined}
                   parentHeading
                   id={holderId}
                   statement={row.statement}

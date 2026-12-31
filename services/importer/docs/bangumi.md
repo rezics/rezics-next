@@ -5,6 +5,10 @@ Start with [the registered source](providers.md#source-formats) and the
 Importer acquires the exact evidence and verifies dependencies on every run. The released profile
 of the actual native type gates [bound proposals](../src/providers/source-registry.ts).
 
+Use platform category 4001 for a game work, 4002 for an application and 4003 for a game add-on.
+Review any correction that crosses these boundaries before updating the claim. See
+[reviewed game identifiers](graph.md#bind-two-reviewed-game-identifiers) before importing the same work from VNDB.
+
 ## Verify people and roles
 
 The ordinary CLI admits five-column PersonDetail TSV for any Bangumi alias. Supply `/type/person`,

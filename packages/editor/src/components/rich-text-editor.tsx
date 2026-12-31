@@ -10,7 +10,7 @@ import {
 } from '@rezics/document';
 import { Extension, type Editor as TiptapEditor, type JSONContent } from '@tiptap/core';
 import { closeHistory, history } from '@tiptap/pm/history';
-import { Fragment } from '@tiptap/pm/model';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEditor } from '@tiptap/react';
@@ -201,6 +201,8 @@ export interface RichTextEditorProps {
   passageRef?: Ref<(reviewed: DocumentSnapshot) => ReviewedPassage | null>;
   /** Capture selected wording for a reviewed, undoable edit on the same snapshot and selection. */
   passageEditRef?: Ref<PassageEditReader>;
+  /** Insert a labelled web link at the current caret in the reviewed document. */
+  insertLinkRef?: Ref<(reviewed: DocumentSnapshot, label: string, href: string) => boolean>;
   /** Append blocks to the mounted editable document only while the reviewed snapshot is current. */
   appendBlocksRef?: Ref<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>;
   /** Insert after a stable top-level block, or at the end when no anchor is supplied. */
@@ -400,6 +402,7 @@ export function RichTextEditor({
   passageRef,
   passageEditRef,
   appendBlocksRef,
+  insertLinkRef,
   insertBlocksRef,
   replaceBlockRef,
   actions,
@@ -960,6 +963,28 @@ export function RichTextEditor({
         editor.view.dispatch(closeHistory(editor.state.tr));
         flushRef.current(editor);
         return lastPublishedDoc.current === editor.state.doc;
+      } catch {
+        return false;
+      }
+    },
+    [reviewedEditor],
+  );
+  useImperativeHandle(
+    insertLinkRef,
+    () => (reviewed, label, href) => {
+      const editor = reviewedEditor(reviewed);
+      if (!editor || !label || !/^https?:\/\//iu.test(href)) return false;
+      const { selection, schema, tr, doc } = editor.state;
+      const link = schema.marks.link;
+      if (!link || !selection.empty || !selection.$from.parent.type.allowsMarkType(link)) return false;
+      try {
+        const fragment = Fragment.fromArray([schema.text(label, [link.create({ href })]), schema.text(' ')]);
+        const transaction = closeHistory(tr.replaceSelection(new Slice(fragment, 0, 0)));
+        editorSnapshot(transaction.doc, reviewed.profile);
+        editor.view.dispatch(transaction);
+        if (editor.state.doc === doc) return false;
+        editor.view.focus();
+        return true;
       } catch {
         return false;
       }

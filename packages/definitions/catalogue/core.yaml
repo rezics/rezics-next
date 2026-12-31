@@ -305,6 +305,32 @@ classes:
     annotations:
       schema_org_type: https://schema.org/ProductModel
 slots:
+  partOfWork:
+    slot_uri: wdt:P361
+    description: The larger work of which this work forms a part, including its parent story or collection.
+    range: CreativeWork
+    multivalued: true
+    exact_mappings:
+      - wd:P361
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      relation_facet: true
+      inverse: wdt:P527
+      relation_order: name
+      acyclic: true
+  spinOffOf:
+    slot_uri: rezics:spinOffOf
+    description: The original work from which this spin-off was derived.
+    range: CreativeWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      relation_facet: true
+      inverse: wdt:P2512
+      relation_order: name
+      acyclic: true
   operatedBy:
     slot_uri: rezics:operatedBy
     description: An organization running this platform.

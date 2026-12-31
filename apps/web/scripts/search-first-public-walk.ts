@@ -32,7 +32,7 @@ const bookQuery = '文学少女';
 const originalName = 'シュタインズ・ゲート';
 const aliasName = 'CLANNAD';
 const invalidQuery = '"unclosed';
-const visualNovelType = 'wd:Q689445';
+const gameType = 'schema:VideoGame';
 const bookType = 'schema:Book';
 
 type Json = Record<string, unknown>;
@@ -649,15 +649,15 @@ try {
     await journey(
       'Multilingual names',
       'anonymous',
-      { original: originalName, alias: aliasName, type: visualNovelType, locales: ['en', 'zh-Hant', 'ja'] },
+      { original: originalName, alias: aliasName, type: gameType, locales: ['en', 'zh-Hant', 'ja'] },
       async (record) => {
         const original = { representation: 'discovery-v1', text: originalName, languages: ['ja', 'en'], limit: 10 };
-        const names = subjectIds(await search(record, original, 'original name'), visualNovelType);
+        const names = subjectIds(await search(record, original, 'original name'), gameType);
         if (!names.length) fail(record, 'original name returned no permitted Subject');
         completeStep(record, 'original-name');
         const alias = await search(record, { ...original, text: aliasName, languages: ['en', 'ja'] }, 'alias');
-        const [aliasId] = subjectIds(alias, visualNovelType);
-        if (!aliasId) fail(record, 'alias returned no permitted visual novel');
+        const [aliasId] = subjectIds(alias, gameType);
+        if (!aliasId) fail(record, 'alias returned no permitted game');
         completeStep(record, 'alias');
 
         const prefix = new URLSearchParams({ q: originalName, limit: '8' });
@@ -668,7 +668,7 @@ try {
         }
         query.set('q', originalName);
         const suggested = await kernel(record, 'GET', '/v1/subjects:suggest', { query: prefix });
-        const id = subjectIds(suggested.value, visualNovelType).find(
+        const id = subjectIds(suggested.value, gameType).find(
           (candidate) => names.includes(candidate) && (!workId || candidate === workId),
         );
         if (suggested.status !== 200 || !id) fail(record, 'no current suggestion matched original-name discovery');

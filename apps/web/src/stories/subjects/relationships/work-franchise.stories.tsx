@@ -18,7 +18,7 @@ function WorkFranchiseStory() {
     route = `/${locale}/subjects/${workId}/clockwork-visual-novel`;
   const subject = {
     id: workId,
-    type: 'wd:Q689445',
+    type: 'schema:VideoGame',
     revision: 1,
     release: 'sha256:story',
     context: '00000000-0000-8000-8000-000000000000',

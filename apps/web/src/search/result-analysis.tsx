@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChartNoAxesColumn } from 'lucide-react';
 import { pickText } from '@rezics/composition';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
@@ -42,6 +43,7 @@ export function analyzeResults({ hits, ...presentation }: Presentation) {
     const title = label.text || m.subject_value_unlabelled({}, options);
     const type = pickText(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
     const comparison = titles.works.get(hit.id) ?? titles.editions.get(hit.id);
+    const peers = titles.releasePeers.get(hit.id);
     const preview = comparison?.preview ?? resultPreview(hit, title, presentation);
     const recorded = preview.dateFact;
     const detail =
@@ -52,7 +54,9 @@ export function analyzeResults({ hits, ...presentation }: Presentation) {
       title,
       ...(label.lang ? { lang: label.lang } : {}),
       href: subjectHrefFor?.(target) ?? subjectHref(target, locale).href,
-      detail: [type.text || comparison?.target, detail].filter(Boolean).join(' · '),
+      detail: [type.text || comparison?.target, detail, peers && shortenIdentifier(hit.id, peers)]
+        .filter(Boolean)
+        .join(' · '),
     };
     add(types, type.text ? hit.type : '', type.text || m.search_analysis_no_type({}, options), entry);
     if (recorded) {

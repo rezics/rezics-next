@@ -284,7 +284,8 @@ installation's saves and add a missing entry to their personal REZICS Library. T
 be open. The extension authoring server above stays separate.
 
 1. Connect the desktop account and open **REZICS online → Agent review**. Select one installed
-   visual novel, then type a public title or Subject ID. The search goes to the public REZICS catalogue.
+   visual novel, then search for a public visual novel by title or enter any public game ID.
+   Linking an installation leaves the game's genre unchanged.
    To allow a Library proposal, select the checkbox. It requires both `library_entry:read` and
    `library_entry:update` on this device and access to the personal Library service.
 2. Choose **Search and share match IDs** for the first page. To share just one result, use

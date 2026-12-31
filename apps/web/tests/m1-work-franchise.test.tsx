@@ -149,7 +149,7 @@ function pageFor(source: SubjectRead): SubjectPageData {
       continue;
     }
     if (planned.kind !== 'links') continue;
-    const entries = Object.entries(source.related).filter(([, item]) => item.type !== 'wd:Q689445');
+    const entries = Object.entries(source.related).filter(([, item]) => item.type !== 'schema:VideoGame');
     reads[key] = {
       status: 200,
       body: {
@@ -226,12 +226,12 @@ test('Subject composition joins the VN, anime and book with localized, disclosed
   const vnId = id(1),
     animeId = id(2),
     bookId = id(3);
-  const vn = read('wd:Q689445', '原作ビジュアルノベル', vnId, 'schema:TVSeries', '港のアニメ', animeId);
+  const vn = read('schema:VideoGame', '原作ビジュアルノベル', vnId, 'schema:TVSeries', '港のアニメ', animeId);
   const anime = read('schema:TVSeries', '港のアニメ', animeId, 'schema:Book', '港の小説', bookId, [
     { property: 'wdt:P725', id: id(11), type: 'schema:Person', label: '出演者' },
     { property: 'schema:hasPart', id: id(14), type: 'schema:Episode', label: '第一話' },
   ]);
-  const book = read('schema:Book', '港の小説', bookId, 'wd:Q689445', '原作ビジュアルノベル', vnId, [
+  const book = read('schema:Book', '港の小説', bookId, 'schema:VideoGame', '原作ビジュアルノベル', vnId, [
     { property: 'schema:author', id: id(12), type: 'schema:Person', label: '作家' },
     { property: 'schema:hasPart', id: id(13), type: 'schema:Book', label: '第一巻' },
   ]);
@@ -265,11 +265,11 @@ test('Subject composition joins the VN, anime and book with localized, disclosed
   expect(bookRelations).not.toContain('data-slot="book-overview"');
 
   const replacement = await render(
-    read('wd:Q689445', '別のビジュアルノベル', vnId, 'schema:TVSeries', '別のアニメ', id(20)),
+    read('schema:VideoGame', '別のビジュアルノベル', vnId, 'schema:TVSeries', '別のアニメ', id(20)),
   );
   expect(replacement).toContain('別のアニメ');
   expect(link(replacement, animeId)).toBeNull();
-  const withheld = read('wd:Q689445', '原作ビジュアルノベル', vnId, 'schema:TVSeries', '非公開のアニメ', animeId);
+  const withheld = read('schema:VideoGame', '原作ビジュアルノベル', vnId, 'schema:TVSeries', '非公開のアニメ', animeId);
   withheld.related = {};
   const withheldHtml = await render(withheld);
   expect(withheldHtml).toContain('data-slot="work-franchise"');
@@ -473,7 +473,7 @@ test('each VN, anime and book relation stream keeps its selected region through 
   const validateViewSearch = finiteViewRoute.options.validateSearch as (
     search: Record<string, unknown>,
   ) => Record<string, unknown>;
-  for (const type of ['wd:Q689445', 'schema:TVSeries', 'schema:Book']) {
+  for (const type of ['schema:VideoGame', 'schema:TVSeries', 'schema:Book']) {
     const source = read(type, publicBook.name, id(950), 'schema:Book', publicBook.name, id(951));
     const page = pageFor(source);
     page.document = {

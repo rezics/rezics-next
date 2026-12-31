@@ -177,10 +177,37 @@ test('released work form is additionalType from the related Concept, not an exte
   expect(JSON.stringify(document.identifier ?? [])).not.toContain(form);
 });
 
+test('a game exposes its disclosed genres as independent Concept references', () => {
+  const genres = ['0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e22', '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e23'];
+  const document = subjectJsonLd({
+    subject: {
+      ...subject,
+      type: 'schema:VideoGame',
+      statements: {
+        'schema:genre': genres.map((content) => statement('schema:genre', 'wikibase-item', { type: 'value', content })),
+      },
+    },
+    related: {
+      [genres[0]!]: { type: 'skos:Concept', labels: { en: 'Visual novel' } },
+      [genres[1]!]: { type: 'skos:Concept', labels: { en: 'Narrative adventure' } },
+    },
+    locale: 'en',
+    url,
+  } as never)['@graph'][0];
+  expect(document).toMatchObject({
+    '@type': 'VideoGame',
+    genre: [
+      { '@id': `https://rezics.com/id/${genres[0]}`, name: 'Visual novel' },
+      { '@id': `https://rezics.com/id/${genres[1]}`, name: 'Narrative adventure' },
+    ],
+  });
+  expect(document).not.toHaveProperty('additionalType');
+});
+
 test('types outside schema.org keep their meaning as an additional type', () => {
-  expect(build({ type: 'wd:Q689445' })).toMatchObject({
+  expect(build({ type: 'wd:Q20631656' })).toMatchObject({
     '@type': 'Thing',
-    additionalType: 'http://www.wikidata.org/entity/Q689445',
+    additionalType: 'http://www.wikidata.org/entity/Q20631656',
   });
   expect(build({ type: 'bf:Instance' })).toMatchObject({
     '@type': 'Thing',

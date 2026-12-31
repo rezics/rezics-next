@@ -291,7 +291,7 @@ test('reader sees selected VN source tag identity and spoiler; retracted or wron
         >;
       };
     };
-    expect(current.subject.type).toBe('wd:Q689445');
+    expect(current.subject.type).toBe('schema:VideoGame');
     const genres = current.subject.statements['schema:genre'] ?? [];
     expect(genres.map((item) => item.value.content).sort()).toEqual([contId, eroId].sort());
     const spoilerOf = (id: string) =>

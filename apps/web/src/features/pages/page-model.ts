@@ -65,8 +65,8 @@ export type SubjectPageData = {
     definitions?: Pick<Release, 'types' | 'properties'>;
     directions?: ReleasedRelationDirectionResult[];
   };
-  /** UI-only vocabulary for a Zone asset. It cannot opt the page into other native projections. */
-  zoneAssetVocabulary?: SubjectPageData['catalogue'];
+  /** Display vocabulary for a Zone asset or game. It cannot opt the page into other native projections. */
+  zoneSubjectVocabulary?: SubjectPageData['catalogue'];
   /** Caller-bound native action state; page responses containing it are private and no-store. */
   viewer?: NativePageBody['viewer'];
   /** Native Access envelope for the selected subject; private and no-store with viewer. */

@@ -1757,8 +1757,8 @@ enumerations:
         mapping:
           status: omitted
           reason: >-
-            The game family dispatches by platform to a video game or independently referable add-on;
-            software and tabletop records are outside this video-game profile. No generic family subject is created.
+            Dispatch by platform to a game, an independent application or an add-on.
+            An unspecified format requires review before creating a Subject.
       - id: 6
         mapping:
           status: omitted
@@ -2248,12 +2248,12 @@ enumerations:
             scheme: https://rezics.com/schemes/bangumi/formats
             label: games
           source: https://github.com/bangumi/common/blob/2ee87b9995353f77cf02e390e8635bf97dbc1fa2/subject_platforms.yml
-          profile: &id086
+          profile:
             status: existing
             term: schema:VideoGame
             'on': schema:VideoGame
             wikidata: wd:Q7889
-            meaning: A video game or its playable demonstration.
+            meaning: An independently identified video game work.
       - id: 4002
         mapping:
           <<: *id010
@@ -2264,8 +2264,14 @@ enumerations:
             label: software
           source: https://github.com/bangumi/common/blob/2ee87b9995353f77cf02e390e8635bf97dbc1fa2/subject_platforms.yml
           profile:
-            status: omitted
-            reason: Non-game software is outside the video-game profile; the format concept remains available.
+            status: existing
+            term: schema:SoftwareApplication
+            'on': schema:SoftwareApplication
+            wikidata: wd:Q166142
+            meaning: An independently identified application, such as a game editor.
+            sources:
+              - https://schema.org/SoftwareApplication
+              - https://www.wikidata.org/wiki/Q166142
       - id: 4003
         mapping:
           <<: *id010
@@ -2293,7 +2299,9 @@ enumerations:
             scheme: https://rezics.com/schemes/bangumi/formats
             label: demo
           source: https://github.com/bangumi/common/blob/2ee87b9995353f77cf02e390e8635bf97dbc1fa2/subject_platforms.yml
-          profile: *id086
+          profile:
+            status: omitted
+            reason: A demonstration needs a verified game and trial release. This source code alone cannot identify them.
       - id: 4005
         mapping:
           <<: *id010

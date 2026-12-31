@@ -38,14 +38,10 @@ function cited(
 test('Game creation review admits current types, native values and independent reference copies', () => {
   const fixture = gameProfileFixture();
   const offered = gameDefinitions(fixture.release, 'en');
-  expect(offered.map((entry) => entry.id).sort()).toEqual(
-    ['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163', 'wd:Q689445'].sort(),
-  );
-  expect(offered.find((entry) => entry.id === 'wd:Q689445')?.bases).toContain('schema:VideoGame');
-  expect(gameCreateGrain(fixture.release, 'schema:VideoGame')).toBe('work');
-  expect(gameCreateGrain(fixture.release, 'wd:Q689445')).toBe('work');
-  expect(gameCreateGrain(fixture.release, 'wd:Q209163')).toBe('addon');
-  expect(gameCreateGrain(fixture.release, 'wd:Q20631656')).toBe('release');
+  expect(offered.map((entry) => entry.id).sort()).toEqual(['schema:VideoGame', 'wd:Q20631656', 'wd:Q209163'].sort());
+  expect(gameCreateGrain('schema:VideoGame')).toBe('work');
+  expect(gameCreateGrain('wd:Q209163')).toBe('addon');
+  expect(gameCreateGrain('wd:Q20631656')).toBe('release');
   expect(gameType(fixture.release, 'schema:Person')).toBe(false);
 
   const date = {

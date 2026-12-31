@@ -426,7 +426,7 @@ function appearanceRows(
   identities: Map<string, NativeIdentity>,
 ): SourceVocabularyRequest['rows'] {
   if (!workId.test(owner.external_id)) return [];
-  const work: NativeIdentity = { id: subject, type: 'wd:Q689445', releaseDigest: bundledDigest };
+  const work: NativeIdentity = { id: subject, type: 'schema:VideoGame', releaseDigest: bundledDigest };
   const rows: SourceVocabularyRow[] = [];
   for (const record of plan.appearances) {
     if (record.vid !== owner.external_id) continue;
@@ -461,7 +461,7 @@ export function vndbCharacterVocabularyAdmission(
       if (characterId.test(owner.external_id))
         identities.set(owner.external_id, { id: subject, type: 'wd:Q95074', releaseDigest: bundledDigest });
       if (workId.test(owner.external_id))
-        identities.set(owner.external_id, { id: subject, type: 'wd:Q689445', releaseDigest: bundledDigest });
+        identities.set(owner.external_id, { id: subject, type: 'schema:VideoGame', releaseDigest: bundledDigest });
       const rows = characterId.test(owner.external_id)
         ? traitRows(owner, subject, plan)
         : appearanceRows(owner, subject, plan, identities);

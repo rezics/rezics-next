@@ -81,10 +81,12 @@ rating intact. Your saved answer and audience confirm the change even when no co
 is available yet. Following a community or answering its question does not establish membership.
 
 To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
-ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
+ISBN or Subject identifier. For games and applications, open the precise version, check its date or
+version number and choose **Rate this release**. A named game edition has its own edition question.
+The game and its genre views keep the same work rating.
 Use the current Realm or choose a community you have joined. Select an active release question
 whose wording fits this version. A page can have no matching questions even when another page follows.
-Realm managers maintain these questions under Publishing. The directory can span books and software.
+Realm managers maintain these questions under Publishing. The directory can span books, games and applications.
 Return to the same edition or release, community and question to reopen the answer. A title match
 never transfers a vote between versions.
 

@@ -26,6 +26,8 @@ export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencie
   }>;
 export type CopyWorkListPresentationOptions = Readonly<{
   languages?: readonly string[];
+  /** Probe this selected Global genre directly, independent of the card's ordinary preview. */
+  exactGenre?: string;
   workContext?: boolean;
   /** Search cards only. The supplied range properties come first among the three released counts. */
   bookCounts?: readonly string[];

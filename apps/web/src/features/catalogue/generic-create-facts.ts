@@ -1,3 +1,4 @@
+import { gameCreatePath } from './game-create-path';
 import { isScreenType } from './contract/media-types';
 import { screenCreatePath } from './screen-create-location';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
@@ -50,10 +51,9 @@ const specializedCreatePaths: Record<string, string> = {
   'schema:Organization': '/catalogue/people',
   'schema:Book': '/catalogue/literary',
   'schema:BookSeries': '/catalogue/literary',
-  'schema:VideoGame': '/catalogue/game',
-  'wd:Q689445': '/catalogue/game',
+  'schema:VideoGame': gameCreatePath(),
   'wd:Q209163': '/catalogue/addon',
-  'wd:Q20631656': '/catalogue/game',
+  'wd:Q20631656': gameCreatePath('release'),
   'wd:Q95074': '/catalogue/character',
   'schema:Recipe': '/catalogue/recipe',
   'wd:Q2620972': '/catalogue/story-arc',
