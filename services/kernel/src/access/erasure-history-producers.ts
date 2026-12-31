@@ -29,12 +29,16 @@ import store from './lifecycle-history-store.sql';
 import actorRead from './lifecycle-history-actor.sql';
 import governanceRead from './lifecycle-history-governance.sql';
 import operatorJob from './lifecycle-history-operator-job.sql';
+import bootstrapRead from './lifecycle-history-bootstrap.sql';
+import standingRead from './lifecycle-history-standing.sql';
 
 const UPDATED = 'com.rezics.access.account-updated.v1';
 const DISCOVERY = 'com.rezics.access.account-discovery-changed.v1';
 const TOMBSTONED = 'com.rezics.access.account-tombstoned.v1';
 const SUSPENDED = 'com.rezics.access.account.suspended.v1';
 const REINSTATED = 'com.rezics.access.account.reinstated.v1';
+const BOOTSTRAPPED = 'com.rezics.access.governance.bootstrapped.v1';
+const STANDING = 'com.rezics.access.standing-parent.installed.v1';
 const DISPLAY_NAME = 'com.rezics.access.account-display-name-changed.v1';
 const COUNTER = 'com.rezics.access.rating-counter.changed.v1';
 const pending = (gap: string): HistoryReadiness => ({ ready: false, gap });
@@ -85,6 +89,7 @@ function sourceKind(name: string): name is LifecycleCommandKind {
 }
 
 function eventAt(kind: LifecycleCommandKind, slot: number): string | null {
+  if (kind === 'access.standing-parent.governance') return slot === 0 ? STANDING : null;
   if (kind === 'access.account.suspend') return slot === 0 ? SUSPENDED : null;
   if (kind === 'access.account.reinstate') return slot === 0 ? REINSTATED : null;
   if (slot === 0) return `com.rezics.${kind}.v1`;
@@ -158,6 +163,8 @@ const publicCommands: ReadonlySet<LifecycleCommandKind> = new Set([
 /** Revalidate the native actor against the retained command principal. A service
  * action can carry a verified principal when consuming a management opening. */
 function validActor(kind: LifecycleCommandKind, principal: string, accounts: readonly AccountReference[]) {
+  if (kind === 'access.standing-parent.governance')
+    return accounts.length === 1 && accounts[0]!.accountId === principal && accounts[0]!.roles === bits.subject;
   const actors = accounts.filter((a) => a.roles & bits.actor);
   const principals = accounts.filter((a) => a.roles & bits.principal);
   const delegates = accounts.filter((a) => a.roles & bits.delegate);
@@ -342,6 +349,20 @@ export async function verifyAccessLifecycleHistoryReadiness(
   }
   if (!artifact.accounts.some((a) => a.accountId === barrier.accountId && a.accountRoute === barrier.accountRoute))
     return pending('lifecycle-history-foreign-barrier');
+  if (name === BOOTSTRAPPED) {
+    if (
+      artifact.partition !== 0 ||
+      key.artifactType !== 'outbox-event/v1' ||
+      key.partitionNo !== 0 ||
+      key.eventSeq !== 0 ||
+      artifact.accounts.length !== 1 ||
+      artifact.accounts[0]!.roles !== bits.subject ||
+      !(await nativeSourceQuery(tx, bootstrapRead, { account_id: barrier.accountId, position: key.position })) ||
+      !(await lockAccessLifecycleHistoryHandoff(tx, barrier))
+    )
+      return pending('lifecycle-bootstrap-reader-pending');
+    return { ready: true };
+  }
   if (
     (name === DISCOVERY || name === UPDATED) &&
     key.artifactType === 'outbox-event/v1' &&
@@ -365,6 +386,16 @@ export async function verifyAccessLifecycleHistoryReadiness(
   const { kind, row } = source;
   const subject = parties(kind, artifact, row.principal_id, row.original);
   if (!subject) return pending('lifecycle-original-parties-unavailable');
+  if (
+    kind === 'access.standing-parent.governance' &&
+    (artifact.partition !== 0 ||
+      !(await nativeSourceQuery(tx, standingRead, {
+        account_id: subject.accountId,
+        position: source.position,
+        transaction_id: row.transaction_id,
+      })))
+  )
+    return pending('lifecycle-standing-installation-pending');
   if (kind === 'access.account.suspend' || kind === 'access.account.reinstate') {
     if (
       partitionOf(subject.accountRoute) !== artifact.partition ||
@@ -444,6 +475,7 @@ export function registerAccessLifecycleHistoryConsumers(history: HistoryRegistry
     if (event !== UPDATED) register(event, 'outbox-event/v1');
   }
   register(DISPLAY_NAME, 'outbox-event/v1');
+  register(BOOTSTRAPPED, 'outbox-event/v1');
   register(DISCOVERY, 'outbox-event/v1');
   register(COUNTER, 'outbox-event/v1');
 }

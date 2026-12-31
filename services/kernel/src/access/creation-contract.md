@@ -26,9 +26,10 @@ that existing action through the ordinary grant command; Zone creation still che
 the actual owner role in the Zone's native command transaction. Bootstrap does not create Zones, grant the action to
 other accounts automatically, or open public exposure.
 
-- Touches: one native Global command to install the governance role and its receipt/outbox, followed by a separately
-  authorized standing-parent command for `organization:create`. Replays recheck the role installation marker and the
-  standing-parent marker; a conflicting operator is refused before the second command.
+- A native Global maintenance command installs the governance role and its audit event. Its verified deployment
+  account is the sole History subject. This command creates no actor attribution or receipt. The separately authorized
+  `access.standing-parent.governance` command installs `organization:create` and binds the same subject to its receipt
+  and event. Replays check both durable markers. A conflicting operator is refused before the second command.
 - Bound: constant rows and statements at fixed actor and Global anchors, with logarithmic buffers as unrelated
   accounts and Global grants grow. The integrated check observes four account rows on first install/replay and one on
   refusal; refusal performs only the initial command attempt.

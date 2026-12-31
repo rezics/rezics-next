@@ -23,6 +23,7 @@ import { newId, routeOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { readBatch, EVENT_TYPES } from '../../src/events/log.ts';
+import { ACCOUNT_ROLE_BITS, COMMAND_HISTORY_KINDS, encodeLocator } from '../../src/history/contract/index.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
@@ -143,7 +144,7 @@ async function reset() {
     "DELETE FROM access.standing_parent_installation WHERE actions=ARRAY['organization:create']::text[]",
   );
   await reader.query("DELETE FROM access.resource_grant WHERE route=0 AND action='organization:create'");
-  await reader.query("DELETE FROM core.receipt WHERE command_kind='access.standing-parent.install'");
+  await reader.query("DELETE FROM core.receipt WHERE command_kind='access.standing-parent.governance'");
   await reader.query('DELETE FROM access.governance_bootstrap');
   await reader.query('DELETE FROM access.resource_role_grant WHERE route=0 AND resource_id=$1', [PLATFORM_RESOURCE.id]);
   await reader.query('DELETE FROM core.outbox WHERE partition_no=0 AND type=$1', [audit]);
@@ -329,6 +330,53 @@ test.serial('exact root CLI installs one durable normal Global role and one regi
   });
   expect(first.marker[0].transaction_id).toBe(first.grants[0].transaction_id);
   expect(first.events[0].type in EVENT_TYPES()).toBe(true);
+  const standing = (
+    await reader.query(
+      `SELECT position,history_roles,history_kind_id::int AS kind,idempotency_key FROM core.receipt
+     WHERE partition_no=0 AND transaction_id=$1 AND principal_id=$2 AND command_kind='access.standing-parent.governance'`,
+      [first.standing[0].transaction_id, person],
+    )
+  ).rows;
+  expect(standing).toHaveLength(1);
+  const receipt = standing[0];
+  expect(receipt.kind).toBe(COMMAND_HISTORY_KINDS['access.standing-parent.governance']);
+  expect(receipt.history_roles).toBe(1);
+  const [, version, token] = receipt.idempotency_key.split('.');
+  const copies = [
+    encodeLocator({
+      artifactType: 'command-receipt/v1',
+      partitionNo: 0,
+      principalKind: 'account',
+      principalId: person,
+      commandKindId: receipt.kind,
+      keyVersion: Number(version),
+      keyToken: Buffer.from(token, 'base64url').toString('hex'),
+    }),
+    ...[first.events[0].position, receipt.position].map((position) =>
+      encodeLocator({
+        artifactType: 'outbox-event/v1',
+        partitionNo: 0,
+        position: BigInt(position),
+        eventSeq: 0,
+      }),
+    ),
+  ];
+  for (const copy of copies) {
+    const roles = await reader.query(
+      'SELECT account_id,account_route,roles FROM core.history_locator WHERE partition_no=0 AND locator=$1',
+      [Buffer.from(copy)],
+    );
+    expect(roles.rows).toEqual([
+      { account_id: person, account_route: routeOf(person), roles: ACCOUNT_ROLE_BITS.subject },
+    ]);
+  }
+  expect(
+    (
+      await reader.query('SELECT 1 FROM editorial.write_basis WHERE partition_no=0 AND position=$1', [
+        first.events[0].position,
+      ])
+    ).rowCount,
+  ).toBe(0);
   expect(await bootstrapGovernance(pool, person)).toMatchObject({ replayed: true });
   await invoke(person);
   await invoke(other, false);

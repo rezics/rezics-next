@@ -8,6 +8,9 @@ import {
   type CommandAuthorization,
 } from '../command/command.ts';
 import { accessCheck, type Access, type AccessCheck } from './check.ts';
+import { commandHistoryIdentityAccounts, declareCommandHistory } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
+import { isPlatformResource } from './governance-reach.ts';
 import { partitionOf } from '../route/route.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import { validActions, validResource, type GrantCommandContext } from './grant-command.ts';
@@ -15,6 +18,24 @@ import type { ParentAnchor } from './parent-creation.ts';
 import install from './standing-parent-install.sql';
 import readInstallation from './standing-parent-installed.sql';
 import { deadlineClient } from './deadline.ts';
+
+type Installation = {
+  access: Access;
+  parent: ParentAnchor;
+  authority: CommandAuthorization;
+  context: GrantCommandContext;
+  actions: readonly string[];
+};
+
+export function installStandingParentGrant(input: Installation) {
+  return installParent(input, 'access.standing-parent.install');
+}
+
+/** The recorded governor delegates the standing organization action. Other
+ * installations use product-specific service identities and distinct keys. */
+export function installGovernanceStandingParentGrant(input: Omit<Installation, 'actions'>) {
+  return installParent({ ...input, actions: ['organization:create'] }, 'access.standing-parent.governance');
+}
 
 /** Narrow, one-time trusted setup. The owning module supplies the real parent
  * port and an already validated, parent-bound command authority from its initial
@@ -24,13 +45,10 @@ import { deadlineClient } from './deadline.ts';
  * The durable marker prevents reinstall even after grants are removed. The fixed
  * receipt replays setup atomically without acquiring continuing bootstrap power.
  */
-export async function installStandingParentGrant(input: {
-  access: Access;
-  parent: ParentAnchor;
-  authority: CommandAuthorization;
-  context: GrantCommandContext;
-  actions: readonly string[];
-}) {
+async function installParent(
+  input: Installation,
+  kind: 'access.standing-parent.install' | 'access.standing-parent.governance',
+) {
   const { access, authority, context } = input;
   const parent = Object.freeze({ ...input.parent.resource });
   const actions = [...new Set(input.actions)].sort();
@@ -74,7 +92,7 @@ export async function installStandingParentGrant(input: {
       ...principalCommandIdentity(actor),
       authorization,
       receipt: {
-        kind: 'access.standing-parent.install',
+        kind,
         key: parent.id,
         digest: createHash('sha256')
           .update(JSON.stringify([parent, actions]))
@@ -82,6 +100,22 @@ export async function installStandingParentGrant(input: {
       },
     },
     async (tx, command) => {
+      if (kind === 'access.standing-parent.governance') {
+        const accounts = commandHistoryIdentityAccounts(tx);
+        if (
+          !isPlatformResource(parent) ||
+          actor.clientId !== 'governance-bootstrap' ||
+          actor.requestedBy !== null ||
+          accounts.length !== 1 ||
+          accounts[0]!.accountId !== actor.accountId ||
+          accounts[0]!.roles !== ACCOUNT_ROLE_BITS.subject
+        )
+          throw new GrantDeniedError();
+        await declareCommandHistory(tx, kind, {
+          response: { artifactType: 'command-receipt/v1', accounts },
+          events: [{ artifactType: 'outbox-event/v1', accounts }],
+        });
+      }
       const rows = await install.run(tx, {
         route: parent.route,
         resource_id: parent.id,

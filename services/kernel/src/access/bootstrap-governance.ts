@@ -2,13 +2,15 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
+import { bindCommandHistoryEvidence, declareEventHistory } from '../history/application/index.ts';
 import { routeOf } from '../route/route.ts';
 import accountRead from './bootstrap-governance-account.sql';
 import bootstrapRead from './bootstrap-governance-read.sql';
 import install from './bootstrap-governance-install.sql';
 import { readAccount } from './account-data.ts';
 import { createAccess } from './permission.ts';
-import { installStandingParentGrant } from './standing-parent.ts';
+import { installGovernanceStandingParentGrant } from './standing-parent.ts';
+import { lifecycleRoles } from './lifecycle-history.ts';
 import type { AccountActor } from '../request/access.ts';
 import { PLATFORM_RESOURCE } from './governance-reach.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -146,6 +148,11 @@ export async function bootstrapGovernance(pool: Pool, accountId: string): Promis
         pool,
         { maintenance: true, partition: 0, deadline, authorization },
         async (tx, { transactionId }) => {
+          // The checked deployment target is the only account on this audit.
+          // Maintenance has no authenticated actor or attributed write basis.
+          const accounts = lifecycleRoles({ subject: accountId });
+          bindCommandHistoryEvidence(tx, accounts);
+          await declareEventHistory(tx, [{ artifactType: 'outbox-event/v1', accounts }]);
           const installed = await install.run(tx, {
             route: PLATFORM_RESOURCE.route,
             resource_id: PLATFORM_RESOURCE.id,
@@ -193,10 +200,9 @@ export async function bootstrapGovernance(pool: Pool, accountId: string): Promis
         actions: new Map([['organization:create', { anonymous: false }]]),
         accountEvidence: () => account,
       });
-      await installStandingParentGrant({
+      await installGovernanceStandingParentGrant({
         access,
         context: { pool, deadline, actor },
-        actions: ['organization:create'],
         parent: {
           resource: PLATFORM_RESOURCE,
           async validate(tx) {
@@ -209,6 +215,7 @@ export async function bootstrapGovernance(pool: Pool, accountId: string): Promis
             const current = await bootstrapRead.run(tx, { route: 0, resource_id: PLATFORM_RESOURCE.id });
             if (!current?.global || current.account_id !== accountId) throw new BootstrapGovernanceUnavailableError();
             if (current.organization_installed) throw new AlreadyBootstrapped();
+            bindCommandHistoryEvidence(tx, lifecycleRoles({ subject: current.account_id }));
             return 'execute';
           },
         },
