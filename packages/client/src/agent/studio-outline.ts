@@ -4,13 +4,15 @@ import { hostedOccurrenceId, validManuscriptOrder } from '../hosted-book.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 import {
   chapterFor,
+  checkedChange,
   checkedPage,
+  checkedTag,
   conditional,
   cursor,
+  etag,
   hostedId,
   nullableId,
   pageQuery,
-  requireReceipt,
   requireSelection,
   sameRoute,
   target,
@@ -30,23 +32,6 @@ const placement = t.Union([
   t.Object({ kind: t.Literal('part') }, closed),
   t.Object({ kind: t.Literal('chapter'), target, chapterRole: t.Optional(role) }, closed),
 ]);
-const receipt = t.Object({ catalogueId: hostedId, revisionId: hostedId }, closed);
-
-function checkedChange(
-  response: { status: number; data: { catalogueId: string; revisionId: string } | null },
-  catalogueId: string,
-  expectedRevisionId?: string,
-) {
-  const saved = result(response);
-  requireReceipt(
-    response.status === 200 &&
-      Value.Check(receipt, saved) &&
-      saved.catalogueId === catalogueId &&
-      saved.revisionId !== expectedRevisionId &&
-      sameRoute(catalogueId, saved.revisionId),
-  );
-  return saved;
-}
 
 type Selection = { catalogueId: string; kind: string; revisionId: string };
 function exact(row: Selection & { sourceRevisionId: string | null }, selection: Selection) {
@@ -67,8 +52,6 @@ const orderRow = t.Object(
   },
   closed,
 );
-
-const etag = t.String({ pattern: '^"[\\x21\\x23-\\x7e]{1,2048}"$' });
 
 export function studioOutlineTools(context: AgentContext) {
   const book = (id: string) => context.kernel().hostedCatalogues({ id });
@@ -211,16 +194,20 @@ export function studioOutlineTools(context: AgentContext) {
         if (cursor && focus) throw new AgentError('Use either a continuation or a focused occurrence.');
         const response = await order(catalogueId).get({ query: cursor ? { cursor } : focus ? { focus } : {} });
         const page = checkedPage(result(response), cursor);
-        const tag = new Headers(response.headers).get('etag');
         requireSelection(
           page.catalogueId === catalogueId &&
             sameRoute(catalogueId, page.revisionId) &&
-            Value.Check(etag, tag) &&
             page.items.every((row) => Value.Check(orderRow, row) && sameRoute(catalogueId, row.occurrenceId)) &&
             (!focus || (page.items[0]?.occurrenceId === focus && page.items[0].canSwapNext)) &&
             validManuscriptOrder(page.items),
         );
-        return { catalogueId, revisionId: page.revisionId, items: page.items, nextCursor: page.nextCursor, etag: tag };
+        return {
+          catalogueId,
+          revisionId: page.revisionId,
+          items: page.items,
+          nextCursor: page.nextCursor,
+          etag: checkedTag(response.headers),
+        };
       },
       { access: 'private', operations: ['manuscript.get_order'] },
     ),

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
-import { rezicsAgent } from '../src/agent/index.ts';
+import { rezicsAgent, type PersonalAgentSession } from '../src/agent/index.ts';
 import { hostedOccurrenceId } from '../src/hosted-book.ts';
 import { json } from './recording-client.ts';
 
@@ -26,7 +27,30 @@ function transport(...responses: (Response | Error)[]) {
     if (!next || next instanceof Error) throw next ?? new Error('Unexpected Studio request.');
     return next;
   }) as typeof globalThis.fetch;
-  return { sent, agent: (access: 'read' | 'draft' | 'publish') => rezicsAgent({ ...host, topics, access, fetch }) };
+  return {
+    sent,
+    fetch,
+    agent: (access: 'read' | 'draft' | 'publish') => rezicsAgent({ ...host, topics, access, fetch }),
+  };
+}
+
+function session(
+  fetch: typeof globalThis.fetch,
+  accountId: string,
+  scopes: string[],
+  only?: string,
+): PersonalAgentSession {
+  return {
+    origin: host.origin,
+    clientId: PERSONAL_AGENT_CLIENT_ID,
+    sessionId: crypto.randomUUID(),
+    accountId,
+    expiresAt: Date.now() + 60_000,
+    scopes,
+    fetch,
+    isActive: () => true,
+    allows: (operation) => (!only || operation === only) && personalAgentAllows(scopes, operation),
+  };
 }
 
 function saved(revisionId: string, ending: string) {
@@ -252,6 +276,98 @@ test('distinct placements of one document keep their own routed IDs and one move
   expect(sent[3]!.url).toBe(host.origin + '/v1/hostedCatalogues/' + catalogueId + ':moveDraftPoint');
   expect(await sent[3]!.json()).toEqual(move);
   expect(sent).toHaveLength(4);
+});
+
+test('an assigned editor on another route can review just the title and recover a write-only approval', async () => {
+  const accountId = catalogueId.slice(0, 24) + 'eda1' + catalogueId.slice(28);
+  const etag = '"' + revisionId + '.' + 'a'.repeat(43) + '"';
+  const before = { catalogueId, title: 'Over the river' };
+  const exact = { catalogueId, etag, title: 'Across the river', key: crypto.randomUUID() };
+  const receipt = { catalogueId, revisionId: routed() };
+  const after = { catalogueId, title: 'A later draft' };
+  const { sent, fetch } = transport(
+    json(200, before, { etag }),
+    new Error('Lost acknowledgement'),
+    json(200, receipt),
+    json(200, after, { etag: '"later"' }),
+  );
+  const reader = rezicsAgent({
+    topics,
+    personalSession: session(fetch, accountId, ['agent_studio:read'], 'manuscript.get_title'),
+  });
+  expect(await reader.call('rezics_capabilities', { operationId: 'manuscript.get_title' })).toMatchObject({
+    tools: [{ name: 'studio_title', access: 'private', operations: ['manuscript.get_title'] }],
+  });
+  await expect(reader.call('studio_document', address)).rejects.toThrow('disabled');
+  expect(await reader.call('studio_title', { catalogueId })).toEqual({ ...before, etag });
+  const personalSession = session(fetch, accountId, ['agent_studio:write'], 'manuscript.edit_title');
+  const { origin, sessionId, expiresAt } = personalSession;
+  const policy = { origin, accountId, sessionId, expiresAt, rules: [{ tool: 'studio_edit_title', exact }] };
+  const writer = () => rezicsAgent({ topics, personalSession, access: 'draft', host: { policy } });
+  await expect(writer().call('studio_edit_title', { ...exact, title: 'Unapproved' })).rejects.toThrow('approval');
+  await expect(writer().call('studio_edit_title', exact)).rejects.toThrow();
+  expect(await writer().call('studio_edit_title', exact)).toEqual(receipt);
+  expect(await reader.call('studio_title', { catalogueId })).toMatchObject(after);
+  expect(sent.map((request) => request.method)).toEqual(['GET', 'PUT', 'PUT', 'GET']);
+  for (const request of sent) {
+    expect(request.url).toBe(host.origin + '/v1/manuscripts/' + catalogueId + '/title');
+    if (request.method === 'GET') continue;
+    expect(request.headers.get('if-match')).toBe(etag);
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(exact.key));
+    expect(await request.json()).toEqual({ title: exact.title });
+  }
+});
+
+test('a title read rejects unrelated private fields and a foreign receipt never confirms the edit', async () => {
+  const input = { catalogueId, title: 'The river' };
+  const etag = '"editor-interval"';
+  const { sent, agent } = transport(
+    json(200, { ...input, recipient: null }, { etag }),
+    json(200, input, { etag: 'W/' + etag }),
+    json(200, { catalogueId: routed(), revisionId }),
+    json(404, {
+      ...PROBLEMS.not_found,
+      code: 'not_found',
+      type: PROBLEM_TYPE_BASE + 'not_found',
+      effect_status: 'not_applied',
+      request_id: crypto.randomUUID(),
+    }),
+  );
+  const { call } = agent('draft');
+  await expect(call('studio_title', { catalogueId })).rejects.toThrow('selection');
+  await expect(call('studio_title', { catalogueId })).rejects.toThrow('selection');
+  const change = { ...input, etag, key: crypto.randomUUID() };
+  await expect(call('studio_edit_title', { ...change, etag: '*' })).rejects.toThrow('Invalid arguments');
+  await expect(call('studio_edit_title', change)).rejects.toThrow('receipt');
+  // A revoked editor cannot use readback or another endpoint to settle that earlier uncertainty.
+  await expect(call('studio_edit_title', change)).rejects.toThrow('earlier lost reply');
+  expect(sent).toHaveLength(4);
+});
+
+test('discovery checks the published revision and preserves withheld wording without offering a consent change', async () => {
+  const row = { catalogueId, revisionId, independent: true, enabled: true, title: null };
+  const etag = '"decision"';
+  const linked = { ...row, revisionId: routed(), independent: false, enabled: false, title: 'A public opening' };
+  const { sent, fetch } = transport(
+    json(200, row, { etag }),
+    json(200, linked, { etag: '"new"' }),
+    json(200, linked, { etag: '"new"' }),
+  );
+  const { call } = rezicsAgent({
+    topics,
+    access: 'publish',
+    host: { authorize: () => true },
+    personalSession: session(fetch, host.accountId, ['agent_studio:read', 'agent_studio:write']),
+  });
+  expect(await call('rezics_capabilities', { operationId: 'manuscript.set_discovery' })).toMatchObject({ tools: [] });
+  expect(await call('studio_discovery', { catalogueId, revisionId })).toEqual({ ...row, etag });
+  await expect(call('studio_discovery', { catalogueId, revisionId })).rejects.toThrow('selection');
+  expect(await call('studio_discovery', { catalogueId })).toEqual({ ...linked, etag: '"new"' });
+  expect(sent).toHaveLength(3);
+  for (const request of sent) {
+    expect(request.method).toBe('GET');
+    expect(request.url).toBe(host.origin + '/v1/manuscripts/' + catalogueId + '/discovery');
+  }
 });
 
 test('an assigned editor only sees valid adjacent pairs and reuses the exact opaque order validator', async () => {
