@@ -2,7 +2,7 @@ import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import type { KernelClient } from '../index.ts';
 import { revisionNumber, subjectRevisionSummary } from '../subject-revisions.ts';
-import { AgentError, closed, id, result } from './runtime.ts';
+import { closed, id, result } from './runtime.ts';
 import {
   history,
   invalidCheckpoint,
@@ -15,7 +15,6 @@ import {
 } from './changes-checkpoint.ts';
 
 const sequence = t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' });
-const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const collectionPosition = t.Object(
   {
     through: sequence,
@@ -89,120 +88,107 @@ export async function collectionChanges(client: KernelClient, collectionId: stri
   );
 }
 
-const reverseWindow = t.Object({ before: revisionNumber, floor: revisionNumber, cursor }, closed);
+const reverseWindow = t.Object({ before: revisionNumber, floor: revisionNumber, gap: t.Boolean() }, closed);
 const subjectPosition = t.Object({ through: revisionNumber, pending: t.Optional(reverseWindow) }, closed);
+const libraryPosition = t.Object({ ...subjectPosition.properties, incarnationId: t.Union([id, t.Null()]) }, closed);
+type ReversePosition = Static<typeof subjectPosition>;
 
-// A first page without the last completed bookmark would silently skip the interrupted window.
-function cursorPage<T>(response: { status: number; data: T | null }, cursor: string | undefined) {
-  try {
-    return result(response);
-  } catch (error) {
-    if (!cursor || !(error instanceof AgentError) || error.cause?.kind !== 'problem') throw error;
-    const { code, status } = error.cause.problem;
-    if (!['invalid_cursor', 'stale_cursor', 'invalid_request'].includes(code)) throw error;
-    throw new AgentError(
-      'Discard the partial window and retry with the last completed checkpoint for this selection.',
-      { code, status, next: 'restart_selection' },
-      { cause: error.cause },
-    );
+// The last delivered revision is exclusive. Only (floor, before) remains within the original run.
+// Each call reauthorizes the selected range. No expiring cursor belongs in a durable position.
+function reverseLimit(mark: ReversePosition | undefined) {
+  if (!mark) return 1;
+  if (!mark.pending) return pageLimit;
+  const { before, floor } = mark.pending;
+  if (before > mark.through || before <= floor + 1) invalidCheckpoint();
+  return Math.min(pageLimit, before - floor - 1);
+}
+
+// Preserve a hole across pages and report it together with the last disclosed evidence.
+// The numeric key must advance even if earlier transitions have since been pruned.
+function reverseHistory<Row extends { revision: number }, Item>(
+  mark: ReversePosition,
+  current: { through: number; incarnationId?: string },
+  rows: readonly Row[],
+  next: string | null,
+  gapReason: 'history_gap' | 'unrecorded_revision',
+  project: (row: Row) => Item,
+) {
+  const { through } = current;
+  const floor = mark.pending?.floor ?? mark.through;
+  if (!rows.length && next) invalidPage();
+  if (through === floor) return quiet(current, false);
+  if (through < floor) return review(current, 'history_gap', []);
+  let before = mark.pending?.before ?? through + 1;
+  let gap = mark.pending?.gap ?? false;
+  const items: Item[] = [];
+  for (const row of rows) {
+    if (!Value.Check(revisionNumber, row.revision) || row.revision >= before) invalidPage();
+    if (row.revision <= floor) break;
+    gap ||= row.revision !== before - 1;
+    items.push(project(row));
+    before = row.revision;
   }
+  if (before > floor + 1 && items.length === rows.length && next)
+    return history({ ...current, pending: { before, floor, gap } }, false, items);
+  if (gap || before !== floor + 1) return review(current, gapReason, items);
+  return history(current, true, items);
 }
 
 export async function subjectChanges(client: KernelClient, subjectId: string, saved: unknown) {
   const mark = previous(subjectPosition, saved);
   const pending = mark?.pending;
-  const limit = mark ? pageLimit : 1;
-  const page = cursorPage(
+  const limit = reverseLimit(mark);
+  const page = result(
     await client.subjects({ id: subjectId }).revisions.get({
-      query: { limit, ...(pending && { cursor: pending.cursor }) },
+      query: { limit, ...(pending && { beforeRevision: pending.before }) },
     }),
-    pending?.cursor,
   );
-  validateWindow(page.revisions, page.next, limit, pending?.cursor);
-  const through = pending ? mark!.through : page.revisions[0]?.revision;
+  validateWindow(page.revisions, page.next, limit);
+  const through = mark?.pending ? mark.through : page.revisions[0]?.revision;
   if (!Value.Check(revisionNumber, through)) invalidPage();
-  const current = { through };
-  if (!mark) return quiet(current, true);
-  const floor = pending?.floor ?? mark.through;
-  if (through === floor) return quiet(current, false);
-  let expected = pending ? pending.before - 1 : through;
-  const gap = () => review(current, 'history_gap', []);
-  if (expected <= floor || expected > through) return gap();
-  const items = [];
-  for (const row of page.revisions) {
-    if (!Value.Check(revisionNumber, row.revision) || typeof row.kind !== 'string' || !row.kind) invalidPage();
-    if (row.revision !== expected) return gap();
+  if (!mark) return quiet({ through }, true);
+  return reverseHistory(mark, { through }, page.revisions, page.next, 'history_gap', (row) => {
+    if (typeof row.kind !== 'string' || !row.kind) invalidPage();
     const { kind: operation, ...summary } = subjectRevisionSummary(row);
-    items.push({ kind: 'subject' as const, operation, ...summary });
-    if (--expected === floor) return history(current, true, items);
-  }
-  if (!page.next) return gap();
-  return history({ through, pending: { floor, before: expected + 1, cursor: page.next } }, false, items);
+    return { kind: 'subject' as const, operation, ...summary };
+  });
 }
-
-const libraryPosition = t.Object(
-  {
-    through: revisionNumber,
-    incarnationId: t.Union([id, t.Null()]),
-    pending: t.Optional(t.Object({ ...reverseWindow.properties, gap: t.Boolean() }, closed)),
-  },
-  closed,
-);
 
 /** Entries also advance for edits outside state history. Show recorded transitions and flag any missing revisions. */
 export async function libraryChanges(client: KernelClient, subjectId: string, saved: unknown) {
   const mark = previous(libraryPosition, saved);
-  const pending = mark?.pending;
-  const limit = mark ? pageLimit : 1;
-  const page = cursorPage(
-    await client.libraryEntries({ subjectId })['state-history'].get({
-      query: { limit, ...(pending && { cursor: pending.cursor }) },
-    }),
-    pending?.cursor,
-  );
-  validateWindow(page.changes, page.next, limit, pending?.cursor);
-  const { incarnationId, currentRevision: through } = page;
-  const current = { through, incarnationId };
+  const limit = reverseLimit(mark);
+  const seek = mark?.pending
+    ? { beforeRevision: mark.pending.before, incarnationId: mark.incarnationId ?? invalidCheckpoint() }
+    : {};
+  const page = result(await client.libraryEntries({ subjectId })['state-history'].get({ query: { limit, ...seek } }));
+  validateWindow(page.changes, page.next, limit);
+  const { incarnationId, currentRevision } = page;
+  const live = { through: currentRevision, incarnationId };
   if (
-    !Value.Check(libraryPosition, current) ||
+    !Value.Check(libraryPosition, live) ||
     !['complete', 'partial', 'unknown'].includes(page.coverage) ||
-    (!incarnationId && page.changes.length)
+    (!incarnationId && page.changes.length) ||
+    (!page.changes.length && page.next)
   )
     invalidPage();
-  if (!mark) return quiet(current, true, incarnationId ? 'history' : 'head');
-  if (!incarnationId || incarnationId !== mark.incarnationId) return review(current, 'entry_identity', []);
-  if (pending && through !== mark.through) invalidPage();
-  const floor = pending?.floor ?? mark.through;
-  if (through === floor) return quiet(current, false);
-  if (through < floor) return review(current, 'history_gap', []);
-  let before = pending?.before ?? through + 1;
-  let gap = pending?.gap ?? false;
-  const items = [];
-  for (const row of page.changes) {
+  if (!mark) return quiet(live, true, incarnationId ? 'history' : 'head');
+  if (!incarnationId || incarnationId !== mark.incarnationId) return review(live, 'entry_identity', []);
+  if (mark.pending && currentRevision < mark.through) invalidPage();
+  // A new edit can land while this window is paused. Complete through its original head first.
+  const current = { through: mark.pending ? mark.through : currentRevision, incarnationId };
+  return reverseHistory(mark, current, page.changes, page.next, 'unrecorded_revision', (row) => {
     const { revision, beforeState, afterState } = row;
-    if (
-      !Value.Check(revisionNumber, revision) ||
-      revision >= before ||
-      typeof afterState !== 'string' ||
-      (beforeState !== null && typeof beforeState !== 'string')
-    )
-      invalidPage();
-    if (revision <= floor) break;
-    gap ||= revision !== before - 1;
-    items.push({
+    if (typeof afterState !== 'string' || (beforeState !== null && typeof beforeState !== 'string')) invalidPage();
+    return {
       kind: 'library' as const,
       incarnationId,
       revision,
       beforeState,
       afterState,
       profileChanged: !Value.Equal(row.beforeProfilePin, row.afterProfilePin),
-    });
-    before = revision;
-  }
-  if (before > floor + 1 && items.length === page.changes.length && page.next)
-    return history({ ...current, pending: { before, floor, cursor: page.next, gap } }, false, items);
-  if (gap || before !== floor + 1) return review(current, 'unrecorded_revision', items);
-  return history(current, true, items);
+    };
+  });
 }
 
 const sessionState = t.Union([t.Literal('active'), t.Literal('completed'), t.Literal('abandoned'), t.Literal('retired')]);

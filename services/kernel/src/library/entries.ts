@@ -102,7 +102,7 @@ type PutEntryInput = {
   exactSubject?: true;
 };
 type ListEntryOptions = { state?: EntryState; cursor?: string; limit?: number };
-type EntryStateHistoryOptions = { cursor?: string; limit?: number };
+type EntryStateHistoryOptions = { cursor?: string; limit?: number; beforeRevision?: number; incarnationId?: string };
 type QueryClient = Pick<PoolClient, 'query'>;
 type EntryPageRow = Awaited<ReturnType<typeof entryPage.run>>[number];
 type StoredEntryStateChange = NonNullable<EntryStateChangeRow>;
@@ -782,8 +782,15 @@ export function createEntryCommands(config: Dependencies) {
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     if (typeof options !== 'object' || options === null || Array.isArray(options))
       throw new TypeError('Entry state history options must be an object');
-    if (Object.keys(options).some((key) => key !== 'cursor' && key !== 'limit'))
+    if (Object.keys(options).some((key) => !['cursor', 'limit', 'beforeRevision', 'incarnationId'].includes(key)))
       throw new TypeError('Entry state history options contain an unknown field');
+    const { beforeRevision, incarnationId: selected } = options;
+    if (
+      (beforeRevision === undefined) !== (selected === undefined) ||
+      (beforeRevision !== undefined && options.cursor !== undefined)
+    )
+      throw new LibraryEntryInvalidError('Supply an exclusive revision and incarnation together without a cursor');
+    const seek = beforeRevision === undefined ? null : { before: revision(beforeRevision), id: incarnationId(selected) };
     const limit = options.limit ?? DEFAULT_PAGE_SIZE;
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_STATE_HISTORY_PAGE_SIZE())
       throw new RangeError(`History page limit must be an integer from 1 to ${MAX_STATE_HISTORY_PAGE_SIZE()}`);
@@ -798,6 +805,9 @@ export function createEntryCommands(config: Dependencies) {
         async (client, accountOwner, route) => {
           const current = await store.readEntry(client, route, accountOwner.accountId, subjectId);
           if (!current) throw new LibraryNotFoundError();
+          // Resume only the same live incarnation. Newer edits cannot move the requested upper bound.
+          if (seek && (current.incarnationId !== seek.id || current.revision < seek.before))
+            throw new LibraryConflictError();
           if (!current.incarnationId && options.cursor !== undefined) throw new ProblemError('stale_cursor');
           const epoch = await partitionEpochRead.run(client, { partition_no: partitionOf(route) });
           if (!current.incarnationId) {
@@ -813,7 +823,7 @@ export function createEntryCommands(config: Dependencies) {
             };
           }
           const cursorBinding = stateHistoryBinding(accountOwner, subjectId, current.incarnationId, limit);
-          let afterRevision: number | null = null;
+          let afterRevision: number | null = seek?.before ?? null;
           let cursorCoverage: 'complete' | 'partial' | null = null;
           if (options.cursor !== undefined) {
             const cursor = decodeCursor(tokens, cursorBinding, options.cursor);

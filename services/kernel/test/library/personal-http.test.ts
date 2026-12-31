@@ -341,6 +341,16 @@ test('entry state history is private, bounded by change and restores only the re
   const restored = await json(await request('POST', restorePath, restoreBody, 'owner', restoreKey));
   expect(restored.libraryEntry).toMatchObject({ state: 'planned', revision: current.revision + 1 });
   expect(await json(await request('POST', restorePath, restoreBody, 'owner', restoreKey))).toEqual(restored);
+  const history = `/v1/libraryEntries/${id}/state-history?limit=2`;
+  const seek = history + '&beforeRevision=3&incarnationId=' + first.incarnationId;
+  const cursor = '&cursor=' + encodeURIComponent(first.next);
+  // A fresh seek can finish the previous range after an edit. Ordinary cursors remain version-bound.
+  expect(await json(await request('GET', seek))).toEqual({ ...last, currentRevision: restored.libraryEntry.revision });
+  await problem(await request('GET', history + cursor), 409, 'stale_cursor');
+  await problem(await request('GET', seek + cursor), 400, 'invalid_request');
+  await problem(await request('GET', history + '&beforeRevision=3'), 400, 'invalid_request');
+  await problem(await request('GET', history + '&incarnationId=' + first.incarnationId), 400, 'invalid_request');
+  await problem(await request('GET', seek, undefined, 'other'), 404, 'not_found');
   expect(
     (
       await db.admin.query(
@@ -376,6 +386,11 @@ test('entry state history is private, bounded by change and restores only the re
   const recreated = await entry(id, 'planned');
   const recreatedHistory = await json(await request('GET', `/v1/libraryEntries/${id}/state-history`));
   expect(recreatedHistory.incarnationId).not.toBe(first.incarnationId);
+  await problem(
+    await request('GET', history + '&beforeRevision=1&incarnationId=' + first.incarnationId),
+    409,
+    'conflict',
+  );
   await problem(
     await request('POST', `/v1/libraryEntries/${id}/state-history/4:restore`, {
       incarnationId: first.incarnationId,

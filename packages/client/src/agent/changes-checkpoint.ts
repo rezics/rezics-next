@@ -27,17 +27,17 @@ export function invalidCheckpoint(): never {
 }
 
 export function invalidPage(): never {
-  throw new AgentError('The selected change page could not be verified. Keep the last completed checkpoint.', {
+  throw new AgentError('The selected change page could not be verified. Keep the last accepted checkpoint.', {
     code: 'invalid_change_page',
     next: 'review_state',
   });
 }
 
-export function validateWindow(rows: readonly unknown[], next: string | null, limit: number, cursor?: string) {
+export function validateWindow(rows: readonly unknown[], next: string | null, limit: number) {
   if (
     !Array.isArray(rows) ||
     rows.length > limit ||
-    (next !== null && (typeof next !== 'string' || !next || next.length > 4096 || next === cursor))
+    (next !== null && (typeof next !== 'string' || !next || next.length > 4096))
   )
     invalidPage();
 }

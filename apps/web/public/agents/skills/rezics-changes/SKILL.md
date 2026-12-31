@@ -51,6 +51,13 @@ the same. A document citation can point to a resource that needs its own fresh a
    For `state: "review"`, show the evidence to the person first. Keep the last accepted position
    until they decide whether to accept this new baseline. Never present a partial run as complete.
 
+For Subject and Library history, the first change page fixes the newest revision in this
+run. If the previous visit ended at 100 and you process revisions 143 through 124, keep
+that page's checkpoint. After an overnight pause, resume with it to read below 124.
+The remaining range ends at 101. Even if 144 now exists, it belongs to the next run.
+Each resumed page checks access again. Only retained and currently disclosed rows can appear.
+The Library also checks that this is the same live entry.
+
 `coverage: "history"` covers recorded changes within the checked window. The final page determines
 whether the whole window was covered. `coverage: "head"` compares observed states only.
 A change followed by a reversal between visits can go undetected. `head_changed` and
@@ -89,9 +96,11 @@ scope. It can contain private identifiers. Keep it in trusted host storage with 
 separate from logs and shared prompts. Commit each processed page and position together.
 Prevent concurrent runs from overwriting a newer position. A checkpoint grants no access.
 
-- Completed checkpoints have no timer. In-progress Collection and progress pages resume by
-  exact number. Subject and Library pages can depend on short-lived native cursors.
-  On a rejected cursor, discard the partial run and retry from the last completed checkpoint.
+- Checkpoints have no timer. Subject, Library, Collection and progress history resume by
+  exact number. Reopen the same selection with the most recent processed page's checkpoint.
+  No native cursor refresh is needed. The account connection still has its own lifetime.
+- A Library conflict during a resumed read can mean the entry was replaced. Keep the saved
+  position and check the current entry. Review any new baseline with the person first.
 - On a wrong or damaged checkpoint, recover the matching private copy. Starting again without
   one loses the interval. Explain this before taking a fresh baseline.
 - If access changes, a selected source becomes unavailable or a revision cannot be read,
