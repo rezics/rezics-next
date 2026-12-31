@@ -1,5 +1,6 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
+import { forumReadingTools } from './community-catchup.ts';
 import { clubApply, clubTools, scheduleChange } from './community-club.ts';
 import { notificationTools } from './community-notifications.ts';
 import { publicationChange, publicationTools, publishOwn } from './community-publishing.ts';
@@ -31,7 +32,7 @@ export function communityTools(context: AgentContext, origin?: string, selected?
     ...notificationTools(context),
     ...clubTools(context),
   ];
-  if (selected === undefined) return tools;
+  if (selected === undefined) return personal ? [...tools, ...forumReadingTools(context)] : tools;
   if (!Value.Check(selection, selected) || selected.origin !== origin || selected.accountId !== context.account())
     throw new AgentError('Check the community selection, Kernel origin and account.');
   // The person selects one exact change. The host retains the command key across retries.

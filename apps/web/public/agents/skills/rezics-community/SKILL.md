@@ -59,6 +59,23 @@ Continue long text with the returned `revisionId` and `nextOffset` as `offset`. 
 changed, reload and review. These are visible text windows. Spoiler text, media and unavailable
 bodies stay concealed. Reading leaves markers and notification state unchanged.
 
+## Resume a discussion
+
+With personal read access use `discussion_shelf` for `saved` or `tracked` discussions,
+`discussion_resume` for one Thread and `follow_records` for followed sources. Preserve each
+filter and `nextCursor` through empty pages. A follow's destination can change or disappear.
+
+Pass `threadId` and `start` of `unread`, `saved` or `tail` to `discussion_catch_up`.
+Follow the returned cursor with that Thread alone. Keep recent replies separate from unread
+coverage. Check an edit with `discussion_history` and read the exact version in windows with
+`discussion_revision`. Leave spoilers hidden.
+
+To change a saved position or tracked boundary, use `discussion_mark_preview`. Review
+the exact destination, revision, and whether the selected Post stays unread. For a clear,
+explain the removal and require discard access. Only after approval pass the unchanged
+`review`, `confirmed: true` and a fresh `key` to the returned `discussion_mark` or
+`discussion_clear_mark` tool. Recheck the position after an uncertain outcome.
+
 ## Prepare one publication
 
 1. Use `discussion_destination`. Omit `placeId` for Global or supply the Realm ID.

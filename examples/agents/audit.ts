@@ -174,6 +174,11 @@ const separateHosts = [
     acceptsPairing: true,
   },
   { tools: ['watch_digest'], channel: 'Watch host with current owner-selected sources', acceptsPairing: true },
+  {
+    tools: ['collection_review_status', 'collection_review_step', 'collection_review_propose'],
+    channel: 'Personal Collection review with a fixed request and private checkpoint',
+    acceptsPairing: true,
+  },
 ];
 
 function pairedPreview() {
