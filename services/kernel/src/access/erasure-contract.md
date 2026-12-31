@@ -34,11 +34,10 @@ so nothing in Access is soft-deleted in that policy's sense; its records describ
   projection fields recorded in [Known retention gaps](retention-contract.md#known-retention-gaps). Clearing personal fields while
   retaining the skeleton is the policy's minimal purge; it does not settle the residual retention gaps.
 - **Purge bounds.** The barrier statement clears a constant number of fields in one account row
-  ([lifecycle-fence.sql](lifecycle-fence.sql)). Consumers of `com.rezics.access.account-tombstoned.v1` purge in
-  idempotent bounded steps, as described in [Erasure consumers](#erasure-consumers); for example,
-  [organization-close-work.ts](organization-close-work.ts) records page receipts and schedules stable workflow
-  identities. A per-step bound is not a completion deadline; open retention and deadline items remain in
-  [Known retention gaps](retention-contract.md#known-retention-gaps).
+  ([lifecycle-fence.sql](lifecycle-fence.sql)). Owners purge in idempotent bounded steps.
+  [Organization close](accounts-contract.md#close-an-organization) records each release list and schedules
+  the next page when the checkpoint advances. See [Known retention gaps](retention-contract.md#known-retention-gaps)
+  for outstanding retention and deadline items.
 
 ## Account deletion policy
 
@@ -103,10 +102,11 @@ without a committed continuation, automated-account deletion by the operator's m
 Registration expiry deletes only pending accounts, which cannot create consumer state.
 
 Modules that retain per-account data register a durable effect on this event through
-[`registerEffects`](../events/effects.ts), using the account id to start their own purge. Work modules contribute
-effects through `context.addEffects`. The existing consumers in [Rating eligibility](../rating/eligibility.ts)
-and [organization close](organization-close-work.ts) show the pattern: persist progress
-and schedule bounded steps with stable workflow identities. Access never calls an owner's purge code.
+[`registerEffects`](../events/effects.ts), using the account ID to start their own purge. Work modules
+contribute native receivers through `context.addNativeEffects` and SDK effects through `context.addEffects`.
+[Native Access delivery](accounts-contract.md#retry-an-access-delivery) retains the exact original event
+until the receiver succeeds. Organization close has its own durable checkpoint in the tombstone transaction.
+Each owner persists progress and schedules bounded steps. Access never calls another owner's purge code.
 
 The barrier also inserts one `access.erasure` row in the account's partition with T and the current participant
 list version. Only the tombstone transaction creates this row. `ERASURE_PARTICIPANTS` is an immutable map of

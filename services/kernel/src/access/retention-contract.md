@@ -148,10 +148,17 @@ introduces no separate approval history or owner store.
   reservations and transactions; no account-erasure cleanup.
 - `access.operator_relation_slot`, operator: [the schema](../../db/access/schema.sql) retains old operators on other
   subjects' slots, without reverse-role cleanup.
-- `access.organization_close`, organization subject: [the finish update](organization-close-finish.sql) marks progress
-  complete but retains handle, receipt/key and cursor in [the row](../../db/access/schema.sql).
-- `access.organization_close`, cursor member: [the page writer](organization-close-page.sql) stores the last member
-  id and validity boundary; no member-erasure cursor cutover exists. It is a surviving organization's work.
+- `access.organization_close` retains the organization's handle and receipt key until native cleanup.
+  [The page writer](organization-close-page.sql) stores an independent random row key and clears it after
+  the final page. [The finish update](organization-close-finish.sql) marks completion.
+- `access.organization_close_job` and `access.operator_fence_job` use the original receipt or continuation ID.
+  [Native scheduling](../../db/access/migrations/20261230234011_main_access_continuations.sql) stores only
+  the lease, retry time and prior operator page key where needed. Work retires on completion or with its
+  parent. Expiry of a lease does not release the parent's obligations.
+- `access.effect_delivery` stores the original outbox coordinates, consumer and retry state.
+  [Settlement](effect-delivery.ts) removes the slot with its consumer acknowledgement. The last pending
+  slot also retires the consumer's partition lease in `access.effect_delivery_home`. Older SDK copies
+  retain their independent obligations.
 - `access.principal_assignment`, principal/granter/creator: [the schema](../../db/access/schema.sql) constrains
   `creator_principal_id = principal_id`; revocation closes validity but preserves assignment/replay provenance.
 - `access.principal_assignment`, assigned actor/delegate: [the schema](../../db/access/schema.sql) retains active and

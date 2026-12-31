@@ -19,6 +19,13 @@ module installs event wakeups and bounded recovery through the native pending in
 `com.rezics.access.account-discovery-changed.v1` event with `{route, accountId, revision, source:'account'|'claim'}`.
 Delivery atomically replaces the exact pending obligation with that event; it is never a Search repair ACK.
 
+The [native wake receivers](account-discovery-delivery.ts) handle registration, Account redrive and public
+filter changes. Only a fresh relay slot can finish its wake in the admission transaction. The receiver checks
+the exact consumer, workflow ID, partition, epoch, position, event sequence, ID and type against the original
+outbox. The receipt confirms just that wake. The native intents and Source barriers survive a missed wake or
+a restart. An older open delivery retains its own custody. The [relay cases](../../test/access/account-discovery-relay.test.ts)
+cover a substituted event, siblings at one position and a lost commit reply.
+
 Recovery scheduling uses one serial worker for sweep and coalesced source-event wakeups, holding at most one
 pool connection. It starts one second after service launch. Ordinary sweep and Account work yield while foreground
 checkouts are waiting or only one pool slot remains. Each sweep takes two bounded reads to find the next Account intent,

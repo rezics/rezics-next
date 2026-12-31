@@ -17,9 +17,9 @@ different account does not prove delivery. The issuer still needs its own contin
 
 ## Account graph agents
 
-The accounts WorkModule registers one shared effects worker for account-agent synchronization. Account activation and
-automated-account activation use `com.rezics.access.actor-activated.v1`; organization creation uses
-`com.rezics.access.organization-created.v1`; a committed display-name change emits
+The accounts work module registers the native [account agent receiver](account-agent-effect.ts).
+Person and automated-account activation use `com.rezics.access.actor-activated.v1`. Organization creation uses
+`com.rezics.access.organization-created.v1`. A committed display-name change emits
 `com.rezics.access.account-display-name-changed.v1`. The effect also consumes account tombstones, authentication
 fences, floor advances and establishment, suspension and reinstatement, operator subject fencing and unfencing,
 and verification reversal completion. It reads the current account row by its `(route, account_id)` anchor and
@@ -42,6 +42,27 @@ Run `bun services/kernel/scripts/ensure-account-agents.ts` during deployment aft
 release to backfill active, unfenced accounts, including those skipped before a release was active.
 It scans in `(route, account_id)` keyset order with pages of 100, releases each page before issuing its per-account
 Semantic command, and can be rerun safely after interruption.
+
+## Retry an Access delivery
+
+Main delivers `account_agent` and `suspension_auth` through [native pages](effect-delivery.ts).
+The effects relay creates a fresh consumer receipt and records its partition, position, event sequence and
+consumer in `access.effect_delivery` in the same transaction. The receiver reads the payload from the original outbox.
+An older open receipt might already belong to an SDK delivery. Relay replay leaves it with its original owner.
+
+Each worker claims one due home for its consumer, then reads one eligible slot from the indexed queue.
+Only one lease is current per consumer and partition. The worker releases the connection before it calls
+Semantic or Auth. It verifies the original workflow ID, event type and schema and rechecks the receiver's
+business authority. A successful receiver allows the current lease holder to close that exact receipt as
+`completed` with `coordinate_only`, remove the slot and reschedule the home in one transaction. The final
+slot retires its home. Busy homes return to the back of the ready queue.
+
+A failed slot keeps its open receipt. Its retry delay starts at one second and doubles up to 512 seconds.
+Other eligible slots can run during the delay. A crashed worker's lease becomes reclaimable after 90 seconds.
+A lost completion reply can repeat the same receiver call. Only its original business evidence can confirm
+the effect. Queue state supplies no evidence about older SDK inputs, results or errors.
+[Delivery cases](../../test/access/effect-delivery.test.ts) cover sibling events, expired claims, original
+Auth binding and recovery after losing a reply.
 
 ## Operate or delete an account
 
@@ -78,18 +99,23 @@ history, operator openings and organization-role reads. Responsibility holds sti
 identifies the hold's purpose and related account. An organization operating automated accounts must first transfer
 or delete each account and release its responsibility.
 
-The tombstone transaction stores a durable cleanup checkpoint. The accounts work module consumes the committed
-tombstone event and runs separate workflows of at most 100 membership rows, ordered by member ID and validity range.
-Each page commits the removed rows, terminal reservation proofs and its cursor with an immutable receipt before
-releasing the corresponding inverse rows on their own actor anchors. Replay finishes the same receipt's releases;
-restart resumes the saved step. Final cleanup runs the existing deleted-handle retirement step under the same
-committed key as any Auth deletion continuation. Member accounts,
-their grants and their other memberships are preserved, including suspended or deleted members' accounts.
-Deleted organization public identities expose only `{ id, state, kind }`.
+The tombstone transaction stores the cleanup checkpoint. In Main, inserting it schedules the original
+receipt in `access.organization_close_job`. On a separate Platform installation the
+[local relay](../composition/platform-effects.ts) advances the same [runner](organization-close-work.ts).
+Each new page takes at most 63 membership rows in native random row-key order. History records the
+organization and every member on the page, including former owners. The 64-account limit includes
+the organization. An older receipt keeps its original list of up to 100 rows. Replay uses the original
+cursor to distinguish an older final page of 63 rows from a full new page.
 
-The close now traverses an independent random row key; no Access cursor stores an account id. The operator page's
-reservation id is also an independent key; relation residue erasure removes its subject bindings. This replaces the
-member-ID and validity-range ordering described above.
+Each page commits the removals, terminal reservation proofs and cursor with its immutable receipt before
+releasing each inverse at its member's home. A retry finishes the same list. Advancing the checkpoint
+schedules the next page or removes the final job. A Main worker that loses its reply can reclaim a pending
+job after 15 seconds. Final cleanup retires the deleted handle with the same committed key as any Auth
+deletion continuation. Members keep their accounts, grants and other memberships, including when a
+member is suspended or deleted. The deleted organization's public identity exposes only `{ id, state, kind }`.
+
+The membership cursor contains an independent row key. The operator page uses an independent reservation
+ID. Relation cleanup removes the subject bindings for that reservation.
 
 Resources owned by the organization in other modules, including Realm roles and content, remain those modules'
 responsibility. They learn of deletion from `account-updated`; organization close changes no such resources.
@@ -128,13 +154,21 @@ stays where the suspension put it, so every token, session and proof issued befo
 person signs in again. From the command's T the account is permitted as any active account. An active, pending or
 deleted account answers 409 and stays unchanged. A deleted account is never reinstated. The command leaves every other
 fence and hold alone. It commits a continuation root to lift fences raised by this suspension on accounts it still
-operates under the same reservation. Signed pages of at most 100 persist their child allowlist before effects and
-recheck each subject and relation slot under lock. Only the current fence with this suspension's native receipt is
+operates under the same reservation. Each new signed page covers at most 63 subjects and the operator.
+It persists its child allowlist before the effects and rechecks each subject and relation slot under lock. Only the current fence with this suspension's native receipt is
 lifted; deleted, transferred, independently suspended or otherwise fenced accounts stay unchanged. Authentication
 floors never decrease, so credentials can obtain fresh tokens while earlier tokens and sessions stay refused. Each
 page first checks that the operator is still active and that this is its latest suspension; another suspension stops
 that reversal.
 Page and subject receipts make crash recovery and replay idempotent.
+
+In Main, a suspension or reinstatement that grants operator work schedules its original continuation in
+`access.operator_fence_job` at the same commit. The [worker](operator-fence-work.ts) takes one due lease
+for 15 seconds and follows the preceding immutable page key. Each attempt revalidates the original root,
+expiry, parent allowlist and current relationship. Only the current lease can advance the cursor or retire
+the job. Expired authority parks the job until an authorized renewal extends the original. Platform's
+independent relay uses the same page authority. An Auth outage leaves revocation pending while authorized
+operator work can continue.
 
 ## Private exact-target lifecycle review
 
@@ -169,8 +203,8 @@ proves only a recorded original result. Event zero, bound by the same partition/
 proves whether that command committed an operator continuation; event absence proves nothing. A continuation must
 match its complete immutable native snapshot digest, barrier transaction/receipt, floor and original command digest.
 
-Operator observation reads one immutable page (at most 100 subjects and one next-page entry), then exact completion
-keys and actual internal lifecycle business receipts. It recreates the existing internal executor's digest and
+Operator observation reads one immutable page (up to 63 subjects on new pages, up to 100 on older
+pages, plus one next-page entry). It checks exact completion keys and internal lifecycle business receipts. It recreates the existing internal executor's digest and
 principal/key framing, including each reservation, page cursor and child operands. Both fence/unfence success and
 their native recorded false/no-op results terminate that exact liability. A page receipt alone, authorization-only
 completion, missing page/completion, queue registration, supersession, current account state or elapsed time does not.
@@ -208,13 +242,15 @@ mounted suspension's existing continuation. It uses the real native step authori
 its initial root lookup is a bounded exact derived ID, never an accumulated fanout allowlist. It creates no
 replacement suspension. A Worker in another process can deliver that exact continuation through Auth's
 [private Worker listener](../../../auth/production.md#private-worker-listener) using a dedicated service credential
-at `POST /internal/v1/session-revocations:resume`. Keep the listener off the public Auth surface. The mounted
-suspension event dispatch in [`operator-fence-work.ts`](operator-fence-work.ts) starts only operator fanout. The separate approval-based Auth suspension keeps
-its own command binding and cannot stand in for the mounted original. Review itself never drives either effect.
+at `POST /internal/v1/session-revocations:resume`. Keep the listener off the public Auth surface.
+For a mounted suspension with a continuation, [session delivery](session-revocation-work.ts) checks the
+account home, operation key, original barrier receipt and credential floor before calling Auth.
+An approval-based Auth suspension keeps its own command binding and cannot stand in for the mounted
+original. Review itself never drives either effect.
 
-Both events also feed the native `account_agent` effect; Semantic synchronization has no original-bound terminal
-delivery operand on this path, so `accountAgentSynchronization` remains `unknown`. Neither operation claims
-whole-effect completion, even when Auth and the owned operator effects are terminal.
+Suspension and reinstatement also feed `account_agent`. Private review has no terminal proof of Semantic
+synchronization for the original command, so `accountAgentSynchronization` remains `unknown` even when
+the relay receipt, Auth and the operator pages are complete.
 Foreign home failure refuses the dependent effect claim as `unknown`, while a recorded original remains recorded.
 No physical custody, retention completion, original funding or generic receipt engine extension is introduced.
 
