@@ -73,7 +73,38 @@ test('additional private reads and edit advice follow independent approvals on t
   const report = 'library_reading_insights.report';
   expect(personalAgentActions(progress, report)).not.toContain('copy:list');
   expect(personalAgentActions([...progress, ...library], report)).toContain('copy:list');
-  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, report)).not.toContain('rating:vote');
+  expect(personalAgentActions([...progress, ...library], report)).not.toContain('rating:vote');
+  expect(personalAgentActions([...progress, 'agent_ratings:read'], report)).toContain('rating:vote');
+});
+
+test('reading my answers or editing private criteria never grants a shared vote or a protected Realm', () => {
+  const ratings = ['agent_ratings:read', 'agent_ratings:write'];
+  expect(personalAgentActions([ratings[0]!], 'rating.personal_answer_set')).toBeUndefined();
+  expect(personalAgentActions([ratings[1]!], 'rating.vote_get')).toBeUndefined();
+  expect(personalAgentActions(ratings, 'rating.personal_question_lifecycle')).toContain('rating:vote');
+  for (const id of ['rating.vote_put', 'rating.vote_delete'])
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, id)).toBeUndefined();
+  const catalogue = [...ratings, 'agent_subjects:read'];
+  for (const id of ['rating.question_get', 'rating.populations_get', 'rating.aggregate_get']) {
+    expect(personalAgentActions(catalogue, id)).not.toContain('realm:read');
+    expect(personalAgentActions([...catalogue, 'agent_community:read'], id)).toContain('realm:read');
+  }
+});
+
+test('organizing labels does not allow removing the whole label or changing entry status', () => {
+  const labels = ['agent_labels:write'];
+  const library = ['agent_library:read', 'agent_library:write'];
+  expect(personalAgentActions(labels, 'library_label.assign')).toContain('library_entry:update');
+  expect(personalAgentActions(library, 'library_label.assign')).toBeUndefined();
+  expect(personalAgentActions(labels, 'library_entry.put')).toBeUndefined();
+  for (const id of ['library_label.delete', 'library_label.restore'])
+    expect(personalAgentActions(PERSONAL_AGENT_SCOPES, id)).toBeUndefined();
+  for (const suffix of ['review', 'confirm', 'apply', 'retry', 'cancel']) {
+    const id = 'library_label.consolidation_' + suffix;
+    expect(personalAgentActions(labels, id)).toBeUndefined();
+    expect(personalAgentActions(library, id)).toBeUndefined();
+    expect(personalAgentActions([...labels, 'agent_library:read'], id)).toEqual(['library_entry:read', 'library_entry:update']);
+  }
 });
 
 test('saving and reviewing a rule can inspect only the approved private families', () => {
@@ -131,7 +162,9 @@ test('only a joint Library and progress grant can read ordered shelves and FULL 
   }
   for (const id of ['library_shelf.summary', 'library_shelf.types'])
     expect(personalAgentActions(joint, id)).not.toContain('progress_session:list');
-  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'library_entry.list')).not.toContain('rating:vote');
+  expect(personalAgentActions([...library, 'agent_ratings:read'], 'library_entry.list')).not.toContain('rating:vote');
+  expect(personalAgentActions([...joint, 'agent_ratings:write'], 'library_entry.list')).not.toContain('rating:vote');
+  expect(personalAgentActions([...joint, 'agent_ratings:read'], 'library_entry.list')).toContain('rating:vote');
 });
 
 test('a captured query keeps copy and progress disclosure separate on both operation reads', () => {

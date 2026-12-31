@@ -165,10 +165,10 @@ allow('agent_ratings:read', ['rating:vote', 'subject:read', 'realm:read'], 'rati
 allow('agent_ratings:write', ['rating:vote'], 'rating.personal_question_create', 'rating.personal_question_lifecycle');
 allow('agent_ratings:write', ['rating:vote', 'subject:read'], 'rating.personal_answer_set');
 allow('agent_subjects:read', ['subject:read'], 'rating.figure_get');
-allow('agent_subjects:read', ['definitions:read', 'realm:read'], 'rating.question_list', 'rating.question_get');
+allow('agent_subjects:read', ['definitions:read'], 'rating.question_list', 'rating.question_get');
 allow(
   'agent_subjects:read',
-  ['subject:read', 'definitions:read', 'realm:read'],
+  ['subject:read', 'definitions:read'],
   'rating.populations_get',
   'rating.aggregate_get',
 );
@@ -452,7 +452,6 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
         'library_entry_state_history.restore',
         'library_label.assignment_list',
         'library_label.assign',
-        'library_label.unassign',
         'library_label.assignment_restore',
         'library_label.consolidation_review',
         'library_label.consolidation_confirm',
@@ -477,6 +476,20 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
   )
     actions.add('progress_session:update');
   if (operation.startsWith('copy.') && scopes.includes('agent_library:write')) actions.add('copy:update');
+  // A catalogue grant alone must not make a protected community visible.
+  if (
+    scopes.includes('agent_community:read') &&
+    ['rating.question_list', 'rating.question_get', 'rating.populations_get', 'rating.aggregate_get'].includes(operation)
+  )
+    actions.add('realm:read');
+  // Both score readers need the session history. The native vote action on these
+  // reads is never a grant for the distinct shared vote commands.
+  if (
+    (operation === 'library_entry.list' || operation === 'library_reading_insights.report') &&
+    scopes.includes('agent_progress:read') &&
+    scopes.includes('agent_ratings:read')
+  )
+    actions.add('rating:vote');
   // Managed Subject reads, Everything and the private reading marker each need a separate Collection read.
   if (
     scopes.includes('agent_collections:read') &&
