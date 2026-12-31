@@ -137,7 +137,7 @@ async function mount(io: MutedDiscussionsIO, csrfToken: string | null = 'csrf-al
   });
   const region = () => host.querySelector('[aria-labelledby="settings-muted-discussions-heading"]');
   const click = async (label: string) => {
-    const button = [...(region()?.querySelectorAll('button') ?? [])].find((item) => item.textContent === label);
+    const button = [...(region()?.querySelectorAll('button') ?? [])].find((item) => item.textContent === label || item.getAttribute('aria-label') === label);
     expect(button?.disabled).toBe(false);
     await act(async () => button?.click());
   };
@@ -183,7 +183,7 @@ test('Settings Watches finds saved mutes on a fresh mount and pages and clears a
     expect(reads).toHaveLength(0);
     await mounted.click(m.settings_muted_discussions_show());
     expect(mounted.region()?.querySelector('a')?.getAttribute('href')).toBe(firstHref);
-    await mounted.click(m.settings_muted_discussions_next());
+    await mounted.click([m.search_window_next(), m.library_window_number({ page: 2 }), m.settings_muted_discussions_heading()].join(' · '));
     expect(mounted.region()?.querySelector('a')?.getAttribute('href')).toBe(laterHref);
     targetWithheld = true;
     await mounted.click(m.settings_muted_discussions_refresh());
@@ -197,7 +197,7 @@ test('Settings Watches finds saved mutes on a fresh mount and pages and clears a
     expect(clears).toEqual([{ accountId: alice, muteId: hiddenMute, csrfToken: 'csrf-alice' }]);
     expect(mounted.region()?.textContent).toContain(m.settings_muted_discussions_cleared());
     expect(mounted.region()?.textContent).toContain(m.settings_muted_discussions_empty_page());
-    await mounted.click(m.settings_watches_previous());
+    await mounted.click([m.search_window_previous(), m.library_window_number({ page: 1 }), m.settings_muted_discussions_heading()].join(' · '));
     expect(mounted.region()?.textContent).toContain(firstTitle);
     expect(reads).toEqual([
       { accountId: alice, cursor: null },
@@ -233,7 +233,7 @@ test('a failed reread retries the same page and restores only the exact retry wi
     mounted.region()!.querySelector<HTMLButtonElement>(`button[aria-describedby="muted-discussion-${id}"]`)!;
   try {
     await mounted.click(m.settings_muted_discussions_show());
-    await mounted.click(m.settings_muted_discussions_next());
+    await mounted.click([m.search_window_next(), m.library_window_number({ page: 2 }), m.settings_muted_discussions_heading()].join(' · '));
     action(hiddenMute).focus();
     await act(async () => action(hiddenMute).click());
     expect(mounted.region()!.textContent).toContain(m.settings_muted_discussions_unconfirmed());

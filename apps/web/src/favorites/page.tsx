@@ -96,9 +96,10 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   function first(pageTurn = false) {
     change(favoriteAddress({ sort }), noPrevious, pageTurn);
   }
-  function back(pageTurn = false) {
+  function back(pageTurn = false, index = previous.length - 1) {
     if (!previous.length) return first(pageTurn);
-    change(favoriteAddress({ sort, cursor: previous.at(-1) }), previous.slice(0, -1), pageTurn);
+    if (index < 0 || index >= previous.length) return;
+    change(favoriteAddress({ sort, cursor: previous[index] }), previous.slice(0, index), pageTurn);
   }
   const canAdd =
     useOperationAdmission('collection_member.create', undefined, true) === 'available' && !!reader.csrfToken;
@@ -282,7 +283,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       failed={command.failed}
       currentPage={currentPage}
       onFirst={previous.length && previous.at(-1) === undefined ? undefined : () => first(true)}
-      onPrevious={previous.length ? () => back(true) : undefined}
+      onPrevious={previous.length ? (number) => back(true, number === undefined ? undefined : number - 1) : undefined}
       onNext={page?.nextCursor ? forward : undefined}
       canUpdate={canUpdate}
       canRemove={canRemove}

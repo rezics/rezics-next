@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { collectionTargetIdentity } from '@rezics/operations/resource';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
@@ -180,7 +181,7 @@ export function FavoritesList({
   failed: boolean;
   currentPage?: number | null;
   onFirst?: (() => void) | undefined;
-  onPrevious?: (() => void) | undefined;
+  onPrevious?: ((number?: number) => void) | undefined;
   onNext?: (() => void) | undefined;
   canUpdate: boolean;
   canRemove: boolean;
@@ -298,7 +299,7 @@ export function FavoritesList({
   }, [loading, recovery, pageTurn]);
   const row = useRef<HTMLLIElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
-  const pager = useRef<HTMLElement>(null);
+  const pager = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
   const savedEntry = useRef<string | null>(null);
@@ -622,30 +623,37 @@ export function FavoritesList({
         )}
       </div>
       {(onPrevious || onNext || (fromCursor && onFirst)) && (
-        <PageNavigation ref={pager} aria-label={m.favorites_heading()} aria-busy={loading || undefined}>
-          {fromCursor && onFirst && (
-            <PageButton disabled={disabled} onClick={onFirst}>
-              {m.footprint_first()}
-            </PageButton>
+        <div ref={pager}>
+          {currentPage !== null ? (
+            <CataloguePageNavigation
+              labels={{
+                navigation: m.favorites_heading(),
+                previous: m.favorites_previous(),
+                next: m.favorites_next(),
+                page: (page) => m.library_window_number({ page }),
+              }}
+              page={currentPage}
+              pages={currentPage + Number(!!onNext)}
+              disabled={disabled}
+              onPageChange={(number) => number > currentPage ? onNext?.() : onPrevious?.(number)}
+            />
+          ) : (
+            <PageNavigation aria-label={m.favorites_heading()} aria-busy={loading || undefined}>
+              {onFirst && (
+                <PageButton disabled={disabled} onClick={onFirst}>{m.footprint_first()}</PageButton>
+              )}
+              {onPrevious && (
+                <PageButton direction="previous" disabled={disabled} onClick={() => onPrevious()}>
+                  {m.favorites_previous()}
+                </PageButton>
+              )}
+              <PagePosition>{m.subject_connections_current_page()}</PagePosition>
+              {onNext && (
+                <PageButton direction="next" disabled={disabled} onClick={onNext}>{m.favorites_next()}</PageButton>
+              )}
+            </PageNavigation>
           )}
-          <div className="flex min-w-0 max-w-full items-center justify-center gap-1">
-            {(onPrevious || !fromCursor) && (
-              <PageButton direction="previous" disabled={disabled || !onPrevious} onClick={onPrevious}>
-                {m.favorites_previous()}
-              </PageButton>
-            )}
-            <PagePosition>
-              {currentPage === null
-                ? m.subject_connections_current_page()
-                : m.library_window_number({ page: currentPage })}
-            </PagePosition>
-            {(onNext || currentPage !== null) && (
-              <PageButton direction="next" disabled={disabled || !onNext} onClick={onNext}>
-                {m.favorites_next()}
-              </PageButton>
-            )}
-          </div>
-        </PageNavigation>
+        </div>
       )}
       {progress ? (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-2 text-sm">
