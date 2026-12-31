@@ -6,7 +6,7 @@ import {
   type AgentOptions,
 } from '@rezics/client/agent';
 import { localAgentHost, privateRecord } from './access.ts';
-import { personalConnection } from './cli.ts';
+import { personalConnection } from './personal.ts';
 import { openCollectionReviewStore } from './reader-store.ts';
 import { errorData, run } from './stdio.ts';
 

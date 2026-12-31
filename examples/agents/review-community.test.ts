@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { rezicsAgent, type CommunitySelection } from '@rezics/client/agent';
-import { optionsFromEnvironment } from './cli.ts';
+import { optionsFromEnvironment } from './environment.ts';
 import { reviewCommunity } from './review-community.ts';
 
 const origin = 'https://kernel.test';

@@ -1,6 +1,8 @@
 # Give one host a reviewed set of tools
 
 Choose what the person is willing to disclose, which changes they want and how long that decision lasts.
+A trusted terminal can use `rezics-agent approve` after [installation](personal.md#install-the-host).
+From the checkout, `bun --no-env-file examples/agents/approve.ts` accepts the same arguments.
 A named connection determines the account and the server permissions. A host policy can narrow it further.
 It also works with a single account token. Only the host operator may set credentials, write approvals,
 change host settings or run the review terminal. A process with general shell or file access as the same

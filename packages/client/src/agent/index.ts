@@ -24,6 +24,7 @@ import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool
 
 export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
 export { manualAgentToken, reviewAgentProposal } from './runtime.ts';
+export { withManualTokenGuard } from './manual-host.ts';
 export { checkChanges, type ChangeScope, type ChangeCheck } from './changes.ts';
 export {
   createCollectionReviewHost,

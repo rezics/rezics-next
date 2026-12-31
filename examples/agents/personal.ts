@@ -1,4 +1,4 @@
-import { AgentError } from '@rezics/client/agent';
+import { AgentError, type PersonalAgentSession } from '@rezics/client/agent';
 import {
   PERSONAL_AGENT_SCOPES,
   PersonalSessionError,
@@ -10,6 +10,8 @@ import { openPersonalSessionStore } from './reader-store.ts';
 
 const help = `rezics-agent connect --name "Reading desk" --scope agent_memos:read [--scope ...]
 rezics-agent status
+rezics-agent approve PROPOSAL_FILE POLICY_FILE [MINUTES]
+rezics-agent activity
 rezics-agent disconnect
 
 Set REZICS_AGENT_SESSION to an absolute file in your own private directory (0700).
@@ -49,6 +51,29 @@ export async function openPersonalAgent(path: string, accountId?: string) {
     store.close();
     failure(error);
   }
+}
+
+export async function personalConnection(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<PersonalAgentSession | undefined> {
+  if (env.REZICS_AGENT_SESSION === undefined) return;
+  if (
+    [
+      env.REZICS_ORIGIN,
+      env.REZICS_AUTH_ORIGIN,
+      env.REZICS_ISSUER_ORIGIN,
+      env.REZICS_ACCESS_TOKEN,
+      env.REZICS_AGENT_PUBLISHER_KEY_FILE,
+      env.REZICS_AGENT_PUBLISHING_AS,
+      env.REZICS_AGENT_OPENING_SELECTION_FILE,
+      env.REZICS_AGENT_COMMUNITY_SELECTION_FILE,
+    ].some((item) => item !== undefined) ||
+    env.REZICS_AGENT_ALLOW_LIBRARY_EXPORT === '1'
+  )
+    throw new AgentError(
+      'Use one personal connection without endpoint overrides, other credentials, public approval or export.',
+    );
+  return openPersonalAgent(env.REZICS_AGENT_SESSION, env.REZICS_ACCOUNT_ID);
 }
 
 function printStatus(result: Awaited<ReturnType<typeof connectPersonalAgent>>) {

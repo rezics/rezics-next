@@ -7,13 +7,13 @@ that connection from another device, even if you lose the host.
 ## Install the host
 
 From a trusted [Bun workspace](../../docs/development/README.md#commands), run these commands in your
-own terminal. The example uses a private POSIX directory. Keep it outside the checkout, shared folders
+own terminal. The example uses a private POSIX directory and `jq`. Keep the directory outside the checkout, shared folders
 and model-accessible paths. The connection file contains a private signing key and rotating credential.
 The local SQLite store enforces owner-only access and does **not** encrypt the file. Use a protected
 volume or supply a secure store to the [SDK](#use-your-own-host).
 
 ```sh
-bun examples/agents/install.ts
+bun --no-env-file examples/agents/install.ts
 export PATH="$HOME/.local/bin:$PATH"
 umask 077
 PRIVATE="$HOME/.local/state/rezics/reading-desk"
@@ -35,7 +35,8 @@ connection starts with `bun examples/agents/cli.ts connect --name "Reading desk"
 2. Check the signed-in account, **REZICS Personal Agent**, the host name and every permission.
    The host chose the name. It may pass results to a model. Decline unexpected requests. If you need
    fewer permissions, decline and start a smaller request.
-3. Select a duration and approve. Wait for the original terminal to show your account ID, session ID,
+3. Select a duration and approve. For the search and save below choose **8 hours** so the two
+   requests can use one connection. Wait for the original terminal to show your account ID, session ID,
    permissions, current expiry and absolute deadline. If you already know the account ID, set
    `REZICS_ACCOUNT_ID` before connecting to reject and revoke a different approval.
 
@@ -60,14 +61,30 @@ export REZICS_AGENT_TOPICS=knowledge
 Compare the account and session IDs with **Account → Security → Devices and sessions**. Pin the expected
 account with `REZICS_ACCOUNT_ID` for future runs. Do not combine this session with another credential,
 publisher, or endpoint override. Choose `read` for reads or `draft` for private edits with `REZICS_AGENT_ACCESS`.
-The host checks its own policy in addition to the browser grant. Follow the [approval guide](approval.md)
-to prepare a proposal for the exact tools and inputs. Review it in your own terminal before handing
-the session to an assistant. The model cannot call `connect`, choose the session path or approve itself.
+Choose `publish` only to approve a change that may affect others, such as the visibility of a
+Library entry or an edit to a public list. The account permissions still apply.
+The browser limits the account permissions. The [host approval](approval.md) below further restricts
+the assistant to one search and one exact memo. Run this in the same terminal. It creates a fresh
+review directory and command key. Keep the proposal for recovery. The model cannot call `connect`,
+choose a session path or approve itself.
 
 ```sh
 export REZICS_AGENT_ACCESS=draft
-bun examples/agents/approve.ts "$PRIVATE/proposal.json" "$PRIVATE/policy.json" 15
-export REZICS_AGENT_POLICY_FILE="$PRIVATE/policy.json"
+REVIEW="$(mktemp -d "$PRIVATE/review.XXXXXXXX")"
+jq -n --arg key "$(bun --no-env-file -e 'console.log(crypto.randomUUID())')" \
+  '{rules:[
+    {tool:"knowledge_memo_search",exact:{q:"reading list",limit:5}},
+    {tool:"knowledge_memo_create",exact:{key:$key,markdown:"Reading list for Friday"}}
+  ]}' > "$REVIEW/proposal.json"
+rezics-agent approve "$REVIEW/proposal.json" "$REVIEW/policy.json" 15
+```
+
+Check the account and session, then type `allow` for each rule you accept. Declining either
+rule cancels the entire review. Continue only after the terminal confirms the policy was saved.
+It expires 15 minutes after review started.
+
+```sh
+export REZICS_AGENT_POLICY_FILE="$REVIEW/policy.json"
 export REZICS_AGENT_ACTIVITY="$PRIVATE/activity.sqlite"
 rezics-agent tools
 ```
@@ -75,13 +92,13 @@ rezics-agent tools
 The optional `REZICS_AGENT_ACTIVITY` file holds activity metadata in a separate private store.
 Use `rezics-agent activity` to review it.
 
-For example, approve `knowledge_memo_search` for the selected query. To save a new memo, choose draft
-access and approve `knowledge_memo_create` with its exact body and a fresh command key. Keep the key
-and input together to reconcile an uncertain result. Run only the commands you approved.
+Review the matches before deciding whether to run the second command. It saves a new private memo.
+After a lost reply, check the saved result first. Retry only with the original proposal and key.
+Making a new proposal for the same text can create a duplicate.
 
 ```sh
-echo '{"q":"reading list","limit":5}' | rezics-agent knowledge_memo_search
-echo '{"key":"01952dda-bd8f-7bf3-b008-551040fa7a84","markdown":"Reading list for Friday"}' | rezics-agent knowledge_memo_create
+jq -c '.rules[0].exact' "$REVIEW/proposal.json" | rezics-agent knowledge_memo_search
+jq -c '.rules[1].exact' "$REVIEW/proposal.json" | rezics-agent knowledge_memo_create
 ```
 
 For MCP start `rezics-agent mcp` with the same trusted environment and policy. Keep the connection file,

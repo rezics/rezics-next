@@ -8,7 +8,7 @@ import {
   type RezicsAgentOptions,
 } from '@rezics/client/agent';
 import { privateRecord } from './access.ts';
-import { optionsFromEnvironment } from './cli.ts';
+import { optionsFromEnvironment } from './environment.ts';
 import { errorData, terminalText } from './stdio.ts';
 
 function display(value: unknown) {
@@ -60,8 +60,8 @@ export function prepareApproval(options: RezicsAgentOptions, proposed: unknown, 
 
 /** A human reviews a proposed allowlist in a separate process. No MCP request
  * can start the review, choose either file or confirm a change. */
-async function approve() {
-  const [source, destination, duration = '15', ...rest] = process.argv.slice(2);
+export async function approve(argv: readonly string[]) {
+  const [source, destination, duration = '15', ...rest] = argv;
   if (
     !source ||
     !destination ||
@@ -87,13 +87,15 @@ async function approve() {
   }
   if (!proposed.isCurrent() || Date.now() >= expiresAt || (paired && !paired.isActive()))
     throw new AgentError('The proposal or connection changed. Review again.');
+  if (options.host?.isCurrent && !options.host.isCurrent())
+    throw new AgentError('The credential changed or expired during review. Check access before approving.');
   await writeFile(destination, encoded, { flag: 'wx', mode: 0o600 });
   console.log('Saved locally. Start a separate host with REZICS_AGENT_POLICY_FILE set to this approval.');
 }
 
 if (import.meta.main) {
   try {
-    await approve();
+    await approve(process.argv.slice(2));
   } catch (error) {
     console.error(JSON.stringify(errorData(error)));
     process.exitCode = 1;

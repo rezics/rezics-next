@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { mcpSession, optionsFromEnvironment } from './cli.ts';
+import { mcpSession } from './cli.ts';
+import { optionsFromEnvironment } from './environment.ts';
 
 test('manual configuration rejects credentials for a different account before opening private tools', async () => {
   const accountId = crypto.randomUUID();
