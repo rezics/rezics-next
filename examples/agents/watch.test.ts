@@ -162,6 +162,32 @@ test('a fresh host acknowledges exact rows in just one watch, rejects stale deci
     expect(missing.acceptDisplayed).toBeUndefined();
     await expect(host().acknowledge('book', missing.view.receipt, 'acknowledge')).rejects.toThrow();
     expect(await host().acknowledge('book', missing.view.receipt, 'gap')).toMatchObject({ gapAt: expect.any(Number) });
+
+    // The final credential check can outlive the last source read, even for a single watch.
+    headRevisionId = uuid();
+    const before = sent.length;
+    let returning = false;
+    const renewing = f.host(
+      {
+        ...connection,
+        host: {
+          observe({ phase }) {
+            returning = phase === 'returned';
+          },
+        },
+        token: async () => {
+          if (returning) pauseWatch(f.file('chapter'), inspectWatch(f.file('chapter')));
+          return options.token;
+        },
+      },
+      'chapter',
+    );
+    const paused = await renewing.digest();
+    expect(sent).toHaveLength(before + 1);
+    expect(sent.at(-1)?.url).toContain(draft.documentId);
+    expect(inspectWatch(f.file('chapter'))).toMatchObject({ state: 'paused' });
+    expect(paused.entries).toMatchObject([{ state: 'unavailable', next: 'check_access' }]);
+    expect(JSON.stringify(paused)).not.toContain(headRevisionId);
     expect(sent.every((request) => request.method === 'GET')).toBe(true);
   }));
 
@@ -232,7 +258,23 @@ test('a paired digest withholds earlier evidence on pause, isolates denied reads
     ).toHaveLength(0);
     const current = await host().openPage('citations');
     expect(current.view.items).toHaveLength(1);
-    removeWatch(f.file('citations'), renewed);
+    const removing = f.host(
+      {
+        ...connection,
+        host: {
+          observe({ phase }) {
+            if (phase === 'returned') removeWatch(f.file('citations'), renewed);
+          },
+        },
+      },
+      'citations',
+      'draft',
+    );
+    const delivered = await removing.agent.call('watch_digest', {});
+    expect(delivered).toMatchObject({
+      entries: [{ state: 'unavailable', next: 'check_access' }, { state: 'unchanged', name: 'draft' }],
+    });
+    expect(JSON.stringify(delivered)).not.toContain(documentId);
     f.reopen();
     expect(f.file('citations').load().value).toBeNull();
     await expect(host().acknowledge('citations', current.view.receipt, 'review')).rejects.toThrow();
