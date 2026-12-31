@@ -267,7 +267,10 @@ test('restoring a retired completion recovers its original completion and accept
   const occurrence = await start(subject, 'scalar_amount', 'seed-tray.v2');
   await commands.recordProgress(owner.actor, occurrence.id, { revision: 1, amount: '7' }, entryKey());
   const completed = await commands.completeSession(owner.actor, occurrence.id, { revision: 2 }, entryKey());
+  const stamp = (await fact(occurrence.id)).completion_seq;
+  expect(stamp).toBeGreaterThan(0);
   await commands.retireSession(owner.actor, occurrence.id, { revision: 3 }, entryKey());
+  expect((await fact(occurrence.id)).completion_seq).toBeNull();
   expect((await send('GET', path(occurrence.id))).status).toBe(404);
   const base = '/v1/accounts/' + owner.actor.accountId + '/trash';
   const page = await json(await send('GET', base), 200);
@@ -281,7 +284,32 @@ test('restoring a retired completion recovers its original completion and accept
     amount: '7',
   });
   expect((await fact(occurrence.id)).library_profile_pin).toEqual(pin());
+  const restored = (await fact(occurrence.id)).completion_seq;
+  expect(restored).toBeGreaterThan(stamp);
   expect((await send('GET', base + '/' + ticket)).status).toBe(404);
+
+  // An imported reading has earlier dates but enters the owner's live completion order now.
+  const startedAt = '2001-01-01T00:00:00Z';
+  const completedAt = '2001-01-02T00:00:00Z';
+  const imported = await commands.startSession(
+    owner.actor,
+    create(subject),
+    entryKey(),
+    undefined,
+    { sourceTimes: { startedAt, lastChangedAt: startedAt }, version: null },
+  );
+  const key = entryKey();
+  const finish = () =>
+    commands.completeSession(owner.actor, imported.value.id, { revision: 1 }, key, undefined, {
+      completedAt,
+      lastChangedAt: completedAt,
+    });
+  const applied = await finish();
+  expect(Date.parse(applied.value.completedAt!)).toBe(Date.parse(completedAt));
+  const importedStamp = (await fact(imported.value.id)).completion_seq;
+  expect(importedStamp).toBeGreaterThan(restored);
+  expect((await finish()).replayed).toBe(true);
+  expect((await fact(imported.value.id)).completion_seq).toBe(importedStamp);
 });
 
 test('guarded session starts serialize the first occurrence and replay only with current history access', async () => {

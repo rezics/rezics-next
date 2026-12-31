@@ -294,6 +294,7 @@ test('a closed Library operation needs the complete scope set even for a wildcar
     expect(ids).toContain(id);
   const { body } = await get('/v1/platform/exposure', partial);
   for (const id of [
+    'library_completion.list',
     'library_continue.list',
     'library_record.followed',
     'library_export.create',
@@ -548,13 +549,16 @@ test('ordinary Library opening leaves the mounted personal portability routes cl
       if (group === 'personal_library') {
         const partial = await documentFor(bearer, '?view=index');
         expect(operationIds(partial.document)).toContain('library_entry.list');
+        expect(operationIds(partial.document)).not.toContain('library_completion.list');
         expect(operationIds(partial.document)).not.toContain('library_continue.list');
         expect(operationIds(partial.document)).not.toContain('library_record.followed');
         expect((await get('/v1/libraryContinue', bearer)).body).toMatchObject({ code: 'platform_closed' });
+        expect((await get('/v1/libraryCompletions', bearer)).body).toMatchObject({ code: 'platform_closed' });
       }
     }
 
     const { body } = await get('/v1/platform/exposure', bearer);
+    expect(body.admitted).toContain('library_completion.list');
     expect(body.admitted).toContain('library_continue.list');
     expect(body.admitted).not.toContain('library_record.followed');
     // Opening both groups publishes the contract. The credential still needs both list scopes.
@@ -571,6 +575,8 @@ test('ordinary Library opening leaves the mounted personal portability routes cl
     expect(missing.body).toMatchObject({ code: 'forbidden' });
     expect(missing.response.headers.get('www-authenticate')).toContain('insufficient_scope');
     expect((await get('/v1/platform/exposure', partial)).body.admitted).not.toContain('library_continue.list');
+    expect((await get('/v1/libraryCompletions', partial)).body).toMatchObject({ code: 'forbidden' });
+    expect((await get('/v1/platform/exposure', partial)).body.admitted).not.toContain('library_completion.list');
     expect(body.admitted).toContain('personal_library');
     expect(body.admitted).not.toContain('library_portability');
 

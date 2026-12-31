@@ -91,6 +91,43 @@ support under the native session, profile, revision, receipt and terminal checks
 activity order. [Footprints](footprint.md) records elapsed time, usage context and activity periods.
 A footprint can point to a specific progress occurrence.
 
+## Newly completed readings
+
+To check for finishes since a previous visit, use `KernelClient.libraryCompletions.get`
+(`GET /v1/libraryCompletions`, operation `library_completion.list`). The private, no-store read
+requires the signed-in owner's `library_entry:list` and `progress_session:list` scopes plus
+admission to Personal Library and Reading Progress. Each request checks the current account and
+Subject permissions again. A checkpoint grants no access.
+
+1. Call with no checkpoint to establish a baseline. The page is empty even if the library already
+   has years of completed entries. Save its `checkpoint` for the next visit.
+2. Send that checkpoint with the same `limit` (1–20, default 20). The first read fixes the upper
+   bound for this visit. Review `completions` in ascending `position` order. Every item gives
+   `kind` (`entry` or `session`), exact `subjectId`, current `subjectType` and a positive decimal
+   string `position`. Keep the string intact. The same work can have multiple finishes.
+3. Keep `replay` to review just this page under its original bounds, including after an interruption.
+   Compare the current evidence again before acting. Later writes cannot enter this replay.
+   Once reviewed, send the returned `checkpoint` to continue. When `end` is true, save it for the
+   next incremental visit. An empty unchanged check leaves the checkpoint stable under the same key.
+
+The read follows live entries and progress sessions entering state `completed`. A backdated import,
+restored completion or fresh finish after reopening gets a new position. Saving the same completed
+state, editing a journal or repeating a command receipt adds nothing. Deleting or changing a status,
+reopening a session and retiring a session remove that current completion. A session names its
+Subject even when it also records a version. For historical dates use the [diary](#private-consumption-diary).
+
+Each unavailable or redirected original consumes one place and adds one to `unavailable` without
+disclosing its ID. Even an entirely withheld page can have `end: false`. Review the omission before
+advancing. For an interrupted review, a removed row can shrink the final replay. A missing row in
+a nonfinal replay returns `409 conflict`. Retry from the ordinary checkpoint that began the page.
+An owner or page-size mismatch, invalid token or retired key returns `400 invalid_cursor`. A changed
+partition epoch or future position returns `409 stale_cursor`. Report the gap before establishing
+a new baseline. Preserve the last reviewed checkpoint on access or availability errors.
+
+The only query fields are `checkpoint` (opaque URL-safe token of at most 1,024 characters)
+and `limit`. Both returned tokens survive idle intervals. See the
+[bounded read and write costs](../../../services/kernel/src/library/cost-progress.md#newly-completed-readings).
+
 ## Private consumption diary
 
 [The diary](consumption-diary.md) orders native sessions across Subjects by immutable recorded start
@@ -124,7 +161,8 @@ current state. After a split, B’s clear stays on B and A’s status can reappe
 ### Allocate, clear and restore
 
 Every successful set, clear and deletion Undo increments one native per-account counter in the owner
-partition. Initialize it on the first write. Use `UPDATE ... SET seq=seq+1 RETURNING seq` inside the
+partition. The counter row may already exist with state sequence zero after a session completion.
+Use `UPDATE ... SET seq=seq+1 RETURNING seq` inside the
 authorized fact transaction. All of that account’s state writes serialize there. Clocks, UUIDs,
 per-row revisions, digest order and cross-partition hooks cannot order them.
 
