@@ -120,6 +120,14 @@ Each lookup takes one header, target and acknowledgement key and at most three a
 roles. The event checks read at most two transaction receipts, four event slots and three
 deliveries, including an extra row in each lookup to reject ambiguity.
 
+If a curator or delegating principal erased first, live expiry can
+[observe the existing proof](../adapters/library-bulk-retired.ts) in its locked source
+command. One read probes at most 100 ordinals, five candidate keys per ordinal and four
+roles per unique minimized receipt including overflow. It verifies the participant's
+sealed barrier and role digest at the current destination epoch. Library must match
+the returned transaction to its locked acknowledgement, request digest and destination.
+This observation grants no new receiving authority and writes no acknowledgement.
+
 ### Semantic Link
 
 For a same-home `LINKS_CHANGED` event the [Link worker](../adapters/semantic-link-history-work.ts)

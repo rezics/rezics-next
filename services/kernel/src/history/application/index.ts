@@ -4,6 +4,7 @@
 export { historyComposition, installCommandHistory, installHistoryComposition } from './composition.ts';
 export {
   installLibraryBulkReceiptDispositionPort,
+  observeRetiredLibraryBulkReceipts,
   settleLibraryBulkReceiptDisposition,
   verifyLibraryBulkReceiptDisposition,
 } from './library-bulk-receipts.ts';
