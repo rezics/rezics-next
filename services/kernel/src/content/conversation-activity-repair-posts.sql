@@ -47,5 +47,6 @@ WHERE post.route = :route::integer AND post.thread_id = :thread_id::uuid
   AND (post.created_at, post.post_id) >
       (COALESCE(:after_created_at::nullable(timestamptz), '-infinity'::timestamptz),
        COALESCE(:after_post_id::nullable(uuid), '00000000-0000-0000-0000-000000000000'::uuid))
+  AND (post.created_at, post.post_id) <= (:through_created_at::timestamptz, :through_post_id::uuid)
 ORDER BY post.created_at, post.post_id
 LIMIT :limit::integer;
