@@ -33,6 +33,12 @@
       "href": "/agents/skills/rezics-library/SKILL.md"
     },
     {
+      "topic": "ratings",
+      "name": "rezics-ratings",
+      "description": "Compare personal criteria across books, check your own shared votes and public figures, or review one rating change.",
+      "href": "/agents/skills/rezics-ratings/SKILL.md"
+    },
+    {
       "topic": "subjects",
       "name": "rezics-subjects",
       "description": "Trace Wiki relationships, versions and evidence, watch for newly linked Editions and authored Books, read About articles and files, review contributions and follow decisions.",
