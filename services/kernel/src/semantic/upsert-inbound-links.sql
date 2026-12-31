@@ -28,8 +28,17 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), proposed AS MA
     AND link.outbound_order IS NOT DISTINCT FROM c.outbound_order
     AND (COALESCE(c.source_date_version,-1), c.source_key_revision) >
         (link.source_date_version, link.source_key_revision)
+), receiver AS MATERIALIZED (
+  -- The same home fence commits this page and increments position. A conflicting writer must retry.
+  SELECT epoch, position + 1 AS position FROM core.partition
+  WHERE partition_no = :route::integer / 16 AND write_state = 'active'
 ), accepted AS MATERIALIZED (
   SELECT c.*, COALESCE(old.present, false) AS was_present, old.source_type AS old_type, old.order_key AS old_order,
+    c.present AND NOT c.suppression AND NOT COALESCE(old.present AND NOT old.suppressed, false)
+      AND c.ctx = '00000000-0000-8000-8000-000000000000' AND c.filter_value = '00000000-0000-0000-0000-000000000000'
+      AND c.property IN ('schema:exampleOfWork', 'schema:author') AS arriving,
+    CASE WHEN c.present AND NOT c.suppression THEN old.arrival_epoch END AS prior_epoch,
+    CASE WHEN c.present AND NOT c.suppression THEN old.arrival_position END AS prior_position,
     CASE WHEN c.outbound_order IS DISTINCT FROM old.outbound_order THEN COALESCE(c.source_date_version,-1)
          ELSE GREATEST(COALESCE(c.source_date_version,-1), old.source_date_version) END AS date_version,
     c.outbound_order IS DISTINCT FROM old.outbound_order OR
@@ -48,15 +57,19 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), proposed AS MA
 ), written AS (
   INSERT INTO semantic.inbound_link (
     route, subject_id, context_id, property, source_subject_id, statement_id, source_revision,
+    arrival_epoch, arrival_position,
     outbound_order, source_date_version, source_security_revision, source_key_revision, present, suppressed, recorded_transaction_id, erasure_roles, source_type, source_published_at, order_key, filter_value
   )
   SELECT input.route, subject_id, ctx, property, source_subject_id, statement_id, source_revision,
+    CASE WHEN arriving THEN (SELECT epoch FROM receiver) ELSE prior_epoch END,
+    CASE WHEN arriving THEN (SELECT position FROM receiver) ELSE prior_position END,
     outbound_order, date_version, source_security_revision, key_revision, present, suppression, transaction_id, erasure_roles,
     CASE WHEN use_keys THEN source_type ELSE old_type END,
     source_published_at, CASE WHEN (CASE WHEN outbound_order='date' THEN use_date ELSE use_keys END)
       THEN order_key ELSE old_order END, filter_value FROM accepted CROSS JOIN input
   ON CONFLICT (route, subject_id, context_id, property, source_subject_id, statement_id, filter_value)
   DO UPDATE SET source_revision = EXCLUDED.source_revision,
+    arrival_epoch = EXCLUDED.arrival_epoch, arrival_position = EXCLUDED.arrival_position,
     outbound_order = EXCLUDED.outbound_order, source_date_version = EXCLUDED.source_date_version,
     source_security_revision = EXCLUDED.source_security_revision, source_key_revision = EXCLUDED.source_key_revision,
     present = EXCLUDED.present, suppressed = EXCLUDED.suppressed,
