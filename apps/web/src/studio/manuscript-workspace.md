@@ -207,14 +207,18 @@ author account and use the receipt ID to find the existing entry.
 
 ## Chapter drafts and the outline
 
-When writing a placed chapter, use the Book sidebar to switch chapters. On a phone, tap the Book title
-to open the same menu. The editor opens the requested placement independently of the sidebar. The sidebar
-starts with up to 20 outline entries. It names the current chapter if it falls outside that page and shows
-its number when the list reaches it. Chapter numbers follow reading order, including unavailable chapters.
+When writing a placed chapter, use the Book sidebar to switch chapters. On a phone, tap
+the Book title to open the same list. The [chapter window](../../../../services/kernel/src/content/hosted-authoring.md#chapter-windows)
+opens at the exact placement. Scroll in either direction for adjacent chapters. The list keeps up
+to 100 titles on screen and holds your place as it adds earlier rows. Chapter numbers follow reading
+order. Unavailable chapters keep their numbers. Part headings do not use a number.
 
-Filter the current page by chapter number, title or part. Choose **Search later chapters** to check up to
-25 more pages at a time. A page with only part headings or unavailable chapters can have a continuation.
-Return to the first page or a recent page to look earlier. A failed read leaves the draft open.
+Search by title, Part path or chapter number. **Enter** opens the first match if you can edit it. **Escape** clears the search and restores the list you were browsing.
+**Back to current chapter** returns to the editor's chapter. Each search reads successive intervals
+as needed. After ten consecutive empty intervals, choose **Continue searching** to check more.
+A temporary failure offers **Retry** at the interrupted edge. The working text stays open.
+
+Open the menu beside the chapter count for other Book actions.
 **Table of contents** returns to the Book for organization, reused Posts and publication.
 **Edit outline** opens one page at a time, including for Books beyond the full outline limit.
 

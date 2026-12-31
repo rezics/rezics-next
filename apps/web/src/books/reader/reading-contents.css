@@ -8,7 +8,6 @@
 [data-slot='chapter-outline'] .contents-row {
   display: flex;
   align-items: center;
-  position: relative;
   min-height: 46px;
   width: 100%;
   font-size: 0.9375rem;
@@ -45,23 +44,9 @@
   transform: rotate(90deg);
 }
 @media (hover: hover) {
-  [data-slot='chapter-outline'] :is(.chapter-link, .chapter-branch):hover {
+  [data-slot='chapter-outline'] .chapter-branch:not(:only-child):hover {
     background-color: var(--muted);
   }
-}
-[data-slot='chapter-outline'] .contents-row:is([data-current], :has([aria-current='location'])) {
-  color: var(--primary);
-  background-color: color-mix(in oklab, var(--primary) 9%, var(--background));
-  font-weight: 600;
-}
-[data-slot='chapter-outline'] .contents-row:is([data-current], :has([aria-current='location']))::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block: 0.6rem;
-  border-radius: 4px;
-  width: 3px;
-  background-color: currentColor;
 }
 [data-slot='chapter-outline'] :is(button, a):focus-visible {
   outline: 2px solid var(--ring);

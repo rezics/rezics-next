@@ -277,7 +277,10 @@ an earlier version with the current saved draft. **Copy into working draft** mak
 earlier version editable. Save it to create another version.
 
 In the sample manuscript, [open chapter 521](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--last-chapter).
-Return to the first page of the outline and check which chapter is still open in the editor.
+The sidebar opens at the chapter you are editing. On a phone, tap the book title to open it.
+Scroll either way, or search by title, part name or chapter number. Press Enter to open a match.
+Press Escape to clear the search and resume browsing. **Back to current chapter** brings
+the open chapter into view.
 
 If you remember a sentence you cut, choose **Find in earlier versions** in that chapter's
 history. [Search the page](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),

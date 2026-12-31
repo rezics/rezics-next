@@ -137,6 +137,31 @@ parent or direction. Specify `kind=structure` for the working draft. Preserve pa
 positions. An unavailable chapter still consumes its place. A paged outline may exceed the
 whole-replacement request limit.
 
+### Chapter windows
+
+`GET /v1/hostedCatalogues/{id}/outline/chapters` reads a private structure at an exact
+`revisionId`. The same edit and target checks apply through final disclosure. An opening,
+a publication or a Part cannot be a chapter anchor. Send at most one of these selectors.
+
+- `around` takes an occurrence ID. The window includes up to ten earlier chapters and fills
+  from the available side near the start or end.
+- `fromChapter` starts at the given one-based chapter number and moves forward. Omitting
+  the selector starts at the beginning.
+- `throughChapter` ends at the given chapter number and reads backward.
+
+Each response gives `chapterCount`, the inclusive range `firstChapter` to `lastChapter` and up
+to 20 available chapters in ascending order. Each item carries a stable occurrence, number,
+title, outer-to-inner Part titles and exact target. A reused chapter has a separate number at
+each occurrence. Unavailable chapters retain their numbers. An empty structure has three zero
+counts. The chapter sequence index supplies ranks on this revision without reading earlier
+pages or document bodies.
+
+Add `search` to either numerical direction to match title or Part path text, normalized with
+NFKC and lowercased. Each search covers at most 80 consecutive chapter slots. Continue using
+`lastChapter + 1` or `firstChapter - 1` until reaching the corresponding boundary. Empty or
+partially full results can have more matches beyond the returned interval. Keep the same
+revision and query throughout.
+
 ## Author history
 
 `GET /v1/hostedCatalogues/{id}/history` takes only `limit` and `cursor`. As in inventory and

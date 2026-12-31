@@ -67,14 +67,14 @@ function Row({
     <div
       data-slot="library-rail-row"
       data-current={current || undefined}
-      className="flex min-w-0 items-center rounded-md text-[13px] leading-snug data-[current]:bg-destination/10 data-[current]:font-medium data-[current]:text-destination"
+      className="ui-navigation-row flex min-w-0 items-center rounded-md text-[13px] leading-snug"
     >
       {disclosure}
       <div
         data-slot="library-rail-primary"
         className={cn(
           'flex min-w-0 flex-1 items-center [&>:first-child]:min-w-0 [&>:first-child]:flex-1 [&>:first-child]:whitespace-normal',
-          '[&>:is(a,button):first-child]:rounded-md [&>:is(a,button):first-child]:hover:bg-accent',
+          '[&>:is(a,button):first-child]:rounded-md',
           '[&>:first-child]:focus-visible:outline-2 [&>:first-child]:focus-visible:-outline-offset-2 [&>:first-child]:focus-visible:outline-ring',
           disclosure && '[&>:first-child>span:first-child]:ps-1',
         )}

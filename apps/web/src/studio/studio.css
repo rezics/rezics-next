@@ -316,12 +316,6 @@
   justify-content: start;
   text-align: start;
 }
-.studio-toc-open[aria-current='true'],
-.studio-draft-list [aria-current='page'] {
-  background: var(--accent);
-  color: var(--accent-foreground);
-  font-weight: 600;
-}
 .studio-part-title {
   padding-block: 0.7rem;
 }

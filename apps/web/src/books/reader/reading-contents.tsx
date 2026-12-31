@@ -340,7 +340,7 @@ function TreeWindow({ tree, lines, ...selection }: Selection & { tree: ReadingTr
                   </div>
                 ) : (
                   <div
-                    className="contents-row"
+                    className="ui-navigation-row contents-row"
                     data-occurrence={line.row.occurrenceId}
                     data-current={current || undefined}
                   >
@@ -487,7 +487,15 @@ function ChapterResults({ tree, text, ...selection }: Selection & { tree: Readin
       {state.pages.map((rows) => (
         <Fragment key={rows[0]!.occurrenceId}>
           {rows.map((row) => (
-            <div key={row.occurrenceId} className="contents-row my-0.5" data-occurrence={row.occurrenceId}>
+            <div
+              key={row.occurrenceId}
+              className="ui-navigation-row contents-row my-0.5"
+              data-current={
+                ('chapter' in row && sameSelection(selection.page.address.selection, row.chapter.selection)) ||
+                undefined
+              }
+              data-occurrence={row.occurrenceId}
+            >
               <ChapterAction {...selection} row={row} />
             </div>
           ))}

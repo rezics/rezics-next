@@ -348,6 +348,7 @@ allow(
   catalogueOwner,
   'hosted_catalogue.history',
   'hosted_catalogue.outline',
+  'hosted_catalogue.chapter_window',
   // Progress can persist stage expiry. Only comparison is a release read.
   'hosted_catalogue.prepare_release_comparison',
 );

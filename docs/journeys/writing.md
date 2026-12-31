@@ -30,14 +30,14 @@ for a separate decision.
 
 <!-- terms: Studio | chapters | 大纲 | 大綱 | 章节 | 章節 | 回到长篇手稿的末章 -->
 
-**Book author** · Open the book outline and search for 521. Use Search later chapters twice. Return to
-the first page and check that Crossing 521 stays open.
+**Book author** · Open chapter 521 and scroll up in the sidebar. Search for an earlier title.
+Clear the search to resume browsing, then choose **Back to current chapter**.
 
 1. [Resume after sign-in](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--return-to-chapter)
 2. [Open chapter 521](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--last-chapter)
 
-The outline can return to its first page while the editor still shows Crossing 521. Reopen that
-chapter directly to resume work.
+The editor keeps Crossing 521 open throughout. Enter a chapter number in the search field and
+press Enter to switch chapters.
 
 > **Large collections** Opening a saved chapter does not require loading the preceding 520 chapters.
 

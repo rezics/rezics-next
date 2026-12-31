@@ -15,6 +15,10 @@ import {
   hostedRootAppendRequest,
   hostedPublicationPointRequest,
   hostedBindLanguage,
+  hostedChapterWindowPage,
+  hostedChapterWindowRequest,
+  type HostedChapterWindowPage,
+  type HostedChapterWindowRequest,
   hostedDraftLanguageMetadata,
   hostedDraftLanguageRequest,
   hostedDraftLanguagePage,
@@ -68,6 +72,10 @@ export function createHostedBookNative(
   HostedRootAppendNative &
   HostedDraftPointNative &
   HostedPublicationPointNative & {
+    readChapterWindow(
+      input: HostedChapterWindowRequest,
+      signal: AbortSignal,
+    ): Promise<StudioResult<HostedChapterWindowPage>>;
     readDraftBody(input: HostedDraftBodyRequest, signal: AbortSignal): Promise<StudioResult<DocumentSnapshot>>;
     readDraftLanguages(
       input: HostedDraftLanguageRequest,
@@ -390,6 +398,46 @@ export function createHostedBookNative(
           body: bodyFromHostedTarget(target),
         });
         return body && !signal.aborted ? { ok: true, value: body } : unavailable();
+      } catch {
+        return unavailable();
+      }
+    },
+    async readChapterWindow(input, signal) {
+      const parsed = v.safeParse(hostedChapterWindowRequest, input);
+      if (!parsed.success) return hostedFailure('invalid', m.studio_book_rejected({}, options));
+      const { catalogueId, revisionId, expectedViewer, query } = parsed.output;
+      const owner = await readOwn(expectedViewer.accountId, catalogueId, signal, expectedViewer);
+      if (!owner.ok) return owner;
+      if (owner.value.item.headRevisionId !== revisionId)
+        return hostedFailure('stale', m.studio_book_stale({}, options));
+      try {
+        const response = await client.hostedCatalogues({ id: catalogueId }).outline.chapters.get({
+          query: {
+            revisionId,
+            ...('around' in query
+              ? query
+              : {
+                  ...('fromChapter' in query
+                    ? { fromChapter: String(query.fromChapter) }
+                    : { throughChapter: String(query.throughChapter) }),
+                  ...(query.search && { search: query.search }),
+                }),
+          },
+          fetch: fetchOptions(signal),
+        });
+        if (signal.aborted) return unavailable();
+        if (response.error || response.status !== 200) return failure(response.status, false);
+        const page = v.safeParse(hostedChapterWindowPage, response.data);
+        if (!page.success || page.output.catalogueId !== catalogueId || page.output.revisionId !== revisionId)
+          return unavailable();
+        const { items, firstChapter, lastChapter } = page.output;
+        if ('around' in query && !items.some((item) => item.occurrenceId === query.around)) return failure(404, false);
+        if (
+          ('fromChapter' in query && firstChapter !== query.fromChapter) ||
+          ('throughChapter' in query && lastChapter !== query.throughChapter)
+        )
+          return unavailable();
+        return { ok: true, value: page.output };
       } catch {
         return unavailable();
       }

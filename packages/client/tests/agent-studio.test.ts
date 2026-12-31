@@ -74,6 +74,20 @@ function evidence(...saves: ReturnType<typeof saved>[]) {
   return json(200, { items: saves.map(({ body: _body, ...selection }) => selection) });
 }
 
+test('a paired Studio reader can resume sparse chapter windows only on the requested structure', async () => {
+  const selected = { catalogueId, revisionId, throughChapter: 212, search: 'Gate' };
+  const page = { catalogueId, revisionId, chapterCount: 521, firstChapter: 133, lastChapter: 212, items: [] };
+  const { sent, fetch } = transport(json(200, page), json(200, { ...page, revisionId: routed() }));
+  const { call } = rezicsAgent({ topics, personalSession: session(fetch, host.accountId, ['agent_studio:read']) });
+  await expect(call('studio_chapter_window', { ...selected, around: routed() })).rejects.toThrow();
+  expect(await call('studio_chapter_window', selected)).toEqual(page);
+  const url = new URL(sent[0]!.url);
+  expect(url.pathname).toBe(`/v1/hostedCatalogues/${catalogueId}/outline/chapters`);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ revisionId, throughChapter: '212', search: 'Gate' });
+  await expect(call('studio_chapter_window', selected)).rejects.toThrow('selection');
+  expect(sent).toHaveLength(2);
+});
+
 test('only a selected author host can follow sparse inventory and read beyond the first window of an exact save', async () => {
   const cursor = 'withheld.20';
   const source = saved(revisionId, 'The last page.');

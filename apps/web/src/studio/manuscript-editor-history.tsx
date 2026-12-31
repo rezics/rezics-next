@@ -649,7 +649,7 @@ export function ManuscriptList(props: Listing) {
                 <li
                   key={item.documentId}
                   aria-current={props.returnTo?.documentId === item.documentId ? 'true' : undefined}
-                  className="min-w-0 py-1 aria-[current=true]:bg-muted/60 aria-[current=true]:shadow-[inset_3px_0_var(--primary)]"
+                  className="ui-navigation-row min-w-0 rounded-lg py-1"
                 >
                   <div className="flex items-center gap-2">
                     {ambiguous ? (

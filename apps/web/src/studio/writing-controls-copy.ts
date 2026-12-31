@@ -4,6 +4,37 @@ export function writingControlsCopy(locale: Locale) {
   const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
     ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
   return {
+    search: t(
+      'Search titles or enter a number',
+      '搜索标题或输入章号',
+      '搜尋標題或輸入章號',
+      'タイトルまたは章番号で検索',
+      '제목 또는 장 번호 검색',
+      'Titel oder Kapitelnummer',
+      'Titre ou numéro de chapitre',
+      'Título o número de capítulo',
+    ),
+    locate: t(
+      'Back to current chapter',
+      '回到本章',
+      '回到本章',
+      '現在の章に戻る',
+      '현재 장으로 돌아가기',
+      'Zum aktuellen Kapitel',
+      'Revenir au chapitre en cours',
+      'Volver al capítulo actual',
+    ),
+    later: t(
+      'Later chapters',
+      '后面的章节',
+      '後面的章節',
+      '後の章',
+      '다음 장들',
+      'Weitere Kapitel',
+      'Chapitres suivants',
+      'Capítulos siguientes',
+    ),
+    retry: t('Retry', '重试', '重試', '再試行', '다시 시도', 'Erneut versuchen', 'Réessayer', 'Reintentar'),
     file: t('File', '文件', '檔案', 'ファイル', '파일', 'Datei', 'Fichier', 'Archivo'),
     review: t('Review', '审阅', '審閱', '校閲', '검토', 'Überprüfen', 'Révision', 'Revisar'),
     tools: t('Tools', '工具', '工具', 'ツール', '도구', 'Werkzeuge', 'Outils', 'Herramientas'),

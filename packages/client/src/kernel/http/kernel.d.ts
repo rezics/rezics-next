@@ -8490,6 +8490,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             error: never;
           };
+          "chapters": {
+            "get": { // hosted_catalogue.chapter_window
+              body: unknown;
+              headers: unknown;
+              params: { id: string; };
+              query: { revisionId: string; around?: string; fromChapter?: string; throughChapter?: string; search?: string; };
+              response: {
+                200: { catalogueId: string; revisionId: string; chapterCount: number; firstChapter: number; lastChapter: number; items: { occurrenceId: string; number: number; parts: string[]; title: string; target: { threadId: string; postId: string; revisionId: string; sha256: string; } | { catalogueId: string; documentId: string; revisionId: string; sha256: string; }; selectedLanguage?: string | null; }[]; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+              };
+              error: never;
+            };
+          };
         };
         "publicationPreparations": {
           ":stageId": {

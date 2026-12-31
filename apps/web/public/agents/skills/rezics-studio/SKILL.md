@@ -119,6 +119,14 @@ Use `studio_outline` with `catalogueId`, `kind: "structure"` and the **Book's**
 including repeated uses of one document. Use `studio_placement` for a single position
 and `studio_languages` for all its translations. An unavailable position remains unknown.
 
+For a chapter number or title in a draft, use `studio_chapter_window` with `catalogueId`
+and the exact structure `revisionId`. Pass an occurrence ID as `around` to see neighboring
+titles. Use `fromChapter` or `throughChapter` to seek by number, starting at 1. With a
+title or Part path in `search`, keep the query and revision fixed and omit `around`.
+Continue forward from `lastChapter + 1` until `chapterCount`, or backward through
+`firstChapter - 1` until 1. Empty ranges can have more matches. Use the returned
+occurrence ID for further work. The tool needs `agent_studio:read`.
+
 For a paired connection, `studio_placement` needs `agent_progress:read` and reads
 published positions only. Check a draft through `studio_outline` with `agent_studio:read`.
 A draft language page needs both permissions. A publication watch can confirm a change
