@@ -431545,7 +431545,7 @@
     },
     "/v1/threads": {
       "post": {
-        "description": "Create a thread and opening post. Publishing as another account requires a grant and a public discussion.",
+        "description": "Create a thread and opening post. Publishing as another account requires a grant and a public discussion. For a reviewed personal discussion, precondition binds the author and Realm head (null in Global). A stale review fails with 412 on a fresh command.",
         "operationId": "thread.create",
         "parameters": [
           {
@@ -431973,6 +431973,27 @@
                     "required": [
                       "question",
                       "options"
+                    ],
+                    "type": "object"
+                  },
+                  "precondition": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "authorId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "realmHeadRevisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "authorId",
+                      "realmHeadRevisionId"
                     ],
                     "type": "object"
                   },
@@ -439004,7 +439025,7 @@
         ]
       },
       "post": {
-        "description": "Reply to a thread. Publishing as another account requires a grant and a public discussion.",
+        "description": "Reply to a thread. Publishing as another account requires a grant and a public discussion. A reviewed personal reply requires boardId and parentId with precondition. Supply the current place, author, Realm head (null in Global), opening and parent revisions, and Board, thread and parent security revisions. A stale review fails with 412 on a fresh command.",
         "operationId": "post.create",
         "parameters": [
           {
@@ -439353,6 +439374,60 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "precondition": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "authorId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "boardSecurityRevision": {
+                        "maxLength": 20,
+                        "pattern": "^[1-9][0-9]*$",
+                        "type": "string"
+                      },
+                      "openingRevisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "parentRevisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "parentSecurityRevision": {
+                        "maxLength": 20,
+                        "pattern": "^[1-9][0-9]*$",
+                        "type": "string"
+                      },
+                      "placeId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "realmHeadRevisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "threadSecurityRevision": {
+                        "maxLength": 20,
+                        "pattern": "^[1-9][0-9]*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "authorId",
+                      "realmHeadRevisionId",
+                      "placeId",
+                      "openingRevisionId",
+                      "parentRevisionId",
+                      "boardSecurityRevision",
+                      "threadSecurityRevision",
+                      "parentSecurityRevision"
+                    ],
+                    "type": "object"
                   },
                   "publishingAs": {
                     "additionalProperties": false,
