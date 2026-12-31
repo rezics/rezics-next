@@ -76,6 +76,12 @@ The baseline contains no historical matches. Supply the returned opaque `arrival
 as `arrivals` on the next call. With a non-null `next` the checkpoint is that same pending position.
 Advance even through a sparse empty page. After a terminal page, save the completed position.
 
+For work inside one page, pass its `arrivalReplay` as `arrivals` to reread the same lower
+bound and visit ceiling with current disclosure. This can return different links if some
+were withdrawn. A nonempty receiver range supplies a fresh replay on each read, including
+on the last page. Keep the newest replay while checking that page. Only its
+`arrivalCheckpoint` advances the range. An incomplete page supplies neither position.
+
 Both the [ordinary receiver](../upsert-inbound-links.sql) and the
 [identity mapper](../identity-epoch-mapping-inbound.sql) assign the exact home epoch and
 next commit position to a newly positive, unsuppressed, unfiltered Global membership.
@@ -97,9 +103,10 @@ before a page is read. A partial or lagging page has no usable checkpoint. The t
 freshness target describes session convergence. It cannot establish global publication time.
 
 The [confidential positions](../../tokens/list-cursor.ts) bind audience, target and security
-revision, property, release, language, limit and receiver epoch. A pending page expires after
-15 minutes. Restart from the last completed position and expect repeats. An idle completed
-position is stable across unrelated home traffic. Recheck access on every request. If its key
+revision, property, release, language, limit and receiver epoch. Each pending or replay
+position expires after 15 minutes. On expiry restart from the last completed position and
+expect repeats. An idle completed position is stable across unrelated home traffic.
+Recheck access on every request. If its key
 retires, its binding changes or the target redirects, review the missing interval and take a
 fresh baseline on the approved target. The private watch host separately enforces approval,
 session and expiry and checks fresh page evidence before advancing.
@@ -117,11 +124,13 @@ the existing inverse disclosure and summary budgets. Hidden or non-Book candidat
 slot. No refill occurs. Over a visit, charge all newly examined memberships for that exact
 property, including those omitted after disclosure, plus a lookahead per page.
 
-The personal reader uses at most 15 mounted calls for four Editions, 11 for four Books or
+The personal reader uses at most 15 mounted calls for four Editions, 12 for four Books or
 7 for one translation and a ten-credit page, before separate retries or owner review.
-It rechecks the target and candidate holders, verifies the sole Work through an unfiltered
-two-row forward read and can continue a translator range with the same receiver lower bound.
-The personal checkpoint carries at most one such nested continuation. This qualifies links
+It rechecks the target and candidate holders. For authors it repeats one receiver range
+between the Book reads, including credits beyond each Book's preview. For Editions it
+verifies the sole Work through an unfiltered two-row forward read. Each additional
+translator page repeats the same receiver range and renews its replay position. The personal
+checkpoint carries at most one such nested continuation. This qualifies links
 with current evidence. It cannot report intervening edits to an unchanged membership.
 See [receiver transitions](../../../test/semantic/links-projection.test.ts),
 [HTTP visits](../../../test/semantic/links.test.ts) and

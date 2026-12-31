@@ -3172,6 +3172,7 @@ function subjectRoutes(
                 ),
                 workReleaseCards: t.Optional(WorkReleaseCardsSchema()),
                 arrivalCheckpoint: t.Optional(t.String()),
+                arrivalReplay: t.Optional(t.String()),
                 count: t.Optional(t.Object({ value: t.Integer({ minimum: 0 }), exact: t.Boolean() })),
                 freshness: t.Object(
                   {

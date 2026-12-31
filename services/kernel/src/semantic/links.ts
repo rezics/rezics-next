@@ -2295,6 +2295,7 @@ export type SubjectLink = {
 export type SubjectLinksPage = {
   links: SubjectLink[];
   arrivalCheckpoint?: string;
+  arrivalReplay?: string;
   workReleaseCards?: WorkReleaseCards;
   count?: { value: number; exact: boolean };
   partial?: boolean;
@@ -2619,6 +2620,7 @@ export async function listSubjectLinks(
             },
             ...(options.qualifier && window.capped && !hasCurrentOverflow ? { partial: true } : {}),
             ...(arrivals && { arrivalCheckpoint: arrivals.checkpoint }),
+            ...(arrivals?.replay && { arrivalReplay: arrivals.replay }),
             next: arrivals ? arrivals.next : next ? await cursor.write(keyOf(next), next.locator) : null,
             component: { partition: identity.partitionNo, epoch: identity.epoch, position: BigInt(identity.position) },
           },
@@ -2698,6 +2700,7 @@ export async function listSubjectLinks(
   const page = snapshot.page;
   if (options.arrivals !== undefined && !page.freshness.caught_up) {
     delete page.arrivalCheckpoint;
+    delete page.arrivalReplay;
     page.next = null;
     page.partial = true;
   }

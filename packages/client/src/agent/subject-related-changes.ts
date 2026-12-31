@@ -2,7 +2,7 @@ import { PAGE_GLOBAL_CONTEXT, publicRelatedWorkStatement, type SelectedFact } fr
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import type { KernelClient, SubjectLinksResponse, SubjectRead } from '../index.ts';
-import { retryAfterSeconds } from '../problem.ts';
+import { decodeKernelFailure, retryAfterSeconds } from '../problem.ts';
 import { BookShelfError, workOfEdition } from '../reading-book-identity.ts';
 import { revisionNumber } from '../subject-revisions.ts';
 import { invalidCheckpoint, previous, type ChangeScope } from './changes-checkpoint.ts';
@@ -112,7 +112,11 @@ async function readCredit(holder: Holder, row: Link, visit?: CreditVisit) {
     query: { property: translator, language, limit: relationLimit, ...(visit && { cursor: visit.cursor }) },
     fetch: request,
   });
-  if (visit && response.status === 400) restart();
+  if (visit && response.status === 400) {
+    // subject.relations reports expired native cursors as invalid_request.
+    const failure = decodeKernelFailure(response);
+    if (failure.kind === 'problem' && failure.problem.code === 'invalid_request') restart();
+  }
   const page = result(response);
   if (
     response.status !== 200 ||
@@ -121,14 +125,18 @@ async function readCredit(holder: Holder, row: Link, visit?: CreditVisit) {
     !page.freshness.caught_up
   )
     incomplete();
-  for (const { statement, target, summary } of page.relations) {
+  for (const { statement, target, summary, related } of page.relations) {
     if (statement.property.id !== translator || statement.property.data_type !== 'wikibase-item') incomplete();
     if (!publicRelatedWorkStatement(statement) || statement.value.type !== 'value') continue;
-    if (!target || !Value.Check(id, target) || !summary || summary.id !== target) incomplete();
-    if (
-      statement.value.content !== target ||
-      !['schema:Person', 'schema:Organization'].some((type) => summary.type === type || summary.types.includes(type))
-    )
+    if (!target || !Value.Check(id, target) || statement.value.content !== target || !summary) incomplete();
+    if (summary.id !== target) {
+      // A merged original still names the old target. Keep looking for a direct, independently named credit.
+      const survivor = related?.[target];
+      if (!Value.Check(id, summary.id) || !survivor || survivor.id !== summary.id || survivor.redirect !== summary.id)
+        incomplete();
+      continue;
+    }
+    if (!['schema:Person', 'schema:Organization'].some((type) => summary.type === type || summary.types.includes(type)))
       continue;
     return { credit: { target, fact: fact(subject, statement) } };
   }
@@ -140,7 +148,7 @@ async function readCredit(holder: Holder, row: Link, visit?: CreditVisit) {
   return {};
 }
 
-async function inspectArrival(client: KernelClient, scope: Scope, row: Link, visit?: CreditVisit) {
+async function openArrival(client: KernelClient, scope: Scope, row: Link, visit?: CreditVisit) {
   const { subjectId, relation, resourceLanguage } = scope;
   const { assertion, summary } = row;
   const authored = relation === 'authored';
@@ -158,7 +166,7 @@ async function inspectArrival(client: KernelClient, scope: Scope, row: Link, vis
     incomplete();
   if (!publicRelatedWorkStatement(assertion)) {
     if (visit) restart();
-    return {};
+    return;
   }
   const holder = await observeSubject(client, { subjectId: row.subject, context: PAGE_GLOBAL_CONTEXT });
   const { subject } = holder.first;
@@ -167,9 +175,20 @@ async function inspectArrival(client: KernelClient, scope: Scope, row: Link, vis
   const tag = resourceLanguage ? languageEvidence(subject, resourceLanguage) : undefined;
   if (resourceLanguage && !tag) {
     if (visit) restart();
-    return {};
+    return;
   }
-  if (!authored) await confirmEdition(client, holder, row, subjectId);
+  return { row, holder, link, tag, type } as const;
+}
+
+async function inspectArrival(
+  client: KernelClient,
+  scope: Scope,
+  { row, holder, link, tag, type }: NonNullable<Awaited<ReturnType<typeof openArrival>>>,
+  visit?: CreditVisit,
+) {
+  const { subjectId, relation, resourceLanguage } = scope;
+  const { subject } = holder.first;
+  if (relation !== 'authored') await confirmEdition(client, holder, row, subjectId);
   const proof = relation === 'translations' ? await readCredit(holder, row, visit) : undefined;
   const current = await holder.recheck();
   if (resourceLanguage && languageEvidence(current.subject, resourceLanguage)?.fact.statementId !== tag?.fact.statementId)
@@ -183,7 +202,7 @@ async function inspectArrival(client: KernelClient, scope: Scope, row: Link, vis
       statementId: row.statement,
       relation,
       type,
-      label: summary.label?.value.slice(0, 256) ?? null,
+      label: row.summary.label?.value.slice(0, 256) ?? null,
       revision: subject.revision,
       evidence: {
         link,
@@ -197,26 +216,18 @@ async function inspectArrival(client: KernelClient, scope: Scope, row: Link, vis
   };
 }
 
-/** A visit follows installations, independent of publication date or the target's own editorial head. */
-export async function relatedBookChanges(client: KernelClient, scope: Scope, saved: unknown) {
-  const mark = previous(position, saved);
-  if (mark?.credit && scope.relation !== 'translations') invalidCheckpoint();
-  const { subjectId, relation } = scope;
-  const anchor = await observeSubject(client, { subjectId, context: PAGE_GLOBAL_CONTEXT });
-  const { type } = anchor.first.subject;
-  if (
-    anchor.first.account ||
-    (relation === 'authored' ? type !== 'schema:Person' && type !== 'schema:Organization' : type !== 'schema:Book')
-  )
-    throw new AgentError('Select the exact Work or credited Person or Organization.');
-  // One incoming Edition may need several credit windows. Keep its original receiver position until decided.
+async function readArrivals(anchor: Holder, relation: Scope['relation'], from?: string) {
   const limit = relation === 'translations' ? 1 : 4;
   const property = relation === 'authored' ? 'schema:author' : 'schema:exampleOfWork';
   const response = await anchor.endpoint.links.get({
-    query: { property, language, limit, arrivals: mark?.receiver ?? 'start' },
+    query: { property, language, limit, arrivals: from ?? 'start' },
     fetch: request,
   });
-  if (mark && (response.status === 400 || response.status === 409)) restart(mark.receiver.startsWith('a_'));
+  if (from && (response.status === 400 || response.status === 409)) {
+    const failure = decodeKernelFailure(response);
+    if (failure.kind === 'problem' && ['invalid_cursor', 'stale_cursor'].includes(failure.problem.code))
+      restart(from.startsWith('a_'));
+  }
   const page = result(response);
   if (!('links' in page)) incomplete();
   const point = page.arrivalCheckpoint;
@@ -230,22 +241,76 @@ export async function relatedBookChanges(client: KernelClient, scope: Scope, sav
     !point ||
     !Value.Check(receiver, point) ||
     (end ? !point.startsWith('a_') : !point.startsWith('p_') || page.next !== point) ||
-    (!mark && (!end || page.links.length)) ||
-    (mark?.receiver === point && (!end || page.links.length))
+    (!from && (!end || page.links.length)) ||
+    (from === point && (!end || page.links.length))
   )
     incomplete();
-  if (mark?.credit && !page.links.length) restart();
+  const replay = () => {
+    const token = page.arrivalReplay;
+    if (!token || !Value.Check(receiver, token) || !token.startsWith('p_') || token === point || token === from)
+      incomplete();
+    return token;
+  };
+  return { links: page.links, point, end, replay };
+}
+
+function authorEvidence(links: Link[]) {
+  // A cover or a related Subject's label can change independently of the selected credit.
+  return JSON.stringify(
+    links.map(({ subject, property, statement, assertion, type, summary }) => [
+      subject,
+      property,
+      statement,
+      assertion,
+      type,
+      summary?.id,
+      summary?.type,
+      summary?.label?.value,
+    ]),
+  );
+}
+
+/** A visit follows installations, independent of publication date or the target's own editorial head. */
+export async function relatedBookChanges(client: KernelClient, scope: Scope, saved: unknown) {
+  const mark = previous(position, saved);
+  const { subjectId, relation } = scope;
+  if (mark?.credit && (relation !== 'translations' || !mark.receiver.startsWith('p_'))) invalidCheckpoint();
+  const anchor = await observeSubject(client, { subjectId, context: PAGE_GLOBAL_CONTEXT });
+  const { type } = anchor.first.subject;
+  if (
+    anchor.first.account ||
+    (relation === 'authored' ? type !== 'schema:Person' && type !== 'schema:Organization' : type !== 'schema:Book')
+  )
+    throw new AgentError('Select the exact Work or credited Person or Organization.');
+  const { links, point, end, replay } = await readArrivals(anchor, relation, mark?.receiver);
+  if (mark?.credit && !links.length) restart();
+  const opened = [];
+  for (const row of links) {
+    const candidate = await openArrival(client, scope, row, mark?.credit);
+    if (candidate) opened.push(candidate);
+  }
+  if (relation === 'authored' && opened.length) {
+    // A credit can be far beyond the Book preview. Recheck the exact receiver range between
+    // holder observations so an old author and a new language cannot form a spurious match.
+    const current = await readArrivals(anchor, relation, replay());
+    if (
+      current.end !== end ||
+      (end && current.point !== point) ||
+      authorEvidence(current.links) !== authorEvidence(links)
+    )
+      incomplete();
+  }
   const items = [];
   let credit: CreditVisit | undefined;
-  for (const row of page.links) {
-    const evidence = await inspectArrival(client, scope, row, mark?.credit);
+  for (const candidate of opened) {
+    const evidence = await inspectArrival(client, scope, candidate, mark?.credit);
     if (evidence.item) items.push(evidence.item);
     credit = evidence.pending;
   }
   await anchor.recheck();
   const state = !mark ? 'baseline' : credit || point !== mark.receiver ? 'changed' : 'unchanged';
   return {
-    position: credit && mark ? { receiver: mark.receiver, credit } : { receiver: point },
+    position: credit ? { receiver: replay(), credit } : { receiver: point },
     state,
     coverage: 'arrivals' as const,
     end: end && !credit,
