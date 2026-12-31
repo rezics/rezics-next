@@ -62,6 +62,56 @@ personal preferences or feedback. Title and edition lists stay out of the image.
 Changing books resets the field choices. **Download PNG** saves the reviewed image
 locally. There is no upload or public post.
 
+## Read one page with an agent
+
+In the [reading topic](../../../apps/web/public/agents/skills/rezics-reading/SKILL.md#read-one-page-with-an-agent),
+ask which records the reader wants this host and model to see. Call `reading_report`
+with the approved `selection`. For example, this request returns reported finish
+dates and amounts for one page of 2026 book completions, including rereads.
+
+```json
+{"selection":{"year":2026,"cohort":"read","detail":"activity"}}
+```
+
+Every page needs a current reader and, for a paired host, `agent_progress:read`.
+The year is required for every cohort. Only `read` uses it as a filter.
+`abandoned` covers all years. `planned` and `owned` cover the current Library
+and each needs `agent_library:read`. For a saved host rule set `tool` to
+`reading_report` and `read` to the full object above. This fixes the selection
+and leaves the top-level `cursor` available for paging.
+
+Ask separately before adding any of these fields to the selection.
+The trusted host receives the native page, which can already contain journal
+scores on finishes, purchase answers on holdings and warnings or reasons in
+feedback. The tool applies the `include` options locally before returning
+evidence to the model.
+
+| Selection | Evidence released to the agent |
+| --- | --- |
+| `detail: "catalogue"` | Current dimensions, including readable book and edition identifiers and labels even without `titles`. |
+| `detail: "feedback"` | Current private mood, pace, difficulty and focus answers, including unshared answers. Only `abandoned` includes reasons for stopping. Use `"both"` for catalogue and feedback. |
+| `includeWarnings: true` | Potential spoilers with feedback or both. |
+| `titles: "show"` | A readable title and optional edition caption. |
+| `repeat: "classify"` | For `read`, first or repeat across years when known. |
+| `includeAssessments: true` | For `read`, private journal `assessmentUnits` for that finish. Divide by two for a score out of ten. |
+| `scores: "compare"` | Requires `agent_ratings:read` for the current counted Work vote and published Global mean. Compare `ownUnits / 2` with `globalMean`. A null pair stays unknown, even with a journal assessment. |
+| `match: "owned"` | For `read`, check version compatibility and return an equality key. Progress read access suffices for this step. It reads no holdings. |
+| `includePurchases: true` | For `owned`, the reader’s purchase answer for the holding, including unknown. |
+
+Keep the same account, session and selection. Pass the complete `next` as
+`cursor` until null, even when `booksOnPage` is zero. Count each successful
+page once. `examined` and `unsupported` describe source coverage. A count-only
+planned or abandoned page omits `rows`. Preserve exact decimal strings, zeros
+and partial dates. Retry an interrupted page with the same arguments after any
+indicated delay. On changed access, revision, invalid or expired cursor or a
+repeated position discard partial results. Restart only with current approval.
+
+For a holding comparison, complete separate `read` and `owned` walks with the
+same Library revision. Count distinct matching `key` values. A finish key alone
+can never confirm ownership. An unverified edition can prevent a match. Keep
+these keys, cursors and evidence private to this visit. Ratings and catalogue
+facts can change between requests. Report partial coverage if stopped early.
+
 ## Personal agents
 
 Use the reader’s authorized Kernel client and a cancellable signal. The programmatic
