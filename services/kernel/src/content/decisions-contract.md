@@ -146,6 +146,24 @@ the statement and appeal deadline, but not the decider identity. An unrelated ac
 marks the target's open reports `actioned`; a moderator can instead mark an open report `dismissed`. A report
 receives at most one outcome and one outcome notice. A later takedown does not replace an already dismissed outcome.
 
+### Report settlement and delivery
+
+Each decision reads at most 100 [open reports](page-open-report-outcomes.sql) through decision time.
+[Revision decisions](page-revision-report-outcomes.sql) seek by target and revision.
+Before writing, the report home checks target, version, time and outcome. Checkpointing,
+resolution and withdrawal retire pending entries while retaining moderator history.
+A late projection rechecks its exact source and retires itself.
+
+A full page [commits the cursor](checkpoint-report-outcome.sql) with one opaque continuation event.
+Only the [outstanding continuation](read-report-outcome-continuation.sql) can claim the next page.
+It resumes the original decision and Subject visibility time even after another decision.
+An interruption can repeat at most 100 source checks under the relay retry budget.
+
+The report transaction commits a resolution event. After checkpointing, the worker also
+attempts immediate delivery to newly resolved signed-in reporters. The event covers stops
+before the checkpoint. Both paths use one [recipient and report claim](claim-report-outcome-notice.sql)
+in the notice transaction. Replaying decisions skips completed pages.
+
 ### Reports about one Post revision
 
 For a pending Post report, exact inspection offers `canRestrictRevision` only with current takedown advice

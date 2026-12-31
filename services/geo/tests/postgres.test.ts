@@ -324,6 +324,26 @@ describe.skipIf(!databaseUrl)('Geo PostGIS integration (GEO_TEST_DATABASE_URL)',
     expect((await geo.readMany(request)).locations.map((location) => location.subjectId)).toEqual([first.subjectId]);
   });
 
+  test('change pages keep numeric order past a decimal boundary beyond safe JS integers', async () => {
+    const subject = randomUUID();
+    await db`
+      INSERT INTO geo.projection_change (generation, subject_id, kind)
+      SELECT n, ${subject}::uuid, 'invalidated'
+      FROM generate_series(9999999999999999::bigint, 10000000000000001::bigint) n
+    `;
+    try {
+      const first = await geo.changes({ after: '9999999999999998', limit: 1 });
+      expect(first.items.map((item) => item.generation)).toEqual(['9999999999999999']);
+      expect(first.next).toBe('9999999999999999');
+      const last = await geo.changes({ after: first.next!, limit: 2 });
+      expect(last.items.map((item) => item.generation)).toEqual(['10000000000000000', '10000000000000001']);
+      expect(last.next).toBeNull();
+    } finally {
+      await db`DELETE FROM geo.projection_change
+        WHERE generation BETWEEN 9999999999999999 AND 10000000000000001 AND subject_id = ${subject}::uuid`;
+    }
+  });
+
   test('fences candidate continuations and publishes only applied projection changes', async () => {
     const query: GeoQuery = { window: { kind: 'viewport', bbox: [99.999, -49.999, 100.001, -49.997] }, limit: 1 };
     await adopt(selection(point(100.0001, -49.998)));

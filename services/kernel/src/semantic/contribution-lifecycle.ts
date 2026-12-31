@@ -1,3 +1,4 @@
+import { retainFollowsProgress, touchFollowsVertices } from './selected-follows-checkpoint.ts';
 import { declareAuthoredHistory } from './account-erasure-roles.ts';
 import type { Pool } from 'pg';
 import { requestDigest } from '../http/request.ts';
@@ -170,6 +171,7 @@ async function changeContribution(
         throw error;
       }
       await finishFollowsReservation?.();
+      if (input.action === 'delete' && located.property === 'wdt:P155') await touchFollowsVertices(tx, [input.subject]);
       const row = await readState.run(tx, { route, subject_id: input.subject, candidate_id: input.candidate });
       if (!row) throw new ContributionLifecycleConflictError();
       const updated = await bumpSecurity.run(tx, {
@@ -224,7 +226,7 @@ async function changeContribution(
         events,
       };
     },
-  );
+  ).catch(retainFollowsProgress);
   return {
     ...command.value,
     component: { partition: command.partition, epoch: command.epoch, position: command.position },

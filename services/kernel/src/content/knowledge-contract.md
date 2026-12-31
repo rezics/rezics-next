@@ -371,6 +371,43 @@ private copy, CAS, replay, target withdrawal and disclosure.
 Knowledge route schemas are memoized factories over the portable references/provenance schemas and are
 constructed during route installation; report repeated-query keys are derived from the page schema at installation.
 
+### Concurrent document saves
+
+[Revision writes](knowledge-commands.ts) hold the author and owner accounts, then the notebook,
+then the document. A matching expected head and unchanged title use [a shared notebook lock](knowledge-revision-share.sql).
+This allows separate documents to hold the same notebook through commit. Moving a placement, changing
+grants, trashing a subtree and erasing a notebook require the exclusive lock. An editor checks grants
+under the notebook lock. Every attempt checks current lifecycle before receipt lookup.
+[Media claims](claim-knowledge-media.sql) retain the shared fence, including for a revision with no
+images. The claim still locks the selected media rows for update in ID order.
+
+A changed title needs the exclusive notebook lock up front to invalidate title cursors without
+upgrading competing shared locks. A stale basis takes the same fallback. The comparison that decides a
+new save still uses the locked document head after receipt lookup. Two saves of one head with distinct
+keys give one winner and one 412. An exact retry can recover the first receipt.
+
+The shared path replaces one notebook lock statement with a keyed notebook, document and revision
+lookup. Fallback adds one notebook lock statement. Neither path reads a previous body. The same-pool
+[command gate](../command/gate.ts) still orders attempts by home. Separate pools can overlap before
+the partition commit fence and may retry serialization conflicts.
+
+The [native lifecycle fixture](../../test/content/knowledge-lifecycle.test.ts) pairs saves on one
+document, sibling documents and separate notebooks of one account through one and two pools. To collect
+samples set `REZICS_KNOWLEDGE_SAVE_SAMPLES` to 2–100 pairs per case. Group `knowledge_save` observations
+by pool count, scope and HTTP status. Compare p50 and p95 for elapsed time and each phase alongside
+contention retries. Durations accumulate across attempts, including rejected SQL.
+
+| Stage | Timing fields |
+| --- | --- |
+| Local home queue and writer checkout | `gate_wait` and `transaction_pool_wait` |
+| Lifecycle and head checks | `knowledge_account_lock`, `knowledge_notebook_lock` and `knowledge_document_lock` |
+| Body and media | `knowledge_body_prepare` covers validation and canonicalization before the command gate. `knowledge_revision_write` covers the revision, head and any title invalidation. `knowledge_media_claim` covers the owner's claim even for an empty set. |
+| Partition write and commit | [`event_fence`](../command/fence.sql) advances the home and writes the outbox, basis and receipt. `commit` times the subsequent native commit. |
+
+The query phases include execution and round trips. Correlate them with database wait events to
+isolate lock waits. A two-pool conflict can reach the partition write before retrying. A stale
+head rejected on the first attempt reaches neither the partition write nor commit.
+
 ### Notebook reorganization and revision recovery
 
 Preserve current adjacency reads and record each revision with a copy-on-write AVL sibling root in

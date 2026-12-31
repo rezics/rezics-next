@@ -528,10 +528,31 @@ describe('Access native terminal cleanup', () => {
     const erased = await person();
     await deletePersona({ pool, auth }, erased);
     const progressId = await openNativeErasure(pool, erased.accountId);
-    await pool.query('UPDATE access.erasure_native_progress SET phase=$2 WHERE progress_id=$1', [
-      progressId,
-      NATIVE_ERASURE_GROUPS().length,
+    const groups = NATIVE_ERASURE_GROUPS();
+    const terminal = groups.findIndex(([store, role]) => store === 'account' && role === 'account_id');
+    // Isolate the last retry after an operated subject's original relation
+    // slot has been consumed. The tombstone still carries the reservation ID.
+    const key = [routeOf(erased.accountId), erased.accountId];
+    await pool.query('UPDATE access.account SET operator_reservation_id=$3 WHERE route=$1 AND account_id=$2', [
+      ...key,
+      crypto.randomUUID(),
     ]);
+    const setPhase = (phase: number) =>
+      pool.query('UPDATE access.erasure_native_progress SET phase=$2 WHERE progress_id=$1', [progressId, phase]);
+    const account = async () =>
+      (
+        await pool.query(
+          `SELECT created_at,operator_relation_version,operator_reservation_id
+           FROM access.account WHERE route=$1 AND account_id=$2`,
+          key,
+        )
+      ).rows[0];
+    await setPhase(terminal);
+    expect(await advanceNativeErasure(pool, progressId)).toBe('advanced');
+    expect((await account()).created_at).not.toBeNull();
+    await setPhase(groups.length);
+    expect(await advanceNativeErasure(pool, progressId)).toBe('pending-native-consumer');
+    expect(await account()).toEqual({ created_at: null, operator_relation_version: '0', operator_reservation_id: null });
 
     const first = await advanceNativeErasure(pool, progressId);
     expect(first).toBe('pending-shared-custody');

@@ -672,7 +672,7 @@ export function createAppealEffect(pool: Pool): Effect {
                 decisionId: row.decision_id,
                 reportId: null,
                 sourceId: appealId,
-                createdAt: new Date(row.resolved_at!),
+                createdAt: row.notice_resolved_at!,
               },
             ]);
         },

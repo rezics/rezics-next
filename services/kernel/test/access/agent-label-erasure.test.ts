@@ -30,7 +30,6 @@ import {
   readIdentitySourceProjection,
 } from '../../src/semantic/search-source.ts';
 import { systemClock } from '../../src/clock.ts';
-import { installStagedFollowsReservation } from '../../src/semantic/selected-follows-adoption-reservation.ts';
 import { discoverSelectedFollowsInSnapshot } from '../../src/semantic/selected-follows-observation.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { activateAgentFollowsFixture } from '../support/agent-follows-overlap.ts';
@@ -307,7 +306,6 @@ test('a verified Account reverses and erases its agent label during an overlappi
     routeKey: routeKey.toString('base64url'),
     searchPrefix: `agent-erasure-${randomUUID().slice(0, 8)}-`,
     openSearchUrl: process.env.OPENSEARCH_URL,
-    selectedFollowsIdentity: true,
   });
   const unrelatedPartition = 4095;
   const movedTo = `agent-erasure-${randomUUID()}`;
@@ -338,7 +336,6 @@ test('a verified Account reverses and erases its agent label during an overlappi
   let fixture: Awaited<ReturnType<typeof activateAgentFollowsFixture>> | undefined;
   let overlapRef: { jobId: string; epoch: bigint } | undefined;
   try {
-    installStagedFollowsReservation(pool, { identityAdmission: true });
     fixture = await activateAgentFollowsFixture(pool, accountId, reviewer.id);
     const { holder, other, original } = await fixture.createPair(route + 64, route + 96);
     expect((await readFollows()).status).toBe('observed');

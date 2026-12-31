@@ -1,5 +1,6 @@
 import { Value } from 'typebox/value';
 import type { KernelClient } from './index.ts';
+import { decodeKernelFailure } from './problem.ts';
 import {
   applicationDataLimits,
   isApplicationDataKey,
@@ -23,7 +24,10 @@ type PageOptions = Query & { signal?: AbortSignal };
 type GameSaveBody = { expectedRevision: number; generation: number; value: GameSaveValue | null };
 
 export class ApplicationDataError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly retryAfter: string | null = null,
+  ) {
     super(`Application data request failed (${status}).`);
     this.name = 'ApplicationDataError';
   }
@@ -66,8 +70,9 @@ function validCursor(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096;
 }
 
-function result({ status, data }: { status: number; data: unknown }): Record<string, unknown> {
-  if (status !== 200) throw new ApplicationDataError(status);
+function result(reply: { status: number; data: unknown }): Record<string, unknown> {
+  const { status, data } = reply;
+  if (status !== 200) throw new ApplicationDataError(status, decodeKernelFailure(reply).retryAfter);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ApplicationDataError(502);
   return data as Record<string, unknown>;
 }

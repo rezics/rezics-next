@@ -14,7 +14,7 @@ import { newId, routeOf } from '../../src/route/route.ts';
 const db = await openGrowthDatabase();
 afterAll(() => db.close());
 
-function notice(recipientId: string, route = routeOf(recipientId)!, createdAt = new Date()) {
+function notice(recipientId: string, route = routeOf(recipientId)!) {
   return {
     recipientId,
     noticeId: newId(route),
@@ -25,7 +25,7 @@ function notice(recipientId: string, route = routeOf(recipientId)!, createdAt = 
     decisionId: null,
     reportId: null,
     sourceId: newId(route),
-    createdAt,
+    createdAt: new Date().toISOString(),
   };
 }
 
@@ -52,9 +52,13 @@ test("writeNotices stores each notice once on the recipient's route, and a repla
   const trace = observeSql(db.pool);
   try {
     expect(await writeNotices(db.pool, input)).toBe(3);
-    await acknowledgeNotice(db.pool, first, input[0]!.noticeId, acknowledgedAt);
+    await acknowledgeNotice(db.pool, first, input[0]!.noticeId, {
+      idempotencyKey: crypto.randomUUID(),
+      deadline: Date.now() + 3_000,
+      at: acknowledgedAt,
+    });
     expect(await writeNotices(db.pool, input)).toBe(0);
-    expect(trace.records.filter((record) => /INSERT INTO content\.notice/i.test(record.statement))).toHaveLength(4);
+    expect(trace.records.filter((record) => /INSERT INTO content\.notice\b/i.test(record.statement))).toHaveLength(4);
   } finally {
     await trace.close();
   }
@@ -102,7 +106,8 @@ test('notices older than 180 days are deleted in bounded pages and newer ones st
 test('the notice sweep elects each due owner through the exact time and route frontier', async () => {
   const cutoff = '1900-02-01T00:00:00Z';
   const old = '1900-01-01T00:00:00.123456Z';
-  const [first, second, later, finalization, thread, board] = [0x7141, 0x7142, 0x7143, 0x7150, 0x7160, 0x7170] as const;
+  const [first, second, later, finalization, thread, board, command] =
+    [0x7141, 0x7142, 0x7143, 0x7150, 0x7160, 0x7170, 0x7180] as const;
   const scan = (frontier = {}) => readDueContentRetention(db.pool, 'notice', cutoff, frontier);
   expect((await scan()).work).toEqual([]);
   async function insert(route: number, date: string, count: number) {
@@ -130,10 +135,19 @@ test('the notice sweep elects each due owner through the exact time and route fr
        VALUES ($1,$2,$2,$2,1,1,$2,$3)`,
     [board, newId(board), old],
   );
+  // A page can exhaust its budget just after deleting the notice. The remaining command elects this route.
+  const recipient = newId(command);
+  const [marked] = await seedNoticeRows(recipient, 1, new Date(old));
+  await acknowledgeNotice(db.pool, recipient, marked!, {
+    idempotencyKey: crypto.randomUUID(),
+    deadline: Date.now() + 3_000,
+    at: new Date(),
+  });
+  await db.admin.query('DELETE FROM content.notice WHERE route=$1 AND notice_id=$2', [command, marked]);
   const found = await scan();
   const routes = (work: typeof found.work) => work.flatMap((group) => group.routes).sort((a, b) => a - b);
   expect(found.complete).toBe(false);
-  expect(routes(found.work)).toEqual([first, finalization, thread, board]);
+  expect(routes(found.work)).toEqual([first, finalization, thread, board, command]);
   expect(found.frontier.notice?.through).toContain('.123456');
   const next = await scan(structuredClone(found.frontier));
   expect(routes(next.work)).toEqual([second]);

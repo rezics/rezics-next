@@ -1,3 +1,4 @@
+import { retainFollowsProgress } from './selected-follows-checkpoint.ts';
 import {
   recordPreparedIdentityPrearm,
   sealColocatedEmptyIdentityPrearm,
@@ -488,7 +489,6 @@ export function createIdentityAdmissionOperations(
     if (closed?.state === 'closed') throw stale();
     const followsHold = await reserveSelectedFollowsIdentity(
       tx,
-      cmd().currentCommandResources(tx).pool,
       input,
       data.sources,
       'bound',
@@ -630,7 +630,7 @@ export function createIdentityAdmissionOperations(
     if (data.state === 'accepted') return data.job;
     const admitted = await cmd().runCommand(pool, await commandAuthorityAt(authority, data.home), (tx) =>
       admitBoundIdentityEpoch(tx, { ...input, binding }),
-    );
+    ).catch(retainFollowsProgress);
     await bindingOps.acceptIdentityBinding(pool, authority, input, binding);
     return admitted.value;
   }

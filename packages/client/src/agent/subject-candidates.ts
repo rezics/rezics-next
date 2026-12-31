@@ -76,12 +76,14 @@ async function candidates(
   if (!property || !type.definition.properties.includes(propertyId))
     throw new AgentError('Choose a released property on this Subject.');
   if (
-    !!slot !== relationHasTargetSlot(propertyId, property.relation) ||
+    !!slot !== relationHasTargetSlot(propertyId, property.relation, type.typeId) ||
     (slot && 'key' in slot && !property.relation?.slotKey)
   )
     throw new AgentError('Check the slot and key qualifier in subject_describe.');
   const matches = (statement: Statement) => {
-    const target = statementRelationSlot(propertyId, property.relation, statement, (value) => Value.Check(id, value));
+    const target = statementRelationSlot(
+      propertyId, property.relation, statement, (value) => Value.Check(id, value), type.typeId,
+    );
     if (!slot) return !target;
     return 'target' in slot
       ? !!target && target.target === slot.target && target.key === slot.key

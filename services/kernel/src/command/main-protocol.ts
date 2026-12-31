@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
+import { mainAction, mainOperation } from './main-operations.ts';
 import { partitionOf, routeOf, PARTITIONS } from '../route/route.ts';
 import type { AccountActor } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
@@ -14,7 +15,7 @@ export type MainIdentity = Readonly<{
   expiresAt: number;
 }>;
 
-export type MainTicket = Readonly<{ partition: number; attemptId: string; binding: string }>;
+export type MainTicket = Readonly<{ partition: number; attemptId: string; binding: string; installation: string }>;
 export type MainVote = 'allow' | 'deny' | 'closed';
 export type MainDecision = 'commit' | 'deny' | 'closed' | 'cancel';
 export type MainProposal = Readonly<{
@@ -25,55 +26,28 @@ export type MainProposal = Readonly<{
 }>;
 
 export type MainAuthority = Readonly<{
-  current(identity: MainIdentity, progress: boolean, deadline: number): Promise<MainVote>;
+  current(
+    identity: MainIdentity,
+    progress: boolean,
+    deadline: number,
+  ): Promise<{ vote: MainVote; installation: string }>;
   decide(proposal: MainProposal, deadline: number): Promise<MainDecision>;
   resolve(ticket: MainTicket, deadline: number): Promise<MainDecision>;
   delivered(ticket: MainTicket, deadline: number): Promise<void>;
 }>;
 
-const actions = new Map<string, string>([
-  ['progress_session.start', 'progress_session:create'],
-  ['library.hosted_reading.save', 'progress_session:update'],
-  ['library.hosted_reading.clear', 'progress_session:update'],
-  ...['record', 'complete', 'abandon', 'reopen', 'retire', 'journal'].map(
-    (operation) => ['progress_session.' + operation, 'progress_session:update'] as const,
-  ),
-]);
+export { mainAction };
 
-export function mainAction(operation: string) {
-  return actions.get(operation);
-}
-
-// Matched against the mounted route, never a caller-supplied operation ID.
-const progressRoutes = new Set([
-  'progress_session.create',
-  'progress_session.record',
-  'progress_session.complete',
-  'progress_session.abandon',
-  'progress_session.reopen',
-  'progress_session.retire',
-  'progress_session.read',
-  'progress_session.list',
-  'progress_session.discovery',
-  'progress_session.units',
-  'progress_session.changes',
-  'progress_session_journal.read',
-  'progress_session_journal.update',
-  'hosted_reading.list',
-  'hosted_reading.get',
-  'hosted_reading.metadata',
-  'hosted_reading.save',
-  'hosted_reading.clear',
-]);
-
-export function assertMainRoute(pool: Pool, path: string | undefined, detail: Record<string, unknown> | undefined) {
+// Only mounted metadata can select an operation. Resource and account checks
+// still run inside each admitted operation.
+export function assertMainRoute(
+  pool: Pool,
+  path: string | undefined,
+  method: string,
+  detail: Record<string, unknown> | undefined,
+) {
   if (!mainAuthority(pool) || path === '/health') return;
-  if (
-    detail?.['x-exposure'] !== 'gate:reading_progress' ||
-    typeof detail.operationId !== 'string' ||
-    !progressRoutes.has(detail.operationId)
-  )
-    throw new PlatformClosedError();
+  if (!mainOperation(method, detail)) throw new PlatformClosedError();
 }
 
 const token = /^[a-zA-Z0-9_-]{43}$/;
@@ -109,9 +83,14 @@ export function isMainIdentity(value: unknown): value is MainIdentity {
   );
 }
 
+export function isMainInstallation(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+}
+
 export function isMainTicket(value: unknown): value is MainTicket {
   return (
-    fields(value, ['partition', 'attemptId', 'binding']) &&
+    fields(value, ['partition', 'attemptId', 'binding', 'installation']) &&
+    isMainInstallation(value.installation) &&
     typeof value.partition === 'number' &&
     Number.isInteger(value.partition) &&
     value.partition >= 0 &&
@@ -123,13 +102,20 @@ export function isMainTicket(value: unknown): value is MainTicket {
   );
 }
 
-export function mainTicket(attemptId: string, identity: MainIdentity, operation: string, effects: string): MainTicket {
+export function mainTicket(
+  attemptId: string,
+  identity: MainIdentity,
+  operation: string,
+  effects: string,
+  installation: string,
+): MainTicket {
   const { accountId, clientId, requestedBy, authnEpoch, floor, expiresAt } = identity;
   const partition = partitionOf(routeOf(accountId)!);
   const binding = createHash('sha256')
     .update(
       JSON.stringify([
-        'main-authority:1',
+        'main-authority:2',
+        installation,
         partition,
         attemptId,
         accountId,
@@ -143,7 +129,7 @@ export function mainTicket(attemptId: string, identity: MainIdentity, operation:
       ]),
     )
     .digest('base64url');
-  return { partition, attemptId, binding };
+  return { partition, attemptId, binding, installation };
 }
 
 export function isMainProposal(value: unknown): value is MainProposal {
@@ -159,7 +145,7 @@ export function isMainProposal(value: unknown): value is MainProposal {
     !token.test(effects)
   )
     return false;
-  const expected = mainTicket(ticket.attemptId, identity, operation, effects);
+  const expected = mainTicket(ticket.attemptId, identity, operation, effects, ticket.installation);
   return ticket.partition === expected.partition && ticket.binding === expected.binding;
 }
 
@@ -169,25 +155,29 @@ export function requireMainVote(vote: MainVote) {
 }
 
 // Installation follows the original command pool through Access deadline wrappers.
-const authorities = new WeakMap<Pool, MainAuthority>();
-const identities = new WeakMap<AccountActor, { authority: MainAuthority; identity: MainIdentity }>();
+export type MainConnection = MainAuthority & { readonly recoveryBinding: string };
+const authorities = new WeakMap<Pool, MainConnection>();
+const identities = new WeakMap<
+  AccountActor,
+  Readonly<{ authority: MainAuthority; identity: MainIdentity; installation: string }>
+>();
 
-export function bindMainAuthority(pool: Pool, authority: MainAuthority) {
+export function bindMainAuthority(pool: Pool, authority: MainConnection) {
   if (authorities.has(pool)) throw new Error('Main authority already installed');
   authorities.set(pool, authority);
 }
 
-export function mainAuthority(pool: Pool): MainAuthority | undefined {
+export function mainAuthority(pool: Pool): MainConnection | undefined {
   for (let current: Pool | null = pool; current; current = Object.getPrototypeOf(current)) {
     const authority = authorities.get(current);
     if (authority) return authority;
   }
 }
 
-export function mainIdentity(authority: MainAuthority, actor: AccountActor): MainIdentity {
+export function mainIdentity(authority: MainAuthority, actor: AccountActor) {
   const verified = identities.get(actor);
   if (verified?.authority !== authority) throw new AuthenticationError(401, 'Bearer error="invalid_token"');
-  return verified.identity;
+  return verified;
 }
 
 export async function verifyMainActor(
@@ -199,6 +189,7 @@ export async function verifyMainActor(
 ) {
   const { accountId, clientId, requestedBy, authnEpoch } = actor;
   const identity = Object.freeze({ accountId, clientId, requestedBy, authnEpoch, floor: String(floor), expiresAt });
-  requireMainVote(await authority.current(identity, false, deadline));
-  identities.set(actor, { authority, identity });
+  const { vote, installation } = await authority.current(identity, false, deadline);
+  requireMainVote(vote);
+  identities.set(actor, Object.freeze({ authority, identity, installation }));
 }

@@ -1,4 +1,7 @@
 import { nativeQueryValues } from '../database/native-source-query.ts';
+import coverage from './account-erasure-coverage.sql';
+import readLocators from './account-erasure-poll-page.sql';
+import removeLocators from './account-erasure-poll-remove.sql';
 import recoverPoll from './account-erasure-poll-recover.sql';
 import { erasureEvent } from './account-erasure-event.ts';
 import type { Pool } from 'pg';
@@ -9,9 +12,9 @@ import type { Effect } from '../events/effects.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { readPartition } from '../partition/partition.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { PARTITIONS, ROUTES, partitionOf, routeOf } from '../route/route.ts';
 import { recordLateErasureItem, resolveLateErasureItem } from './access-port.ts';
-import { markAccountErasureFound, noteAccountErasureFound } from './account-erasure-progress.ts';
+import { markAccountErasureFound } from './account-erasure-progress.ts';
 import { eraseCommunityPollBallot } from './community-poll-store.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import { COMMUNITY_POLL_BALLOT_CHANGED, CONTENT_EVENTS, type ContentEventData } from './events.ts';
@@ -88,37 +91,62 @@ async function erasePollCopy(pool: Pool, accountId: string, threadId: string): P
 export async function eraseCommunityPollBallotsPage(pool: Pool, accountId: string) {
   const route = pollRoute(accountId);
   const partition = partitionOf(route);
-  const { value: page } = await runCommand(pool, { maintenance: true, partition }, async (tx) => {
+  const address = { route, account_id: accountId };
+  type Page = { ids: string[]; locators: boolean; more: boolean; delayMs: number };
+  const { value } = await runCommand<Page | null>(pool, { maintenance: true, partition }, async (tx) => {
     if (!(await lockErasureFence(tx, accountId)))
       throw new Error('Community poll ballot erasure requires a closed fence');
-    const result = await tx.query<{ id: string; wait_ms: number }>(
-      `SELECT thread_id AS id,
-              LEAST(2147483647,GREATEST(0,CEIL(EXTRACT(EPOCH FROM (write_until-clock_timestamp()))*1000)))::int AS wait_ms
-       FROM content.community_poll_ballot_locator
-       WHERE route=$1 AND account_id=$2
-       ORDER BY thread_id LIMIT $3`,
-      [route, accountId, pageSize],
+    const { rows } = await tx.query<{ id: string; wait_ms: number }>(
+      readLocators.sql,
+      nativeQueryValues(readLocators, { ...address, limit: pageSize }),
     );
-    if (result.rowCount) return noEffect(result.rows);
-    const physical = await tx.query<{ id: string; wait_ms: number }>(
-      recoverPoll.sql, nativeQueryValues(recoverPoll, { route, account_id: accountId }),
+    if (rows.length) {
+      const ids = rows.filter(({ wait_ms }) => wait_ms === 0).map(({ id }) => id);
+      if (ids.length) await markAccountErasureFound(tx, accountId, 'content');
+      const delayMs = ids.length ? 0 : Math.min(...rows.map(({ wait_ms }) => wait_ms));
+      // Even a short locator page can precede unprojected ballots.
+      return noEffect({ ids, locators: true, more: true, delayMs });
+    }
+
+    // Take the ballot snapshot after the placement lock. The command commit
+    // fence still requires the account partition itself to be active.
+    const {
+      rows: [placement],
+    } = await tx.query<{ ready: boolean }>(coverage.sql);
+    if (!placement) return noEffect(null);
+    const width = ROUTES / PARTITIONS;
+    const {
+      rows: [physical],
+    } = await tx.query<{ ids: string[] }>(
+      recoverPoll.sql,
+      nativeQueryValues(recoverPoll, {
+        ...address,
+        limit: pageSize,
+        first_route: placement.ready ? 0 : partition * width,
+        end_route: placement.ready ? ROUTES : (partition + 1) * width,
+      }),
     );
-    return noEffect(physical.rows);
+    if (!physical) return noEffect(null);
+    const { ids } = physical;
+    if (ids.length) await markAccountErasureFound(tx, accountId, 'content');
+    const full = ids.length === pageSize;
+    return noEffect({
+      ids,
+      locators: false,
+      more: full || !placement.ready,
+      delayMs: full || placement.ready ? 0 : 60_000,
+    });
   });
-  if (page.length === 0) return { more: false, delayMs: 0 };
-  const ready = page.filter(({ wait_ms }) => wait_ms === 0);
-  if (ready.length === 0) return { more: true, delayMs: Math.min(...page.map(({ wait_ms }) => wait_ms)) };
-  await noteAccountErasureFound({ pool }, accountId, 'content');
-  for (const { id } of ready) await erasePollCopy(pool, accountId, id);
-  await runCommand(pool, { maintenance: true, partition }, async (tx) => {
-    await tx.query(
-      `DELETE FROM content.community_poll_ballot_locator
-       WHERE route=$1 AND account_id=$2 AND thread_id=ANY($3::uuid[])`,
-      [route, accountId, ready.map(({ id }) => id)],
-    );
-    return noEffect(null);
-  });
-  return { more: page.length === pageSize || ready.length !== page.length, delayMs: 0 };
+  if (!value) return { more: true, delayMs: 60_000 };
+  const { ids, locators, more, delayMs } = value;
+  for (const id of ids) await erasePollCopy(pool, accountId, id);
+  if (locators && ids.length) {
+    await runCommand(pool, { maintenance: true, partition }, async (tx) => {
+      await removeLocators.run(tx, { ...address, ids });
+      return noEffect(null);
+    });
+  }
+  return { more, delayMs };
 }
 
 export function createCommunityPollBallotLocatorEffect(pool: Pool): Effect {

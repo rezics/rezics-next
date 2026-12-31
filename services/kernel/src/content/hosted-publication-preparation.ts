@@ -42,7 +42,7 @@ import type {
   HostedPublicationStagingCheckpoint,
   HostedPublicationStagingLocator,
 } from './hosted-publication-staging-model.ts';
-import { HostedPublicationStagingConflictError } from './hosted-publication-staging-model.ts';
+import { HostedPublicationStagingConflictError, PREPARATION_LIFETIME_MS } from './hosted-publication-staging-model.ts';
 import {
   applyHostedVersionReleaseCandidatePage,
   beginHostedVersionReleaseCandidate,
@@ -86,7 +86,6 @@ type PreparationWork = (
 type PreparationPreparation = (attempt: CommandAttempt) => Promise<unknown>;
 type StageBinding = Readonly<{ stageId: string; allowMissing: boolean }>;
 
-const PREPARATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const PREPARATION_EVENT = 'com.rezics.content.hosted-catalogue.preparation.changed.v1';
 
 function candidateProgress(checkpoint: HostedVersionReleaseCandidateCheckpoint): HostedPublicationPreparationCandidate {

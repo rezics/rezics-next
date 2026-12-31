@@ -50,8 +50,15 @@ Each write changes at most one row. The temporal primary key still checks exclus
 
 ## Account graph agents
 
-- Effect touches: one account point read by anchor, then one Semantic `ensureAccountAgent` command in the node's
-  partition. Rows and statements are constant per event; blocks are logarithmic in accounts and subjects.
+- A fresh Main mirror previously missed the first rename. The same indexed 32-row lifecycle scan plus one
+  lookahead now transmits public ID fields. Stop before 31 KiB of encoded rows, preserving envelope space
+  even for a 4096-unit escaped name. A shorter prefix resumes from the last delivered revision.
+- Each original event checks one account and runs at most one native `ensureAccountAgent` command in
+  that home. Recheck the locked account revision. The split producer proves the exact lifecycle slot,
+  derived Subject revision, native role and outbox by key. A type change also checks its backlink.
+  No walk of followers, contributions or old labels is required. Identity drains and verification reversal
+  retain their own bounds. Monitor the per-home lifecycle checkpoint and oldest due account effect
+  separately. Split delivery throughput still needs measurement.
 - Growth check: [`test/access/growth-account-agent-effect.test.ts`](../../test/access/growth-account-agent-effect.test.ts), test
   `account agent effect growth stays within its bound at [256, 1024, 4096]`; it grows unrelated accounts and their
   graph nodes, uses a warm-up, and checks constant rows and statements with logarithmic blocks.

@@ -116,8 +116,8 @@ Before sharing, review all visible placements and notes across every page.
 
 - `collection_member_move` and `collection_member_update` take the exact `memberId` with the
   parent ID, visibility and revision. Use `after:null` for first, a preceding member ID from
-  any page for an anchor, or omit `after` for last on create or move. A note edit requires
-  `note`. Omit `destination` to keep the chapter locator, or send null to clear it.
+  any page for an anchor, or omit `after` for last on create or move. For an update, send
+  exactly one of `note` or `destination`. Null clears that field. Omit the other to preserve it.
   Keep a returned `collectionRevision`, which can advance by more than one. Otherwise reread
   the parent before the next edit.
 - `collection_member_transfer` moves up to 100 distinct `memberIds` in source order. Review

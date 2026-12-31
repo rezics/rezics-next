@@ -57,7 +57,7 @@ function list(input: { limit: number; cursor?: string; selection?: 'all' | 'unre
 }
 
 async function seed(count: number) {
-  await fixture.db.admin.query('TRUNCATE TABLE content.notice, content.notice_seen');
+  await fixture.db.admin.query('TRUNCATE TABLE content.notice, content.notice_seen, content.notice_seen_command');
   const recipient = fixture.accountId;
   const r = routeOf(recipient)!;
   const ids = Array.from({ length: count }, (_, i) => newId(r));
@@ -84,7 +84,11 @@ test('All and Unread bind selection into the cursor, admit displayed through, an
   const newest = ids[4]!;
   const unreadOlder = ids[3]!;
   const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  await markNoticesSeen(fixture.db.pool, fixture.accountId, ids[2]!);
+  await markNoticesSeen(fixture.db.pool, fixture.accountId, ids[2]!, {
+    idempotencyKey: crypto.randomUUID(),
+    deadline: Date.now() + 3_000,
+    at: new Date(),
+  });
 
   const all = await list({ limit: 10, selection: 'all' });
   expect(all.selection).toBe('all');
@@ -112,7 +116,11 @@ test('All and Unread bind selection into the cursor, admit displayed through, an
   const sameRange = await list({ limit: 1, selection: 'unread', cursor: continuing.next! });
   expect(sameRange.items.map((item) => item.id)).toEqual([unreadOlder]);
   expect(sameRange.selection).toBe('unread');
-  await acknowledgeNotice(fixture.db.pool, fixture.accountId, unreadOlder);
+  await acknowledgeNotice(fixture.db.pool, fixture.accountId, unreadOlder, {
+    idempotencyKey: crypto.randomUUID(),
+    deadline: Date.now() + 3_000,
+    at: new Date(),
+  });
   expect(await list({ limit: 1, selection: 'unread', cursor: continuing.next! })).toMatchObject({
     items: [],
     next: null,

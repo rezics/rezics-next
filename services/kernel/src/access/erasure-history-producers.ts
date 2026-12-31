@@ -27,6 +27,7 @@ import consumers from './lifecycle-history-consumers.sql';
 import discoveryRead from './lifecycle-history-discovery.sql';
 import store from './lifecycle-history-store.sql';
 import actorRead from './lifecycle-history-actor.sql';
+import governanceConsumed from './lifecycle-history-governance-consumed.sql';
 import governanceRead from './lifecycle-history-governance.sql';
 import operatorJob from './lifecycle-history-operator-job.sql';
 import bootstrapRead from './lifecycle-history-bootstrap.sql';
@@ -303,7 +304,10 @@ async function lockGovernanceReaders(
     position,
     suspension,
   });
-  if (!root) return value?.continuationOperationKey === undefined;
+  if (!root) {
+    if (value?.continuationOperationKey === undefined) return true;
+    return !!(await nativeSourceQuery(tx, governanceConsumed, { route, transaction_id: row.transaction_id }));
+  }
   if (
     !root.sessionsDone ||
     root.transactionId !== row.transaction_id ||
@@ -313,7 +317,7 @@ async function lockGovernanceReaders(
   )
     return false;
   if (root.platform) return root.platformDone;
-  if (!root.queue) return false;
+  if (!root.operatorDelivered) return false;
   return !(await nativeSourceQuery(tx, operatorJob, { route, continuation_id: root.continuationId }));
 }
 

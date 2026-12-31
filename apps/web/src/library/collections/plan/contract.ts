@@ -90,12 +90,6 @@ export const replaceInput = v.strictObject({
   memberId: id,
   revision,
   destination,
-  note: v.nullable(
-    v.pipe(
-      v.string(),
-      v.check((value) => !collectionTextIssue('note', value)),
-    ),
-  ),
 });
 
 export const planListInput = v.strictObject({

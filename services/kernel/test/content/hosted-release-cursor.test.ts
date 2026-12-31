@@ -50,6 +50,10 @@ test('comparison cursors reject a changed selector, a readable tuple and damaged
   const state = { after: ['selected', 3, '27', 'fr-CA'], epoch: 9, issuedAt };
   const token = writeHostedReleaseCursor(ring, comparison, state);
   expect(readHostedReleaseCursor(ring, comparison, token, issuedAt)).toEqual(state);
+  expect(readHostedReleaseCursor(ring, comparison, token, issuedAt + 16 * 60_000)).toEqual(state);
+  expect(() => readHostedReleaseCursor(ring, comparison, token, issuedAt + 24 * 60 * 60_000 + 1)).toThrow(
+    InvalidHostedCursorError,
+  );
   const changed = { ...comparison, parameters: { stageId: newId(9) } };
   expect(() => readHostedReleaseCursor(ring, changed, token, issuedAt)).toThrow(InvalidHostedCursorError);
   const readable = encodeCursor(ring, comparison, state, issuedAt);

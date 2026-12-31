@@ -181,7 +181,11 @@ CREATE FUNCTION access.advance_operator_relation() RETURNS trigger
 BEGIN
   IF access.native_terminal_account_ready(OLD) AND NEW.operator_relation_version=0
      AND OLD.operator_account_id IS NULL AND NEW.operator_account_id IS NULL
-     AND OLD.operator_reservation_id IS NULL AND NEW.operator_reservation_id IS NULL THEN
+     AND NEW.operator_reservation_id IS NULL
+     -- The tombstone detached its operator but preserved the old reservation
+     -- for the release command. Only the final pass may clear the consumed ID.
+     AND NOT EXISTS (SELECT FROM access.operator_relation_slot s
+       WHERE (s.route,s.subject_account_id,s.reservation_id)=(OLD.route,OLD.account_id,OLD.operator_reservation_id)) THEN
     RETURN NEW;
   END IF;
   IF NEW.operator_account_id IS DISTINCT FROM OLD.operator_account_id
@@ -554,7 +558,7 @@ BEGIN
   -- later read/relabel of the current floor or a fabricated old receipt.
   IF NOT EXISTS(SELECT 1 FROM access.lifecycle_fence_receipt f
      WHERE f.route=r AND f.account_id=a AND f.receipt_id=original.receipt_id
-       AND f.transaction_id=terminal.transaction_id AND f.xmin::text=pg_current_xact_id()::text)
+       AND f.transaction_id=terminal.transaction_id AND f.xmin=pg_current_xact_id()::xid)
      OR terminal.fence_receipt_id<>original.receipt_id THEN
    original.minimum_authn_epoch:=NULL; original.receipt_id:=NULL;
   END IF;
@@ -854,17 +858,104 @@ BEGIN
 END;
 $$;
 
+-- An indexed command coordinate survives payload minimization. Check the
+-- consumer's exact original event, including both asynchronous owners when
+-- a suspension actually published a continuation.
+CREATE FUNCTION access.governance_command_ready(r integer, a uuid, tx uuid, receipt uuid, root_id uuid,
+                                              operation text, event_type text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ SELECT EXISTS (
+   SELECT FROM core.receipt b
+   JOIN core.outbox o USING (partition_no,epoch,position)
+   JOIN core.consumer_checkpoint d ON d.partition_no=b.partition_no AND d.consumer='effects'
+   WHERE b.partition_no=r/16 AND b.transaction_id=tx AND b.command_kind=operation
+     AND b.principal_kind='account' AND o.event_seq=0 AND o.type=event_type
+     AND d.position>=b.position AND d.epoch>=b.epoch
+     AND (o.payload_state='minimized' OR
+       (o.subject=a::text AND o.data->>'accountId'=a::text
+         AND (receipt IS NULL OR o.data->>'receiptId'=receipt::text)
+         AND (operation<>'access.operator.subject-unfenced' OR o.data->'lifted'='true'::jsonb)
+         AND (operation LIKE 'access.operator.%' OR (o.data ? 'continuationOperationKey')=(root_id IS NOT NULL))))
+     AND NOT EXISTS (SELECT FROM core.history_event_consumer h
+       WHERE (h.partition_no,h.position,h.event_seq)=(o.partition_no,o.position,0) AND h.state='open')
+     AND (root_id IS NULL OR (
+       (operation<>'access.account.suspend' OR EXISTS (
+         SELECT FROM core.history_event_consumer h
+         WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=(o.partition_no,o.position,0,'suspension_auth')
+           AND h.workflow_id=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':0:suspension_auth')
+           AND h.state='completed' AND h.coordinate_only))
+       AND CASE WHEN to_regclass('platform_control.installation') IS NOT NULL THEN EXISTS (
+         SELECT FROM core.history_event_consumer h
+         WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=(o.partition_no,o.position,0,'operator_fence')
+           AND h.workflow_id=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':0:operator_fence')
+           AND h.state='completed' AND h.coordinate_only)
+       ELSE EXISTS (SELECT FROM access.governance_delivery g
+         WHERE g.route=r AND g.transaction_id=tx AND g.continuation_id=root_id) END
+     ))
+ );
+$$;
+
+-- Both sides of one suspension must be done before draining either root.
+-- Keep matching by the same pair after the first root has been consumed.
+CREATE FUNCTION access.reinstated_consumer_ready(r integer, a uuid, receipt uuid, root_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ SELECT EXISTS (
+   SELECT FROM access.reinstated_fence x
+   JOIN access.lifecycle_fence_receipt f USING (route,account_id,receipt_id)
+   JOIN access.auth_erasure_obligation o USING (route,account_id)
+   WHERE x.route=r AND x.account_id=a AND o.receipt_id IS NOT NULL
+     AND f.kind='fence' AND f.barrier_purpose IS NULL AND f.prior_operator_account_id IS NULL
+     AND o.minimum_authn_epoch>f.minimum_authn_epoch
+     AND ((x.receipt_id=receipt AND (root_id IS NULL OR x.source_continuation=root_id))
+       OR (x.release_receipt_id=receipt AND x.release_continuation=root_id))
+     AND CASE WHEN f.operator_account_id IS NULL THEN
+       x.release_receipt_id IS NOT NULL
+       AND access.governance_command_ready(r,a,f.transaction_id,f.receipt_id,x.source_continuation,
+         'access.account.suspend','com.rezics.access.account.suspended.v1')
+       AND access.governance_command_ready(r,a,x.release_transaction_id,x.release_receipt_id,x.release_continuation,
+         'access.account.reinstate','com.rezics.access.account.reinstated.v1')
+       ELSE root_id IS NULL AND x.release_receipt_id IS NULL
+         AND f.operator_continuation_id=x.source_continuation
+         AND access.governance_command_ready(r,a,f.transaction_id,f.receipt_id,NULL,
+           'access.operator.subject-fenced','com.rezics.access.operator.subject-fenced.v1')
+         AND access.governance_command_ready(r,a,x.release_transaction_id,NULL,NULL,
+           'access.operator.subject-unfenced','com.rezics.access.operator.subject-unfenced.v1')
+       END
+ );
+$$;
+
+-- The caller and the BEFORE DELETE trigger use this same locked decision.
+-- Current custody always belongs to the deletion, never to a prior fence.
+CREATE FUNCTION access.fence_release_ready(r integer, a uuid, receipt uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE original uuid; current_closure jsonb; fence_kind text;
+BEGIN
+ SELECT o.receipt_id,access.lock_current_auth_receiving_closure(r,a,e.version,e.at),f.kind
+ INTO original,current_closure,fence_kind
+ FROM access.erasure e JOIN access.auth_erasure_obligation o USING (route,account_id,version,at)
+ JOIN access.lifecycle_fence_receipt f USING (route,account_id)
+ WHERE e.route=r AND e.account_id=a AND f.receipt_id=receipt;
+ IF NOT FOUND OR original IS NULL OR current_closure->>'sourceReceiptId' IS DISTINCT FROM original::text THEN
+   RETURN false;
+ END IF;
+ IF fence_kind='tombstone' THEN RETURN original=receipt; END IF;
+ RETURN access.reinstated_consumer_ready(r,a,receipt,NULL)
+   AND NOT EXISTS (
+     SELECT FROM access.reinstated_fence x JOIN access.committed_continuation c
+       ON c.route=x.route AND c.account_id=x.account_id
+         AND c.barrier_receipt_id IN (x.receipt_id,x.release_receipt_id)
+     WHERE x.route=r AND x.account_id=a AND x.receipt_id=receipt
+   );
+END $$;
+
 CREATE FUNCTION access.guard_auth_receiving_witness() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE root access.erasure; current_closure jsonb;
 BEGIN
- SELECT * INTO root FROM access.erasure WHERE route=OLD.route AND account_id=OLD.account_id;
- IF NOT FOUND THEN
-  RAISE EXCEPTION 'Auth current receiving closure unavailable' USING ERRCODE='23514';
- END IF;
- current_closure:=access.lock_current_auth_receiving_closure(OLD.route,OLD.account_id,root.version,root.at);
- IF current_closure IS NULL OR current_closure->>'sourceReceiptId' IS DISTINCT FROM OLD.receipt_id::text THEN
+ IF access.fence_release_ready(OLD.route,OLD.account_id,OLD.receipt_id) IS NOT TRUE THEN
   RAISE EXCEPTION 'Auth current receiving closure unavailable' USING ERRCODE='23514';
  END IF;
  RETURN OLD;
@@ -1078,6 +1169,13 @@ BEGIN
  OR EXISTS (SELECT 1 FROM access.committed_continuation_completion WHERE route=OLD.route AND continuation_id=OLD.continuation_id)
  OR EXISTS (SELECT 1 FROM access.operator_fence_page WHERE route=OLD.route AND continuation_id=OLD.continuation_id) THEN
   RAISE EXCEPTION 'Continuation erasure requires finished consumers and drained children' USING ERRCODE='23514';
+ END IF;
+ IF NOT (OLD.allowlist @> '[{"step":"erase-auth-owner"}]'::jsonb) THEN
+  INSERT INTO access.governance_delivery AS g(route,transaction_id,continuation_id,consumed)
+  VALUES (OLD.route,OLD.barrier_transaction_id,OLD.continuation_id,true)
+  ON CONFLICT (route,transaction_id) DO UPDATE SET consumed=true
+    WHERE g.continuation_id=excluded.continuation_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Wrong operator delivery' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN OLD;
 END;
@@ -1541,6 +1639,10 @@ BEGIN
       WHEN 'committed_continuation_completion' THEN 'completion' ELSE 'page' END) THEN RETURN false; END IF;
   SELECT * INTO root FROM access.committed_continuation WHERE route=(value->>'route')::int
     AND continuation_id=(value->>'continuation_id')::uuid;
+  IF NOT (root.allowlist @> '[{"step":"erase-auth-owner"}]'::jsonb) THEN
+    RETURN root.account_id=erased AND access.reinstated_consumer_ready(
+      root.route,root.account_id,root.barrier_receipt_id,root.continuation_id);
+  END IF;
   RETURN root.allowlist @> '[{"step":"erase-auth-owner"}]'::jsonb
     AND EXISTS (SELECT 1 FROM access.auth_history_proof p JOIN access.erasure e USING(route,account_id)
       WHERE p.route=root.route AND p.account_id=root.account_id AND p.phase='native-consumed'
@@ -1593,6 +1695,9 @@ CREATE TABLE access.account (
     discovery_revision bigint DEFAULT 0 NOT NULL,
     discovery_registration_parent bigint,
     discovery_registration_writes integer,
+    main_source_position bigint,
+    main_source_slot integer,
+    main_automated boolean DEFAULT false NOT NULL,
     CONSTRAINT account_agent_verification_check CHECK ((((pending_agent_subject_id IS NULL) = (pending_agent_receipt_id IS NULL)) AND ((agent_verified AND (agent_subject_id IS NOT NULL) AND (agent_verification_receipt_id IS NOT NULL) AND (pending_agent_subject_id IS NULL)) OR ((NOT agent_verified) AND (agent_subject_id IS NULL) AND (agent_verification_receipt_id IS NULL))))),
     CONSTRAINT account_avatar_route_check CHECK (((avatar IS NULL) OR (route = ((get_byte(uuid_send(avatar), 10) * 256) + get_byte(uuid_send(avatar), 11))))),
     CONSTRAINT account_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
@@ -1604,6 +1709,7 @@ CREATE TABLE access.account (
     CONSTRAINT account_kind_check CHECK ((kind = ANY (ARRAY['actor'::text, 'organization'::text]))),
     CONSTRAINT account_links_check CHECK (((jsonb_typeof(links) = 'array'::text) AND (jsonb_array_length(links) <= 5))),
     CONSTRAINT account_live_timestamps CHECK (((state = 'deleted'::text) OR ((created_at IS NOT NULL) AND (public_changed_at IS NOT NULL)))),
+    CONSTRAINT account_main_source CHECK ((((main_source_position IS NULL) AND (main_source_slot IS NULL) AND (NOT main_automated)) OR ((main_source_position IS NOT NULL) AND (main_source_position > 0) AND (main_source_slot IS NOT NULL) AND (main_source_slot >= 0) AND (main_source_slot < 32) AND ((NOT main_automated) OR (kind = 'actor'::text))))),
     CONSTRAINT account_membership_time_check CHECK (isfinite(membership_time)),
     CONSTRAINT account_minimum_authn_epoch_check CHECK ((minimum_authn_epoch > 0)),
     CONSTRAINT account_operator_relation_version_check CHECK ((operator_relation_version >= 0)),
@@ -1623,9 +1729,10 @@ CREATE FUNCTION access.native_terminal_account_ready(value access.account) RETUR
   AND EXISTS (SELECT 1 FROM access.erasure e WHERE e.route=value.route AND e.account_id=value.account_id)
   AND EXISTS (SELECT 1 FROM access.erasure_native_progress p WHERE p.route=value.route AND p.account_id=value.account_id
     AND p.progress_id::text=current_setting('rezics.erasure_progress',true)
-    -- Original terminal phase 61 runs only after all appended source phases.
-    AND p.phase=74
-    AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b WHERE b.progress_id=p.progress_id AND b.phase<>61));
+    -- The account retry can run only after the enrolled inventory and all other retries.
+    AND p.phase=p.phase_count
+    AND NOT EXISTS (SELECT 1 FROM access.erasure_native_blocked b
+                    WHERE b.progress_id=p.progress_id AND b.phase<>p.account_phase));
 $$;
 
 CREATE FUNCTION access.operator_fence_page_immutable() RETURNS trigger
@@ -1705,11 +1812,11 @@ BEGIN
     NEW.public_changed_at := NEW.created_at;
   ELSIF ROW(NEW.account_id, NEW.kind, NEW.state, NEW.authn_fenced, NEW.avatar, NEW.public_views,
             NEW.speakers_listed, NEW.handle, NEW.display_name, NEW.avatar_url, NEW.biography,
-            NEW.links, NEW.operator_account_id, NEW.agent_verified, NEW.agent_subject_id)
+            NEW.links, NEW.operator_account_id, NEW.main_automated, NEW.agent_verified, NEW.agent_subject_id)
         IS DISTINCT FROM
         ROW(OLD.account_id, OLD.kind, OLD.state, OLD.authn_fenced, OLD.avatar, OLD.public_views,
             OLD.speakers_listed, OLD.handle, OLD.display_name, OLD.avatar_url, OLD.biography,
-            OLD.links, OLD.operator_account_id, OLD.agent_verified, OLD.agent_subject_id) THEN
+            OLD.links, OLD.operator_account_id, OLD.main_automated, OLD.agent_verified, OLD.agent_subject_id) THEN
     NEW.public_changed_at := statement_timestamp();
   ELSE
     NEW.public_changed_at := OLD.public_changed_at;
@@ -1888,7 +1995,7 @@ BEGIN
             AND r.principal_id=NEW.requested_by AND r.command_kind=NEW.native_command_kind
             AND r.idempotency_key=NEW.native_receipt_key
             AND r.transaction_id=NEW.source_transaction_id AND r.epoch=NEW.source_epoch
-            AND r.position=NEW.source_position AND r.xmin::text=pg_current_xact_id()::text)
+            AND r.position=NEW.source_position AND r.xmin=pg_current_xact_id()::xid)
         AND NOT access.agent_identity_recovery_valid(NEW)) THEN
         RAISE EXCEPTION 'Account identity intent lacks original same-command native receipt or verified native recovery' USING ERRCODE='23514';
     END IF;
@@ -1918,7 +2025,7 @@ BEGIN
   OR NOT EXISTS(SELECT 1 FROM core.outbox o JOIN core.partition p USING(partition_no)
     WHERE o.partition_no=NEW.source_partition AND o.epoch=NEW.receiving_epoch
       AND o.position=NEW.receiving_position AND o.event_seq=0
-      AND o.xmin::text=pg_current_xact_id()::text
+      AND o.xmin=pg_current_xact_id()::xid
       AND p.epoch=o.epoch AND p.position=o.position AND p.write_state='active')
   OR NOT EXISTS(SELECT 1 FROM access.agent_identity_technical_role r
     WHERE (r.route,r.account_id,r.direction,r.receipt_id)=
@@ -2638,6 +2745,8 @@ CREATE TABLE access.erasure_native_progress (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     progress_id uuid NOT NULL,
+    phase_count integer NOT NULL,
+    account_phase integer NOT NULL,
     version integer DEFAULT 1 NOT NULL,
     phase integer DEFAULT 0 NOT NULL,
     page integer DEFAULT 0 NOT NULL,
@@ -2648,7 +2757,8 @@ CREATE TABLE access.erasure_native_progress (
     CONSTRAINT erasure_native_progress_dispatch_turn_check CHECK ((dispatch_turn >= 0)),
     CONSTRAINT erasure_native_progress_page_check CHECK ((page >= 0)),
     CONSTRAINT erasure_native_progress_pending_check CHECK ((pending = ANY (ARRAY['handle-consumer'::text, 'native-inventory'::text, 'shared-history-producer'::text]))),
-    CONSTRAINT erasure_native_progress_phase_check CHECK ((phase >= 0)),
+    CONSTRAINT erasure_native_progress_phase_check CHECK (phase BETWEEN 0 AND phase_count),
+    CONSTRAINT erasure_native_progress_inventory_check CHECK (account_phase >= 0 AND account_phase < phase_count),
     CONSTRAINT erasure_native_progress_retry_phase_check CHECK ((retry_phase >= '-1'::integer)),
     CONSTRAINT erasure_native_progress_version_check CHECK ((version = 1)),
     CONSTRAINT erasure_native_progress_pkey PRIMARY KEY (route, account_id),
@@ -2760,6 +2870,34 @@ CREATE TABLE access.lifecycle_fence_receipt (
     CONSTRAINT lifecycle_fence_receipt_kind_check CHECK ((kind = ANY (ARRAY['fence'::text, 'tombstone'::text]))),
     CONSTRAINT lifecycle_fence_receipt_minimum_authn_epoch_check CHECK ((minimum_authn_epoch > 0)),
     CONSTRAINT lifecycle_fence_receipt_pkey PRIMARY KEY (route, account_id, receipt_id)
+);
+
+-- A command can retire its fence only after both sides of the reversal
+-- have crossed delivery. No historical text, actor or reason is copied.
+CREATE TABLE access.reinstated_fence (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    receipt_id uuid NOT NULL,
+    release_receipt_id uuid,
+    release_transaction_id uuid NOT NULL,
+    source_continuation uuid,
+    release_continuation uuid,
+    PRIMARY KEY (route,account_id,receipt_id),
+    UNIQUE (route,account_id,release_receipt_id),
+    CHECK ((source_continuation IS NULL)=(release_continuation IS NULL)),
+    CHECK (release_receipt_id IS NOT NULL OR source_continuation IS NOT NULL),
+    FOREIGN KEY (route,account_id,receipt_id)
+      REFERENCES access.lifecycle_fence_receipt (route,account_id,receipt_id) ON DELETE CASCADE
+);
+
+-- Job completion survives retirement of its last page. The command
+-- coordinate lets shared history still verify a consumed original.
+CREATE TABLE access.governance_delivery (
+    route integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    continuation_id uuid NOT NULL,
+    consumed boolean DEFAULT false NOT NULL,
+    PRIMARY KEY (route,transaction_id)
 );
 
 CREATE TABLE access.lifecycle_handle_effect (

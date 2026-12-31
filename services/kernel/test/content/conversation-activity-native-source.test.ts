@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { Pool } from 'pg';
+import type { Envelope } from '../../src/events/log.ts';
 import { fromPlainText } from '@rezics/document';
 import {
   createConversationActivityBatch,
@@ -7,7 +9,10 @@ import {
   readConversationActivitySources,
   toConversationActivityReplyCount,
 } from '../../src/content/conversation-activity.ts';
-import { pendingConversationActivityHomes } from '../../src/content/conversation-activity-repair.ts';
+import {
+  pendingConversationActivityHomes,
+  repairScheduledConversationActivityWindow,
+} from '../../src/content/conversation-activity-repair.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { READING_PAGE_REPLY_LIMIT } from '../../src/content/reading-page.ts';
@@ -30,6 +35,218 @@ import {
   startRankingWorker,
   type RankingRuntime,
 } from './board-ranking-native-convergence-fixture.ts';
+
+async function admitActivity(pool: Pool, envelopes: readonly Envelope[]) {
+  const activity = createConversationActivityEffect(pool);
+  await withConnection(pool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      for (const envelope of envelopes)
+        for (const event of envelope.events)
+          if (activity.types.includes(event.type)) await activity.admit!(client, event);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
+}
+
+async function minimizePublication(pool: Pool, postId: string) {
+  // Reproduce a cold recount after History has minimized the publication envelope.
+  const minimized = await pool.query(
+    `UPDATE core.outbox SET payload_state='minimized', subject=NULL, data='{}'::jsonb
+      WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.post.published.v1'`,
+    [partitionOf(routeOf(postId)!), postId],
+  );
+  expect(minimized.rowCount).toBe(1);
+}
+
+// Every post in these public fixtures is published at creation. Read the original posts
+// independently of the episode table, including after editing the body.
+async function expectLiveActivity(pool: Pool, threadId: string, expectedReplies: number) {
+  const { rows } = await pool.query<{ created_at: Date }>(
+    `SELECT created_at FROM content.post
+      WHERE route=$1 AND thread_id=$2 AND availability='available' AND visibility='published' AND NOT author_erased
+      ORDER BY created_at, post_id`,
+    [routeOf(threadId), threadId],
+  );
+  expect(rows).toHaveLength(expectedReplies + 1);
+  const activity = createConversationActivityBatch(pool);
+  const selected = await activity.select([threadId], Date.now() + 30_000);
+  expect((await activity.confirm(selected, Date.now() + 30_000))[0]).toMatchObject({
+    status: 'current',
+    replyCount: { kind: 'exact', value: expectedReplies },
+    lastContributionAt: rows.at(-1)!.created_at.toISOString(),
+  });
+}
+
+test.serial(
+  'a removal delivered after the first recount cannot debit it again, including after restore',
+  async () => {
+    const world = await createRankingWorld();
+    try {
+      const { pool, base } = world;
+      const place = await world.place();
+      for (const index of [0, 1]) {
+        const start = plus(world.start, 3 * index);
+        const { thread, envelopes } = await world.thread(place, start);
+        const partition = partitionOf(routeOf(thread.id)!);
+        const first = await world.reply(thread, base.author, plus(start, 1));
+        const second = await world.reply(thread, base.author, plus(start, 2));
+        await admitActivity(pool, [...envelopes, ...first.envelopes, ...second.envelopes]);
+        const id = [first, second][index]!.value.post.id;
+        const action = (method: 'DELETE' | 'POST') =>
+          world.capture(partition, async () => {
+            const path = `/v1/posts/${id}${method === 'POST' ? ':restore' : ''}`;
+            requireStatus(await world.call(method, path, { bearer: base.author.bearer, key: crypto.randomUUID() }), 204);
+          });
+        const erased = await action('DELETE');
+        for (let page = 0; page < 6; page++) {
+          const step = await repairConversationActivityPage(pool, partition, Date.now() + 30_000);
+          if (step.kind === 'idle') break;
+        }
+        await expectLiveActivity(pool, thread.id, 1);
+        await admitActivity(pool, erased.envelopes);
+        await admitActivity(pool, erased.envelopes);
+        await expectLiveActivity(pool, thread.id, 1);
+        await admitActivity(pool, (await action('POST')).envelopes);
+        await admitActivity(pool, erased.envelopes);
+        await expectLiveActivity(pool, thread.id, 2);
+      }
+    } finally {
+      await world.base.system.close();
+    }
+  },
+  600_000,
+);
+
+test.serial(
+  'a surviving reply without a publication time withholds coverage even when the newest reply has a time',
+  async () => {
+    const world = await createRankingWorld();
+    try {
+      const { pool, base } = world;
+      const { thread, envelopes } = await world.thread(await world.place(), world.start);
+      const partition = partitionOf(routeOf(thread.id)!);
+      await admitActivity(pool, envelopes);
+      const earlier = await world.reply(thread, base.author, plus(world.start, 1));
+      await world.reply(thread, base.author, plus(world.start, 2));
+      await minimizePublication(pool, earlier.value.post.id);
+      for (let page = 0; page < 6; page++) {
+        const step = await repairConversationActivityPage(pool, partition, Date.now() + 30_000);
+        if (step.kind === 'idle') break;
+      }
+      const { rows } = await pool.query(
+        `SELECT coverage_state FROM content.conversation_activity_episode WHERE route=$1 AND thread_id=$2 AND opening`,
+        [routeOf(thread.id), thread.id],
+      );
+      expect(rows).toEqual([{ coverage_state: 'unrecoverable' }]);
+      const activity = createConversationActivityBatch(pool);
+      expect(await activity.select([thread.id], Date.now() + 30_000)).toEqual([
+        { threadId: thread.id, status: 'withheld', reason: 'coverage' },
+      ]);
+    } finally {
+      await world.base.system.close();
+    }
+  },
+  600_000,
+);
+
+test.serial(
+  'a three-page repair progresses through edits, an append and removal of a reply without publication evidence',
+  async () => {
+    const world = await createRankingWorld();
+    try {
+      const { pool, base } = world;
+      const occupied = new Set([
+        partitionOf(base.mainTarget.threadRoute),
+        partitionOf(routeOf(base.author.accountId)!),
+        partitionOf(routeOf(base.other.accountId)!),
+      ]);
+      let home = 0;
+      while (occupied.has(home)) home++;
+      const { thread, envelopes } = await world.thread(await world.place(), world.start, home);
+      const route = routeOf(thread.id)!;
+      const partition = partitionOf(route);
+      const progress = async () => {
+        const { rows } = await pool.query(
+          `SELECT coverage_state, repair_after_post_id, repair_through_post_id, repair_generation,
+                  COALESCE(repair_restarts,0)::int AS restarts, repair_pending_since::text AS pending_since
+           FROM content.conversation_activity_episode WHERE route=$1 AND thread_id=$2 AND opening`,
+          [route, thread.id],
+        );
+        return rows[0];
+      };
+      const publication = envelopes
+        .flatMap(({ events }) => events)
+        .find(({ type }) => type === 'com.rezics.content.post.published.v1')!;
+      await createConversationActivityEffect(pool).run(publication);
+      const pendingSince = (await progress()).pending_since;
+      expect(pendingSince).toBeString();
+      await admitActivity(pool, envelopes);
+      const ids: string[] = [];
+      const at = (i: number) => new Date(Date.parse(world.start) + i * 100).toISOString();
+      for (let i = 1; i <= 200; i++) ids.push((await world.reply(thread, base.author, at(i))).value.post.id);
+      await minimizePublication(pool, ids[1]!);
+      const turn = async () => {
+        const fresh = new Pool({ connectionString: pool.options.connectionString!, max: 1 });
+        try {
+          return await repairConversationActivityPage(fresh, partition, Date.now() + 30_000);
+        } finally {
+          await fresh.end();
+        }
+      };
+      const edit = async (id: string) => {
+        const changed = await world.capture(partition, () =>
+          world.command(
+            'POST',
+            `/v1/posts/${id}/revisions`,
+            { body: fromPlainText('Corrected wording'), licence: 'CC0-1.0', subjectIds: [] },
+            base.author,
+            200,
+          ),
+        );
+        await admitActivity(pool, changed.envelopes);
+      };
+      expect(await turn()).toMatchObject({ kind: 'source' });
+      expect(await turn()).toMatchObject({ kind: 'thread', repairedPosts: 100, more: true });
+      const prefix = await progress();
+      expect(prefix).toMatchObject({
+        coverage_state: 'repairing',
+        repair_after_post_id: ids[98],
+        repair_through_post_id: ids[199],
+        pending_since: pendingSince,
+      });
+      await edit(ids[0]!);
+      const appended = await world.reply(thread, base.author, at(201));
+      await admitActivity(pool, appended.envelopes);
+      expect(await progress()).toEqual(prefix);
+      expect(await turn()).toMatchObject({ kind: 'thread', repairedPosts: 100, more: true });
+      expect(await progress()).toEqual({ ...prefix, repair_after_post_id: ids[198] });
+      await edit(ids[199]!);
+      const erased = await world.capture(partition, async () => {
+        const result = await world.call('DELETE', `/v1/posts/${ids[1]}`, {
+          bearer: base.author.bearer,
+          key: crypto.randomUUID(),
+        });
+        requireStatus(result, 204);
+      });
+      await admitActivity(pool, erased.envelopes);
+      expect(await turn()).toMatchObject({ kind: 'thread', repairedPosts: 1, completedThreads: 1, more: false });
+      expect(await progress()).toMatchObject({
+        coverage_state: 'current',
+        repair_generation: prefix.repair_generation,
+        pending_since: null,
+        restarts: 0,
+      });
+      await expectLiveActivity(pool, thread.id, 200);
+    } finally {
+      await world.base.system.close();
+    }
+  },
+  600_000,
+);
 
 test.serial(
   'native contribution episodes retain publication time through edits, removal, restoration and replay',
@@ -301,6 +518,37 @@ test.serial(
         }),
       );
       await runtime.consume(invalidated.envelopes);
+      await runtime.stop();
+      runtime = undefined;
+
+      // One moved discussion also blocks its board page. A separate discussion in the
+      // next batch still gets its census and recount on successive scheduled passes.
+      const writable = openingTarget().home;
+      const independent = await world.thread(await world.place(), plus(world.start, 6), writable);
+      const homes = [partition, boardHome, writable];
+      const scheduled = () => pendingConversationActivityHomes(world.pool, homes, Date.now() + 30_000);
+      await world.pool.query(
+        "UPDATE core.partition SET write_state='moved', moved_to='other-home' WHERE partition_no=$1",
+        [partition],
+      );
+      try {
+        expect(await scheduled()).toEqual([boardHome, writable]);
+        await expect(repairConversationActivityPage(world.pool, partition, Date.now() + 30_000)).rejects.toThrow(
+          'Conversation activity repair partition is unavailable',
+        );
+        await expect(repairConversationActivityPage(world.pool, boardHome, Date.now() + 30_000)).rejects.toThrow(
+          'Conversation activity target partition is unavailable',
+        );
+        await repairScheduledConversationActivityWindow(world.pool, homes, 1, Date.now);
+        await repairScheduledConversationActivityWindow(world.pool, homes, 1, Date.now);
+        await expectLiveActivity(world.pool, independent.thread.id, 0);
+        expect(await scheduled()).toEqual([boardHome]);
+      } finally {
+        await world.pool.query("UPDATE core.partition SET write_state='active', moved_to=NULL WHERE partition_no=$1", [
+          partition,
+        ]);
+      }
+      expect(await scheduled()).toEqual([partition, boardHome]);
       expect(await repairConversationActivityPage(world.pool, boardHome, Date.now() + 30_000)).toMatchObject({
         kind: 'board',
         scannedThreads: 3, // The base target and both command-created openings.
@@ -402,19 +650,7 @@ test.serial(
         ]);
         appended = await publish(READING_PAGE_REPLY_LIMIT + 1);
         // Admit the real publication while the response still holds the old activity observation.
-        const activity = createConversationActivityEffect(world.pool);
-        await withConnection(world.pool, async (client) => {
-          await client.query('BEGIN');
-          try {
-            for (const envelope of appended.envelopes)
-              for (const event of envelope.events)
-                if (activity.types.includes(event.type)) await activity.admit!(client, event);
-            await client.query('COMMIT');
-          } catch (error) {
-            await client.query('ROLLBACK');
-            throw error;
-          }
-        });
+        await admitActivity(world.pool, appended.envelopes);
       } finally {
         barrier.release();
         await pending.catch(() => {});

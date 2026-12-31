@@ -73,6 +73,7 @@ export async function groupedBookEditions<Candidate>(options: {
   subjects: ReadonlyMap<Candidate, IndexedSubject>;
   title: TextNode;
   match: (subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
+  trackParent?: (id: string) => void;
   more?: (ids: readonly string[]) => Promise<ReadonlyMap<Candidate, IndexedSubject>>;
   recheck: (candidates: readonly Candidate[]) => Promise<ReadonlyMap<Candidate, IndexedSubject>>;
   closing: (() => Promise<boolean>)[];
@@ -91,6 +92,7 @@ export async function groupedBookEditions<Candidate>(options: {
   const parents = await editionParents(source, [...editions]);
   if (!parents.size) return parents;
   const targets = new Set(parents.values());
+  for (const id of targets) options.trackParent?.(id);
   const missing = [...targets].filter((id) => !works.has(id));
   const more = missing.length && options.more ? await options.more(missing) : undefined;
   if (more) for (const subject of more.values()) if (targets.has(subject.id)) admit(subject);

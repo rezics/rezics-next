@@ -25,6 +25,7 @@ type LifecycleRow = Readonly<{
   minimumAuthnEpoch: string;
   transactionId: string;
   revision: string;
+  attribution: Readonly<{ handle: string | null; displayName: string | null; automated: boolean }> | null;
   erasure: MainErasure | 'registration-expired' | null;
 }>;
 export type MainLifecyclePage = MainLifecycleRequest &
@@ -110,6 +111,7 @@ export function parseMainLifecyclePage(value: unknown): MainLifecyclePage | null
         'minimumAuthnEpoch',
         'transactionId',
         'revision',
+        'attribution',
         'erasure',
       ])
     )
@@ -130,6 +132,20 @@ export function parseMainLifecyclePage(value: unknown): MainLifecyclePage | null
       BigInt(revision) <= previous
     )
       return null;
+    let attribution: LifecycleRow['attribution'] = null;
+    if (state === 'active' || state === 'suspended') {
+      if (!fields(row.attribution, ['handle', 'displayName', 'automated'])) return null;
+      const { handle, displayName, automated } = row.attribution;
+      if (
+        (handle !== null && (typeof handle !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(handle))) ||
+        (displayName !== null &&
+          (typeof displayName !== 'string' || displayName.length > 4096 || displayName.includes('\0'))) ||
+        typeof automated !== 'boolean' ||
+        (automated && kind !== 'actor')
+      )
+        return null;
+      attribution = { handle, displayName, automated };
+    } else if (row.attribution !== null) return null;
     let terminal: LifecycleRow['erasure'] = null;
     if (state === 'deleted') {
       if (!fenced || rows.length !== 1) return null;
@@ -151,6 +167,7 @@ export function parseMainLifecyclePage(value: unknown): MainLifecyclePage | null
       minimumAuthnEpoch,
       transactionId,
       revision,
+      attribution,
       erasure: terminal,
     });
   }

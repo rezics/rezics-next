@@ -265,9 +265,9 @@ async function observations(client: AccessClient, key: Key): Promise<Observation
     `SELECT post_id,thread_id,revision_id,event_id,source_epoch,source_position::text,
        to_char(recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at,
        (extract(epoch FROM recorded_at)*1000000)::bigint::text AS recorded_us
-     FROM content.publication_frequency_shadow_observation
+     FROM content.publication_frequency_shadow_observation o
      WHERE route=$1 AND board_id=$2 AND actor_key=$3
-     ORDER BY recorded_at,post_id LIMIT $4`,
+     ORDER BY o.recorded_at,o.post_id LIMIT $4`,
     [...keyParams(key), PUBLICATION_SHADOW_OBSERVATION_LIMIT + 1],
   );
   if (rows.length > PUBLICATION_SHADOW_OBSERVATION_LIMIT) throw new Error('Publication shadow capacity violated');

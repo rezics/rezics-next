@@ -8,7 +8,10 @@ consumer](erasure-native-stores.ts) before retrying the same work.
 The default `account_erasure` module also registers `account_erasure_native` for the committed tombstone event.
 It opens an opaque `erasure_native_progress` identity before enqueueing. Native workflow inputs contain only that
 identity; step results are fixed codes. Phase identity is the `NATIVE_ERASURE_GROUPS()` store/role list value,
-never the producer function. Discovery uses `discoverErasurePage` and its adopted role manifest. The
+never the producer function. Opening progress pins the number of groups and the account slot.
+The terminal guard compares the stored end and all other blocked slots. Changes to the count
+or account slot prevent resuming or certifying that progress. Discovery uses
+`discoverErasurePage` and its adopted role manifest. The
 native destructive checkpoint is separate from discovery: selected-key mutation, exact absence proofs and the
 checkpoint commit together. A crash between discovery and purge replays the same discovered page. Consumed page
 results are cleared in the purge transaction. Deleting DBOS history does not reset native progress.
@@ -123,13 +126,29 @@ their original tombstone fence; Auth consumption discharges only Auth's dependen
 Account minimization waits for every other native phase, including retried blocked phases. It removes private
 fields, historical handles/reservations, verification pointers and timestamps while preserving deleted identity,
 authentication floor and the current fence/transaction needed for refusal. Only this terminal page can remove the
-immutable creation timestamp. Successful independent phases cannot bypass a pending terminal-proof consumer.
+immutable creation timestamp. The database guard checks the end of the full inventory on both stores.
+The terminal retry clears a former operator reservation and resets the relation version only once the
+matching slot is gone. An active operator or unresolved release keeps the page pending.
 
 ## Confirm the Access participant
 
-If a suspension, unfence or operator page still needs continuation evidence, keep its individual page
-blocked. An Auth deletion witness cannot discharge those consumers. Realm membership requires its
-terminal source proof. A live foreign operator relationship uses its own transition protocol.
+[Fence release](native-fence-release.sql) and the delete trigger use the same locked decision.
+The current receiving closure must match the original tombstone. Each older suspension needs its
+own [recorded reinstatement](reinstatement-release.sql), both original command and event coordinates,
+and delivery through the reversal with no open reader. A lifted operator fence needs the exact
+[subject release](operator-unfence-release.sql). Unknown purposes and unmatched lifts stay blocked.
+A live foreign operator relationship uses its own transition protocol. Realm membership requires its
+terminal source proof.
+
+For published fanout, require the completed suspension effect and both operator deliveries. Platform
+checks coordinate-only event receipts. Main [records the final page](operator-fence-job-advance.sql)
+in the same statement as retirement of the matching lease. A parked or lost job supplies no proof.
+Retire children before a root even on a shared page. If a child arrived behind the cursor during a
+blocked turn, [revisit its home](native-continuation-revisit.sql) under a new page number on the same
+progress ID. The guarded root deletion leaves the opaque consumed command coordinate so shared
+history can still verify the original after a crash. The release pair disappears with its fence.
+Each decision uses two exact command lookups, one slot per command, per-slot consumer keys and
+at most the existing 100-key page for checking child membership. No historical account scan is needed.
 
 When every group has finished and no blocked page remains, [native completion](erasure-native.ts)
 records `native_complete_at` with `pending='shared-history-producer'` and calls

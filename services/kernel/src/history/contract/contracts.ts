@@ -384,6 +384,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.report-assignment.projected.v1': personal('operator'),
   'com.rezics.content.report.restricted-inspected.v1': personal('operator', 'subject'),
   'com.rezics.content.report.triaged.v1': personal('reviewer', 'owner', 'related-party'),
+  'com.rezics.content.report-outcome.continued.v1': nonPersonal,
   'com.rezics.content.report.resolved.v1': personal('reviewer'),
   'com.rezics.content.report.withdrawn.v1': personal('reporter'),
   'com.rezics.content.revision.created.v1': personal('actor', 'author'),

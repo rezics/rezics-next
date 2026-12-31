@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { WEBSITE_ORIGIN_LIMIT, websiteOriginFields } from '../../packages/auth-contract/src/website-origins.ts';
 import { exactHttpsOrigin } from '../../apps/web/src/product-entry-config.ts';
 import { siteZoneBindings, type SiteZoneEnvironment } from '../../apps/web/src/zones/site-entry.ts';
-import { migrationTargets, targets, type Candidate, type Environment, type Target } from './catalogue.ts';
+import { migrationStores, targets, type Candidate, type Environment, type Store, type Target } from './catalogue.ts';
 import {
   approvedProductOrigins,
   bindProductHosts,
@@ -91,8 +91,13 @@ function url(p: Profile, name: Target) {
   return 'https://' + (name === 'account-web' ? 'auth.' : '') + p.domain;
 }
 
-export async function live(p: Profile, c: Candidate & { configRevision?: string; bindingId?: string }) {
+export async function live(
+  p: Profile,
+  c: Candidate & { configRevision?: string; bindingId?: string },
+  confirmAttempt = false,
+) {
   if ('worker' in targets[c.component]) {
+    if (confirmAttempt && !c.bindingId) return false;
     const response = await fetch(url(p, c.component) + '/.well-known/rezics-build', {
       signal: AbortSignal.timeout(6000),
       redirect: 'error',
@@ -106,14 +111,26 @@ export async function live(p: Profile, c: Candidate & { configRevision?: string;
       (c.bindingId === undefined || result.bindingId === c.bindingId)
     );
   }
+  const main = c.component === 'main-api' || c.component === 'main-worker';
+  if (main && !/^[a-f0-9]{40}$/.test(c.revision)) return false;
+  // Compare inside Docker. No environment bindings are returned to the release tool.
+  const revision = main
+    ? `{{range .Config.Env}}{{if eq . "MAIN_AUTHORITY_REVISION=${c.revision}"}} matched{{end}}{{end}}`
+    : '';
+  const attempt = confirmAttempt
+    ? ' {{index .Config.Labels "com.rezics.run"}} {{index .Config.Labels "com.rezics.attempt"}}'
+    : '';
   const result = run([
     ...docker(p),
     'inspect',
     '--format',
-    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}',
+    '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}} {{index .Config.Labels "com.rezics.config"}}' +
+      revision +
+      attempt,
     project(p) + '-' + c.component,
   ]);
-  return result === image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision);
+  const expected = image(c) + ' running healthy ' + (c.configRevision ?? p.configRevision) + (main ? ' matched' : '');
+  return result === expected + (confirmAttempt ? ' ' + c.run + ' ' + c.attempt : '');
 }
 
 function projection(p: Profile, account: Candidate) {
@@ -141,7 +158,11 @@ export function containers(p: Profile, c: Candidate, dir: string) {
         env_file: [{ path: env, format: 'raw' }],
         ports,
         stop_grace_period: '120s',
-        labels: { 'com.rezics.config': p.configRevision, 'com.rezics.run': c.run },
+        labels: {
+          'com.rezics.config': p.configRevision,
+          'com.rezics.run': c.run,
+          'com.rezics.attempt': String(c.attempt),
+        },
         ...(journal
           ? {
               volumes: ['erasures:/var/lib/rezics'],
@@ -154,7 +175,15 @@ export function containers(p: Profile, c: Candidate, dir: string) {
               },
             }
           : {}),
-        ...(worker ? { tmpfs: ['/tmp'], environment: { REZICS_WORKER_STATUS_FILE: '/tmp/worker-status' } } : {}),
+        ...(worker || name === 'main-api'
+          ? {
+              ...(worker && { tmpfs: ['/tmp'] }),
+              environment: {
+                MAIN_AUTHORITY_REVISION: c.revision,
+                ...(worker && { REZICS_WORKER_STATUS_FILE: '/tmp/worker-status' }),
+              },
+            }
+          : {}),
         healthcheck: {
           test: worker
             ? ['CMD', 'bun', 'src/composition/worker-health.ts']
@@ -175,7 +204,8 @@ export function containers(p: Profile, c: Candidate, dir: string) {
   run([...command, 'config', '--quiet']);
   run([...docker(p), 'network', 'inspect', network, '--format', '{{.Name}}']);
   if (journal) run([...docker(p), 'volume', 'inspect', network + '-erasures', '--format', '{{.Name}}']);
-  const once = [...command, 'run', '--rm', '--no-deps', '-T', name, 'bun'];
+  const jobCommand = [...command, 'run', '--rm', '--no-deps', '--pull', 'never', '-T'];
+  const once = [...jobCommand, name, 'bun'];
   function registration() {
     const { AUTH_SECURITY_SCOPE_CONFIGURATION, WEBSITE_SCOPES, SITE_ORIGINS } = JSON.parse(
       run([...once, 'services/auth/scripts/production.ts', 'bindings']),
@@ -191,13 +221,30 @@ export function containers(p: Profile, c: Candidate, dir: string) {
   }
   let checked: ReturnType<typeof registration> | undefined;
   return {
-    migrate() {
-      if (!migrationTargets.includes(name)) throw Error('Expected a native migration image');
+    ledger(store: Store) {
+      if (!migrationStores(name).includes(store)) throw Error('Unexpected migration store');
+      const script = name === 'account-api' ? 'services/auth/scripts/production.ts' : 'scripts/migrations.ts';
+      const row = JSON.parse(run([...once, script, 'ledger', store]));
+      const { applied, expected } = row;
+      if (
+        row.store !== store ||
+        !Number.isSafeInteger(applied) ||
+        !Number.isSafeInteger(expected) ||
+        expected < 1 ||
+        applied < 0 ||
+        applied > expected
+      )
+        throw Error('Invalid migration ledger response');
+      return { store, applied: Number(applied), expected: Number(expected) };
+    },
+    migrate(store: Store) {
+      if (!migrationStores(name).includes(store)) throw Error('Unexpected migration store');
       const job =
         name === 'account-api'
-          ? ['services/auth/scripts/production.ts', 'migrate']
-          : ['scripts/migrations.ts', name === 'platform' ? 'platform' : 'main'];
-      run([...once, ...job]);
+          ? ['services/auth/scripts/production.ts', 'migrate', store]
+          : ['scripts/migrations.ts', store];
+      // An interrupted Docker client can leave the old installer running on the host.
+      run([...jobCommand, '--name', network + '-migrate-' + store, name, 'bun', ...job]);
     },
     pull() {
       try {

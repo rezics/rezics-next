@@ -195,6 +195,30 @@ export interface SchemaNode {
   maxProperties?: number;
 }
 
+/** Recognize display copy in an admitted document by its declared prop schema.
+ * Component names, node IDs and source parameters can also be strings. */
+export function isCompositionText(
+  registry: CompositionRegistry,
+  document: CompositionDocument,
+  path: readonly string[],
+): boolean {
+  let value: unknown = document;
+  let schema: SchemaNode | undefined;
+  for (const [index, key] of path.entries()) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return false;
+    // A localized map's individual translations are also display copy.
+    if (schema && safetyKind(schema) === 'localizedText') return index === path.length - 1;
+    if (key === 'props' && 'type' in value) {
+      const type = value.type;
+      const component = registry.components.find((entry) => entry.type === type);
+      if (!component) return false;
+      schema = asSchema(component.props);
+    } else schema = Array.isArray(value) ? schema?.items : schema?.properties?.[key];
+    value = Reflect.get(value, key);
+  }
+  return schema !== undefined && safetyKind(schema) === 'localizedText';
+}
+
 const TYPE_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/u;
 const closed = { additionalProperties: false } as const;
 export const MAX_LIST_TABS = 8;

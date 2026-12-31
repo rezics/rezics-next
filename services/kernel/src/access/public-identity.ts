@@ -338,7 +338,11 @@ export async function agentContributionAttribution(
   const row = await publicRead.run(client, { route: accountRoute, account_id: accountId });
   if (!row) return null;
   // A stale catalogue page cannot assign a live contribution to a different current binding.
-  if (row.state !== 'deleted' && pointer && (!row.agentVerified || row.agentSubjectId !== subjectId)) return null;
+  if (
+    row.state !== 'deleted' &&
+    (row.incompatibleAgent || (pointer && (!row.agentVerified || row.agentSubjectId !== subjectId)))
+  )
+    return null;
   return contributionAttribution(row);
 }
 
@@ -425,11 +429,12 @@ async function publicIdentityForAccount(
     handle: row.handle,
     displayName: row.displayName,
     state: 'active',
-    automated: row.operatorAccountId !== null,
+    automated: row.automated,
     operatorId: row.operatorAccountId,
     ...(movedTo ? { movedTo } : {}),
   };
-  const nativeOwner = !row.agentVerified && row.state === 'active' && !row.fenced ? row.accountId : undefined;
+  const nativeOwner =
+    !row.agentVerified && !row.incompatibleAgent && row.state === 'active' && !row.fenced ? row.accountId : undefined;
   const subjectId = row.agentVerified ? row.agentSubjectId : nativeOwner && boundAccountAgentId(nativeOwner);
   const subject =
     subjectId !== undefined && subjectId !== null

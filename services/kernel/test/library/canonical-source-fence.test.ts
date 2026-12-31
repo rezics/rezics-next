@@ -50,7 +50,7 @@ test('Collection source fence changes atomically with membership authority delet
     const revision = (await store.readCollection(c, route, ref))!.revision;
     expect(await store.deleteMember(c, route, ref, id(99), revision, id(20), ctx)).toBeNull();
     expect(await fence()).toBe(2n);
-    await store.updateMemberNote(c, route, ref, id(10), 'new note', ctx);
+    await store.updateMemberNote(c, route, ref, id(10), { note: 'new note' }, ctx);
     await store.moveMember(c, route, ref, id(10), 'a2', ctx);
     expect(await fence()).toBe(2n);
     const titled = await store.updateCollection(

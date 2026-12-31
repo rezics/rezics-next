@@ -1,6 +1,6 @@
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
+import { ContentNotFoundError } from './command-errors.ts';
 import {
   hostedPublicationOpeningTarget,
   prepareHostedPointDisclosureEligibility,
@@ -59,14 +59,15 @@ function validatePointRoutes(route: number, operation: HostedPublicationPointInp
   }
 }
 
-/** Prepare exact snapshot point reads and changed targets. */
+/** A stale pointer can be the result of this request committing after preflight.
+ * Defer the rejection until the transaction has checked for that receipt. */
 export async function prepareHostedPublicationPoint(
   deps: HostedDependencies,
   catalogueId: string,
   operation: HostedPublicationPointInput,
   reads: HostedPublicationPointReads,
   context: HostedPointPreparationContext,
-): Promise<HostedPublicationPointPreparation> {
+): Promise<HostedPublicationPointPreparation | null> {
   const route = routeOf(catalogueId);
   if (route === null) throw new ContentNotFoundError();
   validatePointRoutes(route, operation);
@@ -79,7 +80,7 @@ export async function prepareHostedPublicationPoint(
     catalogue.head_revision_id !== operation.input.expectedRevisionId ||
     catalogue.publication_id !== operation.input.expectedPublicationId
   )
-    throw new RevisionPreconditionError();
+    return null;
 
   const selection = await selectHostedPublicationPoint(reads, operation);
   const languages = await prepareHostedChapterLanguageRows(

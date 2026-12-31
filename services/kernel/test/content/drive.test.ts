@@ -132,6 +132,32 @@ test('Drive reserves once, pins release review and moves a complete game only af
     await drive('resolve', { id: share.id }, 404, true);
     const received = await drive('get', { id: version.fileId }, 200, true);
     await drive('append', source, 200, true);
+    // Explicitly reprice the recipient's project once. Later defaults affect only new projects.
+    const setDefault = async (percent: number) => {
+      const scope = { category: 'game', accountId: null, resourceId: null };
+      const rule = await drive('chargeRule', scope);
+      await drive('chargePolicy', {
+        ...scope,
+        expectedRevision: rule.revision,
+        expectedEffectiveRevision: rule.effectiveRevision,
+        expectedInheritedRevision: rule.inheritedRevision,
+        settings: {
+          currentPercent: percent,
+          historyPercent: percent,
+          allowanceBytes: 0,
+          releaseTarget: 'owner',
+          historyTarget: 'owner',
+        },
+      });
+    };
+    const target = { category: 'game', accountId: recipient, resourceId: root.id };
+    const batchId = crypto.randomUUID();
+    const reviewCharge = async (mode: 'apply' | 'undo') =>
+      (await drive('chargeReview', { ...target, batchId, mode })).items[0];
+    await setDefault(50);
+    const applied = await reviewCharge('apply');
+    await drive('reprice', { ...target, basis: applied.basis, quote: applied.quote });
+    await setDefault(0);
     await drive('trash', { id: received.id, revision: received.revision }, 200, true);
     expect(await game(true)).toMatchObject({
       files: 0,
@@ -142,8 +168,22 @@ test('Drive reserves once, pins release review and moves a complete game only af
     });
     await drive('append', { ...source, index: 1 }, 404, true);
     const { items } = await drive('list', { parentId: root.id, trash: true }, 200, true);
-    await drive('restore', { id: received.id, revision: items[0].revision }, 200, true);
-    expect(await game(true)).toMatchObject({ files: 1, resources: 1, usedBytes: bytes, reservedBytes: 0 });
+    const restore = { id: received.id, revision: items[0].revision };
+    await drive('policy', await policy(recipient, { ...limits, limitBytes: 1 }));
+    await drive('restore', restore, 413, true);
+    await drive('policy', await policy(recipient, null));
+    await drive('restore', restore, 200, true);
+    expect(await game(true)).toMatchObject({
+      files: 1,
+      resources: 1,
+      usedBytes: bytes,
+      chargedBytes: Math.ceil(bytes / 2),
+      reservedBytes: 0,
+    });
+    const undo = await reviewCharge('undo');
+    expect(undo).toMatchObject({ current: applied.proposed, proposed: applied.current });
+    await drive('reprice', { ...target, basis: undo.basis, quote: undo.quote });
+    expect((await game(true))?.chargedBytes).toBe(bytes);
     await drive('append', { ...source, index: 1 }, 200, true);
     const copied = await drive('complete', { id: copy.id }, 200, true);
     expect(copied.fileId).not.toBe(version.fileId);

@@ -24,6 +24,7 @@ import {
 } from './public-filter-coverage-page.ts';
 import { homeViewNeedsPublication, publishHomeView } from './home-ordered-view.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
+import type { SubjectPageSettlement } from './subject-page-progress.ts';
 import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
@@ -181,7 +182,9 @@ export type DefaultPublicFilterRuntime = Readonly<{
     context: PublicFilterConsumerContext,
   ): Promise<Readonly<{ hits: readonly SearchHit[]; incarnation: string; finish(): Promise<boolean> }> | undefined>;
   bindRequest(
-    request: Readonly<{ plan: PublicFilterConsumerCaptureInput; snapshot: 'pit' | 'prepared' | 'bounded-relevance' }>,
+    request:
+      | Readonly<{ plan: PublicFilterConsumerCaptureInput; snapshot: 'pit' | 'prepared' | 'bounded-relevance' }>
+      | Readonly<{ plan: PublicSuggestionCaptureInput & { pageSize: number }; snapshot: 'pit' }>,
     context: PublicFilterConsumerContext,
     acceptedRelease?: string,
     bookPage?: object,
@@ -1132,6 +1135,13 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     bindRequest(request, context, acceptedRelease, bookPage) {
       return track(async () => {
         checkDeadline(context);
+        if ('purpose' in request.plan) {
+          const { release, active, target } = await subjectPublication(context, acceptedRelease);
+          if (request.plan.generation !== active) throw new ProblemError('search_restart_required');
+          const operations = requestHandle(await subjectOperations(target, release, context));
+          const capture = await operations.capture({ plan: structuredClone(request.plan), snapshot: 'pit' }, context);
+          return { operations, capture };
+        }
         const offered = postings.get(request.plan);
         postings.delete(request.plan);
         const { release, active, target } = await subjectPublication(context, acceptedRelease, bookPage);
@@ -1503,7 +1513,7 @@ export type PublicSearchRead<T> = Readonly<{
  */
 export async function readPublicSearchPage<T>(options: {
   operations: PublicFilterConsumerOperations;
-  plan: PublicFilterConsumerCaptureInput;
+  plan: PublicFilterConsumerCaptureInput | (PublicSuggestionCaptureInput & { pageSize: number });
   context: PublicFilterConsumerContext;
   continuation?: RetainedSearchContinuation;
   /** The default runtime already performed the actual bound capture. */
@@ -1519,6 +1529,13 @@ export async function readPublicSearchPage<T>(options: {
     firstPitWindow?: boolean,
   ) => Promise<ReadonlyMap<SearchHit, T>>;
   canonicalId: (value: T) => string;
+  pendingPage?: {
+    ids: readonly string[];
+    singleWindow?: true;
+    restore(hits: readonly SearchHit[]): Promise<readonly T[]>;
+    checkpoint(continuation: RetainedSearchContinuation, values: readonly T[]): Promise<SubjectPageSettlement>;
+    complete?: SubjectPageSettlement;
+  };
 }): Promise<PublicSearchRead<T>> {
   const { operations, context, plan } = options;
   const limit = plan.pageSize;
@@ -1537,7 +1554,8 @@ export async function readPublicSearchPage<T>(options: {
   let queried: PublicFilterQueriedObservation;
   let repair: PublicFilterConsumerJob;
   let captured: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
-  const characterPage = plan.bookCharacterIndex === true;
+  const suggestion = 'purpose' in plan;
+  const cataloguePage = !suggestion && (plan.bookCharacterIndex === true || plan.bookTypeList === true);
   let previous = options.continuation;
   if (previous) {
     queried = previous.queried;
@@ -1557,15 +1575,16 @@ export async function readPublicSearchPage<T>(options: {
     // A partial prepared refill would consume the last usable execution without enough
     // slots to fill this page or prove EOF. Reserve the signed successor before dispatch.
     const remaining = candidateLimit - previous.work.candidates;
-    if (previous.scoredLiteral || characterPage) {
+    if (previous.scoredLiteral || cataloguePage || suggestion) {
       // The locator can request a new page. Only the native owner can admit it below.
       if (
         (previous.scoredLiteral && !prepared) ||
         !previous.work.rounds ||
         previous.window.consumed < 1 ||
         previous.window.consumed > previous.work.candidates ||
-        !isDeepStrictEqual(plan.after, previous.frontier.after) ||
-        plan.ratingPhase !== undefined
+        (suggestion
+          ? prepared || previous.scoredLiteral
+          : !isDeepStrictEqual(plan.after, previous.frontier.after) || plan.ratingPhase !== undefined)
       )
         throw new ProblemError('search_restart_required');
     } else if (previous.work.rounds === roundLimit || !remaining || (prepared && remaining < limit)) {
@@ -1634,8 +1653,7 @@ export async function readPublicSearchPage<T>(options: {
       const result = await coverage.query(queried, refill);
       if (result.status === 'queried') {
         if (!sameObservation(queried, result.queried)) throw readiness();
-        if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit))
-          throw readiness();
+        if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit)) throw readiness();
         if (refill && result.window.scoredLiteral !== scoredLiteral) throw new ProblemError('search_restart_required');
         scoredLiteral = result.window.scoredLiteral;
         queried = result.queried;
@@ -1649,18 +1667,38 @@ export async function readPublicSearchPage<T>(options: {
     };
     // Admit the exact finished tail and reserve the next execution before starting a
     // fresh accounting period. Count that execution once, including its unused suffix.
+    const ids = options.pendingPage?.ids ?? [];
+    if (
+      ids.length &&
+      (!previous || (!previous.scoredLiteral && !suggestion) || ids.length >= limit || !coverage.resumePageCandidates)
+    )
+      throw new ProblemError('search_restart_required');
     let admitted =
-      previous && (previous.scoredLiteral || characterPage)
+      previous && (previous.scoredLiteral || cataloguePage || suggestion)
         ? await readWindow({
             ...previous.window,
-            size: Math.min(200, 2 * limit + 1),
-            finishedParent: { ...previous.work, kind: previous.scoredLiteral ? 'literal' : 'book-characters' },
+            size: Math.min(200, 2 * (limit - ids.length) + 1),
+            finishedParent: {
+              ...previous.work,
+              kind: previous.scoredLiteral ? 'literal' : suggestion ? 'suggestion' : 'catalogue',
+            },
           })
         : undefined;
+    let carried: readonly T[] | undefined;
+    if (ids.length && options.pendingPage) {
+      const rows = await coverage.resumePageCandidates!(ids);
+      const byId = new Map(rows.filter((hit): hit is SearchHit => !('key' in hit)).map((hit) => [hit.id, hit]));
+      if (byId.size !== ids.length || ids.some((id) => !byId.has(id)))
+        throw new ProblemError('search_restart_required');
+      carried = await options.pendingPage.restore(ids.map((id) => byId.get(id)!));
+      if (carried.length !== ids.length) throw new ProblemError('search_restart_required');
+    }
     const page = await collectRetainedUsefulPage({
       limit,
+      ...(carried && { carried }),
+      ...(suggestion && options.pendingPage?.singleWindow && { singleWindow: true as const }),
       prepared: queried.snapshot.kind === 'prepared',
-      freshIdPage: !options.continuation && queried.snapshot.kind === 'pit' && plan.sort === 'id',
+      freshIdPage: !suggestion && !options.continuation && queried.snapshot.kind === 'pit' && plan.sort === 'id',
       ...(previous
         ? {
             continuation: previous.window,
@@ -1681,14 +1719,8 @@ export async function readPublicSearchPage<T>(options: {
       },
       canonicalId: options.canonicalId,
       consume: ({ execution, consumed }, finalWindow) =>
-        coverage.consume(execution, consumed, (scoredLiteral || characterPage) && finalWindow),
+        coverage.consume(execution, consumed, (scoredLiteral || cataloguePage || suggestion) && finalWindow),
     });
-    if (page.status === 'preparing') {
-      // This unserved root owns every attempted child. Preparation cannot replace
-      // its observation or grant a fresh allowance inside the same response.
-      await recover(repair);
-      throw readiness();
-    }
     const continuation: RetainedSearchContinuation = {
       queried,
       repair,
@@ -1696,7 +1728,7 @@ export async function readPublicSearchPage<T>(options: {
       frontier: page.frontier,
       work: { candidates: page.candidates, rounds: page.rounds },
       ...(scoredLiteral && { scoredLiteral }),
-      ...(plan.rating
+      ...(!suggestion && plan.rating
         ? {
             rating: {
               questionId: plan.rating.questionId,
@@ -1706,6 +1738,18 @@ export async function readPublicSearchPage<T>(options: {
           }
         : {}),
     };
+    const finish = (settlement?: SubjectPageSettlement) =>
+      settlement ? coverage.finish(undefined, undefined, undefined, undefined, settlement) : coverage.finish();
+    if (page.status === 'preparing') {
+      if ((scoredLiteral || suggestion) && options.pendingPage && page.continuation.consumed > 0) {
+        const progress = await options.pendingPage.checkpoint(continuation, page.values);
+        // No response or public cursor. Only FINAL may hand the prefix to a later request.
+        await finish(progress);
+      } else {
+        await recover(repair);
+      }
+      throw readiness();
+    }
     let finalized = false;
     return {
       page,
@@ -1714,7 +1758,7 @@ export async function readPublicSearchPage<T>(options: {
         // One current role verifies the entire native child/own-row chain after
         // owner hydration, metadata, response/cursor and as_of construction.
         try {
-          await coverage.finish();
+          await finish(options.pendingPage?.complete);
         } catch (error) {
           return unavailable(coverage.failure(error), options.continuation !== undefined);
         }
@@ -1722,7 +1766,7 @@ export async function readPublicSearchPage<T>(options: {
       },
       async release() {
         if (!finalized) throw readiness();
-        if (page.status !== 'exhausted') return dispose();
+        if (page.status !== 'exhausted' && !suggestion) return dispose();
         try {
           if (coverage.closeExhausted) await coverage.closeExhausted();
           else if (options.releaseExhausted) await options.releaseExhausted(operations, queried, context, dispose);

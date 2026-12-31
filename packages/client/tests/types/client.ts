@@ -84,6 +84,20 @@ export async function subjectRoutes(client: KernelClient) {
   return { complete, noExtraGroups, path };
 }
 
+export async function collectionMemberEdits(client: KernelClient) {
+  const member = client.collections({ collectionId: ID }).members({ memberId: ID });
+  const guarded = { headers: { 'idempotency-key': '"destination"', 'if-match': '"7"' } };
+  await member.patch({ note: null }, { headers: { 'idempotency-key': '"note"' } });
+  await member.patch({ destination: null }, guarded);
+  const choice = { readingRevision: 4, choice: 'done' as const };
+  await member.patch(choice, { headers: { ...guarded.headers, 'idempotency-key': '"choice"' } });
+  const mixed = { note: 'stale', destination: null };
+  // @ts-expect-error A destination command cannot carry a stale note, even through a variable.
+  await member.patch(mixed, guarded);
+  // @ts-expect-error Reading choices have a separate revision and cannot change notes.
+  await member.patch({ ...choice, note: null }, guarded);
+}
+
 export async function publicationPreparations(client: KernelClient) {
   const book = client.hostedCatalogues({ id: ID });
   await book.children.get({ query: { kind: 'publication', revisionId: ID, limit: '20', outlineWindow: 'last' } });

@@ -53,6 +53,9 @@ disappears on an account change. If the placement no longer resolves, the link r
 address and play can still admit the edition. **Read full chapter** opens the currently displayed chapter at its exact
 native body. It returns to the original Contents window only for the same placement. A different
 chapter or edition retains the work and catalogue returns independently.
+A language change or sign-in replaces a later Contents cursor with a seek to the pinned
+chapter. The native reader resolves that placement again and obtains a fresh window for
+the current viewer and language. An unavailable chapter keeps the ordinary reader recovery links.
 The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
 default passage and a [disclosure for alternative text](free-passage.tsx). Expanding the alternatives
 does not apply a rule. A passage bookmark retains the authored block. A device quotation also

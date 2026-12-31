@@ -31,6 +31,31 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const pointer = (base: string, part: string | number) =>
   `${base}/${String(part).replaceAll('~', '~0').replaceAll('/', '~1')}`;
 
+export const MAX_SUBJECT_SOURCE_UNITS = 512;
+export const SUBJECT_TERM_FIELDS = ['labels', 'descriptions', 'aliases'] as const;
+type SubjectTerms = Record<(typeof SUBJECT_TERM_FIELDS)[number], Readonly<Record<string, unknown>>>;
+
+/** Each changed field and language needs one source entry, including a deletion or an entire alias list. */
+export function subjectTermChanges(current: SubjectTerms, next: SubjectTerms) {
+  let count = 0;
+  let overflow: Violation | undefined;
+  const changes: { field: keyof SubjectTerms; languages: string[] }[] = [];
+  for (const field of SUBJECT_TERM_FIELDS) {
+    const before = current[field];
+    const after = next[field];
+    const languages = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((language) => JSON.stringify(before[language]) !== JSON.stringify(after[language]))
+      .sort();
+    if (!overflow && count + languages.length > MAX_SUBJECT_SOURCE_UNITS) {
+      const language = languages[MAX_SUBJECT_SOURCE_UNITS - count]!;
+      overflow = { pointer: pointer(`/${field}`, language), code: 'out_of_range' };
+    }
+    count += languages.length;
+    if (languages.length) changes.push({ field, languages });
+  }
+  return { changes, count, overflow };
+}
+
 export function checkSubjectStructure(input: unknown, release?: Pick<Release, 'properties'>) {
   const errors: Violation[] = [];
   const add = (at: string, code: Violation['code']) => {
@@ -194,7 +219,8 @@ export function checkSubjectStructure(input: unknown, release?: Pick<Release, 'p
           const relation = release.properties[prop]?.relation;
           const selections = new Map<string, number>();
           for (const entry of entries) {
-            const key = JSON.stringify(statementRelationSlot(prop, relation, entry, routedTarget) ?? {});
+            const holder = typeof input.type === 'string' ? input.type : undefined;
+            const key = JSON.stringify(statementRelationSlot(prop, relation, entry, routedTarget, holder) ?? {});
             const count = (selections.get(key) ?? 0) + 1;
             selections.set(key, count);
             if (count === MAX_SLOT_SELECTION + 1) add(at, 'out_of_range');
@@ -530,7 +556,7 @@ export function checkSubjectRelease(
       const pointer = at(path, index);
       if (statement.rank === 'deprecated') add(`${pointer}/rank`, 'unsupported');
       if (gameWorks) {
-        const target = statementRelationSlot(id, property.relation, statement, routedTarget)?.target;
+        const target = statementRelationSlot(id, property.relation, statement, routedTarget, typeof input.type === 'string' ? input.type : undefined)?.target;
         if (!target || gameWorks.has(target)) add(pointer, 'out_of_range');
         else gameWorks.add(target);
       } else if (!property.multivalued && index > 0) add(pointer, 'out_of_range');

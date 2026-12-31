@@ -502,3 +502,17 @@ Statement bounds for these reads are stated per database.
 
 First-public-scope boundaries live in [scope](../products/scope.md). Detailed behaviour lives in the owning product document or
 module README.
+
+### Placement dependencies
+
+Keep the [route contract](../../services/kernel/src/route/contract.ts) stable when placement changes.
+65,536 routes identify 4,096 logical homes. These numbers describe address space. The working set,
+serialized write cost, live drain margin and recovery budget decide when to change physical placement.
+Keep Main's modules together while one deployment meets those budgets. Scale an independent consumer
+or rebuild a derived index at its existing owner when that is the measured constraint. Moving an
+entire home leaves a single hot ordering key serial.
+
+Consult the [dependency table](../../services/kernel/scripts/placement/README.md#affected-operations)
+and inspect each affected home before proposing a move. A distributed read needs a protocol
+and completion proof for each owner. Qualify a second writer separately, including recovery
+from interrupted transfer. A local observation cannot authorize it.

@@ -1,6 +1,11 @@
 import { limit, orderBy, sql, where } from 'reylo';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { fenceKnowledgeAuthorization } from './knowledge-eligibility.ts';
+import { measureCommandPhase, measureCommandSyncPhase } from '../command/timing.ts';
+import {
+  fenceKnowledgeAuthorization,
+  lockKnowledgeRevisionNotebook,
+  requireKnowledgeDocumentEligible,
+} from './knowledge-eligibility.ts';
 import {
   validateKnowledgeReferences,
   type KnowledgeReference,
@@ -1217,34 +1222,41 @@ export async function reviseKnowledgeDocument(
   const base =
     collaboration?.authorization ?? (await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context));
   const authorId = accountId(actor);
-  const authorization = fenceKnowledgeAuthorization(
-    {
-      ...base,
-      async authorize(tx, attempt, evidence) {
-        const accounts = await lockKnowledgeRevisionAccounts(tx, authorId, owner.owner_account_id, owner.route);
-        if (accounts === 'owner_unavailable') throw new KnowledgeNotFoundError();
-        if (accounts === 'author_unavailable') throw base.denied();
-        return base.authorize(tx, attempt, evidence);
-      },
+  const isCollaborator = authorId !== owner.owner_account_id;
+  const document = measureCommandSyncPhase('knowledge_body_prepare', () => storedBody(input));
+  const authorization: CommandAuthorization = {
+    ...base,
+    async authorize(tx, attempt, evidence) {
+      const accounts = await measureCommandPhase('knowledge_account_lock', () =>
+        lockKnowledgeRevisionAccounts(tx, authorId, owner.owner_account_id, owner.route),
+      );
+      if (accounts === 'owner_unavailable') throw new KnowledgeNotFoundError();
+      if (accounts === 'author_unavailable') throw base.denied();
+      const lock = () =>
+        measureCommandPhase('knowledge_notebook_lock', () =>
+          lockKnowledgeRevisionNotebook(tx, owner, documentId, input.expectedHeadRevisionId, document.title),
+        );
+      // An editor needs the notebook fence before reading grants. The owner checks account authority first.
+      if (isCollaborator) await lock();
+      const mode = await base.authorize(tx, attempt, evidence);
+      if (!isCollaborator) await lock();
+      await requireKnowledgeDocumentEligible(tx, owner.route, documentId);
+      return mode;
     },
-    owner.route,
-    owner.notebook_id,
-    owner.owner_account_id,
-    documentId,
-  );
-  const isCollaborator = actor.kind === 'account' && actor.accountId !== owner.owner_account_id;
-  const document = storedBody(input);
+  };
   const revisionId = newId(owner.route);
   const kind = 'content.knowledge.document.revise';
   return runCommand(
     deps.pool,
     commandOptions(actor, owner.route, context, kind, documentId, input, authorization),
     async (tx, { transactionId, time }) => {
-      const current = await tx.query<{ head_revision_id: string; notebook_id: string; title: string }>(
-        `SELECT d.head_revision_id,d.notebook_id,r.title FROM content.knowledge_document d
-         JOIN content.knowledge_revision r ON r.route=d.route AND r.document_id=d.document_id AND r.revision_id=d.head_revision_id
-         WHERE d.route=$1 AND d.document_id=$2 FOR UPDATE OF d`,
-        [owner.route, documentId],
+      const current = await measureCommandPhase('knowledge_document_lock', () =>
+        tx.query<{ head_revision_id: string; notebook_id: string; title: string }>(
+          `SELECT d.head_revision_id,d.notebook_id,r.title FROM content.knowledge_document d
+           JOIN content.knowledge_revision r ON r.route=d.route AND r.document_id=d.document_id AND r.revision_id=d.head_revision_id
+           WHERE d.route=$1 AND d.document_id=$2 FOR UPDATE OF d`,
+          [owner.route, documentId],
+        ),
       );
       const row = current.rows[0];
       if (!row || row.notebook_id !== owner.notebook_id) throw new KnowledgeNotFoundError();
@@ -1273,39 +1285,43 @@ export async function reviseKnowledgeDocument(
         const allowed = new Set(previous.rows[0]?.media_ids);
         if (document.mediaIds.some((mediaId) => !allowed.has(mediaId))) throw new MediaUnavailableError();
       }
-      await tx.query(
-        `INSERT INTO content.knowledge_revision
+      await measureCommandPhase('knowledge_revision_write', async () => {
+        await tx.query(
+          `INSERT INTO content.knowledge_revision
           (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids,
            private_basis_known,private_basis_document_id,private_basis_revision_id)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
            (SELECT copy_provenance FROM content.knowledge_revision WHERE route=$1 AND document_id=$2 AND revision_id=$14),$15,
            true,$2,$14)`,
-        [
-          owner.route,
-          documentId,
-          revisionId,
-          document.title,
-          document.language,
-          document.canonicalBytes,
-          document.sha256,
-          document.licence,
-          document.subjectIds,
-          authorId,
-          transactionId,
-          authoritativeTimeValue(time),
-          JSON.stringify(document.references),
-          row.head_revision_id,
-          document.mediaIds,
-        ],
-      );
-      await tx.query(
-        `UPDATE content.knowledge_document SET head_revision_id=$3,title_key=$4 WHERE route=$1 AND document_id=$2`,
-        [owner.route, documentId, revisionId, knowledgeTitleKey(document.title)],
-      );
-      if (document.title !== row.title)
-        await invalidateTitles.run(tx, { route: owner.route, notebook_id: owner.notebook_id });
+          [
+            owner.route,
+            documentId,
+            revisionId,
+            document.title,
+            document.language,
+            document.canonicalBytes,
+            document.sha256,
+            document.licence,
+            document.subjectIds,
+            authorId,
+            transactionId,
+            authoritativeTimeValue(time),
+            JSON.stringify(document.references),
+            row.head_revision_id,
+            document.mediaIds,
+          ],
+        );
+        await tx.query(
+          `UPDATE content.knowledge_document SET head_revision_id=$3,title_key=$4 WHERE route=$1 AND document_id=$2`,
+          [owner.route, documentId, revisionId, knowledgeTitleKey(document.title)],
+        );
+        if (document.title !== row.title)
+          await invalidateTitles.run(tx, { route: owner.route, notebook_id: owner.notebook_id });
+      });
       if (!isCollaborator) {
-        await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
+        await measureCommandPhase('knowledge_media_claim', () =>
+          claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor }),
+        );
       }
       return {
         value: { documentId, revisionId },

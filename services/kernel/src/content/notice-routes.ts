@@ -531,7 +531,7 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
       },
       async ({ params: { accountId }, body, headers: requestHeaders, actor, admission, job, set }) => {
         requireViewer(actor, accountId);
-        idempotencyKeyOf(requestHeaders[IDEMPOTENCY_HEADER]);
+        const idempotencyKey = idempotencyKeyOf(requestHeaders[IDEMPOTENCY_HEADER]);
         try {
           await admission.run('normal', job, async () => {
             await assertCurrentInboxViewer(
@@ -546,7 +546,11 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
               },
               accountId,
             );
-            await markNoticesSeen(dependencies.pool, accountId, body.through, dependencies.clock());
+            await markNoticesSeen(dependencies.pool, accountId, body.through, {
+              idempotencyKey,
+              deadline: job.deadline,
+              at: dependencies.clock(),
+            });
             dependencies.inboxChanged?.(accountId);
           });
         } catch (error) {
@@ -577,7 +581,7 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
       },
       async ({ params: { accountId, noticeId }, headers: requestHeaders, actor, admission, job, set }) => {
         requireViewer(actor, accountId);
-        idempotencyKeyOf(requestHeaders[IDEMPOTENCY_HEADER]);
+        const idempotencyKey = idempotencyKeyOf(requestHeaders[IDEMPOTENCY_HEADER]);
         try {
           await admission.run('normal', job, async () => {
             await assertCurrentInboxViewer(
@@ -592,7 +596,11 @@ export function noticeRoutes(app: ReturnType<typeof createApp>, dependencies: De
               },
               accountId,
             );
-            await acknowledgeNotice(dependencies.pool, accountId, noticeId, dependencies.clock());
+            await acknowledgeNotice(dependencies.pool, accountId, noticeId, {
+              idempotencyKey,
+              deadline: job.deadline,
+              at: dependencies.clock(),
+            });
             dependencies.inboxChanged?.(accountId);
           });
         } catch (error) {

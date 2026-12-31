@@ -15,7 +15,7 @@ import type {
   ZonePublic,
 } from './contract.ts';
 import { zoneReadEligibility } from './eligibility.ts';
-import { publicZonePage, zonePublic, zoneReadable, zoneWithheld, type ZonePageTarget } from './resource-projection.ts';
+import { projectZonePages, zonePublic, zoneReadable, zoneWithheld, type ZonePageTarget } from './resource-projection.ts';
 import { hasWithholding } from './takedown.ts';
 import {
   hasZoneOwnerRole,
@@ -58,7 +58,7 @@ export function zoneOwned(row: ZoneHead): ZoneOwned {
 
 // Compare the disclosed, saved lists before any request refinements. Only the link identity leaves this read.
 function bookContinuation(
-  row: ZoneHead,
+  projected: ReturnType<typeof projectZonePages>,
   zone: ZonePublic,
   document: CompositionDocument,
   route: string,
@@ -95,14 +95,8 @@ function bookContinuation(
   )
     return;
 
-  let target: CompositionDocument;
-  try {
-    target = publicZonePage(row, { path: moreRoute }).document;
-  } catch (error) {
-    // A withheld subtree can conceal a destination even when its route is in navigation.
-    if (error instanceof ProblemError && error.code === 'not_found') return;
-    throw error;
-  }
+  const target = projected.document(projected.byPath(moreRoute));
+  if (!target) return;
   const destination = [...walkStructuralContent(platformRegistry, target.content)];
   const paged = destination.filter(({ type, props }) => type === 'TypeList' && props.paged === true);
   const [list] = paged;
@@ -370,9 +364,10 @@ export function createZoneReads(dependencies: ZoneReadDependencies, media: ZoneP
       if (expectedRevision !== undefined && row.revision !== expectedRevision)
         throw new ProblemError('precondition_failed');
       // Direct targets prove Zone authority here; runtime admits source execution separately.
-      const configured = route === null ? null : publicZonePage(row, { path: route });
+      const projected = projectZonePages(row);
+      const configured = route === null ? null : projected.page({ path: route });
       const document = configured?.document ?? null;
-      const zone = { ...zonePublic(row), ...(await zoneImages(media, client, row)) };
+      const zone = { ...projected.shell(), ...(await zoneImages(media, client, row)) };
       zone.appearance = {
         ...zone.appearance,
         ...(document?.root.props.appearance as ZonePublic['appearance'] | undefined),
@@ -384,7 +379,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies, media: ZoneP
         document,
         route: configured?.route ?? null,
         bookContinuation: configured
-          ? bookContinuation(row, zone, configured.document, configured.route, selection)
+          ? bookContinuation(projected, zone, configured.document, configured.route, selection)
           : undefined,
         // INTERNAL descriptors from the same authorized native head. Never put these in the shell.
         sources: {
@@ -402,8 +397,9 @@ export function createZoneReads(dependencies: ZoneReadDependencies, media: ZoneP
   async function resolvePage(actor: ZoneActor, zoneId: string, target: ZonePageTarget, deadline: number) {
     try {
       return await withPublicZone(actor, zoneId, deadline, (_client, row) => {
-        const { id, route } = publicZonePage(row, target);
-        const zone = zonePublic(row);
+        const projected = projectZonePages(row);
+        const { id, route } = projected.page(target);
+        const zone = projected.shell();
         const title = pickZoneName(zone, zone.primaryLanguage ?? '').text || null;
         return { id, route, title };
       });

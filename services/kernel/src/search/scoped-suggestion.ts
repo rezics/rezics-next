@@ -8,6 +8,7 @@ import { collectRetainedUsefulPage } from './useful-page.ts';
 import type { PublicFilterCoveragePage } from './public-filter-coverage-page.ts';
 import type { SearchHit as NativeSearchHit } from './query.ts';
 import type { IndexedSubject, SubjectSource } from './source.ts';
+import type { SuggestionResource } from './suggestion-resource.ts';
 import { ScopeWork } from './scope-work.ts';
 import type { PreparedSearchScope } from './scope-source.ts';
 import type { createSearchScopeForService } from './service-scope.ts';
@@ -42,6 +43,11 @@ function scopeReservation(work: ScopeWork, rawKeys: number) {
 
 /** Apply the same current predicate and scope to each ordered native prefix window. */
 export async function executeScopedSuggestions(options: {
+  readProgress?(callbacks: {
+    check(hits: readonly NativeSearchHit[]): Promise<ReadonlyMap<NativeSearchHit, IndexedSubject>>;
+    verify(): Promise<void>;
+    deliver(values: readonly IndexedSubject[], finish: () => Promise<void>): Promise<SuggestedPage>;
+  }): Promise<SuggestedPage>;
   readTerminal?(
     receive: (hits: readonly NativeSearchHit[], exhausted: boolean) => Promise<number>,
   ): Promise<{ finish(): Promise<boolean> } | undefined>;
@@ -55,7 +61,8 @@ export async function executeScopedSuggestions(options: {
   deadline: number;
   limit: number;
   generation: number;
-  filter: FilterDocument;
+  filter?: FilterDocument;
+  resource?: SuggestionResource;
   release: FilterRelease;
   source: SubjectSource;
   currentText: (subject: IndexedSubject) => Promise<boolean>;
@@ -72,9 +79,10 @@ export async function executeScopedSuggestions(options: {
 }): Promise<SuggestedPage> {
   if (options.scope && (!options.preparedScope || !options.scopeWork)) notReady();
 
-  const compiled = options.preparedScope
-    ? undefined
-    : compileFilter(options.filter, { prefix: 's', relationOverflow: true });
+  const compiled =
+    options.preparedScope || !options.filter
+      ? undefined
+      : compileFilter(options.filter, { prefix: 's', relationOverflow: true });
   const clauses = new Map<string, FactClause>(compiled?.leaves.map((leaf) => [leaf.name, leaf]));
   const overflowProperties = [
     ...new Set(compiled?.leaves.flatMap((leaf) => (leaf.facet === 'statement' ? [leaf.property] : []))),
@@ -85,7 +93,9 @@ export async function executeScopedSuggestions(options: {
   const check = async (hits: readonly NativeSearchHit[]): Promise<ReadonlyMap<NativeSearchHit, IndexedSubject>> => {
     const { passed, relationRejected, textRejected } = await options.readSource(() =>
       checkHits(options.source, hits, clauses, {
-        ...(options.preparedScope ? {} : { filter: options.filter, relationProperties, bookPrefix: true as const }),
+        ...(options.preparedScope || !options.filter
+          ? {}
+          : { filter: options.filter, relationProperties, bookPrefix: true as const }),
         candidateTermsDeadline: options.deadline,
         currentText: options.currentText,
       }),
@@ -114,6 +124,14 @@ export async function executeScopedSuggestions(options: {
       const acceptedScope = new Set(ids.filter((_, index) => evaluated.values[index] === true));
       accepted = new Map([...accepted].filter(([, subject]) => acceptedScope.has(subject.id)));
     }
+    if (options.resource) {
+      const candidates = [...accepted];
+      const values = await options.readSource(() =>
+        options.resource!.evaluate(candidates.map(([, subject]) => subject.id)),
+      );
+      if (values.length !== candidates.length) notReady();
+      accepted = new Map(candidates.filter((_, index) => values[index] === true));
+    }
     if (!options.admitCanonical) return accepted;
     const terminals = new Set((await options.admitCanonical([...accepted.values()])).map((subject) => subject.id));
     return new Map([...accepted].filter(([, subject]) => terminals.has(subject.id)));
@@ -121,6 +139,22 @@ export async function executeScopedSuggestions(options: {
 
   function remember(accepted: ReadonlyMap<NativeSearchHit, IndexedSubject>) {
     for (const [hit, subject] of accepted) if (!hitsById.has(subject.id)) hitsById.set(subject.id, hit);
+  }
+
+  async function verify(recheck: { hits: readonly NativeSearchHit[]; accepted: ReadonlyMap<string, string> }) {
+    const current = await check(recheck.hits);
+    if (
+      current.size !== recheck.accepted.size ||
+      [...current].some(([hit, subject]) => recheck.accepted.get(hit.id) !== subject.id)
+    )
+      restart();
+    return current;
+  }
+  async function verifyBinding() {
+    const revalidate = options.resource?.revalidate;
+    if (revalidate) await options.readSource(revalidate);
+    if (!(await options.releaseIsCurrent())) restart();
+    if ((await options.freshGeneration()) !== options.generation) restart();
   }
 
   async function complete(
@@ -139,24 +173,33 @@ export async function executeScopedSuggestions(options: {
       if (!hit) return restart();
       return hit;
     });
-    const current = await check(recheck?.hits ?? shownHits);
-    if (
-      recheck &&
-      (current.size !== recheck.accepted.size ||
-        [...current].some(([hit, subject]) => recheck.accepted.get(hit.id) !== subject.id))
-    )
-      restart();
+    const current = recheck ? await verify(recheck) : await check(shownHits);
     for (const [index, hit] of shownHits.entries()) {
       const subject = current.get(hit);
       if (!subject || !isDeepStrictEqual(options.project(subject), response.subjects[index])) restart();
     }
-    if (!(await options.releaseIsCurrent())) restart();
-
-    if ((await options.freshGeneration()) !== options.generation) restart();
+    await verifyBinding();
     await finish();
     return response;
   }
 
+  if (options.readProgress) {
+    const recheck = { hits: [] as NativeSearchHit[], accepted: new Map<string, string>() };
+    return options.readProgress({
+      async check(hits) {
+        const accepted = await check(hits);
+        remember(accepted);
+        recheck.hits.push(...hits);
+        for (const [hit, subject] of accepted) recheck.accepted.set(hit.id, subject.id);
+        return accepted;
+      },
+      async verify() {
+        await verify(recheck);
+        await verifyBinding();
+      },
+      deliver: (values, finish) => complete(values, finish, recheck),
+    });
+  }
   if (options.readTerminal) {
     const hits: NativeSearchHit[] = [];
     const acceptedIds = new Map<string, string>();

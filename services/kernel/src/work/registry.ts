@@ -13,6 +13,7 @@ import type { WorkService } from './contract/index.ts';
 
 export type { WorkService } from './contract/index.ts';
 export { startPageService } from './polling.ts';
+export type { PageLag } from '../events/relay-health.ts';
 
 export type WorkerAuthorization = Readonly<{ access: Access; readConsent: CurrentConsentReader }>;
 

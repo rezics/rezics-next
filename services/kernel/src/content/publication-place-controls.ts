@@ -6,7 +6,7 @@ import { GrantDeniedError } from '../access/contract/index.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
+import { defineRateLimit, previewRead, type createApp } from '../http/route-metadata.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { Actor } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
@@ -611,6 +611,7 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
         response: { 200: withHeaders(pinAdvice, sessionHeader()), ...failures() },
         detail: {
           ...privateOperation,
+          ...previewRead(),
           operationId: 'publication_place.inspect_pin_advice',
           'x-action': 'board:pin_advice',
           security: accountSecurity,

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { runSelectedFollowsWitness } from './support/selected-follows.ts';
 
-test('staged native selection guards writes and retains identity scope through publication', async () => {
+test('native selection guards writes and retains identity scope through publication', async () => {
   const observations = await runSelectedFollowsWitness({ reserveAdoptions: true, reserveIdentityAdmission: true });
   const report = JSON.stringify(observations, null, 2);
   expect(

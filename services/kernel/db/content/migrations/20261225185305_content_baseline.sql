@@ -2386,7 +2386,7 @@ CREATE TABLE content.conversation_activity_episode (
     security_revision bigint NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
-    public_eligible boolean DEFAULT false NOT NULL,
+    included_generation bigint,
     source_event_seq integer DEFAULT 0 NOT NULL,
     coverage_state text DEFAULT 'uncovered'::text NOT NULL,
     coverage_generation bigint DEFAULT 1 NOT NULL,
@@ -2403,7 +2403,10 @@ CREATE TABLE content.conversation_activity_episode (
     repair_generation bigint,
     repair_after_created_at timestamp with time zone,
     repair_after_post_id uuid,
-    repair_missing_publication boolean DEFAULT false CONSTRAINT conversation_activity_episo_repair_missing_publication_not_null NOT NULL,
+    repair_through_created_at timestamp with time zone,
+    repair_through_post_id uuid,
+    repair_pending_since timestamp with time zone,
+    repair_restarts bigint,
     repair_source_epoch integer,
     repair_source_position bigint,
     CONSTRAINT conversation_activity_episode_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
@@ -2418,6 +2421,7 @@ CREATE TABLE content.conversation_activity_episode (
     CONSTRAINT conversation_activity_episode_coverage_position_check CHECK ((coverage_position >= 0)),
     CONSTRAINT conversation_activity_episode_coverage_state_check CHECK ((coverage_state = ANY (ARRAY['uncovered'::text, 'repairing'::text, 'current'::text, 'unrecoverable'::text]))),
     CONSTRAINT conversation_activity_episode_repair_cursor_check CHECK (((repair_after_created_at IS NULL) = (repair_after_post_id IS NULL))),
+    CONSTRAINT conversation_activity_episode_repair_end_check CHECK (((repair_through_created_at IS NULL) = (repair_through_post_id IS NULL))),
     CONSTRAINT conversation_activity_episode_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT conversation_activity_episode_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT conversation_activity_episode_source_epoch_check CHECK ((source_epoch > 0)),
@@ -2737,6 +2741,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     version bigint NOT NULL,
     title text,
@@ -2745,7 +2750,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     CONSTRAINT hosted_chapter_language_binding_check CHECK (((target IS NULL) OR (content.valid_hosted_language_target(catalogue_id, target) IS TRUE))),
     CONSTRAINT hosted_chapter_language_binding_check1 CHECK ((((target IS NULL) AND (title IS NULL) AND (NOT title_redacted)) OR ((target IS NOT NULL) AND (((title IS NOT NULL) AND (NOT title_redacted)) OR ((title IS NULL) AND title_redacted))))),
     CONSTRAINT hosted_chapter_language_binding_title_check CHECK ((length(title) BETWEEN 1 AND 256)),
-    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version > 0)),
+    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version >= draft_start)),
     CONSTRAINT hosted_chapter_language_binding_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, language, version)
 );
 
@@ -2753,11 +2758,12 @@ CREATE TABLE content.hosted_chapter_language_key (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     first_version bigint NOT NULL,
-    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK ((first_version > 0)),
+    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK (((draft_start > 0) AND (first_version >= draft_start))),
     CONSTRAINT hosted_chapter_language_key_language_check CHECK ((length(language) BETWEEN 1 AND 63)),
-    CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, language)
+    CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, draft_start, language)
 );
 
 CREATE TABLE content.hosted_chapter_language_namespace (
@@ -4203,6 +4209,21 @@ CREATE TABLE content.notice_seen (
     CONSTRAINT notice_seen_pkey PRIMARY KEY (route, account_id)
 );
 
+CREATE TABLE content.notice_seen_command (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    operation text NOT NULL,
+    receipt_key text NOT NULL,
+    notice_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT notice_seen_command_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT notice_seen_command_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
+    CONSTRAINT notice_seen_command_operation_check CHECK ((operation = ANY (ARRAY['notifications.mark_seen'::text, 'notifications.mark_one_seen'::text]))),
+    CONSTRAINT notice_seen_command_receipt_key_check CHECK ((receipt_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'::text)),
+    CONSTRAINT notice_seen_command_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT notice_seen_command_pkey PRIMARY KEY (route, account_id, operation, receipt_key)
+);
+
 CREATE TABLE content.operation (
     route integer NOT NULL,
     operation_id uuid NOT NULL,
@@ -5213,7 +5234,11 @@ CREATE TABLE content.report_outcome_work (
     after_at timestamp with time zone NOT NULL,
     after_id uuid NOT NULL,
     done boolean NOT NULL,
+    continuation_id uuid,
+    subject_id uuid,
+    decided_at timestamp with time zone NOT NULL,
     CONSTRAINT report_outcome_work_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT report_outcome_work_continuation CHECK ((done = (continuation_id IS NULL))),
     CONSTRAINT report_outcome_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT report_outcome_work_pkey PRIMARY KEY (route, decision_id)
 );
@@ -5238,6 +5263,8 @@ CREATE TABLE content.report_target (
     report_route integer NOT NULL,
     report_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
+    revision_id uuid,
+    pending boolean DEFAULT true NOT NULL,
     CONSTRAINT report_target_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK ((report_route BETWEEN 0 AND 65535)),
@@ -5814,7 +5841,9 @@ CREATE INDEX conversation_activity_live_prefix_idx ON content.conversation_activ
 
 CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_activity_episode (route, thread_id) WHERE opening;
 
-CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, contributed_at DESC, post_id DESC) WHERE (native_eligible AND public_eligible AND (contributed_at IS NOT NULL));
+CREATE INDEX conversation_activity_pending_time_idx ON content.conversation_activity_episode (repair_pending_since, route, thread_id) WHERE (opening AND (repair_pending_since IS NOT NULL));
+
+CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE (included_generation IS NOT NULL);
 
 CREATE INDEX conversation_activity_public_post_page_idx ON content.post (route, thread_id, created_at, post_id) WHERE ((availability = 'available'::text) AND (visibility = 'published'::text) AND (NOT author_erased));
 
@@ -5854,7 +5883,7 @@ CREATE INDEX feed_inbox_retention_due ON content.feed_inbox (occurred_at, partit
 
 CREATE INDEX hosted_catalogue_subject_page_idx ON content.hosted_catalogue_subject (route, subject_id, catalogue_id) WHERE active;
 
-CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key (route, catalogue_id, occurrence_id, first_version, language);
+CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key (route, catalogue_id, occurrence_id, draft_start, first_version, language);
 
 CREATE INDEX hosted_chapter_language_snapshot_page ON content.hosted_chapter_language_snapshot (route, catalogue_id, namespace_id, occurrence_id, first_version, language);
 
@@ -6018,6 +6047,10 @@ CREATE INDEX notice_route_created_idx ON content.notice (route, created_at, noti
 
 CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice (route, kind, source_id, recipient_id);
 
+CREATE INDEX notice_seen_command_retention_due ON content.notice_seen_command (created_at, route);
+
+CREATE INDEX notice_seen_command_route_created_idx ON content.notice_seen_command (route, created_at, account_id, operation, receipt_key);
+
 CREATE INDEX operation_erasure_actor ON content.operation (actor_account_id, route, operation_id);
 
 CREATE INDEX operation_erasure_author ON content.operation (author_account_id, route, operation_id);
@@ -6128,7 +6161,13 @@ CREATE INDEX report_erasure_resolver ON content.report (resolved_by, route, repo
 
 CREATE INDEX report_erasure_target ON content.report (target_kind, target_id, route, report_id);
 
+CREATE UNIQUE INDEX report_outcome_continuation_idx ON content.report_outcome_work (route, continuation_id) WHERE (continuation_id IS NOT NULL);
+
 CREATE INDEX report_reporter_received_page ON content.report_reporter (route, reporter_account_id, created_at DESC, report_id DESC) WHERE (created_at IS NOT NULL);
+
+CREATE INDEX report_target_open_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) WHERE pending;
+
+CREATE INDEX report_target_open_revision_idx ON content.report_target (route, target_kind, target_id, revision_id, created_at DESC, report_id DESC) WHERE pending;
 
 CREATE INDEX report_target_page_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
 
@@ -6660,8 +6699,8 @@ ALTER TABLE content.hosted_catalogue
 
 ALTER TABLE content.hosted_chapter_language_binding
     ADD CONSTRAINT hosted_chapter_language_bindi_route_catalogue_id_occurrenc_fkey
-    FOREIGN KEY (route, catalogue_id, occurrence_id, language)
-    REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, language) ON DELETE CASCADE;
+    FOREIGN KEY (route, catalogue_id, occurrence_id, draft_start, language)
+    REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, draft_start, language) ON DELETE CASCADE;
 
 ALTER TABLE content.hosted_chapter_language_key
     ADD CONSTRAINT hosted_chapter_language_key_route_catalogue_id_occurrence__fkey

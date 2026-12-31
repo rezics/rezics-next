@@ -26,6 +26,10 @@ binding. A changed match restarts the read. The signed cursor advances across a 
 when the final join removes every candidate. The [Zone adapter](../game-genre.ts) uses the same proof and
 reserves per-batch identity, witness, seek, statement and byte allowances inside the caller's work budget.
 
+## Name-ordered Book lists
+
+[Type-list continuation](recovery.md#catalogue-continuation) and character bands share the PIT window budget.
+
 ## Book character bands
 
 A typed quantity may have no exact double. The general decimal query therefore nominates all
@@ -51,7 +55,7 @@ pays for two windows and `2s + 2` candidates. The 1,000 raw candidate ceiling st
 to ordinary segments. A scored preparation has a separate, resumable physical frontier.
 An incomplete build cannot report a partial order or certify an empty result.
 
-[Next](../subject-character-resume.sql) locks the observation and checks its latest work,
+[Next](../subject-catalogue-resume.sql) locks the observation and checks its latest work,
 finished execution, consumed prefix, rounds, charge and ceiling. Only then can another page
 start on the retained cut. Each window pays again for any unconsumed suffix. Check current
 [Book text and counts](../../semantic/search-candidate-page.ts) in a bounded batch where
@@ -217,6 +221,10 @@ current identities and disclosure. A stale cursor cannot reset work or retire th
 For [1,001 Book, Series or Edition results](../../../test/search/subject-literal-pages.test.ts) and 20 slots,
 49 × 41 + 21 + 1 = 2,031 candidates over 51 pages without rejects. Count the 42-candidate
 allowance per page. Charge a replacement when the old observation cannot be used.
+
+**Grouped titles.** Charge at most one [Work probe](../public-filter-literal-titles.sql)
+per nominated Edition plus [checkpoint and reload](recovery.md#grouped-title-continuation)
+costs. The same two ranked seeks and `2s + 2` candidates include all reloaded survivors.
 
 **Ready handoff.** For a warm base release and a transferred generation-one literal,
 [First](../subject-literal-delivery.sql) reads the exact registration, observation, target

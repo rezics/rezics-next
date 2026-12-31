@@ -142,7 +142,7 @@ export async function receiveMainLifecycle(pool: Pool, partition: number, read: 
     runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => {
       if (last.erasure) await tx.query('SET LOCAL synchronous_commit = on');
       await save(tx);
-      const records = page.rows.map((row) => ({ ...row, route: routeOf(row.accountId) }));
+      const records = page.rows.map((row, slot) => ({ ...row, slot, route: routeOf(row.accountId) }));
       const params = nativeQueryValues(project, {
         partition_no: partition,
         records: jsonArrayParameter(records),

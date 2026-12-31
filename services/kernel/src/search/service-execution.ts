@@ -121,6 +121,7 @@ import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source
 import { compileText, parseText, positiveText } from './text.ts';
 import { publicCatalogueKindCounts } from './kind-count-proof.ts';
 import { bookTitleQuery, groupedBookEditions } from './book-title-results.ts';
+import { openSubjectPage } from './subject-page-progress.ts';
 import type { TitleWorkCandidates } from './public-filter-coverage-page.ts';
 import { collectUsefulPage } from './useful-page.ts';
 import { finishPublicFilterPit } from './public-filter-consumer.ts';
@@ -142,6 +143,9 @@ import { ownSubjectRequest } from './service-request.ts';
 import { readRealmPage } from './realm-rating-page.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
 import { readCollectionSearch } from './collection-search.ts';
+import { mandatorySuggestionTypes } from './public-suggestion-input.ts';
+import { prepareSuggestionResource, suggestionCollection, type SuggestionResource } from './suggestion-resource.ts';
+import { readScopedSuggestionPage } from './scoped-suggestion-page.ts';
 import { executeScopedSuggestions } from './scoped-suggestion.ts';
 import { boundMatchEvidencePage, compileMatchEvidence, projectMatchEvidence } from './match-evidence.ts';
 import { completeSuggestionWorkContext, type SuggestionWorkContextReader } from './suggestion-context.ts';
@@ -1481,7 +1485,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const directGeo = geo !== undefined;
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
-      const retained = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
+      const publicContinuation = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
       const rankedCursor = cursor?.ok ? typeCollectionRankContinuation(cursor.after) : null;
       const requestedRankTypes =
         publicFilters &&
@@ -1504,25 +1508,25 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           rankedCursor.after.length !== (previewDay === undefined ? 3 : 2))
       )
         throw new ProblemError('search_restart_required');
-      if (publicFilters && cursor && !directGeo && !retained && !rankedCursor)
+      if (publicFilters && cursor && !directGeo && !publicContinuation && !rankedCursor)
         throw new ProblemError('search_restart_required');
-      if (directGeo && retained) throw new ProblemError('search_restart_required');
-      if (!publicFilters && retained) throw new ProblemError('search_restart_required');
+      if (directGeo && publicContinuation) throw new ProblemError('search_restart_required');
+      if (!publicFilters && publicContinuation) throw new ProblemError('search_restart_required');
       // Authenticate the original operation/request/viewer before reading dynamic rating metadata.
       const rating = sort === 'rating' ? await ratingEpoch() : undefined;
       if (
-        retained &&
+        publicContinuation &&
         (rating
-          ? !retained.rating ||
-            retained.rating.questionId !== rating.questionId ||
-            retained.rating.populationId !== rating.populationId ||
-            retained.rating.priorEpoch !== rating.priorEpoch
-          : retained.rating !== undefined)
+          ? !publicContinuation.rating ||
+            publicContinuation.rating.questionId !== rating.questionId ||
+            publicContinuation.rating.populationId !== rating.populationId ||
+            publicContinuation.rating.priorEpoch !== rating.priorEpoch
+          : publicContinuation.rating !== undefined)
       )
         throw new ProblemError('search_restart_required');
       let ratingPhase: RatingPhase | undefined;
       if (rating) {
-        if (request.cursor !== undefined && !retained) {
+        if (request.cursor !== undefined && !publicContinuation) {
           const decoded = await decodeRatingCursor(
             cursors,
             inexact ? lowerBoundBinding : binding,
@@ -1545,6 +1549,35 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         ? (bookPage.generation ??= indexRequest(aliasGeneration))
         : indexRequest(aliasGeneration));
       if (cursor && cursor.generation !== generation) throw new ProblemError('search_restart_required');
+      const title =
+        !geo && !preparedScope && !readContext?.savedCollection && !rating
+          ? bookTitleQuery(request.text, sort, admitted)
+          : undefined;
+      const titlePage =
+        title &&
+        source.readCompleteWorkLinks &&
+        rankedCatalogue &&
+        publicFilters &&
+        (!publicContinuation || publicContinuation.scoredLiteral)
+          ? await sourceRequest(() =>
+              openSubjectPage(
+                pool,
+                deadline,
+                {
+                  binding,
+                  releaseBinding,
+                  target: subjectIndexName(prefix, generation),
+                  title,
+                  limit,
+                  viewer: readContext?.bookViewer?.actor,
+                  cursor: request.cursor,
+                },
+                limit,
+                request.cursor !== undefined,
+              ),
+            )
+          : undefined;
+      const retained = titlePage?.prior?.continuation ?? publicContinuation;
       if (
         retained &&
         (retained.queried.consumer.physicalTarget !== subjectIndexName(prefix, generation) ||
@@ -1619,6 +1652,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           : undefined;
       const terminalKeyword = !request.cursor && directKeyword;
       const canReadTerminal =
+        !retained &&
         !characterSearch &&
         !geo &&
         !request.cursor &&
@@ -1920,11 +1954,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         return readable;
       };
-      const title =
-        !geo && !preparedScope && !readContext?.savedCollection && !rating
-          ? bookTitleQuery(request.text, sort, admitted)
-          : undefined;
       const titleChecks: (() => Promise<boolean>)[] = [];
+      const closeTitleChecks = async () => {
+        for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
+      };
       const checkTitleCandidates = async (
         hits: readonly NativeSearchHit[],
         titleWorks?: TitleWorkCandidates,
@@ -1942,6 +1975,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           title,
           subjects: checked,
           match: matcher.matchesText,
+          ...(titlePage && { trackParent: titlePage.track }),
           async more(ids) {
             const nominees = await titleWorks?.(ids);
             if (!nominees?.length) return new Map();
@@ -1951,6 +1985,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           closing: titleChecks,
         });
         canonicalIds = original;
+        if (titlePage) {
+          for (const subject of checked.values()) titlePage.track(subject.id);
+          if (viewer) titlePage.track(viewer.actor.accountId);
+        }
         return grouped.size ? new Map([...checked].filter(([, subject]) => !grouped.has(subject.id))) : checked;
       };
       if (
@@ -2245,7 +2283,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 !title &&
                 sort === 'name' &&
                 isBookPreviewWindow(request);
-              const page = await readPublicSearchPage({
+              const page = await readPublicSearchPage<IndexedSubject>({
                 operations: installed,
                 context,
                 plan: capturePlan,
@@ -2253,6 +2291,31 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 ...(runtime && { releaseExhausted: runtime.releaseExhausted }),
                 ...(preparePublic ? { prepare: preparePublic } : {}),
                 ...(retained ? { continuation: retained } : {}),
+                ...(titlePage && {
+                  pendingPage: {
+                    ids: titlePage.prior?.ids ?? [],
+                    ...(titlePage.complete && { complete: titlePage.complete }),
+                    async restore(hits) {
+                      const checked = await checkCandidates(hits);
+                      return hits.map((hit) => {
+                        const subject = checked.get(hit);
+                        if (!subject || subject.id !== hit.id) throw new ProblemError('search_restart_required');
+                        return subject;
+                      });
+                    },
+                    async checkpoint(continuation, values) {
+                      const progress = await sourceRequest(() =>
+                        titlePage.checkpoint(
+                          continuation,
+                          values.map(({ id }) => id),
+                        ),
+                      );
+                      await closeTitleChecks();
+                      await assertCurrentRelease();
+                      return progress;
+                    },
+                  },
+                }),
                 check: (hits, works, firstPitWindow) =>
                   preview && firstPitWindow
                     ? checkCandidates(hits, (pool, subjects) =>
@@ -2676,9 +2739,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           )
             throw new ProblemError('search_restart_required');
         }
-        if (!terminal) {
-          for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
-        }
+        if (!terminal) await closeTitleChecks();
         const assertAlias = async () => {
           if ((await indexRequest(freshAliasGeneration)) !== generation)
             throw new ProblemError('search_restart_required');
@@ -2703,6 +2764,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         published = true;
         return response;
+      } catch (error) {
+        if (titlePage?.prior && error instanceof ProblemError && error.code === 'search_restart_required') {
+          await sourceRequest(titlePage.discard);
+          if (!request.cursor) throw indexNotReady();
+        }
+        throw error;
       } finally {
         try {
           // Hydration/cursor failures still release the SAME page use. Disposing
@@ -2972,29 +3039,35 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         return observed.as_of;
       };
       currentTextDisclosure = disclosure.currentText(subjectIndexName(prefix, generation));
-      let parsed = read?.filter === undefined ? undefined : requestPlanner.admit({ filter: read.filter }).filter;
-      const current = parsed || read?.creativeWorks ? await readActiveRelease() : undefined;
+      const request = read?.filter === undefined ? undefined : requestPlanner.admit({ filter: read.filter }, true);
+      let parsed = request?.filter;
+      const current = request || read?.creativeWorks ? await readActiveRelease() : undefined;
+      if (request && !current) throw indexNotReady();
+      const collection = request?.collection ? suggestionCollection(request.collection, current!.release) : undefined;
       if (read?.creativeWorks) {
         // Resolve quote targets (including inherited work parts) against the release checked again at disclosure.
         if (!current) throw indexNotReady();
-        if (parsed) invalid('/picker', 'invalid_format');
+        if (request) invalid('/picker', 'invalid_format');
         const works = Object.keys(current.release.types).filter((type) => quotationSource(current.release, type));
         if (!works.length) throw indexNotReady();
         parsed = requestPlanner.admit({ filter: { type: { in: works } } }).filter;
       }
-      const admitted = parsed ? await admitQuery(undefined, parsed, current?.release, false) : undefined;
-      const catalogue = admitted === undefined ? undefined : catalogueFilter(admitted);
-      if (parsed && !admitted) throw indexNotReady();
-      if (admitted && !publicFilters) throw indexNotReady();
+      const admitted = parsed ? await admitQuery(undefined, parsed, current?.release, false) : collection?.residual;
+      const realm = admitted && containsRealmPredicate(admitted) ? (admitted as DiscoveryFilterDocument) : undefined;
+      const catalogue = admitted === undefined || realm ? undefined : catalogueFilter(admitted);
+      if (request && !admitted && !collection) throw indexNotReady();
+      if ((admitted || collection) && !publicFilters) throw indexNotReady();
 
-      if (admitted && publicFilters) {
+      if ((admitted || collection) && publicFilters) {
         if (!current) throw indexNotReady();
         const context = { deadline: contextDeadline };
         const runtime = publicFilters();
+        const catalogueTypes = admitted ? mandatorySuggestionTypes(admitted) : undefined;
         const plan = {
           purpose: 'suggest' as const,
           prefix: q,
           size: 2 * limit + 1,
+          ...(catalogueTypes && { catalogueTypes }),
           generation,
           filterDocument: undefined,
           text: undefined,
@@ -3002,6 +3075,26 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         let scope: ReturnType<typeof createSearchScopeForService> | undefined;
         let preparedScope: Awaited<ReturnType<NonNullable<typeof scope>['prepare']>> | undefined;
         let scopeWork: ScopeWork | undefined;
+        let resource: SuggestionResource | undefined;
+        if (realm || collection) {
+          if (!read?.scope) throw indexNotReady();
+          const reader = read.scope;
+          scopeWork = new ScopeWork(scopeAllowance(700, randomUUID()));
+          resource = await sourceRequest(() =>
+            prepareSuggestionResource({
+              service,
+              pool,
+              clock,
+              reader,
+              work: scopeWork!,
+              release: current.digest,
+              windowSize: plan.size,
+              ...(library && { library }),
+              ...(realm && { realm }),
+              ...(collection && { collectionId: collection.collectionId }),
+            }),
+          );
+        }
         if (catalogue && containsOwnerPredicate(catalogue)) {
           if (!read?.scope) throw indexNotReady();
           scope = createSearchScopeForService(service, read.scope);
@@ -3015,7 +3108,33 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           scopeWork.native(scope.work(preparedScope));
         }
         let completed: Awaited<ReturnType<typeof completeSuggestionWorkContext<Result>>> | undefined;
+        const actor = read?.scope?.actor;
+        const residual = resource || !catalogueTypes || !catalogue || !('type' in catalogue);
         const response = await executeScopedSuggestions({
+          ...(residual && {
+            readProgress: (callbacks) =>
+              readScopedSuggestionPage({
+                ...callbacks,
+                pool,
+                runtime,
+                context,
+                plan: { ...plan, pageSize: limit },
+                ...(resource?.individualMembership && { individualMembership: true as const }),
+                release: current.digest,
+                binding: {
+                  prefix,
+                  admitted,
+                  collection: collection?.collectionId,
+                  languages: options.languages,
+                  actor,
+                  basis: resource?.basis ?? preparedScope?.basis,
+                },
+                ...(actor?.kind === 'account' && { viewer: actor.accountId }),
+                ...(preparePublic && { prepare: preparePublic }),
+                readSource: sourceRequest,
+                readIndex: indexRequest,
+              }),
+          }),
           ...(runtime.readScopedSuggestion
             ? {
                 readTerminal: (receive) => indexRequest(() => runtime.readScopedSuggestion!(plan, context, receive)),
@@ -3048,7 +3167,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           deadline: context.deadline,
           limit,
           generation,
-          filter: catalogue!,
+          ...(catalogue && { filter: catalogue }),
+          ...(resource && { resource }),
           release: current.release,
           source,
           currentText: (subject) => requireCurrentTextMatch(currentTextDisclosure!.matchesPrefix(subject, q)),

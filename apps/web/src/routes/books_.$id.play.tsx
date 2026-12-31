@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { bookPreferenceFromSearch, exactChapter, type HostedBookSearch } from '../books/reader/address';
 import { readHostedBookVisit } from '../books/reader/native-visit';
-import { narrataPlayLabel, parsePlaySearch } from '../narrata/play-route';
+import { narrataPlayLabel, parsePlaySearch, renewPlayWindow } from '../narrata/play-route';
 import { PublishedPlayback } from '../narrata/playback';
 import { getLocale } from '../paraglide/runtime';
 import { pageHead } from '../shell/head';
@@ -72,7 +72,7 @@ function NarrataPlayRoute() {
           replace: true,
           resetScroll: false,
           search: {
-            ...search,
+            ...renewPlayWindow(search),
             language: language ?? 'automatic',
             preferred: preferredLanguages.length ? preferredLanguages.join(',') : undefined,
           },

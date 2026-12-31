@@ -1,5 +1,11 @@
-import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
-import { patchedTerms, termFields, type TermEdit, type TermField, type Terms, type TermsPatch } from './subject-terms';
+import {
+  reviewTermsPatch,
+  termFields,
+  type TermEdit,
+  type TermField,
+  type Terms,
+  type TermsPatch,
+} from './subject-terms';
 
 export type TermPresence = { present: false } | { present: true; value: string | readonly string[] };
 export type ResolutionKind = 'current' | 'draft' | 'replacement';
@@ -122,9 +128,7 @@ export function applyTermResolutions(
   current: Terms,
   choices: Readonly<Record<string, ResolutionKind>>,
   replacements: Readonly<Record<string, TermEdit>>,
-): {
-  patch: TermsPatch;
-  errors: Violation[];
+): ReturnType<typeof reviewTermsPatch> & {
   unresolved: TermFieldChange[];
   omittedLanguages: string[];
   removals: { language: string; field: TermField }[];
@@ -161,8 +165,7 @@ export function applyTermResolutions(
     ),
   );
   return {
-    patch,
-    errors: checkSubjectStructure(patchedTerms(current, patch)).violations,
+    ...reviewTermsPatch(current, patch),
     unresolved,
     omittedLanguages: [...stored].filter((language) => !patchedLanguages.has(language)),
     removals,

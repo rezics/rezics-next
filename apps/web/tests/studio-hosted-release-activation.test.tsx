@@ -23,6 +23,7 @@ import {
 } from '../src/studio/hosted-release-activation-contract';
 import { createHostedReleaseActivationTransport } from '../src/studio/hosted-release-activation-native';
 import { HostedReleaseActivationVisit, preparedActivationReview } from '../src/studio/hosted-release-activation';
+import { sealedStageLocator } from '../src/studio/hosted-release-preparation-locator';
 import { HostedReleasePreparationVisit } from '../src/studio/hosted-release-preparation';
 import { activationCopy } from '../src/studio/hosted-release-activation-copy';
 import { comparisonCopy } from '../src/studio/hosted-release-comparison-copy';
@@ -719,7 +720,12 @@ function bodyPin(title: string, revision: number, isDefault = false): Comparison
 test('the writer opens the sealed comparison, retries the exact sparse page, and sees the native language changes', async () => {
   const f = fixture();
   let failed = false;
+  let retryFirst = false;
   const readComparison = mock(async (input: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (input.cursor === null && failed && !retryFirst) {
+      retryFirst = true;
+      return { ok: false, error: { kind: 'unavailable', message: 'First page unavailable' } };
+    }
     if (input.cursor === null)
       return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'sparse-next' } };
     if (!failed) {
@@ -763,12 +769,10 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     const report = within(getByRole(container, 'region', { name: copy.heading }));
     expect(readComparison).not.toHaveBeenCalled();
     await act(async () => report.getByRole('button', { name: copy.first }).click());
-    expect(report.getByText(copy.empty)).toBeDefined();
     expect(readComparison).toHaveBeenCalledWith(
       { ...comparisonRequestAnchors, expectedViewer: owner.viewer, cursor: null },
       expect.any(AbortSignal),
     );
-    await act(async () => report.getByRole('button', { name: /Next · Page 2/ }).click());
     expect(report.getByRole('alert').textContent).toBe(copy.failed);
     expect(getByRole(container, 'button', { name: activationCopy.en.start }).hasAttribute('disabled')).toBe(false);
     await act(async () => report.getByRole('button', { name: copy.retry }).click());
@@ -796,6 +800,13 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     expect(unavailable!.getByText(copy.unavailable)).toBeDefined();
     expect(unavailable!.queryByText(id(82))).toBeNull();
     expect(details!.getByText(copy.details)).toBeDefined();
+    await act(async () => report.getByRole('button', { name: /Previous · Page 1/ }).click());
+    expect(report.getByRole('alert').textContent).toBe(copy.failed);
+    await act(async () => report.getByRole('button', { name: copy.retry }).click());
+    expect(report.getByText(copy.empty)).toBeDefined();
+    await act(async () => report.getByRole('button', { name: /Next · Page 2/ }).click());
+    expect(readComparison.mock.calls.slice(-2).map(([input]) => input.cursor)).toEqual([null, 'sparse-next']);
+    expect(report.getByText(copy.removed)).toBeDefined();
     expect(f.calls).toHaveLength(0);
   } finally {
     await act(async () => {
@@ -981,4 +992,117 @@ test('a private original opening gives visibility guidance without publishing an
     visit.dispose();
     f.visit.dispose();
   }
+});
+
+test('after closing a tab, only the same selection reopens the last removal until restart', async () => {
+  const f = fixture();
+  const stage = sealedStageLocator(owner);
+  stage.remember(prepared.stageId);
+  const requests: Array<string | null> = [];
+  const readComparison = async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    requests.push(cursor);
+    // Simulate 99,999 selected and 100,000 previous ranks, 100 per empty step.
+    const page = cursor === null ? 0 : Number(cursor);
+    if (page < 1999) return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: String(page + 1) } };
+    return {
+      ok: true,
+      value: {
+        ...comparisonAnchors,
+        items: [{ occurrenceId: id(81), language: null, change: 'removed', before: bodyPin('Tail', 75), after: null }],
+        nextCursor: null,
+      },
+    };
+  };
+  const open = () => new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const original = open();
+  const reading = original.readComparison();
+  original.pauseComparison();
+  await reading;
+  expect(requests).toEqual([null]);
+  original.dispose();
+  window.sessionStorage.clear();
+  expect(stage.read()).toBe(prepared.stageId);
+  for (const changed of [
+    { candidateGenerationId: id(32) },
+    { sourceRevisionId: id(92), expectedHeadRevisionId: id(92) },
+    { expectedPublicationId: id(91) },
+  ]) {
+    const review = { ...f.options.review, ...changed };
+    const foreign = new HostedReleaseActivationVisit({
+      ...f.options,
+      owner: {
+        ...owner,
+        item: {
+          ...owner.item,
+          headRevisionId: review.expectedHeadRevisionId,
+          publicationId: review.expectedPublicationId,
+        },
+      },
+      review,
+      native: { ...f.native, readComparison },
+    });
+    await foreign.readComparison('resume');
+    expect(foreign.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+    foreign.dispose();
+  }
+  expect(requests).toEqual([null]);
+  const resumed = open();
+  await resumed.readComparison('resume');
+  expect(requests).toEqual([null, ...Array.from({ length: 1999 }, (_, i) => String(i + 1))]);
+  expect(resumed.snapshot()).toMatchObject({
+    comparison: { kind: 'ready', page: { items: [{ change: 'removed' }], nextCursor: null } },
+  });
+  // An explicit return stops on that empty page, including in the next visit.
+  await resumed.readComparison('previous');
+  expect(requests.at(-1)).toBe('1998');
+  resumed.dispose();
+  window.sessionStorage.clear();
+  const returned = open();
+  await returned.readComparison('resume');
+  expect(requests.slice(1999)).toEqual(['1999', '1998', '1998']);
+  await returned.readComparison('next');
+  returned.dispose();
+  const reopened = open();
+  await reopened.readComparison('resume');
+  expect(requests.slice(-2)).toEqual(['1999', '1999']);
+  const restart = reopened.readComparison();
+  reopened.dispose();
+  await restart;
+  const fresh = open();
+  expect(fresh.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+  fresh.dispose();
+  expect(f.calls).toHaveLength(0);
+  stage.forget(prepared.stageId);
+  f.visit.dispose();
+});
+
+test('a rejected saved position offers a fresh comparison without retrying the rejected seek', async () => {
+  const f = fixture();
+  const readComparison = mock(async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (cursor) return { ok: false, error: { kind: 'invalid', message: 'Position expired' } };
+    return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'expired' } };
+  });
+  const open = () => new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const first = open();
+  const reading = first.readComparison();
+  first.pauseComparison();
+  await reading;
+  first.dispose();
+  const visit = open();
+  await visit.readComparison('resume');
+  await mounted(async (container, root) => {
+    await act(async () => root.render(<HostedReleaseActivationView visit={visit} locale="en" />));
+    const copy = comparisonCopy.en;
+    const report = within(getByRole(container, 'region', { name: copy.heading }));
+    expect(report.getByRole('alert').textContent).toBe(copy.invalid);
+    expect(report.queryByRole('button', { name: copy.retry })).toBeNull();
+    expect(report.getByRole('button', { name: copy.back })).toBeDefined();
+  });
+  visit.dispose();
+  const reopened = open();
+  await reopened.readComparison('resume');
+  expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'expired']);
+  expect(reopened.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+  reopened.dispose();
+  f.visit.dispose();
 });

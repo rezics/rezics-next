@@ -158,6 +158,8 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       },
     });
   const matches = (item: Candidate['statement'], address: Record<string, unknown>) => {
+    if (item.property.id === 'schema:exampleOfWork' && publicRead.subject.type === 'bf:Instance')
+      return address.property === item.property.id && !address.target && !address.sameAs;
     const slotKey = release.properties[item.property.id]?.relation?.slotKey;
     const key = item.qualifiers.find((snak) => snak.property.id === slotKey);
     return (

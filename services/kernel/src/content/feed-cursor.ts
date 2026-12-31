@@ -125,6 +125,10 @@ export async function decodeFeedCursor(
       }) ||
       (value.resume !== null &&
         (typeof value.resume?.fingerprint !== 'string' || typeof value.resume.after !== 'string')) ||
+      (value.followingEvent !== undefined &&
+        (typeof value.following !== 'string' ||
+          typeof value.followingEvent !== 'string' ||
+          !/^\d{1,4}\.\d{1,10}\.\d{1,19}\.\d{1,3}$/.test(value.followingEvent))) ||
       (value.recentPrivate !== undefined &&
         (!Array.isArray(value.recentPrivate) || value.recentPrivate.length > FEED_RECENT_PRIVATE_LIMIT)) ||
       (value.ratingQuestionRevision !== undefined &&

@@ -1,5 +1,5 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
+import { MAX_SLOT_SELECTION, singleParentSlot } from '@rezics/definitions/contract';
 import { candidateContext, candidateFailure } from '../features/pages/visit-host-port';
 import type { CandidateFailure, CandidateWork } from '../features/pages/visit-host-port';
 
@@ -259,15 +259,22 @@ export async function readCandidates(
     // Public reading and private competition are independent. Neither uses per-value hydration.
     // Ordinary public GET carries Session continuity only; viewer authorization stays on competition.
     const publicHeaders = session ? { headers: { 'rezics-session-token': session } } : undefined;
-    const [current, result] = await Promise.all([
-      client.subjects({ id }).get({ query: { context }, ...(publicHeaders ?? {}) }),
-      property
-        ? client.subjects({ id }).candidates.get({
-            query: { property, context, ...slot, limit: 20, ...(cursor ? { cursor } : {}) },
-            headers: { authorization, ...(session ? { 'rezics-session-token': session } : {}) },
-          })
-        : undefined,
-    ]);
+    const currentRead = client.subjects({ id }).get({ query: { context }, ...(publicHeaders ?? {}) });
+    const competition = async () => {
+      if (!property) return;
+      let address = slot;
+      // The draft target is useful to the picker even when every parent competes for one head.
+      if (address && property === 'schema:exampleOfWork') {
+        const holder = (await currentRead).data?.subject;
+        if (!holder || holder.id !== id || holder.context !== context) return;
+        if (singleParentSlot(property, holder.type)) address = undefined;
+      }
+      return client.subjects({ id }).candidates.get({
+        query: { property, context, ...address, limit: 20, ...(cursor ? { cursor } : {}) },
+        headers: { authorization, ...(session ? { 'rezics-session-token': session } : {}) },
+      });
+    };
+    const [current, result] = await Promise.all([currentRead, competition()]);
     if (!current.data || current.status !== 200) return candidateFailure(current.status);
     if (current.data.subject.id !== id || current.data.subject.context !== context) return candidateFailure(400);
     if (result && (!result.data || result.status !== 200)) return candidateFailure(result.status);

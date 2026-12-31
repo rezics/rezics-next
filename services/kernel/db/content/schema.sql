@@ -4041,7 +4041,7 @@ $$;
 CREATE FUNCTION content.project_save_storage() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE complete boolean;
+DECLARE complete boolean; reserved boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
     PERFORM content.set_file_usage(OLD.route,'save',OLD.storage_id,'account',OLD.account_id,'save',OLD.storage_id,NULL,
@@ -4049,12 +4049,13 @@ BEGIN
     RETURN OLD;
   END IF;
   complete := NEW.state='complete' AND NOT NEW.trashed;
+  -- Recovery keeps the full reservation, even for a discounted save. Irreversible
+  -- expiry releases it on the first page while remaining chunks stay measured.
+  reserved := NEW.trashed OR NEW.state='uploading';
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
-    -- Private recovery retains the declared reservation. Withdrawing a discounted
-    -- save must still work if this exceeds the current ceiling.
-    CASE WHEN complete THEN 0 ELSE NEW.size_bytes END,complete::int,(NOT complete)::int,
+    CASE WHEN reserved THEN NEW.size_bytes ELSE 0 END,complete::int,reserved::int,
     p_enforce=>NOT NEW.trashed AND NEW.state<>'expiring');
   RETURN NEW;
 END;
@@ -4920,7 +4921,12 @@ BEGIN
     UPDATE content.file_public_cost SET distribution_bytes=distribution_bytes+d,archive_bytes=archive_bytes+a
       WHERE stripe=r.route%128;
   END IF;
-  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0 THEN
+  -- A measured project keeps its pricing and undo history even when its last
+  -- child moves into private recovery. Detached children have their own IDs.
+  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0
+     AND NOT (r.category IN ('game','model','package') AND EXISTS (
+       SELECT FROM content.drive_node n WHERE n.id=r.resource_id AND n.route=r.route AND n.kind='project'
+     )) THEN
     DELETE FROM content.file_resource WHERE route=r.route AND category=r.category AND resource_id=r.resource_id;
     IF r.category NOT IN ('game','model','package','drive') THEN
       DELETE FROM content.file_charge_policy WHERE category=r.category AND scope='resource' AND scope_id=r.resource_id;
@@ -4992,6 +4998,11 @@ CREATE FUNCTION content.sync_drive_inventory() RETURNS trigger
 BEGIN
   IF TG_OP<>'INSERT' AND OLD.kind='project' AND OLD.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',OLD.workspace,OLD.category,OLD.route,-1);
+  END IF;
+  IF TG_OP='DELETE' AND OLD.kind='project' THEN
+    -- Terminal disposal has drained every attached file and reservation.
+    DELETE FROM content.file_resource WHERE route=OLD.route AND category=OLD.category AND resource_id=OLD.id
+      AND files=0 AND physical_bytes=0 AND used_bytes=0 AND reserved_bytes=0 AND reserved_files=0;
   END IF;
   IF TG_OP<>'DELETE' AND NEW.kind='project' AND NEW.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',NEW.workspace,NEW.category,NEW.route,1);
@@ -5735,7 +5746,7 @@ CREATE TABLE content.conversation_activity_episode (
     security_revision bigint NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
-    public_eligible boolean DEFAULT false NOT NULL,
+    included_generation bigint,
     source_event_seq integer DEFAULT 0 NOT NULL,
     coverage_state text DEFAULT 'uncovered'::text NOT NULL,
     coverage_generation bigint DEFAULT 1 NOT NULL,
@@ -5752,7 +5763,10 @@ CREATE TABLE content.conversation_activity_episode (
     repair_generation bigint,
     repair_after_created_at timestamp with time zone,
     repair_after_post_id uuid,
-    repair_missing_publication boolean DEFAULT false CONSTRAINT conversation_activity_episo_repair_missing_publication_not_null NOT NULL,
+    repair_through_created_at timestamp with time zone,
+    repair_through_post_id uuid,
+    repair_pending_since timestamp with time zone,
+    repair_restarts bigint,
     repair_source_epoch integer,
     repair_source_position bigint,
     CONSTRAINT conversation_activity_episode_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
@@ -5767,6 +5781,7 @@ CREATE TABLE content.conversation_activity_episode (
     CONSTRAINT conversation_activity_episode_coverage_position_check CHECK ((coverage_position >= 0)),
     CONSTRAINT conversation_activity_episode_coverage_state_check CHECK ((coverage_state = ANY (ARRAY['uncovered'::text, 'repairing'::text, 'current'::text, 'unrecoverable'::text]))),
     CONSTRAINT conversation_activity_episode_repair_cursor_check CHECK (((repair_after_created_at IS NULL) = (repair_after_post_id IS NULL))),
+    CONSTRAINT conversation_activity_episode_repair_end_check CHECK (((repair_through_created_at IS NULL) = (repair_through_post_id IS NULL))),
     CONSTRAINT conversation_activity_episode_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT conversation_activity_episode_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT conversation_activity_episode_source_epoch_check CHECK ((source_epoch > 0)),
@@ -6499,6 +6514,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     version bigint NOT NULL,
     title text,
@@ -6507,7 +6523,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     CONSTRAINT hosted_chapter_language_binding_check CHECK (((target IS NULL) OR (content.valid_hosted_language_target(catalogue_id, target) IS TRUE))),
     CONSTRAINT hosted_chapter_language_binding_check1 CHECK ((((target IS NULL) AND (title IS NULL) AND (NOT title_redacted)) OR ((target IS NOT NULL) AND (((title IS NOT NULL) AND (NOT title_redacted)) OR ((title IS NULL) AND title_redacted))))),
     CONSTRAINT hosted_chapter_language_binding_title_check CHECK (((length(title) >= 1) AND (length(title) <= 256))),
-    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version > 0))
+    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version >= draft_start))
 );
 
 
@@ -6519,9 +6535,10 @@ CREATE TABLE content.hosted_chapter_language_key (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     first_version bigint NOT NULL,
-    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK ((first_version > 0)),
+    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK (((draft_start > 0) AND (first_version >= draft_start))),
     CONSTRAINT hosted_chapter_language_key_language_check CHECK (((length(language) >= 1) AND (length(language) <= 63)))
 );
 
@@ -8586,6 +8603,25 @@ CREATE TABLE content.notice_seen (
 
 
 --
+-- Name: notice_seen_command; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.notice_seen_command (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    operation text NOT NULL,
+    receipt_key text NOT NULL,
+    notice_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT notice_seen_command_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT notice_seen_command_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
+    CONSTRAINT notice_seen_command_operation_check CHECK ((operation = ANY (ARRAY['notifications.mark_seen'::text, 'notifications.mark_one_seen'::text]))),
+    CONSTRAINT notice_seen_command_receipt_key_check CHECK ((receipt_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'::text)),
+    CONSTRAINT notice_seen_command_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
 -- Name: operation; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -9779,7 +9815,11 @@ CREATE TABLE content.report_outcome_work (
     after_at timestamp with time zone NOT NULL,
     after_id uuid NOT NULL,
     done boolean NOT NULL,
+    continuation_id uuid,
+    subject_id uuid,
+    decided_at timestamp with time zone NOT NULL,
     CONSTRAINT report_outcome_work_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT report_outcome_work_continuation CHECK ((done = (continuation_id IS NULL))),
     CONSTRAINT report_outcome_work_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -9812,6 +9852,8 @@ CREATE TABLE content.report_target (
     report_route integer NOT NULL,
     report_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
+    revision_id uuid,
+    pending boolean DEFAULT true NOT NULL,
     CONSTRAINT report_target_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
@@ -11271,7 +11313,7 @@ ALTER TABLE ONLY content.hosted_chapter_language_binding
 --
 
 ALTER TABLE ONLY content.hosted_chapter_language_key
-    ADD CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, language);
+    ADD CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, draft_start, language);
 
 
 --
@@ -12168,6 +12210,14 @@ ALTER TABLE ONLY content.notice_finalization
 
 ALTER TABLE ONLY content.notice
     ADD CONSTRAINT notice_pkey PRIMARY KEY (route, notice_id);
+
+
+--
+-- Name: notice_seen_command notice_seen_command_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.notice_seen_command
+    ADD CONSTRAINT notice_seen_command_pkey PRIMARY KEY (route, account_id, operation, receipt_key);
 
 
 --
@@ -13275,10 +13325,17 @@ CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_ac
 
 
 --
+-- Name: conversation_activity_pending_time_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_activity_pending_time_idx ON content.conversation_activity_episode USING btree (repair_pending_since, route, thread_id) WHERE (opening AND (repair_pending_since IS NOT NULL));
+
+
+--
 -- Name: conversation_activity_public_latest_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode USING btree (route, thread_id, contributed_at DESC, post_id DESC) WHERE (native_eligible AND public_eligible AND (contributed_at IS NOT NULL));
+CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode USING btree (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE (included_generation IS NOT NULL);
 
 
 --
@@ -13782,7 +13839,7 @@ CREATE INDEX hosted_catalogue_subject_page_idx ON content.hosted_catalogue_subje
 -- Name: hosted_chapter_language_page; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key USING btree (route, catalogue_id, occurrence_id, first_version, language);
+CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key USING btree (route, catalogue_id, occurrence_id, draft_start, first_version, language);
 
 
 --
@@ -14701,6 +14758,20 @@ CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice USI
 
 
 --
+-- Name: notice_seen_command_retention_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_seen_command_retention_due ON content.notice_seen_command USING btree (created_at, route);
+
+
+--
+-- Name: notice_seen_command_route_created_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_seen_command_route_created_idx ON content.notice_seen_command USING btree (route, created_at, account_id, operation, receipt_key);
+
+
+--
 -- Name: operation_erasure_actor; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -15079,10 +15150,31 @@ CREATE INDEX report_erasure_target ON content.report USING btree (target_kind, t
 
 
 --
+-- Name: report_outcome_continuation_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX report_outcome_continuation_idx ON content.report_outcome_work USING btree (route, continuation_id) WHERE (continuation_id IS NOT NULL);
+
+
+--
 -- Name: report_reporter_received_page; Type: INDEX; Schema: content; Owner: -
 --
 
 CREATE INDEX report_reporter_received_page ON content.report_reporter USING btree (route, reporter_account_id, created_at DESC, report_id DESC) WHERE (created_at IS NOT NULL);
+
+
+--
+-- Name: report_target_open_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_target_open_idx ON content.report_target USING btree (route, target_kind, target_id, created_at DESC, report_id DESC) WHERE pending;
+
+
+--
+-- Name: report_target_open_revision_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX report_target_open_revision_idx ON content.report_target USING btree (route, target_kind, target_id, revision_id, created_at DESC, report_id DESC) WHERE pending;
 
 
 --
@@ -16665,7 +16757,7 @@ ALTER TABLE ONLY content.hosted_catalogue
 --
 
 ALTER TABLE ONLY content.hosted_chapter_language_binding
-    ADD CONSTRAINT hosted_chapter_language_bindi_route_catalogue_id_occurrenc_fkey FOREIGN KEY (route, catalogue_id, occurrence_id, language) REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, language) ON DELETE CASCADE;
+    ADD CONSTRAINT hosted_chapter_language_bindi_route_catalogue_id_occurrenc_fkey FOREIGN KEY (route, catalogue_id, occurrence_id, draft_start, language) REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, draft_start, language) ON DELETE CASCADE;
 
 
 --

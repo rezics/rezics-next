@@ -10,13 +10,13 @@ export { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import type { Static } from 'typebox';
+import type { Static, TSchema } from 'typebox';
 
 import { ContributionAttributionSchema } from '../access/contract/contribution-attribution.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { SitemapQuerySchema, SitemapBoardPageSchema } from '../content/schemas.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, previewRead, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
@@ -585,11 +585,19 @@ const collectionPublicationParams = t.Object({ id: t.String({ format: 'uuid' }) 
 const memberParams = t.Object({ collectionId: id, memberId: id }, closed);
 const applicationParams = t.Object({ collectionId: id, memberId: id, appliedSubjectId: id }, closed);
 const applicationResponse = t.Object({ appliedSubjectId: id, present: t.Boolean() }, closed);
+const collectionRevisionTag = /^"([1-9][0-9]{0,9})"$/;
+// Keep each closed branch exclusive in Eden as well as in the JSON validator.
+function strictMemberUpdate<S extends TSchema>(schema: S) {
+  type Keys<T> = T extends unknown ? keyof T : never;
+  type Fields = Keys<Static<S>>;
+  type Exclusive<T> = T extends unknown ? T & { [K in Exclude<Fields, keyof T>]?: never } : never;
+  return strict(t.Unsafe<Exclusive<Static<S>>>(schema));
+}
 /** Member commands can bind the parent Collection reviewed by the caller. */
 function collectionMatch(request: Request) {
   const match = request.headers.get('if-match');
   if (match === null) return undefined;
-  const revision = /^"([1-9][0-9]{0,9})"$/.exec(match)?.[1];
+  const revision = collectionRevisionTag.exec(match)?.[1];
   if (!revision || Number(revision) > 2_147_483_647) throw new ProblemError('invalid_request');
   return Number(revision);
 }
@@ -945,7 +953,13 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       customMethod('/v1/collections/:collectionId', 'publish'),
       {
         params: collectionParams,
-        headers: headers(),
+        headers: t.Object({
+          [IDEMPOTENCY_HEADER]: t.String({
+            minLength: 3,
+            maxLength: 1024,
+            description: 'The decoded key cannot contain spaces.',
+          }),
+        }),
         body: strict(collectionPublishQueryRequestSchema),
         response: {
           200: strict(collectionPublicationStatusSchema),
@@ -1097,7 +1111,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         params: collectionParams,
         body: strict(t.Object(copySelectionBody, closed)),
         response: { 200: copyPreviewSchema, ...failures() },
-        detail: writeDetail('collection.copy_preview', 'collection:create'),
+        detail: { ...detail('collection.copy_preview', 'collection:create'), ...previewRead() },
       },
       async ({ params, body, actor, admission, job, set, request }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -2170,10 +2184,20 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       '/v1/collections/:collectionId/members/:memberId',
       {
         params: memberParams,
-        headers: headers(),
-        body: strict(
+        headers: t.Object({
+          ...headers().properties,
+          'if-match': t.Optional(
+            t.String({
+              pattern: collectionRevisionTag.source,
+              description:
+                'Quoted parent Collection revision from 1 to 2147483647, for example "7". Required for destination and choice changes. Optional for note edits.',
+            }),
+          ),
+        }),
+        body: strictMemberUpdate(
           t.Union([
-            t.Object({ note: nullableString, destination: t.Optional(t.Union([destinationSchema, t.Null()])) }, closed),
+            t.Object({ note: nullableString }, closed),
+            t.Object({ destination: t.Union([destinationSchema, t.Null()]) }, closed),
             t.Object(
               {
                 readingRevision,
@@ -2188,14 +2212,28 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           200: t.Object({ member: memberSchema, reading: t.Optional(readingSchema) }, closed),
           ...failures(),
         },
-        detail: writeDetail('collection_member.update', 'collection:update'),
+        detail: {
+          ...writeDetail('collection_member.update', 'collection:update'),
+          responses: {
+            200: {
+              description: 'Collection member updated',
+              headers: {
+                'Library-Collection-Revision': {
+                  description: 'The resulting parent revision, returned only when setting or clearing the destination.',
+                  required: false,
+                  schema: { type: 'string', pattern: '^[1-9][0-9]{0,9}$' },
+                },
+              },
+            },
+          },
+        },
       },
       async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
         set.headers['cache-control'] = 'private, no-store';
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         const revision = collectionMatch(request);
-        if ('choice' in body) {
+        if (body.choice !== undefined) {
           if (revision === undefined) throw new ProblemError('invalid_request');
           const result = await admission.run('normal', job, () =>
             mapped(() => write().updateMemberReading(actor, params.collectionId, params.memberId, body, key, revision)),

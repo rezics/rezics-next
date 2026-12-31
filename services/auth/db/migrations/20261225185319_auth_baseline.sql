@@ -4778,9 +4778,13 @@ CREATE INDEX auth_installation_owner ON public.auth_installation (account_id, id
 
 CREATE INDEX auth_installation_sessions ON public.auth_installation_session (installation_id);
 
+CREATE INDEX auth_kind_consent_active_sequence ON public.auth_kind_consent_dependency (enrollment_seq) WHERE active;
+
 CREATE INDEX auth_kind_consent_by_account_client ON public.auth_kind_consent_dependency (account_id, client_id, enrollment_seq) WHERE active;
 
 CREATE INDEX auth_kind_consent_by_client ON public.auth_kind_consent_dependency (client_id, enrollment_seq) WHERE active;
+
+CREATE INDEX auth_kind_consent_pending_turn ON public.auth_kind_consent_transition (updated_at, transition_id) WHERE (state = 'pending'::text);
 
 CREATE INDEX auth_kind_consent_transition_pending_client ON public.auth_kind_consent_transition (client_id, account_id, transition_id) WHERE (state <> 'applied'::text);
 

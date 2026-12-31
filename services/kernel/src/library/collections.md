@@ -228,6 +228,14 @@ require combined native verification.
   capture remains typed unavailability. The installed Semantic scoped-observation factory reads retained native
   scope state and revalidates the exact capture, committed revision and source; public-output observations use
   the native public-output capture contract. Missing or stale evidence does not become current/ready-empty.
+  Ordinary [membership checks](collection-source.ts) charge one current Semantic mapping per original and
+  one metered [reference and Access decision](../semantic/adapters/library-presentation.ts) per endpoint.
+  A self-mapping needs one reference. A redirect requires the exact directed pair and a live terminal.
+  A pending identity leaves membership unresolved. State checks every distinct original in the
+  complete group, including evidence for a newer clear.
+  Selection and closure share the caller's remaining allowance. The
+  [two-member fixture](../../test/library/canonical-source-runtime.test.ts) repeats both checks within
+  4 MiB and verifies that hiding either endpoint withdraws its member.
 - `collection-kind.ts` projects mixed defaults or stored explicit choices without member observations.
   Owner overrides bypass observation access. Metadata reads do not enqueue work. Raw-original input is one
   nine-axis Library plan (`COLLECTION_KIND_INPUT_DECLARATION`): admission, two collision reads, one predecessor

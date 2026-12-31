@@ -440,6 +440,19 @@ test('a native enrolled Kind consumer is fenced before consent/client authority 
     });
     expect(restoredEnrollment.status).toBe('enrolled');
     if (restoredEnrollment.status !== 'enrolled') throw new Error('Restored enrollment refused');
+    // Stop after one complete page, across a decimal-width boundary.
+    for (let index = 0; index < 100; index++) {
+      const result = await participant.enroll({ ...enrollmentInput, consumer: consumer('restore-' + index) });
+      expect(result.status).toBe('enrolled');
+    }
+    const activeReferences = async () =>
+      (
+        await database.query<{ reference_id: string }>(
+          'SELECT reference_id FROM auth_kind_consent_dependency WHERE active ORDER BY enrollment_seq',
+        )
+      ).rows.map((row) => row.reference_id);
+    const beforeRestore = await activeReferences();
+    expect(beforeRestore).toHaveLength(101);
     const holdRestore = pauseNext();
     const restoreChange = () =>
       writer.fenceAll({
@@ -458,8 +471,18 @@ test('a native enrolled Kind consumer is fenced before consent/client authority 
       }),
     ).toEqual({ status: 'unavailable' });
     holdRestore.resume();
-    let restoreResult = await firstRestore;
-    while (restoreResult.status === 'pending') restoreResult = await restoreChange();
+    const firstPage = await firstRestore;
+    expect(firstPage.status).toBe('pending');
+    expect(await activeReferences()).toEqual(beforeRestore.slice(100));
+    // Historical progress can have crossed a missing receipt. Resume from
+    // persistent work even if the high water is already at the end.
+    await database.query('UPDATE auth_kind_consent_transition SET after_seq=frontier_seq WHERE transition_id=$1', [
+      firstPage.transitionId,
+    ]);
+    const resumed = createKindConsentParticipant({ database, receiver }).writer;
+    expect((await resumed.continuePending())?.status).toBe('pending');
+    expect(await activeReferences()).toEqual([]);
+    expect((await restoreChange()).status).toBe('applied');
     expect(
       (
         await database.query<{ active: boolean }>(

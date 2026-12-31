@@ -1,3 +1,4 @@
+import { rememberCursor, seenCursor } from '../search/visited-pages';
 import {
   admitVersionAddress,
   initialVersionNavigation,
@@ -19,6 +20,7 @@ import type {
   ComparisonRequest,
   HostedReleaseActivationTransport,
 } from './hosted-release-activation-contract';
+import { comparisonLocator } from './hosted-release-preparation-locator';
 import { HostedReleaseReaderLinkProjection } from './hosted-release-reader-link';
 
 export type ActivationReview = Readonly<{
@@ -77,10 +79,16 @@ export type ActivationReadback =
   | 'empty'
   | 'verified';
 export type ActivationComparison =
-  | { kind: 'idle' }
-  | { kind: 'loading'; cursor: string | null }
+  | { kind: 'idle'; cursor?: string | null; exact?: boolean; navigation?: VersionNavigation }
+  | { kind: 'loading'; cursor: string | null; pausing?: true }
   | { kind: 'ready'; cursor: string | null; navigation: VersionNavigation; page: ComparisonPage }
-  | { kind: 'failed'; cursor: string | null; navigation: VersionNavigation; reason: 'stale' | 'unavailable' };
+  | {
+      kind: 'failed';
+      cursor: string | null;
+      exact?: boolean;
+      navigation: VersionNavigation;
+      reason: 'stale' | 'invalid' | 'unavailable';
+    };
 export type ActivationState =
   | { kind: 'ended'; reason: 'session' | 'denied' }
   | {
@@ -114,6 +122,7 @@ export class HostedReleaseActivationVisit {
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: () => void;
   private request: AbortController | null = null;
+  private readonly comparisonPosition;
   private comparisonRequest: AbortController | null = null;
   private retired = false;
   private selectionChanged: boolean;
@@ -121,6 +130,7 @@ export class HostedReleaseActivationVisit {
 
   constructor(private readonly options: ActivationOptions) {
     this.origin = options.source.read();
+    this.comparisonPosition = comparisonLocator(options.owner, options.review);
     // Start can recover an earlier activation receipt. Retained check progress alone cannot restore a stale selection.
     this.selectionChanged =
       options.owner.item.headRevisionId !== options.review.expectedHeadRevisionId ||
@@ -140,7 +150,10 @@ export class HostedReleaseActivationVisit {
           ? options.owner.item.publicationId
           : undefined,
       error: null,
-      comparison: !this.selectionChanged && options.native.readComparison ? { kind: 'idle' } : null,
+      comparison:
+        !this.selectionChanged && options.native.readComparison
+          ? { kind: 'idle', ...(this.comparisonPosition.read() ?? { cursor: null }) }
+          : null,
     };
     this.readerLink = new HostedReleaseReaderLinkProjection(
       options.review.catalogueId,
@@ -204,20 +217,34 @@ export class HostedReleaseActivationVisit {
     this.comparisonRequest = null;
   }
 
-  readComparison = async (direction: VersionMovement | 'retry' = 'first') => {
+  pauseComparison = () => {
+    if (!this.current() || this.state.kind !== 'active' || this.state.comparison?.kind !== 'loading') return;
+    this.update({ ...this.state, comparison: { ...this.state.comparison, pausing: true } });
+  };
+
+  readComparison = async (direction: VersionMovement | 'retry' | 'resume' = 'first') => {
     const read = this.options.native.readComparison;
     if (!read || !this.current() || this.comparisonRequest || this.state.kind !== 'active') return;
     const { comparison, review } = this.state;
     if (!comparison || this.selectionChanged || comparison.kind === 'loading') return;
-    const navigation = comparison.kind === 'idle' ? initialVersionNavigation() : comparison.navigation;
-    const address = versionAddress(
-      navigation,
-      direction,
-      comparison.kind === 'ready' ? comparison.page.nextCursor : null,
-    );
+    if (direction === 'retry' && (comparison.kind !== 'failed' || comparison.reason !== 'unavailable')) return;
+    let navigation = comparison.navigation ?? initialVersionNavigation();
+    const address =
+      direction === 'resume'
+        ? comparison.kind === 'idle' && (comparison.cursor || comparison.exact)
+          ? (navigation.staged ?? { cursor: comparison.cursor ?? null, movement: 'first' as const })
+          : null
+        : versionAddress(navigation, direction, comparison.kind === 'ready' ? comparison.page.nextCursor : null);
     if (!address) return;
-    const { cursor } = address;
-    const staged = { ...navigation, staged: address };
+    // An explicit restart clears the device hint even if the first read is interrupted.
+    if (direction === 'first') this.comparisonPosition.remember(null);
+    let { cursor } = address;
+    let target = address;
+    let visited = cursor ? rememberCursor(undefined, cursor) : undefined;
+    const exact =
+      direction === 'resume' || direction === 'retry'
+        ? (comparison.kind === 'idle' || comparison.kind === 'failed') && comparison.exact === true
+        : address.movement === 'previous' || (direction === 'first' && comparison.kind === 'ready');
     const input: ComparisonRequest = {
       catalogueId: review.catalogueId,
       stageId: review.stageId,
@@ -231,41 +258,77 @@ export class HostedReleaseActivationVisit {
     this.update({ ...this.state, comparison: { kind: 'loading', cursor } });
     const current = () => this.current() && this.comparisonRequest === request && !request.signal.aborted;
     try {
-      const result = await read(input, request.signal);
-      if (!current() || this.state.kind !== 'active') return;
-      if (!result.ok) {
-        if (result.error.kind === 'denied') return this.retire('denied');
-        const reason = result.error.kind === 'stale' ? 'stale' : 'unavailable';
-        if (reason === 'stale') this.selectionChanged = true;
-        this.update({
-          ...this.state,
-          phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
-          comparison: { kind: 'failed', navigation: staged, cursor, reason },
-        });
-        return;
+      while (current()) {
+        const result = await read({ ...input, cursor }, request.signal);
+        if (!current() || this.state.kind !== 'active') return;
+        if (!result.ok) {
+          if (result.error.kind === 'denied') return this.retire('denied');
+          const kind = result.error.kind;
+          const reason = kind === 'stale' || (kind === 'invalid' && cursor !== null) ? kind : 'unavailable';
+          if (reason === 'stale') this.selectionChanged = true;
+          if (reason !== 'unavailable') this.comparisonPosition.remember(null);
+          this.update({
+            ...this.state,
+            phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
+            comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, exact, reason },
+          });
+          return;
+        }
+        const page = result.value;
+        if (
+          page.catalogueId !== input.catalogueId ||
+          page.stageId !== input.stageId ||
+          page.candidateGenerationId !== input.candidateGenerationId ||
+          page.expectedPublicationId !== input.expectedPublicationId ||
+          page.sourceRevisionId !== review.sourceRevisionId ||
+          (page.nextCursor !== null && seenCursor(visited, page.nextCursor))
+        ) {
+          this.comparisonPosition.remember(null);
+          this.update({
+            ...this.state,
+            comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, reason: 'stale' },
+          });
+          return;
+        }
+        // Every successful native window has an address, including automatically
+        // traversed empty ones. An explicit return stops on the selected page.
+        navigation = admitVersionAddress(navigation, target);
+        if (exact || page.items.length || !page.nextCursor) {
+          // Reopening must show this page again until the writer explicitly moves past it.
+          this.comparisonPosition.remember(cursor || exact ? { cursor, exact: true } : null);
+          this.update({ ...this.state, comparison: { kind: 'ready', navigation, cursor, page } });
+          return;
+        }
+        const next = versionAddress(navigation, 'next', page.nextCursor);
+        if (!next || next.cursor === null) {
+          this.comparisonPosition.remember(null);
+          this.update({ ...this.state, comparison: { kind: 'failed', navigation, cursor, reason: 'stale' } });
+          return;
+        }
+        cursor = next.cursor;
+        visited = rememberCursor(visited, cursor);
+        target = next;
+        this.comparisonPosition.remember({ cursor, exact: false });
+        if (this.state.comparison?.kind === 'loading' && this.state.comparison.pausing) {
+          this.update({
+            ...this.state,
+            comparison: { kind: 'idle', cursor, navigation: { ...navigation, staged: target } },
+          });
+          return;
+        }
       }
-      const page = result.value;
-      if (
-        page.catalogueId !== input.catalogueId ||
-        page.stageId !== input.stageId ||
-        page.candidateGenerationId !== input.candidateGenerationId ||
-        page.expectedPublicationId !== input.expectedPublicationId ||
-        page.sourceRevisionId !== review.sourceRevisionId ||
-        (cursor !== null && page.nextCursor === cursor)
-      ) {
-        this.update({ ...this.state, comparison: { kind: 'failed', navigation: staged, cursor, reason: 'stale' } });
-        return;
-      }
-      this.update({
-        ...this.state,
-        comparison: { kind: 'ready', navigation: admitVersionAddress(navigation, address), cursor, page },
-      });
     } catch (error) {
       if (!(error instanceof TypeError || (error instanceof DOMException && error.name === 'AbortError'))) throw error;
       if (current() && this.state.kind === 'active')
         this.update({
           ...this.state,
-          comparison: { kind: 'failed', navigation: staged, cursor, reason: 'unavailable' },
+          comparison: {
+            kind: 'failed',
+            navigation: { ...navigation, staged: target },
+            cursor,
+            exact,
+            reason: 'unavailable',
+          },
         });
     } finally {
       if (this.comparisonRequest === request) this.comparisonRequest = null;
@@ -373,7 +436,10 @@ export class HostedReleaseActivationVisit {
       }
       const progress = result.value;
       acknowledged = progress.state === 'activated';
-      if (acknowledged) this.stopComparison();
+      if (acknowledged) {
+        this.stopComparison();
+        this.comparisonPosition.remember(null);
+      }
       const comparison =
         !active.comparison && !this.selectionChanged && this.options.native.readComparison
           ? { kind: 'idle' as const }
@@ -430,6 +496,7 @@ export class HostedReleaseActivationVisit {
       if (changed) {
         this.selectionChanged = true;
         this.stopComparison();
+        this.comparisonPosition.remember(null);
       }
       this.update({ ...this.state, observedPublicationId, comparison: changed ? null : this.state.comparison });
       const receipt = state.receipt;

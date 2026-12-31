@@ -31,6 +31,7 @@ const accounts = {
   paged: newId(124),
   erased: newId(123),
   uncapped: newId(125),
+  expiry: newId(126),
 };
 const gate = 'gate:private_files';
 const sha256 = (value: Buffer) => createHash('sha256').update(value).digest('hex');
@@ -46,7 +47,7 @@ const vn = (bytes: Buffer): PrivateFileInput => ({
 async function fixture() {
   const db = await openGrowthDatabase();
   const access = await createRealAccess(db.pool, accounts, ['private_file:read', 'private_file:write']);
-  for (const persona of ['player', 'full', 'erased', 'paged', 'uncapped'] as const)
+  for (const persona of ['player', 'full', 'erased', 'paged', 'uncapped', 'expiry'] as const)
     await access.grant(PLATFORM_RESOURCE, persona, gate);
   const fileStore = memoryFileStore();
   const kernel = createKernel({
@@ -255,6 +256,19 @@ test('native erasure consumes committed chunks, incomplete uploads and spent ide
   expect((await pending()).rowCount).toBe(0);
 }, 60_000);
 
+// Exercise the native chunk retirement triggers without writing archive payloads to a provider.
+async function seedParts(owner: string, snapshotId: string, count: number, part: Buffer) {
+  const route = routeOf(owner)!;
+  await native.db.admin.query(
+    `WITH held AS (
+       INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
+       SELECT id,$1,$2,$4,$6,'held' FROM unnest($5::uuid[]) id RETURNING route,owner_id,id,sha256
+     ) INSERT INTO access.private_file_chunk
+       SELECT route,owner_id,$3,(row_number() OVER (ORDER BY id)-1)::integer,sha256,id FROM held`,
+    [route, owner, snapshotId, sha256(part), Array.from({ length: count }, () => newId(route)), part.length],
+  );
+}
+
 test('withdrawal hides every chunk, reserves its quota and retains the entire snapshot across clear and retry', async () => {
   const owner = accounts.paged;
   const client = native.client(native.access.bearer('paged'));
@@ -274,14 +288,7 @@ test('withdrawal hides every chunk, reserves its quota and retains the entire sn
     );
     return rows.map((row) => row.chunk_index);
   };
-  await native.db.admin.query(
-    `WITH held AS (
-       INSERT INTO content.file_object(id,route,owner_id,sha256,size_bytes,state)
-       SELECT id,$1,$2,$4,$6,'held' FROM unnest($5::uuid[]) id RETURNING route,owner_id,id,sha256
-     ) INSERT INTO access.private_file_chunk
-       SELECT route,owner_id,$3,(row_number() OVER (ORDER BY id)-1)::integer,sha256,id FROM held`,
-    [...key, sha256(part), Array.from({ length: 65 }, () => newId(route)), part.length],
-  );
+  await seedParts(owner, item.snapshotId, 65, part);
   await native.db.admin.query(
     "UPDATE access.private_file SET next_chunk=65,state='complete' WHERE route=$1 AND account_id=$2 AND snapshot_id=$3",
     key,
@@ -414,4 +421,62 @@ test('account paging and reservations survive observing, warning and tightening 
     reservedBytes: 130,
     quotaBytes: 1,
   });
+}, 60_000);
+
+test('irreversible expiry frees the whole reservation while bounded cleanup resumes from the remaining parts', async () => {
+  const { db, access } = native;
+  const owner = accounts.expiry;
+  const route = routeOf(owner)!;
+  const client = native.client(access.bearer('expiry'));
+  const part = Buffer.alloc(PRIVATE_FILE_CHUNK_BYTES, 0x41);
+  const small = { ...vn(part), bytes: part.length * 65 };
+  const large = { ...vn(part), bytes: part.length * 4096 };
+  await db.admin.query(
+    `INSERT INTO content.file_policy_rule(account_id,category,mode,limit_bytes,limit_files)
+     VALUES($1,'save','enforce',$2,2)`,
+    [owner, small.bytes + large.bytes],
+  );
+  for (const item of [small, large]) {
+    await beginPrivateFile(client, owner, item);
+    const count = item.bytes / part.length;
+    await seedParts(owner, item.snapshotId, count, part);
+    await db.admin.query(
+      `UPDATE access.private_file SET next_chunk=$4,created_at=now()-interval '8 days'
+       WHERE route=$1 AND account_id=$2 AND snapshot_id=$3`,
+      [route, owner, item.snapshotId, count],
+    );
+  }
+  const replacement = { ...large, snapshotId: randomUUID() };
+  await expect(beginPrivateFile(client, owner, replacement)).rejects.toMatchObject({ status: 413 });
+  const sweep = () => expireTransferPage(db.pool, () => new Date(), 0);
+  const remaining = async () =>
+    (await db.admin.query(
+      `SELECT next_chunk FROM access.private_file WHERE route=$1 AND account_id=$2 AND state='expiring'
+       ORDER BY next_chunk`,
+      [route, owner],
+    )).rows;
+  await sweep();
+  expect(await remaining()).toEqual([{ next_chunk: 1 }, { next_chunk: 4032 }]);
+  expect(await listPrivateFiles(client, owner)).toMatchObject({ snapshots: [], reservedBytes: 0 });
+  const usage = async () =>
+    (await db.admin.query(
+      `SELECT physical_bytes,reserved_files FROM content.file_usage
+       WHERE owner_kind='account' AND owner_id=$1 AND category='save' AND stripe=0`,
+      [owner],
+    )).rows[0];
+  expect(await usage()).toEqual({ physical_bytes: String(4033 * part.length), reserved_files: '0' });
+  await beginPrivateFile(client, owner, replacement);
+  await expect(beginPrivateFile(client, owner, small)).rejects.toMatchObject({ status: 409 });
+
+  // Each new invocation must resume from the stored count without releasing the replacement's slot.
+  await sweep();
+  expect(await remaining()).toEqual([{ next_chunk: 3968 }]);
+  for (let i = 2; i < 64; i++) await sweep();
+  expect(await remaining()).toEqual([]);
+  expect(await usage()).toEqual({ physical_bytes: '0', reserved_files: '1' });
+  expect((await listPrivateFiles(client, owner)).reservedBytes).toBe(replacement.bytes);
+  expect((await db.admin.query(
+    "SELECT count(*)::int AS pending FROM content.file_object WHERE owner_id=$1 AND state='retired'",
+    [owner],
+  )).rows[0]).toEqual({ pending: 4161 });
 }, 60_000);

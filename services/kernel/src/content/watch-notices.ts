@@ -182,7 +182,7 @@ export function createThreadWatchNoticeEffect(pool: Pool, access: Access): Effec
               decisionId: null,
               reportId: null,
               sourceId: input.source.itemId,
-              createdAt: input.publishedAt,
+              createdAt: event.time,
             },
             readable,
             deadline,

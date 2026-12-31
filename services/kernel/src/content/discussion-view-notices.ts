@@ -32,7 +32,7 @@ export const VIEW_ENROLLMENT_BUDGET = 8;
 type Input = {
   route: number;
   source: { threadId: string; itemId: string; actorId: string };
-  time: Date;
+  time: string;
   eventId: string;
   epoch: number;
   position: string;

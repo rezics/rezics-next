@@ -296,7 +296,7 @@ export async function runOpenLibraryDumpSetJourney(options: { firstPublication?:
     const workId = claim(own, currentWork.key);
     const editionId = claim(own, editionSource.key);
     const resolved = await editor.http(
-      `/v1/subjects/${editionId}/candidates?${new URLSearchParams({ property: 'schema:exampleOfWork', context: GLOBAL_CONTEXT, limit: '100', target: workId })}`,
+      `/v1/subjects/${editionId}/candidates?${new URLSearchParams({ property: 'schema:exampleOfWork', context: GLOBAL_CONTEXT, limit: '100' })}`,
     );
     expect(resolved.status).toBe(200);
     const resolvedRows = resolved.body.candidates as Candidate[];
@@ -311,7 +311,6 @@ export async function runOpenLibraryDumpSetJourney(options: { firstPublication?:
     const adopted = await editor.http(`/v1/subjects/${editionId}:adopt`, {
       context: GLOBAL_CONTEXT,
       property: 'schema:exampleOfWork',
-      target: workId,
       mode: 'replace',
       selection: resolvedRows.map((row) => ({ candidate: row.id, rank: 'normal' })),
       expected_head: null,
@@ -381,7 +380,7 @@ export async function runOpenLibraryDumpSetJourney(options: { firstPublication?:
     const reverseEdition = claim(reverse, editionSource.key);
     expect(reverseWork).not.toBe(workId);
     const reverseResolved = await editor.http(
-      `/v1/subjects/${reverseEdition}/candidates?${new URLSearchParams({ property: 'schema:exampleOfWork', context: GLOBAL_CONTEXT, limit: '100', target: reverseWork })}`,
+      `/v1/subjects/${reverseEdition}/candidates?${new URLSearchParams({ property: 'schema:exampleOfWork', context: GLOBAL_CONTEXT, limit: '100' })}`,
     );
     expect(
       (reverseResolved.body.candidates as Candidate[]).some(

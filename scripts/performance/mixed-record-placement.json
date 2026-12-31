@@ -1,0 +1,11 @@
+{
+  "book": [6, 15, 838],
+  "cited_subject": [4, 5, 298],
+  "thread_with_opening": [4, 3, 315],
+  "reply": [20, 2, 196],
+  "retained_post_revision": [10, 1, 92],
+  "active_vote": [40, 1, 49],
+  "private_checkpoint": [12, 2, 184],
+  "adoption": [2, 2, 136],
+  "chapter_release": [2, 2, 136]
+}

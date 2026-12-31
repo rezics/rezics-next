@@ -25,6 +25,39 @@ const confirmation = (
   rank: 'preferred',
 });
 
+test('an edition correction keeps the proposed target on the statement and uses the shared parent head', async () => {
+  const fixture = relationFixture('translators');
+  const property = 'schema:exampleOfWork';
+  const slot = { property, target: relationActor };
+  const statement = {
+    property: { id: property, data_type: 'wikibase-item' as const },
+    value: { type: 'value' as const, content: relationActor },
+    qualifiers: [],
+    references: fixture.draft.references,
+  };
+  fixture.publicRead.subject.statements[property] = [
+    { ...fixture.original, ...statement, value: { type: 'value', content: relationRole } },
+  ];
+  const submitted = await fixture.transport.propose({ id: fixture.id, slot, statement, key: crypto.randomUUID() });
+  if (!submitted.ok) throw new Error('Expected an edition parent proposal');
+  const read = await fixture.transport.read(slot);
+  if (!read.ok || !read.page?.adoption) throw new Error('Missing the shared edition head');
+  expect(read.fields.find((field) => field.id === property)?.singleParent).toBe(true);
+  expect(read.page.candidates.map((candidate) => candidate.id)).toContain(submitted.candidate);
+  for (const call of fixture.calls.filter((call) => call.path.endsWith('/candidates') && call.method === 'GET'))
+    expect(call.query).not.toHaveProperty('target');
+  const accepted = await fixture.transport.confirm({
+    ...confirmation(fixture, submitted.candidate, 'accept', null), slot,
+  });
+  expect(accepted.ok).toBe(true);
+  const adopted = await fixture.transport.confirm({
+    ...confirmation(fixture, submitted.candidate, 'adopt', read.page.adoption.head), slot,
+  });
+  expect(adopted.ok).toBe(true);
+  expect(fixture.calls.find((call) => call.path.endsWith(':adopt'))?.body).not.toHaveProperty('target');
+  expect(fixture.publicRead.subject.statements[property]?.map((item) => item.id)).toEqual([submitted.candidate]);
+});
+
 test('classification contribution and review use the released Concept target slot', () => {
   const fixture = relationFixture();
   const target = {

@@ -186,6 +186,7 @@ const fixtures = {
   },
   'com.rezics.content.report-locator.coverage.v1': { partition: 0 },
   'com.rezics.content.catalogue-report.projected.v1': { reportId },
+  'com.rezics.content.report-outcome.continued.v1': { continuationId: itemId },
   'com.rezics.content.report.resolved.v1': { reportId },
   'com.rezics.content.thread.reading-position.changed.v1': {},
   'com.rezics.content.favorite.changed.v1': {},

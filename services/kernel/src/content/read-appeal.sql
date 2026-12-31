@@ -1,4 +1,5 @@
 SELECT a.*, d.target_kind, d.target_id, COALESCE(d.manuscript_revision_id,d.revision_id) AS revision_id,
+       to_char(a.resolved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS notice_resolved_at,
        r.mode AS post_restriction, d.statement AS decision_statement, d.decider_account_id,
        (d.target_kind<>'manuscript' OR EXISTS (
          SELECT FROM content.manuscript m JOIN content.manuscript opening USING (route,catalogue_id,author_account_id)

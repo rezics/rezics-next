@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { createWorkClient } from '../../src/work/client.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
@@ -59,7 +60,7 @@ afterAll(async () => {
   }
 });
 
-test("deleting an account acknowledges delivery erased only after every stored object of its erased media is deleted, and keeps retained media's objects", async () => {
+test('a retained Post keeps its live image while a withdrawn image waits for confirmed disposal across restart', async () => {
   const person = await f.createPerson();
   await f.grantMediaCreate(person);
   const thread = await f.createThread(person, 'Retained media contribution');
@@ -67,31 +68,69 @@ test("deleting an account acknowledges delivery erased only after every stored o
   const avatar = await f.upload(person, person.accountId, 'avatar');
   const standalone = await f.upload(person, thread.id);
   const retained = await f.upload(person, thread.id);
-  await Promise.all([f.waitMediaReady(avatar), f.waitMediaReady(standalone), f.waitMediaReady(retained)]);
+  const withdrawn = await f.upload(person, thread.id);
+  await Promise.all([avatar, standalone, retained, withdrawn].map(f.waitMediaReady));
   await grant(person, thread.id, ['post:create', 'thread:read']);
-  await f.call(person, 'POST', `/v1/threads/${thread.id}/posts`, {
+  const { post } = await f.call<{ post: { id: string; body: unknown } }>(person, 'POST', `/v1/threads/${thread.id}/posts`, {
     body: fromPlainText('Retained image'),
-    mediaIds: [retained],
+    mediaIds: [retained, withdrawn],
     licence: 'CC0-1.0',
     subjectIds: [],
     parentId: thread.firstPost.id,
   });
+  await f.call({ ...person, bearer: person.websiteBearer! }, 'DELETE', `/v1/media/${withdrawn}`);
   await f.drainRelays();
+  const pool = system.database.pool;
+  const binding = async () =>
+    (await pool.query(
+      `SELECT r.owner_kind,b.files,b.physical_bytes FROM content.file_binding b
+       JOIN content.file_resource r USING(route,category,resource_id)
+       WHERE b.route=$1 AND b.source='image' AND b.id=$2`,
+      [routeOf(withdrawn), withdrawn],
+    )).rows[0];
+  const staged = await binding();
+  expect(staged).toMatchObject({ owner_kind: 'staging', files: 0 });
+  expect(Number(staged.physical_bytes)).toBeGreaterThan(f.png.length);
 
-  f.fake.failingMedia.add(avatar);
+  f.fake.failingMedia.add(withdrawn);
   await deleteAccount(person);
+  // Wait for the durable successor so the restarted worker resumes the same upload obligation.
+  let retry = '';
   await f.waitUntil(async () => {
-    const status = await readErasureStatus(system.database.pool, person.accountId);
-    return status?.participants.delivery?.outcome === 'pending' && f.fake.failedDeletes.has(avatar);
-  }, 'a failed object deletion to keep delivery pending');
-  expect(f.fake.objects.has(`m/${avatar}/original`)).toBe(true);
-  expect(f.fake.objects.has(`m/${retained}/original`)).toBe(true);
+    if (!f.fake.failedDeletes.has(withdrawn)) return false;
+    const { rows } = await pool.query<{ workflow_uuid: string }>(
+      `SELECT w.workflow_uuid FROM content.account_erasure_progress p
+       JOIN dbos.workflow_status w ON w.workflow_uuid='content-account-erasure:'||p.job_id||':uploads:'||p.step
+       WHERE p.route=$1 AND p.account_id=$2 AND p.phase='uploads' AND w.status='DELAYED'`,
+      [routeOf(person.accountId), person.accountId],
+    );
+    retry = rows[0]?.workflow_uuid ?? '';
+    return !!retry;
+  }, 'a failed image deletion to schedule a retry');
+  const status = await readErasureStatus(pool, person.accountId);
+  expect(status?.participants.content?.outcome).toBe('pending');
+  expect(status?.participants.delivery?.outcome).toBe('pending');
+  expect(await binding()).toEqual(staged);
+  expect(f.fake.objects.has(`m/${withdrawn}/original`)).toBe(true);
 
-  f.fake.failingMedia.delete(avatar);
+  await f.stopWorker();
+  f.fake.failingMedia.delete(withdrawn);
+  await f.startWorker();
+  const client = await createWorkClient(pool.options.connectionString!);
+  try {
+    await client.setWorkflowDelay(retry, { delayUntilEpochMS: Date.now() });
+  } finally {
+    await client.close();
+  }
+  await f.waitParticipant(person, 'content', 'erased');
   await f.waitParticipant(person, 'delivery', 'erased');
-  for (const id of [avatar, standalone])
+  expect(await binding()).toBeUndefined();
+  for (const id of [avatar, standalone, withdrawn])
     expect([...f.fake.objects.keys()].some((key) => key.startsWith(`m/${id}/`))).toBe(false);
-  expect([...f.fake.objects.keys()].some((key) => key.startsWith(`m/${retained}/`))).toBe(true);
+  expect(f.fake.objects.has(`m/${retained}/original`)).toBe(true);
+  const live = await f.call<{ post: { body: unknown } }>(f.staff(), 'GET', `/v1/posts/${post.id}`);
+  expect(live.post.body).toEqual(post.body);
+  await f.call(f.staff(), 'GET', `/v1/media/${retained}:authorizeDownload?variant=webp-32`);
 });
 
 test('deleting an account that never uploaded acknowledges delivery none', async () => {

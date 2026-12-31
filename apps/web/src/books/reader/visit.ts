@@ -1,7 +1,12 @@
 import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import type { HostedDiscoveryPage } from './discovery';
 import type { HostedCatalogueApi, HostedEstimates, HostedFailure } from './native-api';
-import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
+import {
+  bookPublicationFromNative,
+  bookSelectionFromNative,
+  HOSTED_BOOK_PAGE_LIMIT,
+  sameRevision,
+} from './native-mapper';
 import { nativeBookPreference, nativeBookSelection } from './languages';
 import { bookPreferenceFromSearch, pinnedBookSelection, type HostedBookVisitInput } from './address';
 import type { HostedBookViewer } from './native-read';
@@ -84,6 +89,7 @@ export async function observeHostedBookVisit(
   let selection: BookSelection | null = null;
   let selectedChapterTitle: string | undefined;
   let chapterParent: string | null = null;
+  let restoredCursor: string | null = null;
   if (search.occurrence) {
     const pinned = pinnedBookSelection(search);
     const resolved = await api.metadata(catalogueId, search.occurrence, {
@@ -113,6 +119,33 @@ export async function observeHostedBookVisit(
         (search.bodyLanguage !== undefined && search.bodyLanguage !== selection.bodyLanguage))
     )
       return { state: 'changed' };
+    if (search.seek && row.position >= HOSTED_BOOK_PAGE_LIMIT) {
+      // A children response has cursors for adjacent windows. Seek the selected
+      // chapter, then read its predecessor to get a fresh forward continuation.
+      // This costs two bounded reads at any depth, without replaying the old viewer's cursor.
+      const query = {
+        kind: 'publication' as const,
+        revisionId: frozen.value.revisionId,
+        ...nativeBookPreference(preference),
+        ...(chapterParent && { parentId: chapterParent }),
+        limit: String(HOSTED_BOOK_PAGE_LIMIT),
+      };
+      const window = await api.children(catalogueId, { ...query, around: row.occurrenceId, outlineWindow: '1' });
+      if (window.state !== 'ready') return window;
+      if (
+        !sameRevision(window.value, frozen.value) ||
+        window.value.previousCursor === undefined ||
+        !window.value.items.some((item) => item.occurrenceId === row.occurrenceId && item.parentId === chapterParent)
+      )
+        return { state: 'changed' };
+      const previous = await api.children(catalogueId, {
+        ...query,
+        ...(window.value.previousCursor ? { cursor: window.value.previousCursor } : {}),
+      });
+      if (previous.state !== 'ready') return previous;
+      if (!sameRevision(previous.value, frozen.value) || !previous.value.nextCursor) return { state: 'changed' };
+      restoredCursor = previous.value.nextCursor;
+    }
   }
   const chapter = search.view === 'chapter' || (search.view === undefined && !!selection);
   if (chapter && !selection) return { state: 'not-found' };
@@ -121,8 +154,8 @@ export async function observeHostedBookVisit(
     publication,
     selection,
     ...preferenceAddress,
-    parentOccurrenceId: search.parent ?? null,
-    cursor: search.cursor ?? null,
+    parentOccurrenceId: search.seek ? chapterParent : (search.parent ?? null),
+    cursor: search.cursor ?? restoredCursor,
   };
   // Native disclosure selected the exact frozen target. The reader rechecks its current access on every read.
   const address: BookAddress =
@@ -147,8 +180,10 @@ export async function observeHostedBookVisit(
           ...preferenceAddress,
           // A saved position has no browsing window. Start at its actual part in this release.
           // An explicit root continuation still belongs to the root.
-          parentOccurrenceId: search.returnParent ?? (search.returnCursor ? null : chapterParent),
-          cursor: search.returnCursor ?? null,
+          parentOccurrenceId: search.seek
+            ? chapterParent
+            : (search.returnParent ?? (search.returnCursor ? null : chapterParent)),
+          cursor: search.returnCursor ?? restoredCursor,
         }
       : null,
     admission: {

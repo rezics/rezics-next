@@ -71,6 +71,7 @@ const searchSchema = v.pipe(
     cursor: v.optional(cursor),
     returnParent: v.optional(hostedId),
     returnCursor: v.optional(cursor),
+    seek: v.optional(v.literal('chapter')),
     workReturn: v.optional(
       v.pipe(
         v.unknown(),
@@ -91,6 +92,7 @@ const searchSchema = v.pipe(
     const unpinned = !bodyPost && !bodyDocument && !bodyRevision && !bodySha256 && !bodyLanguage;
     const pinned =
       !!bodyPost !== !!bodyDocument && !!bodyRevision && !!bodySha256 && !!search.release && !!search.occurrence;
+    if (search.seek && (!pinned || search.cursor || search.returnCursor)) return false;
     if (search.start && (!pinned || search.view !== 'chapter')) return false;
     return (unpinned || pinned) && (search.preferred === undefined || search.language !== undefined);
   }),

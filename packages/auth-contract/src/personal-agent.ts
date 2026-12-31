@@ -486,6 +486,12 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     ['rating.question_list', 'rating.question_get', 'rating.populations_get', 'rating.aggregate_get'].includes(operation)
   )
     actions.add('realm:read');
+  // Realm filters recheck the discussion through its Post, Thread, board and Realm.
+  if (
+    scopes.includes('agent_community:read') &&
+    ['subject.search', 'subject.facets', 'subject.suggest'].includes(operation)
+  )
+    for (const action of discussionReader) actions.add(action);
   // Both score readers need the session history. The native vote action on these
   // reads is never a grant for the distinct shared vote commands.
   if (
@@ -505,6 +511,7 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
       'subject.get',
       'subject.members',
       'subject.search',
+      'subject.suggest',
       'subject.facets',
     ].includes(operation)
   )
@@ -525,9 +532,13 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     }
     if (scopes.includes('agent_progress:read')) actions.add('progress_session:read');
   }
-  // Facets can use a private Collection population. Direct Subject search excludes private dynamic lists.
-  if (operation === 'subject.facets' && scopes.includes('agent_collections:read')) {
-    if (scopes.includes('agent_library:read')) actions.add('copy:list');
+  // Facets and prefix membership may use a private Collection population.
+  // Direct Subject search still excludes private dynamic lists.
+  if ((operation === 'subject.facets' || operation === 'subject.suggest') && scopes.includes('agent_collections:read')) {
+    if (scopes.includes('agent_library:read')) {
+      actions.add('library_entry:list');
+      actions.add('copy:list');
+    }
     if (scopes.includes('agent_progress:read')) actions.add('progress_session:list');
   }
   // Owner filters and report cohorts can consult independent lists. Neither implies permission to read scores.

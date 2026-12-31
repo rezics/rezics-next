@@ -112,8 +112,7 @@ to verify its exact digest and obtain the receipt. A signed `PUT /v1/vaults/{id}
 carries `{ item, parts, data }` for one missing part. Positions start at zero. Each checksum
 is SHA-256 over the UTF-8 bytes of the canonical base64 data. Only a complete, ordered match
 against the revision's `chunks` list can be committed. A failed group leaves its parts private for retry.
-Revoking the last applicable write grant removes outstanding uploads. The service also removes
-uploads inactive for seven days at startup and hourly. A local writer can resend them.
+Revoking the last applicable write grant removes outstanding uploads.
 
 The first revision of a file version uses its revision ID as `fileVersion`. To reuse the bytes,
 send the same version and checksums as a directly readable parent of the same item. These edits
@@ -138,6 +137,24 @@ requires fetching the directory and rescanning from zero. Event stream hints tri
 lost during disconnection. The stream starts with a change hint, sends a heartbeat every ten seconds
 and closes after a minute. Clients reconnect after 25 seconds of silence and poll independently.
 Owners can inspect `GET /v1/vaults/{id}/audit?after=0` and continue using `next`.
+
+### Expiring unfinished uploads
+
+After listening, one worker takes a seven-day inactivity cutoff from PostgreSQL. It selects the
+oldest eligible row via `vault_staged_objects`, locks that vault and rechecks the upload against
+the same cutoff. A completed upload has no timestamp. A new part refreshes the timestamp. Either
+change excludes the object from the sweep. A local writer can resume with the remaining parts.
+
+Each transaction visits one object and deletes up to 32 parts in descending primary-key order,
+at most 32 × (256 KiB + 28 bytes) of stored part data. It deletes the parent only when empty.
+The lock timeout is 500 ms and the statement timeout is five seconds. Each successful page yields
+for 10 ms. Failure retries after 30 seconds. An empty seek schedules the next sweep in an hour.
+On restart, the worker takes a fresh cutoff and continues from the remaining objects and parts.
+
+Use `VAULT_TEST_DATABASE_URL` for the [temporary PostgreSQL fixture](tests/upload-expiry.test.ts).
+For qualification vary the expired object count and parts per object independently. Race publication
+and a new part against cleanup, interrupt the worker and repeat a claim. Check committed bytes and
+record time to first response, longest transaction, oldest remaining upload and drain rate.
 
 ## Backup, erasure and recovery
 

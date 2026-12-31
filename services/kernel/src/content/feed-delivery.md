@@ -229,8 +229,10 @@ The [Web reader](../../../../apps/web/src/features/feed/README.md#content-previe
 The merge is deterministic round-robin in Continue, Following, discovery order, with
 the next turn persisted. Each lane preserves its native order. Following uses descending
 `(occurred_at,activity_id)`. Canonical object deduplication prefers Continue, then Following,
-then discovery for this page. Duplicate and rejected candidates consume their source
-positions. No all-follow, all-kind or partition scan runs in a request; no profile lookup
+then discovery for this page. In addition, a Following publication may have several
+[subscription reasons](feed-publication.md#activity-delivery-and-current-authority) across a page boundary.
+Return that occurrence once per advancing walk. Consume each duplicate or rejected raw position.
+No all-follow, all-kind or partition scan runs in a request. No profile lookup
 is performed per row; Following resolves at most F distinct disclosed authors in one Accounts summary batch.
 
 The default signed mix reads Continue's six, Following width

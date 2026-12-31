@@ -30,6 +30,7 @@ export const REPORT_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.content.report-assignment.projected.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
+  'com.rezics.content.report-outcome.continued.v1': Type.Object({ continuationId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.resolved.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.withdrawn.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.created.v1': Type.Object(

@@ -132,7 +132,14 @@ test('members preserve duplicate subjects, move and page by their ordinal keys',
       after: null,
     });
 
-    await store.updateMemberNote(client, route, draft.id, id(11), 'A note', { ...context, transactionId: id(95) });
+    await store.updateMemberNote(
+      client,
+      route,
+      draft.id,
+      id(11),
+      { note: 'A note' },
+      { ...context, transactionId: id(95) },
+    );
     expect(await store.readMember(client, route, draft.id, id(11))).toMatchObject({ note: 'A note' });
     await store.moveMember(client, route, draft.id, id(13), 'b000', { ...context, transactionId: id(94) });
 

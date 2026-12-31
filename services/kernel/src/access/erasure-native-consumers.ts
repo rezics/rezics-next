@@ -1,4 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import children from './native-continuation-children.sql';
+import release from './native-fence-release.sql';
 import { withConnection } from '../database/pool.ts';
 import type { ErasureDiscoveryPage } from './erasure-progress.ts';
 import { routeOf } from '../route/route.ts';
@@ -13,12 +16,14 @@ import {
   type ContinuationEffectSource,
 } from './erasure-native-consumer-receipts.ts';
 
-/** Read only the fixed Auth-native phase, anchored to the original source. An
- * accepted obligation, absent Auth row or later global ACK cannot satisfy it. */
+/** A deletion needs its fixed native consumption. A historical reversal
+ * needs the original pair and both of its terminal event dispositions. */
 export async function nativeContinuationBlocker(
   tx: PoolClient,
   route: string,
   continuationId: string,
+  accountId: string,
+  page = false,
 ): Promise<NativeStoreBlocker | null> {
   const result = await tx.query<{
     account_id: string;
@@ -26,10 +31,12 @@ export async function nativeContinuationBlocker(
     version: number | null;
     at: string | null;
     deletion: boolean;
+    reinstated: boolean;
     local_pending: boolean;
   }>(
     `SELECT c.account_id,c.barrier_receipt_id,e.version,e.at::text,
        c.allowlist @> '[{"step":"erase-auth-owner"}]'::jsonb AS deletion,
+       access.reinstated_consumer_ready(c.route,c.account_id,c.barrier_receipt_id,c.continuation_id) AS reinstated,
        EXISTS (SELECT 1 FROM jsonb_array_elements(c.allowlist) a
          WHERE a->>'step' NOT IN ('erase-auth-owner','retire-operator','release-operator','redirect-deleted-handle'))
        OR EXISTS (SELECT 1 FROM access.lifecycle_handle_operation h
@@ -43,8 +50,10 @@ export async function nativeContinuationBlocker(
   if (!root) return null;
   // Historical suspension pages have their own native consumer and cursor
   // cutover. A newer fence is not proof that their published work finished.
-  if (!root.deletion || root.local_pending || root.version === null || root.at === null)
-    return 'continuation-barrier-consumer';
+  if (!root.deletion)
+    return root.account_id === accountId && root.reinstated ? null : 'continuation-barrier-consumer';
+  if (page) return 'operator-page-consumer';
+  if (root.local_pending || root.version === null || root.at === null) return 'continuation-barrier-consumer';
   if (
     !(await readAuthNativeConsumption(tx, {
       accountId: root.account_id,
@@ -132,9 +141,8 @@ export async function terminalStoreBlocker(
     store === 'committed_continuation_completion' ||
     store === 'operator_fence_page'
   ) {
-    const blocker = await nativeContinuationBlocker(tx, key[0]!, key[1]!);
+    const blocker = await nativeContinuationBlocker(tx, key[0]!, key[1]!, accountId, store === 'operator_fence_page');
     if (blocker) return blocker;
-    if (store === 'operator_fence_page') return 'operator-page-consumer';
     if (store === 'committed_continuation') {
       const children = await tx.query(
         `SELECT 1 WHERE EXISTS (SELECT 1 FROM access.committed_continuation_entry WHERE route=$1 AND continuation_id=$2)
@@ -187,17 +195,15 @@ export async function terminalStoreBlocker(
     );
     if (root.rows[0])
       return (
-        (await nativeContinuationBlocker(tx, key[0]!, root.rows[0].continuation_id)) ?? 'continuation-child-consumer'
+        (await nativeContinuationBlocker(tx, key[0]!, root.rows[0].continuation_id, accountId)) ??
+        'continuation-child-consumer'
       );
-    // The source transfer remains historical. Re-lock current receiving custody
-    // in THIS destructive transaction; replacement takes the same native fence.
-    // Foreign operator-origin fences still require their own exact consumer.
-    const proof = await tx.query<{ closure: { sourceReceiptId: string } | null }>(
-      `SELECT access.lock_current_auth_receiving_closure(e.route,e.account_id,e.version,e.at) AS closure
-       FROM access.erasure e WHERE e.route=$1 AND e.account_id=$2`,
-      [key[0], key[1]],
-    );
-    if (proof.rows[0]?.closure?.sourceReceiptId !== key[2]) return 'auth-fence-release-witness-unavailable';
+    const proof = await nativeSourceQuery(tx, release, {
+      route: Number(key[0]),
+      account_id: key[1]!,
+      receipt_id: key[2]!,
+    });
+    if (!proof.ready) return 'auth-fence-release-witness-unavailable';
   }
   if (store === 'account') {
     if (role === 'operator_account_id' || role === 'controller_id') {
@@ -215,8 +221,10 @@ export async function terminalStoreBlocker(
       );
       if (blocked.rowCount) return 'terminal-inventory';
       const account = await tx.query(
-        `SELECT 1 FROM access.account WHERE route=$1 AND account_id=$2 AND state='deleted' AND authn_fenced
-         AND NOT agent_verified AND pending_agent_receipt_id IS NULL AND operator_account_id IS NULL`,
+        `SELECT 1 FROM access.account a WHERE a.route=$1 AND a.account_id=$2 AND a.state='deleted' AND a.authn_fenced
+         AND NOT a.agent_verified AND a.pending_agent_receipt_id IS NULL AND a.operator_account_id IS NULL
+         AND NOT EXISTS (SELECT FROM access.operator_relation_slot s
+           WHERE (s.route,s.subject_account_id,s.reservation_id)=(a.route,a.account_id,a.operator_reservation_id))`,
         [...key],
       );
       if (!account.rowCount) return 'native-terminal-consumer';
@@ -378,6 +386,8 @@ export function continuationArtifact(value: string): Artifact {
 export async function continuationRoleBlocker(
   tx: PoolClient,
   key: readonly string[],
+  accountId: string,
+  page: ErasureDiscoveryPage,
 ): Promise<NativeStoreBlocker | null> {
   const artifact = continuationArtifact(key[1]!);
   const table = CONTINUATION_ARTIFACTS[artifact];
@@ -387,12 +397,19 @@ export async function continuationRoleBlocker(
   );
   const row = source.rows[0];
   if (!row) return null;
-  if (artifact === 'page') return 'operator-page-consumer';
-  const blocker = await nativeContinuationBlocker(tx, key[0]!, row.continuation_id);
-  if (blocker) return blocker;
-  return artifact === 'root'
-    ? terminalStoreBlocker(tx, table, 'account_id', [key[0]!, row.continuation_id], '', '')
-    : null;
+  const blocker = await nativeContinuationBlocker(tx, key[0]!, row.continuation_id, accountId, artifact === 'page');
+  if (blocker || artifact !== 'root') return blocker;
+  // The last children and their root may occupy the very same saved page.
+  // Every child on it is preflighted separately and removed before the root.
+  const ids = (kind: Artifact) => page.keys.filter((item) => item[1] === kind).map((item) => item[2]!);
+  const other = await nativeSourceQuery(tx, children, {
+    route: Number(key[0]),
+    continuation_id: row.continuation_id,
+    entries: ids('entry'),
+    completions: ids('completion'),
+    pages: ids('page'),
+  });
+  return other.pending ? 'continuation-child-consumer' : null;
 }
 
 /** One immutable original allowlist, at most four entries, never a graph walk.
@@ -428,7 +445,8 @@ export async function continuationEffectBlockers(
         ).rows[0] ?? null
       );
     });
-    if (!root) continue;
+    // Non-deletion roots have a separate locked governance consumer proof.
+    if (!root?.allowlist.some((entry) => entry.step === 'erase-auth-owner')) continue;
     for (const entry of root.allowlist) {
       if (entry.step === 'erase-auth-owner') continue;
       if (!['retire-operator', 'release-operator', 'redirect-deleted-handle'].includes(entry.step)) {

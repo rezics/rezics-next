@@ -1,54 +1,53 @@
 import type { Pool } from 'pg';
-import { mainReconciliation } from '../command/main-reconciliation.ts';
-import { advanceMainLifecycle } from '../access/main-lifecycle.ts';
+import { activeMainRecovery, mainReconciliation } from '../command/main-reconciliation.ts';
+import { mainLifecycleSweep } from '../access/main-lifecycle.ts';
 import { advanceMainAuthClosure } from '../access/main-auth-closure.ts';
-import { startPageService } from '../work/registry.ts';
+import { startPageService, type PageLag } from '../work/registry.ts';
 import { advanceMainErasure } from '../access/main-erasure.ts';
-import { PARTITIONS } from '../route/route.ts';
-import type { MainService } from './main-transport.ts';
+import type { connectMainAuthority } from './main-transport.ts';
 
 /** Independent of workflow startup and the next authenticated request. */
-export function startMainAuthorityWorker(pool: Pool, service: MainService, drainOriginals = false) {
-  const recovery = mainReconciliation(pool, service);
-  function poll(name: string, step: (deadline: number) => Promise<boolean>, idleMs: number) {
-    return startPageService(pool, { consumer: 'main_' + name, activeMs: 0, idleMs, retryMs: 1000 }, () =>
+export function startMainAuthorityWorker(
+  pool: Pool,
+  service: ReturnType<typeof connectMainAuthority>,
+  drainOriginals = false,
+) {
+  const active = drainOriginals ? undefined : activeMainRecovery(pool, service);
+  const recovery = active ?? mainReconciliation(pool, service);
+  function poll(name: string, step: (deadline: number) => Promise<boolean>) {
+    return startPageService(pool, { consumer: 'main_' + name, activeMs: 0, idleMs: 1000 }, () =>
       step(Date.now() + 3000),
     );
   }
-  // Visit moved and unavailable homes again on the next sweep. Every home
-  // owns a durable revision and gets a finite burst before its neighbor.
-  let partition = 0;
-  let burst = 0;
-  const tasks = [
-    poll('decision_recovery', (deadline) => recovery.settle(deadline), 1000),
-    poll('delivery', (deadline) => recovery.acknowledge(deadline), 1000),
-  ];
-  // A drain may finish existing decisions but cannot start lifecycle work.
-  if (!drainOriginals)
+  const tasks = [poll('decision_recovery', recovery.settle), poll('delivery', recovery.acknowledge)];
+  // A drain may finish existing decisions but cannot admit fresh stages or
+  // start lifecycle work. Aggregate sampling never delays a lifecycle visit.
+  if (active) {
+    const sweep = mainLifecycleSweep(pool, service.lifecycle);
+    let lag: PageLag = {};
     tasks.push(
-      poll('auth_closure', (deadline) => advanceMainAuthClosure(pool, service.authClosure, deadline), 1000),
-      poll('erasure', async (deadline) => (await advanceMainErasure(pool, service.erasure, deadline)) !== 'idle', 1000),
-      poll(
-        'lifecycle',
-        async (deadline) => {
-          let repeat = false;
-          try {
-            const page = await advanceMainLifecycle(pool, partition, service.lifecycle, deadline);
-            repeat = page.more && ++burst < 4;
-            return repeat;
-          } finally {
-            if (!repeat) {
-              partition = (partition + 1) % PARTITIONS;
-              burst = 0;
-            }
-          }
-        },
-        10,
+      startPageService(
+        pool,
+        { consumer: 'main_recovery', activeMs: 0, idleMs: 2000, retryMs: 1000, lag: active.lag },
+        () => active.refresh(Date.now() + 3000),
       ),
+      poll('auth_closure', (deadline) => advanceMainAuthClosure(pool, service.authClosure, deadline)),
+      poll('erasure', async (deadline) => (await advanceMainErasure(pool, service.erasure, deadline)) !== 'idle'),
+      startPageService(pool, { consumer: 'main_lifecycle', activeMs: 0, idleMs: 10, lag: () => lag }, async () =>
+        (await sweep).step(Date.now() + 3000),
+      ),
+      startPageService(pool, { consumer: 'main_lifecycle_lag', activeMs: 0, idleMs: 5000 }, async () => {
+        lag = await (await sweep).observe(Date.now() + 3000);
+        return false;
+      }),
     );
+  }
   return {
     async stop() {
       await Promise.all(tasks.map((task) => task.stop()));
+      await active?.withdraw(Date.now() + 3000).catch(() => {
+        console.error('Main recovery evidence could not be withdrawn. Waiting for expiry.');
+      });
     },
   };
 }

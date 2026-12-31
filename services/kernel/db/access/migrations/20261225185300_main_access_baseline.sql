@@ -17,7 +17,8 @@ CREATE TABLE access.main_auth_closure_retry (
 
 CREATE INDEX main_auth_closure_due ON access.main_auth_closure_retry (next_attempt, route, account_id);
 
--- Main erasure delivery. Only the nine Main owners can open this queue.
+-- Main erasure delivery. The nine owners can open a negative delivery
+-- before the final Access ACK. Its arrival also wakes a pending positive.
 -- Both the coordinator and acknowledgement already lock the same barrier.
 -- A new retention resolution replaces the token even during a delivery.
 CREATE TABLE access.main_erasure_dispatch (
@@ -26,6 +27,7 @@ CREATE TABLE access.main_erasure_dispatch (
     revision bigint DEFAULT 1 NOT NULL CHECK (revision > 0),
     token uuid DEFAULT gen_random_uuid() NOT NULL,
     next_attempt timestamp with time zone DEFAULT clock_timestamp(),
+    accepted_revision bigint CHECK (accepted_revision BETWEEN 1 AND revision),
     PRIMARY KEY (route, account_id),
     FOREIGN KEY (route, account_id) REFERENCES access.erasure (route, account_id)
 );
@@ -39,8 +41,10 @@ CREATE FUNCTION access.queue_main_erasure() RETURNS trigger
 DECLARE owners constant text[] := ARRAY['library','commerce','content','community','semantic','search',
                                         'imports','shared-history','delivery'];
 BEGIN
-  IF EXISTS (SELECT 1 FROM access.erasure
-             WHERE route=NEW.route AND account_id=NEW.account_id AND version=1 AND workflow_until IS NOT NULL)
+  IF EXISTS (SELECT 1 FROM access.erasure e
+             JOIN access.auth_erasure_obligation o USING (route,account_id,version,at)
+             JOIN access.main_lifecycle_delivery d ON (d.partition_no,d.obligation_ordinal)=(o.partition_no,o.ordinal)
+             WHERE e.route=NEW.route AND e.account_id=NEW.account_id AND e.version=1 AND e.workflow_until IS NOT NULL)
      AND (SELECT count(*) FROM access.erasure_acknowledgement
           WHERE route=NEW.route AND account_id=NEW.account_id AND participant=ANY(owners))=cardinality(owners) THEN
     INSERT INTO access.main_erasure_dispatch AS d(route,account_id) VALUES (NEW.route,NEW.account_id)
@@ -50,8 +54,12 @@ BEGIN
   RETURN NULL;
 END $$;
 
+CREATE TRIGGER main_erasure_native_changed AFTER UPDATE OF native_complete_at ON access.erasure_native_progress
+    FOR EACH ROW WHEN (OLD.native_complete_at IS DISTINCT FROM NEW.native_complete_at)
+    EXECUTE FUNCTION access.queue_main_erasure();
+
 CREATE TRIGGER main_erasure_owner_changed AFTER INSERT OR UPDATE OF resolutions ON access.erasure_acknowledgement
-    FOR EACH ROW WHEN (NEW.participant NOT IN ('access','auth')) EXECUTE FUNCTION access.queue_main_erasure();
+    FOR EACH ROW WHEN (NEW.participant <> 'auth') EXECUTE FUNCTION access.queue_main_erasure();
 
 CREATE TRIGGER main_erasure_frontier_delivered AFTER UPDATE OF workflow_until ON access.erasure
     FOR EACH ROW WHEN (NEW.workflow_until IS NOT NULL) EXECUTE FUNCTION access.queue_main_erasure();
@@ -64,8 +72,28 @@ CREATE TRIGGER main_erasure_late_changed AFTER INSERT OR UPDATE OF resolved_at O
 CREATE TABLE access.main_authority_delivery (
     partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
     attempt_id uuid NOT NULL,
+    queued_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    installation uuid NOT NULL,
     binding text NOT NULL CHECK (binding ~ '^[A-Za-z0-9_-]{43}$'),
     PRIMARY KEY (partition_no, attempt_id)
+);
+
+CREATE INDEX main_authority_delivery_age ON access.main_authority_delivery (queued_at);
+
+-- Short-lived admission evidence only. Settlement never uses this row.
+CREATE TABLE access.main_recovery (
+    partition_no integer NOT NULL,
+    installation uuid NOT NULL,
+    binding text NOT NULL,
+    worker_run uuid NOT NULL,
+    database_name name NOT NULL,
+    worker_role name NOT NULL,
+    server_start timestamp with time zone NOT NULL,
+    observed_at timestamp with time zone NOT NULL,
+    oldest_delivery timestamp with time zone,
+    newest_delivery timestamp with time zone,
+    PRIMARY KEY (partition_no),
+    CHECK ((partition_no = 0))
 );
 
 CREATE FUNCTION access.account_discovery_after() RETURNS trigger
@@ -231,7 +259,7 @@ CREATE FUNCTION access.agent_identity_original_source_valid(home integer, s json
   WHERE b.partition_no=home AND b.receipt_key=s->'claim'->>'key'
     AND b.account_id::text=s->'input'->'receipt'->>'account' AND b.state='accepted'
     AND b.intent_digest=c.intent_digest AND (b.accepted_job,b.accepted_epoch)=(c.job_id,c.job_epoch)
-    AND NOT c.imported AND c.xmin::text<>pg_current_xact_id()::text
+    AND NOT c.imported AND c.xmin<>pg_current_xact_id()::xid
     AND c.intent=s->'input'->'intent' AND c.receipt=s->'input'->'receipt' AND c.intent_digest=s->>'digest'
     AND s->'native'=jsonb_build_object('partition',n.partition_no,'epoch',n.epoch,
       'position',n.position::text,'transactionId',n.transaction_id::text)
@@ -267,12 +295,12 @@ CREATE FUNCTION access.agent_identity_recovery_valid(i access.agent_identity_int
     AND r.principal_id=a.requested_by AND r.command_kind=i.native_command_kind
     AND r.idempotency_key=i.native_receipt_key AND r.transaction_id=a.source_transaction_id
     AND r.epoch=a.source_epoch AND r.position=a.source_position AND r.payload_state='present'
-    AND r.xmin::text<>pg_current_xact_id()::text
+    AND r.xmin<>pg_current_xact_id()::xid
   JOIN core.receipt c ON c.partition_no=a.source_partition AND c.principal_kind='account'
     AND c.principal_id=a.requested_by AND c.command_kind='access.agent-identity.recover'
     AND c.idempotency_key=a.recovery_receipt_key AND c.transaction_id=a.recovery_transaction_id
     AND c.epoch=a.recovery_epoch AND c.position=a.recovery_position
-    AND c.xmin::text=pg_current_xact_id()::text AND c.payload_state='present'
+    AND c.xmin=pg_current_xact_id()::xid AND c.payload_state='present'
     AND encode(c.request_digest,'hex')=a.recovery_digest
     AND c.request_digest=sha256(convert_to(format('[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]',
       to_json(i.delivery_key),to_json(i.source_transaction_id::text),i.source_epoch,to_json(i.source_position::text),
@@ -285,7 +313,7 @@ CREATE FUNCTION access.agent_identity_recovery_valid(i access.agent_identity_int
   JOIN core.partition p ON p.partition_no=a.source_partition AND p.write_state='active'
     AND p.epoch=a.source_epoch AND p.position>=a.recovery_position
   WHERE (a.route,a.account_id,a.direction,a.receipt_id)=(i.route,i.account_id,i.direction,i.receipt_id)
-    AND a.xmin::text=pg_current_xact_id()::text
+    AND a.xmin=pg_current_xact_id()::xid
     AND a.requested_by=i.requested_by AND a.decided_by IS NOT DISTINCT FROM i.decided_by
     AND a.source_partition=i.source_partition AND a.source_epoch=i.source_epoch
     AND a.source_position=i.source_position AND a.source_transaction_id=i.source_transaction_id
@@ -354,12 +382,12 @@ CREATE FUNCTION access.agent_identity_retained_recovery_valid(i access.agent_ide
     AND r.principal_id=a.requested_by AND r.command_kind=i.native_command_kind
     AND r.idempotency_key=i.native_receipt_key AND r.transaction_id=a.source_transaction_id
     AND r.epoch=a.source_epoch AND r.position=a.source_position AND r.payload_state='present'
-    AND r.xmin::text<>pg_current_xact_id()::text
+    AND r.xmin<>pg_current_xact_id()::xid
   JOIN core.receipt c ON c.partition_no=a.source_partition AND c.principal_kind='account'
     AND c.principal_id=a.requested_by AND c.command_kind='access.agent-identity.recover'
     AND c.idempotency_key=a.recovery_receipt_key
     AND c.transaction_id=a.recovery_transaction_id AND c.epoch=a.recovery_epoch
-    AND c.position=a.recovery_position AND c.xmin::text=pg_current_xact_id()::text
+    AND c.position=a.recovery_position AND c.xmin=pg_current_xact_id()::xid
     AND c.payload_state='present'
     AND c.request_digest=sha256(convert_to(format('[%s,%s,%s,%s,%s,%s]',
       to_json(i.delivery_key),to_json(i.source_transaction_id::text),i.source_epoch,
@@ -369,12 +397,12 @@ CREATE FUNCTION access.agent_identity_retained_recovery_valid(i access.agent_ide
   JOIN access.agent_identity_intent v ON v.route=i.route AND v.account_id=i.account_id
     AND v.direction='account-agent.verify' AND v.receipt_id=i.verification_receipt_id
     AND v.intent_digest=a.verification_intent_digest AND NOT v.minimized
-    AND v.xmin::text<>pg_current_xact_id()::text
+    AND v.xmin<>pg_current_xact_id()::xid
     AND v.source_epoch=i.source_epoch AND v.catalogue_id=i.catalogue_id
     AND v.source_position<r.position
     AND v.agent_id=i.agent_id AND v.account_kind=i.account_kind AND v.release=i.release
   WHERE (a.route,a.account_id,a.direction,a.receipt_id)=(i.route,i.account_id,i.direction,i.receipt_id)
-    AND a.xmin::text=pg_current_xact_id()::text
+    AND a.xmin=pg_current_xact_id()::xid
     AND a.requested_by=i.requested_by AND a.decided_by IS NOT DISTINCT FROM i.decided_by
     AND a.source_partition=i.source_partition AND a.source_epoch=i.source_epoch
     AND a.source_position=i.source_position AND a.source_transaction_id=i.source_transaction_id
@@ -698,7 +726,7 @@ BEGIN
    WHERE c.partition_no=NEW.partition_no AND c.transaction_id=NEW.transaction_id
     AND c.command_kind='access.agent-verification.reversed' AND c.idempotency_key=NEW.native_receipt_key
     AND c.principal_kind='account' AND c.epoch=NEW.owner_epoch AND c.position=NEW.position
-    AND c.xmin::text=pg_current_xact_id()::text AND o.xmin=c.xmin
+    AND c.xmin=pg_current_xact_id()::xid AND o.xmin=c.xmin
     AND o.type='com.rezics.access.agent-verification.reversed.v1' AND o.event_seq=0
     AND o.subject=NEW.account_id::text
     AND o.data->>'receiptId'=NEW.reversal_receipt_id::text
@@ -906,6 +934,29 @@ ALTER TABLE access.agent_identity_recovery
     ADD CONSTRAINT agent_identity_recovery_route_account_id_direction_receipt_fkey
     FOREIGN KEY (route, account_id, direction, receipt_id)
     REFERENCES access.agent_identity_intent(route, account_id, direction, receipt_id);
+
+-- Only homes with an unfinished page or failure retain lag. Scanning a
+-- home never advances the actual Platform epoch or revision.
+CREATE TABLE access.main_lifecycle_lag (
+    partition_no integer NOT NULL,
+    pending_since timestamp with time zone NOT NULL,
+    stalled_since timestamp with time zone NOT NULL,
+    retry_at timestamp with time zone,
+    PRIMARY KEY (partition_no),
+    CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
+);
+
+CREATE TABLE access.main_lifecycle_scan (
+    partition_no integer NOT NULL,
+    visit bigint NOT NULL,
+    started_at timestamp with time zone,
+    last_sweep_at timestamp with time zone,
+    max_sweep_ms double precision NOT NULL,
+    PRIMARY KEY (partition_no),
+    CHECK ((partition_no = 0))
+);
+
+INSERT INTO access.main_lifecycle_scan (partition_no, visit, max_sweep_ms) VALUES (0, 0, 0);
 
 -- Local progress only. Platform's discovery revisions never authorize a request.
 CREATE TABLE access.main_lifecycle_checkpoint (
