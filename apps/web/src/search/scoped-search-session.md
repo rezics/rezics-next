@@ -23,6 +23,9 @@ the [query key](search-query-options.ts) includes the complete request, mode, lo
 identity. Session-bound queries retain no inactive pages. A new selection or restored document
 waits for a fresh page even when an observer recently showed the same filter. Retire previous
 labels and pending work on a reader change, including late responses that ignored cancellation.
+A public request omits the viewer from the transport. The mounted list still tracks the observed
+viewer, so switching between public Book bands and a grant-checked order can keep the same rows
+visible only for that viewer. A session change never inherits pending rows or private choices.
 
 ## Verify the observation on the server
 
@@ -60,7 +63,9 @@ Never change to Global or reuse an earlier window in place of denied results.
 The full Collection page and the open [saved Feed](../feeds/search-reader.tsx) send a
 [tab-local visit](use-collection-visit.ts) on the Subject catalogue POST, including when signed
 out. Reuse the same 32 random bytes as lowercase hex in `Search-Visit` for retries and each
-native cursor. Keep a bounded in-memory association with recent history entries for Back.
+native cursor. A new order or filter starts a new visit, even if the list stays mounted.
+Keep a bounded in-memory association with recent history entries for Back. Match both the
+reader and the exact criteria before restoring a visit.
 The header grants no access. Never put it in saved criteria, addresses, history or query keys.
 A new tab or reload starts without that association. Use the normal restart action if the
 cursor no longer applies. Previews, editor reads, sharing, facets and background comparisons

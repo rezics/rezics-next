@@ -20,8 +20,14 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 const reads: { params: SearchLoaderDeps; reader?: string | undefined; resolve: (value: SearchPageData) => void }[] = [];
+function readSearchResults(_locale: string, params: SearchLoaderDeps, reader?: string) {
+  return new Promise<SearchPageData>((resolve) => {
+    reads.push({ params, reader, resolve });
+  });
+}
 mock.module('../src/search/search-query-options', () => ({
   validateSearchInput: (input: unknown) => input,
+  readSearchResults,
   searchApplication: {
     queryKey: (locale: string, params: SearchLoaderDeps, reader?: string) => [
       'search',
@@ -40,10 +46,7 @@ mock.module('../src/search/search-query-options', () => ({
   ) =>
     queryOptions({
       queryKey,
-      queryFn: () =>
-        new Promise<SearchPageData>((resolve) => {
-          reads.push({ params, reader, resolve });
-        }),
+      queryFn: () => readSearchResults(_locale, params, reader),
       staleTime: 0,
       retry: false,
       refetchOnMount: false,
@@ -80,9 +83,11 @@ const restoreDomGlobals = installDomGlobals({
 
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
-const { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, RouterProvider, Outlet } =
+const { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
+const { CurrentReadingOutlet } = await import('../src/shell/current-reading');
 const { SearchVisit } = await import('../src/search/search-visit');
+const { searchReadingFields } = await import('../src/search/search-params');
 const { EditionResults } = await import('../src/features/catalogue/literary-reader/edition-results');
 const { useEditionFilterVisit } = await import('../src/features/catalogue/literary-reader/edition-filter-visit');
 type TestRouter = ReturnType<typeof createRouter>;
@@ -127,10 +132,13 @@ async function mount(path: string, session: BrowserSession = viewer()) {
   reads.length = 0;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, session);
-  const parent = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()({ component: Outlet });
+  const parent = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()({
+    component: CurrentReadingOutlet,
+  });
   const results = createRoute({
     getParentRoute: () => parent,
     path: '/en/search',
+    staticData: { readingWindowSearch: searchReadingFields },
     component: () => (
       <Suspense fallback={null}>
         <SearchVisit />
@@ -227,6 +235,62 @@ test('the exact public Book link survives signed-in reader enrollment', async ()
   expect(host.querySelector(selector) === link).toBe(true);
   expect(document.activeElement === link).toBe(true);
   expect(reads).toHaveLength(readsBefore);
+});
+
+test('Search keeps the accepted Book list through rapid changes within one reading scope', async () => {
+  const path = '/en/search?type=schema%3ABook';
+  const { client, router } = await mount(path);
+  const page = (request: SearchLoaderDeps, title: string): SearchPageData => ({
+    ...searchUnavailablePage(request),
+    recovery: { status: 'ready' },
+    typeLabels: { en: 'Book' },
+    result: {
+      subjects: [
+        { id: '0193b000-0000-7000-8000-000000000002', type: 'schema:Book', summary: null, labels: { en: title } },
+      ],
+      next: null,
+      as_of: discoveryExample.as_of,
+    },
+  });
+  await settle(page(reads[0]!.params, 'First result'));
+  const region = host.querySelector('[data-search-results]')!;
+  const sort = host.querySelector('[data-search-order]')!;
+  const first = region.querySelector('[data-search-hit]')!;
+  expect(sort).not.toBeNull();
+  const ordered = path + '&sort=rating';
+  await act(() => router.navigate({ href: ordered }));
+  const earlier = reads.at(-1)!;
+  expect(earlier.params.sort).toBe('rating');
+  await act(() => router.navigate({ href: ordered + '&f.schema%3Agenre=fiction' }));
+  expect(reads.at(-1)!.params).toMatchObject({ sort: 'rating', facets: { 'schema:genre': ['fiction'] } });
+  expect(host.querySelector('[data-search-results]') === region).toBe(true);
+  expect(host.querySelector('[data-search-order]') === sort).toBe(true);
+  expect(region.getAttribute('aria-busy')).toBe('true');
+  expect(region.querySelector('[data-search-hit]') === first).toBe(true);
+  expect(first.closest('[inert]')).not.toBeNull();
+  expect(host.querySelector('[data-search-coverage]')).toBeNull();
+  await settle(page(reads.at(-1)!.params, 'Most recent'));
+  await act(async () => earlier.resolve(page(earlier.params, 'Obsolete')));
+  expect(region.textContent).toContain('Most recent');
+  expect(region.textContent).not.toContain('Obsolete');
+  expect(region.querySelector('[data-search-hit]')?.closest('[inert]')).toBeNull();
+
+  await act(() => router.navigate({ href: ordered }));
+  expect(region.textContent).toContain('Most recent');
+  const pending = reads.at(-1)!;
+  await act(async () => {
+    client.setQueryData(sessionQuery.queryKey, viewer('two'));
+    pending.resolve(page(pending.params, 'Previous account'));
+  });
+  expect(host.textContent).not.toContain('Most recent');
+  expect(host.textContent).not.toContain('Previous account');
+  expect(reads.at(-1)!.reader).toBe(JSON.stringify(['signed-in', 'two']));
+  await settle(page(reads.at(-1)!.params, 'New account'));
+  expect(host.textContent).toContain('New account');
+  await act(() => router.navigate({ href: path + 'Series' }));
+  expect(reads.at(-1)!.params.type).toBe('schema:BookSeries');
+  expect(host.textContent).not.toContain('New account');
+  expect(host.querySelector('[data-search-hit]')).toBeNull();
 });
 
 test('a repeated Edition filter hides an earlier printing and next cursor through a fresh read', async () => {

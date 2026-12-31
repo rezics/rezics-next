@@ -41,6 +41,15 @@ A draft stays in the composer. A committed change runs a fresh search. Library u
 `owner.presence` and [the session reader](scoped-search-session.md). Changing the
 [rating population](rating-population.md) changes order independently of membership.
 
+## Refine a list in place
+
+The [Search page](search.tsx) keeps the sort trigger and the current filter layout mounted
+while a change is pending. Show the submitted selections immediately. Compose another change
+from the latest submission, clearing its result cursor. Keep quick choices by name and value
+from the last admitted page for the same reader and scope. Leave counts, page analysis and
+the tag picker out until new evidence is available. Dropping a restriction, changing the
+reader or learning that access was refused must never reveal a private label.
+
 ## Choose the native request
 
 [Request assembly](search-request.ts) combines the authored predicates, selected facets, ranges

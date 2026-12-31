@@ -232,8 +232,11 @@ export function CatalogueFilters(props: Props) {
     const mode = (tag.excluded ? m.search_book_exclude : m.search_book_include)({}, options);
     const caption = mode + ' ' + name;
     const selected = index !== undefined;
+    // One key per quick choice preserves keyboard focus as it moves into the applied set.
+    // An authored predicate may include the same tag more than once.
+    const duplicate = selected && book.tags.some((entry) => entry.id === tag.id && entry.index !== index);
     return choice(
-      'tag:' + (index ?? tag.id),
+      duplicate ? 'clause:' + index : 'tag:' + tag.id,
       selected && tag.excluded ? caption : name,
       selected,
       { condition: selected ? book.without(index) : book.add(tag) },
@@ -281,12 +284,14 @@ export function CatalogueFilters(props: Props) {
             </div>
           }
         >
-          {book.tags.map((tag) =>
-            tagButton(tag, catalogueTagName(tag, book.tags, tags, locale, tagChoices), tag.index),
-          )}
-          {availableTags
-            .slice(0, placement === 'stack' ? 12 : 5)
-            .map(({ value, name }) => tagButton({ id: value, includeChildren: false, excluded }, name))}
+          {[
+            ...book.tags.map((tag) =>
+              tagButton(tag, catalogueTagName(tag, book.tags, tags, locale, tagChoices), tag.index),
+            ),
+            ...availableTags
+              .slice(0, placement === 'stack' ? 12 : 5)
+              .map(({ value, name }) => tagButton({ id: value, includeChildren: false, excluded }, name)),
+          ]}
           {moreTags}
         </FilterGroup>
       )}

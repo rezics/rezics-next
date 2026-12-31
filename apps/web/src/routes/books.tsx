@@ -1,13 +1,14 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { BookCataloguePage, readBookIsbn } from '../books/catalogue/route';
 import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
+import { searchReadingFields } from '../search/search-params';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export const Route = createFileRoute('/books')({
   // Keep the blocking loader inline and load the Books server function only on a visit.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
-  staticData: { publicCache: false, readingWindowSearch: /^cursor$/ },
+  staticData: { publicCache: false, readingWindowSearch: searchReadingFields },
   preload: false,
   shouldReload: true,
   validateSearch: ({ isbn: value, ...search }): { isbn?: string; view?: 'catalogue' } => {

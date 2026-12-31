@@ -14,9 +14,11 @@ trace [retry and return](scoped-search-session.md#check-a-collection-in-progress
 Trace a search from the submitted URL before changing its results.
 
 1. [General Search](../routes/search.tsx) serves `/{locale}/search` in the browser. It disables
-   shared page caching, SSR and indexing and treats only `cursor` as a reading window parameter.
-   [SearchVisit](search-visit.tsx) checks the address on navigation, reload, Back and Forward.
-   Keep the prior route's query, section and continuation on its own history entry.
+   shared page caching, SSR and indexing. Search and the Books catalogue keep the shell mounted
+   through sort, filter and cursor changes. [SearchVisit](search-visit.tsx) checks the address on
+   navigation, reload, Back and Forward. Its [reading scope](scoped-search-lifetime.ts) keeps
+   the controls mounted for refinements of one query, type and resource. A different type, query,
+   language, location, ranking population or private scope starts its own view.
 2. [Intake](search-input/intake.ts) caps the address at 131,072 characters and structured filter
    and condition values at 16,384 UTF-8 bytes each. An oversized visit offers a fresh start.
    For invalid input, let the reader repair or remove the exact occurrence before any result read.
@@ -28,9 +30,11 @@ Trace a search from the submitted URL before changing its results.
    [request and page contract](search-query-contract.ts) independent of React and TanStack Query.
    Secondary reads use the same request projection.
 4. [The mounted query](use-search-query.ts) owns cancellation and the loading and unavailable
-   states. [The results region](search-regions/results.tsx) receives the admitted page.
-   On a failed forward read keep the last admitted address for a fresh Previous read. Withhold
-   rows and labels when authority becomes uncertain. Never turn a refusal into Global results.
+   states. Each request keeps its exact criteria and cursor. For the same reader and scope,
+   [the results region](search-regions/results.tsx) keeps the last successful rows visible and inert
+   during a change. The latest submitted address owns the controls. Only its accepted response
+   can supply counts, row actions and continuation. Remove affected rows and labels on loss of
+   authority. Never turn a refusal into Global results. See [results and return](results.md).
 
 A localized GET uses empty `sort` for Relevance, `rating` for Top rated and `distance` only with a
 Geo radius. [Realm population](rating-population.md) changes the ranking basis independently

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
 import { parseSearch } from '../router-search';
-import { searchApplication, searchQueryOptions } from './search-query-options';
+import { readSearchResults, searchApplication, searchQueryOptions } from './search-query-options';
 import { isFilteredBookSearch } from './search-request';
 import { searchUsesSession } from './scoped-search-lifetime';
 import { bookZeroResultsHref } from './book-zero-results';
@@ -19,6 +19,8 @@ import {
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
 import { useCollectionVisit } from './use-collection-visit';
 import { isGeneralSearchPath } from './search-address';
+import { searchResultResume } from './search-window/result-return';
+import type { SearchPageData } from './search-query-contract';
 
 const operations = [] as const;
 
@@ -78,7 +80,7 @@ function observerKey(
 export function useSearchQuery(
   locale: string,
   params: SearchLoaderDeps,
-  reader?: string,
+  viewer?: string,
   routeOwner?: SearchQueryRouteOwner,
   enabled = true,
 ) {
@@ -87,28 +89,48 @@ export function useSearchQuery(
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
   const actual = router?.state.location;
+  // A public catalogue read omits the reader. Its mounted controls still belong to the viewer
+  // who can switch to a grant-checked refinement or order without leaving this list.
+  const scoped = searchUsesSession(params);
+  const reader = scoped ? viewer : undefined;
+  // The browser entry stays at the submitted criteria while scrolling. Back reads the clicked
+  // result's own address directly, even if its batch had a different cursor from the URL.
+  const resume = useMemo(
+    () =>
+      router && routeOwner?.standalone
+        ? searchResultResume(router, locale, admission.value.subject, admission.value.observation?.id)
+        : undefined,
+    [
+      router,
+      actual?.state.__TSR_key,
+      actual?.publicHref,
+      locale,
+      routeOwner?.standalone,
+      admission.value.subject,
+      admission.value.observation?.id,
+    ],
+  );
+  const initial = resume ? { ...params, cursor: resume.cursor ?? undefined } : params;
   // The filtered Book fast path skips suggestions. A correction request reuses exactly the same predicate.
   const [spellingFor, setSpellingFor] = useState<string>();
   const addressKey = actual?.publicHref ?? discoverySearchHref(locale, params, routeOwner);
-  const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(params, routeOwner, locale);
-  const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
+  if (spellingFor !== undefined && spellingFor !== addressKey) setSpellingFor(undefined);
+  const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(initial, routeOwner, locale);
+  const queryKey = observerKey(locale, initial, reader, routeOwner, bookFamilyRecovery);
   const visit = useCollectionVisit(
     router,
     routeOwner?.standalone && params.resourceScope?.kind === 'collection'
       ? (admission.value.observation?.id.toString() ?? reader)
       : undefined,
+    params.resourceScope?.kind === 'collection'
+      ? discoverySearchHref(locale, { ...params, cursor: undefined })
+      : undefined,
   );
-  const options = searchQueryOptions(
-    locale,
-    params,
-    reader,
-    queryKey,
-    {
-      ...(routeOwner?.standalone && { standalone: true, deferBookFacets: true }),
-      ...(bookFamilyRecovery && { bookFamilyRecovery: true }),
-    },
-    visit,
-  );
+  const presentation = {
+    ...(routeOwner?.standalone && { standalone: true as const, deferBookFacets: true as const }),
+    ...(bookFamilyRecovery && { bookFamilyRecovery: true as const }),
+  };
+  const options = searchQueryOptions(locale, initial, reader, queryKey, presentation, visit);
   // Re-selecting a filter is a new read, including within the same mounted Work.
   const query = useQuery({
     ...options,
@@ -119,7 +141,7 @@ export function useSearchQuery(
   const [documentVisit, setDocumentVisit] = useState({ suspended: false, revision: 0 });
   const owner = JSON.stringify([
     locale,
-    reader,
+    viewer,
     documentVisit.revision,
     routeOwner?.denied,
     admission.value.subject,
@@ -136,11 +158,16 @@ export function useSearchQuery(
   const key = JSON.stringify(queryKey);
   const readCount = () => client.getQueryState(queryKey)?.dataUpdateCount ?? 0;
   const revision = documentVisit.revision;
-  const lifetime = useRef({ owner, key, revision, minimum: 0, refresh: false });
-  if (lifetime.current.key !== key) lifetime.current = { owner, key, revision, minimum: 0, refresh: false };
+  const identity = { owner, key, revision, denied: routeOwner?.denied };
+  const lifetime = useRef({ ...identity, minimum: 0, refresh: false });
+  if (lifetime.current.key !== key) lifetime.current = { ...identity, minimum: 0, refresh: false };
   // The exact public catalogue window has no viewer-dependent rows to retire during session enrollment.
-  else if (lifetime.current.revision !== revision || (searchUsesSession(params) && lifetime.current.owner !== owner))
-    lifetime.current = { owner, key, revision, minimum: readCount() + 1, refresh: true };
+  else if (
+    lifetime.current.revision !== revision ||
+    lifetime.current.denied !== identity.denied ||
+    (scoped && lifetime.current.owner !== owner)
+  )
+    lifetime.current = { ...identity, minimum: readCount() + 1, refresh: true };
   const current = lifetime.current;
   useEffect(() => {
     if (!enabled || documentVisit.suspended || !current.refresh || !matches) return;
@@ -219,23 +246,46 @@ export function useSearchQuery(
   const [retrying, setRetrying] = useState<{ window: typeof current }>();
   useLoadingFeedback(enabled && matches && query.isFetching && (waiting || retrying?.window === current));
   const data = waiting
-    ? searchApplication.loadingPage(params)
+    ? searchApplication.loadingPage(initial)
     : query.isError
-      ? searchApplication.unavailablePage(params)
+      ? searchApplication.unavailablePage(initial)
       : query.data
         ? query.data
         : query.isPending
-          ? searchApplication.loadingPage(params)
-          : searchApplication.unavailablePage(params);
+          ? searchApplication.loadingPage(initial)
+          : searchApplication.unavailablePage(initial);
+  // A continuation owns its presentation and filters, but never replaces cached data for the initial address.
+  const root = useMemo(() => ({}), [current, owner, query.data, query.dataUpdatedAt, query.isError]);
+  const [accepted, setAccepted] = useState<{ root: object; page: SearchPageData }>();
+  const selected = !waiting && accepted?.root === root ? accepted.page : data;
   return {
-    data,
+    data: selected,
     readerOwner: owner,
+    readWindow: {
+      root,
+      async read(cursor: string | undefined, signal: AbortSignal) {
+        signal.throwIfAborted();
+        if (!enabled || !matches || documentVisit.suspended || lifetime.current !== current || !address.isCurrent())
+          throw new DOMException('Search retired', 'AbortError');
+        return readSearchResults(
+          locale,
+          { ...params, cursor },
+          reader,
+          client,
+          signal,
+          routeOwner?.standalone ? { standalone: true, deferBookFacets: true } : {},
+          visit,
+        );
+      },
+      accept(page: SearchPageData) {
+        if (lifetime.current === current && address.isCurrent()) setAccepted({ root, page });
+      },
+    },
     checkSpelling: bookFamilyRecovery && matches ? () => setSpellingFor(addressKey) : undefined,
     retry: () => {
-      if (!enabled || !matches) return;
+      if (!enabled || !matches || lifetime.current !== current || !address.isCurrent()) return;
       if (preparing) {
-        if (lifetime.current === current && address.isCurrent() && currentWindow)
-          void query.refetch({ cancelRefetch: false });
+        if (currentWindow) void query.refetch({ cancelRefetch: false });
         return;
       }
       const retry = { window: current };
