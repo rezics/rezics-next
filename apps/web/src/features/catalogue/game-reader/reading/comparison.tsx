@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { spoilerLevel } from '../../../pages/shared';
 import { SpoilerBlur } from '../../../pages/values';
@@ -18,7 +19,7 @@ type WorkReleaseCardView = Extract<
 type WorkReleaseCardProperty = keyof ReleaseCardFields;
 
 /** Comparison cards keep the native inverse-link order of the current bounded release page. */
-export function WorkReleaseComparison({
+export function releaseComparison({
   card,
   page,
   locale,
@@ -26,6 +27,7 @@ export function WorkReleaseComparison({
   current,
   compact = true,
   spoiler = 0,
+  detail,
 }: {
   card: WorkReleaseCardView;
   page: GameReaderReady;
@@ -34,6 +36,7 @@ export function WorkReleaseComparison({
   current?: () => boolean;
   compact?: boolean;
   spoiler?: number;
+  detail?: ReactNode;
 }) {
   const o = { locale: locale as never };
   const related: SubjectRead['related'] = Object.fromEntries(
@@ -64,23 +67,20 @@ export function WorkReleaseComparison({
     const statements = field.statements.filter((statement) => spoilerLevel(statement) <= spoiler);
     return statements.length ? [{ id, label, statements }] : [];
   });
-  return (
-    <div className="min-w-0 space-y-2">
-      {!!preview.length && (
-        <dl
-          data-slot="game-release-attributes"
-          className="grid min-w-0 gap-x-5 gap-y-1 text-sm @lg/edition:grid-cols-3"
-        >
-          {preview.map(({ id, label, statements }) => (
-            <div
-              key={id}
-              className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 wrap-anywhere @lg/edition:block"
-            >
-              <dt className="min-w-0 text-muted-foreground">{label}</dt>
-              <dd className="flex min-w-0 flex-wrap items-baseline gap-x-3 font-medium [&>*]:min-w-0 [&>*]:max-w-full [&_a]:px-0">
-                {statements.map((statement) => (
+  return {
+    preview: !!preview.length && (
+      <dl
+        data-slot="game-release-attributes"
+        className="min-w-0 text-[13px] leading-snug text-muted-foreground sm:text-sm"
+      >
+        {preview.map(({ id, label, statements }, index) => (
+          <div key={id} className="inline min-w-0 wrap-anywhere">
+            <dt className="sr-only">{label}</dt>
+            <dd className="inline min-w-0 [&_a]:min-h-6 [&_a]:px-0 [&_p]:inline">
+              {statements.map((statement, offset) => (
+                <Fragment key={statement.id}>
+                  {(index > 0 || offset > 0) && <span aria-hidden>{' ·\u00a0'}</span>}
                   <GameFactValue
-                    key={statement.id}
                     statement={statement}
                     page={page}
                     related={related}
@@ -88,14 +88,16 @@ export function WorkReleaseComparison({
                     date={id === 'date'}
                     link={link}
                   />
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <details className="group/comparison min-w-0" data-slot="work-release-comparison">
-        <NativeDisclosureSummary className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm font-medium text-primary wrap-anywhere md:pointer-fine:min-h-8">
+                </Fragment>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    ),
+    details: (
+      <details className="group/comparison min-w-0 open:w-full" data-slot="work-release-comparison">
+        <NativeDisclosureSummary className="ui-touch-target flex min-h-8 items-center justify-between gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-foreground wrap-anywhere hover:bg-muted sm:text-sm">
           {m.game_reader_compare_title({}, o)}
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/comparison:rotate-180" />
         </NativeDisclosureSummary>
@@ -162,7 +164,8 @@ export function WorkReleaseComparison({
             );
           })}
         </FactRows>
+        {detail}
       </details>
-    </div>
-  );
+    ),
+  };
 }

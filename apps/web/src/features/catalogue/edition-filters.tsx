@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import type { WorkReleaseCardField } from '@rezics/client';
-import { FilterChip, FilterGroup, FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
+import { FilterChip, FilterGroup, FilterOption, FilterPanel, FilterSummary } from '@rezics/ui/filter-panel';
 import { ReleaseFilterDialog, ReleaseFilterTrigger } from './release-filter-dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -94,7 +94,11 @@ function EditionFilter({
   if (options.length <= 9) {
     // Keep the same number of columns when checking a choice adds an icon.
     const width =
-      property === 'schema:datePublished' ? 'min-w-14 basis-14' : options.length === 4 ? 'basis-[40%]' : 'basis-[28%]';
+      property === 'schema:datePublished'
+        ? 'basis-20 px-2 max-sm:px-2'
+        : property === 'schema:publisher'
+          ? ''
+          : 'basis-[calc(50%_-_0.1875rem)] px-2 max-sm:px-2 @min-[24rem]/choices:basis-[calc(33.333%_-_0.25rem)]';
     return (
       <FilterGroup label={label} layout={property === 'schema:publisher' ? 'list' : 'auto'}>
         {options.map((option) => (
@@ -145,6 +149,7 @@ type Source = {
   software?: boolean;
   paginated?: boolean;
   arrival?: ReleaseArrival | undefined;
+  turn?: EditionSelection | undefined;
   rows: readonly unknown[];
   cards: unknown;
   items: readonly Edition[];
@@ -182,11 +187,30 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       return selected ? [...new Set(selected.map(({ label, date }) => (source?.software && date) || label))] : [];
     });
   const notes = (item: Edition) => lines(item, ordered);
-  const release = (item: Edition) => ({
-    platforms: lines(item, ['schema:gamePlatform']),
-    languages: lines(item, ['schema:inLanguage']),
-    publication: lines(item, ['schema:datePublished', 'wdt:P437', 'schema:publisher']),
-  });
+  const namesakes = source?.software
+    ? identityPeers(
+        source.items.filter((item) => !item.gated),
+        (item) => item.id,
+        (item) => [item.label.text],
+      )
+    : undefined;
+  const release = (item: Edition) => {
+    const platforms = lines(item, ['schema:gamePlatform']);
+    const languages = lines(item, ['schema:inLanguage']);
+    const date = lines(item, ['schema:datePublished']);
+    const format = lines(item, ['wdt:P437']);
+    const publishers = lines(item, ['schema:publisher']);
+    return {
+      platforms,
+      languages,
+      publishers,
+      publication: [...date, ...format, ...publishers],
+      // Put the date before a long language list in the menu for two releases with the same title.
+      name: namesakes?.has(item.id)
+        ? [item.label.text, ...date, ...platforms, ...languages, ...format, ...publishers].join(' · ')
+        : item.label.text,
+    };
+  };
   const items = source?.items ?? [];
   const normalize = (text: string) => text.trim().toLocaleLowerCase(locale);
   function matchesSelection(item: Edition, selection: Filters, query: string) {
@@ -210,6 +234,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       if (exact && matchesSelection(exact, filters, normalize(title))) return arrival.selection;
       return;
     }
+    if (source?.software) return source.turn;
     const book = source?.book;
     if (!book?.initial) return;
     const { focused, initial } = book;
@@ -297,6 +322,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   });
   const controls = (
     <EditionControls
+      {...(source.software ? { placeholder: m.save_to_rezics_find({}, o) } : {})}
       searchLabel={source.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o)}
       title={title}
       setTitle={setTitle}
@@ -326,6 +352,7 @@ type Selector = { property: Property; label: string; active: Attribute | undefin
 /** Draft choices belong to the current page, independent of committed criteria and row inspection. */
 function EditionControls({
   searchLabel,
+  placeholder = searchLabel,
   title,
   setTitle,
   locale,
@@ -338,6 +365,7 @@ function EditionControls({
   recover,
 }: {
   searchLabel: string;
+  placeholder?: string;
   title: string;
   setTitle(title: string): void;
   locale: string;
@@ -354,6 +382,7 @@ function EditionControls({
   const search = useRef<HTMLInputElement>(null);
   const [draft, edit] = useState<Filters>();
   const clear = m.favorites_filter_clear({}, o);
+  const more = useRef<HTMLElement | null>(null);
   const selected = selectors.flatMap(({ property, label, active }) => (active ? [{ property, label, active }] : []));
   const apply = (selection: Filters) => {
     setFilters(selection);
@@ -381,7 +410,7 @@ function EditionControls({
               autoComplete="off"
               aria-label={searchLabel}
               maxLength={256}
-              placeholder={searchLabel}
+              placeholder={placeholder}
               type="search"
               value={title}
               className="max-md:h-11 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
@@ -409,8 +438,10 @@ function EditionControls({
               ref={trigger}
               locale={locale}
               open={!!draft}
-              count={selected.length}
-              onOpen={() => edit(filters)}
+              onOpen={() => {
+                more.current = null;
+                edit(filters);
+              }}
             />
           )}
         </div>
@@ -419,34 +450,55 @@ function EditionControls({
         </p>
       </div>
       {selected.length > 0 && (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <FilterSummary
+          label={m.search_filters({}, o)}
+          moreLabel={(count) => m.search_filters_overflow({ count }, o)}
+          onMore={() => {
+            more.current = document.activeElement?.closest<HTMLElement>('[data-filter-more]') ?? null;
+            edit(filters);
+          }}
+          clear={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={clear}
+              className="ui-control-sm px-1.5 text-muted-foreground"
+              onClick={() => apply({})}
+            >
+              {m.search_filter_clear_short({}, o)}
+            </Button>
+          }
+        >
           {selected.map(({ property, label, active }) => (
             <FilterChip
               key={property}
               aria-label={m.board_watch_remove_choice({ field: label, name: active.label }, o)}
               onClick={() => apply({ ...filters, [property]: '' })}
             >
-              {label} · <bdi lang={active.lang}>{active.label}</bdi>
+              {active.label === m.literary_edition_absent({}, o) && label + ' · '}
+              <bdi lang={active.lang}>{active.label}</bdi>
             </FilterChip>
           ))}
-          <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => apply({})}>
-            {clear}
-          </Button>
-        </div>
+        </FilterSummary>
       )}
       {selectors.length > 0 && (
         <ReleaseFilterDialog
           open={!!draft}
           locale={locale}
           description={m.favorites_filter_page({}, o)}
-          finalFocus={() => trigger.current ?? search.current ?? false}
+          finalFocus={() =>
+            more.current?.isConnected && !more.current.inert
+              ? more.current
+              : (trigger.current ?? search.current ?? false)
+          }
           clear={() => edit({})}
           close={() => edit(undefined)}
           apply={() => {
             if (draft) setFilters(draft);
           }}
         >
-          <FilterPanel placement="stack">
+          <FilterPanel placement="stack" className="@container/choices">
             {selectors.map(({ property, label, options }) => (
               <EditionFilter
                 key={property}

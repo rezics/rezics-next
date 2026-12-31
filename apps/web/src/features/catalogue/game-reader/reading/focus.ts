@@ -43,6 +43,7 @@ export function useReaderFocus(current: () => boolean, heading: () => void) {
     },
     async request(event: MouseEvent<HTMLButtonElement>, operation: () => Promise<boolean>) {
       const target = event.currentTarget;
+      const releases = target.closest<HTMLDetailsElement>('[data-slot=game-release-destination]');
       const keyboard = event.detail === 0;
       const intent = revision.current;
       const completed = await operation();
@@ -51,9 +52,17 @@ export function useReaderFocus(current: () => boolean, heading: () => void) {
         keyboard &&
         current() &&
         intent === revision.current &&
-        (document.activeElement === target || (!target.isConnected && document.activeElement === document.body))
-      )
-        heading();
+        (document.activeElement === target ||
+          ((!target.isConnected || target.disabled) && document.activeElement === document.body))
+      ) {
+        // A pending native button can lose focus as soon as it is disabled, before React replaces it.
+        const summary =
+          releases?.isConnected && releases.open && releases.querySelector<HTMLElement>(':scope > summary');
+        if (summary) {
+          summary.focus({ preventScroll: true });
+          summary.scrollIntoView?.({ block: 'start' });
+        } else heading();
+      }
     },
   };
 }

@@ -11,21 +11,26 @@ import {
   useState,
   type MouseEvent,
   type ComponentProps,
+  type RefObject,
 } from 'react';
-import { isView } from '@rezics/composition';
+import { isView, PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { subjectViewHref } from '../../subject/subject-href';
-import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
+import { subjectVisitReturn, withSubjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';
-import { isRecord, type LinkProps } from './shared';
+import { isRecord } from './shared';
+import { releaseEntryHref } from '../catalogue/release-fidelity/navigation';
+import { contextHref } from './context-navigation';
+import { ReleaseNavigation } from '../catalogue/game-reader/reading/release-navigation';
+import type { ReleaseCardVisit } from '../catalogue/game-reader/reading/release-card';
 import { CoverList, isExactEdition } from './cover-list';
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
 import { storyArcType } from '../catalogue/contract/media-types';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
-import { useEditionFilters } from '../catalogue/edition-filters';
+import { useEditionFilters, type EditionSelection } from '../catalogue/edition-filters';
 import { editionProperty, gameReleaseType } from '../catalogue/work-release-cards';
 import { useNativeReleaseVisit, useReleaseRowFocus } from '../catalogue/native-release-visit';
 import { creditVisit } from '../catalogue/credit-inspection/model';
@@ -246,6 +251,8 @@ function EditionList({
   paginated,
   pageKey,
   pageCursor,
+  history,
+  selection,
   visit,
   currentReading,
   items,
@@ -257,6 +264,8 @@ function EditionList({
   paginated: boolean;
   pageKey: number;
   pageCursor: string | null;
+  history: readonly (string | null)[];
+  selection: RefObject<EditionSelection | undefined>;
   visit: ReturnType<typeof useNativeReleaseVisit>;
   currentReading(): boolean;
 }) {
@@ -283,6 +292,7 @@ function EditionList({
       software,
       paginated,
       arrival,
+      turn: visit.turn?.selection,
       rows: Array.isArray(body.links) ? body.links : [],
       cards: current && body.workReleaseCards,
       items,
@@ -290,37 +300,75 @@ function EditionList({
     props.value.locale,
     props.value.reader.spoilerLevel,
   );
-  const exact = items.every((item) => isExactEdition(item, work));
+  useLayoutEffect(() => {
+    selection.current = filters.selection;
+    return () => {
+      selection.current = undefined;
+    };
+  }, [selection, filters.selection]);
+  const compact = software || items.every((item) => isExactEdition(item, work));
   const visible = items.filter(filters.matches).map((item) => {
-    const release = software && exact ? filters.release(item) : undefined;
+    const release = software && isExactEdition(item, work) ? filters.release(item) : undefined;
     return {
       ...item,
       ...(release ? { release } : {}),
       notes: [...(release?.publication ?? filters.notes(item)), ...item.notes],
     };
   });
-  function releaseVisit(item: Item) {
+  function releaseVisit(item: Item): { release: ReleaseCardVisit } | undefined {
     const statement = item.statement;
-    if (!statement || item.gated || item.summary?.type !== gameReleaseType || !isExactEdition(item, work)) return;
-    const returning = arrival?.holder === item.id && arrival.statement === statement;
+    if (
+      !statement ||
+      item.gated ||
+      !item.label.text.trim() ||
+      item.summary?.type !== gameReleaseType ||
+      !isExactEdition(item, work)
+    )
+      return;
+    const row = { holder: item.id, statement, cursor, history };
+    const representation = pageRepresentation(props.value.context);
+    const detail = contextHref(
+      releaseEntryHref({
+        id: item.id,
+        label: item.label.text,
+        locale: props.value.locale,
+        context: representation.context,
+      }),
+      representation.populationId,
+    );
     return {
-      link: (link: LinkProps) => (
-        <a
-          {...link}
-          ref={returning ? target : undefined}
-          onClick={(event) => {
+      release: {
+        contextual:
+          !!props.value.realm ||
+          representation.population === 'realm' ||
+          representation.context !== PAGE_GLOBAL_CONTEXT,
+        current: currentReading,
+        primary: {
+          ref: arrival?.holder === item.id && arrival.statement === statement ? target : undefined,
+          onClick: (event) => {
             if (!currentReading()) event.preventDefault();
-            else visit.open(event, { holder: item.id, statement, cursor }, filters.selection);
-          }}
-        />
-      ),
+            else visit.open(event, row, filters.selection);
+          },
+        },
+        inspect: () =>
+          visit.inspect(
+            props.returnTo ? withSubjectVisitReturn(detail, props.returnTo, props.value.locale) : detail,
+            row,
+            filters.selection,
+          ),
+      },
     };
   }
   return (
     <Fragment key={pageKey}>
       {filters.controls}
       {visible.length > 0 && (
-        <CoverList {...props} {...(software ? { itemVisit: releaseVisit } : {})} compactRows={exact} items={visible} />
+        <CoverList
+          {...props}
+          {...(software ? { itemVisit: releaseVisit } : {})}
+          compactRows={compact}
+          items={visible}
+        />
       )}
     </Fragment>
   );
@@ -412,6 +460,8 @@ function StreamState({
   const relationHistory = useContext(RelationHistorySlot);
   const game = gameReaderEntry(value.subjectType ?? '');
   const software = view === 'editions' && game;
+  const requestedCursor = currentCursor(section, routeHref);
+  const releaseSelection = useRef<EditionSelection | undefined>(undefined);
   const releaseVisit = useNativeReleaseVisit(
     software &&
       value.readingView === 'editions' &&
@@ -435,8 +485,9 @@ function StreamState({
           section.read.limit,
         ])
       : undefined,
+    undefined,
+    requestedCursor,
   );
-  const requestedCursor = currentCursor(section, routeHref);
   const restoreCursor = releaseVisit.arrival?.cursor !== requestedCursor ? releaseVisit.arrival?.cursor : undefined;
   type State = {
     page: Section | undefined;
@@ -452,9 +503,10 @@ function StreamState({
   const [state, setState] = useState<State>(() => {
     const pageCursor = restoreCursor ?? requestedCursor;
     const returnState = workCast ? workCastVisitReturn(new URL(routeHref, 'https://rezics.invalid').hash) : undefined;
+    const history = releaseVisit.arrival?.history ?? releaseVisit.turn?.history ?? returnState?.history;
     const addressCursors =
-      returnState?.history !== undefined && pageCursor !== null
-        ? [...returnState.history, pageCursor].slice(-relationAddressLimit)
+      history !== undefined && pageCursor !== null
+        ? [...history, pageCursor].slice(-relationAddressLimit)
         : [pageCursor];
     return {
       page: restoreCursor ? undefined : section,
@@ -660,6 +712,15 @@ function StreamState({
     } else if (visibleCompletion?.terminal) end.current?.focus({ preventScroll: true });
   }, [owner, readingGeneration, visibleCompletion, characterPage, editionPage]);
 
+  useLayoutEffect(() => {
+    const title = streamTitle.current;
+    if (!title || !releaseVisit.turn || !owner.current(readingGeneration)) return;
+    const doc = title.ownerDocument;
+    if (doc.activeElement !== doc.body && doc.activeElement?.id !== 'main-content') return;
+    title.focus({ preventScroll: true });
+    title.scrollIntoView?.({ block: 'start' });
+  }, [owner, readingGeneration, releaseVisit.turn]);
+
   const retryReturn =
     !visiblePage &&
     visibleError &&
@@ -711,6 +772,7 @@ function StreamState({
       : undefined;
   const restartQuery = new URLSearchParams({ node, ...(realm ? { realm } : {}) });
   const restartHref = base ? `${base}?${restartQuery}` : undefined;
+  const releaseBackHref = previousHref ?? (pageCursor ? restartHref : undefined);
   const castNavigation: WorkCastNavigation | undefined = workCast
     ? {
         view: currentView,
@@ -1015,6 +1077,8 @@ function StreamState({
           openExactEditions
           pageKey={sectionIncarnation(editionPage)}
           pageCursor={pageCursor}
+          history={addressCursors.slice(0, addressIndex)}
+          selection={releaseSelection}
           visit={releaseVisit}
           currentReading={() => owner.current(readingGeneration)}
           paginated={!!pageCursor || !!cursor}
@@ -1101,40 +1165,67 @@ function StreamState({
           )}
         </p>
       )}
-      {(showContinuation || showRestart || previousPage) && (
-        <div className={cn('flex flex-wrap items-center gap-3', directory && 'pb-4 @md:ps-[22%]')}>
-          {previousPage && (
-            <a href={previousPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
-              {m.subject_connections_previous({}, options)}
-            </a>
-          )}
-          {showContinuation && (
-            <a
-              data-slot="continue-group"
-              href={href}
-              rel="next"
-              onClick={more}
-              aria-disabled={visiblePending}
-              aria-describedby={`${node}-status`}
-              className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
-            >
-              {visibleError
-                ? m.subject_section_retry({}, options)
-                : view === 'credits' || !!characterPage || !!editionPage
-                  ? m.subject_connections_next({}, options)
-                  : m.subject_section_more({ label: title }, options)}
-            </a>
-          )}
-          {showRestart && (
-            <a
-              data-slot="restart-group"
-              href={`${base}?${new URLSearchParams({ node, ...(realm ? { realm } : {}) })}`}
-              className={cn(buttonVariants({ variant: 'link' }), actionClass)}
-            >
-              {m.subject_relation_restart({}, options)}
-            </a>
-          )}
-        </div>
+      {software && editionPage && !visibleError && !stopped && (pageCursor || showContinuation) ? (
+        <ReleaseNavigation
+          locale={value.locale}
+          statusId={`${node}-status`}
+          busy={visiblePending}
+          page={addressCursors[0] === null ? addressIndex + 1 : undefined}
+          previous={
+            releaseBackHref
+              ? {
+                  href: releaseBackHref,
+                  first: !previousHref,
+                  onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+                    if (!owner.current(readingGeneration) || active.current) event.preventDefault();
+                    else
+                      releaseVisit.previous(event, {
+                        cursor: previousCursor ?? null,
+                        history: addressIndex > 1 ? addressCursors.slice(0, addressIndex - 1) : [],
+                        selection: releaseSelection.current,
+                      });
+                  },
+                }
+              : undefined
+          }
+          next={showContinuation && href ? { href, onClick: more } : undefined}
+        />
+      ) : (
+        (showContinuation || showRestart || previousPage) && (
+          <div className={cn('flex flex-wrap items-center gap-3', directory && 'pb-4 @md:ps-[22%]')}>
+            {previousPage && (
+              <a href={previousPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
+                {m.subject_connections_previous({}, options)}
+              </a>
+            )}
+            {showContinuation && (
+              <a
+                data-slot="continue-group"
+                href={href}
+                rel="next"
+                onClick={more}
+                aria-disabled={visiblePending}
+                aria-describedby={`${node}-status`}
+                className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+              >
+                {visibleError
+                  ? m.subject_section_retry({}, options)
+                  : view === 'credits' || !!characterPage || !!editionPage
+                    ? m.subject_connections_next({}, options)
+                    : m.subject_section_more({ label: title }, options)}
+              </a>
+            )}
+            {showRestart && (
+              <a
+                data-slot="restart-group"
+                href={`${base}?${new URLSearchParams({ node, ...(realm ? { realm } : {}) })}`}
+                className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+              >
+                {m.subject_relation_restart({}, options)}
+              </a>
+            )}
+          </div>
+        )
       )}
       {relationHistory &&
         !malformedPage &&

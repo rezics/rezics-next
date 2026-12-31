@@ -81,6 +81,16 @@ identified items. A software release identifies a particular distribution, such 
 Its version string describes that release. Preserve these distinct identities even when the names coincide.
 The Releases directory (`/editions`) and release comparison retain the distribution records.
 
+In **Releases**, choose a platform and language under **Filters** and apply them. The title and
+choices stay active across page turns. A zero count describes this page. Use **Next page** when
+available, including on an empty page. **Previous page** opens an earlier known address. Remove a
+choice from the summary or open the additional choices by their count. **Clear** keeps the title.
+
+Use the release title to open its Subject. Open **More actions** on an identified release to copy its
+public link or inspect release facts and corrections. A copied link carries no finder choices. Back
+and the source link can restore the matching row and criteria in the same tab while the reading is
+still current. In Overview, **Inspect this association** identifies the exact link to the work.
+
 Open the internal edition, bundle or add-on from its title. Show only explicitly included works.
 The actual software release carries platform and distribution facts. Offer play, purchase and
 download separately. A missing provider, price or file leaves the contents and their discussion usable.
@@ -95,9 +105,9 @@ checking its current disclosure. Retire expired results, cursors, reveals and fo
 
 A failed release continuation retires release destinations while retaining the work reading. Native cursor
 refusal or a forward cycle requires an explicit fresh reading. Previous can return to an earlier address
-and More can follow its successor again, even after the oldest addresses leave memory.
+and **Next page** can follow its successor again, even after the oldest addresses leave memory.
 Refresh retires the whole prior reading. A withheld reading removes both work and release facts. An empty window with
-continuation still offers More; an absent continuation does not establish a catalogue total. Game dates use the shared
+continuation still offers **Next page**. An absent continuation gives no catalogue total. Game dates use the shared
 time presentation and release-fidelity TBA interpretation, retain the native absent-calendar Gregorian interpretation,
 and name explicit non-Gregorian calendars unsupported. Precision, signed years and uncertainty remain visible even
 when a date cannot be emitted as a structured date.
