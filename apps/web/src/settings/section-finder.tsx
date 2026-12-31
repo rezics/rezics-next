@@ -7,6 +7,7 @@ import type { SettingsSection } from './sections-navigation';
 type Section = SettingsSection['id'];
 export type SectionSearchScope = {
   personal: boolean;
+  assistantSetup?: boolean;
   shelf: boolean;
   hostedLabel?: string | undefined;
   gameSaves?: boolean;
@@ -106,6 +107,13 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
             m.account_home_rezics(),
             m.account_developer_console(),
             m.account_sign_out(),
+            ...(scope.assistantSetup
+              ? [
+                  m.settings_account_assistant_connect(),
+                  m.settings_account_assistant_guide(),
+                  m.settings_account_assistant_manage(),
+                ]
+              : []),
             m.settings_account_rename_heading(),
             m.settings_account_first_handle(),
             ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),

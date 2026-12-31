@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import {
@@ -223,6 +224,63 @@ function CurrentAccountSafety(props: Extract<AccountSafetyProps, { state: 'signe
 
 const accountRow = 'grid min-w-0 grid-cols-1 items-center gap-2 @lg:grid-cols-[minmax(0,1fr)_15rem] @lg:gap-x-6';
 const actionClass = 'ui-control w-full min-w-0 text-center';
+const accountLinkClass = 'inline-flex ui-control items-center font-medium text-primary underline underline-offset-4';
+
+/** Only the installed host starts a connection. Auth identifies the owner and the exact session. */
+function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: string; identityId: string | null }) {
+  const reviewId = useId();
+  return (
+    <DisclosureSection
+      label={m.settings_account_assistant_connect()}
+      hint={m.settings_account_assistant_hint()}
+      className="border-t border-border pt-2"
+    >
+      <div className="space-y-4 text-sm">
+        <p>{m.settings_account_assistant_choice({ copy: m.feeds_ai_copy() })}</p>
+        <ol className="list-decimal space-y-3 ps-5 marker:font-semibold">
+          <li>
+            <a
+              href="https://handbook.rezics.com/engineering/examples/agents/personal/"
+              referrerPolicy="no-referrer"
+              className={accountLinkClass}
+            >
+              {m.settings_account_assistant_guide()}
+            </a>
+            <p>{m.settings_account_assistant_install({ client: 'rezics-agent' })}</p>
+            <code dir="ltr" translate="no" className="mt-2 block rounded-md bg-muted px-3 py-2 text-start">
+              {'rezics-agent connect --name "Reading desk" --scope agent_memos:read'}
+            </code>
+          </li>
+          <li>
+            <p className="mb-1 font-medium">{m.settings_account_assistant_check()}</p>
+            <p>{m.settings_account_assistant_review()}</p>
+          </li>
+          <li>
+            <a
+              href="https://handbook.rezics.com/engineering/examples/agents/approval/"
+              referrerPolicy="no-referrer"
+              className={accountLinkClass}
+            >
+              {m.settings_account_assistant_limits()}
+            </a>
+            <p>{m.settings_account_assistant_approve({ activity: 'rezics-agent activity' })}</p>
+          </li>
+        </ol>
+        <div className={accountRow}>
+          <p id={reviewId}>{m.settings_account_assistant_revoke({ status: 'rezics-agent status' })}</p>
+          <a
+            href={devicesHref}
+            referrerPolicy="no-referrer"
+            aria-describedby={identityId ? `${identityId} ${reviewId}` : reviewId}
+            className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+          >
+            {m.settings_account_assistant_manage()}
+          </a>
+        </div>
+      </div>
+    </DisclosureSection>
+  );
+}
 
 /** Native document submission has no in-page success receipt. Recovery never resubmits it. */
 function AccountSignOut({ props, id }: { props: Extract<AccountSafetyProps, { state: 'signed-in' }>; id: string }) {
@@ -405,17 +463,13 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
                   {m.account_security_settings()}
                 </a>
                 <div className="col-span-full flex min-w-0 flex-wrap gap-x-5 text-sm">
-                  <a
-                    href={new URL('/', links.security).href}
-                    referrerPolicy="no-referrer"
-                    className="inline-flex ui-control items-center font-medium text-primary underline underline-offset-4"
-                  >
+                  <a href={new URL('/', links.security).href} referrerPolicy="no-referrer" className={accountLinkClass}>
                     {m.account_home_rezics()}
                   </a>
                   <a
                     href={new URL('/developers', links.security).href}
                     referrerPolicy="no-referrer"
-                    className="inline-flex ui-control items-center font-medium text-primary underline underline-offset-4"
+                    className={accountLinkClass}
                   >
                     {m.account_developer_console()}
                   </a>
@@ -427,6 +481,12 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
               </p>
             )}
             <AccountSignOut props={props} id={id} />
+            {live && links && (
+              <PersonalAssistantSetup
+                devicesHref={new URL('#devices', links.security).href}
+                identityId={viewerId ? identityId : null}
+              />
+            )}
             {links && (identity || (props.csrfToken && read)) && (
               <AccountRenameLink
                 identityId={identityId}

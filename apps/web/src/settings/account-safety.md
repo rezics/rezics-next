@@ -121,6 +121,27 @@ views, and only deliberate recovery rechecks the current account. Independent fe
 usable pages on transient failure; session retirement discards late replies. Cancellation never proves that
 a dispatched command had no effect and never replays a mutation.
 
+### Connect my assistant
+
+Open **Settings → Account → Connect my assistant** or use **Find a setting**. To ask one question
+about a selection, review and use **Copy prompt** in the [exchange](../ai/model-exchange.tsx).
+Pasting that prompt shares its contents without granting account access.
+
+For a connection, start with the [personal agent setup guide](../../../../examples/agents/personal.md).
+The installed host runs in the owner's terminal. The example in Settings requests only memo reads, including
+private history. Enter only the code you requested, at the address your terminal shows. Never share it.
+Check the account, host, permissions and duration in REZICS Account before approving. Follow the [approval guide](../../../../examples/agents/approval.md)
+to restrict tools and their inputs and to review activity in the host's private log when enabled.
+
+**Manage agent connections** opens **Security → Devices and sessions**. Match the account and session ID
+from `rezics-agent status` because names can repeat. Remove a permission or sign out that session, even
+when using another device. Website sign-out leaves the separate agent connection in place. Disconnecting
+stops new requests. The host may keep copies it already received.
+
+The [Settings story](../stories/account/settings/settings-page.stories.tsx) uses the existing Account preview
+to show the exact destination and return focus. The Security and Handbook links never carry a viewer,
+credential or approval code. The website does not collect a code, start a connection or report its status.
+
 ### Cost: account destination reads
 
 - Touches: session preparation as in verification, then two exact-account reads in parallel: private `GET /v1/accounts/{accountId}/profile` and `POST /v1/viewerActions` for `{ type: "access.account", id }`. Nested Accounts work is the full-key editable profile statement plus at most one Content avatar-summary composition, and one viewer-actions observation for that exact resource.
@@ -129,7 +150,7 @@ a dispatched command had no effect and never replays a mutation.
 
 ### Cost: Auth-owned safety navigation
 
-- Touches: Settings builds `/`, `/developers`, `/security`, `/account/rename` and `/account/delete` only from the trusted issuer origin. It does not read `GET /security-page`, passkeys, sessions or consent, and supplies no account, scope, approval or return target.
+- Touches: Settings builds `/`, `/developers`, `/security`, `/security#devices`, `/account/rename` and `/account/delete` only from the trusted issuer origin. It does not read `GET /security-page`, passkeys, sessions or consent, and supplies no account, scope, approval or return target.
 - Bound: constant URL construction. Rename availability still requires the current native `account:update` observation plus the configured issuer route.
 - Growth check: Auth `test/growth-pages-reads.test.ts` measures consent and sessions GETs, not these Settings handoff URLs. Native Auth page examined work is not consumed and is unavailable as Settings nested evidence.
 

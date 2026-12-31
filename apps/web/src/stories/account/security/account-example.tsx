@@ -14,7 +14,9 @@ export function AccountHandoffPreview({ children }: { children: ReactNode }) {
     if (
       !link ||
       event.defaultPrevented ||
-      (link.origin !== 'https://auth.example.test' && !link.pathname.startsWith('/auth/'))
+      (link.origin !== 'https://auth.example.test' &&
+        link.origin !== 'https://handbook.rezics.com' &&
+        !link.pathname.startsWith('/auth/'))
     )
       return;
     // Public contact has a standalone local preview shared with Home and Realm Home.

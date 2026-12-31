@@ -94,7 +94,7 @@ test('Phone and desktop users can navigate directly to every available settings 
   }
 });
 
-test('Account safety uses the configured Auth security and account-delete pages and never fabricates deletion completion', () => {
+test('Account safety opens only the guides and fixed issuer destinations, without starting a device request', () => {
   const security = securityHrefFromIssuer('https://accounts.example.test:8443/oidc');
   expect(security).toBe('https://accounts.example.test:8443/security');
   expect(accountDataHref(security)).toBe('https://accounts.example.test:8443/data');
@@ -103,6 +103,9 @@ test('Account safety uses the configured Auth security and account-delete pages 
     'https://accounts.example.test:8443/security',
     'https://accounts.example.test:8443/',
     'https://accounts.example.test:8443/developers',
+    'https://handbook.rezics.com/engineering/examples/agents/personal/',
+    'https://handbook.rezics.com/engineering/examples/agents/approval/',
+    'https://accounts.example.test:8443/security#devices',
     'https://accounts.example.test:8443/account/delete',
   ]);
   expect([...html.matchAll(/<form\b[^>]*action="([^"]*)"/g)].map((match) => match[1])).toEqual(['/auth/sign-out']);
@@ -135,6 +138,8 @@ test.each([
 test('only the configured security page can supply the deletion origin; the BFF loopback exception stays local', () => {
   expect(accountSafetyLinks('https://accounts.example.test/security?return_to=https://untrusted.example')).toBeNull();
   expect(accountSafetyLinks('https://accounts.example.test/other')).toBeNull();
+  expect(hrefs(account('https://accounts.example.test/security?account_id=someone'))).toEqual([]);
+  expect(hrefs(account('https://accounts.example.test/security#devices'))).toEqual([]);
   expect(accountDataHref('https://accounts.example.test/security?account_id=someone')).toBeNull();
   expect(accountDataHref('https://accounts.example.test/other')).toBeNull();
   expect(accountSafetyLinks('http://auth.example.test/security')).toBeNull();

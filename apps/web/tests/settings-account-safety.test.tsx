@@ -114,6 +114,7 @@ test('failed and uncertain native sign-out recover independently without replay 
     );
     const security = host.querySelector<HTMLAnchorElement>('a[href="https://auth.test/security"]')!;
     const deletion = host.querySelector<HTMLAnchorElement>('a[href="https://auth.test/account/delete"]')!;
+    const devices = host.querySelector<HTMLAnchorElement>('a[href="https://auth.test/security#devices"]')!;
     const visit = (link: HTMLAnchorElement, type: 'click' | 'auxclick', button = 0) => {
       const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, button });
       link.dispatchEvent(event);
@@ -135,6 +136,8 @@ test('failed and uncertain native sign-out recover independently without replay 
       expect(security.isConnected).toBe(true);
       expect(visit(security, 'click')).toBe(true);
       expect(visit(deletion, 'auxclick', 1)).toBe(true);
+      expect(visit(devices, 'click')).toBe(true);
+      expect(visit(devices, 'auxclick', 1)).toBe(true);
       root.render(
         performanceAmbientTree(
           <QueryClientProvider client={managedClient}>
@@ -452,6 +455,9 @@ test('keyboard retry explains a wait without moving focus away from another acco
       'https://auth.test/security',
       'https://auth.test/',
       'https://auth.test/developers',
+      'https://handbook.rezics.com/engineering/examples/agents/personal/',
+      'https://handbook.rezics.com/engineering/examples/agents/approval/',
+      'https://auth.test/security#devices',
       '/accounts',
       'https://auth.test/account/delete',
     ]);

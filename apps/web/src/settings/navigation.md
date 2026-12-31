@@ -22,7 +22,9 @@ The header’s Find a setting field uses the signed-in workspace’s local list 
 section names and a short list of translated control labels. For example,
 an avatar match points to Profile, a contrast match to Display and a cover size match to Shelf settings. Only the existing sections are searchable.
 Password and passkey terms in the localized security guidance lead to Account.
-A managed account omits personal security shortcuts. The finder never searches user data or drafts. Matching sections
+When a trusted Security destination exists, the localized [personal assistant](account-safety.md#connect-my-assistant)
+setup, guide and connection controls also lead to Account. A managed account omits personal security shortcuts.
+The finder never searches user data or drafts. Matching sections
 appear above the selected editor. Enter activates the first match through the same section selection as the
 rail. Arrow Down focuses it. Selecting clears the query. Cancelling restores the reading position in the same
 section. The Watches title filter acts only on the current private page and stays with its rows.
@@ -41,7 +43,8 @@ addressed notification still focuses its own switch on direct entry.
 
 Visited panels stay mounted, hidden and inert for the same viewer. Back and Forward preserve drafts, unresolved
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
-the private navigation, identity and all its panels. The shell never receives account data for navigation state.
+the private navigation, identity and all its panels. Mount Sync and Trash together for the current viewer while Account is visible.
+Returning to Account restores exactly one of each. The shell never receives account data for navigation state.
 
 When the account preferences read fails, Reading, Shelf settings and the editor in Display share one retry deadline
 from the response's Retry-After header. Language and appearance remain available in this browser. Do not load
