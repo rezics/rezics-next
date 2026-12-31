@@ -1,4 +1,5 @@
-import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentLifetimeSeconds } from '@rezics/auth-contract';
+import { proofClockSkewSeconds } from '@rezics/auth-contract/dpop';
 import { expect, test } from 'bun:test';
 import { calculateJwkThumbprint, decodeProtectedHeader } from 'jose';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +11,7 @@ import {
 } from '../src/personal-agent.ts';
 
 // Local, synthetic issuer responses. Auth and Kernel cover actual token verification together.
-function fixture(lifetime: 'once' | 'session' = 'session') {
+function fixture(lifetime: 'once' | 'session' = 'session', issuerOffset = 0) {
   let version = 0;
   let value: unknown = null;
   const store: PersonalSessionStore = {
@@ -27,9 +28,10 @@ function fixture(lifetime: 'once' | 'session' = 'session') {
   const origin = 'https://api.rezics.com';
   const permissions = ['agent_memos:create', 'agent_memos:read'];
   const grantId = 'g'.repeat(43);
-  const now = () => Math.floor(Date.now() / 1000);
-  const approvedUntil = now() + (lifetime === 'once' ? 300 : 28_800);
-  const host = { loseRotation: false, loseRevocation: false, scope: permissions.join(' ') };
+  const now = () => Math.floor(Date.now() / 1000) + issuerOffset;
+  const approvedUntil = now() + personalAgentLifetimeSeconds(lifetime);
+  const controller = new AbortController();
+  const host = { loseRotation: false, loseRevocation: false, cancelOnReply: false, scope: permissions.join(' ') };
   const requests: string[] = [];
   const calls: string[] = [];
   const secrets: string[] = [];
@@ -61,6 +63,7 @@ function fixture(lifetime: 'once' | 'session' = 'session') {
     expect(url.pathname).toBe('/token');
     if (host.loseRotation) throw new Error('Lost response');
     const payload = {
+      iat: now(),
       client_id: PERSONAL_AGENT_CLIENT_ID,
       iss: issuer,
       aud: origin,
@@ -73,6 +76,7 @@ function fixture(lifetime: 'once' | 'session' = 'session') {
     const access = 'e30.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.signature';
     const refresh = 'r'.repeat(43) + ++generation;
     secrets.push(refresh, access);
+    if (host.cancelOnReply) controller.abort();
     return Response.json({
       token_type: 'DPoP',
       access_token: access,
@@ -88,6 +92,7 @@ function fixture(lifetime: 'once' | 'session' = 'session') {
   }) as typeof fetch;
   return {
     accountId,
+    approvedUntil,
     requests,
     calls,
     secrets,
@@ -100,7 +105,7 @@ function fixture(lifetime: 'once' | 'session' = 'session') {
         name: 'Desk',
         scopes: permissions,
         fetch: fetcher,
-        signal: new AbortController().signal,
+        signal: controller.signal,
         showCode() {},
         timing: { now: () => 0, wait: async () => {} },
       }),
@@ -108,6 +113,31 @@ function fixture(lifetime: 'once' | 'session' = 'session') {
     disconnect: () => disconnectPersonalAgent(store, accountId, fetcher),
   };
 }
+
+test('a clock difference never adds time to the first approval or its rotation', async () => {
+  for (const offset of [-proofClockSkewSeconds, proofClockSkewSeconds]) {
+    const f = fixture('once', offset);
+    const connected = await f.connect();
+    expect(connected.approvedUntil).toBe(f.approvedUntil * 1000);
+    expect(connected.expiresAt).toBeLessThanOrEqual(connected.approvedUntil);
+    expect(connected.expiresAt).toBeLessThanOrEqual(Date.now() + 300_000);
+    const session = await f.open();
+    expect(session.approvedUntil).toBe(connected.approvedUntil);
+    expect(session.expiresAt).toBeLessThanOrEqual(connected.expiresAt);
+    expect(session.isActive()).toBe(true);
+  }
+});
+
+test('an out-of-window issuer time or cancellation on redemption cleans up the new family', async () => {
+  const stale = fixture('session', -proofClockSkewSeconds - 10);
+  const cancelled = fixture();
+  cancelled.host.cancelOnReply = true;
+  for (const f of [stale, cancelled]) {
+    await expect(f.connect()).rejects.toThrow('Account Security');
+    expect(f.requests).toEqual(['/device_authorization', '/token', '/revoke']);
+    expect(f.store.load().value).toBeNull();
+  }
+});
 
 test('pin the selected account at exchange and renewal, and accept only the narrowed operation set', async () => {
   const f = fixture();

@@ -150,17 +150,18 @@ test('a device exchange refuses a bearer response even with the reviewed scope',
   await expect(client.authorize(() => {}, new AbortController().signal)).rejects.toThrow('invalid device session');
 });
 
+const issuedAt = Math.floor(Date.now() / 1000);
 const approval = {
   account_id: '01943db0-5926-7405-8a5a-44c14ef38863',
   grant_id: 'a'.repeat(43),
   scope: 'agent_memos:create agent_memos:read',
-  access_token: accessToken,
+  access_token: 'e30.' + Buffer.from(JSON.stringify({ iat: issuedAt })).toString('base64url') + '.fixture',
   token_type: 'DPoP',
   expires_in: 300,
   refresh_token: 'fixture.' + 'b'.repeat(43),
   refresh_expires_in: 3_600,
   agent_lifetime: 'session',
-  approval_expires_at: Math.floor(Date.now() / 1000) + 28_800,
+  approval_expires_at: issuedAt + 28_800,
 };
 
 test('personal and Library grants stay separate through approval, reduction, rotation and revocation', async () => {
@@ -213,6 +214,7 @@ test('personal approval requires an explicit browser lifetime and rejects broade
     { ...readOnly, agent_lifetime: undefined },
     { ...readOnly, agent_lifetime: 'once' },
     { ...readOnly, approval_expires_at: undefined },
+    { ...readOnly, approval_expires_at: approval.approval_expires_at + 1 },
     { ...readOnly, refresh_expires_in: 28_801 },
     {
       ...readOnly,
@@ -221,10 +223,14 @@ test('personal approval requires an explicit browser lifetime and rejects broade
       approval_expires_at: approval.approval_expires_at + 3_000_000,
     },
   ]) {
-    const { personal } = fixture(Response.json(offer), Response.json(reply));
+    const { personal, requests } = fixture(Response.json(offer), Response.json(reply), new Response(null));
     await expect(
       personal.approveDevice('Desk', ['agent_memos:read'], () => {}, new AbortController().signal),
     ).rejects.toThrow('invalid device session');
+    expect(requests.at(-1)).toMatchObject({
+      path: '/revoke',
+      form: { token_type_hint: 'refresh_token', token: approval.refresh_token },
+    });
   }
 });
 
@@ -232,7 +238,7 @@ test('only the extended idle deadline slides and rotations cannot change the bro
   const extended = {
     ...approval,
     agent_lifetime: 'extended',
-    approval_expires_at: Math.floor(Date.now() / 1000) + 7_776_000,
+    approval_expires_at: issuedAt + 7_776_000,
   };
   const renewal = { ...extended, refresh_token: 'fixture.' + 'd'.repeat(43), refresh_expires_in: 2_592_000 };
   const open = async (first: typeof approval, next: typeof approval) => {

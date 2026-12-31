@@ -15,6 +15,7 @@ const typ = 'dpop+jwt';
 const hash = (value: string) => createHash('sha256').update(value).digest('base64url');
 const target = (url: URL) => url.origin + url.pathname;
 export const proofLimit = 2048;
+export const proofClockSkewSeconds = 60;
 
 /** Per authorization, kept in the initiating process or its protected credential store. */
 export async function createProofKey(): Promise<JWK> {
@@ -57,7 +58,7 @@ export async function verifyDPoP(proof: string | null, method: string, url: URL,
       htu !== target(url) ||
       typeof iat !== 'number' ||
       !Number.isSafeInteger(iat) ||
-      Math.abs(Math.floor(Date.now() / 1000) - iat) > 60 ||
+      Math.abs(Math.floor(Date.now() / 1000) - iat) > proofClockSkewSeconds ||
       typeof jti !== 'string' ||
       !/^[\w-]{16,128}$/u.test(jti) ||
       ath !== (token === undefined ? undefined : hash(token))
