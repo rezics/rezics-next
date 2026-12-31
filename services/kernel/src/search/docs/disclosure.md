@@ -91,11 +91,12 @@ current identity, disclosure and name, then recheck the supporting Subjects and 
 An unproven initial match leaves the Edition eligible. Lost authority during closure invalidates
 the page. Count grouped Editions in raw progress and omit them from visible witnesses.
 
-A short scored title turn can [retain a private prefix](../subject-title-page.ts) on the same observation.
+A short scored title turn can [retain a private prefix](../subject-page-progress.ts) on the same observation.
 Only FINAL can commit it with a finished execution. Pin the request, active release, reader, viewer and
 original public boundary. Keep ordered Subject IDs and the epoch and position of each supporting home.
 Recheck the current links and names before saving, then compare those home cuts again when resuming
-and at FINAL. A changed cut invalidates the pending page, even for an unrelated edit in the same home.
+and at FINAL. A moved home must prove a complete bounded suffix containing only Subject page
+publication progress. Any other change, including an unrelated edit in the same home, invalidates the page.
 Reload the exact selected nominations under the fresh use and repeat live identity, viewer, text and
 presentation checks. Clear the prefix on delivery. The normal literal expiry owner reclaims abandoned work.
 

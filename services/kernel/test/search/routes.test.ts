@@ -434,7 +434,11 @@ test('both routes are public custom methods of subject:read in the contract', ()
   const { paths } = openApiDocument(kernel) as unknown as { paths: Record<string, Record<string, unknown>> };
   const read = { 'x-action': 'subject:read', security: [{ bearerAuth: [] }, {}] };
   expect(paths['/v1/subjects:search']?.post).toMatchObject({ operationId: 'subject.search', ...read });
-  expect(paths['/v1/subjects:suggest']?.get).toMatchObject({ operationId: 'subject.suggest', ...read });
+  expect(paths['/v1/subjects:suggest']?.get).toMatchObject({
+    operationId: 'subject.suggest',
+    responses: { 404: expect.anything() },
+    ...read,
+  });
 });
 
 test('facets forward principals and reject denied credentials and unknown fields before the service', async () => {

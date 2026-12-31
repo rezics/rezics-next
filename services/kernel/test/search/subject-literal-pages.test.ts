@@ -8,6 +8,7 @@ import { statementRelationSlot } from '@rezics/definitions/contract';
 import { completeBookContinuationWindow, singlePageControls } from '../../src/search/book-page-controls.ts';
 import delivery from '../../src/search/subject-literal-delivery.sql';
 import seek from '../../src/search/public-filter-literal-read.sql';
+import checkpoint from '../../src/search/subject-page-progress-save.sql';
 import type { SearchRequest } from '../../src/search/service-contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
@@ -428,7 +429,7 @@ test('the Book caller continues one name order, scopes prefixes and resumes dens
     expect(result.status).toBe(200);
   }
   try {
-    await fixture.setup.openFeatures(['search']);
+    await fixture.setup.openFeatures(['search', 'personal_library']);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     let origin = await native.startDefaultSearchServer(() => {});
     const restart = async () => {
@@ -459,6 +460,78 @@ test('the Book caller continues one name order, scopes prefixes and resumes dens
       while (ties.length < count) ties.push(await create(books, 'Atlas Meridian'));
       await waitForPublication([target, ...ties], deadline);
       expect(await suggest(series)).toEqual([target]);
+      if (count !== 51) continue;
+      // The Web header sends the complete resource as a direct conjunct. Two distant members
+      // force a retained turn with a survivor, and the same Series is absent in this Collection.
+      await fixture.renewCredential('alice', 30_000);
+      const created = await fixture.request(
+        'alice',
+        'POST',
+        '/v1/collections',
+        { title: 'Navigator shelf', visibility: 'private' },
+        discoveryKey(),
+      );
+      expect(created.status).toBe(201);
+      const id = (created.body.collection as { id: string }).id;
+      const ordered = [...ties].sort();
+      const members = [ordered[0]!, ordered[50]!];
+      for (const member of members) {
+        const added = await fixture.request(
+          'alice',
+          'POST',
+          `/v1/collections/${id}/members`,
+          { target: { family: 'subject', id: member } },
+          discoveryKey(),
+        );
+        expect(added.status).toBe(201);
+      }
+      await fixture.prepareCollectionSource('alice', id);
+      const scope = (resource: object, type: string) =>
+        '/v1/subjects:suggest?' +
+        new URLSearchParams({
+          q: 'Atlas Mer',
+          limit: '8',
+          languages: 'en',
+          filter: JSON.stringify({ and: [resource, filter(type)] }),
+        });
+      const shelf = scope({ collection: { id } }, books);
+      const outside = await fixture.request('anonymous', 'GET', shelf);
+      expect(outside).toMatchObject({ status: 404, body: { code: 'not_found' } });
+      const scoped = async (path: string) => {
+        let resumed = false;
+        for (;;) {
+          await fixture.renewCredential('alice', 30_000);
+          const result = await fixture.request('alice', 'GET', path);
+          if (result.status === 200)
+            return { resumed, ids: (result.body.subjects as { id: string }[]).map(({ id }) => id) };
+          expect(result.status).toBe(503);
+          expect(result.body).not.toHaveProperty('subjects');
+          const pending = await fixture.inspect(
+            `SELECT observation FROM search.public_filter_observation
+             WHERE state='open' AND prepared_build IS NULL AND pending_page IS NOT NULL LIMIT 1`,
+          );
+          resumed ||= pending.rows.length > 0;
+          if (Date.now() >= deadline) throw new Error('Filtered suggestion did not progress');
+          await Bun.sleep(250);
+        }
+      };
+      expect(await scoped(shelf)).toEqual({ resumed: true, ids: members });
+      expect((await scoped(scope({ collection: { id } }, series))).ids).toEqual([]);
+      await fixture.setup.realmCreation('alice');
+      const place = await fixture.request(
+        'alice',
+        'POST',
+        '/v1/realms',
+        {
+          title: 'Navigator discussions',
+          visibility: 'public',
+          contextId: GLOBAL_CONTEXT,
+        },
+        discoveryKey(),
+      );
+      expect(place.status).toBe(201);
+      const realm = (place.body.realm as { realmId: string }).realmId;
+      expect((await scoped(scope({ realm: { id: realm } }, series))).ids).toEqual([]);
     }
     expect(await suggest()).toEqual([...ties].sort().slice(0, 8));
     expect(await suggest(books)).toEqual([...ties].sort().slice(0, 8));
@@ -484,6 +557,36 @@ test('the Book caller continues one name order, scopes prefixes and resumes dens
         await exhaust(mixed, visible);
         continue;
       }
+      if (count === 23) {
+        // Lose the confirmation just before FINAL commits. The SQL change and the
+        // native seal must both roll back, even though the engine work stays charged.
+        const query = Client.prototype.query;
+        const spy = spyOn(Client.prototype, 'query');
+        let interrupted = false;
+        try {
+          spy.mockImplementation(function (this: Client, ...args: unknown[]) {
+            const reply = Reflect.apply(query, this, args);
+            const statement = args[0] as { text?: string } | string;
+            if (!(typeof statement === 'string' ? statement : statement.text)?.includes(checkpoint.sql)) return reply;
+            return Promise.resolve(reply).then((result: unknown) => {
+              interrupted = true;
+              return { ...(result as object), rowCount: 0 };
+            });
+          });
+          while (!interrupted) {
+            const result = await mixed();
+            expect([409, 503]).toContain(result.status);
+            expect(result.body).not.toHaveProperty('subjects');
+            if (Date.now() >= deadline) throw new Error('No unfinished page reached FINAL');
+            if (!interrupted) await Bun.sleep(250);
+          }
+        } finally {
+          spy.mockRestore();
+        }
+        const state = await fixture.inspect(`SELECT observation FROM search.public_filter_observation
+          WHERE state='open' AND literal_prefix IS NOT NULL AND pending_page IS NOT NULL LIMIT 1`);
+        expect(state.rows).toEqual([]);
+      }
       let observation: string | undefined;
       const checkpoints = new Set<string>();
       for (;;) {
@@ -503,10 +606,10 @@ test('the Book caller continues one name order, scopes prefixes and resumes dens
           raw: number;
           rounds: number;
         }>(
-          `SELECT o.observation,md5(o.literal_page) AS checkpoint,max(p.charged) AS raw,max(p.rounds) AS rounds
+          `SELECT o.observation,md5(o.pending_page) AS checkpoint,max(p.charged) AS raw,max(p.rounds) AS rounds
            FROM search.public_filter_observation o
            JOIN search.public_filter_coverage_page p ON (p.partition_no,p.observation)=(o.partition_no,o.observation)
-           WHERE o.state='open' AND o.literal_page IS NOT NULL AND p.state='finished'
+           WHERE o.state='open' AND o.literal_prefix IS NOT NULL AND o.pending_page IS NOT NULL AND p.state='finished'
            GROUP BY o.partition_no,o.observation LIMIT 1`,
           [],
         );
@@ -553,6 +656,39 @@ test('the Book caller continues one name order, scopes prefixes and resumes dens
     if (current.status === 200) expect(current.body.subjects.map(({ id }) => id)).toEqual(ties.slice(20, 40));
     else expect([409, 503]).toContain(current.status);
 
+    // Two full pages before a dense run. A stale public Next must not clear the later
+    // private checkpoint, and retrying the same boundary after restart must resume it.
+    const leaders: string[] = [];
+    while (leaders.length < 40) leaders.push(await create(books, 'Transit'));
+    const late = await create(books, 'Transit among the stars on a long voyage');
+    const middle: string[] = [];
+    while (middle.length < 72) middle.push(await create(editions, 'Transit star', link(late)));
+    const followers: string[] = [];
+    while (followers.length < 22) followers.push(await create(books, 'Transit over Saturn'));
+    await waitForPublication([...leaders, ...middle, ...followers, late], deadline);
+    const transit: Read = (cursor) => catalogueReader(origin, filter(books, editions), 'Transit')(cursor);
+    const first = await firstPage(transit);
+    expect(first.body.subjects.map(({ id }) => id)).toEqual(leaders.sort().slice(0, 20));
+    const second = await transit(first.body.next!);
+    expect(second.body.subjects.map(({ id }) => id)).toEqual(leaders.slice(20));
+    const boundary = second.body.next!;
+    const interrupted = await transit(boundary);
+    expect(interrupted.status).toBe(503);
+    expect(interrupted.body).not.toHaveProperty('subjects');
+    const privateProgress = async () =>
+      (
+        await fixture.inspect(
+          `SELECT observation,md5(pending_page) AS progress FROM search.public_filter_observation
+       WHERE state='open' AND literal_prefix IS NOT NULL AND pending_page IS NOT NULL LIMIT 1`,
+        )
+      ).rows;
+    const pending = await privateProgress();
+    expect(pending).toHaveLength(1);
+    expect(await transit(first.body.next!)).toMatchObject({ status: 409, body: { code: 'search_restart_required' } });
+    expect(await privateProgress()).toEqual(pending);
+    await restart();
+    await exhaust(transit, [...followers.sort(), late], await transit(boundary));
+
     // Change a supporting link and later the parent after a short turn has actually been retained.
     const interrupt = async () => {
       for (;;) {
@@ -560,7 +696,7 @@ test('the Book caller continues one name order, scopes prefixes and resumes dens
         expect(partial.status).toBe(503);
         const current = await fixture.inspect(
           `SELECT observation FROM search.public_filter_observation
-           WHERE state='open' AND literal_page IS NOT NULL LIMIT 1`,
+           WHERE state='open' AND literal_prefix IS NOT NULL AND pending_page IS NOT NULL LIMIT 1`,
         );
         if (current.rows.length) return;
         if (Date.now() >= deadline) throw new Error('No title checkpoint to interrupt');
