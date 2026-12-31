@@ -214,8 +214,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                 <Pager
                   next={snap.holdings.next}
                   disabled={locked}
-                  onFirst={() => void journey.page('holdings')}
-                  onNext={(after) => void journey.page('holdings', after)}
+                  section={m.library_archive_progress_holdings()}
+                  pages={snap.pages?.holdings}
+                  read={(after, pages) => void journey.page('holdings', after, pages)}
                 />
               </>
             ) : snap.notice !== 'expired' ? (
@@ -298,8 +299,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
             <Pager
               next={snap.occurrences.next}
               disabled={locked}
-              onFirst={() => void journey.page('occurrences')}
-              onNext={(after) => void journey.page('occurrences', after)}
+              section={m.library_archive_progress_occurrences()}
+              pages={snap.pages?.occurrences}
+              read={(after, pages) => void journey.page('occurrences', after, pages)}
             />
           </>
         )}
