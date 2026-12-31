@@ -2407,7 +2407,6 @@ CREATE TABLE content.conversation_activity_episode (
     repair_through_post_id uuid,
     repair_pending_since timestamp with time zone,
     repair_restarts bigint,
-    repair_missing_publication boolean DEFAULT false CONSTRAINT conversation_activity_episo_repair_missing_publication_not_null NOT NULL,
     repair_source_epoch integer,
     repair_source_position bigint,
     CONSTRAINT conversation_activity_episode_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
@@ -5842,7 +5841,7 @@ CREATE INDEX conversation_activity_live_prefix_idx ON content.conversation_activ
 
 CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_activity_episode (route, thread_id) WHERE opening;
 
-CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE ((included_generation IS NOT NULL) AND (contributed_at IS NOT NULL));
+CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE (included_generation IS NOT NULL);
 
 CREATE INDEX conversation_activity_public_post_page_idx ON content.post (route, thread_id, created_at, post_id) WHERE ((availability = 'available'::text) AND (visibility = 'published'::text) AND (NOT author_erased));
 

@@ -49,6 +49,16 @@ async function admitActivity(pool: Pool, envelopes: readonly Envelope[]) {
   });
 }
 
+async function minimizePublication(pool: Pool, postId: string) {
+  // Reproduce a cold recount after History has minimized the publication envelope.
+  const minimized = await pool.query(
+    `UPDATE core.outbox SET payload_state='minimized', subject=NULL, data='{}'::jsonb
+      WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.post.published.v1'`,
+    [partitionOf(routeOf(postId)!), postId],
+  );
+  expect(minimized.rowCount).toBe(1);
+}
+
 // Every post in these public fixtures is published at creation. Read the original posts
 // independently of the episode table, including after editing the body.
 async function expectLiveActivity(pool: Pool, threadId: string, expectedReplies: number) {
@@ -109,7 +119,39 @@ test.serial(
 );
 
 test.serial(
-  'a three-page repair progresses across edits, an append and a removal with a fresh connection on each turn',
+  'a surviving reply without a publication time withholds coverage even when the newest reply has a time',
+  async () => {
+    const world = await createRankingWorld();
+    try {
+      const { pool, base } = world;
+      const { thread, envelopes } = await world.thread(await world.place(), world.start);
+      const partition = partitionOf(routeOf(thread.id)!);
+      await admitActivity(pool, envelopes);
+      const earlier = await world.reply(thread, base.author, plus(world.start, 1));
+      await world.reply(thread, base.author, plus(world.start, 2));
+      await minimizePublication(pool, earlier.value.post.id);
+      for (let page = 0; page < 6; page++) {
+        const step = await repairConversationActivityPage(pool, partition, Date.now() + 30_000);
+        if (step.kind === 'idle') break;
+      }
+      const { rows } = await pool.query(
+        `SELECT coverage_state FROM content.conversation_activity_episode WHERE route=$1 AND thread_id=$2 AND opening`,
+        [routeOf(thread.id), thread.id],
+      );
+      expect(rows).toEqual([{ coverage_state: 'unrecoverable' }]);
+      const activity = createConversationActivityBatch(pool);
+      expect(await activity.select([thread.id], Date.now() + 30_000)).toEqual([
+        { threadId: thread.id, status: 'withheld', reason: 'coverage' },
+      ]);
+    } finally {
+      await world.base.system.close();
+    }
+  },
+  600_000,
+);
+
+test.serial(
+  'a three-page repair progresses through edits, an append and removal of a reply without publication evidence',
   async () => {
     const world = await createRankingWorld();
     try {
@@ -124,10 +166,26 @@ test.serial(
       const { thread, envelopes } = await world.thread(await world.place(), world.start, home);
       const route = routeOf(thread.id)!;
       const partition = partitionOf(route);
+      const progress = async () => {
+        const { rows } = await pool.query(
+          `SELECT coverage_state, repair_after_post_id, repair_through_post_id, repair_generation,
+                  COALESCE(repair_restarts,0)::int AS restarts, repair_pending_since::text AS pending_since
+           FROM content.conversation_activity_episode WHERE route=$1 AND thread_id=$2 AND opening`,
+          [route, thread.id],
+        );
+        return rows[0];
+      };
+      const publication = envelopes
+        .flatMap(({ events }) => events)
+        .find(({ type }) => type === 'com.rezics.content.post.published.v1')!;
+      await createConversationActivityEffect(pool).run(publication);
+      const pendingSince = (await progress()).pending_since;
+      expect(pendingSince).toBeString();
       await admitActivity(pool, envelopes);
       const ids: string[] = [];
       const at = (i: number) => new Date(Date.parse(world.start) + i * 100).toISOString();
       for (let i = 1; i <= 200; i++) ids.push((await world.reply(thread, base.author, at(i))).value.post.id);
+      await minimizePublication(pool, ids[1]!);
       const turn = async () => {
         const fresh = new Pool({ connectionString: pool.options.connectionString!, max: 1 });
         try {
@@ -135,15 +193,6 @@ test.serial(
         } finally {
           await fresh.end();
         }
-      };
-      const progress = async () => {
-        const { rows } = await pool.query(
-          `SELECT coverage_state, repair_after_post_id, repair_through_post_id, repair_generation,
-                  COALESCE(repair_restarts,0)::int AS restarts, repair_pending_since IS NOT NULL AS pending
-           FROM content.conversation_activity_episode WHERE route=$1 AND thread_id=$2 AND opening`,
-          [route, thread.id],
-        );
-        return rows[0];
       };
       const edit = async (id: string) => {
         const changed = await world.capture(partition, () =>
@@ -164,7 +213,7 @@ test.serial(
         coverage_state: 'repairing',
         repair_after_post_id: ids[98],
         repair_through_post_id: ids[199],
-        pending: true,
+        pending_since: pendingSince,
       });
       await edit(ids[0]!);
       const appended = await world.reply(thread, base.author, at(201));
@@ -185,7 +234,7 @@ test.serial(
       expect(await progress()).toMatchObject({
         coverage_state: 'current',
         repair_generation: prefix.repair_generation,
-        pending: false,
+        pending_since: null,
         restarts: 0,
       });
       await expectLiveActivity(pool, thread.id, 200);
