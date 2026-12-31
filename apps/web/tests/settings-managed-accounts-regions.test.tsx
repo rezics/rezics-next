@@ -226,21 +226,21 @@ test('two mounted inventories name their independent feeds and retain exact spar
     expect(a.innerHTML).not.toContain(initial.responsibilities.items[1]!.accountId);
     expect(otherOrg.textContent).toContain(m.managed_no_current_page());
     expect(otherOrg.textContent).not.toContain(m.managed_no_organizations());
-    await view.click(button(org, m.managed_next()));
+    await view.click(button(org, m.library_window_number({ page: 2 })));
     expect(link.isConnected).toBe(false);
     expect(identity.closest('li')?.textContent).not.toContain(action);
     expect(identity.closest('li')?.textContent).toContain(m.rwidentitypattern_unavailable());
-    await view.click(button(resp, m.managed_next()));
+    await view.click(button(resp, m.library_window_number({ page: 2 })));
     expect(org.getAttribute('aria-busy')).toBe('true');
     expect(resp.getAttribute('aria-busy')).toBe('true');
     expect(region(a, m.managed_your_account()).getAttribute('aria-busy')).toBe('false');
     expect(otherOrg.getAttribute('aria-busy')).toBe('false');
-    expect(button(org, m.settings_managed_loading()).disabled).toBe(true);
+    expect(button(org, m.library_window_number({ page: 2 })).disabled).toBe(true);
     // A later responsibility failure must not end or restart the pending organization read.
     await first.answer(managedAccountsFailure(409, { code: 'stale_cursor' }, { 'Retry-After': '1' }), 1);
     expect(org.getAttribute('aria-busy')).toBe('true');
     expect(resp.getAttribute('aria-busy')).toBe('false');
-    expect(button(org, m.settings_managed_loading()).disabled).toBe(true);
+    expect(button(org, m.library_window_number({ page: 2 })).disabled).toBe(true);
     associations(a);
     await first.answer(ready({ ...initial, organizations: { state: 'ready', items: [], next: 'next org +/=' } }));
     expect(org.getAttribute('aria-busy')).toBe('false');
@@ -262,11 +262,10 @@ test('two mounted inventories name their independent feeds and retain exact spar
       { organizationsCursor: initial.organizations.next! },
       { operatorsCursor: initial.responsibilities.next! },
     ]);
-    await view.click(button(otherOrg, m.managed_next()));
+    await view.click(button(otherOrg, m.library_window_number({ page: 2 })));
     await second.answer(ready({ ...sparse, organizations: { state: 'ready', items: [], next: null } }));
     expect(otherOrg.textContent).toContain(m.managed_no_organizations());
-    expect(button(otherOrg, m.prq_previous()).disabled).toBe(false);
-    expect(button(otherOrg, m.settings_managed_restart_list()).disabled).toBe(false);
+    expect(button(otherOrg, m.library_window_number({ page: 1 })).disabled).toBe(false);
     expect(second.calls).toEqual([{}, { organizationsCursor: '' }]);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -334,7 +333,7 @@ test('organization retry and first-page controls preserve retained responsibilit
     const org = region(inventory, m.managed_organizations_title());
     const resp = region(inventory, m.managed_operated_title());
     const retained = [...resp.querySelectorAll('h4')];
-    await view.click(button(org, m.managed_next()));
+    await view.click(button(org, m.library_window_number({ page: 2 })));
     await feed.answer(managedAccountsFailure(400, { code: 'invalid_cursor' }));
     associations(inventory);
     await view.click(button(org, m.settings_retry()));
@@ -395,7 +394,7 @@ test('inventory failure, preparing and sparse responsibility recovery keep their
     expect(within(org).getAllByRole('status')).toHaveLength(1);
     expect(within(org).queryByRole('button', { name: m.settings_managed_restart_list() })).toBeNull();
     await feed.answer(ready({ ...preparing, organizations: { state: 'ready', items: [], next: null } }));
-    await view.click(button(resp, m.managed_next()));
+    await view.click(button(resp, m.library_window_number({ page: 2 })));
     await feed.answer(ready({ ...preparing, responsibilities: { items: [], next: null } }));
     expect(resp.textContent).toContain(m.managed_no_responsibilities());
     expect(feed.calls).toEqual([{}, {}, {}, { operatorsCursor: preparing.responsibilities.next! }]);
@@ -430,7 +429,7 @@ test('supplied handle and unnamed fallbacks stay human while unavailable respons
       initial.responsibilities.items[1]!.reservationId,
     ])
       expect(inventory.innerHTML).not.toContain(value);
-    const next = button(org, m.managed_next());
+    const next = button(org, m.library_window_number({ page: 2 }));
     next.focus();
     expect(document.activeElement).toBe(next);
     associations(inventory);
@@ -448,7 +447,7 @@ test('current-viewer withdrawal withholds every identity and refuses retained co
     await feed.answer(ready(initial));
     const inventory = view.inventory();
     const controls = [...inventory.querySelectorAll('button')];
-    await view.click(button(region(inventory, m.managed_organizations_title()), m.managed_next()));
+    await view.click(button(region(inventory, m.managed_organizations_title()), m.library_window_number({ page: 2 })));
     await act(async () => {
       view.client
         .getQueryCache()
@@ -481,9 +480,9 @@ test('credential replacement and an A-to-B-to-A transition retire pending direct
     try {
       await feed.answer(ready(managedAccountsExample()));
       const org = region(view.inventory(), m.managed_organizations_title());
-      await view.click(button(org, m.managed_next()));
+      await view.click(button(org, m.library_window_number({ page: 2 })));
       await feed.answer(ready(managedAccountsExample()));
-      const control = button(org, m.prq_previous());
+      const control = button(org, m.library_window_number({ page: 1 }));
       await view.click(control);
       await act(async () => {
         view.client.setQueryData(sessionQuery.queryKey, {
@@ -524,18 +523,18 @@ test('keyboard terminal movement owns focus only until another feed or Settings 
       control.focus();
       await view.click(control); // A focused, zero-detail activation is the native keyboard click.
     };
-    await keyboard(button(org, m.managed_next()));
-    await keyboard(button(resp, m.managed_next()));
+    await keyboard(button(org, m.library_window_number({ page: 2 })));
+    await keyboard(button(resp, m.library_window_number({ page: 2 })));
     await feed.answer(ready({ ...initial, organizations: { state: 'ready', items: [], next: null } }));
     expect(document.activeElement).not.toBe(within(org).getByRole('heading', { level: 3 }));
     await feed.answer(ready({ ...initial, responsibilities: { items: [], next: null } }));
     expect(document.activeElement).toBe(within(resp).getByRole('heading', { level: 3 }));
-    expect(button(org, m.managed_next()).disabled).toBe(true);
-    await keyboard(button(org, m.prq_previous()));
+    expect(within(org).queryByRole('button', { name: m.library_window_number({ page: 3 }) })).toBeNull();
+    await keyboard(button(org, m.library_window_number({ page: 1 })));
     outside.focus();
     await feed.answer(ready(initial));
     expect(document.activeElement).toBe(outside);
-    await keyboard(button(resp, m.settings_managed_restart_list()));
+    await keyboard(button(resp, m.library_window_number({ page: 1 })));
     await feed.answer(managedAccountsFailure(503));
     await keyboard(button(resp, m.settings_retry()));
     await feed.answer(ready(initial));
@@ -563,13 +562,13 @@ test('detail selection retains the current directory windows without rereading, 
     const initial = managedAccountsExample();
     await feed.answer(ready(initial));
     const org = region(view.inventory(), m.managed_organizations_title());
-    await view.click(button(org, m.managed_next()));
+    await view.click(button(org, m.library_window_number({ page: 2 })));
     const next = managedAccountsExample();
     next.organizations.items[0]!.account.displayName = 'Retained current page';
     await feed.answer(ready(next));
     const currentRow = within(org).getByRole('heading', { name: 'Retained current page' });
     const resp = region(view.inventory(), m.managed_operated_title());
-    await view.click(button(resp, m.managed_next()));
+    await view.click(button(resp, m.library_window_number({ page: 2 })));
     await view.navigate(detailHref);
     expect(within(view.inventory()).queryByRole('region', { name: m.managed_organizations_title() })).toBeNull();
     expect(currentRow.isConnected).toBe(true);
@@ -577,7 +576,7 @@ test('detail selection retains the current directory windows without rereading, 
     await feed.answer(managedAccountsFailure(503));
     await view.navigate(directoryHref);
     expect(within(org).getByRole('heading', { name: 'Retained current page' })).toBe(currentRow);
-    expect(button(org, m.prq_previous())).toBeDefined();
+    expect(button(org, m.library_window_number({ page: 1 }))).toBeDefined();
     await view.click(button(resp, m.settings_retry()));
     expect(feed.calls).toEqual([
       {},
