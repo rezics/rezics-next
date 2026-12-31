@@ -45,10 +45,19 @@ the person applied, saved, purchased, queued or published anything.
 - For `reader`, limit the answer to the supplied excerpt. Supply one plain `answer` and
   1–4 ordered, non-overlapping `citations`. Each `{offset,text}` selects exact words from
   `context.text` starting at a zero-based UTF-16 offset. Include no later events.
+- For `reader-change`, supply one `answer` and separate `earlier` and `current`
+  citation arrays. Use 1–4 exact non-overlapping quotes on each side. Measure
+  each `offset` in UTF-16 code units from the start of its own excerpt. Keep to
+  those passages. A move or repeated wording alone does not establish a rewrite.
 - For `comparison`, supply up to eight `issues`. Each has a plain `text`, a `category`
   (`difference`, `relationship` or `unresolved`) and 1–6 distinct `sources` indexing the
   selected evidence from one. A difference needs both sides. Phrase an unconfirmed
   relationship as a question. The person decides what becomes a cited draft.
+- For `graph`, supply up to eight `issues` with a `category` of `direction`,
+  `conflict`, `omission` or `unknown`. Write a plain one-line question in `text`
+  and cite 1–4 distinct one-based edge positions in `sources`. A conflict needs
+  at least two. Check the direction and the IDs. A partial graph cannot establish
+  absence, and counts do not reveal the content of qualifiers or citations.
 
 ## Try a local exchange
 

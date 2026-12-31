@@ -81,6 +81,14 @@ the operation or retry the same confirmation in this visit.
   select the words you want explained. The assistant sees the excerpt, its chapter
   reference and position. Check each quotation against the passage. You can edit
   the answer and keep it in Notes with links back to the text.
+- At [a saved place or bookmark](../../../apps/web/src/books/reader/progress.md#review-changes-at-a-saved-place),
+  compare two available publications. Check the excerpts and their positions
+  before asking. Review the quotes for each version separately. Opening either
+  chapter keeps your saved place.
+- In [a relationship graph](../../capabilities/catalogue/connections.md#check-selected-relationships-with-a-personal-assistant),
+  choose up to eight public statements. Inspect the direction and evidence for
+  each question you keep. Return to the checklist from the toolbar. It clears
+  when you leave the graph or change filters or branches.
 - When [comparing two entries](../knowledge/analytics.md#ask-an-assistant-about-the-evidence),
   choose the statements to share. Check both sides of a difference, edit the findings
   and keep the sources you want. Opening a private draft leaves both entries unchanged.
