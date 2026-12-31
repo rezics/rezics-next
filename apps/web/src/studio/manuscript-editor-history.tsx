@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { bylineCopy } from './manuscript-byline-copy';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { HistoryScene, type HistorySceneHost } from './history-scene-view';
@@ -796,7 +797,7 @@ export function ManuscriptList(props: Listing) {
         </ol>
       ) : null}
       <div className="studio-action-row" hidden={searchingHistory && !!exact}>
-        {cursor || (documentId && error && request.target) ? (
+        {(!page && cursor) || (documentId && error && request.target) ? (
           <Button
             className="ui-control"
             type="button"
@@ -807,32 +808,15 @@ export function ManuscriptList(props: Listing) {
             {documentId ? m.studio_book_history_newest({}, options) : m.arc_entry_books_restart({}, options)}
           </Button>
         ) : null}
-        {page?.navigation.predecessors.length ? (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => move('previous')}
-          >
-            {documentId ? m.studio_revision_previous({}, options) : m.own_drafts_previous({}, options)}
-          </Button>
-        ) : null}
-        {page?.nextCursor ? (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => move('next')}
-          >
-            {searchingHistory
-              ? m.studio_revision_next({}, options)
-              : documentId
-                ? m.studio_book_history_older({}, options)
-                : m.studio_workspace_next({}, options)}
-          </Button>
-        ) : null}
+        {page && (
+          <VersionPages
+            navigation={page.navigation}
+            next={page.nextCursor}
+            section={title}
+            busy={loading}
+            onMove={move}
+          />
+        )}
       </div>
     </section>
   );

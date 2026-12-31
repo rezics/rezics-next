@@ -237,7 +237,8 @@ recently updated drafts move to the top. If the page has expired, reload the fir
 Use **Find in drafts** to search the text of saved chapters across pages. The
 [search](manuscript-contract.md#find-a-passage-in-saved-chapters) follows the list by recent
 update, including unplaced chapters and translations. Enter a phrase and choose **Search**.
-Compare the highlighted excerpts and document references. Select a passage to edit those words
+Compare the highlighted excerpts and document references. Choose a page number to move
+between result groups. Select a passage to edit those words
 in the current draft. The back arrow returns to your result. A single lookup ends after
 a save because the order can change.
 
@@ -314,7 +315,7 @@ After **Resume draft**, finish and save your changes. Return to **Chapter drafts
 Open **Export & print**, add a byline if needed and select **Choose chapters**. This reads the
 saved opening and placed versions, including older pins. Unplaced drafts stay out of the file.
 
-Suppose two chapters are called *The night watch*. Use **Shortest first** to find a likely
+Suppose two chapters are called _The night watch_. Use **Shortest first** to find a likely
 stub, then open each title to read the text and compare versions. Uncheck the unfinished
 occurrence. Search and sorting leave the output order unchanged. **Preview .txt** shows the
 actual text and the source notes at the end. If you left out chapter 13, check that 14 follows 12.
@@ -509,7 +510,7 @@ saved revision you started from. Copying and saving leave the outline, visibilit
 Open **Version history → Find in earlier versions** in the chapter. Enter a few words and
 choose **Search**. Studio checks up to five earlier versions on this page and stops at the
 first matching save. **Continue search** checks the next versions on that page. If a read
-stops, try again from the interrupted version. **Next versions page** keeps the words.
+stops, try again from the interrupted version. Choosing a different page number keeps the words.
 Choose **Search** there to keep looking. An empty page can still lead to older saves.
 
 [Search](manuscript-contract.md#find-a-cut-passage) uses the same text as the **Blocks** list.

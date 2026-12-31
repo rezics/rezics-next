@@ -27,6 +27,7 @@ export type DraftResults = {
   };
   query: string;
   hits: DraftHit[];
+  position: number;
   previous: Address[];
   origin: Address;
   next: Address | null;
@@ -49,8 +50,19 @@ export function draftPage(
     start: 0,
     checked: 0,
   },
+  position = 1,
 ): DraftResults {
-  return { query, previous, origin, next: origin, checked: origin.checked, hits: [] };
+  return { query, position, previous, origin, next: origin, checked: origin.checked, hits: [] };
+}
+
+/** A result group can start inside a chapter. Only reuse saved native addresses, never seek by offsets. */
+export function draftResultPage(page: DraftResults, position: number) {
+  if (position === 1) return draftPage(page.query);
+  if (position === page.position + 1 && page.next && page.hits.length && !page.issue)
+    return draftPage(page.query, [...page.previous, page.origin].slice(-8), page.next, position);
+  const index = page.previous.length - (page.position - position);
+  const address = page.previous[index];
+  if (address) return draftPage(page.query, page.previous.slice(0, index), address, position);
 }
 
 class SearchStopped extends Error {
@@ -86,6 +98,7 @@ export async function findDraftText(
   let { next, checked, hits } = page;
   const progress = (): DraftResults => ({
     query: page.query,
+    position: page.position,
     ...(page.review && { review: page.review }),
     origin: page.origin,
     previous: page.previous,

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../stories/support/visited-page-name';
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -192,7 +193,7 @@ test('paging retries the failed cursor, removes prior rows, and never converts e
   expect(screen.html()).toContain('Current draft');
   expect(screen.html()).toContain('Current release');
   expect(screen.html()).toContain(structure.createdAt);
-  await screen.visit.next();
+  await screen.visit.navigate('next');
   expect(screen.html()).toContain('Retry this page');
   expect(screen.html()).not.toContain('Saved book versions');
   expect(screen.html()).not.toContain('No saved book versions');
@@ -205,7 +206,7 @@ test('paging retries the failed cursor, removes prior rows, and never converts e
 test('empty, sparse, denied and stale directories have different recovery and no retained outline', async () => {
   for (const [result, expected, absent] of [
     [ok(page([])), 'No saved book versions yet.', 'Retry this page'],
-    [ok(page([], 'sparse')), 'Older versions', 'No saved book versions yet.'],
+    [ok(page([], 'sparse')), 'data-page-direction="next"', 'No saved book versions yet.'],
     [
       hostedFailure('denied', 'Author access denied'),
       'Your current session cannot browse this book history.',
@@ -228,7 +229,7 @@ test('empty, sparse, denied and stale directories have different recovery and no
     readOutlineWindow: noDetail,
   });
   await screen.visit.load();
-  await screen.visit.next();
+  await screen.visit.navigate('next');
   expect(screen.visit.snapshot()).toMatchObject({ kind: 'failed', error: { kind: 'stale' } });
   await screen.visit.restart();
   expect(cursors).toEqual([null, 'repeat', null]);
@@ -374,7 +375,7 @@ test('later selection and page navigation discard older pending outlines; closed
   await old;
   expect(screen.visit.snapshot()).toMatchObject({ selection: { kind: 'ready', entry: release } });
   const next = screen.visit.inspect(structure.revisionId);
-  await screen.visit.next();
+  await screen.visit.navigate('next');
   expect(oldSignal.aborted).toBe(true);
   finish(ok(outline()));
   await next;
@@ -442,7 +443,7 @@ test('exact pages preserve orphan preorder, withheld addresses and sparse contin
     expect(html.match(/Pinned version/g)).toHaveLength(2);
     expect(html.match(/<ol/g)).toHaveLength(2); // Directory and one flat outline; no invented ancestry.
     expect(screen.visit.snapshot()).toMatchObject({ selection: { page: first } });
-    await screen.visit.nextOutline();
+    await screen.visit.navigateOutline('next');
     expect(calls).toHaveLength(3);
     expect(screen.html()).toContain('Retry this outline page');
     expect(screen.html()).not.toContain('First chapter');
@@ -452,7 +453,7 @@ test('exact pages preserve orphan preorder, withheld addresses and sparse contin
     expect(screen.html()).toContain('No entries on this outline page.');
     expect(screen.html()).toContain('Next outline page');
     expect(screen.html()).not.toContain('withdrawn');
-    await screen.visit.nextOutline();
+    await screen.visit.navigateOutline('next');
     expect(calls).toHaveLength(5);
     expect(screen.html()).toContain('End of outline.');
     expect(screen.html()).not.toContain('Next outline page');
@@ -500,7 +501,7 @@ test('more than 512 native entries remain browsable while only one requested pag
     await screen.visit.load();
     await screen.visit.inspect(structure.revisionId);
     expect(requests).toBe(1);
-    for (let index = 1; index < 27; index++) await screen.visit.nextOutline();
+    for (let index = 1; index < 27; index++) await screen.visit.navigateOutline('next');
     expect(requests).toBe(27);
     expect(screen.visit.snapshot()).toMatchObject({
       selection: { kind: 'ready', cursor: '520', page: { nextCursor: null } },
@@ -555,11 +556,12 @@ test.each(locales)(
     document.body.appendChild(host);
     const root = createRoot(host);
     const inspect = spyOn(screen.visit, 'inspect');
-    const next = spyOn(screen.visit, 'next');
-    const nextOutline = spyOn(screen.visit, 'nextOutline');
+    const next = spyOn(screen.visit, 'navigate');
+    const nextOutline = spyOn(screen.visit, 'navigateOutline');
     const retry = spyOn(screen.visit, 'retryOutline');
-    const button = (name: string) => getByRole(host, 'button', { name }) as HTMLButtonElement;
-    const click = async (name: string, keyboard = true) =>
+    const button = (name: string | ReturnType<typeof visitedPageName>) =>
+      getByRole(host, 'button', { name }) as HTMLButtonElement;
+    const click = async (name: string | ReturnType<typeof visitedPageName>, keyboard = true) =>
       act(async () => {
         const control = button(name);
         control.focus();
@@ -573,7 +575,7 @@ test.each(locales)(
       expect(getByRole(host, 'region', { name: m.studio_book_history_heading({}, options) })).toBeTruthy();
       expect(host.textContent).toContain(m.studio_book_history_page_empty({}, options));
       expect(host.textContent).not.toContain(m.studio_book_history_empty({}, options));
-      await click(m.studio_book_history_older({}, options));
+      await click(visitedPageName('next', options));
       expect(historyCursors).toEqual([null, 'history+/=']);
       expect(document.activeElement).toBe(
         getByRole(host, 'heading', { name: m.studio_book_history_heading({}, options) }),
@@ -625,7 +627,7 @@ test.each(locales)(
       expect(technical).toContain(m.studio_book_history_source({}, options));
       expect(technical).toContain(m.studio_book_history_none({}, options));
       expect(queryByRole(host, 'checkbox')).toBeNull();
-      await click(m.studio_book_history_outline_next({}, options));
+      await click(visitedPageName('next', options));
       expect(getByRole(host, 'alert').textContent).toContain(m.studio_book_history_outline_unavailable({}, options));
       expect(host.textContent).not.toContain('Raw API explanation');
       expect(host.textContent).not.toContain(label);
@@ -634,7 +636,7 @@ test.each(locales)(
       expect(document.activeElement).toBe(inspector);
       expect(host.textContent).toContain(m.studio_book_history_outline_empty({}, options));
       expect(host.textContent).not.toContain(m.studio_book_history_release_empty({}, options));
-      await click(m.studio_book_history_outline_next({}, options));
+      await click(visitedPageName('next', options));
       expect(host.textContent).toContain(m.studio_book_history_outline_complete({}, options));
       expect(host.textContent).not.toContain(m.studio_book_history_release_empty({}, options));
       expect(outlineCursors).toEqual([null, 'outline+/=', 'outline+/=', 'last']);

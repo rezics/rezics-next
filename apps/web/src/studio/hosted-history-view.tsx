@@ -1,3 +1,5 @@
+import { VersionPages, versionTrigger, type VersionActivation } from './version-pages';
+import type { VersionMovement } from './version-navigation';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import {
@@ -165,13 +167,10 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
       target.scrollIntoView?.({ block: 'start' });
   }, [focus, state]);
 
-  function move(event: MouseEvent<HTMLButtonElement>, action: () => Promise<void>, destination: 'page' | 'outline') {
+  function move(event: VersionActivation, action: () => Promise<void>, destination: 'page' | 'outline') {
     const previous = visit.snapshot();
-    pending.current = focus.request(
-      event.currentTarget,
-      event.detail === 0,
-      () => visit.isCurrent() && getLocale() === locale,
-    )
+    const { trigger, keyboard } = versionTrigger(event);
+    pending.current = focus.request(trigger, keyboard, () => visit.isCurrent() && getLocale() === locale)
       ? destination
       : null;
     void action();
@@ -197,12 +196,22 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             <HistoryFailure kind={state.error.kind} />
           </p>
           {state.error.kind === 'unavailable' ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={(event) => move(event, visit.load, 'page')}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              onClick={(event) => move(event, visit.load, 'page')}
+            >
               {m.studio_books_retry({}, options)}
             </Button>
           ) : null}
           {state.error.kind === 'stale' ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={(event) => move(event, visit.restart, 'page')}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              onClick={(event) => move(event, visit.restart, 'page')}
+            >
               {m.studio_book_history_restart({}, options)}
             </Button>
           ) : null}
@@ -258,34 +267,22 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             </p>
           )}
           <div className="studio-action-row">
-            {state.hasPrevious ? (
+            <VersionPages
+              section={m.studio_book_history_heading({}, options)}
+              navigation={state.navigation}
+              next={state.page.nextCursor}
+              onMove={(movement, event) => move(event, () => visit.navigate(movement), 'page')}
+            />
+            {state.cursor === null && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 className="ui-control"
-                onClick={(event) => move(event, visit.previous, 'page')}
+                onClick={(event) => move(event, visit.restart, 'page')}
               >
-                {m.studio_revision_previous({}, options)}
+                {m.studio_revision_refresh({}, options)}
               </Button>
-            ) : null}
-            {state.page.nextCursor !== null ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={(event) => move(event, visit.next, 'page')}
-              >
-                {m.studio_book_history_older({}, options)}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control"
-              onClick={(event) => move(event, visit.restart, 'page')}
-            >
-              {state.cursor === null ? m.studio_revision_refresh({}, options) : m.studio_book_history_newest({}, options)}
-            </Button>
+            )}
           </div>
           {state.selection.kind !== 'none' ? (
             <section
@@ -364,8 +361,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                 selection={state.selection}
                 peers={selectedPeers}
                 onRetry={(event) => move(event, visit.retryOutline, 'outline')}
-                onPrevious={(event) => move(event, visit.previousOutline, 'outline')}
-                onNext={(event) => move(event, visit.nextOutline, 'outline')}
+                onMove={(movement, event) => move(event, () => visit.navigateOutline(movement), 'outline')}
               />
             </section>
           ) : null}
@@ -399,7 +395,13 @@ function HistoryReaderLink({ visit, selection }: { visit: HostedHistoryVisit; se
   }
   return (
     <div className="studio-action-row">
-      <Button className="ui-control" type="button" variant="outline" aria-disabled={result === 'checking'} onClick={() => void check()}>
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        aria-disabled={result === 'checking'}
+        onClick={() => void check()}
+      >
         {m.arc_history_check_reader({}, options)}
       </Button>
       <span role="status">
@@ -420,14 +422,12 @@ function HistorySelection({
   selection,
   peers,
   onRetry,
-  onPrevious,
-  onNext,
+  onMove,
 }: {
   selection: HostedHistorySelection;
   peers: readonly string[] | undefined;
   onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
-  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
-  onNext: (event: MouseEvent<HTMLButtonElement>) => void;
+  onMove: (movement: VersionMovement, activation: VersionActivation) => void;
 }) {
   const options = { locale: getLocale() };
   if (selection.kind === 'none') return null;
@@ -461,28 +461,13 @@ function HistorySelection({
             : m.studio_book_history_outline_empty({}, options)}
         </p>
       )}
-      {selection.hasPrevious ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          onClick={onPrevious}
-        >
-          {m.own_drafts_previous({}, options)}
-        </Button>
-      ) : null}
-      {page.nextCursor !== null ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          onClick={onNext}
-        >
-          {m.studio_book_history_outline_next({}, options)}
-        </Button>
-      ) : (
-        <p className="studio-help">{m.studio_book_history_outline_complete({}, options)}</p>
-      )}
+      <VersionPages
+        section={m.studio_book_history_outline_title({ title: versionTitle(selection.entry, peers) }, options)}
+        navigation={selection.navigation}
+        next={page.nextCursor}
+        onMove={onMove}
+      />
+      {page.nextCursor === null && <p className="studio-help">{m.studio_book_history_outline_complete({}, options)}</p>}
     </div>
   );
 }
