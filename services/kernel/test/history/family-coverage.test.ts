@@ -17,6 +17,7 @@ import {
   verifyHistoryOwnerCoverage,
   recordHistoryReceivingProof,
 } from '../../src/history/adapters/receiving.ts';
+import { bindCommandHistoryEvidence, declareEventHistory } from '../../src/history/application/index.ts';
 import { minimizeHistoryReceipt } from '../../src/history/adapters/receipt.ts';
 import { lookupEventType } from '../../src/events/catalogue.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
@@ -439,3 +440,77 @@ test('the 101st declared source must enroll on the same sealed home before the c
     await install(registry);
   }
 }, 180_000);
+
+test('a native multi-account page binds each original slot to only its own roles', async () => {
+  const accounts = [await account(), await account()];
+  const partition = partitionOf(route);
+  const write = (missing: boolean) =>
+    runCommand(f.db.pool, { partition, maintenance: true }, async (tx) => {
+      bindCommandHistoryEvidence(tx, []);
+      await declareEventHistory(
+        tx,
+        accounts.map((accountId, index) => ({
+          artifactType: 'outbox-event/v1',
+          accounts: missing && index === 1 ? [] : [{ accountId, accountRoute: route, roles: 32 }],
+        })),
+      );
+      return {
+        value: null,
+        events: accounts.map((accountId) => ({
+          type: 'com.rezics.access.account-updated.v1',
+          subject: accountId,
+          data: { accountId },
+        })),
+      };
+    });
+  await expect(write(true)).rejects.toThrow('Missing native event role');
+  await write(false);
+  const result = await f.db.admin.query(
+    `SELECT o.event_seq,o.history_roles,l.account_id,l.roles
+     FROM core.outbox o JOIN core.history_locator l ON l.partition_no=o.partition_no
+       AND l.artifact_type='outbox-event/v1' AND l.locator=decode('0102','hex')||int2send(o.partition_no::smallint)
+          ||int8send(o.position)||int2send(o.event_seq::smallint)
+     WHERE o.partition_no=$1 AND o.subject=ANY($2::text[]) ORDER BY o.event_seq`,
+    [partition, accounts],
+  );
+  expect(result.rows).toEqual(
+    accounts.map((account_id, event_seq) => ({ event_seq, account_id, history_roles: 1, roles: 32 })),
+  );
+});
+
+test('unknown technical writes and missing inverse roles survive payload loss as distinct gaps', async () => {
+  const tx = await f.db.admin.connect();
+  try {
+    await tx.query('BEGIN');
+    const home = (
+      await tx.query(`SELECT partition_no FROM core.history_writer_home
+      WHERE gap IS NULL ORDER BY partition_no DESC LIMIT 1`)
+    ).rows[0]!.partition_no;
+    const append = async (name: string, roles: number) => {
+      const result = await tx.query(
+        `WITH source AS (
+        UPDATE core.partition SET position=position+1 WHERE partition_no=$1 RETURNING partition_no,epoch,position
+      ) INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data,history_roles)
+         SELECT partition_no,position,0,1,epoch,gen_random_uuid(),$2,'{}',$3 FROM source RETURNING position`,
+        [home, name, roles],
+      );
+      await tx.query('SET CONSTRAINTS ALL IMMEDIATE');
+      await tx.query('DELETE FROM core.outbox WHERE partition_no=$1 AND position=$2', [home, result.rows[0]!.position]);
+      await tx.query('SET CONSTRAINTS ALL DEFERRED');
+    };
+    await append('com.rezics.access.unknown-writer.v1', 0);
+    expect(
+      (
+        await tx.query(`SELECT approved,observed,variant FROM core.history_writer_type
+      WHERE producer='com.rezics.access.unknown-writer.v1'`)
+      ).rows,
+    ).toEqual([{ approved: false, observed: true, variant: 'technical' }]);
+    await append('com.rezics.access.account-updated.v1', 1);
+    expect(
+      (await tx.query('SELECT gap FROM core.history_writer_home WHERE partition_no=$1', [home])).rows[0]!.gap,
+    ).toBe('outbox-event/v1:com.rezics.access.account-updated.v1:source-unverified');
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+  }
+});

@@ -32,14 +32,7 @@ import {
 let commandKindTable: Map<string, number> | undefined;
 /** Built on first use: module initialisers never read another module's bindings. */
 const commandKinds = (): Map<string, number> =>
-  (commandKindTable ??= new Map<string, number>([
-    ...Object.entries(COMMAND_HISTORY_KINDS),
-    ['zone.takedown', 3015],
-    ['zone.release_takedown', 3016],
-    ['zone.hold', 3017],
-    ['zone.release_hold', 3018],
-    ['zone.purge', 3019],
-  ]));
+  (commandKindTable ??= new Map<string, number>(Object.entries(COMMAND_HISTORY_KINDS)));
 /** Startup-only receiving port. IDs are permanent owner-assigned values, never registration ordinals. */
 export function registerCommandHistoryKind(kind: string, id: number): void {
   if (
@@ -105,7 +98,7 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
     'other command producer and consumer conversion',
     'complete outbox producer and consumer coverage',
     'pre-serialization scoped durable execution and owner conversion',
-    'historical producer and aggregate routing coverage',
+    'unverified pre-installation historical producers',
   ]),
   complete: false,
 });
@@ -148,11 +141,16 @@ export async function declareCommandHistory(
 export async function declareEventHistory(tx: CommandTransaction, events: readonly HistoryScope[]): Promise<void> {
   const command = currentCommand(tx);
   const identity = boundCommandHistoryEvidence(tx);
-  if (!identity?.length || declarations.has(tx) || !events.length || events.length > 1000)
+  if (!identity || declarations.has(tx) || !events.length || events.length > 1000)
     throw new TypeError('Invalid event-only history declaration');
   const scopes = events.map((scope) =>
     unionHistoryScope('outbox-event/v1', validateScope('outbox-event/v1', scope).accounts, identity),
   );
+  // A native multi-voter maintenance page has no shared actor. Require
+  // explicit evidence and a nonempty owner scope on every individual slot.
+  // No voter from a different slot becomes an automatic identity role.
+  if (!identity.length && (command.basis !== null || scopes.some((scope) => !scope.accounts.length)))
+    throw new TypeError('Missing native event role');
   const roles = unionHistoryScope('outbox-event/v1', ...scopes.map((scope) => scope.accounts));
   await guardHistoryAccounts(tx, command.partition, roles.accounts);
   declarations.set(tx, {

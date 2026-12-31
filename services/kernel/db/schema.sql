@@ -1373,6 +1373,64 @@ BEGIN
 END; $$;
 
 
+CREATE FUNCTION core.history_writer_changed() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    RAISE EXCEPTION 'History writer evidence is permanent' USING ERRCODE='23514';
+  END IF;
+  IF TG_TABLE_NAME='history_writer_type' THEN
+    IF TG_OP='UPDATE' THEN
+      IF (OLD.producer,OLD.kind_id,OLD.variant) IS DISTINCT FROM (NEW.producer,NEW.kind_id,NEW.variant)
+         OR (OLD.observed AND NOT NEW.observed) THEN
+        RAISE EXCEPTION 'History writer observation cannot be replaced' USING ERRCODE='23514';
+      END IF;
+      IF (OLD.observed AND NOT OLD.approved)=(NEW.observed AND NOT NEW.approved) THEN RETURN NEW; END IF;
+    ELSIF NOT NEW.observed OR NEW.approved THEN RETURN NEW;
+    END IF;
+  ELSIF TG_TABLE_NAME='history_writer_cut' THEN
+    IF (OLD.partition_no,OLD.account_route,OLD.account_id,OLD.barrier_version,OLD.barrier_at,OLD.origin_id)
+       IS DISTINCT FROM
+       (NEW.partition_no,NEW.account_route,NEW.account_id,NEW.barrier_version,NEW.barrier_at,NEW.origin_id)
+       OR OLD.domain_generation>=NEW.domain_generation OR OLD.source_position>NEW.source_position
+       OR NOT EXISTS (SELECT FROM core.history_family_domain WHERE singleton AND generation=NEW.domain_generation) THEN
+      RAISE EXCEPTION 'History writer cut cannot be replaced' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  ELSIF TG_TABLE_NAME='history_writer_home' THEN
+    IF (OLD.partition_no,OLD.node,OLD.epoch,OLD.origin_id) IS DISTINCT FROM
+       (NEW.partition_no,NEW.node,NEW.epoch,NEW.origin_id) OR NEW.gap IS NULL
+       OR (OLD.gap IS NOT NULL AND OLD.gap<>'historical-writer-origin-unavailable') THEN
+      RAISE EXCEPTION 'History writer origin cannot be replaced' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton;
+  RETURN NEW;
+END;
+$$;
+
+-- Both halves verify the same anonymous, non-account report transaction.
+CREATE FUNCTION core.history_anonymous_report(home integer, source_epoch integer, source_position bigint) RETURNS boolean
+    LANGUAGE sql
+    AS $$
+  SELECT EXISTS (
+    SELECT FROM editorial.write_basis b
+    JOIN core.receipt r USING(partition_no,transaction_id,epoch,position)
+    JOIN core.outbox o USING(partition_no,epoch,position)
+    WHERE b.partition_no=home AND b.position=source_position AND b.epoch=source_epoch
+      AND b.principal_kind='anonymous' AND b.client_id IS NULL AND b.requested_by IS NULL
+      AND r.principal_kind=b.principal_kind AND r.principal_id=b.principal_id
+      AND r.command_kind='content.report.create' AND r.history_kind_id=2108 AND r.history_roles=0
+      AND r.response=jsonb_build_object('reportId',o.subject)
+      AND o.event_seq=0 AND o.event_count=1 AND o.type='com.rezics.content.report.created.v1'
+      AND o.history_roles=0 AND o.subject=o.data->>'reportId'
+      AND o.data->>'targetKind' IN ('board','thread','post','realm','subject','manuscript')
+      AND o.data-ARRAY['reportId','targetId','targetKind','revisionId']='{}'::jsonb
+      AND b.xmin=pg_current_xact_id()::xid AND b.xmin=r.xmin AND b.xmin=o.xmin
+  );
+$$;
+
 --
 -- Name: history_require_writer(); Type: FUNCTION; Schema: core; Owner: -
 --
@@ -1380,20 +1438,61 @@ END; $$;
 CREATE FUNCTION core.history_require_writer() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE source bytea; kind text; producer text; actual integer;
+DECLARE source bytea; kind text; writer text; actual integer; variant_name text;
+  numeric_kind bigint:=0; attribution record; bound boolean;
 BEGIN
   IF TG_TABLE_NAME='outbox' THEN
     kind:='outbox-event/v1';
-    producer:=NEW.type;
-    IF NEW.history_roles=0 AND NEW.subject IS NULL THEN RETURN NULL; END IF;
-    IF NEW.history_roles BETWEEN 1 AND 64 AND NEW.event_seq BETWEEN 0 AND 999 THEN
+    writer:=NEW.type;
+    IF NEW.history_roles=0 THEN
+      SELECT principal_kind,principal_id,client_id,requested_by,transaction_id INTO attribution
+        FROM editorial.write_basis WHERE partition_no=NEW.partition_no AND position=NEW.position;
+      IF NOT FOUND THEN
+        IF (CASE
+          WHEN writer IN ('com.rezics.rating.public_figure.changed.v1','com.rezics.rating.realm_rank.changed.v1',
+                          'com.rezics.library.subject.listed.v1') THEN NEW.subject=NEW.data->>'subjectId'
+          WHEN writer='com.rezics.content.post.erased.v1' THEN
+            NEW.subject=NEW.data->>'postId' AND NEW.data->'accountErasure'='true'::jsonb
+          WHEN writer='com.rezics.content.moderation.erasure.v1' THEN
+            NEW.subject IS NULL AND NEW.data->'postIds'='[]'::jsonb AND NEW.data->'mediaIds'='[]'::jsonb
+          WHEN writer='com.rezics.content.report-target.projected.v1' THEN
+            NEW.subject=NEW.data->>'targetId' AND NEW.data->>'targetKind' IN ('board','thread','post','realm','subject','manuscript')
+          WHEN writer IN ('com.rezics.content.media.collection-pending.v1','com.rezics.content.media.collected.v1',
+                          'com.rezics.content.media.purged.v1') THEN NEW.subject=NEW.data->>'mediaId' AND NEW.data ? 'containerId'
+          ELSE NEW.subject IS NULL END) THEN variant_name:='technical';
+        END IF;
+      ELSIF attribution.principal_kind='anonymous' AND writer='com.rezics.content.report.created.v1'
+         AND core.history_anonymous_report(NEW.partition_no,NEW.epoch,NEW.position) THEN
+        variant_name:='anonymous-report';
+      ELSIF attribution.principal_kind='account' AND attribution.requested_by IS NULL AND NEW.subject IS NULL THEN
+        IF attribution.principal_id='00000000-0000-8000-8000-000000000001'
+          AND attribution.client_id IN ('internal-semantic-erasure','internal-semantic-erasure-source')
+          AND writer IN ('com.rezics.semantic.erasure.checkpoint.v1','com.rezics.semantic.erasure.scheduled.v1') THEN
+          variant_name:='technical';
+        ELSIF attribution.client_id='semantic-account-agent' AND NEW.event_count=1
+          AND writer='com.rezics.semantic.erasure.checkpoint.v1' AND NEW.data='{}'::jsonb
+          AND to_regclass('semantic.erasure_source_commit') IS NOT NULL THEN
+          -- This Main-only source independently verifies the terminal role,
+          -- original write basis and absence of any command receipt.
+          EXECUTE 'SELECT EXISTS (SELECT FROM semantic.erasure_source_commit
+             WHERE partition_no=$1 AND transaction_id=$2 AND epoch=$3 AND position=$4 AND agent_event
+               AND xmin=pg_current_xact_id()::xid)'
+            INTO bound USING NEW.partition_no,attribution.transaction_id,NEW.epoch,NEW.position;
+          IF bound THEN variant_name:='technical'; END IF;
+        END IF;
+      END IF;
+    ELSIF NEW.history_roles BETWEEN 1 AND 64 AND NEW.event_seq BETWEEN 0 AND 999 THEN
       source:=decode('0102','hex') || int2send(NEW.partition_no::smallint) || int8send(NEW.position)
               || int2send(NEW.event_seq::smallint);
     END IF;
   ELSE
     kind:='command-receipt/v1';
-    producer:=NEW.command_kind;
-    IF NEW.history_roles BETWEEN 1 AND 64 AND NEW.history_kind_id BETWEEN 1 AND 4294967295
+    writer:=NEW.command_kind;
+    numeric_kind:=NEW.history_kind_id;
+    IF NEW.history_roles=0 AND NEW.principal_kind='anonymous' AND writer='content.report.create'
+       AND numeric_kind=2108 AND core.history_anonymous_report(NEW.partition_no,NEW.epoch,NEW.position) THEN
+      variant_name:='anonymous-report';
+    ELSIF NEW.history_roles BETWEEN 1 AND 64 AND NEW.history_kind_id BETWEEN 1 AND 4294967295
        AND NEW.idempotency_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$' THEN
       source:=decode('0101','hex') || int2send(NEW.partition_no::smallint)
        || CASE WHEN NEW.principal_kind='account' THEN decode('01','hex') ELSE decode('00','hex') END
@@ -1406,14 +1505,22 @@ BEGIN
     SELECT count(*) INTO actual FROM (
       SELECT FROM core.history_locator l
         WHERE l.partition_no=NEW.partition_no AND l.artifact_type=kind AND l.locator=source
-          AND l.minimizer_version=1 AND l.roles>0 LIMIT 65
+          AND l.minimizer_version=1 AND l.roles>0 AND l.xmin=pg_current_xact_id()::xid LIMIT 65
     ) AS roles;
-    IF actual=NEW.history_roles THEN RETURN NULL; END IF;
+    IF actual=NEW.history_roles THEN variant_name:='associated'; END IF;
+  END IF;
+  IF variant_name IS NOT NULL AND writer ~ '^[a-z][a-zA-Z0-9_.:-]{0,95}$' THEN
+    IF NOT EXISTS (SELECT FROM core.history_writer_type WHERE producer=writer AND kind_id=numeric_kind
+                    AND variant=variant_name AND observed) THEN
+      INSERT INTO core.history_writer_type AS t(producer,kind_id,variant,observed)
+        VALUES(writer,numeric_kind,variant_name,true)
+        ON CONFLICT(producer,kind_id,variant) DO UPDATE SET observed=true WHERE NOT t.observed;
+    END IF;
+    RETURN NULL;
   END IF;
   UPDATE core.history_writer_home SET gap=kind||':'||
-    CASE WHEN producer ~ '^[a-z][a-zA-Z0-9_.:-]{0,95}$' THEN producer ELSE 'unknown' END||':source-unverified'
+    CASE WHEN writer ~ '^[a-z][a-zA-Z0-9_.:-]{0,95}$' THEN writer ELSE 'unknown' END||':source-unverified'
   WHERE partition_no=NEW.partition_no AND (gap IS NULL OR gap='historical-writer-origin-unavailable');
-  IF FOUND THEN UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton; END IF;
   RETURN NULL;
 END;
 $$;
@@ -2835,6 +2942,24 @@ CREATE TABLE core.history_work (
     CONSTRAINT history_work_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'ready'::text, 'retired'::text])))
 );
 
+
+-- Observations outlive payload deletion. Removing an installed declaration
+-- reopens the original obligation even after its last payload is gone.
+CREATE TABLE core.history_writer_type (
+    producer text NOT NULL,
+    kind_id bigint NOT NULL,
+    variant text NOT NULL,
+    approved boolean DEFAULT false NOT NULL,
+    observed boolean DEFAULT false NOT NULL,
+    PRIMARY KEY (producer,kind_id,variant),
+    CHECK (producer ~ '^[a-z][A-Za-z0-9_.:-]{0,95}$'),
+    CHECK (kind_id BETWEEN 0 AND 4294967295),
+    CHECK (variant IN ('associated','technical','anonymous-report'))
+);
+CREATE INDEX history_writer_type_missing ON core.history_writer_type(producer,kind_id,variant)
+    WHERE observed AND NOT approved;
+CREATE INDEX history_writer_type_installed ON core.history_writer_type(producer,kind_id,variant)
+    WHERE approved;
 
 --
 -- Name: history_writer_cut; Type: TABLE; Schema: core; Owner: -
@@ -5015,6 +5140,15 @@ CREATE TRIGGER history_locator_guard BEFORE INSERT OR UPDATE OF partition_no, ac
 
 CREATE TRIGGER history_outbox_irreversible BEFORE UPDATE ON core.outbox FOR EACH ROW EXECUTE FUNCTION core.history_payload_irreversible();
 
+
+CREATE TRIGGER history_writer_cut_changed BEFORE DELETE OR UPDATE ON core.history_writer_cut
+    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
+CREATE TRIGGER history_writer_home_changed BEFORE DELETE OR UPDATE ON core.history_writer_home
+    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
+CREATE TRIGGER history_writer_policy_changed BEFORE DELETE OR UPDATE ON core.history_writer_policy
+    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
+CREATE TRIGGER history_writer_type_changed AFTER INSERT OR UPDATE OR DELETE ON core.history_writer_type
+    FOR EACH ROW EXECUTE FUNCTION core.history_writer_changed();
 
 --
 -- Name: outbox history_outbox_writer; Type: TRIGGER; Schema: core; Owner: -

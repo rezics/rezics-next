@@ -3,6 +3,7 @@ import {
   AGENT_IDENTITY_WORK_OWNER,
   COMMAND_HISTORY_KINDS,
   EVENT_CLASSIFICATIONS,
+  TECHNICAL_EVENT_SUBJECTS,
   type HistoryArtifactType,
   type HistoryFamilySource,
   type HistoryProducerFamily,
@@ -62,7 +63,19 @@ function familySources(family: HistoryProducerFamily): HistoryFamilySource[] {
     if (familyOf(producer) === family) add('command-receipt/v1', producer);
   for (const producer of Object.keys(EVENT_CLASSIFICATIONS))
     if (familyOf(producer) === family) add('outbox-event/v1', producer);
+  if (family === 'semantic') add('outbox-event/v1', 'com.rezics.search.identity_writer.changed.v1');
   if (family === 'access') add('durable-work/v1', AGENT_IDENTITY_WORK_OWNER);
+  if (family === 'commerce') {
+    for (const producer of [
+      'commerce.checkout.create',
+      'commerce.checkout.record',
+      'commerce.checkout.refresh',
+      'commerce.checkout.apply',
+      'commerce.royalty.record',
+      'commerce.payout.mark_paid',
+    ])
+      add('command-receipt/v1', producer);
+  }
   for (const producer of former[family] ?? []) add('durable-work/v1', producer);
   return [...sources.values()];
 }
@@ -88,10 +101,74 @@ export async function installHistoryWriterPolicy(tx: CommandTransaction, history
   const digest = profiles.get(history);
   if (digest === undefined) return;
   if (digest !== history.digest()) throw new Error('History writer roster changed after registration');
+  await installWriterTypes(tx, history);
   await tx.query(
     `INSERT INTO core.history_writer_policy(singleton,registry_digest) VALUES(true,$1)
        ON CONFLICT(singleton) DO UPDATE SET registry_digest=EXCLUDED.registry_digest
        WHERE core.history_writer_policy.registry_digest<>EXCLUDED.registry_digest`,
     [digest],
   );
+}
+
+type WriterType = { producer: string; kind_id: number; variant: string };
+const keyOf = (row: WriterType) => JSON.stringify([row.producer, Number(row.kind_id), row.variant]);
+
+/** The physical ledger outlives payload deletion. A producer first observed
+ * before composition or removed by a later release is rechecked against the
+ * exact deployed key, including numeric receipt identity and writer shape. */
+async function installWriterTypes(tx: CommandTransaction, history: HistoryRegistry) {
+  const current = new Map<string, WriterType>();
+  const add = (producer: string, kind_id: number, variant: string) => {
+    const row = { producer, kind_id, variant };
+    current.set(keyOf(row), row);
+  };
+  for (const definition of history.familyDefinitions())
+    for (const source of definition.sources) {
+      const { producer, artifactType } = source;
+      if (artifactType === 'durable-work/v1' || source.version !== 1) continue;
+      const id =
+        artifactType === 'outbox-event/v1' ? 0 : COMMAND_HISTORY_KINDS[producer as keyof typeof COMMAND_HISTORY_KINDS];
+      if (id === undefined) continue;
+      if (history.owner(artifactType, producer)) {
+        add(producer, id, 'associated');
+        if (producer === 'content.report.create' || producer === 'com.rezics.content.report.created.v1')
+          add(producer, id, 'anonymous-report');
+      }
+      if (
+        artifactType === 'outbox-event/v1' &&
+        (EVENT_CLASSIFICATIONS[producer as keyof typeof EVENT_CLASSIFICATIONS]?.kind === 'non-personal' ||
+          Object.hasOwn(TECHNICAL_EVENT_SUBJECTS, producer))
+      )
+        add(producer, id, 'technical');
+    }
+  let after: [string, number, string] = ['', 0, ''];
+  for (;;) {
+    const rows: WriterType[] = (
+      await tx.query<WriterType>(
+        `SELECT producer,kind_id,variant FROM core.history_writer_type
+      WHERE approved AND (producer,kind_id,variant)>($1,$2,$3)
+      ORDER BY producer,kind_id,variant LIMIT 100 FOR UPDATE`,
+        after,
+      )
+    ).rows;
+    const removed = rows.filter((row) => !current.delete(keyOf(row)));
+    if (removed.length)
+      await tx.query(
+        `UPDATE core.history_writer_type t SET approved=false
+         FROM jsonb_to_recordset($1) AS old(producer text,kind_id bigint,variant text)
+        WHERE (t.producer,t.kind_id,t.variant)=(old.producer,old.kind_id,old.variant)`,
+        [JSON.stringify(removed)],
+      );
+    if (rows.length < 100) break;
+    const last = rows.at(-1)!;
+    after = [last.producer, Number(last.kind_id), last.variant];
+  }
+  const entries = [...current.values()];
+  for (let start = 0; start < entries.length; start += 100)
+    await tx.query(
+      `INSERT INTO core.history_writer_type(producer,kind_id,variant,approved)
+     SELECT producer,kind_id,variant,true FROM jsonb_to_recordset($1) AS wanted(producer text,kind_id bigint,variant text)
+     ON CONFLICT(producer,kind_id,variant) DO UPDATE SET approved=true`,
+      [JSON.stringify(entries.slice(start, start + 100))],
+    );
 }
