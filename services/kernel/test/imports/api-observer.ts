@@ -308,12 +308,16 @@ export async function openApiObserver(runtime: ApiRuntime, options: { reviewedMe
       ).id;
       contexts.set(id, context);
     }
+    const holder = property === 'schema:exampleOfWork'
+      ? ((await required(`/v1/subjects/${id}`)).subject as { type: string }).type
+      : undefined;
     const slot =
       statementRelationSlot(
         property,
         bundledRelease.properties[property]?.relation,
         { value: { type: 'value', content: value } },
         (id) => routeOf(id) !== null,
+        holder,
       ) ?? {};
     const listing = await required(
       `/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context, limit: '100', ...slot })}`,

@@ -169,10 +169,17 @@ the statement writer. Keep `relationSlotForApi` and `relationSlotForStatement` a
 
 | Input | Selection address on the original Subject |
 | --- | --- |
+| Book edition or single-work anime release (`schema:exampleOfWork`) | Property alone. Every proposed parent competes under the same Context head. |
 | Application release parent (`rezics:releaseOfSoftware`) | Property alone. A correction replaces the previously selected parent on that release. |
 | Other relation with a known target | Property and target, plus the declared `relation.slotKey` qualifier value. A missing declared key uses the empty value. |
 | Relation with `somevalue` and an absolute `schema:sameAs` IRI | Property and external IRI. Resolving the target creates a new candidate in the target’s slot and leaves the unresolved candidate in place. |
 | Other `somevalue`, `novalue` or a descriptive field | Property alone. All game platforms for a release share one selection. |
+
+The holder Type comes from the original Subject in the native transaction. Pass it to
+`statementRelationSlot` and `relationHasTargetSlot` in clients. Before retaining any earlier pre-release
+data, inventory the current selections of `schema:exampleOfWork` on non-game holders by original
+Subject and Context. Review competing targets against their exact candidate histories and rebuild the
+pre-release data from reviewed choices. Do not choose a target by read order or carry old target heads forward.
 
 Keep projection and selection separate. `isProjectedRelation` keeps an application release in
 the graph and the application's incoming history. `relationHasTargetSlot` tells an editor whether

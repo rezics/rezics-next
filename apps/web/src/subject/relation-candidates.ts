@@ -112,10 +112,11 @@ export function validRelationSlot(slot: RelationSlot): boolean {
 export function candidateSlotForStatement(
   statement: { property: { id: string }; value: unknown; qualifiers?: unknown },
   release: Pick<Release, 'properties'>,
+  holder?: string,
 ) {
   const property = statement.property.id;
-  const slot = statementRelationSlot(property, release.properties[property]?.relation, statement, (id) =>
-    uuid.test(id),
+  const slot = statementRelationSlot(
+    property, release.properties[property]?.relation, statement, (id) => uuid.test(id), holder,
   );
   if (slot && validRelationSlot({ property, ...slot })) return slot;
 }
@@ -129,7 +130,10 @@ export function relationFields(
   typeOrLocale: string,
   selectedLocale?: string,
 ): RelationField[] {
-  return releasedFields(metadata, typeOrLocale, selectedLocale, relationHasTargetSlot);
+  const holder = selectedLocale === undefined ? (metadata as RelationTypeDescriptor).typeId : typeOrLocale;
+  return releasedFields(metadata, typeOrLocale, selectedLocale, (id, relation) =>
+    relationHasTargetSlot(id, relation, holder),
+  );
 }
 
 /** A release's single parent is a graph edge even though its editorial slot has no target key. */
@@ -191,7 +195,7 @@ function completeRelationDescriptor(descriptor: RelationTypeDescriptor, typeId: 
     const property = descriptor.properties[id];
     if (!property || !property.labels || typeof property.labels !== 'object' || !Object.keys(property.labels).length)
       return false;
-    if (relationHasTargetSlot(id, property.relation)) {
+    if (relationHasTargetSlot(id, property.relation, typeId)) {
       if (!Array.isArray(property.qualifiers)) return false;
       for (const qualifier of property.qualifiers) {
         const definition = descriptor.properties[qualifier];

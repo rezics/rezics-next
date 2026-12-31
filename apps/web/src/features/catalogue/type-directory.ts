@@ -111,7 +111,7 @@ export async function readRelationTypeDescriptor(typeId: string, locale: string)
   const missing = new Set(['schema:citation', 'rezics:chapterLocator'].filter((id) => !descriptor.properties[id]));
   for (const id of descriptor.definition.properties) {
     const property = descriptor.properties[id];
-    if (!property || !relationHasTargetSlot(id, property.relation) || !Array.isArray(property.qualifiers)) continue;
+    if (!property || !relationHasTargetSlot(id, property.relation, typeId) || !Array.isArray(property.qualifiers)) continue;
     for (const qualifier of property.qualifiers) {
       if (!Object.hasOwn(descriptor.properties, qualifier)) missing.add(qualifier);
     }

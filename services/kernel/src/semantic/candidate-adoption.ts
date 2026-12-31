@@ -36,7 +36,7 @@ import {
   expandSlot,
   insertAdoption,
   resolveSlot,
-  slotId,
+  candidateSlot,
   slotView,
   type Adoption,
 } from './slots.ts';
@@ -78,7 +78,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       const definition = options.release.release.properties[options.property];
       if (!type || !type.properties.includes(options.property) || !definition)
         throw new SubjectInputError([{ pointer: '/property', code: 'unsupported' }]);
-      const slot = options.slot ?? slotId(options.subject, options.property);
+      const slot = candidateSlot(options, subject.type);
       const relation = isRelationProperty(options.release.release, options.property);
 
       if (options.selection.length > MAX_SLOT_SELECTION)
