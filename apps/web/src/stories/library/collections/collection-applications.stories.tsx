@@ -222,8 +222,10 @@ export const RecoverLaterMatch = {
     const replacement = await popup.findByRole('option', { name: /Winter.*2020/ });
     await expect(results.getByText(first.note)).toBeInTheDocument();
     await userEvent.click(replacement);
-    await expect(await canvas.findByText(m.collection_application_empty())).toBeVisible();
-    await expect(results.queryByText(first.note)).toBeNull();
+    const replacementEmpty = await canvas.findByText(m.collection_application_empty());
+    await expect(replacementEmpty).toBeVisible();
+    await expect(heading).not.toBeInTheDocument();
+    await expect(within(replacementEmpty.closest('section')!).queryByText(first.note)).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.collection_application_filter() })).toHaveFocus());
   },
