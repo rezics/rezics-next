@@ -9,7 +9,7 @@ import {
 } from '@rezics/progress';
 import type { KernelClient } from '../index.ts';
 import { decodeKernelFailure, parseRetryAfterDeadline } from '../problem.ts';
-import { closed, command, dispatcher, id, result, tool, type AgentOptions } from './runtime.ts';
+import { AgentDelivery, closed, command, dispatcher, id, result, tool, type AgentOptions } from './runtime.ts';
 import { readAudiobookshelf } from './audiobookshelf.ts';
 import { readCalibrePosition, type CalibreReader } from './calibre.ts';
 import {
@@ -123,10 +123,10 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
   let version = -1;
   let kernel: KernelClient;
 
-  function guard() {
+  function guard(expected = version) {
     if (signal.aborted)
       invalid('Stopped. Check status before continuing an interrupted command.', 'cancelled', 'read_state');
-    if (version < 0 || store.load().version !== version) changed();
+    if (expected < 0 || store.load().version !== expected) changed();
   }
   const guarded = (async (input, init) => {
     guard();
@@ -168,8 +168,12 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     try {
       guard();
       const response = await operation(state.link);
-      guard();
-      return response;
+      // The dispatcher can refresh credentials after this operation gives up its slot.
+      const completed = version;
+      return new AgentDelivery(() => {
+        guard(completed);
+        return response;
+      });
     } finally {
       version = -1;
     }
@@ -412,5 +416,16 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
       ];
     },
   );
-  return { agent, enroll, status, preview, step, retry, review };
+  function direct<Args extends unknown[], T>(operation: (...args: Args) => Promise<AgentDelivery<T>>) {
+    return (...args: Args) => operation(...args).then((pending) => pending.release());
+  }
+  return {
+    agent,
+    enroll: direct(enroll),
+    status: direct(status),
+    preview: direct(preview),
+    step: direct(step),
+    retry: direct(retry),
+    review: direct(review),
+  };
 }

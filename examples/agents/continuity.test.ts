@@ -206,6 +206,25 @@ test('takeover fences an in-flight read and assignment, access and incarnation a
     expect(JSON.stringify(store.load())).not.toContain(f.rows[0]!.subjectId);
   }));
 
+test('owner takeover during the final activity callback withholds an already prepared private page', () =>
+  review(1, async (f) => {
+    const owner = f.owner();
+    const start = await owner.start({ kind: 'shelf' });
+    const page = await owner.step(start.version);
+    const previous = rezicsAgent({
+      ...f.connection,
+      topics: ['continuity'],
+      continuity: f.selection(),
+      host: {
+        observe({ phase }) {
+          if (phase === 'returned') owner.control(page.version, 'takeover');
+        },
+      },
+    });
+    await expect(previous.call('continuity_status', {})).rejects.toThrow('Access changed');
+    expect(await owner.status()).toMatchObject({ state: 'paused', assigned: null, preview: page.preview });
+  }));
+
 test('local controls preserve a pending decision when the account, token or host approval changes', () =>
   review(1, async (f) => {
     class Approval {

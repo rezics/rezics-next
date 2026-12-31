@@ -214,6 +214,12 @@ export function tool<T extends TSchema>(
 
 export type AgentTool = ReturnType<typeof tool>;
 
+/** Check a host-owned selection after the last asynchronous account and activity callbacks.
+ * Keep this synchronous so no additional work can run between the check and disclosure. */
+export class AgentDelivery<T> {
+  constructor(readonly release: () => T) {}
+}
+
 /** Check a proposal against this host's advertised schemas before a person
  * reviews it. No tool or credential provider runs while preparing the review. */
 export function reviewAgentProposal(proposal: unknown, tools: readonly AgentTool['spec'][]) {
@@ -489,7 +495,7 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
           if (checkReader) await checkReader();
           else if (!authority.current()) throw withheld();
         }
-        return output;
+        return output instanceof AgentDelivery ? output.release() : output;
       } catch (error) {
         const stale = completed || (started && !authority.current());
         if (observe) await record(!started ? 'denied' : stale ? 'withheld' : 'failed');

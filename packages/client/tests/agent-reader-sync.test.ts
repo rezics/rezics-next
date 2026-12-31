@@ -269,6 +269,23 @@ test('offline revocation defeats an outstanding enrollment and stops already-ope
   expect(f.store.load().value).toEqual({ revoked: true, outstanding: false });
 });
 
+test('a token refresh cannot release a position after the owner has revoked the reader', async () => {
+  const f = setup();
+  await f.open().enroll(() => 'forward');
+  let read = false;
+  f.behavior.afterRead = () => {
+    read = true;
+  };
+  const host = f.open({
+    token: async () => {
+      if (read) revokeReaderSync(f.store);
+      return f.connection.token;
+    },
+  });
+  await expect(host.agent.call('reader_sync_preview', {})).rejects.toThrow('Access changed');
+  expect(f.store.load().value).toEqual({ revoked: true, outstanding: false });
+});
+
 test('revocation during a write remembers the outstanding effect and a late reply cannot revive consent', async () => {
   const f = setup();
   await f.open().enroll(() => 'forward');
