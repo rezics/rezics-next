@@ -1,8 +1,10 @@
 import type { ResourceReader } from '../resource/reader.ts';
+import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
 import { readableMemberTargets } from './member-target.ts';
 import { memoizedValue } from '../memoized.ts';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { Compile } from 'typebox/compile';
 import {
@@ -77,6 +79,7 @@ import { createCollectionReads } from './collection-reads.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import creationReceipt from './collection-publication-episode-receipt.sql';
 import { captureCollectionBulkSource } from './collection-bulk-capture.ts';
+import { preparePairedBulkDisclosure } from './collection-bulk-disclosure.ts';
 
 export const BULK_PREVIEW_COMMAND = 'library.collectionBulk.preview';
 export const BULK_CONFIRMED_EVENT = 'com.rezics.library.bulk.confirmed.v1';
@@ -325,6 +328,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
     actor: Actor,
     operationId: string,
     body: (tx: CommandTransaction, key: CollectionBulkKey, operation: CollectionBulkOperation) => Promise<T>,
+    observed?: CollectionBulkOperation,
   ) {
     const owner = bulkOwner(actor, 'library_entry:list'),
       key = bulkKey(owner, operationId);
@@ -337,6 +341,10 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
       deadline: deadlineFor(5000),
       clock,
     });
+    const extra =
+      observed && owner.clientId === PERSONAL_AGENT_CLIENT_ID
+        ? await preparePairedBulkDisclosure(deps, owner, observed.request, deadlineFor(5000))
+        : [];
     const check = await accessCheck(
       access,
       owner,
@@ -358,9 +366,15 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
           !(await check(tx, time))
         )
           throw new GrantDeniedError();
+        for (const allowed of extra) if (!(await allowed(tx, time))) throw new GrantDeniedError();
         const operation = await readCollectionBulk(tx, key);
         if (!operation || !(Date.parse(operation.resultsExpireAt) > Date.parse(authoritativeTimeValue(time))))
           throw new LibraryNotFoundError();
+        if (
+          observed &&
+          (operation.sourceDigest !== observed.sourceDigest || !isDeepStrictEqual(operation.request, observed.request))
+        )
+          throw new GrantDeniedError();
         const result = await body(tx, key, operation);
         await tx.query('COMMIT');
         return result;
@@ -634,8 +648,12 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
         },
       ).then(retained);
     },
-    get(actor: Actor, operationId: string) {
-      return read(actor, operationId, collectionBulkView);
+    async get(actor: Actor, operationId: string) {
+      const observed =
+        actor.kind === 'account' && actor.clientId === PERSONAL_AGENT_CLIENT_ID
+          ? await read(actor, operationId, async (_tx, _key, operation) => operation)
+          : undefined;
+      return read(actor, operationId, collectionBulkView, observed);
     },
     async outcomes(actor: Actor, operationId: string, query: OutcomeQuery) {
       const result = await read(actor, operationId, async (tx, key, operation) => {
@@ -665,7 +683,7 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
         return {
           outcomes: page.outcomes,
           next: page.nextAfter === null ? null : encodeCursor(tokens, binding, { epoch: 1, after: [page.nextAfter] }),
-          collectionId: 'collectionId' in operation.request ? operation.request.collectionId : null,
+          operation,
         };
       });
       // Release the source snapshot before checking foreign resource homes. A page is
@@ -682,11 +700,15 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
         const subject = await resolveSubject(deps, actor, outcome.subjectId);
         if (!subject || subject.subjectId !== outcome.subjectId) throw new GrantDeniedError();
       }
-      if (result.collectionId !== null) {
+      if (
+        'collectionId' in result.operation.request &&
+        actor.kind === 'account' &&
+        actor.clientId !== PERSONAL_AGENT_CLIENT_ID
+      ) {
         bulkOwner(actor, 'collection:read');
-        await createCollectionReads(deps).readCollection(actor, result.collectionId);
+        await createCollectionReads(deps).readCollection(actor, result.operation.request.collectionId);
       }
-      return read(actor, operationId, async () => ({ outcomes: result.outcomes, next: result.next }));
+      return read(actor, operationId, async () => ({ outcomes: result.outcomes, next: result.next }), result.operation);
     },
     async confirm(actor: Actor, operationId: string, requestKey: string) {
       const owner = bulkOwner(actor, 'library_entry:update'),
