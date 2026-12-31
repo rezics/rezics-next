@@ -45,6 +45,11 @@ export class AgentError extends Error {
 
 /** Catch a stale terminal credential before opening private tools. Kernel still verifies and authorizes the JWT. */
 export function manualAgentToken(accountId: string | undefined, token: string): string {
+  manualAgentTokenExpiry(accountId, token);
+  return token;
+}
+
+export function manualAgentTokenExpiry(accountId: string | undefined, token: string): number {
   try {
     const { sub, exp } = decodeJwt(token);
     if (
@@ -53,7 +58,7 @@ export function manualAgentToken(accountId: string | undefined, token: string): 
       sub === accountId &&
       (exp === undefined || (Number.isFinite(exp) && exp > Date.now() / 1000))
     )
-      return token;
+      return exp === undefined ? Infinity : Math.floor(exp * 1000);
   } catch {
     // Never expose token contents or decoder diagnostics.
   }

@@ -5,6 +5,7 @@ import { createContinuityHost } from '@rezics/client/agent';
 import {
   parseTaskReview,
   readTaskSelection,
+  taskReviewDeadline,
   taskReviewFormat,
   taskReviewLifetime,
   type TaskReview,
@@ -69,12 +70,7 @@ export async function taskSnapshot(settings: Settings, owner: Owner, version: nu
   const saved = requested ? await owner.outcomes(requested) : undefined;
   if (saved && (saved.version !== version || saved.page !== requested)) throw new TaskInterrupted();
   const createdAt = Date.now();
-  const expiresAt = Math.min(
-    createdAt + taskReviewLifetime,
-    view.expiresAt,
-    settings.personalSession?.expiresAt ?? Infinity,
-    settings.host?.policy?.expiresAt ?? Infinity,
-  );
+  const expiresAt = Math.min(createdAt + taskReviewLifetime, taskReviewDeadline(settings, view.expiresAt));
   const editable = settings.access === 'draft' && state === 'running' && !stale && !pending && !preview?.gap;
   const file: TaskReview = {
     format: taskReviewFormat,

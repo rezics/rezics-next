@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -55,7 +55,7 @@ function example(path: string, count: number) {
     fetch: (async (input, init) => {
       const request = new Request(input, init);
       const { pathname, searchParams } = new URL(request.url);
-      if (request.headers.get('authorization') !== 'Bearer ' + token(accountId)) throw Error();
+      if (request.headers.get('authorization') !== 'Bearer ' + connection.token) throw Error();
       if (pathname === '/v1/libraryRecords' && request.method === 'GET') {
         reads.push(searchParams);
         action.onRead?.();
@@ -536,6 +536,33 @@ test('the desk edits one suggestion, backs out of a memo link and reads back bot
     expect(lines(screens.at(-4)!)).toContain(f.rows[6]!.subjectId);
     expect(lines(screens.at(-3)!)).toContain(first.subjectId);
     expect(lines(screens.at(-2)!)).toContain(f.rows[6]!.subjectId);
+  }));
+
+test('a short-lived manual token closes both the desk and its Web copy before the task expires', () =>
+  review(1, async (f) => {
+    const exp = Math.ceil(Date.now() / 1000) + 60;
+    f.connection.token = token(f.connection.accountId, exp);
+    const settings = { ...f.connection, ...f.selection() };
+    const owner = f.owner();
+    const task = await owner.start({ kind: 'shelf' });
+    const { file } = await taskSnapshot(settings, owner, task.version);
+    expect(file.expiresAt).toBe(exp * 1000);
+    expect(task.expiresAt).toBeGreaterThan(file.expiresAt);
+    let current = () => false;
+    await runTaskDesk(settings, {
+      stopped: () => false,
+      async read(screen, active) {
+        if (screen.keys.w) current = active;
+        return 'q';
+      },
+    });
+    expect(current()).toBe(true);
+    try {
+      setSystemTime(new Date(file.expiresAt));
+      expect(current()).toBe(false);
+    } finally {
+      setSystemTime();
+    }
   }));
 
 test('a Library selection belongs to one export and still needs an exact owner decision', () =>

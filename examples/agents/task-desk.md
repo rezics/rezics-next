@@ -51,8 +51,9 @@ the same device. Sign in to the same account and keep the terminal open.
    the saved result back. Prepare the next page in the terminal and export it separately.
    Use the [terminal review](#decide-one-page) for a memo link.
 
-The copy expires within ten minutes, earlier if task or account access ends. A copy already
-open in a browser cannot see a revocation or a newer decision. The desk checks its own
+The desk hides the task when the task, paired connection or manual account token expires.
+The copy expires at that same deadline or after ten minutes, whichever comes first. A copy
+already open in a browser cannot see a revocation or a newer decision. The desk checks its own
 original export, expiry, task version, preview, permission and source again. The code only
 suggests positions. Treat the file, text and code as unverified. Never send them to an
 assistant. If the desk closes, a name or permission changes, or a code fails, reopen the

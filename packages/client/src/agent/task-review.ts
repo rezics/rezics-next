@@ -12,12 +12,23 @@ import {
   state,
   version,
 } from './continuity-checkpoint.ts';
-import { closed, id } from './runtime.ts';
+import { closed, id, manualAgentTokenExpiry, type AgentOptions } from './runtime.ts';
 import { reviewDigest } from './subject-preview.ts';
 
 export const taskReviewBytes = 32_768;
 export const taskReviewLifetime = 10 * 60_000;
 export const taskReviewFormat = 'rezics.task-review/1';
+
+/** Limit the current review without shortening the saved task. */
+export function taskReviewDeadline(settings: AgentOptions, taskExpiresAt: number) {
+  const { accountId, token, personalSession, host } = settings;
+  return Math.min(
+    taskExpiresAt,
+    typeof token === 'string' ? manualAgentTokenExpiry(accountId, token) : Infinity,
+    personalSession?.expiresAt ?? Infinity,
+    host?.policy?.expiresAt ?? Infinity,
+  );
+}
 
 const effect = t.Object(
   {

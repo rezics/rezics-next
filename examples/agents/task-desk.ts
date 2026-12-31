@@ -1,4 +1,5 @@
 import { AgentError, createContinuityHost, revokeContinuity } from '@rezics/client/agent';
+import { taskReviewDeadline } from '@rezics/client/task-review';
 import { continuityConnection } from './continuity.ts';
 import { openContinuityStore } from './reader-store.ts';
 import { PrivateReference, webReview } from './task-web.ts';
@@ -193,13 +194,15 @@ async function controls(
   view: Status,
   details: string[],
   draft: boolean,
+  deadline: number,
 ): Promise<Control | undefined> {
   const open = view.state === 'running' || view.state === 'paused';
   const key = await read({
     title: draft ? 'Task controls' : 'Task details',
     lines: [
       ...details,
-      'Access ends  ' + instant(view.expiresAt),
+      ...(deadline < view.expiresAt ? ['Access ends  ' + instant(deadline)] : []),
+      'Task expires  ' + instant(view.expiresAt),
       ...(view.target?.kind === 'shelf' && view.target.memoId ? ['Private memo  ' + view.target.memoId] : []),
       '',
       ...(view.assigned
@@ -270,10 +273,12 @@ export async function runTaskDesk(settings: Settings, terminal: Terminal) {
     try {
       const view = await owner.status();
       const paired = settings.personalSession;
+      const deadline = taskReviewDeadline(settings, view.expiresAt);
       const current = () =>
         available() &&
-        Date.now() < view.expiresAt &&
+        Date.now() < deadline &&
         (!paired || (Date.now() < paired.expiresAt && paired.isActive())) &&
+        (settings.host?.isCurrent?.() ?? true) &&
         settings.store.load().version === view.version;
       const read: ReadScreen = (screen) => terminal.read(screen, current);
       const details = identity(settings, view);
@@ -335,7 +340,7 @@ export async function runTaskDesk(settings: Settings, terminal: Terminal) {
         if (key === 't') {
           const verified = await owner.status();
           if (verified.version !== view.version) throw new TaskInterrupted();
-          control = await controls(read, verified, details, draft);
+          control = await controls(read, verified, details, draft, deadline);
         }
         if (key === 'p') control = view.state === 'running' ? 'pause' : 'resume';
         if (key === 'd') control = 'refresh';
