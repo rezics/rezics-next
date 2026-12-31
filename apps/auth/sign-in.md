@@ -244,5 +244,12 @@ requests, choose **8 hours** or **24 hours**. **Up to 90 days** requires renewal
 The browser sends the selected duration only with approval. If any duration is unknown or missing, start a new
 review. Decline a broader request and run the command again with fewer permissions.
 
+Keep consequences beside the exact permission, including in the compact list in Security. For
+[private labels](../../docs/capabilities/library/labels.md), distinguish undoing a removal on one entry
+from restoring a whole label. For [personal questions](../../docs/capabilities/catalogue/scores.md#scores-on-pages),
+show which answers the host can read and which it can change. Compare the personal agent request
+with a Library device requesting `rating:vote`. A vote on a shared question can count toward the
+average even when its visibility is private.
+
 After approval, return to the host to complete the connection. The same page links to
 [Devices and sessions](security.md#review-sessions-and-devices) to check or end access.

@@ -1,15 +1,18 @@
 import type { PersonalAgentScope } from '@rezics/auth-contract';
 import { m } from './paraglide/messages.js';
 
+type Message = () => string;
+
 const agentPermissions = {
   'agent_chats:read': m.auth_agent_chats_read,
   'agent_chats:write': m.auth_agent_chats_write,
   'agent_collections:read': m.auth_agent_collections_read,
   'agent_collections:write': m.auth_agent_collections_write,
-  'agent_community:read': m.auth_agent_community_read,
+  'agent_community:read': [m.auth_agent_community_read, m.auth_agent_community_read_detail],
   'agent_community:write': m.auth_agent_community_write,
   'agent_feeds:read': m.auth_agent_feeds_read,
   'agent_feeds:write': m.auth_agent_feeds_write,
+  'agent_labels:write': [m.auth_agent_labels_write, m.auth_agent_labels_write_detail],
   'agent_library:read': m.auth_agent_library_read,
   'agent_library:write': m.auth_agent_library_write,
   'agent_memos:create': m.auth_agent_memos_create,
@@ -20,13 +23,15 @@ const agentPermissions = {
   'agent_notes:revise': m.auth_agent_notes_revise,
   'agent_progress:read': m.auth_agent_progress_read,
   'agent_progress:write': m.auth_agent_progress_write,
+  'agent_ratings:read': [m.auth_agent_ratings_read, m.auth_agent_ratings_read_detail],
+  'agent_ratings:write': [m.auth_agent_ratings_write, m.auth_agent_ratings_write_detail],
   'agent_studio:read': m.auth_agent_studio_read,
   'agent_studio:write': m.auth_agent_studio_write,
-  'agent_subjects:read': m.auth_agent_subjects_read,
+  'agent_subjects:read': [m.auth_agent_subjects_read, m.auth_agent_subjects_read_detail],
   'agent_tables:create': m.auth_agent_tables_create,
   'agent_tables:read': m.auth_agent_tables_read,
   'agent_tables:revise': m.auth_agent_tables_revise,
-} satisfies Record<PersonalAgentScope, () => string>;
+} satisfies Record<PersonalAgentScope, Message | [label: Message, detail: Message]>;
 
 // Keep grant administration distinct from the corresponding hosted media operation.
 const hostedMediaPermissions = [
@@ -153,9 +158,18 @@ const hostedMediaPermissions = [
  * Membership: organization-membership.ts. Gate exceptions: services/kernel/src/access/gates/README.md.
  * Unknown tokens (including familiar prefixes) deliberately keep the fallback.
  */
-export function permissionDescription(scope: string): { label: string; detail: string; unknown?: true } {
-  if (Object.hasOwn(agentPermissions, scope))
-    return { label: agentPermissions[scope as PersonalAgentScope](), detail: m.auth_device_scope_limit() };
+export function permissionDescription(scope: string): {
+  label: string;
+  detail: string;
+  alwaysShowDetail?: true;
+  unknown?: true;
+} {
+  if (Object.hasOwn(agentPermissions, scope)) {
+    const message = agentPermissions[scope as PersonalAgentScope];
+    if (typeof message === 'function') return { label: message(), detail: m.auth_device_scope_limit() };
+    const [label, detail] = message;
+    return { label: label(), detail: detail(), alwaysShowDetail: true };
+  }
   for (const [action, gate, label, detail] of hostedMediaPermissions) {
     if (scope === action) return { label: label(), detail: detail() };
     if (scope === gate)
@@ -207,7 +221,11 @@ export function permissionDescription(scope: string): { label: string; detail: s
     case 'progress_session:update':
       return { label: m.auth_device_progress_session_update(), detail: m.auth_device_scope_limit() };
     case 'rating:vote':
-      return { label: m.auth_device_rating_vote(), detail: m.auth_device_scope_limit() };
+      return {
+        label: m.auth_device_rating_vote(),
+        detail: m.auth_device_rating_vote_detail(),
+        alwaysShowDetail: true,
+      };
     case 'launcher:report':
       return { label: m.auth_device_launcher_report(), detail: m.auth_device_scope_limit() };
     case 'subject:read':

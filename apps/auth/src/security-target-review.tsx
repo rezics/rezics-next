@@ -231,12 +231,16 @@ export function SecurityActionReview({
   confirm: () => void;
   cancel: () => void;
 }) {
+  const review = useRef<HTMLElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     cancelButton.current?.focus();
+    // Collapsing a long list can leave Cancel visible with the target above the viewport.
+    review.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
   return (
     <section
+      ref={review}
       role="dialog"
       aria-labelledby="security-target-review-title"
       aria-describedby="security-target-consequence"

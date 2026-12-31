@@ -162,6 +162,18 @@ export const PersonalAgent = {
   },
 };
 
+export const PrivateRatings = {
+  name: 'Organize labels and compare personal ratings',
+  render: () => <DeviceEntry scenario="comparison" />,
+  play: PersonalAgent.play,
+};
+
+export const SharedVotes = {
+  name: 'Allow a Library device to vote',
+  render: () => <DeviceEntry scenario="voting" />,
+  play: PersonalAgent.play,
+};
+
 export const GrantedApproval = {
   render: () => <DeviceEntry scenario="granted" />,
   play: async ({ canvasElement }: Interaction) => {

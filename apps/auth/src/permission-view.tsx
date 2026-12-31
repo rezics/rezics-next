@@ -4,12 +4,15 @@ import { permissionDescription } from './permission-description';
 
 /** Plain list content; the native token remains separate, visible secondary text. */
 export function Permission({ scope, compact = false }: { scope: string; compact?: boolean }) {
-  const { label, detail } = permissionDescription(scope);
+  const { label, detail, alwaysShowDetail } = permissionDescription(scope);
   return (
     <>
-      <span className="wrap-anywhere">{label}</span>
+      <span className={alwaysShowDetail ? 'font-semibold wrap-anywhere' : 'wrap-anywhere'}>{label}</span>
+      {alwaysShowDetail ? <span className="text-sm wrap-anywhere">{detail}</span> : null}
       <code className="font-mono text-sm text-muted-foreground wrap-anywhere">{scope}</code>
-      {compact ? null : <span className="text-sm text-muted-foreground wrap-anywhere">{detail}</span>}
+      {compact || alwaysShowDetail ? null : (
+        <span className="text-sm text-muted-foreground wrap-anywhere">{detail}</span>
+      )}
     </>
   );
 }
