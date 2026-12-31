@@ -153,7 +153,7 @@ export function memberTools(context: AgentContext) {
     if (data.appliedSubjectId !== appliedSubjectId || data.present !== present) uncertain();
     return { collectionId, memberId, ...data };
   }
-  return [
+  const tools = [
     tool(
       'collection_member_list',
       'Read one ordered page. Omit sort and filter for manual order and repeated occurrences. A filter is a native predicate. FULL includes personal facts. Retry preparation unchanged and follow next even after empty pages.',
@@ -364,6 +364,11 @@ export function memberTools(context: AgentContext) {
       (input) => associate(input, false),
       { access: 'discard', operations: ['collection.get', 'collection_member.application_delete'] },
     ),
+  ];
+  // The private marker branch of the shared PATCH also checks read authority.
+  if (!context.canUseAction('collection_member.update', 'collection:read')) return tools;
+  return [
+    ...tools,
     tool(
       'collection_member_reading',
       'After confirmation change one private reading step. Pass the list and reading revisions. Only done on the current step can continue at a different unmarked member. Leaves reading history untouched.',

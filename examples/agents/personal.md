@@ -98,7 +98,7 @@ return the affected record. Request reads separately to inspect other records or
 | --- | --- |
 | `agent_memos:read`, `agent_memos:create`, `agent_memos:revise` | Search and read private memos and versions, create new memos or revise existing ones independently. Add Subject reads to resolve or add catalogue links. |
 | `agent_notes:read`, `agent_notes:create`, `agent_notes:revise` | Inspect notebooks, document history and links, add notebooks or notes, or edit and organize notes. Other collaborators may see edits to shared material. |
-| `agent_library:read`, `agent_library:write` | Read entries, labels and copies, or update entries, visibility and annotations and add or edit copies. Include collection reads for Everything. |
+| `agent_library:read`, `agent_library:write` | Read entries, labels, personal annotations and copies, or change entries, visibility, notes, priorities and copies. Moving to `in_progress` can also start a private follow. Include collection reads for Everything. |
 | `agent_progress:read`, `agent_progress:write` | Read progress, diary, journal, your feedback, hosted chapters and saved places, or update sessions, diary, journals, private feedback and places. Share and withdraw answers in the native editor. Continue needs both Library and progress reads. |
 | `agent_collections:read`, `agent_collections:write` | Read collections, history, rules and previews, or create lists and change their entries, rules and visibility. Public lists can expose changes. Official endorsement requires a separate publishing decision. Reviewing a Library operation also needs Library reads. |
 | `agent_subjects:read` | Search Subjects, inspect catalogue revisions and definitions, and read public notes and conversations. Personal search filters need the corresponding Library or collection read. |
@@ -106,6 +106,10 @@ return the affected record. Request reads separately to inspect other records or
 | `agent_chats:read`, `agent_chats:write` | Read your conversations and drafts or prepare and edit a private transcript. Sharing requires a separate flow. |
 | `agent_community:read`, `agent_community:write` | Read discussions, notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
 | `agent_feeds:read`, `agent_feeds:write` | Read preferences and signed-in feeds, including progress shown there. Changing the sidebar requires both permissions. |
+
+Ordered shelves and FULL assignments by label need both Library and progress reads.
+Personal score order needs separate rating access and stays outside pairing. Use the
+[entry guide](library-entries.md) to choose a smaller projection or confirm a change.
 
 The [operation list](../../packages/auth-contract/src/personal-agent.ts) is a ceiling. Every call still
 needs the relevant platform feature, account and resource permissions. A narrower host policy can hide

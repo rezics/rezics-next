@@ -136,14 +136,31 @@ export function followTools(context: AgentContext) {
     ),
     tool(
       'follow_set',
-      'Follow privately or unfollow one exact target. An existing audience is preserved on repeat follow. Unfollowing also removes a public listing. Membership and Library state stay separate. Reuse the key and inputs on retry.',
-      t.Object({ targetId: id, following: t.Boolean(), key: id }, closed),
-      async ({ targetId, following, key }) => {
+      'Follow privately or remove one exact follow. Repeating a follow preserves its audience. Removal defaults to a private edge. A public listing requires expectedAudience public and publish access. Review a changed audience before retrying.',
+      t.Object(
+        {
+          targetId: id,
+          following: t.Boolean(),
+          expectedAudience: t.Optional(t.Union([t.Literal('private'), t.Literal('public')])),
+          key: id,
+        },
+        closed,
+      ),
+      async ({ targetId, following, expectedAudience, key }) => {
+        if (following && expectedAudience !== undefined)
+          throw new AgentError('Choose an expected audience only when removing a follow.');
+        if (expectedAudience === 'public' && !context.canAccess('publish'))
+          throw new AgentError('Removing a public follow requires publish access.');
         requireOperations(context, following ? 'follow.put' : 'follow.delete');
         const route = context.kernel().follows({ targetId });
         const { follow } = following
           ? result(await route.put(undefined, { ...command(key), query: { audience: 'private' } }))
-          : result(await route.delete(undefined, command(key)));
+          : result(
+              await route.delete(undefined, {
+                ...command(key),
+                query: { expectedAudience: expectedAudience ?? 'private' },
+              }),
+            );
         if (
           follow.ownerId !== context.account() ||
           follow.targetId !== targetId ||

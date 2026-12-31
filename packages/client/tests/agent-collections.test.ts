@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
 import { json } from './recording-client.ts';
 
@@ -38,6 +39,31 @@ function host(replies: (Response | null)[], options: RezicsAgentOptions = {}) {
   });
   return { call: agent.call, sent };
 }
+
+test('offer private reading steps only when the paired PATCH can also read the Collection', () => {
+  const offers = (scopes: string[]) =>
+    rezicsAgent({
+      topics: ['collections'],
+      access: 'draft',
+      host: { authorize: () => true },
+      personalSession: {
+        origin: 'https://kernel.test',
+        accountId,
+        clientId: PERSONAL_AGENT_CLIENT_ID,
+        sessionId: crypto.randomUUID(),
+        expiresAt: Date.now() + 60_000,
+        scopes,
+        isActive: () => true,
+        allows: (operation) => personalAgentAllows(scopes, operation),
+        fetch: (() => {
+          throw new Error('Discovery must stay local');
+        }) as typeof fetch,
+      },
+    }).tools.some(({ name }) => name === 'collection_member_reading');
+  expect(offers(['agent_collections:write'])).toBe(false);
+  expect(offers(['agent_collections:read'])).toBe(false);
+  expect(offers(['agent_collections:read', 'agent_collections:write'])).toBe(true);
+});
 
 test('a private draft cannot silently edit a shared list, even when the caller supplies a private audience', async () => {
   const hidden = host([], { topics: ['library'], access: 'publish', allowDiscard: true });

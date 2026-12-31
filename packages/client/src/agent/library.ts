@@ -3,6 +3,7 @@ import { Value } from 'typebox/value';
 import type { LibraryExportPage, LibraryExportStatus } from '../index.ts';
 import { parseRetryAfterDeadline } from '../problem.ts';
 import { hostedReadingTools } from './hosted-reading.ts';
+import { libraryEntryTools } from './library-entry.ts';
 import { copyTools } from './library-copies.ts';
 import { historyTools } from './library-history.ts';
 import { progressTools } from './library-progress.ts';
@@ -118,6 +119,7 @@ function exportPage(page: LibraryExportPage, exportId: string, accountId: string
 export function libraryTools(context: AgentContext, allowLibraryExport: boolean) {
   const shelf = [
     continueTool(context),
+    ...libraryEntryTools(context),
     ...readingShelfTools(context),
     ...progressTools(context),
     ...historyTools(context),

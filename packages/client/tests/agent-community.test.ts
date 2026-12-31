@@ -478,6 +478,12 @@ test('following an author uses the Subject ID and a private edge, while a scoped
   });
   const follow = { targetId, following: true, key: id() };
   await expect(agent.call('follow_set', { ...follow, audience: 'public' })).rejects.toThrow();
+  await expect(agent.call('follow_set', { ...follow, following: false, expectedAudience: 'public' })).rejects.toThrow(
+    'publish',
+  );
+  await expect(agent.call('follow_set', { ...follow, expectedAudience: 'private' })).rejects.toThrow(
+    'only when removing',
+  );
   expect(await agent.call('follow_set', follow)).toMatchObject({ targetId, state: 'following' });
   expect(sent[1]!.url).toBe(origin + '/v1/follows/' + targetId + '?audience=private');
   const watch = {
@@ -492,6 +498,24 @@ test('following an author uses the Subject ID and a private edge, while a scoped
   });
   expect(await sent[2]!.json()).toEqual(watch);
   expect(sent[2]!.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+});
+
+test('unfollow binds the chosen audience through dispatch even after a public review', async () => {
+  const targetId = id();
+  const reply = () =>
+    json(200, { follow: { ownerId: accountId, targetId, state: 'unfollowed', targetType: 'subject' } });
+  const { sent, fetch } = transport(reply(), reply());
+  const remove = { targetId, following: false, key: id() };
+  await rezicsAgent({ ...draft, fetch }).call('follow_set', remove);
+  await rezicsAgent({ ...selected, access: 'publish', fetch }).call('follow_set', {
+    ...remove,
+    key: id(),
+    expectedAudience: 'public',
+  });
+  expect(sent.map((request) => [request.method, new URL(request.url).search])).toEqual([
+    ['DELETE', '?expectedAudience=private'],
+    ['DELETE', '?expectedAudience=public'],
+  ]);
 });
 
 test('a handle reassigned between identity reads cannot supply another account’s follow target', async () => {

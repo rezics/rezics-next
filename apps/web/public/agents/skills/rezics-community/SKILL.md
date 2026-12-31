@@ -108,8 +108,10 @@ explain the removal and require discard access. Only after approval pass the unc
   sources. The `actor` and `organization` filters select account Subjects.
   Use the returned Subject `targetId` with `follow_read` and `follow_set`.
   A new follow starts private. Repeating it preserves the existing audience. Setting
-  `following: false` removes that edge, including any public listing. Membership and
-  Library state are independent. Check the current edge again.
+  `following: false` removes a private edge by default. To withdraw a public listing,
+  review that audience and set `expectedAudience: "public"` under publish access.
+  On conflict read the edge again and review the change. Membership and Library state
+  are independent.
 - For a private Author updates subscription use the `feeds` topic when available.
   Inspect `authorUpdates` in `feed_configuration_read`. Preview the complete list with
   `feed_configuration_preview` and retain other authors and their saved places.
