@@ -148,23 +148,21 @@ receives at most one outcome and one outcome notice. A later takedown does not r
 
 ### Report settlement and delivery
 
-Each decision takes one [open report page](page-open-report-outcomes.sql) of at most 100 candidates.
-An [exact version](page-revision-report-outcomes.sql) uses a separate revision-leading range under the same
-target. Both seek only submissions through decision time. The report home rechecks target, version, time
-and outcome before writing. The permanent target directory retains closed reports for moderator history.
-Its pending entries retire at the page checkpoint and on resolution or withdrawal. A projection arriving
-after a terminal event rechecks its exact source and retires itself.
+Each decision reads at most 100 [open reports](page-open-report-outcomes.sql) through decision time.
+[Revision decisions](page-revision-report-outcomes.sql) seek by target and revision.
+Before writing, the report home checks target, version, time and outcome. Checkpointing,
+resolution and withdrawal retire pending entries while retaining moderator history.
+A late projection rechecks its exact source and retires itself.
 
-A full page [commits its cursor](checkpoint-report-outcome.sql) and one opaque continuation event together.
-The next effect accepts only that [outstanding continuation](read-report-outcome-continuation.sql).
-Replaying an earlier page cannot claim a later one. An interrupted page can repeat up to 100 source checks.
-The ordinary relay retry budget applies to each event. The continuation recovers the original decision,
-including the exact time for a Subject visibility reduction, even if another decision has since committed.
+A full page [commits the cursor](checkpoint-report-outcome.sql) with one opaque continuation event.
+Only the [outstanding continuation](read-report-outcome-continuation.sql) can claim the next page.
+It resumes the original decision and Subject visibility time even after another decision.
+An interruption can repeat at most 100 source checks under the relay retry budget.
 
-The report transaction commits an independent resolution event. The worker attempts immediate delivery for
-newly resolved signed-in reporters after checkpointing. The committed event retries that one report even
-if the worker stopped before the checkpoint. Both paths use the same [recipient and report claim](claim-report-outcome-notice.sql)
-in the notice transaction. Repeating a decision skips completed pages and never redelivers closed history.
+The report transaction commits a resolution event. After checkpointing, the worker also
+attempts immediate delivery to newly resolved signed-in reporters. The event covers stops
+before the checkpoint. Both paths use one [recipient and report claim](claim-report-outcome-notice.sql)
+in the notice transaction. Replaying decisions skips completed pages.
 
 ### Reports about one Post revision
 

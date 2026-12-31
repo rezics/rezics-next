@@ -512,18 +512,7 @@ Keep Main's modules together while one deployment meets those budgets. Scale an 
 or rebuild a derived index at its existing owner when that is the measured constraint. Moving an
 entire home leaves a single hot ordering key serial.
 
-Use [one-home observations](../../services/kernel/scripts/placement/README.md) to identify a source
-and the work at risk. The following cases explain where a proposed move changes behavior.
-
-| Dependency | Behavior when a home is fenced or moved | Requirement before a placement change |
-| --- | --- | --- |
-| [Point reads](../../services/kernel/src/database/read-snapshot.ts) and single-home commands | Fenced rows can serve reads that require no active writer. A moved home withholds its result. Initial commands require the owning writer. | Keep receipts and the original ordering domain with the owner. Preserve idempotency across response loss. |
-| [Feed cleanup](../../services/kernel/src/content/feed-publication.md#retention-and-recovery) and [poll disposal](../../services/kernel/src/content/community-poll-erasure.ts) | Independent active homes can make progress. An empty local cleanup range leaves a global obligation pending. | Persist progress at the owner and revisit every skipped home. |
-| [ISBN resolution](../../services/kernel/src/semantic/isbn-editions.ts) and the ordered readers above | A missing certification can invalidate the whole result even for an unrelated fence. Only readers with an admitted routed alternative may select it. | Establish complete routed ordering with disclosure checks, or keep the affected feature on its certified placement. |
-| [Library deletion](../../services/kernel/src/library/erasure-participant.ts) and [original-copy roles](../../services/kernel/src/access/live-copy-erasure.ts) | Incomplete owner coverage blocks terminal proof. | Retain every original obligation and collect matching native evidence before acknowledgement. |
-| [Prepared Main writes](../../services/platform/README.md#storage-and-recovery-prerequisites) and [workflow history](../operations/database-restore.md) | The original installation still owns decisions and recovery. | Carry the unresolved tail, restore identity and writer fences through independently qualified recovery. |
-
-The single-store snapshot adapter cannot dispatch a distributed query. An independent reader needs its
-own explicit owner protocol and completion proof. A second physical writer requires a separate decision
-and qualification, including recovery after an interrupted transfer. Neither a route count nor a clean
-observation establishes those properties.
+Consult the [dependency table](../../services/kernel/scripts/placement/README.md#affected-operations)
+and inspect each affected home before proposing a move. A distributed read needs a protocol
+and completion proof for each owner. Qualify a second writer separately, including recovery
+from interrupted transfer. A local observation cannot authorize it.

@@ -56,6 +56,19 @@ can hold relevant locks. Resolve decisions through [Main recovery](../../../plat
 The statement and lock timeouts are five seconds and 500 ms. The reader accepts up to 64 KiB per
 file. It performs no retries. Keep output private even though it carries no user data.
 
+## Affected operations
+
+A fence can affect readers outside its home. [Placement policy](../../../../docs/architecture/scale.md#placement-dependencies)
+keeps these operations on their certified topology until the owner can prove a replacement.
+
+| Dependency | Behavior when a home is fenced or moved | Requirement before a placement change |
+| --- | --- | --- |
+| [Point reads](../../src/database/read-snapshot.ts) and single-home commands | Fenced rows can serve reads that require no active writer. A moved home withholds its result. Initial commands require the owning writer. | Keep receipts and the original ordering domain with the owner. Preserve idempotency across response loss. |
+| [Feed cleanup](../../src/content/feed-publication.md#retention-and-recovery) and [poll disposal](../../src/content/community-poll-erasure.ts) | Independent active homes can make progress. An empty local cleanup range leaves a global obligation pending. | Persist progress at the owner and revisit every skipped home. |
+| [ISBN resolution](../../src/semantic/isbn-editions.ts) and other ordered readers requiring full coverage | A missing certification can invalidate the whole result even for an unrelated fence. Only readers with an admitted routed alternative may select it. | Establish complete routed ordering with disclosure checks, or keep the affected feature on its certified placement. |
+| [Library deletion](../../src/library/erasure-participant.ts) and [original-copy roles](../../src/access/live-copy-erasure.ts) | Incomplete owner coverage blocks terminal proof. | Retain every original obligation and collect matching native evidence before acknowledgement. |
+| [Prepared Main writes](../../../platform/README.md#storage-and-recovery-prerequisites) and [workflow history](../../../../docs/operations/database-restore.md) | The original installation still owns decisions and recovery. | Carry the unresolved tail, restore identity and writer fences through independently qualified recovery. |
+
 ## Handoff boundary
 
 Pin an immutable source cut and inventory with its owner before copying anything. Copy in bounded
