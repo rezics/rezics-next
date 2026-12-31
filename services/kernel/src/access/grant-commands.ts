@@ -118,8 +118,10 @@ export function createGrantCommands(config: {
       (!isPlatformResource(input.resource) || subject.kind !== 'identity' || subject.role !== '')
     )
       throw new GrantDeniedError();
+    // A governor managing their own account still needs the reviewed grant and management authority.
     const selfRenunciation =
       operation === 'revoke' &&
+      context.adminReview === undefined &&
       context.actor.kind === 'account' &&
       subject.kind === 'identity' &&
       subject.role === '' &&
