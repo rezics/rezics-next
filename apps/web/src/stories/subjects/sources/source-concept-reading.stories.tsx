@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { LibraryApplicationBoundary } from '../../../session/library-application';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -379,7 +380,7 @@ export const RetainedAfterFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('元の下位概念 — Concept plus spécifique');
-    await userEvent.click(canvas.getByRole('button', { name: m.concept_explore_more() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await expect(canvas.getByRole('alert')).toHaveTextContent(m.concept_explore_hierarchy_unavailable());
     await expect(canvas.getByText('元の下位概念 — Concept plus spécifique')).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="retained-hierarchy"]')).toBeVisible();

@@ -20,6 +20,7 @@ export type HistoryCoordinate = Readonly<{
   stream: string | undefined;
   cursor: string | undefined;
   session: string | undefined;
+  page?: number;
 }>;
 type Movement = 'replace' | 'more' | 'previous' | 'first' | 'restart' | 'reload';
 type HistoryPath = { previous: HistoryCoordinate[]; current?: HistoryCoordinate };
@@ -94,6 +95,7 @@ export function useProducerHistorySlice({
         const coordinate = {
           stream: value.stream?.key,
           cursor: intent.cursor,
+          page: intent.movement === 'more' ? (history.current?.page ?? 1) + 1 : (intent.page ?? 1),
           // A cursor keeps the context which admitted it. The returned token belongs to next.
           session: intent.session ?? value.session,
         };
@@ -101,7 +103,10 @@ export function useProducerHistorySlice({
           history.previous = [];
         else if (intent.movement === 'more' && history.current)
           history.previous = [...history.previous, history.current].slice(-8);
-        else if (intent.movement === 'previous') history.previous = history.previous.slice(0, -1);
+        else if (intent.movement === 'previous') {
+          const index = history.previous.findIndex((entry) => entry.cursor === intent.cursor);
+          history.previous = history.previous.slice(0, Math.max(0, index));
+        }
         history.current = coordinate;
       } else if (value.reason !== 'unavailable') path.current = { previous: [] };
       const result: HistorySlice = value.ok
@@ -155,7 +160,11 @@ export function useProducerHistorySlice({
     owned,
     currentRevision: () => sequence.current,
     admitted: (revision: number) => current.current.phase === 'ready' && current.current.revision === revision,
-    previous: path.current.previous.length ? () => intent(path.current.previous.at(-1)!, 'previous') : undefined,
+    trail: { page: path.current.current?.page ?? 1, prior: path.current.previous.map((entry) => entry.cursor) },
+    previous: (cursor: string | undefined) => {
+      const address = path.current.previous.find((entry) => entry.cursor === cursor);
+      return address && intent(address, 'previous');
+    },
     more: () =>
       intent(
         { stream: key, cursor: read?.next ?? undefined, session: read?.session ?? path.current.current?.session },

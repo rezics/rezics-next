@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -195,7 +196,7 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
       expect(host.querySelectorAll('article ul li')).toHaveLength(20);
       const prefix = host.querySelector<HTMLInputElement>('input')!;
       const search = [...host.querySelectorAll('button')].find((button) => button.textContent === m.guide_search())!;
-      const next = [...host.querySelectorAll('button')].find((button) => button.textContent === m.guide_next_page())!;
+      const next = pageButton(host, 'next')!;
       await act(async () => next.click());
       await render(component);
       expect(directoryCalls).toContainEqual({ query: '', cursor: 'cursor-2' });

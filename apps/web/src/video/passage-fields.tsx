@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { videoTime, type VideoReference } from '@rezics/document/snapshot';
 import type { VideoResolution, VideoTarget } from '@rezics/definitions/video';
@@ -21,14 +23,18 @@ type Fields = {
 };
 
 function Cuts({ subjectId, use, change, value }: Fields) {
-  const [page, setPage] = useState<{ cursor?: string }>({});
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const cursor = pages.at(-1)?.cursor;
   const [requireSource, fix] = useState<boolean | undefined>(value?.sourceId ? true : undefined);
   const [result, setResult] = useState<VideoResolution | 'error'>();
   useEffect(() => {
     const controller = new AbortController();
     setResult(undefined);
     void videoClient
-      .resolve({ reference: { subjectId }, use, context: PAGE_GLOBAL_CONTEXT, ...page }, { signal: controller.signal })
+      .resolve(
+        { reference: { subjectId }, use, context: PAGE_GLOBAL_CONTEXT, ...(cursor && { cursor }) },
+        { signal: controller.signal },
+      )
       .then(
         (read) => {
           if (!controller.signal.aborted) setResult(read);
@@ -38,13 +44,13 @@ function Cuts({ subjectId, use, change, value }: Fields) {
         },
       );
     return () => controller.abort();
-  }, [page, subjectId, use]);
+  }, [pages, cursor, subjectId, use]);
   if (!result) return <p role="status">{m.candidate_loading()}</p>;
   if (result === 'error')
     return (
       <div role="alert">
         {m.document_video_read_failed()}{' '}
-        <Button type="button" variant="outline" className="ui-control" onClick={() => setPage({ ...page })}>
+        <Button type="button" variant="outline" className="ui-control" onClick={() => setPages([...pages])}>
           {m.asset_model_retry()}
         </Button>
       </div>
@@ -55,7 +61,7 @@ function Cuts({ subjectId, use, change, value }: Fields) {
   const external = externalPassages(watch, fixed);
   const identifiers = external.map((cut) => (cut.sourceId ?? cut.timelineId)!);
   const hostedIds = sources.map((source) => (fixed ? source.publicationId : source.packageRevisionId));
-  const next = !result.blocked && result.nextCursor;
+  const next = result.blocked ? undefined : result.nextCursor;
   return (
     <div className="grid min-w-0 gap-1">
       {(!!watch.length || !!sources.length || fixed) && !result.blocked && (
@@ -97,18 +103,7 @@ function Cuts({ subjectId, use, change, value }: Fields) {
         </Button>
       ))}
       {!sources.length && !external.length && !next && <p role="status">{m.document_video_no_cuts()}</p>}
-      <div className="flex flex-wrap items-center gap-1">
-        {page.cursor && (
-          <Button type="button" variant="ghost" className="ui-control" onClick={() => setPage({})}>
-            {m.document_video_first()}
-          </Button>
-        )}
-        {next && (
-          <Button type="button" variant="outline" className="ui-control" onClick={() => setPage({ cursor: next })}>
-            {m.document_video_more()}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation section={m.document_video_cut()} {...cursorPageNavigation(pages, next, setPages)} />
     </div>
   );
 }
@@ -261,7 +256,9 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
           </Button>
         )}
       </div>
-      {choosing && <Cuts subjectId={subjectId} use={use} value={value} change={select} />}
+      {choosing && (
+        <Cuts key={JSON.stringify([subjectId, use])} subjectId={subjectId} use={use} value={value} change={select} />
+      )}
       {wholeOnly && <p className="text-muted-foreground">{m.document_video_whole_cut_only()}</p>}
       {value && target && (
         <>

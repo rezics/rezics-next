@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { downloadRecording, type MusicCall } from '@rezics/client/music-library';
 import type { AboutSearchPage } from '@rezics/client/about-search';
 import { MUSIC_LICENSES, type MusicRelease } from '@rezics/operations/music';
@@ -76,14 +78,17 @@ export function Facts({ item, license = true }: { item: MusicRelease; license?: 
 function CreditWork({ access, item }: { access: MusicAccess; item: MusicRelease }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<AboutSearchPage>();
+  const [pages, setPages] = useState(() => firstCursorPage());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const language = getLocale();
-  async function load(cursor?: string) {
+  async function load(history = firstCursorPage()) {
+    const cursor = history.at(-1)?.cursor;
     setBusy(true);
     setError(false);
     try {
       setPage(await access.search({ text: query.trim(), language, includeNames: true, ...(cursor && { cursor }) }));
+      setPages(history);
     } catch {
       setError(true);
     } finally {
@@ -137,10 +142,12 @@ function CreditWork({ access, item }: { access: MusicAccess; item: MusicRelease 
         </ul>
       )}
       {page && !page.hits.length && <p>{m.open_music_empty()}</p>}
-      {page?.nextCursor && (
-        <Button type="button" disabled={busy} onClick={() => void load(page.nextCursor!)}>
-          {m.board_directory_next()}
-        </Button>
+      {page && (
+        <VisitedPageNavigation
+          section={m.open_music_use()}
+          busy={busy}
+          {...cursorPageNavigation(pages, page.nextCursor, (history) => void load(history))}
+        />
       )}
     </details>
   );

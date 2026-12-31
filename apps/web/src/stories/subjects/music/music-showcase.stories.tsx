@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { useStoryMember } from '../../support/visitor';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
@@ -25,7 +26,13 @@ function previewAudio(id: string) {
   if (id === musicSubjects.early.id) return audioSamples[1].url;
 }
 
-function MusicShowcase({ entry = 'album', member: fixedMember }: { entry?: keyof typeof musicSubjects; member?: boolean }) {
+function MusicShowcase({
+  entry = 'album',
+  member: fixedMember,
+}: {
+  entry?: keyof typeof musicSubjects;
+  member?: boolean;
+}) {
   const member = useStoryMember(fixedMember);
   const item = musicSubjects[entry];
   const path = subjectHref({ id: item.id, label: item.labels.en! }, getLocale());
@@ -108,7 +115,7 @@ export const TrackDisclosureKeyboard: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(tracks.getByRole('button', { name: /Prelude No\. 6$/ })).toHaveFocus();
 
-    canvas.getByRole('button', { name: m.work_parts_more() }).focus();
+    canvas.getByRole('button', { name: visitedPageName('next') }).focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('link', { name: /^Prelude No\. 21\b/ });
     await expect(canvas.getByRole('heading', { name: m.album_tracks_title() })).toHaveFocus();

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import type { PageMove, PageTrail } from '../../../search/visited-pages';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { pickText } from '@rezics/composition';
@@ -305,11 +307,11 @@ export function CharacterRelationshipsGroups({
   onSelectStream,
   onSelectWork,
   onCorrect,
-  onMore,
-  onPrevious,
+  onMove,
+  current,
+  trail,
   onRestart,
   onTargetVisit,
-  canPrevious,
   returnChanged,
 }: {
   id: string;
@@ -328,11 +330,11 @@ export function CharacterRelationshipsGroups({
     opener: HTMLButtonElement,
     keyboard: boolean,
   ) => void;
-  onMore: (event: MouseEvent<HTMLButtonElement>) => void;
-  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
+  onMove: (cursor: string | undefined, move: PageMove, trigger: HTMLButtonElement, keyboard: boolean) => void;
+  current: string | undefined;
+  trail: PageTrail;
   onRestart?: (event: MouseEvent<HTMLButtonElement>) => void;
   onTargetVisit: TargetVisit;
-  canPrevious: boolean;
   returnChanged: boolean;
 }) {
   const o = { locale: locale as never };
@@ -597,28 +599,17 @@ export function CharacterRelationshipsGroups({
               );
             })}
           </ul>
-          {(canPrevious || read.next || onRestart) && (
-            <div className="flex flex-wrap gap-2">
-              {canPrevious && (
-                <Button
-                  className={characterRelationshipsActionClass}
-                  variant="outline"
-                  disabled={busy}
-                  onClick={onPrevious}
-                >
-                  {m.character_relationships_previous({}, o)}
-                </Button>
-              )}
-              {read.next && (
-                <Button
-                  className={characterRelationshipsActionClass}
-                  variant="outline"
-                  disabled={busy}
-                  onClick={onMore}
-                >
-                  {m.character_relationships_more({}, o)}
-                </Button>
-              )}
+          {(current || read.next || onRestart) && (
+            <div className="flex flex-wrap items-center gap-x-2">
+              <VisitedPageNavigation
+                section={stream.label.text || kindMessage(stream.kind, locale)}
+                locale={locale}
+                busy={busy}
+                current={current}
+                offered={read.next}
+                trail={trail}
+                onSelect={onMove}
+              />
               {onRestart && (
                 <Button
                   className={characterRelationshipsActionClass}

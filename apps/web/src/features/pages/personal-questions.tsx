@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { PersonalDefinition, PersonalDirectoryPage } from '@rezics/client';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
@@ -87,6 +89,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const [page, setPage] = useState<ListPage>();
   const [prefix, setPrefix] = useState('');
   const [cursor, setCursor] = useState<string>();
+  const [trail, setTrail] = useState<PageTrail>(() => startTrail(undefined));
   const [question, setQuestion] = useState<PersonalQuestion | null>(original?.question ?? null);
   const [label, setLabel] = useState(original?.action.kind === 'create' ? original.action.label : '');
   const [meaning, setMeaning] = useState(original?.action.kind === 'create' ? original.action.meaning : '');
@@ -227,6 +230,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
         setStep('answer');
       } else {
         setPage(result.page);
+        setTrail(
+          action.cursor
+            ? advanceTrail(trail, cursor, action.cursor, trail.prior.includes(action.cursor) ? 'previous' : 'next')
+            : startTrail(undefined),
+        );
         setCursor(action.cursor);
         setStep('list');
         setQuestion(null);
@@ -497,30 +505,17 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                       );
                     })}
                   </ul>
-                  <div className="flex flex-wrap gap-2">
-                    {cursor && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={pending}
-                        className="ui-control"
-                        onClick={() => list()}
-                      >
-                        {m.rating_population_restart({}, options)}
-                      </Button>
-                    )}
-                    {page.next && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={pending}
-                        className="ui-control"
-                        onClick={() => list(page.next!)}
-                      >
-                        {m.rating_population_next({}, options)}
-                      </Button>
-                    )}
-                  </div>
+                  <VisitedPageNavigation
+                    section={
+                      retiredList ? m.rating_personal_retired({}, options) : m.rating_personal_title({}, options)
+                    }
+                    locale={locale}
+                    current={cursor}
+                    offered={page.next}
+                    trail={trail}
+                    busy={pending}
+                    onSelect={(target) => list(target)}
+                  />
                   {!retiredList && (
                     <Button
                       type="button"

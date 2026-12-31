@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
@@ -15,7 +16,7 @@ async function mounted(
   run: (ui: {
     host: HTMLElement;
     render: (node: ReactNode) => Promise<void>;
-    click: (name: string, scope?: ParentNode) => Promise<void>;
+    click: (name: string | HTMLButtonElement, scope?: ParentNode) => Promise<void>;
     change: (select: HTMLButtonElement, value: string) => Promise<void>;
     input: (element: HTMLInputElement, value: string) => Promise<void>;
     until: (predicate: () => boolean) => Promise<void>;
@@ -57,7 +58,7 @@ async function mounted(
         const buttons = [...scope.querySelectorAll<HTMLButtonElement>('button')].filter(
           (button) => button.textContent?.trim() === name,
         );
-        const button = buttons.at(-1)!;
+        const button = typeof name === 'string' ? buttons.at(-1)! : name;
         expect(button).toBeDefined();
         expect(button.disabled).toBe(false);
         await act(async () => button.click());
@@ -204,11 +205,11 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await input(position, '3');
     const beforeMore = left.calls.length;
     const sliceStatus = panels[0]!.querySelector<HTMLElement>('p[role="status"]')!;
-    button(m.work_parts_more(), panels[0]).focus();
-    await click(m.work_parts_more(), panels[0]);
+    pageButton(panels[0]!, 'next')!.focus();
+    await click(pageButton(panels[0]!, 'next')!);
     await until(() => panels[0]!.textContent!.includes('Volume Ten'));
     expect(host.ownerDocument.activeElement).toBe(sliceStatus);
-    expect(button(m.work_parts_more(), panels[0])).toBeUndefined();
+    expect(pageButton(panels[0]!, 'next')!).toBeUndefined();
     expect(button(m.rwworkpart_return(), correction)).toBeUndefined();
     expect(correction.textContent).toContain(m.work_parts_order_absent());
     expect(position.value).toBe('3');
@@ -229,10 +230,10 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => panels[0]!.getAttribute('aria-busy') === 'false');
     expect(panels[0]!.querySelector<HTMLAnchorElement>('li a')!.href).toBe(continued);
     expect(left.calls.at(-1)!.query.cursor).toBe('native-next');
-    button(m.work_parts_restart(), panels[0]).focus();
-    await click(m.work_parts_restart(), panels[0]);
+    pageButton(panels[0]!, 'first')!.focus();
+    await click(pageButton(panels[0]!, 'first')!);
     await until(() => panels[0]!.querySelector('li h2')?.textContent === 'Volume Two');
-    expect(host.ownerDocument.activeElement).toBe(button(m.work_parts_restart(), panels[0]));
+    expect(host.ownerDocument.activeElement).toBe(sliceStatus);
     expect(left.calls.at(-1)!.query).not.toHaveProperty('cursor');
     const remounted = button(m.work_parts_correct(), panels[0]);
     expect(button(m.rwworkpart_return(), correction).getAttribute('aria-controls')).toBe(remounted.id);
@@ -280,8 +281,8 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
         return recovery.transport.read(key, cursor, session);
       },
     });
-    button(m.work_parts_more()).focus();
-    await click(m.work_parts_more());
+    pageButton(host, 'next')!.focus();
+    await click(pageButton(host, 'next')!);
     await until(() => !!host.querySelector('[role="alert"]'));
     expect(host.ownerDocument.activeElement).toBe(host.querySelector('[role="alert"]'));
     button(m.candidate_reload()).focus();
@@ -314,7 +315,7 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
             reject = () => fail(new Error('read failed'));
           }),
       });
-      const opener = button(m.work_parts_more());
+      const opener = pageButton(host, 'next')!;
       opener.focus();
       await act(async () => {
         opener.dispatchEvent(
@@ -568,8 +569,8 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
       );
     await render(boundary('reader-a'));
     const old = queuedClick(button(m.work_parts_correct()));
-    button(m.work_parts_more()).focus();
-    await click(m.work_parts_more());
+    pageButton(host, 'next')!.focus();
+    await click(pageButton(host, 'next')!);
     await render(boundary('reader-b'));
     await render(boundary('reader-a'));
     const reads = retired.calls.length;
@@ -585,7 +586,7 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     expect(retired.calls).toHaveLength(reads);
     expect(button(m.relation_open())).toBeUndefined();
     expect(host.ownerDocument.activeElement).toBe(outside);
-    const unmounted = queuedClick(button(m.work_parts_restart()));
+    const unmounted = queuedClick(pageButton(host, 'next')!);
     await render(null);
     await act(async () => {
       unmounted();

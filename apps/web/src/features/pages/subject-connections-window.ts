@@ -376,11 +376,11 @@ export function createConnectionWindow(
         { kind: 'next', ...(retained ? { targetIndex } : {}), ...(targetPage !== undefined ? { targetPage } : {}) },
       );
     },
-    previous(group: ConnectionGroup) {
+    previous(group: ConnectionGroup, index?: number) {
       const state = pages[group];
-      const targetIndex = state?.index !== undefined ? state.index - 1 : -1;
+      const targetIndex = index ?? (state ? state.index - 1 : -1);
       const target = state?.history[targetIndex];
-      if (!state || targetIndex < 0 || !target) return Promise.resolve();
+      if (!state || targetIndex < 0 || targetIndex >= state.index || !target) return Promise.resolve();
       return issue(
         group,
         {
@@ -415,6 +415,24 @@ export function createConnectionWindow(
       clear();
       if (silent) snapshot = { pending: new Set() };
       else publish({ pending: new Set() });
+    },
+  };
+}
+
+/** Revisit an admitted reading directly, including the first when its fingerprint is retained. */
+export function connectionPages(
+  page: ConnectionPageState | undefined,
+  move: (action: 'previous' | 'next' | 'restartGroup', index: number | undefined, trigger: HTMLButtonElement) => void,
+) {
+  const prior = page?.history.slice(0, page.index).map((address) => address.cursor) ?? [];
+  return {
+    current: page?.history[page.index]?.cursor,
+    trail: { page: page?.page ?? null, prior },
+    onSelect(cursor: string | undefined, action: 'first' | 'previous' | 'next', trigger: HTMLButtonElement) {
+      if (action === 'next') return move('next', undefined, trigger);
+      const index = prior.lastIndexOf(cursor);
+      if (index < 0) return move('restartGroup', undefined, trigger);
+      move('previous', index, trigger);
     },
   };
 }

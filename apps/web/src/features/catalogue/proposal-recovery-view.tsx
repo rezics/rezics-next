@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { fallbackFieldName } from './field-name';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
@@ -118,6 +120,8 @@ function Recovery({
   work: ReturnType<typeof useCatalogueLifetime>;
 }) {
   const [read, setRead] = useState<ListRead>({ kind: 'idle' });
+  const pages = useRef<CursorPage[]>(firstCursorPage());
+  const attempted = useRef(pages.current);
   const [selection, setSelection] = useState<ContributionAddress | null>(null);
   const [withdrawn, setWithdrawn] = useState(true);
   const [available, setAvailable] = useState<LiveProposal | null>(null);
@@ -200,10 +204,15 @@ function Recovery({
   }
 
   const load = useCallback(
-    async (request: ProposalRecoveryRequest = {}) => {
+    async (request: ProposalRecoveryRequest = {}, history?: CursorPage[]) => {
       const token = credential();
       if (!token || pending.current || selected.current) return;
       pending.current = true;
+      attempted.current =
+        history ??
+        (request.cursor && request.cursor === attempted.current.at(-1)?.cursor
+          ? attempted.current
+          : firstCursorPage(request.cursor));
       if (currentRead.current.kind !== 'idle') region.current?.focus();
       setList({ kind: 'pending', request });
       try {
@@ -217,8 +226,14 @@ function Recovery({
           result = { kind: 'unavailable' };
         }
         if (credential() !== token) return;
-        if (result.kind === 'ready') session.current = result.session;
-        if (result.kind === 'denied') session.current = undefined;
+        if (result.kind === 'ready') {
+          session.current = result.session;
+          pages.current = attempted.current;
+        }
+        if (result.kind === 'denied') {
+          session.current = undefined;
+          pages.current = attempted.current = firstCursorPage();
+        }
         setList({ kind: 'observed', request, result });
       } finally {
         pending.current = false;
@@ -478,37 +493,19 @@ function Recovery({
               })}
             </ul>
           )}
-          {(result.next || read.request.cursor) && (
-            <div className="flex flex-wrap gap-2">
-              {result.next && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  disabled={selection !== null}
-                  onClick={() => {
-                    if (currentRead.current === read && result.next)
-                      void load({ cursor: result.next, ...(result.session ? { session: result.session } : {}) });
-                  }}
-                >
-                  {m.proposal_recovery_next({}, o)}
-                </Button>
-              )}
-              {read.request.cursor && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  disabled={selection !== null}
-                  onClick={() => {
-                    if (currentRead.current === read) void load(result.session ? { session: result.session } : {});
-                  }}
-                >
-                  {m.settings_managed_first_page({}, o)}
-                </Button>
-              )}
-            </div>
-          )}
+          <VisitedPageNavigation
+            locale={locale}
+            section={m.proposal_recovery_title({}, o)}
+            busy={selection !== null}
+            {...cursorPageNavigation(pages.current, result.next, (history) => {
+              const cursor = history.at(-1)?.cursor;
+              if (currentRead.current === read)
+                void load(
+                  { ...(cursor ? { cursor } : {}), ...(result.session ? { session: result.session } : {}) },
+                  history,
+                );
+            })}
+          />
         </>
       )}
     </>

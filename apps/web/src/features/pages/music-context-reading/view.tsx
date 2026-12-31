@@ -1,3 +1,5 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { ChevronRight, ArrowLeft } from 'lucide-react';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
@@ -46,7 +48,7 @@ type MusicContextReadingProps = {
   initialCursor?: string | undefined;
   onAddressChange?: ((address: MusicContextAddressChange) => void) | undefined;
 };
-type HistoryCommit = { kind: 'initial' } | { kind: 'push' } | { kind: 'index'; index: number };
+type HistoryCommit = { kind: 'initial' } | { kind: 'turn'; trail: PageTrail };
 type MusicContextAddressChange = MusicContextAddress & { stream: string };
 type MusicContextSuccess = Extract<MusicContextRead, { ok: true }>;
 
@@ -140,8 +142,7 @@ function MusicContextReadingBound({
   const [streamIntent, setStreamIntent] = useState(initialStream ?? seed?.stream);
   const [selectionEpoch, setSelectionEpoch] = useState(0);
   const [cursorIntent, setCursorIntent] = useState(initialCursor);
-  const [pageAddresses, setPageAddresses] = useState<Array<string | undefined>>([initialCursor]);
-  const [pageIndex, setPageIndex] = useState(0);
+  const [trail, setTrail] = useState(() => startTrail(initialCursor));
   const [profile, setProfile] = useState(seedProfile);
   const [displayed, setDisplayed] = useState(seed);
   const [displayAddress, setDisplayAddress] = useState<MusicContextAddress | undefined>(
@@ -247,18 +248,7 @@ function MusicContextReadingBound({
         lifetime.generation === owner.generation &&
         lifetime.active();
       const finishHistory = () => {
-        if (commit.kind === 'index') {
-          setPageIndex(commit.index);
-          return;
-        }
-        if (commit.kind !== 'push' || !address.cursor) return;
-        setPageAddresses((current) => {
-          const next = current.slice(0, pageIndex + 1);
-          if (next[next.length - 1] !== address.cursor) next.push(address.cursor);
-          const bounded = next.length > HISTORY_CAP ? next.slice(-HISTORY_CAP) : next;
-          setPageIndex(bounded.length - 1);
-          return bounded;
-        });
+        if (commit.kind === 'turn') setTrail(commit.trail);
       };
 
       busyRef.current = true;
@@ -301,8 +291,7 @@ function MusicContextReadingBound({
           setFailedAddress({ stream: address.stream });
           setFailedCommit({ kind: 'initial' });
           setCursorIntent(undefined);
-          setPageAddresses([undefined]);
-          setPageIndex(0);
+          setTrail(startTrail(undefined));
           setDisplayAddress(undefined);
           writeProfile(undefined);
           writeDisplayed(undefined);
@@ -369,7 +358,6 @@ function MusicContextReadingBound({
       id,
       lifetime,
       locale,
-      pageIndex,
       realm,
       returnTo,
       selectionEpoch,
@@ -401,8 +389,7 @@ function MusicContextReadingBound({
     setSelectionEpoch(nextEpoch);
     setStreamIntent(initialStream);
     setCursorIntent(initialCursor);
-    setPageAddresses([initialCursor]);
-    setPageIndex(0);
+    setTrail(startTrail(initialCursor));
     setFailure(undefined);
     setRelationshipFailure(false);
     setFailedAddress(undefined);
@@ -448,8 +435,7 @@ function MusicContextReadingBound({
     setSelectionEpoch(nextEpoch);
     setStreamIntent(nextStream);
     setCursorIntent(undefined);
-    setPageAddresses([undefined]);
-    setPageIndex(0);
+    setTrail(startTrail(undefined));
     setFailure(undefined);
     setFailedAddress(undefined);
     setDisplayAddress(undefined);
@@ -501,7 +487,11 @@ function MusicContextReadingBound({
   const pageFocus = useConsentFocus();
   const results = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const movePage = (event: MouseEvent<HTMLButtonElement>, address: MusicContextAddress, commit: HistoryCommit) => {
+  const movePage = (
+    event: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
+    address: MusicContextAddress,
+    commit: HistoryCommit,
+  ) => {
     if (busyRef.current || !lifetime.active()) return;
     void dispatch(address, commit);
     const sequence = requestSequence.current;
@@ -843,41 +833,26 @@ function MusicContextReadingBound({
           )}
 
           <div className="flex flex-wrap gap-3">
-            {pageIndex > 0 && page?.stream && !failure && (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClass}
-                disabled={busy}
-                onClick={(event) =>
+            {page?.stream && !failure && (
+              <VisitedPageNavigation
+                section={profile.streams.find((stream) => stream.id === page.stream)?.label ?? title}
+                locale={locale}
+                busy={busy}
+                current={displayAddress?.cursor}
+                trail={trail}
+                offered={nextCursor}
+                onSelect={(cursor, direction, trigger, fromKeyboard) => {
+                  const commit: HistoryCommit = {
+                    kind: 'turn',
+                    trail: advanceTrail(trail, displayAddress?.cursor, cursor, direction, HISTORY_CAP - 1),
+                  };
                   movePage(
-                    event,
-                    { stream: page.stream, cursor: pageAddresses[pageIndex - 1] },
-                    { kind: 'index', index: pageIndex - 1 },
-                  )
-                }
-              >
-                {m.music_context_previous_page({}, o)}
-              </Button>
-            )}
-            {nextCursor && page?.stream && !failure && (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClass}
-                disabled={busy}
-                onClick={(event) => {
-                  const nextIndex = pageIndex + 1;
-                  const retained = pageAddresses[nextIndex];
-                  movePage(
-                    event,
-                    { stream: page.stream, cursor: retained ?? nextCursor },
-                    retained !== undefined ? { kind: 'index', index: nextIndex } : { kind: 'push' },
+                    { currentTarget: trigger, detail: fromKeyboard ? 0 : 1 },
+                    { stream: page.stream, cursor },
+                    commit,
                   );
                 }}
-              >
-                {m.music_context_next_page({}, o)}
-              </Button>
+              />
             )}
             {failure && failedAddress && (
               <Button

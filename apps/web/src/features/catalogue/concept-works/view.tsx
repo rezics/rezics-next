@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../../../search/visited-pages';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
@@ -132,6 +134,8 @@ function ConceptWorksVisit({
   const [lastReady, setLastReady] = useState<DiscoveryState>();
   const requestKey = JSON.stringify(request);
   const cursor = route.cursor;
+  const [pages, setPages] = useState(() => firstCursorPage(cursor));
+  const addresses = pages.at(-1)?.cursor === cursor ? pages : firstCursorPage(cursor);
   const publicRead = useRef(0);
   const publicLoad = readPublicConceptWorks;
 
@@ -473,16 +477,17 @@ function ConceptWorksVisit({
               return subjectVisitHref(subjectHref(subject, locale).href, returnAddress);
             }}
           />
-          {page?.next && !continuationFailure && (
-            <Button
-              type="button"
-              variant="outline"
-              className={worksActionClass}
-              disabled={continuing || display.status !== 'ready'}
-              onClick={() => onChange?.({ cursor: page.next ?? undefined })}
-            >
-              {m.concept_tagged_works_next({}, options)}
-            </Button>
+          {page && !continuationFailure && onChange && (
+            <VisitedPageNavigation
+              section={m.rw_works_search({}, options)}
+              locale={locale}
+              busy={continuing || display.status !== 'ready'}
+              {...cursorPageNavigation(addresses, page.next, (pages, trigger, keyboard) => {
+                setPages(pages);
+                if (keyboard) trigger.ownerDocument.getElementById('concept-tagged-works-heading')?.focus();
+                onChange({ cursor: pages.at(-1)?.cursor });
+              })}
+            />
           )}
         </div>
       )}

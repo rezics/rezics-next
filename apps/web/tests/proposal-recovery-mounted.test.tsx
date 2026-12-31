@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, createElement as h, StrictMode } from 'react';
@@ -130,7 +131,7 @@ test('the directory restores the exact labelled proposal found after a sparse pr
     expect(lists[0]?.data).toEqual({ expectedReader: accountId });
     expect(new Headers(lists[0]?.headers).get('x-csrf-token')).toBe(csrfToken);
     expect(host.textContent).toContain(m.proposal_recovery_empty_page({}, o));
-    await click(await until(() => button(host, m.proposal_recovery_next({}, o))));
+    await click(await until(() => pageButton(host, 'next', o)));
     expect(lists[1]?.data).toEqual({ expectedReader: accountId, cursor, session: 'directory-first' });
     expect(new Headers(lists[1]?.headers).get('x-csrf-token')).toBe(csrfToken);
     expect(host.textContent).toContain(m.proposal_recovery_unavailable({}, o));

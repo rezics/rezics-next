@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { isVideoReference, videoInterval } from '@rezics/document/snapshot';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -11,7 +13,7 @@ import { VideoReaderContext, type VideoReader } from './sources';
 
 type Props = { subjectId: string; locale: string; link?: PageLink | undefined };
 type Page = Awaited<ReturnType<VideoReader['appearances']>>;
-type Request = { cursor?: string };
+type Request = CursorPage[];
 
 /** Mount only for a disclosed Global work. A changed reader must never see the last reader's links. */
 export function VideoPostAppearances({ subjectId, locale, link }: Props) {
@@ -41,12 +43,13 @@ function Appearances({ subjectId, locale, link }: Props) {
     title.current?.scrollIntoView({ block: 'nearest' });
     load(next);
   }
-  const [request, load] = useState<Request>({});
+  const [request, load] = useState<Request>(() => firstCursorPage());
+  const cursor = request.at(-1)?.cursor;
   const [response, show] = useState<{ request: Request; result: Page | 'error' }>();
   const page = response?.request === request ? response.result : undefined;
   useEffect(() => {
     const controller = new AbortController();
-    void client.appearances({ subjectId, ...request }, { signal: controller.signal }).then(
+    void client.appearances({ subjectId, ...(cursor && { cursor }) }, { signal: controller.signal }).then(
       (result) => {
         if (!controller.signal.aborted) show({ request, result });
       },
@@ -55,7 +58,7 @@ function Appearances({ subjectId, locale, link }: Props) {
       },
     );
     return () => controller.abort();
-  }, [client, subjectId, request]);
+  }, [client, subjectId, request, cursor]);
   // Each continued read replaces the page. A filtered page can have no items and a valid next cursor.
   const rows =
     page && page !== 'error'
@@ -65,8 +68,8 @@ function Appearances({ subjectId, locale, link }: Props) {
           return href ? [{ post, reference, href, title: title?.trim(), createdAt, documentKind }] : [];
         })
       : [];
-  const next = page && page !== 'error' && page.nextCursor;
-  if (!request.cursor && page && page !== 'error' && !next && !rows.length) return null;
+  const next = page && page !== 'error' ? page.nextCursor : undefined;
+  if (!cursor && page && page !== 'error' && !next && !rows.length) return null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const peers = rows.map(({ post }) => post.postId);
   const encodes = rows.flatMap(({ reference }) => (reference.packageRevisionId ? [reference.packageRevisionId] : []));
@@ -90,7 +93,7 @@ function Appearances({ subjectId, locale, link }: Props) {
         ) : page === 'error' ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span role="alert">{m.document_video_posts_error({}, o)}</span>
-            <Button type="button" variant="outline" className="ui-control" onClick={() => changePage({ ...request })}>
+            <Button type="button" variant="outline" className="ui-control" onClick={() => changePage([...request])}>
               {m.changes_retry({}, o)}
             </Button>
           </div>
@@ -163,26 +166,12 @@ function Appearances({ subjectId, locale, link }: Props) {
           </ol>
         )}
       </div>
-      {(request.cursor || next) && (
-        <div className="flex flex-wrap gap-2">
-          {request.cursor && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!page}
-              className="ui-control"
-              onClick={() => changePage({})}
-            >
-              {m.av_first_page({}, o)}
-            </Button>
-          )}
-          {next && (
-            <Button type="button" variant="outline" className="ui-control" onClick={() => changePage({ cursor: next })}>
-              {m.av_next_page({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        locale={locale}
+        section={m.document_video_posts({}, o)}
+        busy={!page}
+        {...cursorPageNavigation(request, next, changePage)}
+      />
     </section>
   );
 }

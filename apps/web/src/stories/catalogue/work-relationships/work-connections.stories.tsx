@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -150,12 +151,12 @@ export const SparseBookContinuation: Story = {
   args: { book: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const next = () => canvas.findByRole('button', { name: m.subject_connections_next() });
+    const next = () => canvas.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(await next());
     const links = await canvas.findAllByRole('link', { name: song });
     await expect(links[0]).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.work_parts_link() })).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: m.subject_connections_previous() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('previous') }));
     await expect(await next()).toBeVisible();
   },
 };

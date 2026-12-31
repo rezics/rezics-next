@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { SubjectRead } from '@rezics/client';
 import {
   disclosedConceptMeaning,
@@ -418,7 +419,7 @@ export const BrowseByCategory: Story = {
     const genre = pageText(args.definitions!.properties['schema:genre']!.labels, getLocale()).text;
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: genre }));
     await expect(await canvas.findByText(m.subject_work_tag_empty_page())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_connections_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
     await userEvent.click(canvas.getByRole('button', { name: /Time loop.*000101$/ }));
     await expect(

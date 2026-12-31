@@ -307,11 +307,13 @@ export function GameReleases({
 }: EditionProps & {
   window: EditionWindow;
   failureNotice: ReactNode;
-  request: (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => void;
+  request: (
+    operation: () => Promise<boolean>,
+  ) => (event: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>) => void;
 }) {
   const { page, locale } = props;
   const { busy, failure } = window;
-  const next = !failure && page.editionsAdmitted && page.next;
+  const next = !failure && !window.repeated && page.editionsAdmitted && page.next;
   const target = useReleaseRowFocus();
   const filters = useReleaseFilters(
     { ...props, cursor: window.requested.cursor },
@@ -365,23 +367,17 @@ export function GameReleases({
                   history={window.history}
                 />
               )}
-              {!page.caughtUp ? (
+              {window.repeated ? (
+                <p role="status">{m.game_reader_window_restart({}, o)}</p>
+              ) : !page.caughtUp ? (
                 <p role="status">{m.work_parts_pending({}, o)}</p>
               ) : !page.next && page.editions.length > 0 ? (
                 <p className="text-sm text-muted-foreground">{m.game_reader_window_complete({}, o)}</p>
               ) : null}
             </>
           )}
-          {(window.previous || next || window.requested.cursor) && (
-            <ReleaseNavigation
-              locale={locale}
-              busy={busy}
-              page={window.pageNumber}
-              previous={window.previous ? { onClick: request(window.back) } : undefined}
-              next={next ? { onClick: request(() => window.next(next)) } : undefined}
-            />
-          )}
-          {failure?.reason !== 'restart' && (
+          {!failure && <ReleaseNavigation locale={locale} window={window} next={next || undefined} request={request} />}
+          {failure?.reason !== 'restart' && (failure || !window.requested.cursor) && (
             <button
               type="button"
               className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), action, 'text-muted-foreground')}

@@ -480,8 +480,9 @@ Open subject link. Retrying that read never sends another creation.
 ### Album editions
 
 Keep album facts independent of [edition checks](../../../../../docs/capabilities/catalogue/music.md#imported-albums-and-their-editions).
-Next and Previous retain one admitted page, one pending request and eight prior addresses with opaque tokens.
-Previous rereads its address. On continuation failure mark the retained page and retry only that address.
+Keep one admitted page, one pending request and eight prior addresses with opaque tokens.
+[Page numbers](../../../../../docs/design/lists.md#moving-through-a-list) reopen a retained address
+or request the offered continuation. On continuation failure mark the retained page and retry only that address.
 Clear withheld or invalid results without retry. Preserve native order, continuation and freshness on sparse
 pages without refill or target hydration. Source, session, locale, catalogue or Context replacement clears
 history and blocks late responses and focus changes. Mounted cases cover these transitions. Phone and desktop

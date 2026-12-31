@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -75,8 +76,11 @@ async function mounted() {
         ),
       ),
     );
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label)
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
   };
@@ -130,7 +134,7 @@ test('mounted comparison keeps advice failure separate, shows release roles and 
     expect(ui.host.querySelector('[data-slot="work-release-comparison"]')).not.toBeNull();
 
     retire = true;
-    await ui.click(m.work_parts_more());
+    await ui.click(pageButton(ui.host, 'next')!);
     expect(ui.host.querySelector('[data-slot="work-release-comparison"]')).toBeNull();
     expect(ui.host.textContent).toContain(fixture.publicRead.subject.labels.en);
   } finally {

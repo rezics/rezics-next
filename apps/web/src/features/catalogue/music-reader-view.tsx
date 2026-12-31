@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSubjectCommunityReading } from '../pages/subject-community-lifetime';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -317,24 +318,30 @@ function EditionList({
               : 'hidden'
           }
         >
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={pending || !navigation.window.history.length}
-            onClick={(event) => navigation.move('previous', event.detail === 0 ? event.currentTarget : undefined)}
-          >
-            {m.music_context_previous_page({}, o)}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={pending || !!failure || !editions?.ok || !editions.admitted || !editions.next}
-            onClick={(event) => navigation.move('next', event.detail === 0 ? event.currentTarget : undefined)}
-          >
-            {m.music_context_next_page({}, o)}
-          </Button>
+          <VisitedPageNavigation
+            section={title ?? m.subject_editions({}, o)}
+            locale={locale}
+            busy={pending}
+            current={navigation.window.address.cursor}
+            offered={!failure && editions?.ok && editions.admitted ? editions.next : undefined}
+            trail={{
+              page: navigation.window.pageNumber ?? (navigation.window.address.cursor ? null : 1),
+              prior: navigation.window.history.map(({ cursor }) => cursor),
+            }}
+            onSelect={(target, direction, trigger, fromKeyboard) => {
+              const { history, pageNumber } = navigation.window;
+              const index = history.findIndex(({ cursor }) => cursor === target);
+              const move =
+                direction === 'next'
+                  ? 'next'
+                  : direction === 'first'
+                    ? 1
+                    : pageNumber && index >= 0
+                      ? pageNumber - (history.length - index)
+                      : 'previous';
+              navigation.move(move, fromKeyboard ? trigger : undefined);
+            }}
+          />
           <Button
             type="button"
             variant="outline"

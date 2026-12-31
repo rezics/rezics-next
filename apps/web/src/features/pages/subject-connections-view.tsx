@@ -14,7 +14,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { defaultReader } from '../../subject/reader';
 import {
@@ -38,11 +38,11 @@ import {
   type ConnectionAddress,
   type ConnectionGraph,
   type ConnectionGroup,
-  type ConnectionSection,
   type ConnectionStream,
 } from './subject-connections';
 import {
   createConnectionWindow,
+  connectionPages,
   connectionReturn,
   type ConnectionRead,
   type ConnectionWindowResume,
@@ -287,6 +287,9 @@ function ConnectionsReading({
   }, [snapshot]);
   function act(event: MouseEvent<HTMLButtonElement>, request: () => Promise<void>) {
     if (event.detail === 0) focusIntent.current = event.currentTarget;
+    move(request);
+  }
+  function move(request: () => Promise<void>) {
     setCompletion('');
     void request().then(() => {
       const current = window.snapshot();
@@ -409,7 +412,6 @@ function ConnectionsReading({
             : undefined;
           const next = section?.ok && typeof section.body.next === 'string' ? section.body.next : undefined;
           const position = snapshot.pages?.[group];
-          const previous = position && position.index > 0;
           const boundary =
             position?.index === 0 &&
             (position.page === undefined ? Boolean(position.history[0]?.cursor) : position.page > 1);
@@ -570,30 +572,15 @@ function ConnectionsReading({
                   )}
                   {characterKind && <p className="text-sm text-muted-foreground">{m.character_work_window({}, o)}</p>}
                   {boundary && <p role="status">{m.subject_connections_history_boundary({}, o)}</p>}
-                  {(previous || boundary || (next && current)) && (
-                    <PageNavigation aria-labelledby={`connections-${group}`}>
-                      {boundary && (
-                        <PageButton onClick={(event) => act(event, () => window.restartGroup(group))}>
-                          {m.subject_relation_restart({}, o)}
-                        </PageButton>
-                      )}
-                      {previous && (
-                        <PageButton direction="previous" onClick={(event) => act(event, () => window.previous(group))}>
-                          {m.subject_connections_previous({}, o)}
-                        </PageButton>
-                      )}
-                      <PagePosition role="status">
-                        {position?.page === undefined
-                          ? m.subject_connections_current_page({}, o)
-                          : m.subject_connections_page_status({ page: position.page }, o)}
-                      </PagePosition>
-                      {next && current && (
-                        <PageButton direction="next" onClick={(event) => act(event, () => window.next(group))}>
-                          {m.subject_connections_next({}, o)}
-                        </PageButton>
-                      )}
-                    </PageNavigation>
-                  )}
+                  <VisitedPageNavigation
+                    offered={next}
+                    locale={value.locale}
+                    section={title}
+                    {...connectionPages(position, (direction, index, trigger) => {
+                      focusIntent.current = trigger;
+                      move(() => window[direction](group, index));
+                    })}
+                  />
                 </>
               ) : (
                 <div role="alert" tabIndex={-1} data-connections-recovery={group} className="space-y-3">
