@@ -760,7 +760,8 @@ function CollectionPageLifetime({
   }, [transferReceipt?.state === 'reading']);
   useEffect(() => {
     if (editing) {
-      setConflict(true);
+      // A newer page cannot resolve a dispatched command or replace its captured revision.
+      if (!saveIntent.current || !collectionSaveHasUnknown(saveIntent.current.outcomes)) setConflict(true);
       return;
     }
     // The accepted read may reach the query observer after the editor has closed.
@@ -864,7 +865,7 @@ function CollectionPageLifetime({
   }
 
   async function reloadEditor() {
-    if (!isCurrent()) return;
+    if (!isCurrent() || (saveIntent.current && collectionSaveHasUnknown(saveIntent.current.outcomes))) return;
     const request = startRequest();
     if (!request) return;
     setFailure('');
@@ -927,7 +928,7 @@ function CollectionPageLifetime({
       !boundaryAdmitted
     )
       return;
-    recordBoundary({ ...value, phase: 'pending' });
+    recordBoundary({ intent: value.intent, phase: 'pending', reading: false });
     let result: CollectionWriteResult;
     try {
       result = await moveCollectionMember({
@@ -944,18 +945,23 @@ function CollectionPageLifetime({
         boundaryRef.current?.intent === value.intent &&
         boundaryRef.current.phase === 'pending'
       )
-        recordBoundary({ ...value, phase: 'unknown', reading: false });
+        recordBoundary({ intent: value.intent, phase: 'unknown', reading: false });
       return;
     }
     if (result.ok) {
-      const confirmed: BoundaryMove = { ...value, phase: 'confirmed', reading: false };
+      const confirmed: BoundaryMove = { intent: value.intent, phase: 'confirmed', reading: false };
       recordBoundary(confirmed);
       if (boundaryIsCurrent(confirmed)) await refreshBoundary(confirmed);
     } else {
+      const status = collectionSaveOutcomeStatus(result.reason, value.phase === 'unknown');
       recordBoundary({
-        ...value,
-        phase: result.reason === 'unavailable' ? 'unknown' : 'refused',
-        ...(result.reason === 'conflict' ? { refusal: m.library_collection_conflict() } : {}),
+        intent: value.intent,
+        reading: false,
+        phase: status === 'unknown' ? 'unknown' : 'refused',
+        ...(status === 'conflict' ? { refusal: m.library_collection_conflict() } : {}),
+        ...(status === 'unknown' && result.reason !== 'unavailable'
+          ? { refusal: m.library_loans_unknown_refusal() }
+          : {}),
       });
     }
   }
@@ -1340,16 +1346,13 @@ function CollectionPageLifetime({
     step: CollectionSavePlanStep,
   ): Promise<CollectionSaveStepOutcome | null> {
     let attempt = run.attempts.get(step.id);
+    if (attempt && !isCurrent(attempt.operation)) return null;
     if (!attempt) {
       try {
         attempt = createSaveAttempt(run, step);
         run.attempts.set(step.id, attempt);
       } catch {
         if (!isCurrent()) return null;
-        setConflict(true);
-        setFailure(m.collection_save_not_sent_help());
-        setConflictBasisState('reading');
-        void readCurrentConflictBasis();
         return { stepId: step.id, status: 'not-sent', reason: 'credential-unavailable' };
       }
     }
@@ -1361,25 +1364,7 @@ function CollectionPageLifetime({
       result = { ok: false, reason: 'unavailable' };
     }
     if (!isCurrent(attempt.operation)) return null;
-    if (!result.ok) {
-      const status = collectionSaveOutcomeStatus(result.reason);
-      setConflict(status !== 'unknown');
-      // The review carries the uncertain step and the editor owns the conflict notice.
-      setFailure(
-        status === 'unknown' || status === 'conflict'
-          ? ''
-          : step.kind === 'metadata' && run.introduction?.about && result.reason === 'invalid'
-            ? m.collection_about_invalid()
-            : writeMessage(result),
-      );
-      if (result.reason === 'closed' || result.reason === 'unavailable') setBulkUnavailable(true);
-      if (step.kind === 'transfer') setTransferState(status === 'unknown' ? 'unknown' : 'refused');
-      if (status !== 'unknown' && !run.transfer) {
-        setConflictBasisState('reading');
-        void readCurrentConflictBasis();
-      }
-      return { stepId: step.id, status, reason: result.reason };
-    }
+    if (!result.ok) return { stepId: step.id, status: 'refused', reason: result.reason };
 
     const targetId = 'id' in result ? result.id : undefined;
     const revision = 'revision' in result ? result.revision : undefined;
@@ -1420,6 +1405,28 @@ function CollectionPageLifetime({
     return outcome;
   }
 
+  function publishSaveStep(
+    run: NonNullable<typeof saveIntent.current>,
+    step: CollectionSavePlanStep,
+    outcome: CollectionSaveStepOutcome,
+  ) {
+    publishSaveRun(run);
+    const { status, reason } = outcome;
+    if (status === 'pending' || status === 'confirmed') return;
+    setConflict(status !== 'unknown');
+    if (status === 'not-sent') setFailure(m.collection_save_not_sent_help());
+    if (status === 'refused' && reason && reason !== 'credential-unavailable') {
+      setFailure(
+        step.kind === 'metadata' && run.introduction?.about && reason === 'invalid'
+          ? m.collection_about_invalid()
+          : writeMessage({ ok: false, reason }),
+      );
+    }
+    if (reason === 'closed' || reason === 'unavailable') setBulkUnavailable(true);
+    if (step.kind === 'transfer') setTransferState(status === 'unknown' ? 'unknown' : 'refused');
+    if (status !== 'unknown' && !run.transfer) void readCurrentConflictBasis();
+  }
+
   async function save(event?: FormEvent<HTMLFormElement>, confirmed = false, confirmedTransfer = false) {
     event?.preventDefault();
     if (!isCurrent('collection.update') || !hydrated || pending || conflict || !editing || !owner) return;
@@ -1449,7 +1456,7 @@ function CollectionPageLifetime({
         run.plan.steps,
         run.outcomes,
         (step) => executeSaveStep(run, step),
-        () => publishSaveRun(run),
+        (step, outcome) => publishSaveStep(run, step, outcome),
       );
       if (!progression.complete || !isCurrent()) return;
       // Close the command before reading again. A failed read may only repeat the read.
@@ -1834,6 +1841,7 @@ function CollectionPageLifetime({
   const activeDesired = activeSave?.members ?? saveDesiredMembers;
   // A lost grant can leave an unknown step without publishing the retired response.
   const activeOutcomes = activeSave?.outcomes ?? [];
+  const unknownStep = activeSave?.plan.steps.find((_, index) => activeOutcomes[index]?.status === 'unknown');
   const [copyState, setCopyState] = useState<'idle' | 'draft' | 'pending'>('idle');
   const [guideTitle, setGuideTitle] = useState<string | null>();
   const copyDirty = copyState !== 'idle';
@@ -3285,7 +3293,10 @@ function CollectionPageLifetime({
                 rebaseIssue={rebaseIssue}
                 recoverCurrent={!activeSave?.transfer}
                 {...(activeSave && transferState !== 'unknown'
-                  ? { onRetry: () => void save(undefined, true, Boolean(activeSave.transfer)) }
+                  ? {
+                      onRetry: () => void save(undefined, true, Boolean(activeSave.transfer)),
+                      retryDisabled: Boolean(unknownStep && !isCurrent(saveOperation(unknownStep))),
+                    }
                   : {})}
                 {...(activeSave && !activeSave.transfer
                   ? {

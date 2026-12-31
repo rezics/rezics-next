@@ -52,6 +52,7 @@ export type CollectionSaveReviewProps = {
   currentBasis?: CollectionSaveCurrentBasis | null;
   rebaseIssue?: { operation: ReviewedCollectionMemberOperation; reason: 'member-missing' | 'anchor-missing' } | null;
   onRetry?: () => void;
+  retryDisabled?: boolean;
   onReadCurrent?: () => void;
   onDiscard?: () => void;
   onDiscardUnavailable?: () => void;
@@ -405,7 +406,11 @@ function OutcomeGroups({
   initial,
   desired,
   types,
+  onRetry,
+  retryDisabled,
 }: {
+  onRetry?: (() => void) | undefined;
+  retryDisabled?: boolean;
   outcomes: readonly CollectionSaveStepOutcome[];
   plan: CollectionSaveReviewPlan;
   initial: readonly CollectionMember[];
@@ -414,9 +419,9 @@ function OutcomeGroups({
 }) {
   const steps = new Map(plan.steps.map((step) => [step.id, step]));
   const statuses: readonly CollectionSaveStepOutcome['status'][] = [
+    'unknown',
     'confirmed',
     'pending',
-    'unknown',
     'conflict',
     'refused',
     'not-sent',
@@ -508,13 +513,24 @@ function OutcomeGroups({
                         ) : null}
                       </NativeDisclosure>
                     ) : null}
-                    {outcome.status === 'unknown' ? <p>{m.collection_save_unknown_help()}</p> : null}
+                    {outcome.status === 'unknown' ? (
+                      <p>
+                        {outcome.reason && outcome.reason !== 'unavailable'
+                          ? m.library_loans_unknown_refusal()
+                          : m.collection_save_unknown_help()}
+                      </p>
+                    ) : null}
                     {outcome.status === 'refused' ? <p>{m.collection_save_refused_help()}</p> : null}
                     {outcome.status === 'conflict' ? <p>{m.collection_save_conflict_help()}</p> : null}
                   </li>
                 );
               })}
             </ol>
+            {status === 'unknown' && onRetry ? (
+              <Button className="ui-control text-start" type="button" disabled={retryDisabled} onClick={onRetry}>
+                {m.collection_save_retry_original()}
+              </Button>
+            ) : null}
           </section>
         );
       })}
@@ -703,6 +719,7 @@ export function CollectionSaveReview({
   currentBasis = null,
   rebaseIssue = null,
   onRetry,
+  retryDisabled = false,
   onReadCurrent,
   onDiscard,
   onDiscardUnavailable,
@@ -785,12 +802,15 @@ export function CollectionSaveReview({
           >
             {m.collection_save_outcomes_heading()}
           </h3>
-          <OutcomeGroups outcomes={outcomes} plan={plan} initial={initial} desired={desired} types={types} />
-          {unknown && onRetry ? (
-            <Button className="ui-control text-start" type="button" onClick={onRetry}>
-              {m.collection_save_retry_original()}
-            </Button>
-          ) : null}
+          <OutcomeGroups
+            outcomes={outcomes}
+            plan={plan}
+            initial={initial}
+            desired={desired}
+            types={types}
+            onRetry={onRetry}
+            retryDisabled={retryDisabled}
+          />
           {(conflicting || refused || blockedBeforeSend) && recoverCurrent ? (
             <CurrentBasis
               basisState={basisState}

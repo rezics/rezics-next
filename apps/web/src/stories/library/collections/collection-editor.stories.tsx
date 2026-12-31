@@ -9,6 +9,7 @@ import { collectionPageQuery, readCollectionPage } from '../../../library/collec
 import { CollectionFilters } from '../../../library/collections/reader/collection-filters';
 import {
   completePendingCollectionSave,
+  interruptNextSeminarMove,
   collectionStoryDestinationId,
   collectionStoryAnchorId,
   setCollectionStoryMode,
@@ -334,7 +335,7 @@ export const EmptyListRequest: Story = {
   },
 };
 
-function Seminar({ unlisted = false }: { unlisted?: boolean }) {
+function Seminar({ unlisted = false, interrupt = false }: { unlisted?: boolean; interrupt?: boolean }) {
   return (
     <PageStory
       visitor="Signed In"
@@ -345,6 +346,7 @@ function Seminar({ unlisted = false }: { unlisted?: boolean }) {
       }
       prepareFixture={() => {
         setCollectionStoryMode(unlisted ? 'unlisted-seminar' : 'order-seminar', true);
+        if (interrupt) interruptNextSeminarMove();
         return () => setCollectionStoryMode('many');
       }}
     />
@@ -354,6 +356,11 @@ function Seminar({ unlisted = false }: { unlisted?: boolean }) {
 export const OrderSeminar: Story = {
   name: 'Order 17 readings beyond the first 100 entries',
   render: () => <Seminar />,
+};
+
+export const RefusedOrderRetry: Story = {
+  name: 'Recover a saved order after a lost reply and refused retry',
+  render: () => <Seminar interrupt />,
 };
 
 export const UnlistedSeminar: Story = {
@@ -1035,6 +1042,9 @@ export const BoundaryResolved: Story = {
   render: () => renderEditor('boundary-unknown', 'page-two'),
   play: async ({ canvasElement }) => {
     const canvas = await unknownBoundary(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_boundary_retry() }));
+    await canvas.findByText(m.library_loans_unknown_refusal());
+    await expect(canvas.queryByRole('button', { name: m.library_collection_boundary_refresh() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_boundary_retry() }));
     await waitFor(() => expect(canvas.queryByRole('button', { name: m.library_collection_save() })).toBeNull());
     await expect(canvasElement.querySelector('[data-collection-boundary]')).toHaveTextContent(

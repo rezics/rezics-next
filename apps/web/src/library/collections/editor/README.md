@@ -137,8 +137,12 @@ Keep the current draft position in the accessible name of each note field, inclu
 Removing rows changes the draft. At Save, show each affected title, original page position and a preview of
 the saved note when available. Keep those identities with individual Undo actions. A successful restore
 focuses the exact occurrence if it returns on this page. Do not jump to another copy of the same Subject.
-An interrupted Save focuses its results. Review against latest keeps the proposed edit for a fresh comparison
-before another Save.
+An interrupted Save focuses its results. Put the unresolved change and its retry before the confirmed
+and unsent groups. A retry needs current admission for the exact operation. Keep the captured sender,
+credential, key, revision and body, including the occurrence and anchor. A retry can be refused before
+receipt lookup. That leaves the earlier outcome unknown, the remaining steps paused and the draft frozen.
+The same rule applies to immediate moves to the start or end. A confirmed conflict allows a separate
+current read and Review against latest before another Save.
 
 [Shift dates](reading-shift.tsx) uses the current owner draft and note-edit admission.
 Index the resulting days of at most 100 loaded positions, including the stationary
@@ -151,6 +155,8 @@ Note-only writes check the parent revision without advancing it. A concurrent
 note-only edit need not produce a revision conflict.
 
 The [Collection Editor stories](../../../stories/library/collections/collection-editor.stories.tsx) use local commands.
+Try RefusedOrderRetry with entries 2 and 4 on the second page. Save the suggested swap, retry once to see
+a refusal, then retry the same move to receive its original result and finish the remaining move.
 Try CurateRepeats to move the second Snow Country after Kokoro. RepeatedItemReturn compares the result
 with a separate anonymous read and returns to the same item.
 Try Selection with long notes beside an unavailable work, SelectedRemoval to cancel or confirm,

@@ -138,7 +138,13 @@ function native(members: Member[]) {
   const actions: unknown[] = [];
   const unexpected: string[] = [];
   const receipts = new Map<string, Response>();
-  const faults = { publishBeforeNote: false, loseNextReceipt: false, failNextRead: false, staleCursor: false };
+  const faults = {
+    publishBeforeNote: false,
+    loseNextReceipt: false,
+    refuseNextReplay: false,
+    failNextRead: false,
+    staleCursor: false,
+  };
   const unavailable = () => Response.json({ code: 'temporarily_unavailable' }, { status: 503 });
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input instanceof Request ? input : new URL(String(input), window.location.href), init);
@@ -220,7 +226,13 @@ function native(members: Member[]) {
       parent.revision++;
       return Response.json({ member }, { status: 201 });
     }
-    if (key && receipts.has(key)) return receipts.get(key)!.clone();
+    if (key && receipts.has(key)) {
+      if (faults.refuseNextReplay) {
+        faults.refuseNextReplay = false;
+        return Response.json({ code: 'forbidden' }, { status: 403 });
+      }
+      return receipts.get(key)!.clone();
+    }
     const move = method === 'POST' && path.endsWith(':move');
     const index = members.findIndex((member) => path === list + '/' + member.id + (move ? ':move' : ''));
     if (key && index >= 0 && (method === 'PATCH' || move)) {
@@ -377,6 +389,16 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
   expect(writes[3]!.body).toEqual({ note: 'Saved note' });
   expect(reads).toHaveLength(beforeSave);
 
+  faults.refuseNextReplay = true;
+  await click(button(m.collection_save_retry_original())!);
+  await until(() => !!host.textContent?.includes(m.library_loans_unknown_refusal()));
+  expect(host.querySelector('[data-save-outcome="unknown"]')).not.toBeNull();
+  expect(host.querySelector('[data-conflict-basis]')).toBeNull();
+  expect(button(m.collection_save_review_current())).toBeUndefined();
+  expect(button(m.library_collection_cancel())!.disabled).toBe(true);
+  expect(writes[4]).toEqual(writes[3]);
+  expect(reads).toHaveLength(beforeSave);
+
   const revision = parent.revision;
   faults.failNextRead = true;
   await click(button(m.collection_save_retry_original())!);
@@ -384,9 +406,9 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
     () =>
       !!host.textContent?.includes(m.collection_save_basis_unavailable()) && !!button(m.library_collection_reload()),
   );
-  expect(writes[4]).toEqual(writes[3]);
+  expect(writes[5]).toEqual(writes[3]);
   expect(reads).toHaveLength(beforeSave + 1);
-  expect(writes).toHaveLength(5);
+  expect(writes).toHaveLength(6);
   expect(button(m.collection_save_retry_original())).toBeUndefined();
   await click(button(m.library_collection_reload())!);
   await until(
@@ -396,7 +418,7 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
       !host.textContent?.includes(m.collection_save_basis_unavailable()),
   );
   expect(reads).toHaveLength(beforeSave + 2);
-  expect(writes).toHaveLength(5);
+  expect(writes).toHaveLength(6);
   expect(parent.revision).toBe(revision);
   const summary = host.querySelector<HTMLElement>('[data-collection-edit-review] summary')!;
   const results = summary.closest('details')!;
@@ -411,7 +433,7 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null }),
   );
   await until(() => !host.querySelector('[data-collection-edit-review]'));
-  expect(writes).toHaveLength(5);
+  expect(writes).toHaveLength(6);
   expect(host.textContent).not.toContain('Saved note');
   expect(host.textContent).not.toContain(parent.title);
 });
@@ -521,10 +543,18 @@ test('A later-page move addresses one occurrence, retries the same command, then
   const locked = await note(duplicate.id);
   expect(locked.disabled).toBe(true);
   expect(locked.value).toBe('Saved occurrence note');
+  faults.refuseNextReplay = true;
+  await click(button(m.library_collection_boundary_retry())!);
+  await until(() => !!host.textContent?.includes(m.library_loans_unknown_refusal()));
+  expect(writes[3]).toEqual(move);
+  expect(button(m.library_collection_boundary_refresh())).toBeUndefined();
+  expect(reads).toHaveLength(beforeMove);
+  expect(pages).toHaveLength(beforePages);
+
   faults.failNextRead = true;
   await click(button(m.library_collection_boundary_retry())!);
   await until(() => !!host.textContent?.includes(m.library_collection_boundary_refresh_failed()));
-  expect(writes[3]).toEqual(move);
+  expect(writes[4]).toEqual(move);
   expect(button(m.library_collection_boundary_retry())).toBeUndefined();
   expect(button(m.library_collection_cancel())!.disabled).toBe(true);
   expect(reads).toHaveLength(beforeMove + 1);
@@ -533,7 +563,7 @@ test('A later-page move addresses one occurrence, retries the same command, then
   expect(parent.revision).toBe(beforeRevision + 1);
   expect(reads).toHaveLength(beforeMove + 2);
   expect(pages).toHaveLength(beforePages + 1);
-  expect(writes).toHaveLength(4);
+  expect(writes).toHaveLength(5);
   expect(members.at(-1)).toMatchObject({ id: duplicate.id, note: 'Saved occurrence note' });
   expect(occurrence(original.id)!.textContent).toContain(original.note);
 
@@ -543,14 +573,14 @@ test('A later-page move addresses one occurrence, retries the same command, then
   faults.staleCursor = true;
   await click(menuItem(startMove)!);
   await until(() => !editor() && !!occurrence(others[0]!.id));
-  expect(writes).toHaveLength(5);
-  expect(writes[4]).toMatchObject({
+  expect(writes).toHaveLength(6);
+  expect(writes[5]).toMatchObject({
     path: list + '/' + original.id + ':move',
     method: 'POST',
     key: expect.stringMatching(/^"[0-9a-f-]{36}"$/),
   });
-  expect(writes[4]!.body).toEqual({ after: null });
-  expect(writes[4]!.key).not.toBe(move.key);
+  expect(writes[5]!.body).toEqual({ after: null });
+  expect(writes[5]!.key).not.toBe(move.key);
   expect(pages.slice(beforeStart).map((page) => page.get('cursor'))).toEqual(['later-page', null]);
   expect(host.querySelector('[data-collection-member-id]')?.getAttribute('data-collection-member-id')).toBe(
     original.id,
