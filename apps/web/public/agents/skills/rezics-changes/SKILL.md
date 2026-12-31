@@ -1,6 +1,6 @@
 ---
 name: rezics-changes
-description: Check one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.
+description: Check account-wide completions or one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.
 ---
 
 # Check what changed
@@ -28,6 +28,7 @@ tracking a curated list, substitute its ID in this input.
 | --- | --- | --- |
 | `library` | `subjectId` | `library_entry:read` on a live entry. Newest state transitions and profile pin changes first. Excludes personal annotations. |
 | `progress` | `sessionId` | `progress_session:read`. Recorded intents in ascending revision order. Unit counts describe requested additions and removals. Journal edits are separate. |
+| `completions` | None | Both `agent_library:read` and `agent_progress:read` when paired. Newly completed Library entries and finished sessions across the account. |
 | `collection` | `collectionId` | Current curator with `collection:update`. Newest changes to occurrences first, including additions, moves, note changes, deletions, restorations and transfers. Repeated Subjects can have distinct occurrence IDs. |
 | `subject` | `subjectId` | `subject:read`. Newest revisions first with any disclosed field and language hints. |
 | `related_books` | `subjectId`, `relation`, optional `resourceLanguage` | `agent_subjects:read` when paired. Newly linked Editions or authored Books with current evidence. |
@@ -39,6 +40,32 @@ tracking a curated list, substitute its ID in this input.
 For a memo, keep source and target in the original order. A link can be added, removed or
 replaced. `endpoint_changed` means a memo version changed while the observed relation ID stayed
 the same. A document citation can point to a resource that needs its own fresh access check.
+
+## Check new completions
+
+Use this selection only when the person wants to share completions across the **whole account**.
+For one entry or session use `library` or `progress` with its exact ID.
+
+```json
+{"scope":{"kind":"completions"}}
+```
+
+The first read returns the current boundary without disclosing earlier completions. On another
+visit, supply the returned `checkpoint` and the same scope. Each page covers at most 20 retained
+records. `coverage: "arrivals"` follows new completions in ascending decimal `position` order.
+Keep positions as strings. They do not establish when a person finished a work. A status
+(`kind: "entry"`) and a finished session (`kind: "session"`) can have the same `subjectId`.
+Keep the evidence separate. Check `subjectType` before treating the Subject as a Book.
+
+If `unavailable` is positive, report the missing evidence and ask the person to review the gap
+before accepting that page, even when `items` is empty. To recheck this exact range use the
+returned `replay` as `checkpoint`. Review any differences before advancing with the reviewed
+page's `checkpoint`. While `end` is false, continue the same visit. Later completions wait until
+the next visit.
+
+Removed entries, retired or reopened sessions and reverted statuses can disappear before a read
+or during review. An empty result cannot rule out intervening activity. Never infer a deletion
+or a complete reading history. These reads leave the Library and queue unchanged.
 
 ## Check newly linked Books
 
@@ -195,6 +222,9 @@ Prevent concurrent runs from overwriting a newer position. A checkpoint grants n
 - Subject, Library, Collection and progress history resume by
   exact number. Reopen the same selection with the most recent processed page's checkpoint.
   No native cursor refresh is needed. The account connection still has its own lifetime.
+- Keep completion replay positions private alongside the checkpoint. On `completion_visit_lost`,
+  restart from the last completed position and expect repeats. On `completion_baseline_lost`,
+  review the unknown interval with the person before starting again.
 - For `related_books`, keep the completed checkpoint while processing a new visit. On
   `arrival_evidence_incomplete`, recheck the selected records and retry the same input.
   Intermediate positions expire after 15 minutes. Each new translator page renews the

@@ -271,6 +271,46 @@ test('Library remembers earlier holes across a pause and never claims completion
   expect(await checkChanges(agent(), input)).toMatchObject({ state: 'review', reason: 'entry_identity', items: [] });
 });
 
+test('account completions start at a clean boundary and distinguish replay, continuation and a fresh visit', async () => {
+  const scope = { kind: 'completions' } as const;
+  const empty = { completions: [], unavailable: 0, end: true, checkpoint: 'head', replay: 'initial' };
+  const row = { kind: 'session', subjectId: uuid(), subjectType: 'schema:Book', position: '9007199254740993' };
+  const hidden = { ...empty, unavailable: 20, end: false, checkpoint: 'more', replay: 'first' };
+  const last = { ...empty, completions: [row], checkpoint: 'seen', replay: 'second' };
+  const { agent, sent, query } = transport(
+    { ...empty, completions: [row] },
+    empty,
+    hidden,
+    hidden,
+    last,
+    { ...empty, checkpoint: 'seen', replay: 'quiet' },
+  );
+  await expect(checkChanges(agent(), { scope })).rejects.toThrow();
+  const start = await checkChanges(agent(), { scope });
+  expect(start).toMatchObject({ state: 'baseline', coverage: 'arrivals', items: [], end: true });
+  expect(start.replay).toBeUndefined();
+  expect(query(1)).toEqual({ limit: '20' });
+  const first = await checkChanges(agent(), { scope, checkpoint: start.checkpoint });
+  expect(first).toMatchObject({
+    state: 'review',
+    reason: 'completion_unavailable',
+    unavailable: 20,
+    items: [],
+    end: false,
+  });
+  await expect(checkChanges(agent(), { scope: collection, checkpoint: first.replay! })).rejects.toThrow('checkpoint');
+  expect(await checkChanges(agent(), { scope, checkpoint: first.replay! })).toEqual(first);
+  const second = await checkChanges(agent(), { scope, checkpoint: first.checkpoint });
+  expect(second).toMatchObject({ state: 'changed', unavailable: 0, end: true, items: [row] });
+  expect(await checkChanges(agent(), { scope, checkpoint: second.checkpoint })).toMatchObject({
+    state: 'unchanged',
+    end: true,
+    items: [],
+  });
+  expect(sent.every((r) => r.method === 'GET' && new URL(r.url).pathname === '/v1/libraryCompletions')).toBe(true);
+  expect(sent.slice(2).map((_, i) => query(i + 2).checkpoint)).toEqual(['head', 'first', 'more', 'seen']);
+});
+
 function bookFixture() {
   const routed = () => {
     const id = Bun.randomUUIDv7();

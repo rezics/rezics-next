@@ -6,6 +6,7 @@ import {
   pauseWatch,
   removeWatch,
   type AgentOptions,
+  type WatchSource,
 } from '@rezics/client/agent';
 import { localAgentHost, privateRecord } from './access.ts';
 import { personalConnection } from './personal.ts';
@@ -30,7 +31,8 @@ Use an absolute, owner-only REZICS_WATCH_DIR. NAME is a short lowercase identifi
 FILE is an absolute private JSON path. For list, watch_digest, tools and mcp choose
 REZICS_WATCH_SET_FILE with {"names":["book","posts"]} or comma-separated REZICS_WATCHES.
 For online commands use REZICS_AGENT_TOPICS=changes and read access with one personal
-session or account token.
+session or account token. {"scope":{"kind":"completions"}} follows new completed
+statuses and finished sessions across this account with both Library and progress reads.
 The host never schedules checks or changes watched objects. See examples/agents/watch.md.`;
 
 function show(data: unknown) {
@@ -83,6 +85,14 @@ async function connection(setCurrent?: () => boolean): Promise<AgentOptions> {
 const cancel = () => show({ state: 'cancelled' });
 const confirm = (command: string) => prompt('Type ' + command + ' to confirm, or press Enter to cancel.') === command;
 
+function explain(source: WatchSource) {
+  if ('scope' in source && source.scope.kind === 'completions')
+    console.log(
+      'This covers the entire account. Share Subject IDs, types, completion sources and positions for newly ' +
+        'completed Library entries and finished sessions. Removed or reopened records can be absent.',
+    );
+}
+
 async function owner(command: string, name: string, file: string | undefined) {
   const store = open(name);
   try {
@@ -108,14 +118,20 @@ async function owner(command: string, name: string, file: string | undefined) {
       sessionId: paired?.sessionId ?? null,
     });
     if (command === 'review') {
-      const { view: page, acceptDisplayed } = await host.openPage(name);
+      const { view, acceptDisplayed } = await host.openPage(name);
+      const { receipt, ...page } = view;
       show(page);
+      if ('scope' in page && page.scope.kind === 'completions')
+        console.log(
+          'Only retained completions appear. A status and a session can refer to the same Subject. ' +
+            'Choose by page position, separate from the completion position inside evidence.',
+        );
       if (page.next === 'rebaseline') {
         console.log('The boundary is missing. Check the current source before choosing rebaseline.');
         return;
       }
       if (page.next === 'acknowledge') {
-        if (page.coverage === 'arrivals')
+        if ('scope' in page && page.scope.kind === 'related_books')
           console.log('Check the Wiki link and any credits separately from the publication date and reading access.');
         console.log(
           page.items.length
@@ -128,10 +144,10 @@ async function owner(command: string, name: string, file: string | undefined) {
         const input = prompt('Press Enter to retry later.')?.trim();
         if (!input) return cancel();
         if (input === 'displayed' && acceptDisplayed) return show(await acceptDisplayed());
-        if (input === 'acknowledge') return show(await host.acknowledge(name, page.receipt, input));
+        if (input === 'acknowledge') return show(await host.acknowledge(name, receipt, input));
         if (!/^[1-9][0-9]?(,[1-9][0-9]?){0,19}$/.test(input))
           throw new AgentError('Choose comma-separated outstanding positions.');
-        return show(await host.acknowledge(name, page.receipt, input.split(',').map(Number)));
+        return show(await host.acknowledge(name, receipt, input.split(',').map(Number)));
       }
       console.log(
         page.next === 'gap'
@@ -139,7 +155,7 @@ async function owner(command: string, name: string, file: string | undefined) {
           : 'This compares observed heads. Check the exact revisions before accepting.',
       );
       if (!confirm(page.next)) return cancel();
-      return show(await host.acknowledge(name, page.receipt, page.next));
+      return show(await host.acknowledge(name, receipt, page.next));
     }
     if (command === 'restart') {
       console.log('Partial acknowledgements will be cleared. You can see earlier changes again.');
@@ -148,6 +164,7 @@ async function owner(command: string, name: string, file: string | undefined) {
     }
     console.log('Allow this host to share the selected change evidence with your assistant on request for 30 days.');
     if (command === 'resume') {
+      if ('source' in expected) explain(expected.source);
       console.log('This renews approval on the displayed connection and keeps both positions.');
       if (!confirm(command)) return cancel();
       return show(await host.resume(name, expected));
@@ -155,6 +172,7 @@ async function owner(command: string, name: string, file: string | undefined) {
     const input = file ? privateRecord(file, 16 * 1024) : undefined;
     const source = host.source(input?.value ?? ('source' in expected ? expected.source : undefined));
     show({ source });
+    explain(source);
     if (command !== 'add') console.log('The previous interval will be lost. Review the source independently first.');
     console.log('Start at the current position. No earlier history is included.');
     if (!confirm(command)) return cancel();

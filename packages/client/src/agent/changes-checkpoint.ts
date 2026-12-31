@@ -9,6 +9,7 @@ import { reviewDigest } from './subject-preview.ts';
 const scope = t.Union([
   t.Object({ kind: t.Literal('library'), subjectId: id }, closed),
   t.Object({ kind: t.Literal('progress'), sessionId: id }, closed),
+  t.Object({ kind: t.Literal('completions') }, closed),
   t.Object({ kind: t.Literal('collection'), collectionId: id }, closed),
   t.Object({ kind: t.Literal('subject'), subjectId: id }, closed),
   t.Object(
