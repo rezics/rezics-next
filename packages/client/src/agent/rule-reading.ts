@@ -1,6 +1,6 @@
 import { Value } from 'typebox/value';
 import { changeReadNext, readNextMembership, ReadNextError } from '../read-next.ts';
-import { readLibraryCompletions } from './library-completions.ts';
+import { lostCompletionVisit, readLibraryCompletions } from './library-completions.ts';
 import { readChoiceWindow } from './reading.ts';
 import {
   advance,
@@ -30,25 +30,25 @@ async function inspect(context: AgentContext, subjectId: string) {
   }
 }
 
+function arrivalState(position: QueuePosition | undefined, page: Awaited<ReturnType<typeof readLibraryCompletions>>) {
+  if (!position) return 'baseline';
+  if (page.unavailable) return 'unavailable';
+  if (page.completions.length) return 'activity';
+  // A finish can be reopened before this read. Only a stable visit boundary supports an idle result.
+  return 'arrivals' in position && position.arrivals === page.checkpoint ? 'unchanged' : 'empty';
+}
+
 // One completion can have many memberships and ties. Freeze its range before exposing
 // any proposal, including on a terminal page. A later finish cannot stand in for this one.
 async function arrival(context: AgentContext, position?: QueuePosition) {
-  let cursor: string | undefined;
-  if (position) {
-    if ('replay' in position) cursor = position.replay;
-    else if ('arrivals' in position) cursor = position.arrivals;
-    else restart();
-  }
-  const { completions, replay, ...page } = await readLibraryCompletions(context.kernel(), cursor, 1);
+  if (position && !('replay' in position) && !('arrivals' in position)) restart();
+  const observed = await readLibraryCompletions(context.kernel(), position, 1);
+  const { completions, replay, ...page } = observed;
   const row = completions[0] ?? null;
   const source = await fingerprint({ replay, row, ...page });
-  if (position && 'replay' in position && (position.replay !== replay || position.source !== source)) stale();
-  const state = !position
-    ? ('baseline' as const)
-    : row || page.unavailable
-      ? ('activity' as const)
-      : ('unchanged' as const);
-  return { ...page, row, replay, source, state };
+  if (position && 'replay' in position && (position.replay !== replay || position.source !== source))
+    lostCompletionVisit();
+  return { ...page, row, replay, source, state: arrivalState(position, observed) };
 }
 
 async function candidates(context: AgentContext, rule: Queue, position?: QueuePosition) {
@@ -64,7 +64,11 @@ async function candidates(context: AgentContext, rule: Queue, position?: QueuePo
     },
     true,
     observed?.row,
-  );
+  ).catch((error: unknown) => {
+    if (observed && error instanceof AgentError && error.toJSON().code === 'invalid_selection')
+      lostCompletionVisit();
+    throw error;
+  });
   const step = await advance(before, next);
   let current = position;
   let after: QueuePosition | undefined;
@@ -72,7 +76,9 @@ async function candidates(context: AgentContext, rule: Queue, position?: QueuePo
     const { replay, source } = observed;
     const pinned = { kind: rule.kind, replay, source };
     current = { ...pinned, ...(before && { step: before }) };
-    after = step ? { ...pinned, step } : { kind: rule.kind, arrivals: observed.checkpoint };
+    after = step
+      ? { ...pinned, step }
+      : { kind: rule.kind, arrivals: observed.checkpoint, pending: !observed.end };
     page.unavailable += observed.unavailable;
   } else if (step) after = { kind: rule.kind, step };
   const request: RuleSelection['request'] = {

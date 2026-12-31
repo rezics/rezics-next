@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { emptyReadingPlan } from '@rezics/operations/reading-choice';
-import { previewRule, rezicsAgent, type RezicsAgentOptions, type RuleSelection } from '@rezics/client/agent';
+import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
+import { AgentError, previewRule, rezicsAgent, type RezicsAgentOptions, type RuleSelection } from '@rezics/client/agent';
 import { json } from './recording-client.ts';
 import { agentAccount } from './agent-token.ts';
 
@@ -20,6 +21,16 @@ function host(serve: (request: Request) => Response, options: RezicsAgentOptions
     topics: ['rules'],
     ...options,
     fetch: (async (input, init) => serve(new Request(input, init))) as typeof fetch,
+  });
+}
+
+function cursorProblem(code: 'invalid_cursor' | 'stale_cursor' | 'conflict') {
+  return json(PROBLEMS[code].status, {
+    ...PROBLEMS[code],
+    type: PROBLEM_TYPE_BASE + code,
+    code,
+    effect_status: 'not_applicable',
+    request_id: crypto.randomUUID(),
   });
 }
 
@@ -198,6 +209,37 @@ test('new finishes pin one completion across sparse series pages, approval and t
   expect(positions).toEqual([null, 'start', 'visible', 'pinned', 'pinned', 'pinned', 'pinned', 'next']);
   expect(otherReads.some((url) => url.searchParams.get('state') === 'completed')).toBe(false);
   expect(posts).toHaveLength(1);
+});
+
+test('a withdrawn finish leaves an empty interval and a lost page preserves the last completed boundary', async () => {
+  const live = { ...rule, mode: 'new' } as const;
+  const empty = { completions: [], unavailable: 0, end: true };
+  const initial = await previewRule(host(() => json(200, { ...empty, checkpoint: 'start', replay: 'initial' })), {
+    rule: live,
+  });
+  const withdrawn = await previewRule(
+    host(() => json(200, { ...empty, checkpoint: 'advanced', replay: 'withdrawn' })),
+    { rule: live, checkpoint: initial.checkpoint! },
+  );
+  expect(withdrawn).toMatchObject({ state: 'empty', end: true, effects: [], unavailable: 0 });
+  const completed = { rule: live, checkpoint: withdrawn.checkpoint! };
+  const hidden = await previewRule(
+    host(() => json(200, { completions: [], unavailable: 1, end: false, checkpoint: 'more', replay: 'hidden' })),
+    completed,
+  );
+  if (hidden.kind !== 'read_next') throw new Error('Missing queue preview');
+  expect(hidden).toMatchObject({ state: 'unavailable', end: false, effects: [] });
+  const pending = { rule: live, checkpoint: hidden.checkpoint! };
+  for (const [input, code, next] of [
+    [completed, 'invalid_cursor', 'rebaseline'],
+    [pending, 'stale_cursor', 'restart_selection'],
+    [hidden.request, 'conflict', 'restart_selection'],
+    [pending, 'conflict', 'retry_same_request'],
+  ] as const) {
+    const failure = await previewRule(host(() => cursorProblem(code)), input).catch((error: unknown) => error);
+    if (!(failure instanceof AgentError)) throw new Error('Expected a recoverable failure');
+    expect(failure.toJSON().next).toBe(next);
+  }
 });
 
 test('a repeated sequel needs a current host selection and a lost append is reconciled without another placement', async () => {
@@ -397,19 +439,10 @@ test('Following replays a failed pass from the previous visit, including an empt
     });
     const resumed = { ...input, checkpoint: page.checkpoint! };
     const reason = prior?.length ? 'stale_cursor' : 'invalid_cursor';
-    const status = reason === 'stale_cursor' ? 409 : 400;
     const restart = await previewRule(
       host((request) => {
         expect(new URL(request.url).searchParams.get('cursor')).toBe('lost');
-        return json(status, {
-          type: 'https://rezics.com/problems/' + reason,
-          title: status === 409 ? 'Stale Cursor' : 'Invalid Cursor',
-          code: reason,
-          status,
-          effect_status: 'not_applicable',
-          retryable: false,
-          request_id: crypto.randomUUID(),
-        });
+        return cursorProblem(reason);
       }),
       resumed,
     );
