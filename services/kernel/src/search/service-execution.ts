@@ -3088,6 +3088,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               reader,
               work: scopeWork!,
               release: current.digest,
+              windowSize: plan.size,
               ...(library && { library }),
               ...(realm && { realm }),
               ...(collection && { collectionId: collection.collectionId }),
@@ -3118,6 +3119,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 runtime,
                 context,
                 plan: { ...plan, pageSize: limit },
+                ...(resource?.individualMembership && { individualMembership: true as const }),
                 release: current.digest,
                 binding: {
                   prefix,

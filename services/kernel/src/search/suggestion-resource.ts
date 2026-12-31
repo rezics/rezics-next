@@ -16,6 +16,7 @@ import type { SearchLibraryScopePort } from './library-scope-port.ts';
 import { createSearchScopeForService, type SearchService } from './service-scope.ts';
 import { createSearchScopeOrder } from './service-scope-order.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
+import type { WorkReceipt } from './scope-execution.ts';
 import { zeroScopeWork, type ScopeWork } from './scope-work.ts';
 
 function notReady(): never {
@@ -36,8 +37,21 @@ export function suggestionCollection(collection: CollectionFilter, release: Filt
 
 export type SuggestionResource = {
   basis: unknown;
+  individualMembership?: true;
+  revalidate?(): Promise<void>;
   evaluate(ids: readonly string[]): Promise<readonly boolean[]>;
 };
+
+function collectionFailure(error: unknown): never {
+  if (
+    (error instanceof SearchOperationError || error instanceof ProblemError) &&
+    error.code === 'dependency_unavailable'
+  )
+    notReady();
+  if (error instanceof ProblemError && (error.code === 'stale_cursor' || error.code === 'invalid_cursor'))
+    throw new ProblemError('search_restart_required');
+  throw error;
+}
 
 /** Use the identical owner, authenticated reader and bounded work for admission, refill and closure.
  * A missing resource stays concealed. No positive or negative membership survives the current request.
@@ -50,6 +64,7 @@ export async function prepareSuggestionResource(options: {
   reader: LeafOptions;
   work: ScopeWork;
   release: string;
+  windowSize: number;
   realm?: DiscoveryFilterDocument;
   collectionId?: string;
 }): Promise<SuggestionResource> {
@@ -77,6 +92,41 @@ export async function prepareSuggestionResource(options: {
   }
   if (!library || !collectionId) notReady();
   const actor = reader.actor;
+  // A small shelf needs only two complete Library observations, including every original,
+  // terminal and access decision. The second must agree after hydration, even on an empty page.
+  try {
+    const members = await library.source.readComplete({
+      pool,
+      clock,
+      access: reader.access,
+      actor,
+      collectionId,
+      deadline: reader.deadline,
+      limit: options.windowSize,
+      allowance: work.remaining(),
+    });
+    work.native(members.work);
+    if (members.expanded || members.subjectIds.length >= options.windowSize) notReady();
+    const ids = new Set(members.subjectIds);
+    return {
+      basis: members.digest,
+      async evaluate(candidates) {
+        return candidates.map((id) => ids.has(id));
+      },
+      async revalidate() {
+        try {
+          work.native(await members.revalidate(work.remaining()));
+        } catch (error) {
+          collectionFailure(error);
+        }
+      },
+    };
+  } catch (error) {
+    // Only a paid refusal of the complete-read shape may select the point reader.
+    if (!(error instanceof ProblemError && error.code === 'unsupported_query' && 'work' in error && error.work))
+      collectionFailure(error);
+    work.native(error.work as WorkReceipt);
+  }
   // A new read time and admission are required even for an empty window and after hydration.
   const evaluate = async (ids: readonly string[]) => {
     work.consume({ ...zeroScopeWork(), statements: 1, nativeRows: 1, nativePoints: 1, bytes: 256 });
@@ -96,14 +146,7 @@ export async function prepareSuggestionResource(options: {
       }
       return { basis: prepared.collection.observation, values };
     } catch (error) {
-      if (
-        (error instanceof SearchOperationError || error instanceof ProblemError) &&
-        error.code === 'dependency_unavailable'
-      )
-        notReady();
-      if (error instanceof ProblemError && (error.code === 'stale_cursor' || error.code === 'invalid_cursor'))
-        throw new ProblemError('search_restart_required');
-      throw error;
+      collectionFailure(error);
     } finally {
       releaseOperationalTime(nativeT);
     }
@@ -111,6 +154,7 @@ export async function prepareSuggestionResource(options: {
   const { basis } = await evaluate([]);
   return {
     basis,
+    individualMembership: true,
     async evaluate(ids) {
       const current = await evaluate(ids);
       if (!isDeepStrictEqual(current.basis, basis)) throw new ProblemError('search_restart_required');

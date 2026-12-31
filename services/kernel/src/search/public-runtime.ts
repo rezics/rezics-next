@@ -1531,6 +1531,7 @@ export async function readPublicSearchPage<T>(options: {
   canonicalId: (value: T) => string;
   pendingPage?: {
     ids: readonly string[];
+    singleWindow?: true;
     restore(hits: readonly SearchHit[]): Promise<readonly T[]>;
     checkpoint(continuation: RetainedSearchContinuation, values: readonly T[]): Promise<SubjectPageSettlement>;
     complete?: SubjectPageSettlement;
@@ -1695,6 +1696,7 @@ export async function readPublicSearchPage<T>(options: {
     const page = await collectRetainedUsefulPage({
       limit,
       ...(carried && { carried }),
+      ...(suggestion && options.pendingPage?.singleWindow && { singleWindow: true as const }),
       prepared: queried.snapshot.kind === 'prepared',
       freshIdPage: !suggestion && !options.continuation && queried.snapshot.kind === 'pit' && plan.sort === 'id',
       ...(previous
