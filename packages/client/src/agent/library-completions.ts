@@ -86,5 +86,7 @@ export async function readLibraryCompletions(
     if (current <= previous || current > 9_223_372_036_854_775_807n) invalidPage();
     previous = current;
   }
+  // Key rotation can reissue a valid range. Prior decisions still belong to the original replay.
+  if (position && 'replay' in position && position.replay !== page.replay) lostCompletionVisit();
   return page;
 }

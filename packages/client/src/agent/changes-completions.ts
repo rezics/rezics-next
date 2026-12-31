@@ -15,11 +15,7 @@ export async function completionChanges(client: KernelClient, saved: unknown) {
   const from = mark?.replay ? { replay: mark.replay } : mark && { arrivals: mark.start, pending: mark.pending };
   const page = await readLibraryCompletions(client, from, pageLimit);
   const { checkpoint, completions, end, replay, unavailable } = page;
-  if (
-    (mark?.replay && replay !== mark.replay) ||
-    (mark?.start === checkpoint && (mark.pending || !end || completions.length || unavailable))
-  )
-    invalidPage();
+  if (mark?.start === checkpoint && (mark.pending || !end || completions.length || unavailable)) invalidPage();
   const state = !mark ? 'baseline' : unavailable ? 'review' : checkpoint === mark.start ? 'unchanged' : 'changed';
   return {
     position: { start: checkpoint, pending: !end },
