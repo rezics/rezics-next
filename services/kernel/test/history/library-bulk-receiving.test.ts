@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
-import { runCommand } from '../../src/command/command.ts';
+import { noEffect, runCommand } from '../../src/command/command.ts';
 import { encodeReceiptKey, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { registerLibraryBulkReceiptConsumer } from '../../src/history/adapters/composition.ts';
 import { sealHistoryAccount } from '../../src/history/adapters/gates.ts';
@@ -8,6 +8,7 @@ import { bulkTargetLocator } from '../../src/history/adapters/library-bulk-recei
 import { libraryBulkReceiptReadiness } from '../../src/history/adapters/library-bulk-receipts.ts';
 import { minimizeHistoryReceipt } from '../../src/history/adapters/receipt.ts';
 import { recordHistoryReceivingProof } from '../../src/history/adapters/receiving.ts';
+import { observeRetiredLibraryBulkReceipts } from '../../src/history/application/index.ts';
 import {
   ACCOUNT_ROLE_BITS as bits,
   HistoryRegistry,
@@ -60,6 +61,35 @@ test('a sealed status change survives removal of its manifest and each event wai
     const receipt = { partition, accounts, locator };
     const history = new HistoryRegistry();
     registerLibraryBulkReceiptConsumer({ history });
+    // Live expiry already holds the source lock. A minimizer on a second
+    // connection must still be able to lock this present receipt first.
+    const destination = await f.pool.connect();
+    try {
+      await runCommand(f.pool, { maintenance: true, partition, deadline: Date.now() + 30_000 }, async (tx) => {
+        const source = await tx.query(
+          'SELECT 1 FROM library.bulk_operation WHERE route=$1 AND operation_id=$2 FOR UPDATE',
+          [route, operationId],
+        );
+        expect(source.rowCount).toBe(1);
+        const seen = await observeRetiredLibraryBulkReceipts(tx, {
+          accountRoute: route,
+          accountId,
+          operationId,
+          partition,
+          ordinals: [0n],
+        });
+        expect(seen.size).toBe(0);
+        const locked = await destination.query(
+          `SELECT 1 FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+           AND command_kind=$3 AND idempotency_key=$4 AND payload_state='present' FOR UPDATE NOWAIT`,
+          [partition, accountId, LIBRARY_BULK_TARGET_COMMAND_KIND, key],
+        );
+        expect(locked.rowCount).toBe(1);
+        return noEffect(null);
+      });
+    } finally {
+      destination.release();
+    }
     await createLifecycleCommands({ pool: f.pool, access: f.access }).tombstone(
       { actor, deadline: Date.now() + 30_000 },
       { accountId, key: entryKey() },
