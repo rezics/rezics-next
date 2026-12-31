@@ -8,6 +8,9 @@ type Phase =
   | 'gate_wait'
   | 'transaction_pool_wait'
   | 'transaction_body'
+  | 'knowledge_notebook_lock'
+  | 'knowledge_document_lock'
+  | 'knowledge_revision_write'
   | 'commit'
   | 'writable_wait'
   | 'contention_pause'
@@ -22,6 +25,9 @@ const phases: Phase[] = [
   'gate_wait',
   'transaction_pool_wait',
   'transaction_body',
+  'knowledge_notebook_lock',
+  'knowledge_document_lock',
+  'knowledge_revision_write',
   'commit',
   'writable_wait',
   'contention_pause',

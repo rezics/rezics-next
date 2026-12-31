@@ -31,8 +31,8 @@ export async function expireRealmDiscovery(
     async (client) =>
       (
         await client.query<Due>(
-          `SELECT kind,realm_id,realm_epoch,key,day::text,due_at::text FROM community.discovery_due
-      WHERE route=0 AND due_at <= $1 ORDER BY due_at,kind,realm_id,realm_epoch,key,day LIMIT 50`,
+          `SELECT kind,realm_id,realm_epoch,key,day::text,due_at::text FROM community.discovery_due d
+      WHERE route=0 AND due_at <= $1 ORDER BY d.due_at,d.kind,d.realm_id,d.realm_epoch,d.key,d.day LIMIT 50`,
           [now.toISOString()],
         )
       ).rows,

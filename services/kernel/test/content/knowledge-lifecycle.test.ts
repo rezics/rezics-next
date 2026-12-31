@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { Pool } from 'pg';
+import { commandTimingSnapshot, withCommandTiming } from '../../src/command/timing.ts';
+import claimMedia from '../../src/content/claim-knowledge-media.sql';
 import { createKnowledgeDiscoverySource } from '../../src/content/knowledge-discovery.ts';
 import { advanceKnowledgeLifecycleRestorePage } from '../../src/content/knowledge-lifecycle-work.ts';
 import readAncestors from '../../src/content/knowledge-placement-ancestors.sql';
+import revisionShare from '../../src/content/knowledge-revision-share.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -40,6 +44,179 @@ async function workspace() {
     input: (expectedGeneration: string) => ({ expectedGeneration, expectedStructureRevisionId: structure }),
   };
 }
+
+test('independent saves share the notebook while a stale document save loses its head comparison', async () => {
+  const w = await workspace();
+  const other = await workspace();
+  const first = await w.create('First');
+  const sibling = await w.create('Sibling');
+  const separate = await other.create('Separate');
+  const peer = new Pool({ ...f.pool.options, max: 4 });
+  try {
+    const remote = f.system.createKernelForPool(peer);
+    const save = (kernel: typeof remote, note: typeof first, title: string, text: string) =>
+      withCommandTiming(async () => {
+        const result = await f.call(
+          'POST',
+          `/v1/knowledge/documents/${note.documentId}/revisions:revise`,
+          { ...body(title), expectedHeadRevisionId: note.revisionId, body: fromPlainText(text) },
+          { kernel },
+        );
+        return { note, ...result, timing: commandTimingSnapshot()! };
+      });
+    const samples = Number(process.env.REZICS_KNOWLEDGE_SAVE_SAMPLES ?? 1);
+    if (!Number.isSafeInteger(samples) || samples < 1 || samples > 100) throw new Error('Expected 1–100 save pairs');
+    for (const kernel of [f.system.kernel, remote]) {
+      for (const [target, name] of [
+        [first, 'First'],
+        [sibling, 'Sibling'],
+        [separate, 'Separate'],
+      ] as const) {
+        const scope = target === first ? 'document' : target === sibling ? 'notebook' : 'home';
+        for (let i = 0; i < samples; i++) {
+          const results = await Promise.all([
+            save(f.system.kernel, first, 'First', `Left ${scope} ${i}`),
+            save(kernel, target, name, `Right ${scope} ${i}`),
+          ]);
+          for (const { note, status, value, timing } of results) {
+            if (samples > 1)
+              console.log(
+                JSON.stringify({
+                  event: 'knowledge_save',
+                  pools: kernel === remote ? 2 : 1,
+                  scope,
+                  status,
+                  ...timing,
+                }),
+              );
+            if (status === 200) {
+              expect(timing.phases_ms.knowledge_notebook_lock).toBeGreaterThan(0);
+              expect(timing.phases_ms.knowledge_document_lock).toBeGreaterThan(0);
+              expect(timing.phases_ms.knowledge_revision_write).toBeGreaterThan(0);
+              note.revisionId = value.revisionId;
+            }
+          }
+          expect(results.map(({ status }) => status).sort()).toEqual(target === first ? [200, 412] : [200, 200]);
+        }
+      }
+    }
+    for (const [note, folder] of [
+      [first, w],
+      [sibling, w],
+      [separate, other],
+    ] as const) {
+      const read = await f.call('GET', folder.privatePath(note.documentId));
+      expect(read.value.document.revisionId).toBe(note.revisionId);
+    }
+  } finally {
+    await peer.end();
+  }
+});
+
+test('body saves share the notebook lock while structure and title changes require exclusive access', async () => {
+  const w = await workspace();
+  const note = await w.create('Note');
+  const path = `/v1/knowledge/documents/${note.documentId}/revisions:revise`;
+  const save = (title: string, expectedHeadRevisionId: string) =>
+    f.call('POST', path, { ...body(title), expectedHeadRevisionId, body: fromPlainText(crypto.randomUUID()) });
+  const trace = observeSql(f.pool);
+  try {
+    let head = note.revisionId;
+    for (const title of ['Note', 'Renamed']) {
+      // Even a text-only revision claims its empty media set before returning.
+      const barrier = trace.hold({ statement: claimMedia['~standard'].query.text }, 'after');
+      const pending = save(title, head);
+      try {
+        await Promise.race([
+          barrier.entered,
+          pending.then(() => {
+            throw new Error('Save skipped media claims');
+          }),
+        ]);
+        // Probe the actual lock without sleeping or waiting out the command deadline.
+        const address = [routeOf(note.documentId), w.notebook.notebookId];
+        const row = 'SELECT 1 FROM content.knowledge_notebook WHERE route=$1 AND notebook_id=$2';
+        expect((await f.pool.query(row + ' FOR SHARE SKIP LOCKED', address)).rowCount).toBe(title === 'Note' ? 1 : 0);
+        expect((await f.pool.query(row + ' FOR UPDATE SKIP LOCKED', address)).rowCount).toBe(0);
+      } finally {
+        barrier.release();
+        const saved = await pending;
+        expect(saved.status).toBe(200);
+        head = saved.value.revisionId;
+      }
+    }
+  } finally {
+    await trace.close();
+  }
+});
+
+test('a move or ancestor trash that wins the notebook lock invalidates a pending save', async () => {
+  const w = await workspace();
+  const parent = await w.create('Section');
+  const note = await w.create('Note');
+  const base = `/knowledge/notebooks/${w.notebook.notebookId}`;
+  const metadata = await f.call('GET', `/v1/accounts/${f.author.actor.accountId}${base}`);
+  const draft = { ...body('Note'), expectedHeadRevisionId: note.revisionId, body: fromPlainText('New body') };
+  const peer = new Pool({ ...f.pool.options, max: 4 });
+  const trace = observeSql(f.pool);
+  try {
+    const kernel = f.system.createKernelForPool(peer);
+    let structureRevisionId = w.structure();
+    for (const action of ['move', 'trash']) {
+      const barrier = trace.hold({ statement: revisionShare.sql }, 'before');
+      const unsharedDestination = {
+        notebookId: w.notebook.notebookId,
+        placementId: note.placementId,
+        metadataRevisionId: metadata.value.metadataRevisionId,
+        structureRevisionId,
+      };
+      const pending = f.call(
+        'POST',
+        `/v1/knowledge/documents/${note.documentId}/revisions:revise`,
+        action === 'move' ? { ...draft, unsharedDestination } : draft,
+      );
+      try {
+        await Promise.race([
+          barrier.entered,
+          pending.then(() => {
+            throw new Error('Save skipped the notebook lock');
+          }),
+        ]);
+        const next =
+          action === 'move'
+            ? await f.call(
+                'POST',
+                `/v1${base}/placements/${note.placementId}:move`,
+                {
+                  expectedStructureRevisionId: structureRevisionId,
+                  destinationParentPlacementId: parent.placementId,
+                  beforePlacementId: null,
+                },
+                { kernel },
+              )
+            : await f.call(
+                'POST',
+                `/v1/knowledge/documents/${parent.documentId}:trash`,
+                { expectedGeneration: '0', expectedStructureRevisionId: structureRevisionId },
+                { kernel },
+              );
+        expect(next.status).toBe(200);
+        structureRevisionId = next.value.structureRevisionId;
+      } finally {
+        barrier.release();
+        expect((await pending).status).toBe(action === 'move' ? 412 : 404);
+      }
+    }
+    const current = await f.pool.query(
+      'SELECT head_revision_id FROM content.knowledge_document WHERE route=$1 AND document_id=$2',
+      [routeOf(note.documentId), note.documentId],
+    );
+    expect(current.rows[0].head_revision_id).toBe(note.revisionId);
+  } finally {
+    await trace.close();
+    await peer.end();
+  }
+});
 
 async function setLifecycle(documentId: string, sql: string) {
   // Fault/retention fixtures only; all user mutations and disclosure assertions use mounted native routes.

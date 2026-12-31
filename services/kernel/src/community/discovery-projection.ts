@@ -145,8 +145,8 @@ async function board(tx: CommandTransaction, record: RealmDiscoveryCommittedChan
     const buckets = (
       await tx.query<{ creation_day: string; count: string }>(
         `SELECT creation_day::text,count::text
-      FROM community.discovery_bucket WHERE route=0 AND realm_id=$1 AND realm_epoch=$2 AND board_id=$3
-      AND creation_day >= $4::date-30 AND creation_day <= $4::date ORDER BY creation_day LIMIT 31`,
+      FROM community.discovery_bucket b WHERE route=0 AND realm_id=$1 AND realm_epoch=$2 AND board_id=$3
+      AND creation_day >= $4::date-30 AND creation_day <= $4::date ORDER BY b.creation_day LIMIT 31`,
         [...key, cutoff],
       )
     ).rows;

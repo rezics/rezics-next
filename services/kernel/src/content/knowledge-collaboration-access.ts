@@ -83,7 +83,7 @@ export async function knowledgeCollaborationWriteAuthorization(
   return {
     ...authorization,
     async authorize(tx, attempt, evidence) {
-      await lockKnowledgeNotebook(tx, route, notebookId, ownerId);
+      // reviseKnowledgeDocument holds the notebook against grant changes before this check.
       if (!(await isActiveKnowledgeAccount(tx, route, ownerId))) throw new KnowledgeNotFoundError();
       return authorization.authorize(tx, attempt, evidence);
     },

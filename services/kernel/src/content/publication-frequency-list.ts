@@ -76,11 +76,11 @@ export async function listPublicationFrequencySignals(
       `SELECT signal_id,post_id,thread_id,revision_id,assessment,
          to_char(detected_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS detected_at,
          to_char(reviewed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS reviewed_at
-       FROM content.publication_frequency_signal
+       FROM content.publication_frequency_signal s
        WHERE route=$1 AND board_id=$2 AND (reviewed_at IS NOT NULL)=$3
          AND (detected_at,signal_id)<($4::timestamptz,$5::uuid)
          AND detected_at>transaction_timestamp()-interval '7 days' AND expires_at>transaction_timestamp()
-       ORDER BY detected_at DESC,signal_id DESC LIMIT $6`,
+       ORDER BY s.detected_at DESC,s.signal_id DESC LIMIT $6`,
       [route, boardId, state === 'reviewed', after.at, after.id, PUBLICATION_FREQUENCY_PAGE_SIZE + 1],
     );
     return rows;
