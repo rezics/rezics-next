@@ -5,7 +5,7 @@ import { nativeQueryValues } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';
 import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
 import { partitionOf } from '../route/route.ts';
-import { verifyRatingErasureDone } from '../rating/erasure-status.ts';
+import { verifyRatingErasureDone } from '../rating/erasure-evidence.ts';
 import copy from './account-erasure-copy.sql';
 import lock from './account-erasure-custody-lock.sql';
 import read from './account-erasure-custody-read.sql';

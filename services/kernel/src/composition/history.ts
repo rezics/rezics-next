@@ -10,6 +10,7 @@ import { registerContentHistoryConsumers } from '../content/erasure-history.ts';
 import { bindNativeRecordSourceSetProducer, bindProgressRecordOwner } from '../history/adapters/index.ts';
 import type { HistoryRegistry } from '../history/contract/index.ts';
 import { lockRatingImportRelease } from '../library/erasure-import-receipts.ts';
+import { registerCollectionPublicationConsumers } from '../library/erasure-publication-history.ts';
 import { isWebsiteProgressRecordReceipt } from '../library/progress-record-receipt.ts';
 import { registerOpeningHistoryConsumers } from '../openings/history.ts';
 import { registerRatingHistoryConsumers } from '../rating/erasure-history.ts';
@@ -41,6 +42,7 @@ function registerMainHistoryConsumers(history: HistoryRegistry) {
   registerCommerceHistoryConsumers(history);
   registerCommunityHistoryConsumers(history);
   registerContentHistoryConsumers(history);
+  registerCollectionPublicationConsumers(history);
   registerOpeningHistoryConsumers(history);
   registerRatingHistoryConsumers(history, lockRatingImportRelease, verifyRatingContinuation);
   registerRecentHistoryConsumers(history);
