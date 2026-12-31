@@ -94,9 +94,9 @@ Private labels leave reading status alone. Check the exact work or edition befor
 - For 1–16 selected `subjectIds`, pass the full `label` row and `action` of `assign` or
   `unassign` to `library_label_proposal`. Explain skipped rows. Keep only wanted exact
   rules for separate host approval. Send each approved call individually.
-  `library_label_assign` needs `canonicalSubjectConfirmed: true` because a merge can
-  redirect the Subject. `library_label_unassign` needs discard access and the exact
-  `labelId`, `subjectId`, `assignmentId` and assignment `revision`.
+  `library_label_assign` requires the reviewed label revision and the exact Subject.
+  Review again after a rename or redirect. `library_label_unassign` needs discard access
+  and the exact `labelId`, `subjectId`, `assignmentId` and assignment `revision`.
 - To undo one removal, confirm `library_label_assignment_restore` with its receipt
   and a new key. The 720-hour window starts at removal. Never guess a deletion revision.
   Only an account token host can use `library_label_delete` and `library_label_restore`.
@@ -114,10 +114,11 @@ Private labels leave reading status alone. Check the exact work or edition befor
    `library_label_consolidation_confirm` with `confirmed: true` and `removeSourceConfirmed: true`.
    Save the returned `ticket` privately. The plan lasts 15 minutes.
 3. Read `library_label_consolidation_result` with `sourceLabelId` and `confirmationId`.
-   Keep one writer. For `next.action` of `apply` or `retry`, approve the corresponding
+   For `next.action` of `apply` or `retry`, approve the corresponding
    `library_label_consolidation_apply` or `library_label_consolidation_retry` separately
    with discard access, `ticket`, `item: next.item`, `key: ticket.plan.keys[action][item]`
-   and `confirmed: true`. Apply advances one pending item. Retry resumes a processing item.
+   and `confirmed: true`. Apply advances only the approved pending item. Retry resumes
+   that exact item if it is processing. Read results again after a conflict.
 4. To stop pending moves, confirm `library_label_consolidation_cancel` with the ticket
    and its `plan.keys.cancel`. Reconcile processing items even after cancellation.
    Read results after uncertainty. Report partial moves and withheld rows separately.

@@ -63,7 +63,7 @@ async function suggest(context: AgentContext, { action, label, subjectIds }: Sta
       }
       rules.push({
         tool: 'library_label_assign',
-        exact: { label, subjectId, canonicalSubjectConfirmed: true, key: crypto.randomUUID(), confirmed: true },
+        exact: { label, subjectId, key: crypto.randomUUID(), confirmed: true },
       });
     } else {
       if (!current || !Value.Check(revision, current.revision)) {
@@ -88,7 +88,7 @@ async function suggest(context: AgentContext, { action, label, subjectIds }: Sta
 }
 
 function verify(context: AgentContext, labelId: string, subjectId: string, assignment: Static<typeof identity>) {
-  // Native assign follows catalogue merges. A minimal receipt cannot attest to the stored Subject ID.
+  // The assignment receipt can predate a later change to the selected membership.
   return readBack(
     { labelId, requestedSubjectId: subjectId, assignment },
     async () => (await assignments(context, subjectId)).find((row) => row.labelId === labelId) ?? null,
@@ -108,12 +108,12 @@ export function membershipTools(context: AgentContext): AgentTool[] {
     ),
     tool(
       'library_label_assign',
-      'Confirm one private label and Subject, including assignment to its current canonical Subject after a merge. Use the full library_labels row. The writer targets the label ID even if renamed during dispatch. Check verification before another change.',
-      t.Object({ ...confirmed, label, subjectId: id, canonicalSubjectConfirmed: t.Literal(true) }, closed),
+      'Confirm one exact Subject and the full library_labels row. A changed label revision or Subject redirect requires a new review. Check verification before another change.',
+      t.Object({ ...confirmed, label, subjectId: id }, closed),
       async ({ label, subjectId, key }) => {
-        const labelId = label.id;
+        const { id: labelId, revision: expectedLabelRevision } = label;
         await requireLabel(context, label);
-        const response = await endpoint(labelId).$assign.post({ subjectId }, command(key));
+        const response = await endpoint(labelId).$assign.post({ subjectId, expectedLabelRevision }, command(key));
         const { assignment } = result(response);
         if (response.status !== 200 || !Value.Check(identity, assignment)) uncertain();
         return verify(context, labelId, subjectId, assignment);

@@ -128,7 +128,7 @@ test('a private proposal skips duplicates and full Subjects and only the separat
   expect(await writer.call(chosen!.tool, chosen!.exact)).toMatchObject({ current: row, verification: 'current' });
   expect(writer.sent).toHaveLength(3);
   expect(new URL(writer.sent[1]!.url).pathname).toBe('/v1/libraryLabels/' + source.id + ':assign');
-  expect(await writer.sent[1]!.json()).toEqual({ subjectId });
+  expect(await writer.sent[1]!.json()).toEqual({ subjectId, expectedLabelRevision: source.revision });
 });
 
 test('a detach replays the same assignment guard for its removal header and restores only that revision', async () => {
@@ -313,6 +313,8 @@ test('a lost move never advances another row and a cancelled plan retries only i
   expect(writes.map((request) => request.headers.get('idempotency-key'))).toEqual(
     [command.key, keys.apply[0], keys.apply[1], keys.cancel, keys.retry[1]].map((key) => JSON.stringify(key)),
   );
-  expect(await writes[1]!.json()).toEqual({ confirmationId });
+  expect(await writes[1]!.json()).toEqual({ confirmationId, item: 0 });
+  expect(await writes[2]!.json()).toEqual({ confirmationId, item: 1 });
+  expect(await writes[3]!.json()).toEqual({ confirmationId });
   expect(await writes.at(-1)!.json()).toEqual({ confirmationId, item: 1 });
 });
