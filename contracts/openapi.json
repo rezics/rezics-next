@@ -108804,6 +108804,46 @@
           },
           {
             "in": "query",
+            "name": "reviewRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "Curator review of this saved revision in BASIC pages of 100. Requires reviewUntil. Continue with the same revision, deadline, filter and sort.",
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewUntil",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 8640000000000000,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "Original review deadline in Unix milliseconds. Requires reviewRevision. Each position expires by this deadline or eight hours after starting, whichever comes first.",
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "readingFrom",
             "required": false,
             "schema": {
@@ -213816,6 +213856,26 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "beforeRevision",
+            "required": false,
+            "schema": {
+              "description": "Start strictly below this revision. Supply the live incarnationId and omit cursor.",
+              "maximum": 2147483646,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "incarnationId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -277540,6 +277600,24 @@
               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "const": "review",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "compareRevisionId",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -277547,130 +277625,263 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "accountLabel": {
-                      "maxLength": 512,
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "authorId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "body": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/text_Document"
-                        },
-                        {
-                          "$ref": "#/components/schemas/blocks_Document"
-                        }
-                      ]
-                    },
-                    "byline": {
+                  "anyOf": [
+                    {
                       "additionalProperties": false,
                       "properties": {
-                        "claimId": {
-                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                          "type": "string"
-                        },
-                        "label": {
-                          "maxLength": 256,
+                        "accountLabel": {
+                          "maxLength": 512,
                           "minLength": 1,
                           "type": "string"
                         },
-                        "subjectId": {
+                        "authorId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "body": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/text_Document"
+                            },
+                            {
+                              "$ref": "#/components/schemas/blocks_Document"
+                            }
+                          ]
+                        },
+                        "byline": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "claimId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "label": {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "subjectId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "claimId",
+                            "subjectId",
+                            "label"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "catalogueId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "documentId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "headRevisionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "licence": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "openingChanged": {
+                          "type": "boolean"
+                        },
+                        "publishedRevisionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "revisionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "sha256": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "subjectIds": {
+                          "items": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "maxItems": 128,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "title": {
+                          "anyOf": [
+                            {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "const": "",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "visibility": {
+                          "enum": [
+                            "draft",
+                            "published"
+                          ],
                           "type": "string"
                         }
                       },
                       "required": [
-                        "claimId",
-                        "subjectId",
-                        "label"
+                        "title",
+                        "body",
+                        "licence",
+                        "subjectIds",
+                        "catalogueId",
+                        "documentId",
+                        "revisionId",
+                        "sha256",
+                        "authorId",
+                        "headRevisionId",
+                        "visibility"
                       ],
-                      "type": [
-                        "object",
-                        "null"
-                      ]
+                      "type": "object"
                     },
-                    "catalogueId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "documentId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "headRevisionId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "licence": {
-                      "maxLength": 128,
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "openingChanged": {
-                      "type": "boolean"
-                    },
-                    "publishedRevisionId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "revisionId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "sha256": {
-                      "pattern": "^[0-9a-f]{64}$",
-                      "type": "string"
-                    },
-                    "subjectIds": {
-                      "items": {
-                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                        "type": "string"
-                      },
-                      "maxItems": 128,
-                      "type": "array",
-                      "uniqueItems": true
-                    },
-                    "title": {
-                      "anyOf": [
-                        {
-                          "maxLength": 256,
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        {
-                          "const": "",
-                          "type": "string"
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "accountLabel": {
+                                "maxLength": 512,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "authorId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "byline": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "claimId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "maxLength": 256,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "subjectId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "claimId",
+                                  "subjectId",
+                                  "label"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "catalogueId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "documentId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "headRevisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "licence": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "openingChanged": {
+                                "type": "boolean"
+                              },
+                              "publishedRevisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "sha256": {
+                                "pattern": "^[0-9a-f]{64}$",
+                                "type": "string"
+                              },
+                              "subjectIds": {
+                                "items": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "maxItems": 128,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "title": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 256,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "visibility": {
+                                "enum": [
+                                  "draft",
+                                  "published"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "licence",
+                              "subjectIds",
+                              "catalogueId",
+                              "documentId",
+                              "revisionId",
+                              "sha256",
+                              "authorId",
+                              "headRevisionId",
+                              "visibility"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 2,
+                          "minItems": 1,
+                          "type": "array"
                         }
-                      ]
-                    },
-                    "visibility": {
-                      "enum": [
-                        "draft",
-                        "published"
+                      },
+                      "required": [
+                        "items"
                       ],
-                      "type": "string"
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "title",
-                    "body",
-                    "licence",
-                    "subjectIds",
-                    "catalogueId",
-                    "documentId",
-                    "revisionId",
-                    "sha256",
-                    "authorId",
-                    "headRevisionId",
-                    "visibility"
-                  ],
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -403444,6 +403655,26 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "Start strictly below this revision under current access. Omit cursor when setting it.",
+              "~elyTyp": 1
             }
           }
         ],

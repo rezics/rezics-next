@@ -3976,7 +3976,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             body: unknown;
             headers: unknown;
             params: { collectionId: string; };
-            query: { view?: 'BASIC' | 'FULL'; cursor?: string; limit?: string | number; filter?: string; sort?: string; readingFrom?: string; };
+            query: { view?: 'BASIC' | 'FULL'; cursor?: string; limit?: string | number; filter?: string; sort?: string; reviewRevision?: string | number; reviewUntil?: string | number; readingFrom?: string; };
             response: {
               200: { members: ({ subject?: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | { id: string; type: string; label: string; } | null; kind: 'dynamic'; subjectId: string; facts?: Record<string, ({ kind: 'item'; id: string; labels: Record<string, string>; } | { kind: 'time'; year: number; month?: number; day?: number; } | { kind: 'quantity'; amount: string; unit: string; } | { kind: 'code'; value: string; })[]>; } | { subject?: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | { id: string; type: string; label: string; } | null; id: string; target: { family: 'subject'; id: string; subjectOwner: 'library'; } | { family: 'conversation' | 'post' | 'realm' | 'subject' | 'thread' | 'zone'; id: string; } | null; subjectId: string | null; resource?: { family: 'subject'; id: string; subjectOwner: 'library'; title: string | null; threadId?: string; post?: { authorId: string; createdAt: string; isReply: boolean; }; } | { family: 'conversation' | 'post' | 'realm' | 'subject' | 'thread' | 'zone'; id: string; title: string | null; threadId?: string; post?: { authorId: string; createdAt: string; isReply: boolean; }; } | null; destination?: { state: 'unavailable'; } | { context: string; holderId: string; statement: string; series?: { id: string; statement: string; }; language?: string; languageStatement?: string; origin?: { id: string; statement: string; }; state: 'available'; holderTitle: string | null; position: string | null; originUnavailable?: true; }; readingChoice?: 'done' | 'skip'; note: string | null; addedAt: string; facts?: Record<string, ({ kind: 'item'; id: string; labels: Record<string, string>; } | { kind: 'time'; year: number; month?: number; day?: number; } | { kind: 'quantity'; amount: string; unit: string; } | { kind: 'code'; value: string; })[]>; })[]; next: string | null; viewerFacts?: import('../library/contract/index.ts').ViewerPersonalActionsPage; };
               202: { preparing: true; };
@@ -10428,7 +10428,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             body: unknown;
             headers: unknown;
             params: { subjectId: string; };
-            query: { cursor?: string; limit?: number; };
+            query: { cursor?: string; limit?: number; beforeRevision?: number; incarnationId?: string; };
             response: {
               200: { incarnationId: string | null; currentRevision: number; changes: { revision: number; priorRevision: number | null; beforeState: string | null; beforeProfilePin: { provenance: 'profile'; releaseDigest: string; acceptingType: string; profileId: string; } | null; afterState: string; afterProfilePin: { provenance: 'profile'; releaseDigest: string; acceptingType: string; profileId: string; }; commandId: string; commandKind: 'library.entry.put' | 'library.entry.state.restore'; changedAt: string; }[]; coverage: 'complete' | 'partial' | 'unknown'; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -13247,9 +13247,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               body: unknown;
               headers: unknown;
               params: { catalogueId: string; documentId: string; };
-              query: { revisionId?: string; };
+              query: { revisionId?: string; view?: 'review'; compareRevisionId?: string; };
               response: {
-                200: { catalogueId: string; documentId: string; revisionId: string; sha256: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; title: string; byline?: { claimId: string; subjectId: string; label: string; } | null; accountLabel?: string; authorId: string; headRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; };
+                200: { catalogueId: string; documentId: string; revisionId: string; sha256: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; title: string; byline?: { claimId: string; subjectId: string; label: string; } | null; accountLabel?: string; authorId: string; headRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; } | { items: { catalogueId: string; documentId: string; revisionId: string; sha256: string; licence: string; subjectIds: string[]; title: string; byline?: { claimId: string; subjectId: string; label: string; } | null; accountLabel?: string; authorId: string; headRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; }[]; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -19973,7 +19973,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             body: unknown;
             headers: unknown;
             params: { id: string; };
-            query: { limit?: string | number; cursor?: string; };
+            query: { limit?: string | number; cursor?: string; beforeRevision?: string | number; };
             response: {
               200: { revisions: { revision: number; kind: string; release: string; terms?: { field: 'aliases' | 'descriptions' | 'labels'; languages: string[]; }[]; source: { source: string; external_id: string; record_revision: string; digest: string; converter_revision: string; field_group: 'cover' | 'facts' | 'summary'; } | { kind: 'agent'; subject: string; } | null; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'>;
