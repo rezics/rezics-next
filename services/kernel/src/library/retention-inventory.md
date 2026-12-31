@@ -194,6 +194,16 @@ Library cleanup does not run broad SQL over shared stores. `core.receipt` can re
 
 Logs, caches, exports, replicas and backups have no complete Library-specific inventory or enforced account-erasure deadline. These are explicit custody gaps. A tombstone, `state = 'deleted'`, or exhaustion of Library-native rows does not support a blanket physical-erasure claim while those gaps remain. See the [Access deletion policy](../access/erasure-contract.md#account-deletion-policy) and [Access retention inventory](../access/retention-contract.md#retention-inventory) for the shared authority boundary and shared-store coverage; the detailed Library table/locator inventory remains here.
 
+## Hosted reading checkpoints
+
+Saving, clearing and restoring a checkpoint each create one command receipt (4007–4009) and
+one `com.rezics.library.hosted-reading.changed.v1` event. Both retain the original owner and
+authorization roles. The [receiving owner](hosted-reading-history.ts) checks the client, actor,
+delegation and digest of the exact command before retiring its response. A restore binds the
+consumed trash episode. The event retains the revision needed to verify a clear. A missing or
+different original, an unexpected listener or a prior minimization with no receiving proof
+keeps the copy pending. Rereading the current checkpoint cannot prove this history.
+
 ## Progress record receipts
 
 [Session records](command-support.ts) guard the owner and every verified Access identity before receipt lookup.

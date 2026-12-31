@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { libraryCommandReceiptDigest } from '../../src/library/command-receipt-digest.ts';
+import { matchesHostedReadingReceipt } from '../../src/library/hosted-reading-history.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import {
   addressFromRow,
@@ -98,6 +100,34 @@ test('clear requires the stored revision fence', () => {
   });
   expect(() => validateHostedReadingClear({ subjectId: id, expectedRevision: null })).toThrow(ProblemError);
   expect(() => validateHostedReadingClear({ subjectId: id, expectedRevision: '0' })).toThrow(ProblemError);
+});
+
+test('hosted reading history binds a delegated save and the exact consumed restore episode', () => {
+  const actorId = '00000000-0000-7000-8000-000000000002';
+  const principal = { kind: 'account' as const, id: actorId };
+  const mobile = { clientId: 'reader-mobile', requestedBy: null };
+  const delegated = { ...mobile, requestedBy: `urn:rezics:request:${id}:${crypto.randomUUID()}` };
+  const save = 'library.hosted_reading.save';
+  const input = validateHostedReadingSave(saveBody({ expectedRevision: '9007199254740992' }));
+  const { subjectId, expectedRevision, ...address } = input;
+  const revision = (BigInt(expectedRevision) + 1n).toString();
+  const saved = { subjectId, revision, address };
+  const digest = libraryCommandReceiptDigest({ principal, basis: delegated }, save, input);
+  expect(matchesHostedReadingReceipt(save, actorId, delegated, subjectId, revision, saved, digest)).toBeTrue();
+  expect(matchesHostedReadingReceipt(save, actorId, mobile, subjectId, revision, saved, digest)).toBeFalse();
+  expect(matchesHostedReadingReceipt(save, actorId, delegated, subjectId, expectedRevision, saved, digest)).toBeFalse();
+
+  const restore = 'library.hosted_reading.restore';
+  const deletionId = crypto.randomUUID();
+  const receipt = { restored: true, deletionId };
+  const original = libraryCommandReceiptDigest(
+    { principal, basis: mobile },
+    restore,
+    { kind: 'library_hosted_reading', id: subjectId, deletionId },
+  );
+  expect(matchesHostedReadingReceipt(restore, actorId, mobile, subjectId, '3', receipt, original)).toBeTrue();
+  const wrongEpisode = { ...receipt, deletionId: crypto.randomUUID() };
+  expect(matchesHostedReadingReceipt(restore, actorId, mobile, subjectId, '3', wrongEpisode, original)).toBeFalse();
 });
 
 test('stored rows round-trip the exact address without substituting a later publication', () => {

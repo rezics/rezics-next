@@ -258,8 +258,12 @@ export function createLibraryCommandRunner(config: {
       : undefined;
     // Capture original command identity before any permission preparation awaits.
     const commandInput = followPlan?.original.input ?? plan?.original.input ?? request.input;
-    const progressOwner =
-      request.kind === 'progress_session.record' || request.kind === 'progress_session.start'
+    const readingOwner =
+      request.kind === 'progress_session.record' ||
+      request.kind === 'progress_session.start' ||
+      request.kind === 'library.hosted_reading.save' ||
+      request.kind === 'library.hosted_reading.clear' ||
+      request.kind === 'library.hosted_reading.restore'
         ? [{ accountRoute: route, accountId: owner.accountId, roles: ACCOUNT_ROLE_BITS.owner }]
         : undefined;
     const native = config.access
@@ -329,11 +333,11 @@ export function createLibraryCommandRunner(config: {
           if (!receiptOnly) await authorizePrepared?.(tx, attempt);
           if (native && (await native.authorize(tx, attempt, evidence)) !== 'execute') throw new GrantDeniedError();
           if (receiptOnly) await authorizePrepared?.(tx, attempt);
-          if (progressOwner) {
+          if (readingOwner) {
             // Exact replays return before the fresh body. Hold every verified identity through that read.
             const identities = commandHistoryIdentityAccounts(tx);
             if (!identities.length) throw new GrantDeniedError();
-            const scope = unionHistoryScope('command-receipt/v1', progressOwner, identities);
+            const scope = unionHistoryScope('command-receipt/v1', readingOwner, identities);
             await guardHistoryAccounts(tx, attempt.partition, scope.accounts);
           }
           return receiptOnly ? 'receipt-only' : 'execute';
@@ -361,10 +365,10 @@ export function createLibraryCommandRunner(config: {
           },
           async (tx, command) => {
             // The shelf gate itself can initialize rows. History adds this attempt's verified identity roles.
-            if (progressOwner)
+            if (readingOwner)
               await declareCommandHistory(tx, request.kind, {
-                response: { artifactType: 'command-receipt/v1', accounts: progressOwner },
-                events: [{ artifactType: 'outbox-event/v1', accounts: progressOwner }],
+                response: { artifactType: 'command-receipt/v1', accounts: readingOwner },
+                events: [{ artifactType: 'outbox-event/v1', accounts: readingOwner }],
               });
             const enter = () => enterShelfWrite(tx, { route, accountId: owner.accountId });
             if (plan) await consumeSessionWork('shelf-gate', sessionShelfWork(route, owner.accountId, false), enter);

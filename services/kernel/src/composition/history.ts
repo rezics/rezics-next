@@ -11,6 +11,7 @@ import { bindNativeRecordSourceSetProducer, bindProgressRecordOwner } from '../h
 import type { HistoryRegistry } from '../history/contract/index.ts';
 import { lockRatingImportRelease } from '../library/erasure-import-receipts.ts';
 import { registerCollectionPublicationConsumers } from '../library/erasure-publication-history.ts';
+import { registerHostedReadingHistory } from '../library/hosted-reading-history.ts';
 import { isWebsiteProgressRecordReceipt } from '../library/progress-record-receipt.ts';
 import { registerOpeningHistoryConsumers } from '../openings/history.ts';
 import { registerRatingHistoryConsumers } from '../rating/erasure-history.ts';
@@ -43,6 +44,7 @@ function registerMainHistoryConsumers(history: HistoryRegistry) {
   registerCommunityHistoryConsumers(history);
   registerContentHistoryConsumers(history);
   registerCollectionPublicationConsumers(history);
+  registerHostedReadingHistory(history);
   registerOpeningHistoryConsumers(history);
   registerRatingHistoryConsumers(history, lockRatingImportRelease, verifyRatingContinuation);
   registerRecentHistoryConsumers(history);

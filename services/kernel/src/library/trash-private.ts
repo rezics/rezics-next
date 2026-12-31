@@ -247,7 +247,7 @@ export const privateTrash: TrashAdapter = {
         ctx.actor,
         {
           action,
-          kind: 'library.trash.restore',
+          kind: item.kind === 'library_hosted_reading' ? 'library.hosted_reading.restore' : 'library.trash.restore',
           input: { kind: item.kind, id: item.id, deletionId: item.deletionId },
           requestKey: ctx.idempotencyKey,
           deadline: ctx.deadline,
@@ -258,7 +258,11 @@ export const privateTrash: TrashAdapter = {
           const result = await apply(tx, item, ctx, authoritativeTimeValue(command.time), saved);
           if (saved.kind !== 'library_workspace' && !(await release.run(tx, locator(item))))
             throw new ProblemError('conflict');
-          return result;
+          // A native restore exposes only command coordinates. Retain the consumed
+          // episode in its private receipt so History can verify the original digest.
+          return saved.kind === 'library_hosted_reading'
+            ? { ...result, value: { ...result.value, deletionId: item.deletionId } }
+            : result;
         },
       );
     } catch (error) {

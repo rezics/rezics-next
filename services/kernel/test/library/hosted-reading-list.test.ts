@@ -2,6 +2,9 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { hostedReadingFixture, withChapterBodyReads, type ChapterBodyReads } from './support/hosted-reading-fixture.ts';
+import { encodeReceiptKey, receiptKeysFor } from '../../src/command/receipt-key.ts';
+import { ACCOUNT_ROLE_BITS as bits, encodeLocator } from '../../src/history/contract/index.ts';
+import { matchesHostedReadingReceipt } from '../../src/library/hosted-reading-history.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readHostedReadingExportPage } from '../../src/library/hosted-reading.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
@@ -454,6 +457,67 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     { other: true, key: 'hosted-reading-clear-five' },
   );
   expect(clearedFive.status, JSON.stringify(clearedFive.value)).toBe(200);
+
+  // Clearing removed the live checkpoint. Both historical originals must still
+  // bind the exact actor, command and event without reading that checkpoint.
+  const partition = partitionOf(ownerRoute);
+  const principal = { kind: 'account' as const, id: ownerId };
+  for (const [kind, kindId, key] of [
+    ['library.hosted_reading.save', 4007, 'hosted-reading-save-five'],
+    ['library.hosted_reading.clear', 4008, 'hosted-reading-clear-five'],
+  ] as const) {
+    const stored = encodeReceiptKey(receiptKeysFor(f.native.pool), kind, principal, key);
+    const [, version, token] = stored.split('.');
+    const row = (
+      await f.native.pool.query(
+        `SELECT r.position, r.response, encode(r.request_digest,'hex') AS digest, b.client_id, b.requested_by,
+                o.data->>'revision' AS revision
+         FROM core.receipt r
+         JOIN editorial.write_basis b USING(partition_no,epoch,position,transaction_id,principal_kind,principal_id)
+         JOIN core.outbox o USING(partition_no,epoch,position)
+         WHERE r.partition_no=$1 AND r.principal_id=$2 AND r.principal_kind='account' AND r.command_kind=$3
+           AND r.idempotency_key=$4 AND r.history_kind_id=$5 AND r.history_roles=1 AND o.history_roles=1
+           AND o.event_seq=0 AND o.event_count=1 AND o.subject=r.principal_id::text
+           AND o.type='com.rezics.library.hosted-reading.changed.v1' AND o.data->>'subjectId'=$6`,
+        [partition, ownerId, kind, stored, kindId, subjectFive],
+      )
+    ).rows[0]!;
+    const basis = { clientId: row.client_id, requestedBy: row.requested_by };
+    const matches = (subject: string) =>
+      matchesHostedReadingReceipt(kind, ownerId, basis, subject, row.revision, row.response, row.digest);
+    expect(matches(subjectFive)).toBeTrue();
+    expect(matches(subjectOne)).toBeFalse();
+    const receipt = encodeLocator({
+      artifactType: 'command-receipt/v1',
+      partitionNo: partition,
+      principalKind: 'account',
+      principalId: ownerId,
+      commandKindId: kindId,
+      keyVersion: Number(version),
+      keyToken: Buffer.from(token!, 'base64url').toString('hex'),
+    });
+    const event = encodeLocator({
+      artifactType: 'outbox-event/v1',
+      partitionNo: partition,
+      position: BigInt(row.position),
+      eventSeq: 0,
+    });
+    const inverse = await f.native.pool.query(
+      `SELECT artifact_type FROM core.history_locator
+       WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 AND roles=$4 AND state='pending'
+         AND ((artifact_type='command-receipt/v1' AND locator=$5) OR (artifact_type='outbox-event/v1' AND locator=$6))
+       ORDER BY artifact_type LIMIT 3`,
+      [
+        partition,
+        ownerRoute,
+        ownerId,
+        bits.owner | bits.actor | bits.principal | bits['acting-human'],
+        Buffer.from(receipt),
+        Buffer.from(event),
+      ],
+    );
+    expect(inverse.rows).toEqual([{ artifact_type: 'command-receipt/v1' }, { artifact_type: 'outbox-event/v1' }]);
+  }
 
   const readingPort = watchHostedReadingPort();
   try {
