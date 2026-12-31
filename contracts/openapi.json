@@ -141766,7 +141766,8 @@
                               "book_plan",
                               "book_shortlist",
                               "book_preview",
-                              "feed_tuning"
+                              "feed_tuning",
+                              "list_order"
                             ],
                             "type": "string"
                           },
@@ -141985,7 +141986,8 @@
                               "book_plan",
                               "book_shortlist",
                               "book_preview",
-                              "feed_tuning"
+                              "feed_tuning",
+                              "list_order"
                             ],
                             "type": "string"
                           },
@@ -142251,7 +142253,8 @@
                         "book_plan",
                         "book_shortlist",
                         "book_preview",
-                        "feed_tuning"
+                        "feed_tuning",
+                        "list_order"
                       ],
                       "type": "string"
                     },
@@ -158014,6 +158017,18 @@
             "name": "targetId",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedAudience",
+            "required": false,
+            "schema": {
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -178969,6 +178984,60 @@
                           "items"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "items": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "number": {
+                                  "maximum": 100,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "maxLength": 180,
+                                  "minLength": 1,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "number",
+                                "title"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "purpose": {
+                            "const": "list_order",
+                            "type": "string"
+                          },
+                          "request": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "ticket": {
+                            "maxLength": 32,
+                            "minLength": 32,
+                            "pattern": "^[0-9a-f]{32}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "ticket",
+                          "request",
+                          "items"
+                        ],
+                        "type": "object"
                       }
                     ]
                   }
@@ -179045,7 +179114,8 @@
                         "book_plan",
                         "book_shortlist",
                         "book_preview",
-                        "feed_tuning"
+                        "feed_tuning",
+                        "list_order"
                       ],
                       "type": "string"
                     },
@@ -179523,6 +179593,60 @@
                           "items"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "items": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "number": {
+                                  "maximum": 100,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "maxLength": 180,
+                                  "minLength": 1,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "number",
+                                "title"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "purpose": {
+                            "const": "list_order",
+                            "type": "string"
+                          },
+                          "request": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "pattern": "\\S",
+                            "type": "string"
+                          },
+                          "ticket": {
+                            "maxLength": 32,
+                            "minLength": 32,
+                            "pattern": "^[0-9a-f]{32}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "ticket",
+                          "request",
+                          "items"
+                        ],
+                        "type": "object"
                       }
                     ]
                   }
@@ -179622,7 +179746,8 @@
                             "book_plan",
                             "book_shortlist",
                             "book_preview",
-                            "feed_tuning"
+                            "feed_tuning",
+                            "list_order"
                           ],
                           "type": "string"
                         },
@@ -261511,6 +261636,14 @@
                           ],
                           "type": "object"
                         },
+                        "destinationVisibility": {
+                          "enum": [
+                            "private",
+                            "unlisted",
+                            "public"
+                          ],
+                          "type": "string"
+                        },
                         "expiresAt": {
                           "type": "string"
                         },
@@ -261979,6 +262112,14 @@
                             "cancelled"
                           ],
                           "type": "object"
+                        },
+                        "destinationVisibility": {
+                          "enum": [
+                            "private",
+                            "unlisted",
+                            "public"
+                          ],
+                          "type": "string"
                         },
                         "expiresAt": {
                           "type": "string"
@@ -262803,6 +262944,14 @@
                           ],
                           "type": "object"
                         },
+                        "destinationVisibility": {
+                          "enum": [
+                            "private",
+                            "unlisted",
+                            "public"
+                          ],
+                          "type": "string"
+                        },
                         "expiresAt": {
                           "type": "string"
                         },
@@ -263274,6 +263423,14 @@
                             "cancelled"
                           ],
                           "type": "object"
+                        },
+                        "destinationVisibility": {
+                          "enum": [
+                            "private",
+                            "unlisted",
+                            "public"
+                          ],
+                          "type": "string"
                         },
                         "expiresAt": {
                           "type": "string"
