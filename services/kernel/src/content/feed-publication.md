@@ -159,7 +159,8 @@ step elects the oldest due home from the two expiry indexes. If the oldest home 
 fenced or moved, or the first step uses its budget, the sweep visits deterministic
 windows of sixteen partitions. Each writable home with due keys gets one transaction
 per round. Repeat only windows that filled a deletion page, after all other windows
-in the round. A later hourly sweep revisits skipped homes.
+in the round. A later hourly sweep revisits skipped homes. The [maintenance sample](../../scripts/placement/README.md#feed-maintenance)
+reports backlog separately for writable and blocked homes.
 
 The workflow reconstructs its place from completed steps and their boolean results.
 A retried window probes committed keys again. A transaction without deletions emits

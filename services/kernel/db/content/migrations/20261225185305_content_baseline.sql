@@ -5841,6 +5841,8 @@ CREATE INDEX conversation_activity_live_prefix_idx ON content.conversation_activ
 
 CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_activity_episode (route, thread_id) WHERE opening;
 
+CREATE INDEX conversation_activity_pending_time_idx ON content.conversation_activity_episode (repair_pending_since, route, thread_id) WHERE (opening AND (repair_pending_since IS NOT NULL));
+
 CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE (included_generation IS NOT NULL);
 
 CREATE INDEX conversation_activity_public_post_page_idx ON content.post (route, thread_id, created_at, post_id) WHERE ((availability = 'available'::text) AND (visibility = 'published'::text) AND (NOT author_erased));

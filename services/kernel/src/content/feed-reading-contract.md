@@ -184,7 +184,8 @@ The separate `coverage_generation` advances on later summary changes, preserving
 `repair_pending_since` starts when an opening first needs repair, including an opening created by direct
 workflow replay. It survives restarts and clears on completion or unrecoverable coverage. The oldest pending
 opening has the earliest such timestamp. `repair_restarts` counts interrupted passes on the opening.
-Inspect those fields with the cursor and end when diagnosing delayed coverage.
+The [maintenance sample](../../scripts/placement/README.md#feed-maintenance) seeks the first
+pending opening by age. Inspect its cursor and end separately when diagnosing delayed coverage.
 `createContentWork` schedules one page per due partition per minute. For a discussion with N public posts
 and no changes to its remaining interval, expect `ceil(N/100)` discussion turns after enumeration.
 Ordinary edits to existing posts and new appends beyond the end add no turns. Other due openings share that

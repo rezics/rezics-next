@@ -56,6 +56,29 @@ can hold relevant locks. Resolve decisions through [Main recovery](../../../plat
 The statement and lock timeouts are five seconds and 500 ms. The reader accepts up to 64 KiB per
 file. It performs no retries. Keep output private even though it carries no user data.
 
+## Feed maintenance
+
+During an authorized inspection of Main, use the [lag query](../../src/content/feed-maintenance-lag.sql)
+with the installed [retention interval](../../src/content/feed-activity.ts) in milliseconds.
+This example uses 30 days. Run it on demand before and after a sweep, never on a request path.
+
+```sh
+PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=5s -c lock_timeout=500ms' \
+  psql -X -v ON_ERROR_STOP=1 -v retention_ms=2592000000 -f services/kernel/src/content/feed-maintenance-lag.sql
+```
+
+- Require `missing_homes = 0` to interpret the whole inventory. A timeout gives no observation.
+- Compare the count of writable homes with due work and the oldest overdue age in seconds
+  independently of blocked homes. Two expired sources in the same home count once.
+  An empty category has no age. A zero age can mean a row is due right now.
+- `oldest_repair_seconds` and `repair_restarts` refer to the same oldest pending discussion.
+  Both are null when no opening awaits repair. A new oldest opening can replace the previous
+  one between samples. Unrecoverable discussions need separate source review.
+
+The query uses at most two ordered expiry probes per home and one partial-index seek for the
+oldest pending repair. It returns a single aggregate row. Neither recent scheduling activity
+nor progress in a different home can clear the blocked count.
+
 ## Affected operations
 
 A fence can affect readers outside its home. [Placement policy](../../../../docs/architecture/scale.md#placement-dependencies)

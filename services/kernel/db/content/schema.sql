@@ -13325,6 +13325,13 @@ CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_ac
 
 
 --
+-- Name: conversation_activity_pending_time_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_activity_pending_time_idx ON content.conversation_activity_episode USING btree (repair_pending_since, route, thread_id) WHERE (opening AND (repair_pending_since IS NOT NULL));
+
+
+--
 -- Name: conversation_activity_public_latest_idx; Type: INDEX; Schema: content; Owner: -
 --
 

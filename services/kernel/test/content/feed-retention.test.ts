@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
-import { createFeedActivityStore, type ActivityRef } from '../../src/content/feed-activity.ts';
+import { createFeedActivityStore, FEED_RETENTION_MS, type ActivityRef } from '../../src/content/feed-activity.ts';
+import { nativeQueryValues } from '../../src/database/native-source-query.ts';
+import lag from '../../src/content/feed-maintenance-lag.sql';
 import { expireFeedPage, sweepFeedRetention } from '../../src/content/feed-work.ts';
 import { newId } from '../../src/route/route.ts';
 import { openGrowthDatabase } from '../support/growth-capture.ts';
@@ -8,6 +10,10 @@ test('feed retention drains writable homes across a blocked head, replay and rec
   const db = await openGrowthDatabase();
   const first = 673,
     second = 3661;
+  const sample = async () => {
+    const args = nativeQueryValues(lag, { retention_ms: BigInt(FEED_RETENTION_MS) });
+    return (await db.admin.query(lag.sql, args)).rows[0]!;
+  };
   const outbox = async () =>
     (
       await db.admin.query<{ partition_no: number }>(
@@ -77,6 +83,9 @@ test('feed retention drains writable homes across a blocked head, replay and rec
     await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [first]);
     try {
       expect(await expireFeedPage(db.pool)).toBe(true);
+      const both = await sample();
+      expect(both).toMatchObject({ writable_due: 1, blocked_due: 1 });
+      expect(both.blocked_overdue_seconds).toBeGreaterThan(both.writable_overdue_seconds);
       // Interrupt after the first committed window, before its result is recorded.
       expect(await expireFeedPage(db.pool, second)).toBe(true);
       expect(await rows('activity', second)).toBe(129);
@@ -85,6 +94,7 @@ test('feed retention drains writable homes across a blocked head, replay and rec
         [first],
       );
       await sweepFeedRetention((home) => expireFeedPage(db.pool, home));
+      expect(await sample()).toMatchObject({ writable_due: 0, blocked_due: 1, writable_overdue_seconds: null });
       expect(await rows('activity', second)).toBe(0);
       expect(await rows('inbox', second)).toBe(1);
       expect(await rows('activity', first)).toBe(131);
@@ -103,6 +113,7 @@ test('feed retention drains writable homes across a blocked head, replay and rec
     expect(await rows('activity', first)).toBe(1);
     expect(await rows('inbox', first)).toBe(0);
     expect(await expireFeedPage(db.pool)).toBe(false);
+    expect(await sample()).toMatchObject({ writable_due: 0, blocked_due: 0, blocked_overdue_seconds: null });
     // A later sweep discovers an already visited home even following an empty page.
     await seed(first, 'inbox', 1, '2003-01-01');
     await Promise.all([expireFeedPage(db.pool), expireFeedPage(db.pool)]);
