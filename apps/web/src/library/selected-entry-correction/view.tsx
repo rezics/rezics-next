@@ -31,7 +31,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 
-const button = 'ui-control';
+const button = 'ui-control h-auto max-w-full whitespace-normal';
 export const correctionOperations = [
   'library_entry_annotation_correction.create',
   'library_entry_annotation_correction.confirm_item',
@@ -45,7 +45,7 @@ export async function openCorrection(
   refreshEntries: () => Promise<void>,
 ) {
   if (!viewer || !current()) return;
-  const identity = await captureCorrectionSender();
+  const identity = await captureCorrectionSender().catch(() => null);
   if (!current() || !identity || identity.viewer !== viewer) return;
   return new SelectedCorrection(
     {
@@ -168,6 +168,7 @@ export function CorrectionVisit({
   const [draft, setDraft] = useState(initialDraft);
   const [controller, setController] = useState<SelectedCorrection | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const alive = useRef(true);
   const current = () => alive.current && isCurrent();
   const latest = useRef({ current, controller });
@@ -220,9 +221,11 @@ export function CorrectionVisit({
   const review = async () => {
     if (!current() || lease.current || preparing) return;
     setPreparing(true);
+    setUnavailable(false);
     try {
       const visit = makeController ? makeController(current) : await openCorrection(viewer, current, refreshEntries);
-      if (!current() || !visit) return;
+      if (!current()) return;
+      if (!visit) return setUnavailable(true);
       setController(visit);
       await visit.create(correctionInput(selection, draft));
     } finally {
@@ -244,6 +247,7 @@ export function CorrectionVisit({
           </div>
           {issues.note ? <p role="alert">{m.library_selected_correction_note_error()}</p> : null}
           {issues.priority ? <p role="alert">{m.library_annotation_priority_error()}</p> : null}
+          {unavailable && <p role="alert">{m.ai_handoff_library_verify_error()}</p>}
           <Button
             variant="outline"
             className={button}
@@ -268,6 +272,11 @@ export function CorrectionVisit({
   );
 }
 
+function operationName(operation: CorrectionDraft['priority']) {
+  if (operation === 'preserve') return m.library_annotation_unchanged();
+  return operation === 'clear' ? m.library_annotation_clear() : m.library_annotation_set();
+}
+
 function OperationField({
   field,
   draft,
@@ -280,11 +289,10 @@ function OperationField({
   disabled: boolean;
 }) {
   const id = useId();
-  const fieldOperationOptions = [
-    { value: 'preserve', label: m.library_annotation_unchanged() },
-    { value: 'set', label: m.library_annotation_set() },
-    { value: 'clear', label: m.library_annotation_clear() },
-  ];
+  const fieldOperationOptions = (['preserve', 'set', 'clear'] as const).map((value) => ({
+    value,
+    label: operationName(value),
+  }));
   return (
     <div className="min-w-0 space-y-2">
       <Field className="min-w-0 gap-2">
@@ -356,9 +364,13 @@ export function CorrectionReview({
 }) {
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const heading = useRef<HTMLHeadingElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, [state.page?.epoch, state.page?.page]);
+  useEffect(() => {
+    if (!state.busy) notice.current?.focus();
+  }, [state.busy, state.uncertain, state.cancellation, state.rejected, state.readFailed]);
   const run = async (action: () => Promise<void>) => {
     if (lease.current) return;
     const owner = Symbol();
@@ -376,36 +388,47 @@ export function CorrectionReview({
     }
   };
   const page = state.page;
+  const status = state.cancellation?.state ?? page?.state;
+  const pending = state.uncertain ? state.command : null;
+  const retry = () => void run(() => controller.retry());
   return (
     <div className="min-w-0 space-y-4">
       <h4 tabIndex={-1} ref={heading}>
         {m.library_annotation_review_title()}
       </h4>
-      {state.uncertain ? <p role="alert">{m.library_annotation_unresolved_departure()}</p> : null}
-      {state.rejected ? <p role="alert">{m.library_selected_correction_rejected()}</p> : null}
-      {state.cancellation ? (
-        <p role="status">
-          {m.library_selected_correction_cancel()} · {state.cancellation.state}
-        </p>
-      ) : null}
-      {state.command && state.command.kind !== 'create' ? (
-        <Button
-          variant="outline"
-          className={button}
-          disabled={state.busy}
-          onClick={() => void run(() => controller.retry())}
-        >
-          {state.command.kind === 'cancel' ? m.library_retry_cancellation() : m.library_selected_correction_retry()}
-        </Button>
-      ) : null}
-      {state.command?.kind === 'create' && state.uncertain ? (
-        <p role="status">{m.library_selected_correction_create_unknown()}</p>
-      ) : null}
+      {(pending?.kind === 'create' ||
+        pending?.kind === 'cancel' ||
+        state.rejected ||
+        state.readFailed ||
+        status === 'cancelled') && (
+        <div tabIndex={-1} ref={notice} className="space-y-2 wrap-anywhere">
+          {status === 'cancelled' && <p role="status">{m.library_bulk_recovery_cancel_accepted()}</p>}
+          {state.readFailed && <p role="alert">{m.ai_handoff_correction_read_failed()}</p>}
+          {state.rejected && <p role="alert">{m.library_selected_correction_rejected()}</p>}
+          {pending?.kind === 'create' && <p role="alert">{m.library_selected_correction_create_unknown()}</p>}
+          {pending?.kind === 'cancel' && (
+            <>
+              <p role="alert">{m.library_bulk_recovery_cancel_uncertain()}</p>
+              <Button variant="outline" className={button} disabled={state.busy} onClick={retry}>
+                {m.library_retry_cancellation()}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       {page ? (
         <>
           <p>
-            {m.library_selected_correction_page({ page: page.page + 1, count: page.pageCount })} · {page.state} ·{' '}
-            {page.expiresAt}
+            {m.library_selected_correction_page({ page: page.page + 1, count: page.pageCount })}
+            {status === 'open' &&
+              ' · ' +
+                m.ai_handoff_correction_expires({
+                  time: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
+                    new Date(page.expiresAt),
+                  ),
+                })}
+            {status === 'confirmed' && ' · ' + m.library_bulk_recovery_phase_completed()}
+            {status === 'expired' && ' · ' + m.library_bulk_recovery_phase_expired()}
           </p>
           {page.items.map((item, index) => (
             <Comparison
@@ -417,24 +440,32 @@ export function CorrectionReview({
               page={page}
               index={index}
               current={state.current[item.selected.subjectId]}
-              disabled={state.busy || !!state.command || !!state.cancellation}
+              disabled={state.busy || !!state.command || !!state.cancellation || state.readFailed}
+              open={status === 'open'}
+              retry={
+                !state.busy && pending?.kind === 'confirm' && pending.body.position === page.page * 4 + index
+                  ? retry
+                  : null
+              }
               confirm={() => void run(() => controller.confirm(page.page * 4 + index))}
             />
           ))}
-          <nav aria-label={m.library_selected_correction_pages()} className="flex flex-wrap gap-2">
-            {Array.from({ length: page.pageCount }, (_, number) => (
-              <Button
-                key={number}
-                aria-current={number === page.page ? 'page' : undefined}
-                variant="outline"
-                className={button}
-                disabled={state.busy}
-                onClick={() => void controller.reopen(number)}
-              >
-                {number + 1}
-              </Button>
-            ))}
-          </nav>
+          {page.pageCount > 1 && (
+            <nav aria-label={m.library_selected_correction_pages()} className="flex flex-wrap gap-2">
+              {Array.from({ length: page.pageCount }, (_, number) => (
+                <Button
+                  key={number}
+                  aria-current={number === page.page ? 'page' : undefined}
+                  variant="outline"
+                  className={button}
+                  disabled={state.busy || !!state.command}
+                  onClick={() => void controller.reopen(number)}
+                >
+                  {number + 1}
+                </Button>
+              ))}
+            </nav>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className={button} disabled={state.busy} onClick={() => void controller.reopen()}>
               {m.library_selected_correction_reopen()}
@@ -442,8 +473,11 @@ export function CorrectionReview({
             <Button
               variant="outline"
               className={button}
-              disabled={state.busy || page.state !== 'open' || !!state.cancellation}
-              onClick={() => void run(() => controller.cancel())}
+              disabled={state.busy || !!state.command || page.state !== 'open' || !!state.cancellation}
+              onClick={() => {
+                // Native cancellation reconciles an outstanding edit. Only explicit Retry may do that here.
+                if (!controller.snapshot().command) void run(() => controller.cancel());
+              }}
             >
               {m.library_selected_correction_cancel()}
             </Button>
@@ -460,6 +494,8 @@ function Comparison({
   index,
   current,
   disabled,
+  open,
+  retry,
   confirm,
 }: {
   title: ReactNode;
@@ -467,15 +503,44 @@ function Comparison({
   index: number;
   current: ReturnType<SelectedCorrection['snapshot']>['current'][string] | undefined;
   disabled: boolean;
+  open: boolean;
+  retry: (() => void) | null;
   confirm: () => void;
 }) {
   const item = page.items[index]!;
+  const result = useRef<HTMLDivElement>(null);
+  const prior = useRef(item.outcome);
+  const interrupted = !!retry;
+  useEffect(() => {
+    if (!interrupted && prior.current === item.outcome) return;
+    prior.current = item.outcome;
+    result.current?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => result.current?.scrollIntoView({ block: 'center' }));
+    return () => cancelAnimationFrame(frame);
+  }, [item.outcome, interrupted]);
   return (
     <article className="min-w-0 space-y-3 border-t border-border pt-3">
-      <h5 className="wrap-anywhere font-medium">{title}</h5>
-      <p role="status">
-        {item.eligibility} · {item.outcome}
-      </p>
+      <div ref={result} tabIndex={-1} className="space-y-2">
+        <h5 className="wrap-anywhere font-medium">{title}</h5>
+        {retry ? (
+          <>
+            <p role="alert">{m.ai_handoff_correction_uncertain()}</p>
+            <Button variant="outline" className={button} onClick={retry}>
+              {m.library_selected_correction_retry()}
+            </Button>
+          </>
+        ) : (
+          <p role="status">
+            {item.outcome === 'accepted'
+              ? m.library_annotation_saved()
+              : item.outcome === 'unchanged'
+                ? m.library_bulk_status_no_change()
+                : open && item.eligibility === 'ready' && item.outcome === 'not-started'
+                  ? m.ai_handoff_correction_pending()
+                  : m.ai_handoff_correction_skipped()}
+          </p>
+        )}
+      </div>
       {item.current && item.operation ? (
         <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
           <div>
@@ -488,7 +553,7 @@ function Comparison({
           </div>
           <div>
             <dt>
-              {m.library_annotation_proposed()} · {item.operation.note.op}
+              {m.library_annotation_proposed()} · {operationName(item.operation.note.op)}
             </dt>
             <dd>
               <AnnotationNote value={intended(item.current.note, item.operation.note)} />
@@ -504,16 +569,14 @@ function Comparison({
           </div>
           <div>
             <dt>
-              {m.library_annotation_proposed()} · {item.operation.priority.op}
+              {m.library_annotation_proposed()} · {operationName(item.operation.priority.op)}
             </dt>
             <dd>
               <AnnotationPriority value={intended(item.current.priority, item.operation.priority)} />
             </dd>
           </div>
         </dl>
-      ) : (
-        <p>{m.library_selected_correction_fresh_review()}</p>
-      )}
+      ) : null}
       {current?.kind === 'ready' ? (
         <div>
           <p>{m.library_selected_correction_current()}</p>
@@ -523,15 +586,14 @@ function Comparison({
       ) : (
         <p>{m.library_subject_unavailable()}</p>
       )}
-      {item.eligibility !== 'ready' ? <p>{m.library_selected_correction_fresh_review()}</p> : null}
-      <Button
-        variant="outline"
-        className={button}
-        disabled={disabled || page.state !== 'open' || item.eligibility !== 'ready' || item.outcome !== 'not-started'}
-        onClick={confirm}
-      >
-        {m.library_selected_correction_confirm()}
-      </Button>
+      {item.eligibility !== 'ready' || item.outcome === 'stale' || item.outcome === 'unavailable' ? (
+        <p>{m.library_selected_correction_fresh_review()}</p>
+      ) : null}
+      {open && !retry && item.eligibility === 'ready' && item.outcome === 'not-started' && (
+        <Button variant="outline" className={button} disabled={disabled} onClick={confirm}>
+          {m.library_selected_correction_confirm()}
+        </Button>
+      )}
     </article>
   );
 }

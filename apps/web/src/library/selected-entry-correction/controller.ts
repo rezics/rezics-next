@@ -12,6 +12,7 @@ export type CorrectionState = {
   command: CorrectionCommand | null;
   busy: boolean;
   uncertain: boolean;
+  readFailed: boolean;
   rejected: number | null;
   current: Readonly<Record<string, PrivateEntryRead>>;
 };
@@ -24,6 +25,7 @@ export class SelectedCorrection {
     command: null,
     busy: false,
     uncertain: false,
+    readFailed: false,
     rejected: null,
     current: {},
   };
@@ -57,6 +59,7 @@ export class SelectedCorrection {
       command: null,
       busy: false,
       uncertain: false,
+      readFailed: false,
       rejected: null,
       current: {},
     };
@@ -88,17 +91,22 @@ export class SelectedCorrection {
   async reopen(pageNumber = this.state.page?.page ?? 0) {
     const page = this.state.page;
     if (!this.current() || this.state.busy || !page) return;
-    this.update({ busy: true, rejected: null });
+    this.update({ busy: true, rejected: null, readFailed: false });
     try {
-      const result = await this.port.read(page.reviewId, pageNumber);
-      if (!this.current()) return;
-      if (result.kind === 'ready') {
-        this.update({ page: result.value, current: {} });
-        await this.readCurrent(result.value);
-      } else if (result.kind === 'rejected') this.update({ rejected: result.status });
+      await this.readPage(page.reviewId, pageNumber);
     } finally {
       this.update({ busy: false });
     }
+  }
+  private async readPage(reviewId: string, page: number) {
+    const result = await this.port.read(reviewId, page).catch(() => ({ kind: 'uncertain' as const }));
+    if (!this.current()) return;
+    if (result.kind !== 'ready') {
+      this.update({ readFailed: true, current: {} });
+      return;
+    }
+    this.update({ page: result.value, current: {} });
+    await this.readCurrent(result.value);
   }
   async retry() {
     if (!this.current() || this.state.busy || !this.state.command || this.state.command.kind === 'create') return;
@@ -122,15 +130,20 @@ export class SelectedCorrection {
     // Only this native four-item page is read. A stale/recreated identity cannot disclose current replacement facts.
     for (const item of page.items) {
       if (!this.current()) return;
-      values[item.selected.subjectId] =
-        item.current === null ? { kind: 'unavailable' } : await this.port.personal(item.selected.subjectId);
+      const id = item.selected.subjectId;
+      values[id] =
+        item.current === null
+          ? { kind: 'unavailable' }
+          : await this.port.personal(id).catch(() => ({ kind: 'unavailable' as const }));
     }
     this.update({ current: values });
   }
   private async dispatch(command: CorrectionCommand) {
-    this.update({ command, busy: true, uncertain: false, rejected: null });
+    this.update({ command, busy: true, uncertain: false, readFailed: false, rejected: null });
     try {
-      const result = await this.port.send(command);
+      // The browser can lose the Web response even after the native command committed.
+      // Only a failed send is uncertain. Later read failures must preserve the receipt.
+      const result = await this.port.send(command).catch(() => ({ kind: 'uncertain' as const }));
       if (!this.current()) return;
       if (result.kind === 'uncertain') {
         this.update({ uncertain: true });
@@ -150,11 +163,7 @@ export class SelectedCorrection {
       } else {
         this.update({ cancellation: result.value });
         const page = this.state.page!;
-        const reopened = await this.port.read(page.reviewId, page.page);
-        if (reopened.kind === 'ready') {
-          this.update({ page: reopened.value, current: {} });
-          await this.readCurrent(reopened.value);
-        }
+        await this.readPage(page.reviewId, page.page);
       }
     } finally {
       this.update({ busy: false });

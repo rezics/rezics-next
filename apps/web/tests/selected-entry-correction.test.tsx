@@ -140,6 +140,26 @@ test('an unavailable native row retires earlier readback while another row is st
   expect(visit.snapshot().current[selected.subjectId]).toEqual({ kind: 'unavailable' });
 });
 
+test('a lost review response remains unconfirmed and cannot trigger a blind retry', async () => {
+  let sends = 0;
+  const visit = new SelectedCorrection(
+    {
+      send: async () => {
+        sends++;
+        throw new TypeError('Lost response');
+      },
+      read: async () => ({ kind: 'uncertain' }),
+      personal: async () => ({ kind: 'unavailable' }),
+    },
+    () => true,
+    async () => {},
+  );
+  await visit.create([{ ...selected, note: { op: 'preserve' }, priority: { op: 'set', value: 2 } }]);
+  expect(visit.snapshot()).toMatchObject({ uncertain: true, command: { kind: 'create' }, page: null, busy: false });
+  await visit.retry();
+  expect(sends).toBe(1);
+});
+
 test('accepted native cancellation survives failed reopening without synthesizing a review page', async () => {
   const nativePage = page();
   const commands: CorrectionCommand[] = [];
@@ -160,7 +180,9 @@ test('accepted native cancellation survives failed reopening without synthesizin
               : nativePage,
         };
       },
-      read: async () => ({ kind: 'uncertain' }),
+      read: async () => {
+        throw new TypeError('Lost read after cancellation');
+      },
       personal: async () => ({ kind: 'ready', entry: personal }),
     },
     () => true,
@@ -169,6 +191,7 @@ test('accepted native cancellation survives failed reopening without synthesizin
   await visit.create([{ ...selected, note: { op: 'preserve' }, priority: { op: 'preserve' } }]);
   await visit.cancel();
   expect(visit.snapshot().cancellation?.state).toBe('cancelled');
+  expect(visit.snapshot()).toMatchObject({ readFailed: true, uncertain: false, command: null });
   expect(visit.snapshot().page).toBe(nativePage);
   await visit.confirm(0);
   expect(commands.map((command) => command.kind)).toEqual(['create', 'cancel']);
@@ -202,6 +225,7 @@ for (const width of [390, 1280])
     const port: CorrectionPort = {
       send: async (command) => {
         calls.push(command);
+        if (command.kind === 'confirm' && calls.length === 2) throw new TypeError('Connection interrupted');
         return { kind: 'ready', value: current };
       },
       read: async () => ({ kind: 'ready', value: current }),
@@ -246,6 +270,18 @@ for (const width of [390, 1280])
         items: [{ ...selected, note: { op: 'preserve' }, priority: { op: 'preserve' } }],
       });
       expect(window.document.activeElement?.textContent).toBe(m.library_annotation_review_title());
+      await click(m.library_selected_correction_confirm());
+      expect(host.textContent).toContain(m.ai_handoff_correction_uncertain());
+      const cancel = [...host.querySelectorAll('button')].find(
+        (node) => node.textContent?.trim() === m.library_selected_correction_cancel(),
+      );
+      expect(cancel?.disabled).toBe(true);
+      await click(m.library_selected_correction_cancel());
+      expect(calls.map(({ kind }) => kind)).toEqual(['create', 'confirm']);
+      await click(m.library_selected_correction_retry());
+      expect(calls).toHaveLength(3);
+      expect(calls[2]).toBe(calls[1]);
+      expect(host.textContent).not.toContain(m.ai_handoff_correction_uncertain());
       await click(m.library_selected_correction_return());
       expect(closed).toBe(false);
       expect(window.document.body.textContent).toContain(m.thread_authoring_discard_title());
