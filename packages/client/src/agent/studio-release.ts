@@ -261,7 +261,7 @@ export function studioReleaseTools(context: AgentContext) {
     ),
     tool(
       'studio_release_review',
-      'Compare one page of the sealed selection with the expected release. Inspect every change and follow nextCursor even on empty pages. Review order separately on the pinned outline. The last page returns the review to keep for authority checks.',
+      'Compare one page of the sealed selection with the expected release. Inspect every change and follow nextCursor even on empty pages. Review order separately on the pinned outline. A paired host stops at the final review. Release checks require separate authority.',
       t.Object({ ...binding, cursor: t.Optional(t.String({ minLength: 1, maxLength: 2048 })) }, closed),
       async ({ cursor, ...selection }) => {
         const { catalogueId, sourceRevisionId, expectedPublicationId, candidateGenerationId } = selection;

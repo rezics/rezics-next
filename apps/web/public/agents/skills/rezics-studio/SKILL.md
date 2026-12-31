@@ -145,6 +145,12 @@ to bypass an unavailable pair.
 
 ## Prepare privately and review
 
+A paired host with `agent_studio:read` can review a sealed candidate for the account
+that prepared it. Use the exact `selection` from the release host, start at step 4
+and stop after review.
+Preparing a release, checking stage progress, cancelling and publishing all require a
+separately authorized host.
+
 1. Check the intended order and exact targets, including all attached languages. Call
    `studio_release_prepare` with `catalogueId`, the reviewed structure as `expectedRevisionId`,
    the current `publicationId` as `expectedPublicationId` (null for a first release), a fresh
@@ -198,7 +204,8 @@ settle a previous lost response. Retain unsaved work. On conflict read the curre
 review a new choice before using a new key. Restart expired cursors with the same selection.
 
 Recover a stage with `studio_release_progress` using both stage identifiers and a new key
-for a fresh observation. Counts are decimal strings. Progress cannot reconstruct lost choices.
+for a fresh observation. This command can record expiry after the stage deadline.
+Counts are decimal strings. Progress cannot reconstruct lost choices.
 If the selection is uncertain, stop and review. With the author's approval use
 `studio_release_cancel` with both IDs, `cancelConfirmed: true` and a fresh key. Check
 `studio_book` separately. A cancellation cannot undo a release already committed.
