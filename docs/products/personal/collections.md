@@ -134,6 +134,52 @@ private copy details. Removing a repeated entry keeps the other one and leaves [
 history in place. **My lists** shows your manual lists. Open **All Collections** for Library views
 and saved rules.
 
+### Ask your assistant to arrange entries
+
+In **My lists**, open a manual list and choose **Edit**. Check 2 to 20 entries on one page.
+Use the selection count to reach **Suggest order**. Two visits to the same book have different
+numbers. For example, in a list of 300 readings you could ask for a gentler introduction to
+17 readings on the second page. The first entry of a later page stays in place.
+
+If you started with a filter, choose **Edit → Suggest order**. The results show each matching
+work once. Step through the pages of the original list to choose the exact appearances of
+works on this results page. An empty page can still have a **Next page**. Changing list pages
+clears your checks in this panel. Try the [seminar list](https://storybook.rezics.com/?path=/story/patterns-collection-editor--order-seminar)
+where the first match is on the second list page.
+
+1. Check the titles and page numbers. [Ask your assistant](../platform/agent-handoff.md)
+   and review the prompt. It includes the selected titles, which can be shortened, their draft
+   positions and the saved list revision. Curator notes and the filter stay here.
+2. Preview the reply. Read the reason for each placement and check anything marked **Uncertain**.
+   Uncheck an entry to leave it in place. The checked entries share the remaining selected positions.
+   Adjust the order with the arrows. Cancel to leave the draft untouched.
+3. Choose **Apply to draft**. From filtered results, the editor now shows the corresponding page
+   in list order. Use **Undo suggested order** before another item edit, or continue editing.
+   Check the audience and choose **Save collection**. The original results open again.
+   A filter can display a different order from the saved list.
+
+Closing the panel or starting another request retires that reply. If a check fails, retry it.
+If the list or your access changed, reload and choose the entries again. After an interrupted
+save, follow the editor’s recovery steps before making another request.
+
+### Consider the whole filtered result
+
+Choose **Consider all matches** or **Consider the whole list** for an agent you have approved
+to read that source. **Copy list request** includes the list ID, revision, visibility, exact
+filter when present, and the selected entry IDs and numbers. Review these details before sharing.
+Use a [connected host with Collection read access](../platform/agents.md). The request alone
+grants no access.
+
+You can also choose **Consider all matches** before checking any entries, even on a page
+with no matches. This requests a read only. To bring an order back, choose entries and
+copy a fresh request.
+
+Ask the host to follow [every page](../../../apps/web/src/library/collections/editor/README.md#approved-list-reads)
+and recommend an order for at least two of your chosen entries. Keep the records in the host
+and send only the evidence you approve to a model. Paste the reply into this same panel.
+Check the subset and edit its order as above. An entry omitted from the reply keeps its place.
+Web verifies the selection and current list. Only the host can report how much it read.
+
 ## Plan a reading club
 
 Use a public guide for an order anyone can follow. For meetings in a particular
