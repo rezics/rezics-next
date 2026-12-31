@@ -21,6 +21,7 @@ SELECT c.state,c.coordinate_only AS "coordinateOnly",o.payload_state AS "payload
 FROM core.history_event_consumer c
 JOIN core.outbox o ON (o.partition_no,o.position,o.event_seq)=(c.partition_no,c.position,c.event_seq)
 WHERE c.workflow_id=:workflow_id::text AND c.consumer=:consumer::text
-  AND o.position=:position::text::bigint AND o.type=:event_type::text
+  AND c.workflow_id='fx:'||o.epoch||':'||o.partition_no||':'||o.position||':'||o.event_seq||':'||c.consumer
+  AND lpad(o.position::text,19,'0')=:position::text AND o.type=:event_type::text
   AND 'urn:rezics:log:'||o.partition_no||'.'||o.epoch=:source::text
 LIMIT 1;

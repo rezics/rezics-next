@@ -42,7 +42,16 @@ function familyOf(name: string) {
   const base = name.startsWith('com.rezics.') ? name.slice(11) : name;
   // Recent searches are account-private preferences. The Search participant
   // separately owns the actual query rows and their physical copies.
-  if (base.startsWith('search.recent.') || base === 'search.recent-changed.v1') return 'access';
+  if (base.startsWith('search.recent.') || base === 'search.recent-changed.v1' || base === 'search.erasure.progress.v1')
+    return 'access';
+  if (
+    base === 'search.identity_writer.changed.v1' ||
+    base === 'search.trending.changed.v1' ||
+    base === 'search.discovery.credit-position-advanced.v1' ||
+    base === 'search.growth.freshness.v1' ||
+    base === 'search.growth.reconcile.v1'
+  )
+    return 'semantic';
   return nativeHistoryProducerFamily(name) ?? aliases.get(base.split('.')[0]!);
 }
 
@@ -71,7 +80,6 @@ function familySources(family: HistoryProducerFamily): HistoryFamilySource[] {
     if (familyOf(producer) === family) add('command-receipt/v1', producer);
   for (const producer of Object.keys(EVENT_CLASSIFICATIONS))
     if (familyOf(producer) === family) add('outbox-event/v1', producer);
-  if (family === 'semantic') add('outbox-event/v1', 'com.rezics.search.identity_writer.changed.v1');
   if (family === 'access') add('durable-work/v1', AGENT_IDENTITY_WORK_OWNER);
   if (family === 'commerce') {
     for (const producer of [

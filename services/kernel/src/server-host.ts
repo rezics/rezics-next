@@ -429,7 +429,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               return publicFilters;
             },
             async preparePublic(job) {
-              return retainPublicFilterRepair(pool, await client, searchConfig.prefix, job);
+              return retainPublicFilterRepair(pool, searchConfig.prefix, job);
             },
           });
     composeLibraryDomain({

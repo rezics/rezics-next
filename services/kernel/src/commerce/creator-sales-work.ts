@@ -1347,7 +1347,12 @@ export async function registerCreatorSales(context: WorkContext): Promise<void> 
   enableCreatorSaleReceiving(context);
   if (!context.addNativeEffects) throw new Error('Creator sales requires native effects admission');
   context.addNativeEffects([
-    { name: 'commerce_creator_sales', types: TYPES, delivery: 'native', admit: admitCreatorSale },
+    {
+      name: 'commerce_creator_sales',
+      types: TYPES,
+      delivery: 'native',
+      admit: (client, event) => admitCreatorSale(client, event),
+    },
   ]);
   if (context.drainOriginals) return;
   await retireWorkSchedule(context, {

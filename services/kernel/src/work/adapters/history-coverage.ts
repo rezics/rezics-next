@@ -13,7 +13,7 @@ export async function lockHistorySdkCoverage(
   partition: number,
   epoch: number,
 ): Promise<Coverage> {
-  const [row] = await nativeSourceQuery(tx, lock, {
+  const row = await nativeSourceQuery(tx, lock, {
     partition_no: partition,
     epoch,
     account_route: barrier.accountRoute,
