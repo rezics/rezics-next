@@ -136,7 +136,7 @@ test('reading reports and shelves request rating reads only when comparing score
   expect(path('reading_report', 'read or abandoned').scopes).toEqual([progress]);
   expect(path('reading_report', 'compare scores').scopes).toEqual([ratings, progress]);
   expect(path('reading_report', 'planned').scopes).toEqual([library, progress]);
-  expect(path('reading_report', 'owned or match holdings with score comparison')).toMatchObject({
+  expect(path('reading_report', 'owned with score comparison')).toMatchObject({
     action: ['library_reading_insights.report', 'progress_session:list', 'copy:list', 'rating:vote'],
     scopes: [library, ratings, progress],
   });

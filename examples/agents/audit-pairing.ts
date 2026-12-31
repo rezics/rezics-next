@@ -179,8 +179,8 @@ function reportPages(): Branch[] {
     page('compare scores', 'rating:vote'),
     page('planned', 'library_entry:list'),
     page('planned with score comparison', 'library_entry:list', 'rating:vote'),
-    page('owned or match holdings', 'copy:list'),
-    page('owned or match holdings with score comparison', 'copy:list', 'rating:vote'),
+    page('owned', 'copy:list'),
+    page('owned with score comparison', 'copy:list', 'rating:vote'),
   ];
 }
 

@@ -32,6 +32,8 @@ echo '{"state":"planned","view":"FULL","language":"en","limit":6}' | bun example
   Title order accepts a prefix or substring. Date orders can jump through `navigation.through`, then
   follow `next` without `page`. Sorted reads need a progress action on the list operation itself.
   Personal score order also needs rating access (`agent_ratings:read` on a personal connection).
+  Check the returned `scoreQuestion`. A personal score comes from the standard question.
+  If that order is unavailable, do not rank a partial shelf or treat missing scores as zero.
   Use `library_entry_personal` for a missing priority.
 - `library_label_assignments` takes one `subjectId` or one `labelId`. Use `view:"FULL"` by Subject for
   label names. Use `BASIC` by label for assigned Subject IDs, including records without a status.

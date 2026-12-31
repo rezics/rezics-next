@@ -25,6 +25,11 @@ cases and readers enabled here. Use the supplied reader and the exact released d
 a real value. Guidance alone makes no assertion about the account. A missing reader can reflect a
 limited host. A listed reader can still require specific input, live authorization and more pages.
 
+For `{"field":"questionId"}`, compare `rating` and `personalCriterion` before interpreting
+units or asking to write. A private criterion cannot change a shared figure. A hidden vote
+on a shared question can. Use `{"term":"readingReport"}` to distinguish a journal assessment,
+a vote and a comparison with the published mean.
+
 ## Storage and releases
 
 Discover `drive.capabilities` under the selected account. Inspect `drive.usage` for owned work and

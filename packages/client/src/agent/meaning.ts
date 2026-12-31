@@ -64,6 +64,49 @@ const concepts = {
       'library_diary',
     ],
   },
+  label: {
+    fields: ['labelId', 'assignmentId', 'subjectId'],
+    unit: 'One private Library label and its separate assignments to exact Subjects.',
+    evidence:
+      'Check the label ID and each assignment ID and revision. An assignment can exist without a status. Moving selected assignments does not imply moving the entire label.',
+    unknown:
+      'Similar names do not establish identity. A missing label on a partial page cannot establish absence.',
+    readers: ['library_labels', 'library_label_assignments', 'library_label_consolidation_result'],
+  },
+  rating: {
+    fields: ['questionId', 'populationId', 'scoreQuestion', 'personalScore', 'mean', 'units', 'audience'],
+    unit: 'One vote on a shared question or one aggregate for a specific target, question and population.',
+    evidence:
+      'Check the scale, population and freshness. Aggregates use stored units. The standard question has two units per point. Its published Global figure already uses 0–10. Shelf personalScore refers to the standard question.',
+    unknown:
+      'A hidden vote can count in an aggregate. A missing or withheld figure cannot establish a zero score or an empty population.',
+    readers: [
+      'rating_question',
+      'rating_populations',
+      'rating_aggregate',
+      'rating_figure',
+      'rating_own_votes',
+      'library_entry_ordered',
+    ],
+  },
+  personalCriterion: {
+    fields: ['questionId', 'targetId', 'units', 'targetChanged'],
+    unit: 'One private question about a work, with one personal answer per original work.',
+    evidence:
+      'Match the question ID and meaning across works. Answers use integer units from 0 to 10. Retiring a question preserves earlier answers. Personal criteria stay outside shared aggregates.',
+    unknown:
+      'Zero is an answer. Cleared, unanswered and unavailable are separate states. A changed target needs review before reuse.',
+    readers: ['rating_personal_directory', 'rating_personal_work', 'rating_personal_answers', 'rating_personal_compare'],
+  },
+  readingReport: {
+    fields: ['cohort', 'comparison', 'repetition', 'purchased', 'match', 'scores'],
+    unit: 'One page in a year and cohort. Completed sessions count rereads. The owned cohort counts distinct Subjects.',
+    evidence:
+      'Keep one selection and revision through the last page. A journal assessment belongs to one finish. A score comparison uses a counted standard work vote and the published Global mean. Matching an edition link still requires a separate read of the holdings.',
+    unknown:
+      'Uncertain dates can leave repetition unknown. Missing comparisons do not imply agreement with the mean.',
+    readers: ['reading_report', 'rating_own_votes', 'rating_figure'],
+  },
   series: {
     fields: ['recorded', 'unrecorded', 'ordinal', 'gap'],
     unit: 'One verified series placement and the separate records for that work and its editions.',
