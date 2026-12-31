@@ -152,8 +152,9 @@ placement. A missing placement stays unavailable. Show the affected step and off
 or skip. A hosted Read action needs its own current Reader check. Never infer a translation,
 substitute a neighboring chapter or use an earlier title as proof of access.
 
-Adding a member can include a destination. On a member note update, omit `destination` to keep
-the location, send `null` to remove it or provide a new locator for the same Chapter. Include
+Adding a member can include both a note and a destination. Edit them separately. Send only
+`note` to edit the text or only `destination` to replace the locator for the same Chapter.
+An explicit `null` clears that field. The omitted field keeps its current value. Include
 the observed Collection revision in `If-Match` for either location change. Read the new
 revision from `Library-Collection-Revision` or reload the Collection. The member ID and
 destination survive reordering and transfer to another list. A new occurrence starts without

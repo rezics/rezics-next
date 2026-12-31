@@ -585,11 +585,12 @@ const collectionPublicationParams = t.Object({ id: t.String({ format: 'uuid' }) 
 const memberParams = t.Object({ collectionId: id, memberId: id }, closed);
 const applicationParams = t.Object({ collectionId: id, memberId: id, appliedSubjectId: id }, closed);
 const applicationResponse = t.Object({ appliedSubjectId: id, present: t.Boolean() }, closed);
+const collectionRevisionTag = /^"([1-9][0-9]{0,9})"$/;
 /** Member commands can bind the parent Collection reviewed by the caller. */
 function collectionMatch(request: Request) {
   const match = request.headers.get('if-match');
   if (match === null) return undefined;
-  const revision = /^"([1-9][0-9]{0,9})"$/.exec(match)?.[1];
+  const revision = collectionRevisionTag.exec(match)?.[1];
   if (!revision || Number(revision) > 2_147_483_647) throw new ProblemError('invalid_request');
   return Number(revision);
 }
@@ -2176,10 +2177,20 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       '/v1/collections/:collectionId/members/:memberId',
       {
         params: memberParams,
-        headers: headers(),
+        headers: t.Object({
+          ...headers().properties,
+          'if-match': t.Optional(
+            t.String({
+              pattern: collectionRevisionTag.source,
+              description:
+                'Quoted parent Collection revision from 1 to 2147483647, for example "7". Required for destination and choice changes. Optional for note edits.',
+            }),
+          ),
+        }),
         body: strict(
           t.Union([
-            t.Object({ note: nullableString, destination: t.Optional(t.Union([destinationSchema, t.Null()])) }, closed),
+            t.Object({ note: nullableString }, closed),
+            t.Object({ destination: t.Union([destinationSchema, t.Null()]) }, closed),
             t.Object(
               {
                 readingRevision,
@@ -2194,7 +2205,21 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           200: t.Object({ member: memberSchema, reading: t.Optional(readingSchema) }, closed),
           ...failures(),
         },
-        detail: writeDetail('collection_member.update', 'collection:update'),
+        detail: {
+          ...writeDetail('collection_member.update', 'collection:update'),
+          responses: {
+            200: {
+              description: 'Collection member updated',
+              headers: {
+                'Library-Collection-Revision': {
+                  description: 'The resulting parent revision, returned only when setting or clearing the destination.',
+                  required: false,
+                  schema: { type: 'string', pattern: '^[1-9][0-9]{0,9}$' },
+                },
+              },
+            },
+          },
+        },
       },
       async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);

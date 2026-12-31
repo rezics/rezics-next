@@ -13188,8 +13188,6 @@ CREATE INDEX book_card_publication_account_lookup ON semantic.book_card_publicat
 
 CREATE UNIQUE INDEX candidate_erasure_key ON semantic.candidate (erasure_key, route);
 
-CREATE INDEX candidate_isbn_edition_lookup ON semantic.candidate (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((property = 'schema:isbn'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
-
 CREATE INDEX candidate_page ON semantic.candidate (route, subject_id, slot_id, revision, view_order, candidate_id);
 
 CREATE INDEX candidate_revision_detail ON semantic.candidate (route, subject_id, revision);
@@ -13299,8 +13297,6 @@ CREATE UNIQUE INDEX facet_population_successor ON semantic.facet_population_fron
 CREATE INDEX fact_current_relation_key_seek ON semantic.fact (route, subject_id, slot_id, statement_id, log_seq DESC) INCLUDE (operation, property, relation) WHERE (statement_id IS NOT NULL);
 
 CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact (((route / 16)), erasure_key, route);
-
-CREATE INDEX fact_isbn_edition_lookup ON semantic.fact (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'schema:isbn'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
 
 CREATE INDEX fact_label ON semantic.fact (route, subject_id, language) WHERE ((kind = 'label'::text) AND (operation = 'assert'::text));
 
@@ -13636,6 +13632,8 @@ CREATE INDEX search_fact_descriptive ON semantic.fact (route, subject_id, slot_i
 CREATE INDEX search_fact_rebuild ON semantic.fact (route, subject_id, slot_id, log_seq) WHERE (kind = 'statement'::text);
 
 CREATE INDEX search_selected_concept_broader ON semantic.search_selected (property, (((body -> 'value'::text) ->> 'content'::text)) COLLATE "C", route, subject_id, slot_id, candidate_id) WHERE (active AND relation AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
+
+CREATE INDEX search_selected_isbn_edition_lookup ON semantic.search_selected (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE (active AND (property = 'schema:isbn'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
 
 CREATE INDEX search_selected_nonrelation_page ON semantic.search_selected (route, subject_id, property, slot_id, candidate_id) WHERE (active AND (relation IS FALSE));
 

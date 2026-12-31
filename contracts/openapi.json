@@ -111998,6 +111998,16 @@
               "minLength": 3,
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "description": "Quoted parent Collection revision from 1 to 2147483647, for example \"7\". Required for destination and choice changes. Optional for note edits.",
+              "pattern": "^\"([1-9][0-9]{0,9})\"$",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -112005,6 +112015,21 @@
             "application/json": {
               "schema": {
                 "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "note"
+                    ],
+                    "type": "object"
+                  },
                   {
                     "additionalProperties": false,
                     "properties": {
@@ -112077,16 +112102,10 @@
                           "object",
                           "null"
                         ]
-                      },
-                      "note": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
                       }
                     },
                     "required": [
-                      "note"
+                      "destination"
                     ],
                     "type": "object"
                   },
@@ -112497,7 +112516,17 @@
                 }
               }
             },
-            "description": "Response for status 200"
+            "description": "Collection member updated",
+            "headers": {
+              "Library-Collection-Revision": {
+                "description": "The resulting parent revision, returned only when setting or clearing the destination.",
+                "required": false,
+                "schema": {
+                  "pattern": "^[1-9][0-9]{0,9}$",
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Problem400_de03a3f150e6997f"

@@ -137,7 +137,7 @@ export const replaceStep = createServerFn({ method: 'POST', strict: false })
         .collections({ collectionId: data.collectionId })
         .members({ memberId: data.memberId })
         .patch(
-          { note: data.note, destination: data.destination },
+          { destination: data.destination },
           { headers: { ...headers, 'if-match': '"' + data.revision + '"' } },
         );
       return fromKernel(result, result.data?.member?.id === data.memberId ? data.memberId : '');
