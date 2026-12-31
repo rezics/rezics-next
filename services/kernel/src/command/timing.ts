@@ -1,44 +1,33 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-type Phase =
-  | 'before_command'
-  | 'command_overhead'
-  | 'time_mint'
-  | 'access_prepare'
-  | 'gate_wait'
-  | 'transaction_pool_wait'
-  | 'transaction_body'
-  | 'knowledge_notebook_lock'
-  | 'knowledge_document_lock'
-  | 'knowledge_revision_write'
-  | 'commit'
-  | 'writable_wait'
-  | 'contention_pause'
-  | 'retry_admission'
-  | 'request_completion';
-
-const phases: Phase[] = [
+const phases = [
   'before_command',
+  'knowledge_body_prepare',
   'command_overhead',
   'time_mint',
   'access_prepare',
   'gate_wait',
   'transaction_pool_wait',
   'transaction_body',
+  'knowledge_account_lock',
   'knowledge_notebook_lock',
   'knowledge_document_lock',
   'knowledge_revision_write',
+  'knowledge_media_claim',
+  'event_fence',
   'commit',
   'writable_wait',
   'contention_pause',
   'retry_admission',
   'request_completion',
-];
+] as const;
+type Phase = (typeof phases)[number];
 type Timing = {
   started: number;
   boundary: number;
   phase: Phase;
   durations: Record<Phase, number>;
+  rejections?: Partial<Record<Phase, number>>;
   retries: number;
   ended: boolean;
   logged: boolean;
@@ -77,13 +66,44 @@ export function commandPhase(phase: Phase): void {
   timing.phase = phase;
 }
 
-export async function measureCommandPhase<T>(phase: Phase, run: () => Promise<T>): Promise<T> {
-  const previous = timings.getStore()?.phase;
+function recordRejection(timing: Timing, phase: Phase): void {
+  if (timing.ended) return;
+  timing.rejections ??= {};
+  timing.rejections[phase] = (timing.rejections[phase] ?? 0) + 1;
+}
+
+export function measureCommandSyncPhase<T>(phase: Phase, run: () => T): T {
+  const timing = timings.getStore();
+  if (!timing || timing.ended) return run();
+  const previous = timing.phase;
+  commandPhase(phase);
+  try {
+    return run();
+  } catch (error) {
+    recordRejection(timing, phase);
+    throw error;
+  } finally {
+    commandPhase(previous);
+  }
+}
+
+export function measureCommandPhase<T>(phase: Phase, run: () => Promise<T>): Promise<T> {
+  const timing = timings.getStore();
+  if (!timing || timing.ended) return run();
+  return measureAsync(timing, phase, run);
+}
+
+async function measureAsync<T>(timing: Timing, phase: Phase, run: () => Promise<T>): Promise<T> {
+  const previous = timing.phase;
   commandPhase(phase);
   try {
     return await run();
+  } catch (error) {
+    recordRejection(timing, phase);
+    throw error;
   } finally {
-    if (previous) commandPhase(previous);
+    // Include failed attempts. A retired checkout can settle after the caller has moved on.
+    if (timing.phase === phase) commandPhase(previous);
   }
 }
 
@@ -103,6 +123,7 @@ export function commandTimingSnapshot(once = false) {
   return {
     elapsed_ms: now - timing.started,
     phases_ms: durations,
+    ...(timing.rejections && { phase_rejections: { ...timing.rejections } }),
     contention_retries: timing.retries,
     dominant_phase: dominant,
   };

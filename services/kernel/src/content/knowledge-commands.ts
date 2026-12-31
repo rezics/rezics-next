@@ -1,6 +1,6 @@
 import { limit, orderBy, sql, where } from 'reylo';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { measureCommandPhase } from '../command/timing.ts';
+import { measureCommandPhase, measureCommandSyncPhase } from '../command/timing.ts';
 import {
   fenceKnowledgeAuthorization,
   lockKnowledgeRevisionNotebook,
@@ -1223,11 +1223,13 @@ export async function reviseKnowledgeDocument(
     collaboration?.authorization ?? (await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context));
   const authorId = accountId(actor);
   const isCollaborator = authorId !== owner.owner_account_id;
-  const document = storedBody(input);
+  const document = measureCommandSyncPhase('knowledge_body_prepare', () => storedBody(input));
   const authorization: CommandAuthorization = {
     ...base,
     async authorize(tx, attempt, evidence) {
-      const accounts = await lockKnowledgeRevisionAccounts(tx, authorId, owner.owner_account_id, owner.route);
+      const accounts = await measureCommandPhase('knowledge_account_lock', () =>
+        lockKnowledgeRevisionAccounts(tx, authorId, owner.owner_account_id, owner.route),
+      );
       if (accounts === 'owner_unavailable') throw new KnowledgeNotFoundError();
       if (accounts === 'author_unavailable') throw base.denied();
       const lock = () =>
@@ -1315,10 +1317,12 @@ export async function reviseKnowledgeDocument(
         );
         if (document.title !== row.title)
           await invalidateTitles.run(tx, { route: owner.route, notebook_id: owner.notebook_id });
-        if (!isCollaborator) {
-          await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
-        }
       });
+      if (!isCollaborator) {
+        await measureCommandPhase('knowledge_media_claim', () =>
+          claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor }),
+        );
+      }
       return {
         value: { documentId, revisionId },
         events: [

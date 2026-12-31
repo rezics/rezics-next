@@ -1363,9 +1363,11 @@ async function executeCommand<T>(
               receipt: jsonParameter(receipt),
             };
             if (install) return nativeSourceQuery(client, fenceStatement, parameters, { name: 'core_book_fence_v1' });
-            return dispatch || compiled
-              ? runCompiledCommandControl(client, fenceStatement, parameters)
-              : fenceStatement.run(client, parameters);
+            return measureCommandPhase('event_fence', () =>
+              dispatch || compiled
+                ? runCompiledCommandControl(client, fenceStatement, parameters)
+                : fenceStatement.run(client, parameters),
+            );
           };
           let orderedFence: Awaited<ReturnType<typeof eventFence>> | undefined;
           if (install) {

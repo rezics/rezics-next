@@ -394,10 +394,19 @@ the partition commit fence and may retry serialization conflicts.
 The [native lifecycle fixture](../../test/content/knowledge-lifecycle.test.ts) pairs saves on one
 document, sibling documents and separate notebooks of one account through one and two pools. To collect
 samples set `REZICS_KNOWLEDGE_SAVE_SAMPLES` to 2–100 pairs per case. Group `knowledge_save` observations
-by pool count, scope and HTTP status. Compare p50 and p95 for elapsed time, `gate_wait`,
-`knowledge_notebook_lock`, `knowledge_document_lock`, `knowledge_revision_write` and `commit`, plus
-contention retries. The lock phases include query execution and round trips. Correlate with database
-wait events to isolate lock waits. Measure before changing the gate.
+by pool count, scope and HTTP status. Compare p50 and p95 for elapsed time and each phase alongside
+contention retries. Durations accumulate across attempts, including rejected SQL.
+
+| Stage | Timing fields |
+| --- | --- |
+| Local home queue and writer checkout | `gate_wait` and `transaction_pool_wait` |
+| Lifecycle and head checks | `knowledge_account_lock`, `knowledge_notebook_lock` and `knowledge_document_lock` |
+| Body and media | `knowledge_body_prepare` covers validation and canonicalization before the command gate. `knowledge_revision_write` covers the revision, head and any title invalidation. `knowledge_media_claim` covers the owner's claim even for an empty set. |
+| Partition write and commit | [`event_fence`](../command/fence.sql) advances the home and writes the outbox, basis and receipt. `commit` times the subsequent native commit. |
+
+The query phases include execution and round trips. Correlate them with database wait events to
+isolate lock waits. A two-pool conflict can reach the partition write before retrying. A stale
+head rejected on the first attempt reaches neither the partition write nor commit.
 
 ### Notebook reorganization and revision recovery
 

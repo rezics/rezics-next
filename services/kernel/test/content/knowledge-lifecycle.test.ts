@@ -90,10 +90,20 @@ test('independent saves share the notebook while a stale document save loses its
                 }),
               );
             if (status === 200) {
+              expect(timing.phases_ms.knowledge_body_prepare).toBeGreaterThan(0);
+              expect(timing.phases_ms.knowledge_account_lock).toBeGreaterThan(0);
               expect(timing.phases_ms.knowledge_notebook_lock).toBeGreaterThan(0);
               expect(timing.phases_ms.knowledge_document_lock).toBeGreaterThan(0);
               expect(timing.phases_ms.knowledge_revision_write).toBeGreaterThan(0);
+              expect(timing.phases_ms.knowledge_media_claim).toBeGreaterThan(0);
+              expect(timing.phases_ms.event_fence).toBeGreaterThan(0);
+              expect(timing.phases_ms.commit).toBeGreaterThan(0);
               note.revisionId = value.revisionId;
+            } else if (kernel === f.system.kernel && status === 412) {
+              // The local gate orders these attempts. The stale writer stops at the locked head.
+              expect(timing.phases_ms.knowledge_document_lock).toBeGreaterThan(0);
+              expect(timing.phases_ms.event_fence).toBe(0);
+              expect(timing.phases_ms.commit).toBe(0);
             }
           }
           expect(results.map(({ status }) => status).sort()).toEqual(target === first ? [200, 412] : [200, 200]);
