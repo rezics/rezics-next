@@ -17,6 +17,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import type { BrowserSession } from '../session/browser-state';
 import { searchSessionOwner } from './search-session-owner';
 import { parseRealmAuthor, realmAuthorHref, realmIdPattern, type RealmAuthorFields } from './realm-author';
+import { useAdmittedPageTrail } from './use-admitted-page-trail';
 import { RealmAuthorResults } from './realm-author-results';
 import { readRealmAuthor } from './realm-author-server';
 
@@ -78,6 +79,28 @@ export function RealmAuthorSearchPage({
   const router = useRouter({ warn: false });
   const results = useRef<HTMLDivElement>(null);
   const reader = JSON.stringify([owner, revision]);
+  const page = rows.data?.state === 'ready' ? rows.data : undefined;
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      reader,
+      departure.visit,
+      locale,
+      page?.realmId,
+      self ? 'self' : page?.handle,
+      fields.kind,
+      fields.order,
+    ]),
+    fields.cursor,
+    page?.next ?? null,
+    !owner || !active || departure.hidden
+      ? 'reset'
+      : rows.isFetching
+        ? 'pending'
+        : page && !rows.isError
+          ? 'ready'
+          : 'reset',
+    'realm-author',
+  );
   useLayoutEffect(() => {
     if (router && owner && active)
       settleSearchResultReturn(router, reader, fields.cursor ?? null, locale, !rows.isFetching, results.current);
@@ -176,7 +199,7 @@ export function RealmAuthorSearchPage({
               void router.navigate({ href: link.pathname + link.search + link.hash });
             }}
           >
-            <RealmAuthorResults locale={locale} fields={fields} result={rows.data} />
+            <RealmAuthorResults trail={trail} locale={locale} fields={fields} result={rows.data} />
           </div>
         ) : (
           <p role="status">{m.candidate_loading({}, options)}</p>

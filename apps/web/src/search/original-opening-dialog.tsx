@@ -12,6 +12,8 @@ import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { openingDiscoveryCopy } from './original-opening-copy';
 import type { OpeningMatches, OpeningPreview } from './original-openings';
+import { VisitedPageNavigation } from './visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from './visited-pages';
 
 type Match = OpeningMatches['items'][number];
 
@@ -56,7 +58,9 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
   const request = useRef<AbortController | null>(null);
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<OpeningMatches | null>();
-  const [cursor, setCursor] = useState<string>();
+  const [history, setHistory] = useState(() => firstCursorPage());
+  const [pending, setPending] = useState(false);
+  const cursor = history.at(-1)?.cursor;
   const [preview, setPreview] = useState<{ item: Match; result?: OpeningPreview }>();
   const results = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -72,16 +76,16 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
     };
   }, []);
   useLayoutEffect(() => {
-    if (open && page !== undefined && cursor) results.current?.focus();
-  }, [open, page, cursor]);
+    if (open && !pending && page !== undefined) results.current?.focus();
+  }, [open, page, pending]);
 
-  async function load(after?: string) {
+  async function load(pages: CursorPage[]) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setPreview(undefined);
-    setCursor(after);
-    setPage(undefined);
+    const after = pages.at(-1)?.cursor;
+    setPending(true);
     const result = await readWithin(
       async (signal) => {
         const { findOriginalOpenings } = await import('./original-openings');
@@ -90,7 +94,11 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
       controller.signal,
       8000,
     ).catch(() => null);
-    if (!controller.signal.aborted) setPage(result);
+    if (!controller.signal.aborted) {
+      setHistory(pages);
+      setPage(result);
+      setPending(false);
+    }
   }
 
   async function showPreview(item: Match) {
@@ -122,7 +130,8 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
         className="ui-touch-target h-auto max-w-full justify-start px-0 text-start whitespace-normal"
         onClick={() => {
           setOpen(true);
-          void load();
+          setPage(undefined);
+          void load(firstCursorPage());
         }}
       >
         <BookOpenTextIcon data-icon="inline-start" />
@@ -142,15 +151,9 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
         description={copy.scope}
         closeLabel={m.post_sections_close({}, { locale })}
       >
-        <div
-          ref={results}
-          tabIndex={-1}
-          className="grid min-w-0 gap-3"
-          aria-live="polite"
-          aria-busy={page === undefined}
-        >
+        <div ref={results} tabIndex={-1} className="grid min-w-0 gap-3" aria-live="polite" aria-busy={pending}>
           {page?.items.length ? (
-            <ul className="divide-y">
+            <ul className="divide-y" inert={pending}>
               {page.items.map((item) => {
                 const { catalogueId, title: label } = item;
                 const selected = preview?.item === item ? preview : undefined;
@@ -228,21 +231,25 @@ export function OriginalOpeningDialog({ title, locale }: { title: string; locale
               </p>
             </>
           )}
-          {cursor && page !== undefined ? (
-            <Button variant="outline" type="button" className="ui-control w-fit" onClick={() => void load()}>
-              {m.av_first_page({}, { locale })}
-            </Button>
-          ) : null}
-          {page === null || page?.nextCursor ? (
+          {page !== undefined && (
+            <VisitedPageNavigation
+              {...cursorPageNavigation(history, page?.nextCursor, (pages) => void load(pages))}
+              section={copy.find}
+              locale={locale}
+              busy={pending}
+            />
+          )}
+          {page === null && (
             <Button
               variant="outline"
               type="button"
               className="ui-control w-fit"
-              onClick={() => void load(page?.nextCursor ?? cursor)}
+              disabled={pending}
+              onClick={() => void load(history)}
             >
-              {page ? m.prq_next({}, { locale }) : m.search_facet_retry({}, { locale })}
+              {m.search_facet_retry({}, { locale })}
             </Button>
-          ) : null}
+          )}
         </div>
       </ResponsiveDialog>
     </>

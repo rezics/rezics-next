@@ -40,9 +40,10 @@ Only the initial server loader can seed the current query. Browser navigation re
 actual cursor and rechecks admission on Back and Forward. The mounted visit retains up to eight
 preceding coordinates plus the current one and a single movement target. It never stores previous
 page bodies or removal commands. A failed read keeps the target address for Retry. A successful
-read of that target admits movement. The first page omits the cursor. On the second page Previous
-already goes there. A fresh direct entry to a later page offers First without inventing a predecessor.
-An empty continuing page still offers Next. A later terminal page means end of list. An invalid
+read of that target admits movement. The first page omits the cursor. Show the original numbers of
+retained pages and the one next address supplied by the service. An editable gap spans only known
+addresses. A direct entry with unknown rank can restart or continue without a fabricated number.
+An empty continuing page still offers its next address. A later terminal page means end of list. An invalid
 address offers Restart. Keyboard movement targets the new heading unless focus has moved on.
 
 The visit key separates clients, viewer observations, admission changes, locales and sources.

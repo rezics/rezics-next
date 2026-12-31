@@ -146,7 +146,11 @@ export const OlderDiscussion: Story = {
     const main = within(await within(canvasElement).findByRole('main'));
     const source = loaded.source as Fixture;
     await userEvent.click(await main.findByRole('link', { name: m.library_sort_oldest() }));
-    await userEvent.click(await main.findByRole('link', { name: m.public_account_next() }));
+    await userEvent.click(
+      await main.findByRole('link', {
+        name: (name) => name.endsWith([m.library_window_number({ page: 2 }), interfaceRealmTitle].join(' · ')),
+      }),
+    );
     const chosen = () => main.findByRole('link', { name: /Which translation stayed with you/ });
     (await chosen()).focus();
     await userEvent.keyboard('{Enter}');
@@ -154,7 +158,11 @@ export const OlderDiscussion: Story = {
     source.back();
     await waitFor(async () => expect(await chosen()).toHaveFocus());
     await expect(main.getByRole('link', { name: m.library_sort_oldest() })).toHaveAttribute('aria-current', 'page');
-    await userEvent.click(main.getByRole('link', { name: m.board_directory_restart() }));
+    await userEvent.click(
+      main.getByRole('link', {
+        name: (name) => name.endsWith([m.library_window_number({ page: 1 }), interfaceRealmTitle].join(' · ')),
+      }),
+    );
     await expect(await main.findByText(older.title)).toBeVisible();
   },
 };

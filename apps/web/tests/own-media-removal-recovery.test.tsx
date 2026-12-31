@@ -181,7 +181,7 @@ test('browsing during removal keeps the original sender and exact uncertain comm
     await h.select(1);
     await h.finish('acknowledged');
     expect(h.refreshes()).toBe(1);
-    expect(h.next().getAttribute('aria-disabled')).toBe('false');
+    expect(h.next().hasAttribute('aria-disabled')).toBe(false);
     expect(h.host.querySelector('[role="status"]')?.textContent).toContain('A');
     expect(h.props.page.nextCursor).toBe('opaque-next');
     expect(h.host.querySelector('a[href="/media/B/original"]')).not.toBeNull();
