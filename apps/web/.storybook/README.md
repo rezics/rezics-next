@@ -131,9 +131,9 @@ guide’s group and link labels, including component names and their uses. Press
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
 
 Open **Handbook** from the Web row to [find a task](../../../docs/journeys/README.md).
-On a story, **Guides** opens a list of related walkthroughs. Each link opens the task in
-a new tab, keeping the current preview and toolbar choices in place. A story used by
-two tasks appears in both. A story with no linked task has no Guides menu.
+On a story, **Guides** (the open book icon on a phone) lists every walkthrough that uses
+the example. Each link opens the task in a new tab, keeping the current preview and toolbar
+choices in place. A story with no linked task has no Guides menu.
 
 [Author journeys in the Handbook](../../handbook/README.md#write-a-journey).
 The [manager](related-guides.tsx) receives only the task titles and addresses for each story.

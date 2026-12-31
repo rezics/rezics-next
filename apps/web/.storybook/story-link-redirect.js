@@ -123,9 +123,7 @@
   });
 
   for (const inventory of ['patterns-account-managed-accounts', 'pages-account-settings-managed-accounts']) {
-    localeLinks(inventory, `${inventory}--long-locale-bounded-recovery`, {
-      'long-locale-bounded-recovery-french': 'fr',
-    });
+    localeLinks(inventory, `${inventory}--long-locale-bounded-recovery`, { 'long-locale-bounded-recovery-french': 'fr' });
   }
 
   const selection = 'pages-library-selection-review';

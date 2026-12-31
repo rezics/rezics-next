@@ -138,7 +138,7 @@ describe('Storybook catalogue', () => {
   }, 45_000);
 
   test('resolves review shortcuts, including direct links to hidden outcomes', () => {
-    expect(Object.values(web).some(({ title }) => title.startsWith('Journeys/'))).toBe(false);
+    expect(Object.values(web).some(({ title }) => title === 'Journeys' || title.startsWith('Journeys/'))).toBe(false);
     for (const id of [
       'pages-discovery-home--signed-in',
       'patterns-search-work-context--homonyms',

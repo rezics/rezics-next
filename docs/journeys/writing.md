@@ -72,9 +72,9 @@ draft nor the old opening.
 **Author and guest** · Follow the claim about peak flow. Check the cited passage after a new reference
 moves its marker from 2 to 3.
 
-1. [Read the original note](https://storybook.rezics.com/?path=/story/content-knowledge-publication--guest-original)
+1. [Read the original note](https://storybook.rezics.com/?path=/story/content-knowledge-publication--guest-original&globals=visitor:guest)
 2. [Compare the references](https://storybook.rezics.com/?path=/story/content-knowledge-publication--compare-references)
-3. [Check the corrected note](https://storybook.rezics.com/?path=/story/content-knowledge-publication--guest-correction)
+3. [Check the corrected note](https://storybook.rezics.com/?path=/story/content-knowledge-publication--guest-correction&globals=visitor:guest)
 
 Open the new marker and compare its source and passage with the original. Return to the corrected note
 at the same claim.

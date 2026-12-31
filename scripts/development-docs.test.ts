@@ -42,6 +42,7 @@ test('a pasted example finds every walkthrough and preserves the intended visito
   expect(sharing?.steps[0]?.url).toBe('https://storybook.rezics.com/?path=/story/' + story);
   expect(findJourneys(['字數多選'])[0]).toBe(lengths);
   expect(findJourneys([story], 'ratings')).toHaveLength(0);
+  expect(findJourneys([link.replace('complete-book-list', 'complete-book')])).toHaveLength(0);
   expect(findJourneys(['Find', 'a', 'long', 'book'], 'capacity')[0]?.id).toBe('find-books-by-tags');
 });
 

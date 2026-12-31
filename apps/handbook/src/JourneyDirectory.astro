@@ -11,7 +11,10 @@ const examples = indexJourneys(directory).findJourneys([], 'capacity');
 <section data-journey-finder data-pagefind-ignore aria-label="Find a journey" hidden>
   <div class="filters not-content">
     <label for="journey-search">Filter journeys</label>
-    <output for="journey-search journey-topic" aria-live="polite"></output>
+    <div class="filter-status">
+      <output for="journey-search journey-topic" aria-live="polite"></output>
+      <button type="button" hidden>Clear filters</button>
+    </div>
     <input id="journey-search" type="search" placeholder="Task, heading or Storybook link" autocomplete="off" />
     <select id="journey-topic" aria-label="Topic">
       <option value="">All topics</option>
@@ -43,15 +46,30 @@ const examples = indexJourneys(directory).findJourneys([], 'capacity');
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.4rem 0.75rem;
-    align-items: baseline;
+    align-items: center;
     font-size: var(--sl-text-sm);
   }
   label {
     font-weight: 600;
   }
-  output {
-    justify-self: end;
+  .filter-status {
+    display: flex;
+    justify-content: end;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
     color: var(--sl-color-gray-2);
+  }
+  button {
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-text-accent);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
   input, select {
     min-width: 0;
@@ -68,6 +86,10 @@ const examples = indexJourneys(directory).findJourneys([], 'capacity');
     input, select {
       grid-column: 1 / -1;
     }
+  }
+  .matches {
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
   }
   .matches:empty {
     display: none;

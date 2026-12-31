@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { childCatalogues } from '../../apps/web/.storybook/catalogues.ts';
 import { handbookRoute, slugHeading } from '../handbook.ts';
-import { handbookOrigin, managerId, storybookOrigin, type JourneyDirectory } from './index.ts';
+import { handbookOrigin, journeysByStory, managerId, storybookOrigin, type JourneyDirectory } from './index.ts';
 
 const base = 'docs/journeys';
 export const journeyHome = base + '/README.md';
@@ -133,10 +133,11 @@ export function readJourneyDirectory(root: string): JourneyDirectory {
 
 // Storybook needs only the names and addresses of the tasks that use each example.
 export function relatedGuides(root: string) {
-  const links: Record<string, { title: string; url: string }[]> = {};
-  for (const { title, url, steps } of readJourneyDirectory(root).journeys) {
-    const ids = new Set(steps.map(({ catalogue, story }) => managerId(catalogue, story)));
-    for (const id of ids) (links[id] ??= []).push({ title, url });
-  }
-  return links;
+  const { journeys } = readJourneyDirectory(root);
+  return Object.fromEntries(
+    Array.from(
+      journeysByStory(journeys),
+      ([id, tasks]) => [id, Array.from(tasks, ({ title, url }) => ({ title, url }))] as const,
+    ),
+  );
 }

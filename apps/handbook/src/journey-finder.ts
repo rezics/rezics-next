@@ -4,7 +4,7 @@ function link(label: string, href: string) {
   const anchor = document.createElement('a');
   anchor.textContent = label;
   const url = new URL(href);
-  anchor.href = url.origin === handbookOrigin ? url.pathname + url.hash : href;
+  anchor.href = url.origin === handbookOrigin ? url.pathname + url.search + url.hash : href;
   return anchor;
 }
 
@@ -51,16 +51,18 @@ export function mountJourneyFinder(finder: HTMLElement) {
   const input = finder.querySelector('input')!;
   const topic = finder.querySelector('select')!;
   const status = finder.querySelector('output')!;
+  const clear = finder.querySelector('button')!;
   const results = finder.querySelector<HTMLElement>('.matches')!;
   const saved = history.state?.journey;
   const scope = new URLSearchParams(location.search).get('topic');
-  if (directory.journeyTopics.some(({ id }) => id === scope)) topic.value = scope!;
+  if (scope && directory.journeyTopics.some(({ id }) => id === scope)) topic.value = scope;
   input.value = saved?.query ?? '';
   finder.hidden = false;
 
   function filter(expanded?: string[]) {
     const words = input.value.trim().split(/\s+/).filter(Boolean);
     const active = words.length || topic.value;
+    clear.hidden = !active;
     const matches = active ? findJourneys(words, topic.value || undefined) : [];
     status.textContent = active
       ? matches.length === 1
@@ -78,14 +80,24 @@ export function mountJourneyFinder(finder: HTMLElement) {
     );
   }
 
-  input.addEventListener('input', () => filter());
-  topic.addEventListener('change', () => {
+  input.addEventListener('input', () => {
+    if (history.state?.journey) history.replaceState({ ...history.state, journey: undefined }, '');
+    filter();
+  });
+  function changeTopic() {
     const url = new URL(location.href);
     if (topic.value) url.searchParams.set('topic', topic.value);
     else url.searchParams.delete('topic');
     url.hash = '';
     history.replaceState({ ...history.state, journey: undefined }, '', url);
     filter();
+  }
+  topic.addEventListener('change', changeTopic);
+  clear.addEventListener('click', () => {
+    input.value = '';
+    topic.value = '';
+    changeTopic();
+    input.focus();
   });
   filter(saved?.expanded);
 
@@ -108,6 +120,6 @@ export function mountJourneyFinder(finder: HTMLElement) {
     if (!journey || document.activeElement !== document.body) return;
     const task = [...results.querySelectorAll('details')].find((row) => row.dataset.task === journey.task);
     const anchor = task?.querySelectorAll('a')[journey.step];
-    if (anchor?.href === journey.href) anchor.focus({ preventScroll: true });
+    if (anchor && anchor.href === journey.href) anchor.focus();
   });
 }

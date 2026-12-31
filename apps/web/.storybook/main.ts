@@ -210,14 +210,7 @@ const config: StorybookConfig = {
         'Subjects',
         [
           'Music',
-          [
-            'Albums and performances',
-            'Edition and Tracks',
-            'Recording Details',
-            'Album Contents',
-            '*',
-            'Recording Recovery',
-          ],
+          ['Albums and performances', 'Edition and Tracks', 'Recording Details', 'Album Contents', '*', 'Recording Recovery'],
           'Games',
           ['Works', 'Game Work Sections', 'Release Comparison', 'System Requirements', 'Game Work Recovery'],
           'Subject Page',

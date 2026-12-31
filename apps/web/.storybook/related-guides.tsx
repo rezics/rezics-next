@@ -1,13 +1,23 @@
 // The manager bundles addons with the classic JSX runtime.
 import React from 'react';
+import { BookOpen } from 'lucide-react';
 import { ActionList, Button, PopoverProvider } from 'storybook/internal/components';
 import { addons, types, useStorybookState } from 'storybook/manager-api';
+import { styled } from 'storybook/theming/emotion';
 import { managerId } from '../../../scripts/journeys';
 import type { relatedGuides } from '../../../scripts/journeys/read';
 
 const guides: ReturnType<typeof relatedGuides> = JSON.parse(
   document.getElementById('related-guides')?.textContent ?? '{}',
 );
+
+const GuidesButton = styled(Button)({
+  '@media (max-width: 599px)': {
+    width: 28,
+    paddingInline: 0,
+    '.label': { display: 'none' },
+  },
+});
 
 function RelatedGuides() {
   const { storyId, refId, viewMode } = useStorybookState();
@@ -40,9 +50,15 @@ function RelatedGuides() {
         </ActionList>
       )}
     >
-      <Button ariaLabel="Related guides" tooltip="Read related guides in the Handbook" variant="ghost" size="small">
-        Guides
-      </Button>
+      <GuidesButton
+        ariaLabel="Related guides"
+        tooltip="Read related guides in the Handbook"
+        variant="ghost"
+        size="small"
+      >
+        <BookOpen size={16} aria-hidden="true" />
+        <span className="label">Guides</span>
+      </GuidesButton>
     </PopoverProvider>
   );
 }
