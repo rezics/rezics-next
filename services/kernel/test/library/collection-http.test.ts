@@ -824,6 +824,20 @@ test('closed bodies malformed identifiers missing keys and invalid pagination fa
   }
 });
 
+test('only the current curator can read a revision-bound review page even on a public list', async () => {
+  const shelf = await collection('public');
+  const saved = await add(shelf.id);
+  const { collection: current } = await json<{ collection: CollectionView }>(await request('GET', path(shelf.id)));
+  const source = `${members(shelf.id)}?view=BASIC&limit=100&reviewRevision=${current.revision}`;
+  const url = `${source}&reviewUntil=${Date.now() + 30 * 60_000}`;
+  expect((await page<MemberView>(url, 'members')).items.map((item) => item.id)).toEqual([saved.id]);
+  await problem(await request('GET', source), 400, 'invalid_request');
+  await problem(await request('GET', url, undefined, 'other'), 404, 'not_found');
+  await problem(await request('GET', url.replace('BASIC', 'FULL')), 422, 'unsupported_query');
+  await add(shelf.id);
+  await problem(await request('GET', url), 409, 'stale_cursor');
+});
+
 test('full Collections and stale member cursors produce 409 problems without applying changes', async () => {
   const shelf = await collection();
   await add(shelf.id);

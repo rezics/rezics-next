@@ -65,6 +65,7 @@ reading one JSON object on stdin.
 | --- | --- |
 | `reading` | Call `collection_review_step` with the latest `receipt`. An unchanged count can still mean another page. Report partial coverage if stopping here. |
 | `preparing` | Wait at least `retryAfterSeconds`, then call `collection_review_status` with `{}` to resume. No background retries. |
+| `position_lost` | Stop. Only the owner can confirm a new pass from the beginning. See [Resume a review](#resume-a-review). |
 | `complete` | Report the count and stop. An empty `returnEntries` never enables a proposal. |
 | `ready` | Call `collection_review_status` with `{}` for the current numbered evidence. |
 | `proposed` | Ask the owner to review in the terminal. A revised suggestion needs a fresh receipt and replaces the pending one. |
@@ -85,11 +86,14 @@ and step. The host supplies every cursor, occurrence and filter. For example, if
 
 Use 2–20 distinct approved numbers. Give a single-line reason of up to 240 characters
 and a boolean uncertainty flag for each. Numbers name slots in the original editor draft.
-Ranks count visible saved occurrences, or matching canonical Subjects in ID order for a
-filter. Multiple placements of one work can have the same filtered rank. A rank alone says
-nothing about reading order. Flag uncertainty and skip unsupported choices. Withheld or
-changed evidence ends the review. A `numberOnly` label means the title was absent, contained
-an identifier or had no exact reader. Unlisted lists use numbered positions for a whole-list
+For a whole list, `visibleRows` counts readable entries and `unavailableRows` counts
+unreadable slots that the service shows to a curator. Those slots count toward saved
+positions. Never guess what an unavailable slot contains. A selected slot must be readable.
+Filtered ranks count matching canonical Subjects in ID order. Multiple placements of one
+work can have the same filtered rank. A rank alone says nothing about reading order.
+Flag uncertainty and skip unsupported choices. A withheld selection or changed evidence
+ends the review. A `numberOnly` label means the title was absent, contained an identifier
+or had no exact reader. Unlisted lists use numbered positions for a whole-list
 order. Filtered unlisted reads support counts only. Use Web's selected-title request for
 suggestions in that case.
 
@@ -101,17 +105,47 @@ The host verifies the selection again and closes the checkpoint before printing 
 JSON reply. Paste **only the final JSON line** into the original Web panel. Check the suggested
 subset, adjust the order and apply it to the draft. Only **Save** writes to the list.
 
-- `inspect` shows local progress and expiry offline. `revoke` clears this review offline.
-  It leaves the request file and connection under your control. Protect or remove the private
-  request separately. Revocation cannot withdraw material already disclosed.
-- After an interrupted request or an old receipt, check `status` before continuing. If the
-  checkpoint is closed, expired or lost, the reply was lost, or the connection, request,
-  access, definition or list changed, start a fresh visit in Web with new paths. Never carry
-  forward a cursor or ticket. Reviews last up to eight hours or the earlier authority expiry.
-- A live filter can change during a scan. Coverage describes the pages actually read.
-  The host checks the current parent and definition around reads and rechecks the selected
-  entries and the pages containing them before release. Web checks the original editor
-  window and current editing permission. Neither check freezes the entire catalogue.
+## Resume a review
+
+Use `bun examples/agents/list-review.ts inspect` for local progress and the approval expiry
+offline. Use `status` with the original private files and connection to check live access.
+After an interruption or an old receipt, follow the current phase. A review ends at the
+earlier of eight hours and the connection or approval expiry. A pinned manual token
+can expire before the displayed deadline. Replacing it requires a fresh request.
+Each page uses the same saved revision and original deadline. Reading more pages
+never extends the approval.
+
+For example, choose two placements on page two of a 300-entry list. Finish the third
+page, then take a 16-minute break. The ordinary page cursor lasts 15 minutes. While
+your approval and access are still current, the host can use its separate review
+position to check page two directly. Run `bun examples/agents/list-review.ts status`.
+Check the two numbers and their ranks before proposing an order. The host rechecks them
+before and after your `return` decision. A break during the scan works the same way.
+On `reading`, run `step` to continue at the next page. No earlier pages are scanned
+automatically.
+
+- **A saved position was rejected.** On `position_lost`, a page needed to continue or
+  verify an entry is no longer usable. A position can expire. The response alone cannot
+  establish why the service rejected it. No reply can be released. Run
+  `bun examples/agents/list-review.ts restart` in the private owner terminal. Check the
+  original request, progress and expiry before typing `restart`. This discards the held
+  order and old receipts. It keeps the same request, permission and expiry. No page is read
+  until a new `step`. The host compares the previous pages as it reaches them again. If a
+  page differs, open a new Web review. Press Enter to leave the review stopped.
+- **Access, source or approval changed.** A stale source, revoked access, changed account,
+  connection, list, selection or filter definition requires a new visit. Use fresh paths
+  and copy the current Web request. The same applies if the checkpoint expired, was closed
+  or was lost, or the final reply was lost. Never transfer a cursor or ticket.
+- **The editor cannot recheck its page.** Web independently verifies the original filter,
+  page and editing permission. If the original Web page expired, reopen it and review a
+  fresh selection. A host reply cannot replace a Web page or restore permission.
+- **Stop reviewing.** Run `revoke` to clear the local review offline. Protect or remove
+  the private request separately. Revocation leaves the connection under your control
+  and cannot withdraw material already disclosed.
+
+Coverage describes pages actually read. The host checks the current parent and definition
+around reads and rechecks the selected entries and their matching pages before release.
+A live catalogue can change between pages.
 
 ## Use your own host
 
@@ -136,7 +170,9 @@ const progress = await review.agent.call('collection_review_status', {});
 const reply = await review.finish(showOrderToOwner);
 ```
 
-Both owner callbacks must return `true` for approval. A declined return yields `null`.
+Only the owner can call `review.restart(showRestartToOwner)` on `position_lost`.
+Each owner callback must return `true` for approval. A declined restart yields `false`
+and a declined return yields `null`.
 Start the store at `{version:0,value:null}`. Replace its single private row only when
 `save(version, value)` matches the current version, increment atomically and return success.
 Retain the incremented version for a closed row with a null value. Keep up to 128 KiB for

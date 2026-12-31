@@ -15,7 +15,15 @@ import {
   type ReviewRequest,
   type ReviewState,
 } from './collection-review-state.ts';
-import { checkSource, evidence, readNext, reviewReads, scopeSupported, Waiting } from './collection-review-reader.ts';
+import {
+  checkSource,
+  evidence,
+  PositionLost,
+  readNext,
+  reviewReads,
+  scopeSupported,
+  Waiting,
+} from './collection-review-reader.ts';
 import {
   AgentError,
   closed,
@@ -42,7 +50,8 @@ type Approval = {
   request: ReviewRequest;
 };
 type Item = Awaited<ReturnType<typeof evidence>>[number];
-type Decision = Approval & { pages: number; rows: number; items: Item[]; order: NonNullable<ReviewState['proposal']> };
+type Progress = Approval & { pages: number; rows: number; unavailableRows: number };
+type Decision = Progress & { items: Item[]; order: NonNullable<ReviewState['proposal']> };
 type Consent<T> = (preview: T) => boolean | Promise<boolean>;
 const lifetime = 8 * 60 * 60_000;
 
@@ -58,8 +67,18 @@ function summary(state: ReviewState, request: ReviewRequest) {
     scope: request.scope,
     pages: state.pages,
     visibleRows: state.rows,
+    ...(request.scope === 'all-occurrences' && { unavailableRows: state.unavailableRows }),
     ...(state.complete && !request.returnEntries.length ? {} : { receipt: state.receipt }),
   };
+}
+
+const lost = Object.freeze({
+  phase: 'position_lost',
+  message:
+    'A saved page position expired or was rejected. Stop and ask the owner to check the review and confirm a restart from page one.',
+} as const);
+function positionLost(): never {
+  throw new AgentError(lost.message, { code: 'list_review_position_lost', next: 'owner_restart' });
 }
 
 function wait(state: ReviewState) {
@@ -74,9 +93,8 @@ function retireOn(error: unknown) {
   if (!(error instanceof AgentError)) return false;
   const detail = error.toJSON();
   return (
-    ['list_review_changed', 'review_required', 'invalid_cursor', 'stale_cursor', 'platform_closed'].includes(
-      detail.code,
-    ) || [401, 403, 404, 409, 410, 412, 422].includes(detail.status ?? 0)
+    ['list_review_changed', 'review_required', 'stale_cursor', 'platform_closed'].includes(detail.code) ||
+    [401, 403, 404, 409, 410, 412, 422].includes(detail.status ?? 0)
   );
 }
 
@@ -106,7 +124,6 @@ export async function createCollectionReviewHost(
     (!paired && typeof token !== 'string')
   )
     unavailable();
-  if (typeof token === 'string') manualAgentToken(accountId, token);
   if (paired && 'lifetime' in paired && paired.lifetime === 'once')
     throw new AgentError('List review needs a personal connection that permits more than one read.');
   // Apply the same origin, account, pairing and policy validation before the private prompt.
@@ -126,6 +143,8 @@ export async function createCollectionReviewHost(
   }
   const bound = binding();
   function live() {
+    // A pinned manual credential can expire during an owner prompt or a page read.
+    if (typeof token === 'string') manualAgentToken(accountId, token);
     return (
       stamp(source) === original &&
       (!paired ||
@@ -159,7 +178,11 @@ export async function createCollectionReviewHost(
       retryAt: 0,
       pages: 0,
       rows: 0,
+      unavailableRows: 0,
       complete: false,
+      positionLost: false,
+      prefix: null,
+      replay: null,
       cursor: null,
       trail: null,
       definitionHead: null,
@@ -172,7 +195,7 @@ export async function createCollectionReviewHost(
   const { state: approved } = load(store);
   if (!approved || approved.binding !== bound || expiresAt !== approved.expiresAt || Date.now() >= expiresAt)
     unavailable();
-  const visit = approved.visit;
+  let visit = approved.visit;
   function current() {
     if (!live() || Date.now() >= expiresAt) return false;
     const { state } = load(store);
@@ -186,6 +209,7 @@ export async function createCollectionReviewHost(
   async function run(change?: Change) {
     const { state, version } = load(store);
     if (!state || !current() || (change && change.receipt !== state.receipt)) unavailable();
+    if (state.positionLost && change) positionLost();
     const proposed = change?.order;
     if (change && (Boolean(proposed) !== state.complete || (proposed && !request.returnEntries.length)))
       invalidProposal();
@@ -207,6 +231,10 @@ export async function createCollectionReviewHost(
     const next = structuredClone(state);
     try {
       await checkSource(context, request, next);
+      if (state.positionLost) {
+        check(version);
+        return lost;
+      }
       let items: Item[] | undefined;
       if (change && !proposed) await readNext(context, request, next);
       else if (state.complete && request.returnEntries.length) items = await evidence(context, request, state);
@@ -219,6 +247,12 @@ export async function createCollectionReviewHost(
       }
       return { ...summary(next, request), ...(items && { items }) };
     } catch (error) {
+      if (error instanceof PositionLost) {
+        check(version);
+        state.positionLost = true;
+        save(store, version, state);
+        return lost;
+      }
       if (error instanceof Waiting) {
         check(version);
         state.retryAt = Date.now() + error.seconds * 1000;
@@ -269,7 +303,7 @@ export async function createCollectionReviewHost(
       ),
       tool(
         'collection_review_step',
-        'Read one more approved page using the current receipt. Continue on reading, even with no new rows. Wait on preparing. At ready call collection_review_status. Complete needs no return.',
+        'Read one more approved page using the current receipt. Continue on reading, even with no new rows. Wait on preparing. At position_lost stop and ask the owner. At ready call collection_review_status. Complete needs no return.',
         t.Object({ receipt: id }, closed),
         (input) => run(input),
         policy,
@@ -288,13 +322,59 @@ export async function createCollectionReviewHost(
     ],
   );
 
+  // Losing a page address does not withdraw consent or authorize a second traversal.
+  // The owner can discard the proposal and start a new pass with the same scope and expiry.
+  async function restart(confirm: Consent<Progress & { hasProposal: boolean }>) {
+    const { state, version } = load(store);
+    if (!state?.positionLost || !state.prefix) unavailable();
+    const verify = async () => {
+      const view = (await agent.call('collection_review_status', {})) as Awaited<ReturnType<typeof run>>;
+      if (view.phase !== 'position_lost') unavailable();
+      check(version);
+    };
+    await verify();
+    const progress = {
+      ...preview,
+      pages: state.pages,
+      rows: state.rows,
+      unavailableRows: state.unavailableRows,
+      hasProposal: !!state.proposal,
+    };
+    if ((await confirm(structuredClone(progress))) !== true) return false;
+    await verify();
+    const next = {
+      ...state,
+      visit: crypto.randomUUID(),
+      positionLost: false,
+      replay: state.replay ?? { pages: state.pages, prefix: state.prefix },
+      prefix: null,
+      pages: 0,
+      rows: 0,
+      unavailableRows: 0,
+      complete: false,
+      cursor: null,
+      trail: null,
+      lastSubject: null,
+      witnesses: [],
+      proposal: null,
+      retryAt: 0,
+    };
+    check(version);
+    save(store, version, next);
+    visit = next.visit;
+    return true;
+  }
+
   // Release is deliberately absent from the assistant's dispatcher. Recheck the *same* receipt
   // before and after the person decides, then retire it before yielding the one portable reply.
   async function finish(confirm: Consent<Decision>) {
     const { state, version } = load(store);
+    if (!current()) unavailable();
+    if (state?.positionLost) positionLost();
     if (!state?.proposal) invalidProposal();
     const verified = async () => {
       const view = (await agent.call('collection_review_status', {})) as Awaited<ReturnType<typeof run>>;
+      if (view.phase === 'position_lost') positionLost();
       if (!('items' in view) || !view.items || view.phase !== 'proposed' || view.receipt !== state.receipt)
         unavailable();
       check(version);
@@ -302,7 +382,14 @@ export async function createCollectionReviewHost(
     };
     const items = await verified();
     const reply = checkedReply(request, items, state.proposal);
-    const decision = { ...preview, pages: state.pages, rows: state.rows, items, order: reply.order };
+    const decision = {
+      ...preview,
+      pages: state.pages,
+      rows: state.rows,
+      unavailableRows: state.unavailableRows,
+      items,
+      order: reply.order,
+    };
     if ((await confirm(structuredClone(decision))) !== true) return null;
     check(version);
     if (!Value.Equal(await verified(), items)) changed();
@@ -310,5 +397,5 @@ export async function createCollectionReviewHost(
     revokeCollectionReview(store, version);
     return reply;
   }
-  return { agent, finish };
+  return { agent, finish, restart };
 }

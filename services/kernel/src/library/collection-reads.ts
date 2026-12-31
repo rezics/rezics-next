@@ -78,6 +78,7 @@ import memberContext from './collection-reads-member-context.sql';
 import { isCatalogueTarget, readingDay, readingTarget, type CollectionReading } from '@rezics/operations/resource';
 import calendarPage from './collection-reads-calendar.sql';
 import memberPage from './collection-reads-members.sql';
+import { collectionReview, type CollectionReview } from './collection-review-position.ts';
 import copySelectionMembers from './collection-private-copy-selection.sql';
 import {
   compareSelection,
@@ -1646,12 +1647,39 @@ export function createCollectionReads(
   async function readMembers(
     viewer: Actor,
     collectionId: string,
-    options: CollectionMemberQuery = {},
+    options: CollectionMemberQuery & { reviewRevision?: number; reviewUntil?: number } = {},
     deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
     readViewerFacts?: ReadMemberViewerFacts,
     beforeGeneralPage?: () => Promise<void>,
   ) {
-    pageRequest(options, ['cursor', 'limit', 'filter', 'sort', 'view', 'languages']);
+    pageRequest(options, ['cursor', 'limit', 'filter', 'sort', 'view', 'languages', 'reviewRevision', 'reviewUntil']);
+    if (options.reviewRevision !== undefined || options.reviewUntil !== undefined) {
+      const { reviewRevision, reviewUntil, ...query } = options;
+      if (reviewRevision === undefined || reviewUntil === undefined) throw new ProblemError('invalid_request');
+      if (!actor(viewer) || (viewer.requestedBy !== null && viewer.requestedBy !== viewer.accountId)) throw notFound();
+      const current = async () => {
+        const source = await withReadableCollection(viewer, collectionId, deadline, async (_client, row, account) =>
+          account && grantCapable(account, viewer) && row.curatorAccountId === viewer.accountId ? row : null,
+        );
+        if (!source) throw notFound();
+        return source;
+      };
+      const review = collectionReview(dependencies, viewer, await current(), { ...query, reviewRevision, reviewUntil });
+      if (query.filter === undefined)
+        return listMembers(
+          viewer,
+          collectionId,
+          { limit: MAX_PAGE_SIZE },
+          deadline,
+          'all',
+          query.languages,
+          undefined,
+          review,
+        );
+      const page = await readOwnerFilterPage(dependencies, viewer, collectionId, { ...query, review }, deadline);
+      review.check(await current());
+      return page;
+    }
     const logical = await builtins.read(viewer, collectionId, 'collection:read', deadline);
     if (logical)
       return readBuiltinMembers(viewer, collectionId, options, deadline, readViewerFacts, logical, beforeGeneralPage);
@@ -1955,32 +1983,45 @@ export function createCollectionReads(
     projection: 'all' | 'subjects' | 'disclosed' = 'all',
     languages?: readonly string[],
     subjectBinding?: { release: string; revision: number },
+    review?: CollectionReview,
   ): Promise<{ members: MemberView[]; next: string | null }> {
     const page = pageRequest(options, ['cursor', 'limit']);
     const binding: CursorBinding = {
       operation: subjectBinding ? 'subject.members' : 'library.collection.members',
       parameters: { collectionId, ...subjectBinding },
     };
+    const saved = review?.position();
     async function capture() {
-      const result = await withReadableCollection(viewer, collectionId, deadline, async (client, collection) => {
-        if (collection.membershipKind === 'dynamic') throw new ProblemError('unsupported_query');
-        const route = routeOf(collectionId)!;
-        if (subjectBinding && collection.revision !== subjectBinding.revision) throw new ProblemError('stale_cursor');
-        const position = memberPosition(
-          unseal(cursorToken(page.cursor), binding),
-          route,
-          collectionMemberEpoch(collection),
-        );
-        const rows = await memberPage.run(client, {
-          reading_account: projection === 'all' ? readingOwner(viewer, collection) : null,
-          route,
-          collection_id: collectionId,
-          after_ordinal_key: position?.ordinalKey ?? null,
-          after_member_id: position?.memberId ?? null,
-          limit: page.limit + 1,
-        });
-        return { collection, rows };
-      });
+      const result = await withReadableCollection(
+        viewer,
+        collectionId,
+        deadline,
+        async (client, collection, account) => {
+          if (review) {
+            if (!actor(viewer) || !account || !grantCapable(account, viewer)) throw notFound();
+            review.check(collection);
+          }
+          if (collection.membershipKind === 'dynamic') throw new ProblemError('unsupported_query');
+          const route = routeOf(collectionId)!;
+          if (subjectBinding && collection.revision !== subjectBinding.revision) throw new ProblemError('stale_cursor');
+          // (route, collection_id, ordinal_key) is unique. A maximal suffix seeks
+          // strictly beyond that ordinal without putting any occurrence ID in the review.
+          const position = saved
+            ? saved.after === null
+              ? null
+              : { ordinalKey: saved.after, memberId: ABSENT_ID }
+            : memberPosition(unseal(cursorToken(page.cursor), binding), route, collectionMemberEpoch(collection));
+          const rows = await memberPage.run(client, {
+            reading_account: projection === 'all' ? readingOwner(viewer, collection) : null,
+            route,
+            collection_id: collectionId,
+            after_ordinal_key: position?.ordinalKey ?? null,
+            after_member_id: position?.memberId ?? null,
+            limit: page.limit + 1,
+          });
+          return { collection, rows };
+        },
+      );
       if (result === null) throw notFound();
       return result;
     }
@@ -2012,6 +2053,7 @@ export function createCollectionReads(
     );
     if (!revalidated) await revalidate();
     const last = considered.at(-1);
+    if (saved) return { members, next: hasMore && last ? saved.next(last.ordinalKey) : null };
     return nativeMemberPage(
       members,
       // Cursor epoch 0 is rejected by the seal, while a new Collection's order epoch is 0.

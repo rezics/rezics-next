@@ -372,6 +372,44 @@ sends no SQL; uncertain native I/O discards its client, and cleanup shares the o
 - Bound: The member statement is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1, plus the Collection load and up to `s` subject resolves. Those resolves cost linear rows, blocks and statements in the id count.
 - Growth check: `test/library/collection-reads.test.ts`: `reads keep the same statement count as unrelated Collections, members and pairs grow` uses limit 1 and compares statements. `test/library/collection-store.test.ts`: `member page, insert and neighbour read have constant row and statement cost at three scales` keeps a limit-1 member page, one insert and one neighbour read at constant rows and statements and logarithmic blocks, against unrelated Collections. `test/library/subject-anchor.test.ts`: `subject anchoring has constant resolve cost and input-bounded page cost as unrelated subjects grow`.
 
+### Curator review positions
+
+A [personal list review](../../../../examples/agents/list-review.md#resume-a-review) can take
+longer than the ordinary 15-minute cursor lifetime. For a saved curated Collection, the
+current curator can request `collection_member.list` with `reviewRevision` and `reviewUntil`
+together, `view=BASIC` and `limit=100`. Use the saved revision and original owner approval
+deadline in Unix milliseconds on every page. Include the exact filter and `sort=id` for
+matches. Omit both for manual order. Reading dates and FULL views are excluded.
+
+The [review position](collection-review-position.ts) expires at that deadline or eight hours
+after first issue, whichever comes first. Each continuation inherits the earlier ceiling.
+It binds the reader account, authentication epoch, client, scopes, requester, collection,
+curator, visibility, generation, order epoch, revision and request parameters. Each read
+still checks current authority. The host separately enforces the exact approved visit,
+connection, return selection and any earlier withdrawal. Ordinary cursors keep their
+existing lifetime and cannot be exchanged for review positions.
+
+- Manual order uses the same authorized parent load and two [keyset captures](collection-reads-members.sql)
+  of up to 101 raw rows, including lookahead. Seek after the unique ordinal with a maximal
+  UUID suffix. An unavailable row can end a page. No hidden placement ID is needed in
+  the position. Only the management projection can count unavailable slots it receives.
+- Filtered reads use the [ordinary plan](owner-filter-plan.ts) with the same budget, private
+  authority, membership and disclosure checks. The position also binds the admitted
+  query, source epoch, basis, capture, committed revision and owner fence. Each nonterminal
+  200 page ends on a disclosed matching Subject. A sparse result can still require 202
+  and retry of that page. The review reads the authorized parent before and after the
+  plan, adding a constant number of point lookups under the original deadline.
+- The fixed-width encrypted seek inside the native seal fits the 4096-character token
+  limit. The service retains no review state. The host holds a rolling page digest,
+  one continuation and cycle reference, and evidence for at most 20 selected entries.
+  Each evidence check reads at most 20 exact occurrences and their at most 20 distinct
+  pages. An invalid continuation blocks the host until the owner confirms another
+  pass one page at a time. Changed source or authority requires a new approval.
+
+See the [deadline and scope cases](../../test/library/collection-review-position.test.ts),
+[public list admission](../../test/library/collection-http.test.ts) and
+[host review cases](../../../../packages/client/tests/agent-collection-review.test.ts).
+
 ### Public reading dates
 
 On a 100-row page, the first date can be at position 101. At one million placements,
