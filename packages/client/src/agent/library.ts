@@ -9,6 +9,7 @@ import { copyTools } from './library-copies.ts';
 import { feedbackTools } from './library-feedback.ts';
 import { historyTools } from './library-history.ts';
 import { insightsTool } from './library-insights.ts';
+import { labelTools } from './library-labels.ts';
 import { progressTools } from './library-progress.ts';
 import { readingDayTools } from './library-reading-days.ts';
 import { readingGoalTools } from './reading-goals.ts';
@@ -125,6 +126,7 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
   const shelf = [
     continueTool(context),
     ...libraryEntryTools(context),
+    ...labelTools(context),
     ...libraryStatusProposalTools(context),
     ...readingShelfTools(context),
     ...progressTools(context),
