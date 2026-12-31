@@ -151,6 +151,14 @@ export function EditionChoice({
       trigger?.focus({ preventScroll: true });
     }
   }
+  // The primary action's localized width and the browser scrollbar both reduce the space for picks.
+  // Reserve four rem for the count and 2.75 rem per independently removable cover.
+  const coverLayout =
+    chosen.length === 1
+      ? '@min-[6.75rem]/picks:flex'
+      : chosen.length === 2
+        ? '@min-[9.5rem]/picks:flex'
+        : '@min-[12.25rem]/picks:flex';
   const canCompare = chosen.length >= 2;
   const selection = m.literary_edition_selection({ count: chosen.length, maximum: comparisonLimit }, o);
   const compareLabel = m.literary_reader_editions({}, o);
@@ -196,8 +204,8 @@ export function EditionChoice({
               region.current?.focus({ preventScroll: true });
             }}
             label={() => (
-              <span className="flex min-w-0 items-center gap-0.5">
-                <span className="hidden shrink-0 @min-[22rem]:flex">
+              <span className="flex min-w-0 items-center gap-0.5 max-md:@container/picks">
+                <span className={`hidden shrink-0 md:flex ${coverLayout}`}>
                   {chosen.map(({ id, type, source }, index) => {
                     const cover = source?.cover ?? covers.get(id);
                     const name = m.literary_edition_remove_position({ number: index + 1 }, o);
@@ -241,15 +249,17 @@ export function EditionChoice({
                   ref={manage}
                   aria-label={selection}
                   aria-haspopup="dialog"
-                  className="ui-control max-w-full min-w-0 justify-start gap-1.5 rounded-md px-1 text-start whitespace-normal"
+                  className="ui-control max-w-full min-w-0 justify-start gap-1.5 rounded-md px-1 text-start whitespace-normal max-md:flex-1 max-md:@container/choice-count"
                   onClick={() => {
                     verify(undefined);
                     opener.current = manage.current;
                     show('manage');
                   }}
                 >
-                  <span className="hidden whitespace-nowrap @min-[22rem]:inline">{selection}</span>
-                  <span className="whitespace-nowrap @min-[22rem]:hidden">
+                  <span className="hidden min-w-0 text-balance @min-[5.25rem]/choice-count:inline md:inline">
+                    {selection}
+                  </span>
+                  <span className="whitespace-nowrap @min-[5.25rem]/choice-count:hidden md:hidden">
                     {chosen.length}/{comparisonLimit}
                   </span>
                   <ChevronUp aria-hidden />
