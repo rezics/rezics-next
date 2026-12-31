@@ -113,7 +113,8 @@ language, a translated title and a credit qualifier cannot establish that match.
    pages in the trusted host. `changed` includes movement through filtered rows. Report only
    returned items. An empty page carries no evidence of a new book.
 3. Report each disclosed holder and its exact link statement. For `translations`, cite the
-   separate translator fact. Inspect `evidence.link`, `evidence.resourceLanguage.fact` when
+   separate translator fact. The reader looks past merged targets for a direct credit.
+   Inspect `evidence.link`, `evidence.resourceLanguage.fact` when
    filtered and `evidence.translator.fact` with `subject_revision` using each fact's own
    `subjectId` and `revision`. Check part, role and language qualifiers on that same credit.
    A credit can apply to one part. Keep citations unverified until checked independently.

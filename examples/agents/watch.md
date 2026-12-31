@@ -104,7 +104,7 @@ bun examples/agents/watch.ts review editions
 ```
 
 Add `editions` to the private set file to include it in the assistant's digest. `translations`
-also requires a translator credit. Use `authored` with an exact Person or Organization ID for
+also requires a direct translator credit. Use `authored` with an exact Person or Organization ID for
 newly linked Books. A Wiki link can arrive years after publication. Neither its arrival nor
 a language match tells you when or where the Book became available.
 
@@ -163,8 +163,10 @@ After a lost reply, inspect the version, `acknowledged`, `continuing` and `compl
 Acknowledging one watch leaves every other position alone.
 
 For `coverage: "arrivals"`, acknowledge even an empty page to continue past filtered links.
-The host rechecks that same page, including membership and any required credits. It never
-offers `displayed` for these pages. Only the final page replaces the completed position.
+The host rechecks that same page, including membership and any required credits. Each
+acknowledged translator page renews the current Edition's position until the reader finishes
+checking it. The host never offers `displayed` for these pages. Only the final page replaces
+the completed position.
 For each match, `items[].evidence` contains the related Book item from `changes_check`.
 Later edits to credits, language or dates alone do not create a new link.
 
@@ -224,7 +226,7 @@ with at most 256 KiB of evidence per page. Most sources use one or two Kernel re
 Book takes one read at baseline or while unchanged and three after a release change. A chapter
 watch uses three or four point reads, including a final check of the current published head.
 It never fetches chapter bodies or scans the outline. A Related Books page takes at most 15
-reads for four Editions, 11 for four authored Books or seven for one Edition and a translator
+reads for four Editions, 12 for four authored Books or seven for one Edition and a translator
 page. Follow the visit through every page even when a credit check spans several pages.
 A list monitor with live titles can need
 20 member lookups plus two curator reads. Normal acknowledgement rereads one page.

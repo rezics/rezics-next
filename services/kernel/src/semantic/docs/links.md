@@ -105,8 +105,8 @@ freshness target describes session convergence. It cannot establish global publi
 The [confidential positions](../../tokens/list-cursor.ts) bind audience, target and security
 revision, property, release, language, limit and receiver epoch. Each pending or replay
 position expires after 15 minutes. On expiry restart from the last completed position and
-expect repeats. An idle completed
-position is stable across unrelated home traffic. Recheck access on every request. If its key
+expect repeats. An idle completed position is stable across unrelated home traffic.
+Recheck access on every request. If its key
 retires, its binding changes or the target redirects, review the missing interval and take a
 fresh baseline on the approved target. The private watch host separately enforces approval,
 session and expiry and checks fresh page evidence before advancing.
@@ -124,11 +124,13 @@ the existing inverse disclosure and summary budgets. Hidden or non-Book candidat
 slot. No refill occurs. Over a visit, charge all newly examined memberships for that exact
 property, including those omitted after disclosure, plus a lookahead per page.
 
-The personal reader uses at most 15 mounted calls for four Editions, 11 for four Books or
+The personal reader uses at most 15 mounted calls for four Editions, 12 for four Books or
 7 for one translation and a ten-credit page, before separate retries or owner review.
-It rechecks the target and candidate holders, verifies the sole Work through an unfiltered
-two-row forward read and can continue a translator range with the same receiver lower bound.
-The personal checkpoint carries at most one such nested continuation. This qualifies links
+It rechecks the target and candidate holders. For authors it repeats one receiver range
+between the Book reads, including credits beyond each Book's preview. For Editions it
+verifies the sole Work through an unfiltered two-row forward read. Each additional
+translator page repeats the same receiver range and renews its replay position. The personal
+checkpoint carries at most one such nested continuation. This qualifies links
 with current evidence. It cannot report intervening edits to an unchanged membership.
 See [receiver transitions](../../../test/semantic/links-projection.test.ts),
 [HTTP visits](../../../test/semantic/links.test.ts) and

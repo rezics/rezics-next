@@ -42,6 +42,7 @@ const translation = {
   statement: credit,
   target: translator,
   summary: summary(translator, 'schema:Person'),
+  related: {} as Record<string, ReturnType<typeof summary> & { redirect: string }>,
   external: null,
 };
 function item(identity: typeof target, statements: Record<string, unknown[]> = {}) {
@@ -63,7 +64,14 @@ function fixture() {
   const requests: URL[] = [];
   const replies = {
     edition: item(holder, { [property]: [link], 'schema:inLanguage': [french] }),
-    links: { links: [incoming], next: null, arrivalCheckpoint: 'a_seen', freshness: fresh, partial: false },
+    links: {
+      links: [incoming],
+      next: null,
+      arrivalCheckpoint: 'a_seen',
+      arrivalReplay: 'p_first',
+      freshness: fresh,
+      partial: false,
+    },
     works: { relations: [forward], next: null, freshness: fresh },
     credits: { relations: [translation], next: null as string | null, freshness: fresh },
   };
@@ -84,7 +92,6 @@ function fixture() {
         expect(query.has('cursor')).toBe(false);
         if (query.get('arrivals') === 'start')
           return Response.json({ links: [], next: null, arrivalCheckpoint: 'a_enrolled', freshness: fresh });
-        expect(query.get('arrivals')).toBe('a_enrolled');
         return Response.json(replies.links);
       }
       expect(url.pathname.endsWith('/' + edition + '/relations')).toBe(true);
@@ -104,7 +111,7 @@ function fixture() {
   };
 }
 
-test('the exact saved Work stays unchanged while its Edition arrives and a later credit window proves a match', async () => {
+test('sparse translator pages renew the same receiver range until a direct credit qualifies', async () => {
   const { read, requests, replies } = fixture();
   const baseline = await read();
   expect(baseline).toMatchObject({ coverage: 'arrivals', state: 'baseline', end: true, items: [] });
@@ -112,8 +119,19 @@ test('the exact saved Work stays unchanged while its Edition arrives and a later
   const pending = await read(baseline.checkpoint);
   expect(pending).toMatchObject({ state: 'changed', end: false, items: [] });
   expect(pending.checkpoint).not.toBe(baseline.checkpoint);
-  replies.credits = { relations: [translation], next: null, freshness: fresh };
-  const observed = await read(pending.checkpoint);
+  replies.links.arrivalReplay = 'p_renewed';
+  replies.credits.next = 'later_credits';
+  const later = await read(pending.checkpoint);
+  expect(later).toMatchObject({ state: 'changed', end: false, items: [] });
+  const original = uuid();
+  const redirected = {
+    ...translation,
+    statement: claim('schema:translator', original),
+    target: original,
+    related: { [original]: { ...translation.summary, redirect: translator } },
+  };
+  replies.credits = { relations: [redirected, translation], next: null, freshness: fresh };
+  const observed = await read(later.checkpoint);
   expect(observed).toMatchObject({
     state: 'changed',
     coverage: 'arrivals',
@@ -132,12 +150,71 @@ test('the exact saved Work stays unchanged while its Edition arrives and a later
       },
     ],
   });
-  expect(requests.filter((url) => url.searchParams.has('cursor')).map((url) => url.searchParams.get('cursor'))).toEqual([
-    'credit_page',
-  ]);
-  expect(requests).toHaveLength(3 + 7 + 7);
+  const parameters = (key: string) => requests.flatMap((url) => url.searchParams.getAll(key));
+  expect(parameters('cursor')).toEqual(['credit_page', 'later_credits']);
+  expect(parameters('arrivals')).toEqual(['start', 'a_enrolled', 'p_first', 'p_renewed']);
+  expect(requests).toHaveLength(3 + 3 * 7);
+  replies.credits.relations = [{ ...redirected, related: {} }, translation];
+  await expect(read(later.checkpoint)).rejects.toThrow('same checkpoint');
   replies.links.links = [];
-  await expect(read(pending.checkpoint)).rejects.toThrow('last completed receiver position');
+  await expect(read(later.checkpoint)).rejects.toThrow('last completed receiver position');
+});
+
+test('an authored Book needs the exact credit between holder reads, even beyond the author preview', async () => {
+  const author = summary(uuid(), 'schema:Person');
+  const book = summary(uuid(), 'schema:Book');
+  const selection = { ...scope, relation: 'authored' as const, subjectId: author.id };
+  const authors = Array.from({ length: 12 }, () => claim('schema:author', uuid()));
+  const subject = item(book, { 'schema:author': authors, 'schema:inLanguage': [french] });
+  const assertion = claim('schema:author', author.id);
+  const authored = {
+    subject: book.id,
+    type: book.type,
+    property: 'schema:author',
+    statement: assertion.id,
+    assertion,
+    summary: book,
+  };
+  const reads: string[] = [];
+  let removed = true;
+  const agent = rezicsAgent({
+    origin: 'https://kernel.test',
+    topics: ['changes'],
+    accountId,
+    token: 'test-only',
+    fetch: (async (input, init) => {
+      const url = new URL(new Request(input, init).url);
+      if (url.pathname.endsWith('/' + author.id)) return Response.json(item(author));
+      if (url.pathname.endsWith('/' + book.id)) {
+        reads.push('book');
+        return Response.json(subject);
+      }
+      expect(url.pathname.endsWith('/' + author.id + '/links')).toBe(true);
+      expect(url.searchParams.get('property')).toBe('schema:author');
+      const from = url.searchParams.get('arrivals')!;
+      reads.push(from);
+      if (from === 'start')
+        return Response.json({ links: [], next: null, arrivalCheckpoint: 'a_saved', freshness: fresh });
+      return Response.json({
+        links: from === 'p_review' && removed ? [] : [authored],
+        next: null,
+        arrivalCheckpoint: 'a_installed',
+        arrivalReplay: from === 'p_review' ? 'p_renewed' : 'p_review',
+        freshness: fresh,
+      });
+    }) as typeof globalThis.fetch,
+  });
+  const { checkpoint } = await checkChanges(agent, { scope: selection });
+  // The initial inverse read preceded the language edit that also withdrew this author.
+  await expect(checkChanges(agent, { scope: selection, checkpoint })).rejects.toThrow('same checkpoint');
+  expect(reads).toEqual(['start', 'a_saved', 'book', 'p_review']);
+  reads.length = 0;
+  removed = false;
+  const current = await checkChanges(agent, { scope: selection, checkpoint });
+  expect(reads).toEqual(['a_saved', 'book', 'p_review', 'book']);
+  expect(current.items).toMatchObject([
+    { subjectId: book.id, statementId: assertion.id, evidence: { target: author.id, resourceLanguage: { code: 'fr' } } },
+  ]);
 });
 
 test('a label, deprecated credit or an unproved sole Work never establishes a translation', async () => {

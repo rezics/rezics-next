@@ -60,7 +60,7 @@ the Work's ID below. A paired connection must support multiple reads.
 | `relation` | Watched `subjectId` | Evidence on the linked record |
 | --- | --- | --- |
 | `editions` | Book Work | An Edition links to the Work through `schema:exampleOfWork`. |
-| `translations` | Book Work | The Edition links to the Work and has a disclosed translator credit. |
+| `translations` | Book Work | The Edition links to the Work and directly credits a disclosed Person or Organization as translator. |
 | `authored` | Person or Organization | A Book identifies this creator through `schema:author`. |
 
 `resourceLanguage` tests an exact `schema:inLanguage` value on the linked record. Omit it
@@ -77,8 +77,9 @@ points to `subject_revision` for the link. This reads the selected revision with
 
 The baseline excludes earlier links. A previously removed link can arrive again. Links removed
 or withheld before review can be absent. A page considers at most four incoming links, or one
-Edition and one translator page for `translations`. An empty page can be part of the credit
-check. If `end` is false, process it and continue. Even the end of this visit cannot establish
+Edition and one translator page for `translations`. The reader skips credits to merged identities
+and keeps looking for a direct credit. An empty page can be part of the credit check.
+If `end` is false, process it and continue. Even the end of this visit cannot establish
 that there were no publications.
 
 ## Check a published Book
@@ -196,7 +197,8 @@ Prevent concurrent runs from overwriting a newer position. A checkpoint grants n
   No native cursor refresh is needed. The account connection still has its own lifetime.
 - For `related_books`, keep the completed checkpoint while processing a new visit. On
   `arrival_evidence_incomplete`, recheck the selected records and retry the same input.
-  Intermediate pages have a 15-minute continuation. On `arrival_visit_lost`, restart from
+  Intermediate positions expire after 15 minutes. Each new translator page renews the
+  Edition's position within the same visit. On `arrival_visit_lost`, restart from
   the last completed checkpoint and expect repeats. On `arrival_baseline_lost`, stop and
   explain the unknown interval before asking the person to choose a fresh baseline.
 - A Library conflict during a resumed read can mean the entry was replaced. Keep the saved
