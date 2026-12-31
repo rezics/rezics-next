@@ -11,7 +11,8 @@ import {
   staleSubject,
   validRelationPage,
 } from './subject-inspection.ts';
-import { curie, statementPreview } from './subject-preview.ts';
+import { curie, detail, statementDetail } from './subject-preview.ts';
+import { evidence } from './subject-meaning.ts';
 
 const linksInput = t.Object(
   {
@@ -23,6 +24,7 @@ const linksInput = t.Object(
     typeId: t.Optional(curie),
     filter: t.Optional(id),
     qualifier: t.Optional(t.Literal('wdt:P453')),
+    detail,
     cursor: inspectionFields.cursor,
   },
   closed,
@@ -67,7 +69,7 @@ function matchesLink(row: Link, { subjectId, propertyId, typeId, filter, qualifi
   return survivor?.redirect === subjectId && survivor.id === subjectId;
 }
 
-async function readSubjectLinks(client: KernelClient, input: Links) {
+async function readSubjectLinks(client: KernelClient, { detail, ...input }: Links) {
   const {
     subjectId,
     context = PAGE_GLOBAL_CONTEXT,
@@ -103,29 +105,41 @@ async function readSubjectLinks(client: KernelClient, input: Links) {
   )
     throw new AgentError('Unexpected incoming Subject links.');
   const { subject } = await recheck();
-  const links = page.links.flatMap(({ subject, summary, property, statement, assertion }) => {
-    if (assertion && !publicRelatedWorkStatement(assertion)) return [];
-    return [
-      {
-        subjectId: subject,
-        type: summary.type,
-        label: summary.label,
-        propertyId: property,
-        statementId: statement,
-        ...(assertion && { evidence: statementPreview(assertion) }),
-      },
-    ];
-  });
+  const links = page.links.flatMap(
+    ({ subject, summary, property, statement, assertion, creditSlot, softwareRelease }) => {
+      if (assertion && !publicRelatedWorkStatement(assertion)) return [];
+      return [
+        {
+          subjectId: subject,
+          type: summary.type,
+          label: summary.label,
+          propertyId: property,
+          statementId: statement,
+          inspect: { tool: 'subject_inspect', input: { subjectId: subject, context, language, propertyId: property } },
+          ...(creditSlot && { creditSlot }),
+          ...(softwareRelease && { softwareRelease }),
+          ...(assertion && { evidence: evidence(assertion, subject, context) }),
+        },
+      ];
+    },
+  );
   return {
     subjectId,
     context,
     revision: subject.revision,
     release: subject.release,
     links,
+    ...(detail && {
+      detail: statementDetail(
+        page.links.flatMap(({ assertion }) => (assertion && publicRelatedWorkStatement(assertion) ? [assertion] : [])),
+        detail,
+      ),
+    }),
     omitted: page.links.length - links.length,
     freshness: page.freshness,
     partial: page.partial ?? false,
     nextCursor: page.next,
+    next: page.next ? { ...input, context, language, revision: subject.revision, cursor: page.next } : null,
   };
 }
 

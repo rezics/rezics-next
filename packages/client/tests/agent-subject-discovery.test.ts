@@ -336,7 +336,14 @@ test('each Subject workflow names installed operations and discovery links only 
       Object.values(path).map((method) => method.operationId),
     ),
   );
-  const all = rezicsAgent({ origin, topics: ['subjects'], token: 'test', accountId: tag, access: 'publish' });
+  const all = rezicsAgent({
+    origin,
+    topics: ['subjects'],
+    token: 'test',
+    accountId: tag,
+    access: 'publish',
+    allowDiscard: true,
+  });
   for (const tool of all.tools) {
     if (tool.name === 'rezics_capabilities') continue;
     const entry = (await all.call('rezics_capabilities', { tool: tool.name })) as { operations: string[] };
@@ -358,7 +365,11 @@ test('each Subject workflow names installed operations and discovery links only 
   const page = (await read.call('rezics_operations', { query: 'subject' })) as {
     items: { operationId: string; tools?: string[] }[];
   };
-  expect(page.items.find((op) => op.operationId === 'subject.links')?.tools).toEqual(['subject_links', 'package_plan']);
+  expect(page.items.find((op) => op.operationId === 'subject.links')?.tools).toEqual([
+    'subject_links',
+    'package_plan',
+    'subject_editions',
+  ]);
   expect(page.items.find((op) => op.operationId === 'subject.create')?.tools).toBeUndefined();
   expect(await read.call('rezics_operations', { query: 'subject', linked: false, limit: 1 })).toMatchObject({
     items: [{ operationId: 'subject.create' }],
