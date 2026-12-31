@@ -1,7 +1,10 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 
-/** A paired client signs its own requests. No token, claim override or tool-selected origin. */
+/** A paired client signs its own requests. No token, claim override or tool-selected origin.
+ * Keep the origin, account, client, session and granted scope set fixed for one dispatcher.
+ * Renewal may update expiresAt. After a single use, allows() can deny further calls while
+ * isActive() still covers delivery of the authorized response. */
 export interface PersonalAgentSession {
   readonly origin: string;
   readonly accountId: string;
@@ -90,6 +93,9 @@ export function agentAuthority(
   const policy = structuredClone(host?.policy);
   const authorize = host?.authorize?.bind(host);
   const isCurrent = host?.isCurrent?.bind(host);
+  const sessionId = paired?.sessionId;
+  const clientId = paired?.clientId;
+  const granted = [...(paired?.scopes ?? [])].sort();
   if (
     policy !== undefined &&
     (!Value.Check(policySchema, policy) ||
@@ -97,18 +103,31 @@ export function agentAuthority(
       !accountId ||
       policy.origin !== origin ||
       policy.accountId !== accountId ||
-      policy.sessionId !== paired?.sessionId)
+      policy.sessionId !== sessionId)
   )
     return;
 
+  // Never resume a previous dispatcher's private state after observing a different grant.
+  let changed = false;
   const current = () => {
     try {
-      return (
+      const active =
+        !changed &&
         (!paired || (Date.now() < paired.expiresAt && paired.isActive() === true)) &&
         (!policy || Date.now() < policy.expiresAt) &&
         (!isCurrent || isCurrent() === true) &&
-        Date.now() < tokenExpiresAt
-      );
+        Date.now() < tokenExpiresAt;
+      if (!active || !paired) return active;
+      const scopes = paired.scopes;
+      changed =
+        paired.origin !== origin ||
+        paired.accountId !== accountId ||
+        paired.clientId !== clientId ||
+        paired.sessionId !== sessionId ||
+        !Array.isArray(scopes) ||
+        scopes.length !== granted.length ||
+        !Value.Equal([...scopes].sort(), granted);
+      return !changed;
     } catch {
       return false;
     }

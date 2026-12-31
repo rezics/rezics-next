@@ -72,6 +72,43 @@ test('a paired connection alone cannot change a notebook or be mixed with anothe
   expect(() => reviewAgentProposal({ rules: [{ tool: notebook, exact: {} }] }, available.tools)).toThrow('schemas');
 });
 
+test('a private result survives renewal but is withheld when the observer sees a different pairing or grant', async () => {
+  const page = { items: ['private memo'], next: null };
+  const initial = { ...paired(() => Response.json(page)), scopes: ['agent_memos:read', 'agent_notes:read'] };
+  const renewal = { expiresAt: expiresAt + 60_000, scopes: [...initial.scopes].reverse() };
+  for (const update of [
+    renewal,
+    { origin: 'https://other.test' },
+    { accountId: crypto.randomUUID() },
+    { clientId: 'another-client' },
+    { sessionId: crypto.randomUUID() },
+    { scopes: ['agent_memos:read'] },
+    { scopes: ['agent_memos:read', 'agent_ratings:read'] },
+  ]) {
+    const personalSession = { ...initial };
+    const phases: string[] = [];
+    const agent = rezicsAgent({
+      topics,
+      personalSession,
+      host: {
+        observe({ phase }) {
+          phases.push(phase);
+          if (phase === 'returned') Object.assign(personalSession, update);
+        },
+      },
+    });
+    const result = agent.call('knowledge_memo_list', {});
+    if (update === renewal) {
+      expect(await result).toEqual(page);
+      continue;
+    }
+    await expect(result).rejects.toThrow('Access changed');
+    expect(phases).toEqual(['started', 'returned', 'withheld']);
+    Object.assign(personalSession, initial);
+    expect(agent.tools).toEqual([]);
+  }
+});
+
 test('reviewed reads keep their Subject across pages and suppress results after withdrawal', async () => {
   const log: AgentActivity[] = [];
   let active = true;
