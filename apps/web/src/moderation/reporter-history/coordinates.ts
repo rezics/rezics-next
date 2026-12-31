@@ -10,11 +10,13 @@ export const sameCoordinate = (a: ReporterHistoryQuery, b: ReporterHistoryQuery)
 export function createHistoryCoordinates() {
   let owner: symbol | undefined;
   let predecessors: ReporterHistoryQuery[] = [];
+  let page: number | null = null;
   let current: ReporterHistoryQuery | undefined;
   let staged: { query: ReporterHistoryQuery; movement: Movement; id: symbol } | undefined;
   const clear = () => {
     owner = undefined;
     predecessors = [];
+    page = null;
     current = undefined;
     staged = undefined;
   };
@@ -26,7 +28,9 @@ export function createHistoryCoordinates() {
     retire: (identity: symbol) => {
       if (owner === identity) clear();
     },
-    previous: () => predecessors.at(-1),
+    trail: () => ({ page, prior: predecessors.map((query) => query.cursor) }),
+    previous: (cursor?: string) =>
+      cursor === undefined ? predecessors.at(-1) : predecessors.findLast((query) => query.cursor === cursor),
     stage(query: ReporterHistoryQuery, movement: Movement) {
       staged = { query: { ...query }, movement, id: Symbol() };
     },
@@ -35,13 +39,22 @@ export function createHistoryCoordinates() {
       !!((staged && sameCoordinate(staged.query, query)) || (current && sameCoordinate(current, query))),
     admit(query: ReporterHistoryQuery, ticket?: symbol) {
       if (staged && staged.id === ticket && sameCoordinate(staged.query, query)) {
-        if (staged.movement === 'previous') predecessors.pop();
-        else if (staged.movement === 'next' && current) predecessors = [...predecessors, current].slice(-8);
-        else predecessors = [];
+        const previous = predecessors.findLastIndex((candidate) => sameCoordinate(candidate, query));
+        if (staged.movement === 'previous' && previous >= 0) {
+          if (page !== null) page -= predecessors.length - previous;
+          predecessors = predecessors.slice(0, previous);
+        } else if (staged.movement === 'next' && current) {
+          predecessors = [...predecessors, current].slice(-8);
+          if (page !== null) page++;
+        } else {
+          predecessors = [];
+          page = query.cursor === undefined ? 1 : null;
+        }
         current = { ...query };
         staged = undefined;
       } else if (!current || !sameCoordinate(current, query)) {
         clear();
+        page = query.cursor === undefined ? 1 : null;
         current = { ...query };
       }
     },
