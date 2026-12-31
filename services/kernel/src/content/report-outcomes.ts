@@ -9,12 +9,7 @@ import {
   principalCommandIdentity,
   runCommand,
 } from '../command/command.ts';
-import {
-  beginTransaction,
-  discardConnection,
-  withBoundedReadOnlyTransaction,
-  withBoundedCommandConnection,
-} from '../database/pool.ts';
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
@@ -81,38 +76,21 @@ async function atPartition<T>(
   work: (client: AccessClient) => Promise<T>,
   deadline?: number,
 ): Promise<T> {
+  const until = deadline ?? Date.now() + 30_000;
+  if (write) return withWritableNoticeRoute(pool, route, work, until);
   const partitionNo = partitionOf(route);
-  const run = async (client: AccessClient) => {
-    const partition = await readPartition(client, partitionNo);
-    if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-    if (partition.writeState === 'moved' || (write && partition.writeState !== 'active'))
-      throw new CommandUnavailableError(
-        partition.writeState === 'moved' ? 'moved' : 'fenced',
-        partitionNo,
-        partition.movedTo,
-      );
-    return work(client);
-  };
-  if (!write)
-    return withBoundedReadOnlyTransaction(pool, deadline ?? Date.now() + 30_000, run, {
-      deadlineError: () => new CommandUnavailableError('deadline', partitionNo),
-    });
-
-  return withBoundedCommandConnection(pool, deadline ?? Date.now() + 30_000, async (client) => {
-    await beginTransaction(client, client, 'BEGIN');
-    try {
-      const result = await run(client);
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        discardConnection(client, rollbackError as Error);
-      }
-      throw error;
-    }
-  });
+  return withBoundedReadOnlyTransaction(
+    pool,
+    until,
+    async (client) => {
+      const partition = await readPartition(client, partitionNo);
+      if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
+      if (partition.writeState === 'moved')
+        throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
+      return work(client);
+    },
+    { deadlineError: () => new CommandUnavailableError('deadline', partitionNo) },
+  );
 }
 
 async function report(pool: Pool, id: string, deadline?: number) {
@@ -167,9 +145,9 @@ export async function reportModeratorAuthorization(
 
 /** The immutable resolution and native event are committed together. A replay
  * after a recipient failure can safely retry the separate notice transaction. */
-async function notify(pool: Pool, id: string) {
+async function notify(pool: Pool, id: string, source?: Awaited<ReturnType<typeof report>>) {
   const deadline = Date.now() + 30_000;
-  const row = await report(pool, id, deadline);
+  const row = source ?? (await report(pool, id, deadline));
   if (!row?.reporter_account_id || (row.outcome !== 'actioned' && row.outcome !== 'dismissed')) return;
   const recipient = row.reporter_account_id;
   const route = routeOf(recipient)!;
@@ -486,8 +464,12 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         await verifiedSource(pool, event, data.reportId);
         const row = await report(pool, data.reportId);
         if (!row?.outcome) throw new Error('Missing report outcome');
-        await retireTarget(pool, { kind: row.target_kind as ReportTarget['kind'], id: row.target_id }, data.reportId);
-        if (event.type === resolved) await notify(pool, data.reportId);
+        // A temporarily unavailable target must not block the reporter's independent delivery.
+        try {
+          if (event.type === resolved) await notify(pool, data.reportId, row);
+        } finally {
+          await retireTarget(pool, { kind: row.target_kind as ReportTarget['kind'], id: row.target_id }, data.reportId);
+        }
         return;
       }
       await verifiedSource(pool, event, data.targetId);
