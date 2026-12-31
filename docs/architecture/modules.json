@@ -4702,6 +4702,7 @@
         "apps/web/src/kernel/retry-after.ts",
         "apps/web/src/kernel/read-deadline.ts",
         "apps/web/src/knowledge/create-intent.ts",
+        "apps/web/src/ai/handoff.tsx",
         "apps/web/src/knowledge/memo.ts",
         "apps/web/src/knowledge/memo-access.ts",
         "apps/web/src/knowledge/memo-return.ts",
@@ -5411,6 +5412,10 @@
       "paths": [
         "packages/operations/src/presence.ts",
         "packages/operations/src/presence-policy.ts",
+        "packages/operations/src/agent-handoff.ts",
+        "packages/operations/src/agent-handoff-passage.ts",
+        "packages/operations/src/agent-handoff-reading.ts",
+        "packages/operations/src/agent-handoff-library.ts",
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/drive.ts",
@@ -5440,6 +5445,7 @@
       "publicEntries": [
         "@rezics/operations/presence",
         "@rezics/operations/presence-policy",
+        "@rezics/operations/agent-handoff",
         "@rezics/operations/inference",
         "@rezics/operations/reading-choice",
         "@rezics/operations/drive",
@@ -5497,6 +5503,10 @@
       "excludes": [
         "packages/operations/src/presence.ts",
         "packages/operations/src/presence-policy.ts",
+        "packages/operations/src/agent-handoff.ts",
+        "packages/operations/src/agent-handoff-passage.ts",
+        "packages/operations/src/agent-handoff-reading.ts",
+        "packages/operations/src/agent-handoff-library.ts",
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/drive.ts",

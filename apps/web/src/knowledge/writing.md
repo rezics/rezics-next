@@ -20,6 +20,10 @@ can retry only the read. Later typing and the losing side of a conflict remain l
 writer explicitly resolves them. Changing owner, session, CSRF token, locale or memo admission
 retires the private visit.
 
+[Ask assistant](../../../../docs/products/platform/agent-handoff.md#revise-part-of-a-draft)
+reviews only the selected wording. The mounted editor owns coordinates, formatting
+and Undo. Applying changes follows the same draft, save and device rules as typing.
+
 On a narrow Notes workspace, choose **Tools** for group tags, device copies,
 import and export, or help. Templates and Connect remain by the editor.
 In Recent, open a memo to see its exact capture time. Keep calendar dates for

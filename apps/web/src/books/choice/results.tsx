@@ -23,6 +23,7 @@ import { choiceCopy } from './copy';
 import { filterSummary } from './criteria';
 import type { ChoicePort } from './port';
 import { QueueAction } from './queue';
+import { BookRefinement } from './refinement';
 import { sourceLabel } from './source';
 
 function criteria() {
@@ -195,7 +196,14 @@ function Choices({ rows, port, selection, intent }: Journey & { rows: ChoiceEvid
 type Scan = ReadingChoiceScan & { pausedUntil?: number };
 
 // Keep the two shortlists and the current frontier. A search never truncates a source to a visible page.
-export function PickResults({ edit, ...journey }: Journey & { edit: () => void }) {
+export function PickResults({
+  edit,
+  refine,
+  ...journey
+}: Journey & {
+  edit: () => void;
+  refine: (plan: ReadingSelection['plan']) => void;
+}) {
   const { selection, port } = journey;
   const locale = getLocale();
   const copy = choiceCopy[locale];
@@ -356,6 +364,9 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
             </div>
           ))}
       </div>
+      {status !== 'reading' && (
+        <BookRefinement selection={selection} scan={scan} current={port.current} refine={refine} />
+      )}
       {scan.matches.length > 0 ? (
         <section className="pt-1">
           <h4 className="font-semibold">

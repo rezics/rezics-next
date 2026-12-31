@@ -1062,6 +1062,20 @@ export function MemoWorkspace({
               )}
               <MemoComposer
                 key={editor}
+                handoff={
+                  valid && writable && !blocked && !changing
+                    ? {
+                        baseVersion: head?.versionId ?? null,
+                        draft: textDirty,
+                        current: () =>
+                          !pending.current &&
+                          !locked.current &&
+                          body.current === draft &&
+                          operations.current() &&
+                          operations.can(head ? 'revise' : 'create'),
+                      }
+                    : null
+                }
                 editPositionRef={reveal}
                 onEditPosition={(value) => {
                   position.current = value;

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import type { ReplyEditorMode, RichTextEditorProps } from '@rezics/editor';
+import { PassageHandoff, type PassageOrigin } from '../ai/passage-handoff';
+import { useMemo, useRef, useState } from 'react';
+import type { PassageEditReader, ReplyEditorMode, RichTextEditorProps } from '@rezics/editor';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
 import { editorLabels } from '../editor/labels';
@@ -16,11 +17,13 @@ type Props = Pick<
   | 'onSnapshotPending'
 > & {
   locale: string;
+  handoff: PassageOrigin | null;
   onShortcut: () => void;
 };
 
 /** The owning visit decides what to do with a validated snapshot and a save shortcut. */
-export function MemoComposer({ locale, onShortcut, ...props }: Props) {
+export function MemoComposer({ locale, onShortcut, handoff, ...props }: Props) {
+  const passage = useRef<PassageEditReader>(null);
   const [mode, setMode] = useState<ReplyEditorMode>('quick');
   const labels = useMemo(editorLabels, [locale]);
   return (
@@ -43,6 +46,21 @@ export function MemoComposer({ locale, onShortcut, ...props }: Props) {
     >
       <PreferredRichTextEditor
         {...props}
+        passageEditRef={passage}
+        actions={
+          <>
+            {handoff && !props.readOnly && (
+              <PassageHandoff
+                key={handoff.baseVersion}
+                kind="notes"
+                value={props.value}
+                read={passage}
+                origin={handoff}
+              />
+            )}
+            {props.actions}
+          </>
+        }
         compact
         labels={labels}
         label={m.knowledge_memo_body()}

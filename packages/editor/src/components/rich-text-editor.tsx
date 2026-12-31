@@ -55,6 +55,7 @@ import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-tr
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { reviewedPassage, type ReviewedPassage } from './editor-section-range.ts';
+import { preparePassageEdit, type PassageEditReader } from './editor-passage-edit.ts';
 import type { SectionLabels } from './editor-sections.tsx';
 import type { EditorOutlineWordTarget } from './editor-outline.tsx';
 import {
@@ -198,6 +199,8 @@ export interface RichTextEditorProps {
   editPositionRef?: Ref<EditorEditPositionRestorer>;
   /** Read one selection or enclosing outline section only from the current published editor snapshot. */
   passageRef?: Ref<(reviewed: DocumentSnapshot) => ReviewedPassage | null>;
+  /** Capture selected wording for a reviewed, undoable edit on the same snapshot and selection. */
+  passageEditRef?: Ref<PassageEditReader>;
   /** Append blocks to the mounted editable document only while the reviewed snapshot is current. */
   appendBlocksRef?: Ref<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>;
   /** Insert after a stable top-level block, or at the end when no anchor is supplied. */
@@ -395,6 +398,7 @@ export function RichTextEditor({
   editPositionRef,
   lookupMention,
   passageRef,
+  passageEditRef,
   appendBlocksRef,
   insertBlocksRef,
   replaceBlockRef,
@@ -880,6 +884,19 @@ export function RichTextEditor({
     () => (reviewed) => {
       const editor = reviewedEditor(reviewed);
       return editor ? reviewedPassage(editor.state) : null;
+    },
+    [reviewedEditor],
+  );
+  useImperativeHandle(
+    passageEditRef,
+    () => (reviewed) => {
+      const editor = reviewedEditor(reviewed);
+      if (!editor) return null;
+      return preparePassageEdit(
+        editor,
+        () => reviewedEditor(reviewed) === editor,
+        () => flushRef.current(editor),
+      );
     },
     [reviewedEditor],
   );
