@@ -75,7 +75,9 @@ A `503 deadline_exceeded` writes one JSON line to stderr beside `internal_error`
 includes its connection checkout; `access_prepare`, `gate_wait`, `transaction_pool_wait`, `transaction_body`
 (including authorization, receipt/fence writes and rollback), `commit`, `writable_wait`, `contention_pause`,
 `command_overhead`, and `request_completion` cover the remaining time across all attempts. Contention pauses
-are summed and retries counted. No request body is logged. Success adds no log, database statement or row;
+are summed and retries counted. [Knowledge saves](../src/content/knowledge-contract.md#concurrent-document-saves)
+separate notebook lock, document lock and revision write statements from `transaction_body`.
+No request body is logged. Success adds no log, database statement or row;
 recording costs constant space and O(phases + retries) clock reads, with retries bounded by the deadline.
 
 ## HTTP ingress body bounds
