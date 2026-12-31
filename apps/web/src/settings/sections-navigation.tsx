@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { useId, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ListRow } from '@rezics/ui/list-row';
-import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import { settingsSectionForHash } from '../session/return-target';
 import type { SettingsOperationAdmission } from './ports/shell';
@@ -227,10 +226,7 @@ export function SectionsNavigation({
                         onSelect?.(id, event);
                         if (event.defaultPrevented) dismissMenuForNavigation(event.currentTarget);
                       }}
-                      className={cn(
-                        'ui-touch-target flex min-h-10 min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
-                        'aria-[current=location]:bg-primary/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary',
-                      )}
+                      className="ui-navigation-row ui-touch-target flex min-h-10 min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">

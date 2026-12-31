@@ -1109,7 +1109,7 @@ export function QuestionManagementContent({
                     type="button"
                     aria-current={address.selectedQuestionId === question.id ? 'page' : undefined}
                     variant="ghost"
-                    className="w-full justify-between whitespace-normal gap-3 rounded-none border-s-2 border-transparent px-3 py-3 text-start aria-[current=page]:border-primary aria-[current=page]:bg-muted"
+                    className="ui-navigation-row w-full justify-between whitespace-normal gap-3 rounded-md px-3 py-3 text-start"
                     onClick={() => onSelect(question.id)}
                   >
                     <span className="min-w-0 space-y-1">

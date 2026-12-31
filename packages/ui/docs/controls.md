@@ -23,7 +23,12 @@ Set `.dark` or `.light` on `<html>` to override the system preference. Omit both
 - Apply the radius at the exposed boundary. Use straight seams inside a joined control. Keep full-width headers,
   tables and edge-to-edge row bands straight. Use `shellNavigationLinkClass` for inset navigation in sidebars
   and their phone drawers. Icons, disclosure rows and links share the same label inset and rounded ends
-  through hover, focus and selection. A content row uses the [ListRow overlay](lists.md#lists) only during interaction.
+  through hover, focus and selection. For compact destinations with numbers or secondary
+  actions, apply `ui-navigation-row` to the visible row. Use `aria-current` on the destination.
+  A wrapper around several controls mirrors that state as `data-current="true"`. Sidebar menu
+  buttons share this treatment through their existing active state. One neutral fill and
+  semibold text identify the current destination. Reserve outlines for keyboard focus.
+  Keep the inline edges and label inset unchanged. A content row uses the [ListRow overlay](lists.md#lists) only during interaction.
 - Keep standard popovers and standalone cards at `rounded-2xl` (18). In a menu with one spacing unit (4) of
   padding, `rounded-xl` (14) on the rows follows the panel's contour. Forms have their own spacing. Dialogs
   use the installed `rounded-4xl`. Preserve artwork ratios and the Cover frame.

@@ -368,7 +368,7 @@ export function ChapterFind({
                       variant="ghost"
                       data-find-ordinal={ordinal}
                       aria-current={position === ordinal ? 'true' : undefined}
-                      className="h-auto min-h-11 w-full justify-start gap-3 rounded-md px-2 py-2 text-start text-sm font-normal whitespace-normal aria-[current=true]:bg-muted"
+                      className="ui-navigation-row h-auto min-h-11 w-full justify-start gap-3 rounded-md px-2 py-2 text-start text-sm font-normal whitespace-normal"
                       onClick={() => jump(ordinal)}
                     >
                       <span className="min-w-5 text-end text-xs tabular-nums text-muted-foreground">{ordinal + 1}</span>
