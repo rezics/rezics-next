@@ -7,6 +7,7 @@ const readerId = 0x525a5244; // RZRD
 const continuityId = 0x525a4354; // RZCT
 const personalSessionId = 0x525a4153; // RZAS
 const activityId = 0x525a414c; // RZAL
+const watchId = 0x525a5754; // RZWT
 const outcomeBytes = 16 * 1024;
 type ReaderStore = ReaderSyncStore & { close(): void };
 
@@ -69,13 +70,17 @@ export function openAgentActivityStore(path: string): ReaderStore {
   return openCheckpoint(path, activityId, (store) => store);
 }
 
+export function openWatchStore(path: string): ReaderStore {
+  return openCheckpoint(path, watchId, (store) => store);
+}
+
 function openCheckpoint<T>(
   path: string,
   applicationId: number,
   bind: (store: ReaderStore, db: Database, current: () => void) => T,
 ) {
   const paged = applicationId === continuityId;
-  const maxBytes = paged ? 64 * 1024 : 16 * 1024;
+  const maxBytes = applicationId === watchId ? 128 * 1024 : paged ? 64 * 1024 : 16 * 1024;
   return protect(() => {
     if (!inspect(path, paged)) {
       try {
