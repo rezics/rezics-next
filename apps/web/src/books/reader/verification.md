@@ -7,6 +7,24 @@ file route and verify [publication from Studio](../../studio/README.md#hosted-bo
 with an independent reader. Distinguish fixtures from installed browser and
 native behavior.
 
+## Ask about a passage
+
+In [Ask About Passage](../../stories/book/reader/hosted-book-reader.stories.tsx), select the sentences
+about two notebooks. The adjacent chapter repeats them. Inspect the personal prompt for only the chosen
+words and location. Revoke the request and try the previous ticket, a later sentence and an incorrect
+offset. Only a current ticket with exact evidence should reach review. Edit a memo, dismiss it, stay,
+undo and save once. Follow each numbered source in Notes and verify the exact words and Back.
+[Repeated quotation cases](../../../tests/hosted-book-retained-quotation.test.ts) cover selection
+changes, concealed runs, edited links and the same body at another placement.
+
+The [selection](reader-selection.ts) counts visible passages in one admitted chapter. Each access
+check reads one exact [metadata record](passage-admission.ts) on open, reply review or save.
+Check that a temporary interruption allows retry, a withdrawn placement hides the result and a
+replaced session retires the request. The source receives no selection or private draft.
+[Memo return](report-passage.ts) checks the signed-in visit, publication, occurrence, language,
+body revision, passage count and range digest. A mismatch leaves the ordinary chapter link usable
+without searching elsewhere for similar words.
+
 ## Bounds and evidence
 
 The Subject catalogue chooser retains eight observed predecessor coordinates plus current/staged

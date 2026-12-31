@@ -1,3 +1,8 @@
+import { prepareStoryServerRequests, storySessionCsrfToken } from '../../../../.storybook/react-start';
+import { ChapterQuote } from '../../../books/reader/chapter-quote';
+import { checkPassageChapter } from '../../../books/reader/passage-admission';
+import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
+import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
 import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -56,7 +61,11 @@ import { checkpointBody } from '../../../books/reader/checkpoint-api';
 import type { DevicePassageAddress } from '../../../books/reader/device-passage-bookmarks';
 import type { PassageOrigin } from '../../../books/reader/passage-reopen';
 import { passageBookmarkChapterOf } from '../../../books/reader/passage-bookmarks';
-import { storyPassageBookmarks, storyReader, translatedChapterSource } from './hosted-book-reader-fixtures';
+import {
+  storyPassageBookmarks,
+  storyReader as defaultReader,
+  translatedChapterSource,
+} from './hosted-book-reader-fixtures';
 
 type SavedReading = { address: BookChapterAddress; title: string } | 'withheld';
 type CheckpointState = 'none' | 'saved' | 'withheld' | 'unavailable';
@@ -69,6 +78,7 @@ type JourneyProps = {
   startAtRoot?: boolean;
   replaceAdmission?: boolean;
   chapterTools?: ChapterTools;
+  assistant?: boolean;
   shortChapter?: boolean;
   boundary?: 'interrupted' | 'restricted';
 };
@@ -207,7 +217,6 @@ function IllustrativeProgress({ current }: { current: () => boolean }) {
 }
 
 const storyBookmarkOrigin = { subjectId: illustrativeBookIds.subject, cursor: null };
-const storyViewer = { kind: 'session', subject: storyReader } as const;
 
 function BookJourney({
   state = 'nested',
@@ -217,9 +226,12 @@ function BookJourney({
   startAtRoot = false,
   replaceAdmission = false,
   chapterTools,
+  assistant,
   shortChapter = false,
   boundary,
 }: JourneyProps) {
+  const storyReader = assistant ? knowledgeCreateAccount : defaultReader;
+  const storyViewer = { kind: 'session', subject: storyReader } as const;
   const signedIn = !!chapterTools || checkpoint !== 'none';
   const [runtime] = useState(() => {
     const book = createIllustrativeHostedBook(state, !shortChapter);
@@ -227,7 +239,11 @@ function BookJourney({
     client.setQueryData(
       ['session'],
       signedIn
-        ? { state: 'signed-in', subject: storyReader, csrfToken: 'story-csrf-token' }
+        ? {
+            state: 'signed-in',
+            subject: storyReader,
+            csrfToken: assistant ? storySessionCsrfToken() : 'story-csrf-token',
+          }
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
     const served = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
@@ -328,6 +344,21 @@ function BookJourney({
       )}
     </>
   );
+  const renderQuote: NonNullable<HostedBookReaderProps['renderQuote']> = (page, current, article) => (
+    <ChapterQuote
+      key={JSON.stringify(page.address)}
+      page={page}
+      current={current}
+      article={article}
+      locale={getLocale()}
+      viewer={storyViewer}
+      check={async (chapter, signal) => {
+        const { api } = await runtime.book.ready;
+        signal.throwIfAborted();
+        return (await checkPassageChapter(chapter, api)).state;
+      }}
+    />
+  );
   const renderBookmarks: NonNullable<HostedBookReaderProps['renderBookmarks']> = (page, current, position) => {
     const chapter = passageBookmarkChapterOf(page);
     if (!chapter) return null;
@@ -419,6 +450,7 @@ function BookJourney({
                 ),
               }
             : {})}
+          {...(assistant ? { renderQuote } : {})}
           {...(signedIn ? { renderCheckpoint } : {})}
           {...(chapterTools ? { renderBookmarks } : {})}
         />
@@ -434,7 +466,11 @@ function BookJourney({
     </div>
   );
   return (
-    <PatternStory visitor={signedIn ? 'Signed In' : 'Signed Out'} path={`/books/${illustrativeBookIds.catalogue}/read`}>
+    <PatternStory
+      accountId={assistant ? storyReader : undefined}
+      visitor={signedIn ? 'Signed In' : 'Signed Out'}
+      path={`/books/${illustrativeBookIds.catalogue}/read`}
+    >
       <QueryClientProvider client={runtime.client}>
         {address?.kind === 'chapter' ? surface : <AppShell communities={null}>{surface}</AppShell>}
       </QueryClientProvider>
@@ -566,6 +602,33 @@ function summaryFor(canvas: HTMLElement, label: string) {
   const withinCanvas = within(canvas);
   return withinCanvas.findByText(label, { selector: 'summary, summary span' }).then((text) => text.closest('summary')!);
 }
+
+function AssistantJourney() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const requests = prepareStoryServerRequests();
+    const memos = prepareMemos('recent');
+    setReady(true);
+    return () => {
+      memos();
+      requests();
+    };
+  }, []);
+  return ready && <BookJourney chapter chapterTools="complete" checkpoint="saved" assistant />;
+}
+
+export const AskAboutPassage: Story = {
+  parameters: {
+    admitted: ['knowledge_memo.create', 'knowledge_memo.read', 'knowledge_memo.revise', 'knowledge_memo.list'],
+    docs: {
+      description: {
+        story:
+          'Select a few words in the paragraph about two notebooks. Ask about the contrast. The next chapter repeats the same words. Only this selection is shared. The reading and private memo use local fixtures.',
+      },
+    },
+  },
+  render: () => <AssistantJourney />,
+};
 
 export const ReadingChapter: Story = {
   args: { chapter: true, chapterTools: 'complete', checkpoint: 'saved' },

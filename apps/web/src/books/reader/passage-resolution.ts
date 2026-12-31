@@ -1,10 +1,7 @@
 import { kernelClient } from '../../kernel/client';
 import type { Locale } from '../../paraglide/runtime.js';
-import { checkpointBody } from './checkpoint-api';
-import { nativeBookSelection } from './languages';
 import { createHostedCatalogueApi } from './native-api';
-import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
-import { sameSelection } from './source';
+import { checkPassageChapter } from './passage-admission';
 import { readEditionPassageBookmarks, type PassageBookmarkChapter } from './passage-bookmarks';
 
 type Edition = Pick<PassageBookmarkChapter, 'catalogueId' | 'publicationRevisionId'>;
@@ -30,29 +27,7 @@ export async function editionBookmarks(chapter: Edition, { client, fetch }: Pass
 /** Content receives only the frozen chapter selection. Names and block positions stay private to Library. */
 export async function readableChapter(chapter: PassageBookmarkChapter, access: PassageAccess) {
   const api = createHostedCatalogueApi(access.client, access.authorization, access.fetch.signal);
-  const { catalogueId, publicationRevisionId, occurrenceId, bodyLanguage } = chapter;
-  const selection = {
-    occurrenceId,
-    body: checkpointBody(chapter),
-    ...(bodyLanguage === undefined ? {} : { bodyLanguage }),
-  };
-  const result = await api.metadata(catalogueId, occurrenceId, {
-    kind: 'publication',
-    revisionId: publicationRevisionId,
-    ...nativeBookSelection(selection),
-  });
-  if (result.state !== 'ready') return { state: result.state === 'unavailable' ? 'unavailable' : 'withheld' } as const;
-  const publication = bookPublicationFromNative(result.value);
-  const row = result.value.occurrence;
-  if (
-    publication?.id !== catalogueId ||
-    publication.releaseRevisionId !== publicationRevisionId ||
-    row.availability !== 'available' ||
-    row.kind !== 'chapter' ||
-    !sameSelection(selection, bookSelectionFromNative(row, catalogueId))
-  )
-    return { state: 'withheld' } as const;
-  return { state: 'ready', publication, row } as const;
+  return checkPassageChapter(chapter, api);
 }
 
 export async function resolvePassage(edition: Edition, id: string, access: PassageAccess, current: () => boolean) {

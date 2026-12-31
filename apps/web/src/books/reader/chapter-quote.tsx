@@ -4,6 +4,8 @@ import { selectedQuotation } from '../../knowledge/quotation-location';
 import type { Locale } from '../../paraglide/runtime.js';
 import { exactChapter, hostedBookHref, hostedBookSearch } from './address';
 import { isVisibleChapterBlock } from './chapter-find-text';
+import type { HostedBookViewer } from './native-read';
+import { ReaderHandoff, type CheckReading } from './reader-handoff';
 import type { BookChapterPage } from './source';
 
 export function ChapterQuote({
@@ -11,7 +13,11 @@ export function ChapterQuote({
   current,
   article,
   locale,
+  viewer,
+  check,
 }: {
+  viewer: HostedBookViewer;
+  check?: CheckReading;
   page: BookChapterPage;
   current: () => boolean;
   article: RefObject<HTMLElement | null>;
@@ -38,10 +44,19 @@ export function ChapterQuote({
     <div
       className={
         available
-          ? 'fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-30 mx-auto w-fit rounded-full bg-background shadow-lg'
+          ? 'fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-30 mx-auto flex w-fit max-w-[calc(100%_-_1rem)] flex-wrap justify-center gap-1 rounded-2xl bg-background p-1 shadow-lg'
           : 'hidden'
       }
     >
+      <ReaderHandoff
+        page={page}
+        current={current}
+        article={article}
+        locale={locale}
+        href={href}
+        viewer={viewer}
+        check={check}
+      />
       <AddQuote
         locale={locale}
         title={page.title}

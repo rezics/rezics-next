@@ -9,6 +9,7 @@ an earlier publication. Opening a Book leaves Library and Progress unchanged.
 | Find a publication or chapter, choose a language or open an interactive book | [Contents and languages](contents.md) | [Chapter discovery](chapter-discovery.ts), [Contents](catalogue-contents.tsx) |
 | Follow a deep link, return to the listing or report a chapter | [Addresses and admission](links.md) | [Address parser](address.ts), [visit](native-visit.ts) |
 | Read across a chapter break, change display or export | [Reading and presentation](reading.md) | [Reader surface](book-reader-surface.tsx), [EPUB](epub-offer.ts), [print](chapter-print-offer.ts) |
+| Ask about selected words and keep a cited memo | [Ask about a passage](reading.md#ask-about-a-passage) | [Selection](reader-selection.ts), [review](reader-review.tsx) |
 | Save a passage or resume on the right block | [Progress and bookmarks](progress.md) | [Checkpoint](checkpoint.tsx), [block position](checkpoint-position.ts) |
 | Retain an eligible chapter or reconcile a device copy | [Offline reading](offline.md) | [Offline offer](offline-offer.server.ts), [local source](offline-source.ts) |
 | Check bounded requests, return behavior or section coverage | [Verification](verification.md) | [Hosted reader tests](../../../tests/hosted-book-reader.test.tsx) |

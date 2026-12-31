@@ -10,13 +10,36 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { browserPublicOrigin } from '../shell/origin';
-import { quotationSha256 } from './quotation-location';
+import { quotationLengthLimit, quotationSha256 } from './quotation-location';
 
 // The memo paragraph (never the link) identifies the numbering rule and the reviewed reference.
 // This checksum detects editing. Admission and the pinned body still belong to Reader.
-export async function reportParagraphId(label: string, href: string, { index, total }: ReportPosition) {
+export async function reportParagraphId(label: string, href: string, { index, total, quotation }: ReportPosition) {
+  if (quotation) {
+    const { offset, length, sha256 } = quotation;
+    const digest = await quotationSha256(JSON.stringify([label, href, index, total, offset, length, sha256]));
+    // Two full digests and all four coordinates fit in a 128-character passage ID.
+    const hashes = Uint8Array.fromHex(sha256 + digest).toBase64({ alphabet: 'base64url', omitPadding: true });
+    return ['quote-v1', index, total, offset, length, hashes].join('-');
+  }
   const digest = await quotationSha256(JSON.stringify([label, href, index, total]));
   return 'passage-v1-' + index + '-' + total + '-' + digest;
+}
+
+function reportPosition(id: string): ReportPosition | undefined {
+  const passage = /^passage-v1-([1-9]\d{0,6})-([1-9]\d{0,6})-[0-9a-f]{64}$/.exec(id);
+  if (passage) return { index: Number(passage[1]), total: Number(passage[2]) };
+  const quote = /^quote-v1-([1-9]\d{0,6})-([1-9]\d{0,6})-(\d{1,7})-([1-9]\d{0,2})-([A-Za-z0-9_-]{86})$/.exec(id);
+  if (!quote) return;
+  const offset = Number(quote[3]);
+  const length = Number(quote[4]);
+  if (length > quotationLengthLimit || offset + length > 2_097_152) return;
+  const bytes = Uint8Array.fromBase64(quote[5]!, { alphabet: 'base64url' });
+  return {
+    index: Number(quote[1]),
+    total: Number(quote[2]),
+    quotation: { offset, length, sha256: bytes.subarray(0, 32).toHex() },
+  };
 }
 
 type Source = {
@@ -26,22 +49,20 @@ type Source = {
   position: ReportPosition;
 };
 
-async function readSources(body: DocumentSnapshot) {
+export async function readReportSources(body: DocumentSnapshot, origin = browserPublicOrigin()) {
   const sources: Source[] = [];
-  const origin = browserPublicOrigin();
   let remaining = 20;
   for (const node of body.doc.content ?? []) {
     const id = node.attrs?.id;
     if (node.type !== 'paragraph' || node.attrs?.conceal || node.content?.length !== 1 || typeof id !== 'string')
       continue;
-    const match = /^passage-v1-([1-9]\d{0,6})-([1-9]\d{0,6})-[0-9a-f]{64}$/.exec(id);
-    if (!match) continue;
+    const position = reportPosition(id);
+    if (!position) continue;
     if (remaining === 0) break;
     remaining--;
     const text = node.content[0]!;
     const link = text.marks?.length === 1 && text.marks[0];
     const href = link && link.type === 'link' && link.attrs?.href;
-    const position = { index: Number(match[1]), total: Number(match[2]) };
     if (
       position.index > position.total ||
       text.type !== 'text' ||
@@ -75,7 +96,7 @@ export function ReportPassages({
   const [sources, setSources] = useState<Source[]>([]);
   useEffect(() => {
     let active = true;
-    void readSources(body)
+    void readReportSources(body)
       .then((rows) => {
         if (active && rows.length) setSources(rows);
       })

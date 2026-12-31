@@ -1,12 +1,14 @@
 import type { AnyRouter } from '@tanstack/react-router';
+import type { QuotationSelector } from '../../knowledge/quotation-location';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ReaderSessionSource } from '../../reader/lifetime';
 import { hostedBookHref, type parseCanonicalChapterHref } from './address';
-import { passageBookmarkChapterOf, type PassageBookmarkAddress } from './passage-bookmarks';
+import type { DevicePassageAddress } from './device-passage-bookmarks';
+import { passageBookmarkChapterOf } from './passage-bookmarks';
 import { sameSelection, type BookChapterPage } from './source';
 import { visiblePassages } from './visible-passages';
 
-export type ReportPosition = { index: number; total: number };
+export type ReportPosition = { index: number; total: number; quotation?: QuotationSelector };
 type Chapter = NonNullable<ReturnType<typeof parseCanonicalChapterHref>>;
 type Visit = {
   viewer: string;
@@ -14,7 +16,7 @@ type Visit = {
   active: () => boolean;
   stop: () => void;
   go: () => void;
-  take: (page: BookChapterPage) => PassageBookmarkAddress | 'unavailable' | undefined;
+  take: (page: BookChapterPage) => DevicePassageAddress | 'unavailable' | undefined;
 };
 const visits = new WeakMap<AnyRouter, Visit>();
 
@@ -30,7 +32,7 @@ export async function openReportPassage(
   viewer: string,
   locale: Locale,
   { input, release, selection }: Chapter,
-  { index, total }: ReportPosition,
+  { index, total, quotation }: ReportPosition,
   leaving?: (entry: string) => void,
   from: Visit['from'] = 'memo',
 ) {
@@ -102,7 +104,7 @@ export async function openReportPassage(
         if (++count === index) blockId = passage.id;
       }
       if (count !== total || !blockId) return 'unavailable';
-      return { ...chapter, documentPosition: { blockId, offset: 0 } };
+      return { ...chapter, documentPosition: { blockId, offset: 0 }, ...(quotation && { quotation }) };
     },
   });
   try {

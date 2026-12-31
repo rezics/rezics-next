@@ -84,6 +84,33 @@ to its trigger without erasing drafts. Closing Tools suspends chapter search and
 views. Shorten the panel when needed to keep a match or quotation visible. Recheck bookmark sources
 when the reader opens the list.
 
+### Ask about a passage
+
+Select up to 240 UTF-16 units in one visible paragraph of an online chapter. Choose **Ask assistant**
+beside **Add quote**. Check the selected words and version, then ask for an explanation, a reminder
+or a comparison within those words. If you need an earlier detail, select the passage containing it.
+
+The [personal request](reader-handoff.tsx) gives the assistant your question, the exact text and
+its place in the published chapter. The last selected word sets the reading limit. The
+[request format](../../../../../packages/operations/src/agent-handoff-reader.ts) identifies the
+catalogue, publication revision, occurrence, body language, target and revision with its digest.
+It uses the visible passage number and zero-based UTF-16 offsets within the block, with an exclusive
+end. Titles, block IDs, neighbouring words, later text, reading history and notes stay out of the
+request. Check what you wrote in your question before sharing it.
+
+Review the numbered words in context. The reader verifies one to four exact citations and their order.
+Check the assistant’s interpretation yourself. Editing or revoking the question retires the ticket.
+Copies already sent to your assistant remain there. Closing returns to the selected words while
+the location is current. If access or the passage changes, start again from an available selection.
+
+With memo creation access, **Use in a memo** opens a private draft. Edit the title and the answer.
+**Undo** returns to the proposal. **Save as private memo** keeps the edited text and numbered
+chapter links. If the result is uncertain, retry the same save. **Open in Notes** is available
+with read access. Use a numbered **Open in Reader** control there to select the cited words in
+the exact chapter. **Back to memos** returns to Notes. The memo stores the position and a text
+digest in each reference. Its public URL carries only the chapter address. Editing a reference
+removes its exact jump. This workflow leaves bookmarks and progress unchanged.
+
 ### Find in chapter
 
 **Tools → Find in chapter** searches the active article in its current publication, occurrence and language.
