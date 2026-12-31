@@ -6,10 +6,9 @@ import {
 } from '@rezics/operations/interactive-post';
 import type { InteractiveWebManifest } from '@rezics/interactive-web';
 import type { CommandTransaction } from '../../../command/command.ts';
-import { ProblemError } from '../../../http/problem-error.ts';
 import { query } from '../../video/database.ts';
 import { missing, route, unavailable } from '../../video/model.ts';
-import { interactiveObjectKey, sha256, type InteractiveStore } from './store.ts';
+import type { InteractiveStore } from './store.ts';
 import get from './package.sql';
 import lock from './lock.sql';
 import parts from './parts.sql';
@@ -75,24 +74,6 @@ export async function readParts(db: CommandTransaction, row: Package, first: num
   )
     unavailable();
   return rows;
-}
-
-/** Verify even when using an injected provider. No database checkout spans network IO. */
-export async function fetchPart(deps: ObjectDependencies, part: Part, deadline: number) {
-  if (!deps.interactiveStore || Date.now() >= deadline) unavailable();
-  let bytes: Uint8Array;
-  try {
-    bytes = await deps.interactiveStore.read(
-      interactiveObjectKey(part.object_id, part.part_index),
-      part.byte_count,
-      part.sha256,
-    );
-  } catch {
-    unavailable();
-  }
-  if (bytes.byteLength !== part.byte_count || sha256(bytes) !== part.sha256)
-    throw new ProblemError('private_file_integrity');
-  return bytes;
 }
 
 export function intent(owner: string, prepared: PreparedInteractiveObject) {

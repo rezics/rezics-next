@@ -27,6 +27,7 @@
 !packages/editor/src/preferences.ts
 !packages/filter/src/**
 !packages/geo/src/**
+!packages/interactive-web/src/**
 !packages/launcher-contract/src/**
 !packages/library-contract/src/**
 !packages/money/src/**

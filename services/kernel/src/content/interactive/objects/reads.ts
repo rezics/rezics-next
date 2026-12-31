@@ -9,7 +9,8 @@ import { recordDownload } from '../../files/objects.ts';
 import { hostedViewerKey } from '../../hosted-catalogue-subject-cursor.ts';
 import { epoch, query, read, videoCoverage } from '../../video/database.ts';
 import { missing, route } from '../../video/model.ts';
-import { fetchPart, getPackage, readParts, upload, type ObjectDependencies, type Package } from './model.ts';
+import { fetchPart } from './store.ts';
+import { getPackage, readParts, upload, type ObjectDependencies, type Package } from './model.ts';
 import manifest from './manifest.sql';
 import uploads from './uploads.sql';
 
