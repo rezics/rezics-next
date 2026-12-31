@@ -7,6 +7,7 @@ import type { KernelClock } from '../clock.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
+import { SubjectRedirectError } from '../semantic/contract/subject-errors.ts';
 
 import type { RawOrdinalCollectionPrefix, ReadRawOrdinalCollectionPrefix } from './collection-source-order.ts';
 import type { ScopeWorkContext } from './adapters/preparation-work.ts';
@@ -33,6 +34,7 @@ import {
   libraryActorOf,
   nativeEvidence,
   preparedSource,
+  SubjectIdentityUnavailableError,
   type CanonicalCollectionCandidate,
   type CanonicalCollectionPrefix,
   type CollectionAliasProgress,
@@ -127,7 +129,6 @@ import {
   type CanonicalRawKey,
 } from './canonical-source-store.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
-import { resolveSubject } from './subject-anchor.ts';
 // Cursor driver ordinals; the order is part of the encoded cursor and matches COLLECTION_SOURCE_DRIVER_COUNT.
 const sourceDrivers = ['member', 'entry', 'label', 'session', 'copy', 'output'] as const;
 
@@ -412,6 +413,39 @@ function createCollectionSourceRuntime(
       throw error;
     }
   }
+  /** The mapping locates the two current references. It cannot authorize either endpoint.
+   * A self-mapping has just one endpoint. Every distinct read spends the same caller's ledger.
+   */
+  async function readableOriginal(
+    input: Extract<ContainsCollectionSubject, { actor: Actor }>,
+    originalId: string,
+    l: CollectionSourceLedger,
+  ) {
+    const { canonical } = semanticObservations();
+    const [mapping] = await l.bounded(canonical.mappingWork([originalId]), async () => {
+      const result = await canonical.readMappings(dependencies.pool, [originalId]);
+      return result.value;
+    });
+    if (!mapping) throw new ProblemError('dependency_unavailable');
+    if (mapping.state === 'unavailable') throw new SubjectIdentityUnavailableError(mapping.reason);
+    if (mapping.state !== 'mapped') return false;
+    if (mapping.original !== originalId) throw new ProblemError('dependency_unavailable');
+    if (mapping.terminal !== input.subjectId) return false;
+    const { actor, at, deadline } = input;
+    const reference = (id: string) =>
+      l.authorize((work) =>
+        requireLibraryPresentation().readExactSubjectReference(
+          { ...dependencies, actor, at, context: { pool: dependencies.pool, deadline, work } },
+          id,
+        ),
+      );
+    const source = await reference(originalId);
+    if (originalId === input.subjectId) return source.state === 'present';
+    if (source.state !== 'redirect' || source.from !== originalId || source.to !== input.subjectId) return false;
+    const terminal = await reference(input.subjectId);
+    if (terminal.state === 'redirect') throw new SubjectRedirectError(terminal.from, terminal.to);
+    return terminal.state === 'present';
+  }
   async function membership(
     input: ContainsCollectionSubject,
     saved: Prepared,
@@ -459,33 +493,7 @@ function createCollectionSourceRuntime(
       if (probe.result !== 'present') return probe.result;
       // Work has a live owner transaction. Ordinary reads release the home before resolving both Subject anchors.
       if (input.work) return 'present';
-      const context = { pool: dependencies.pool, deadline: input.deadline };
-      let exact = false;
-      // The current canonical identity still requires a fresh native reference and Access decision.
-      if (originalId === input.subjectId && saved.metadata.authority === 'curated') {
-        const { canonical } = semanticObservations();
-        const [mapping] = await l.bounded(canonical.mappingWork([originalId]), async () => {
-          const result = await canonical.readMappings(dependencies.pool, [originalId]);
-          return result.value;
-        });
-        if (mapping?.state === 'mapped' && mapping.terminal === originalId) {
-          const reference = await l.authorize((work) =>
-            requireLibraryPresentation().readExactSubjectReference(
-              { ...dependencies, actor: input.actor, at: input.at, context: { ...context, work } },
-              originalId,
-            ),
-          );
-          if (reference.state === 'absent') return 'absent';
-          exact = reference.state === 'present';
-        }
-      }
-      if (!exact) {
-        const resolved = await l.bounded(
-          { nativeRows: 8192, nativePoints: 128, statements: 128, bytes: 1024 * 1024 },
-          () => resolveSubject(dependencies, input.actor, originalId, input.at, context),
-        );
-        if (resolved?.subjectId !== input.subjectId) return 'absent';
-      }
+      if (!(await readableOriginal(input, originalId, l))) return 'absent';
       await revalidate(input, l, current);
       // The exact fact and the source admission may move while the Subject anchors are read.
       const final = await l.run((allowance) =>
@@ -548,19 +556,9 @@ function createCollectionSourceRuntime(
         }),
       );
       if (state.result === 'not_proven') return partial('native_evidence');
-      if (!input.work) {
-        for (const original of originals) {
-          const resolved = await l.bounded(
-            { nativeRows: 8192, nativePoints: 128, statements: 128, bytes: 1024 * 1024 },
-            () =>
-              resolveSubject(dependencies, input.actor, original, input.at, {
-                pool: dependencies.pool,
-                deadline: input.deadline,
-              }),
-          );
-          if (resolved?.subjectId !== input.subjectId) return partial('native_evidence');
-        }
-      }
+      if (!input.work)
+        for (const original of originals)
+          if (!(await readableOriginal(input, original, l))) return partial('native_evidence');
       await revalidate(input, l, current);
       return state.result === true
         ? {

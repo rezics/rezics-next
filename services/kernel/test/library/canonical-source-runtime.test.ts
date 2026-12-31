@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import * as store from '../../src/library/canonical-source-store.ts';
 import { createCollectionSource } from '../../src/library/collection-source.ts';
-import { mintReadTime } from '../../src/command/command.ts';
+import { CollectionSourceLedger } from '../../src/library/collection-native-work.ts';
+import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
@@ -122,29 +123,63 @@ test('replay recovers the real native checkpoint and source mutation prevents st
   await f.build(collection.id, 1);
 });
 
-test('hidden originals and redirects use current native original AND terminal disclosure without changing stored references', async () => {
+test('two redirected members fit selection and closure on one allowance and require both live endpoints', async () => {
   const collection = await f.collection('public'),
     original = await f.subject(),
-    terminal = await f.subject();
+    terminal = await f.subject(),
+    other = await f.subject(),
+    destination = await f.subject();
   await f.add(collection.id, original, 'stored original');
+  await f.add(collection.id, other, 'independent original');
   const stored = await f.facts(collection.id);
   await f.merge(original, terminal);
+  await f.merge(other, destination);
   await f.build(collection.id, 1);
   const api = createCollectionSource({ pool: db.pool, access: f.access });
-  let ctx = await context(),
-    prepared = await api.prepare({ ...ctx, collectionId: collection.id, allowance: ownerAllowance() });
-  expect(
-    (await api.containsSubject({ ...ctx, source: prepared.source, subjectId: terminal, allowance: ownerAllowance() }))
-      .result,
-  ).toBe(true);
+  const budget = () => {
+    const allowance = ownerAllowance(700);
+    return new CollectionSourceLedger(
+      {
+        ...allowance,
+        remaining: {
+          ...allowance.remaining,
+          nativeRows: 65536,
+          nativePoints: 4096,
+          identityMetadataRows: 16384,
+          emptySeeks: 256,
+          statements: 8192,
+          bytes: 4 * 1024 * 1024,
+        },
+      },
+      Date.now() + 30000,
+    );
+  };
+  async function observe(ledger: CollectionSourceLedger, visible: boolean) {
+    const ctx = await context();
+    try {
+      const { source } = await ledger.run((allowance) => api.prepare({ ...ctx, collectionId: collection.id, allowance }));
+      const pairs = [
+        [terminal, original],
+        [destination, other],
+      ] as const;
+      for (const [subjectId, originalSubjectId] of pairs) {
+        const result = await ledger.run((allowance) =>
+          api.containsSubject({ ...ctx, source, subjectId, allowance }),
+        );
+        expect(result.result).toBe(visible);
+        if (result.result === true) expect(result.positiveEvidence.originalSubjectId).toBe(originalSubjectId);
+      }
+    } finally {
+      releaseOperationalTime(ctx.at);
+    }
+  }
+  const shared = budget();
+  await observe(shared, true);
+  await observe(shared, true);
   await f.hide(original);
+  await f.hide(destination);
   await f.build(collection.id, 1);
-  ctx = await context();
-  prepared = await api.prepare({ ...ctx, collectionId: collection.id, allowance: ownerAllowance() });
-  expect(
-    (await api.containsSubject({ ...ctx, source: prepared.source, subjectId: terminal, allowance: ownerAllowance() }))
-      .result,
-  ).toBe(false);
+  await observe(budget(), false);
   expect(await f.facts(collection.id)).toEqual(stored);
 });
 
