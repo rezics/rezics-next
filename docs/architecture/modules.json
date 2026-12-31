@@ -2738,6 +2738,7 @@
         "apps/web/src/library/resources/page.tsx",
         "apps/web/src/library/collections/editor/collection-add-review.tsx",
         "apps/web/src/library/collections/collection-choice.ts",
+        "apps/web/src/library/collections/collection-visit-pages.tsx",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
         "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/continue/chapter-mark-sync.ts",
@@ -3013,17 +3014,25 @@
       "owner": "search",
       "paths": [
         "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
-        "apps/web/src/search/search-retry-focus.ts"
+        "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/search/use-admitted-page-trail.ts",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts"
       ],
       "publicEntries": [
         "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
-        "apps/web/src/search/search-retry-focus.ts"
+        "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/search/use-admitted-page-trail.ts",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts"
       ],
       "allowedDependencies": ["ui", "web-localization"],
       "capabilities": []
@@ -3070,10 +3079,14 @@
         "apps/web/src/features/pages/source-concept-view.tsx",
         "apps/web/src/features/pages/catalogue-detail-view.tsx",
         "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
         "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/search/use-admitted-page-trail.ts",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts",
         "apps/web/src/features/pages/agent-actions.ts",
         "apps/web/src/features/pages/agent.tsx",
         "apps/web/src/features/pages/agent-queries.ts",
@@ -3178,7 +3191,6 @@
         "apps/web/src/features/pages/source-concept-reading/works-route.ts",
         "apps/web/src/features/pages/home-route-view.tsx",
         "apps/web/src/features/pages/subject-page-composition.ts",
-        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/catalogue-scope.tsx",
         "apps/web/src/search/header-search/preset.tsx",
         "apps/web/src/search/header-search/page-find.ts",
@@ -3187,8 +3199,6 @@
         "apps/web/src/search/results.tsx",
         "apps/web/src/search/search-read-timeout.ts",
         "apps/web/src/search/typeahead.tsx",
-        "apps/web/src/search/visited-page-navigation.tsx",
-        "apps/web/src/search/visited-pages.ts",
         "apps/web/src/features/pages/subject-page-cover.tsx",
         "apps/web/src/features/pages/work-shelf.tsx",
         "apps/web/src/search/advanced-admission.ts",
@@ -3644,6 +3654,7 @@
         "web-publishing-references",
         "web-account-reference",
         "web-localization",
+        "web-search-presentation",
         "web-settings-navigation",
         "web-settings-session"
       ],
@@ -3695,6 +3706,7 @@
         "web-app",
         "web-content",
         "web-search",
+        "web-search-presentation",
         "content-edition-contract",
         "web-localization"
       ],
@@ -4008,6 +4020,7 @@
         "web-app",
         "web-localization",
         "web-search",
+        "web-search-presentation",
         "web-semantic"
       ],
       "capabilities": ["import-pages"]
@@ -4395,7 +4408,8 @@
         "web-content",
         "web-localization",
         "web-opening-scenario",
-        "web-search"
+        "web-search",
+        "web-search-presentation"
       ],
       "capabilities": ["opening-participation", "opening-studio"],
       "excludes": ["apps/web/src/openings-studio/scenario-sync.ts", "apps/web/src/openings-studio/scenario.ts"]
@@ -4429,6 +4443,7 @@
         "web-content",
         "web-library",
         "web-localization",
+        "web-search-presentation",
         "web-performance"
       ],
       "capabilities": ["staff-workspace"]
@@ -4459,6 +4474,7 @@
         "web-public-collection-discovery-contract",
         "web-search",
         "web-search-contract",
+        "web-search-presentation",
         "subject-canonical-lifetime",
         "web-semantic",
         "web-staff",
@@ -4601,6 +4617,7 @@
         "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/features/feed/pill-class.ts",
         "apps/web/src/features/feed/work-byline.tsx",
+        "apps/web/src/features/feed/book-card-tags.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
         "apps/web/src/books/catalogue/route.tsx",
         "apps/web/src/books/catalogue/zone-bar.tsx",
@@ -5036,6 +5053,7 @@
         "web-performance-verification-contract",
         "web-search",
         "web-search-contract",
+        "web-search-presentation",
         "web-semantic",
         "conversation-export",
         "geo-contract",
