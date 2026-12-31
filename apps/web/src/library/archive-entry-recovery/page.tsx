@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { IdentifierDetail } from '../../resource-identifier';
 import { ExistingLabelPicker } from '../existing-label-picker';
 import { EntryStateChoice, JournalSessionChoice } from './destinations';
@@ -44,7 +45,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import type { ArchiveReviewItem, ArchiveRow } from './native';
 import { recoverySelectionLimit } from './selection';
 import { TransferPreview } from './transfer-preview';
-import type { RecoveryBinding } from './visit';
+import type { RecoveryBinding, RecoveryReadDirection } from './visit';
 
 const control = 'ui-control';
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -509,126 +510,55 @@ export function ArchiveEntryRecoveryView({
       </details>
     </section>
   ) : null;
-  const windowNavigation =
-    area === 'records' && hasUpload ? (
-      <div className="flex flex-wrap gap-3">
-        {(state!.pageNavigation.previous.length > 0 || state!.page?.context.next != null) && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={previewBusy || state!.pageNavigation.previous.length === 0}
-              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('previous'))}
-            >
-              {m.library_window_previous()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={previewBusy}
-              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('first'))}
-            >
-              {m.library_archive_entry_first()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={previewBusy || state!.page?.context.next == null}
-              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('next'))}
-            >
-              {m.library_archive_entry_next()}
-            </Button>
-          </>
-        )}
+  function windowControls() {
+    if (!state || !journey || area === 'review') return null;
+    const records = area === 'records';
+    if (records ? !hasUpload : (!hasUpload && !state.results) || phase === 'expired') return null;
+    const path = records ? state.pageNavigation : state.resultsNavigation;
+    const page = records ? state.page : state.results;
+    const disabled = records ? previewBusy : busy;
+    const select = (trigger: HTMLElement, action: RecoveryReadDirection | 'retry', cursor?: string) => {
+      const after = cursor === undefined ? undefined : Number(cursor);
+      actWithFocus(area, trigger, records ? journey.page(action, after) : journey.results(action, after));
+    };
+    // Native preview offsets can be zero. Only the cursorless first read uses -1.
+    const address = (after: number | null | undefined) => (after == null || after === -1 ? undefined : String(after));
+    return (
+      <div className="flex w-fit min-w-0 max-w-full flex-wrap items-center gap-3">
+        <VisitedPageNavigation
+          key={area}
+          section={records ? m.library_archive_entry_records() : m.library_archive_results_step()}
+          current={address(path.current)}
+          trail={{ page: path.position, prior: path.previous.map(address) }}
+          offered={address(page?.context.next)}
+          busy={disabled}
+          onSelect={(target, move, trigger) => select(trigger, move, target)}
+        />
         <Button
           type="button"
           variant="outline"
           className={control}
           data-archive-focus-trigger="true"
-          disabled={previewBusy || state!.pageNavigation.current === null}
-          onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('refresh'))}
+          disabled={disabled || (records && path.current === null)}
+          onClick={(event) => select(event.currentTarget, 'refresh')}
         >
           {m.library_archive_entry_results_refresh()}
         </Button>
-        {state!.pageNavigation.staged?.failed && (
+        {path.staged?.failed && (
           <Button
             type="button"
             variant="outline"
             className={control}
             data-archive-focus-trigger="true"
-            disabled={previewBusy}
-            onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('retry'))}
+            disabled={disabled}
+            onClick={(event) => select(event.currentTarget, 'retry')}
           >
             {m.library_window_retry()}
           </Button>
         )}
       </div>
-    ) : area === 'results' && (hasUpload || state?.results) && phase !== 'expired' ? (
-      <div className="flex flex-wrap gap-3">
-        {(state!.resultsNavigation.previous.length > 0 || state!.results?.context.next != null) && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={busy || state!.resultsNavigation.previous.length === 0}
-              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('previous'))}
-            >
-              {m.library_window_previous()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={busy}
-              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('first'))}
-            >
-              {m.library_archive_entry_first()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={busy || state!.results?.context.next == null}
-              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('next'))}
-            >
-              {m.library_archive_entry_next()}
-            </Button>
-          </>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={busy}
-          onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('refresh'))}
-        >
-          {m.library_archive_entry_results_refresh()}
-        </Button>
-        {state!.resultsNavigation.staged?.failed && (
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            data-archive-focus-trigger="true"
-            disabled={busy}
-            onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('retry'))}
-          >
-            {m.library_window_retry()}
-          </Button>
-        )}
-      </div>
-    ) : null;
+    );
+  }
   const accepted = new Set(
     state?.results?.rows
       .filter((row) => row.status === 'acknowledged' || row.status === 'accepted')
@@ -1094,10 +1024,7 @@ export function ArchiveEntryRecoveryView({
           ) : null
         }
         beforeBodyActions={!terminal && locked ? operation : null}
-        windowNavigation={windowNavigation}
-        windowNavigationLabel={
-          area === 'results' ? m.library_archive_results_step() : m.library_archive_entry_records()
-        }
+        windowNavigation={windowControls()}
         records={records}
         review={reviewPanel}
         results={resultsPanel}

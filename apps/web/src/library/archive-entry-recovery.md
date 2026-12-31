@@ -116,13 +116,13 @@ at apply. A changed current revision or incarnation requires a new review and ex
 effects. You can unselect accepted rows before reviewing the remaining work. A new review covers unstarted effects.
 
 Preview and result readers keep independent numeric `after` paths. Each keeps its current coordinate, at most eight
-admitted predecessor coordinates, and one staged target; a failed read leaves the displayed page and predecessor
-history intact and exposes Retry for that exact upload, reader and `after`. Previous rereads the exact predecessor,
-First requests `-1`, Next uses only the native `next`, and Refresh rereads the current coordinate, including on the
-final page. Successful empty pages commit movement. A predecessor is popped only after its reread succeeds, so a
-later Next starts a new forward branch from the admitted page. Coordinates hold no row evidence, review, DTO or
-archive text; native `next` remains only in the one current page context, and an empty selected projection does not
-disable it. At maximum, the two paths retain twenty numeric coordinates total: nine admitted coordinates and one
+admitted predecessor coordinates, and one staged target. A failed read leaves the displayed page and predecessor
+history intact and exposes Retry for that exact upload, reader and `after`. The
+[shared numbered controls](../../../../docs/design/lists.md) map page one to `-1`, earlier pages to retained
+coordinates and the following page to the native `next`. Refresh rereads the current coordinate, including on the
+final page. Successful reads, including empty pages, commit movement and discard the former forward branch.
+Coordinates hold no row evidence, review, DTO or archive text. Native `next` remains only in the one current page
+context, and an empty selected projection does not disable it. At maximum, the two paths retain twenty numeric coordinates total: nine admitted coordinates and one
 staged target per reader. An acknowledged apply or cancellation that changes selected results resets only the result
 path to its first coordinate; retained acknowledged destinations remain bounded to the original twenty selected rows.
 
@@ -181,8 +181,8 @@ Decision: keep independent preview and result coordinates inside the mounted vis
 per reader and one staged target; each navigation action performs exactly one explicit bounded native page read.
 
 This page adds one sender preparation, one upload, one first preview, a review plus a refresh of only the displayed
-coordinate, explicit apply/retry/cancel, and only requested status/result/current reads or withdrawal. Previous, First,
-Next, Refresh and read Retry each add one preview or result request at the same `P+1≤101` complete-item bound. It
+coordinate, explicit apply/retry/cancel, and only requested status/result/current reads or withdrawal. Page selection,
+Refresh and read Retry each add one preview or result request at the same `P+1≤101` complete-item bound. It
 never scans every page or account-wide labels and adds no smaller native cap. Source bounds are not observed
 byte/growth acceptance.
 
