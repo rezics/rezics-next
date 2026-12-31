@@ -40,7 +40,10 @@ export const sharedHistoryWorkModule: WorkModule = {
         const due = await context.pool.query(
           "SELECT FROM core.local_history_work WHERE receiver='account-copy' AND next_attempt<=now() LIMIT 1",
         );
-        return due.rows.length > 0 && advanceDueAccountCopy(context.pool, history, context.clock);
+        return (
+          due.rows.length > 0 &&
+          advanceDueAccountCopy(context.pool, history, context.clock, context.env?.KERNEL_SEARCH_PREFIX)
+        );
       }, 'shared_history_copy_retry');
       const acknowledgement = pollHistoryWork(
         () => advanceHistoryAcknowledgement(context.pool, history),

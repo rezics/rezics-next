@@ -367,7 +367,7 @@ export async function advanceSharedHistory(
             } else if (
               selection &&
               ownerName &&
-              !recoveryCandidate &&
+              (!recoveryCandidate || deps.registry.requiredFamilies.includes('library')) &&
               !resource &&
               selectedLocator.artifactType !== 'durable-work/v1' &&
               selectedLocator.partitionNo === partition &&
