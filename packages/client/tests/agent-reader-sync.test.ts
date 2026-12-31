@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import {
   createReaderSyncHost,
+  inspectReaderSync,
   revokeReaderSync,
   type CalibreBinding,
   type ReaderSyncHost,
@@ -71,16 +73,18 @@ function setup(unit: 'percent' | 'second' = 'second') {
   const calls: string[] = [];
   const writes: { key: string | null; body: { revision: number; measureId: string; amount: string } }[] = [];
   const behavior: { reply?: () => Response; afterRead?: () => void } = {};
-  const fetcher = (async (input, init) => {
-    const request = new Request(input, init);
+  async function serve(request: Request, signed: boolean) {
     calls.push(request.url);
+    const auth = request.headers.get('authorization');
+    if (new URL(request.url).origin === 'https://reader.test') {
+      if (signed || auth !== 'Bearer private' || request.headers.has('dpop')) throw new Error('Mixed credentials');
+    } else if (signed ? auth !== null : auth !== 'Bearer ' + token) throw new Error('Wrong Kernel credential');
     if (request.url === 'https://reader.test/api/me')
       return Response.json({ id: 'owner', bookmarks: ['private'], token: 'private' });
     if (request.url === 'https://reader.test/api/me/progress/li_7') {
       behavior.afterRead?.();
       return Response.json(source);
     }
-    if (request.headers.get('authorization') !== 'Bearer ' + token) throw new Error();
     if (request.url.startsWith(path + '?') && request.method === 'GET')
       return Response.json({ progressSession: session });
     if (request.url !== path + ':record' || request.method !== 'POST') throw new Error();
@@ -90,9 +94,35 @@ function setup(unit: 'percent' | 'second' = 'second') {
     measure.amount = body.amount;
     session.revision++;
     return Response.json({ progressSession: session });
-  }) as typeof fetch;
+  }
+  const fetcher = (async (input, init) => serve(new Request(input, init), false)) as typeof fetch;
+  const personalSession = {
+    origin: selection.origin,
+    accountId: selection.accountId,
+    sessionId: crypto.randomUUID(),
+    clientId: PERSONAL_AGENT_CLIENT_ID,
+    expiresAt: Date.now() + 60_000,
+    scopes: ['agent_progress:read', 'agent_progress:write'],
+    active: true,
+    isActive() {
+      return this.active;
+    },
+    allows(operation: string) {
+      return personalAgentAllows(this.scopes, operation);
+    },
+    fetch: (async (input, init) => serve(new Request(input, init), true)) as typeof fetch,
+  };
+  const paired = {
+    store,
+    selection,
+    access: 'draft' as const,
+    personalSession,
+    audiobookshelfToken: 'private',
+    audiobookshelfFetch: fetcher,
+  };
   const connection = { store, access: 'draft' as const, token, fetch: fetcher };
-  function open(options: Partial<Pick<ReaderSyncHost, 'selection' | 'access' | 'token'>> = {}) {
+  type Manual = Extract<ReaderSyncHost, { token: unknown }>;
+  function open(options: Partial<Pick<Manual, 'selection' | 'access' | 'token'>> = {}) {
     return createReaderSyncHost({ ...connection, selection, audiobookshelfToken: 'private', ...options });
   }
   const move = (time: number) => {
@@ -101,6 +131,7 @@ function setup(unit: 'percent' | 'second' = 'second') {
   };
   return {
     open,
+    paired,
     connection,
     selection,
     store,
@@ -114,6 +145,83 @@ function setup(unit: 'percent' | 'second' = 'second') {
     move,
   };
 }
+
+test('a personal read link compares positions without authorizing a record or sharing a credential', async () => {
+  const { paired, calls, store } = setup();
+  const { personalSession } = paired;
+  personalSession.scopes = ['agent_progress:read'];
+  const host = createReaderSyncHost(paired);
+  await expect(host.enroll(() => 'forward')).rejects.toThrow();
+  expect((await host.enroll(() => 'review')).state).toBe('linked');
+  expect(host.agent.tools.map((tool) => tool.name)).toEqual(['reader_sync_status', 'reader_sync_preview']);
+  const view = await host.agent.call('reader_sync_preview', {});
+  expect(view).toMatchObject({ saved: '210', source: '210' });
+  expect(JSON.stringify(view)).not.toContain(personalSession.sessionId);
+  expect(JSON.stringify(store.load())).not.toContain('private');
+  const before = calls.length;
+  await expect(host.agent.call('reader_sync_step', {})).rejects.toThrow();
+  await expect(host.review(() => 'apply')).rejects.toThrow();
+  await expect(host.step()).rejects.toThrow();
+  personalSession.scopes = ['agent_progress:write'];
+  expect(host.agent.tools).toHaveLength(0);
+  await expect(host.status()).rejects.toThrow();
+  expect(calls).toHaveLength(before);
+});
+
+test('a paired step holds new values for the owner and only this same pairing can replay the approved command', async () => {
+  const f = setup();
+  const { personalSession } = f.paired;
+  const host = createReaderSyncHost(f.paired);
+  await host.enroll(() => 'review');
+  f.move(355);
+  expect(await host.agent.call('reader_sync_step', {})).toMatchObject({ state: 'review' });
+  expect(f.writes).toHaveLength(0);
+  f.behavior.reply = () => {
+    throw new Error('Lost reply');
+  };
+  expect(await host.review(() => 'apply')).toMatchObject({ state: 'pending' });
+  const first = f.writes[0]!;
+  expect(first.body).toEqual({ revision: 1, measureId: 'second', amount: '355' });
+  const before = f.calls.length;
+  f.elapsedBackoff();
+  expect(() =>
+    createReaderSyncHost({
+      ...f.paired,
+      personalSession: { ...personalSession, sessionId: crypto.randomUUID() },
+    }),
+  ).toThrow();
+  await expect(f.open().retry()).rejects.toThrow();
+  expect(f.calls).toHaveLength(before);
+  const inspection = inspectReaderSync(f.store);
+  expect(inspection).toEqual({ version: f.store.load().version, state: 'linked', outstanding: true });
+  delete f.behavior.reply;
+  const reopened = createReaderSyncHost(f.paired);
+  expect(await reopened.agent.call('reader_sync_retry', {})).toMatchObject({ state: 'recorded' });
+  expect(f.writes).toEqual([first, first]);
+  expect(() => revokeReaderSync(f.store, inspection.version)).toThrow();
+  revokeReaderSync(f.store);
+  expect(reopened.agent.tools).toHaveLength(0);
+  await expect(reopened.agent.call('reader_sync_status', {})).rejects.toThrow();
+});
+
+test('a paired reader refuses mixed authority, a short grant or a different account before any read', () => {
+  const { paired, connection, calls } = setup();
+  const session = paired.personalSession;
+  for (const extra of [
+    { token: connection.token },
+    { fetch: connection.fetch },
+    { audiobookshelfFetch: session.fetch },
+    { host: { authorize: () => true } },
+    { personalSession: { ...session, lifetime: 'once' } },
+    { personalSession: { ...session, accountId: crypto.randomUUID() } },
+    { personalSession: { ...session, origin: 'https://other.test' } },
+  ]) {
+    const mixed = { ...paired };
+    Object.assign(mixed, extra);
+    expect(() => createReaderSyncHost(mixed)).toThrow();
+  }
+  expect(calls).toHaveLength(0);
+});
 
 test('the owner binds one device and edition before a private tool can read a position', async () => {
   const f = setup();
@@ -317,6 +425,52 @@ function calibre() {
   const options = { ...f.connection, selection, readCalibre: async () => JSON.stringify([row]) };
   return { ...f, options, row };
 }
+
+test('a paired calibre link stops during owner review and withholds the preview after a late connection switch', async () => {
+  const f = calibre();
+  const { personalSession, store, access } = f.paired;
+  const { selection, readCalibre } = f.options;
+  const host = createReaderSyncHost({
+    personalSession,
+    selection,
+    readCalibre,
+    store,
+    access,
+    observe(event) {
+      if (event.phase === 'returned') personalSession.sessionId = crypto.randomUUID();
+    },
+  });
+  await host.enroll(() => 'review');
+  await expect(
+    host.review(() => {
+      personalSession.scopes = ['agent_progress:read'];
+      return 'apply';
+    }),
+  ).rejects.toThrow();
+  expect(f.writes).toHaveLength(0);
+  expect(f.calls).toHaveLength(2);
+  await expect(host.agent.call('reader_sync_preview', {})).rejects.toThrow('Access changed');
+  expect(host.agent.tools).toHaveLength(0);
+  await expect(host.preview()).rejects.toThrow();
+});
+
+test('withdrawal during a paired write leaves just the outstanding warning available to offline owner controls', async () => {
+  const f = setup();
+  const host = createReaderSyncHost(f.paired);
+  await host.enroll(() => 'review');
+  f.move(320);
+  f.behavior.reply = () => {
+    f.paired.personalSession.active = false;
+    throw new Error('Lost reply');
+  };
+  await expect(host.review(() => 'apply')).rejects.toThrow();
+  expect(f.writes).toHaveLength(1);
+  await expect(host.status()).rejects.toThrow();
+  const offline = inspectReaderSync(f.store);
+  expect(offline.outstanding).toBe(true);
+  expect(revokeReaderSync(f.store, offline.version)).toEqual({ state: 'revoked', outstanding: true });
+  expect(f.store.load().value).toEqual({ revoked: true, outstanding: true });
+});
 
 test('calibre keeps zero and the original timestamp and retries only the same approved percent command', async () => {
   const f = calibre();

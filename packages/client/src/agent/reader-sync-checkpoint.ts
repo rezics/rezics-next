@@ -15,6 +15,7 @@ const providerId = t.String({ pattern: '^[a-zA-Z0-9_-]{1,128}$' });
 const number = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const date = t.Integer({ minimum: 0, maximum: 8.64e15 });
 const amount = t.String({ maxLength: 19 });
+export const personalSessionIdSchema = t.String({ pattern: '^[A-Za-z0-9_-]{1,1024}$' });
 const selection = t.Object(
   {
     origin,
@@ -49,6 +50,8 @@ const pending = t.Object(
 const link = t.Object(
   {
     selection,
+    // Bound by the signed connection, never supplied as part of the reader selection.
+    personalSessionId: t.Optional(personalSessionIdSchema),
     subjectId: id,
     versionSubjectId: t.Union([id, t.Null()]),
     policy: t.Union([t.Literal('review'), t.Literal('forward')]),
@@ -119,7 +122,7 @@ export function validPoint(point: Observation, unit: ReaderSyncSelection['unit']
   );
 }
 
-export function checkpoint(store: ReaderSyncStore, target: ReaderSyncSelection) {
+export function checkpoint(store: ReaderSyncStore, target: ReaderSyncSelection, personalSessionId?: string) {
   const { version, value } = store.load();
   if (version === 0 && value === null) return { version, link: null };
   if (
@@ -127,6 +130,8 @@ export function checkpoint(store: ReaderSyncStore, target: ReaderSyncSelection) 
     version < 1 ||
     !Value.Check(link, value) ||
     !sameSelection(value.selection, target) ||
+    value.personalSessionId !== personalSessionId ||
+    (personalSessionId !== undefined && value.policy !== 'review') ||
     (value.versionSubjectId ?? value.subjectId) !== target.editionId ||
     !validPoint(value.cursor, target.unit) ||
     value.sourceThrough < value.cursor.updatedAt ||
@@ -147,12 +152,21 @@ export function changed(): never {
   );
 }
 
-/** Offline and terminal. A command already handed to transport may still commit. */
-export function revokeReaderSync(store: ReaderSyncStore) {
+/** Offline owner inspection exposes no positions, credentials, keys or account identifiers. */
+export function inspectReaderSync(store: ReaderSyncStore) {
   const { version, value } = store.load();
+  if (version === 0 && value === null) return { version, state: 'unlinked', outstanding: false } as const;
   if (Value.Check(t.Object({ revoked: t.Literal(true), outstanding: t.Boolean() }, closed), value))
-    return { state: 'revoked', outstanding: value.outstanding } as const;
-  const outstanding = version > 0 && (!Value.Check(link, value) || !!value.pending);
+    return { version, state: 'revoked', outstanding: value.outstanding } as const;
+  if (!Value.Check(link, value)) return { version, state: 'unknown', outstanding: true } as const;
+  return { version, state: 'linked', outstanding: !!value.pending } as const;
+}
+
+/** Offline and terminal. A command already handed to transport may still commit. */
+export function revokeReaderSync(store: ReaderSyncStore, expectedVersion?: number) {
+  const { version, state, outstanding } = inspectReaderSync(store);
+  if (expectedVersion !== undefined && expectedVersion !== version) changed();
+  if (state === 'revoked') return { state, outstanding } as const;
   if (!store.save(version, { revoked: true, outstanding })) changed();
   return { state: 'revoked', outstanding } as const;
 }

@@ -179,25 +179,59 @@ the primary checkout's `.temp/.vault/`. Keep them out of agent prompts, shared c
 command arguments and checkpoints. Only give a model the four tool calls below, never a terminal,
 the host environment or the checkpoint file.
 
+Choose one REZICS connection. For a [named personal connection](../../../examples/agents/personal.md),
+start in a private terminal with a separate session file outside the checkout and the model's
+workspace. The following example allows owner-reviewed updates. For comparisons only, omit
+`--scope agent_progress:write`.
+
+```sh
+umask 077
+PRIVATE="$HOME/.local/state/rezics/reader-sync"
+mkdir -p "$PRIVATE"
+export REZICS_AGENT_SESSION="$PRIVATE/connection.sqlite"
+export REZICS_READER_CHECKPOINT="$PRIVATE/reader.sqlite"
+bun --no-env-file examples/agents/cli.ts connect --name "Reader sync" \
+  --scope agent_progress:read --scope agent_progress:write
+```
+
+Choose at least eight hours. A single request cannot cover enrollment and a later comparison.
+Keep the private files in a protected location for the life of the link. Check the account
+and **personal session ID** in Account Security. Set `REZICS_ACCOUNT_ID` to pin the expected
+account. The saved connection supplies the Kernel origin and signs only Kernel requests.
+Remove manual tokens and endpoint overrides when using it. Run one process per connection at
+a time, including owner commands. Opening a paired process renews the connection with Auth.
+
+For a manual connection instead, leave `REZICS_AGENT_SESSION` unset. Supply `REZICS_ORIGIN`
+with the bare Kernel origin, `REZICS_ACCOUNT_ID` with the owner UUID and `REZICS_ACCESS_TOKEN`
+with that owner's current bearer token. Use `progress_session:read` and, for writes,
+`progress_session:update`. Native access gates still apply to either connection.
+
 | Host setting | What to supply |
 | --- | --- |
 | `REZICS_AGENT_TOPICS`, `REZICS_AGENT_ACCESS` | `library` alone and `draft` for enrollment, review or updates. Default `read` exposes only status and preview. |
-| `REZICS_ORIGIN`, `REZICS_ACCOUNT_ID`, `REZICS_ACCESS_TOKEN` | Bare Kernel origin, owner UUID and that owner's current bearer access token with `progress_session:read` and, for writes, `progress_session:update`. Native gates apply. |
+| `REZICS_AGENT_ACTIVITY` | Optional separate private file for [tool activity](../../../examples/agents/approval.md#stop-access-and-check-activity). Owner terminal commands stay outside the tool log. |
 | `REZICS_READER_SOURCE` | `audiobookshelf` by default. For [Kobo through calibre](#kobo-through-calibre) use `calibre` and only its local settings. |
 | `AUDIOBOOKSHELF_ORIGIN`, `AUDIOBOOKSHELF_USER_ID`, `AUDIOBOOKSHELF_ITEM_ID`, `AUDIOBOOKSHELF_ACCESS_TOKEN` | For Audiobookshelf only. A separate bare server origin, user ID, library item ID and that user's bearer token. Both servers require HTTPS except for loopback development. |
 | `REZICS_READER_DEVICE_ID` | Assign a stable lowercase UUID to this host installation. Generate it once with `crypto.randomUUID()` and keep the setting separate from the checkpoint. |
 | `REZICS_READER_EDITION_ID`, `REZICS_READER_SESSION_ID`, `REZICS_READER_UNIT` | Exact visible edition and session UUIDs, then `second` or `percent`. Only this measure can change. |
 | `REZICS_READER_CHECKPOINT` | Absolute path to a new SQLite file in an existing private directory you own on a POSIX host. Set directory permissions to 0700. The host creates the file with 0600. Use a direct path without symlinks and one file per link. |
 
-Run the owner commands in a private terminal. Verify all the IDs before typing `preview`.
-Check the last update time, saved value and proposed value. Type `review` to require a decision
-on every change, or `forward` to authorize later forward changes. Either choice allows your
-selected agent to see the two positions. Press Enter to cancel. Enrollment writes only the local
-link. Any initial difference, including an empty value, needs a separate review.
+Enrollment needs local `draft` access to save the link even when the connection grants
+only `agent_progress:read`. Switch to `read` after enrollment for comparisons alone.
+Keep other task selections, publishing grants, export and discard permissions,
+`REZICS_AGENT_POLICY_FILE` and `REZICS_AGENT_REVIEW_SOCKET` out of this host. The four tools take
+empty arguments. Approve each paired update in this terminal where you can check the exact change.
+
+Verify all the IDs before typing `preview` in the owner terminal. The reading session UUID
+identifies the progress record. A paired link also binds its personal session ID, including
+across restarts. Check the last update time, saved value and proposed value. Type `review` to
+share the two positions with the agent and require a decision on every new value. Press Enter
+to cancel. Only a manual connection can choose `forward` to authorize later advances. Enrollment
+writes only the local link. Any initial difference, including an empty value, needs a separate review.
 
 ```sh
-bun examples/agents/reader-sync.ts enroll
-bun examples/agents/reader-sync.ts review
+bun --no-env-file examples/agents/reader-sync.ts enroll
+bun --no-env-file examples/agents/reader-sync.ts review
 ```
 
 At review, `keep` leaves the saved amount in place and acknowledges the source position. `apply`
@@ -207,17 +241,21 @@ again before acting. If either changed, inspect the fresh comparison and decide 
 ### Request an update
 
 Run one command at a time or register `bun` with arguments
-`["examples/agents/reader-sync.ts","mcp"]` in a trusted stdio host. Each tool takes only `{}`.
+`["--no-env-file","examples/agents/reader-sync.ts","mcp"]` in a trusted stdio host. Each tool takes only `{}`.
 The agent cannot pick another link, grant consent, change policy or approve exceptions.
 
 ```sh
-bun examples/agents/reader-sync.ts tools
-echo '{}' | bun examples/agents/reader-sync.ts reader_sync_status
-echo '{}' | bun examples/agents/reader-sync.ts reader_sync_preview
-echo '{}' | bun examples/agents/reader-sync.ts reader_sync_step
+bun --no-env-file examples/agents/reader-sync.ts tools
+echo '{}' | bun --no-env-file examples/agents/reader-sync.ts reader_sync_status
+echo '{}' | bun --no-env-file examples/agents/reader-sync.ts reader_sync_preview
+echo '{}' | bun --no-env-file examples/agents/reader-sync.ts reader_sync_step
 ```
 
 Status reads the local policy and outstanding attempt. Preview reads both positions without saving.
+Both require `agent_progress:read` on a paired link.
+For owner review, step and retry, also grant `agent_progress:write` when connecting and use
+`draft` access. A paired step reports a new value for review. Only the owner can approve its
+amount, measure and revision.
 A step compares the current session revision, saved amount, provider timestamp and selected value
 with the last acknowledged pair. A timestamp change alone cannot undo `keep`. A changed session,
 older or replaced snapshot, or backwards position pauses updates for owner review. Each comparison
@@ -234,30 +272,36 @@ up to 16 KiB from a two-result query. Each step sends at most one native record 
 | Unavailable account, link, session or measure | Stop. Check the source, account, token expiry, visibility, unit support and duration. Never redirect a pending command to another session. |
 
 ```sh
-echo '{}' | bun examples/agents/reader-sync.ts reader_sync_retry
+echo '{}' | bun --no-env-file examples/agents/reader-sync.ts reader_sync_retry
 ```
 
 The host saves the exact command and key before transport. A lost response survives process exit.
 Retry checks both sides first. It can replay only the same key, revision, unit and value on the
-same link. It stops after five attempts or if the source changes. The owner can review and
+same link and connection. It stops after five attempts or if the source changes. The owner can review and
 deliberately retry the **original** proposal in the terminal. A definite refusal can be discarded
 with `keep`. A later conflicting revision needs a fresh review. A response indicating an applied
 command permits only reconciliation. Never delete a checkpoint to retry an uncertain write.
 
 ### Stop or change a link
 
-Press Ctrl+C to stop the running host. To withdraw consent for this link and prevent further
-steps from other open hosts, run the following command with only the checkpoint setting.
+Press Ctrl+C to stop the running host. In the owner terminal, use only the checkpoint setting
+to check for an outstanding change or to withdraw consent for this link. Both commands work
+offline even if the personal connection has expired or the account has changed.
 
 ```sh
-bun examples/agents/reader-sync.ts revoke
+bun --no-env-file examples/agents/reader-sync.ts inspect
+bun --no-env-file examples/agents/reader-sync.ts revoke
 ```
 
-Type `revoke` after checking the file. This works offline and replaces the local link with a
-revocation marker. A command already sent may still apply. Inspect the session if the host
-reports `outstanding`. Existing progress remains in Library. Withdraw provider credentials at
-their issuer separately if necessary. Use a fresh checkpoint and explicit enrollment to change
-the binding or policy. Never restore or copy an old checkpoint to another host.
+Check the file, link state and `outstanding` flag. Neither command displays a position or key.
+Type `revoke` to replace the local link with a revocation marker. If the row changed while
+you were deciding, inspect again. A command already sent may still apply. If `outstanding`
+is true, check the reading session in Library on the original account. A different pairing
+or manual token cannot take over a paired retry, even on that account.
+
+Existing progress remains in Library. [Disconnect](../../../examples/agents/personal.md#review-recover-or-disconnect)
+the named connection and withdraw provider credentials separately as needed. To change the
+binding or policy, use a fresh checkpoint and enroll again. Never restore or copy an old checkpoint.
 
 ### Embed the trusted host
 
@@ -268,10 +312,12 @@ calling `enroll`. Show the selection and returned reading to the owner. Only for
 to the model. Keep the owner callbacks, store and credential refresh in the trusted process.
 
 ```ts
-import { createReaderSyncHost, revokeReaderSync } from '@rezics/client/reader-sync';
+import { createReaderSyncHost, inspectReaderSync, revokeReaderSync } from '@rezics/client/reader-sync';
+import { resumePersonalAgent } from '@rezics/client/personal-agent';
 
+const personalSession = await resumePersonalAgent(connectionStore, selection.accountId);
 const host = createReaderSyncHost({
-  selection, store, access: 'draft', token: currentKernelToken,
+  selection, store, access: 'draft', personalSession,
   audiobookshelfToken, signal: controller.signal,
 });
 const link = await host.enroll(askOwnerForPolicy); // Once, after permission to preview.
@@ -282,11 +328,17 @@ if (link.state === 'linked') {
 }
 ```
 
-For a local source supply `readCalibre` in place of `audiobookshelfToken`. Bind the callback to
-the owner-confirmed query, honor its abort signal and return only the single-row JSON above.
+Use the connection's exact account and origin in `selection`. Keep `connectionStore` separate
+from the link store. The paired policy callback can return `review` or `cancel`. For a local
+source supply `readCalibre` in place of `audiobookshelfToken`. Bind the callback to the
+owner-confirmed query, honor its abort signal and return only the single-row JSON above.
+An optional `audiobookshelfFetch` must be a separate transport without REZICS credentials.
 
-Use `host.review(askOwnerForDecision)` for exceptions, `host.retry()` for outstanding commands,
-`controller.abort()` to interrupt and `revokeReaderSync(store)` to revoke. The Kernel token may be
-an async provider for the same account. Restart the CLI with fresh credentials after expiry.
+Use `host.review(askOwnerForDecision)` for each new paired value or a manual exception,
+`host.retry()` for outstanding commands and `controller.abort()` to interrupt.
+Show the owner the state from `inspectReaderSync(store)` and pass its version to
+`revokeReaderSync(store, version)` after confirmation. For manual access supply
+`token: currentKernelToken` in place of `personalSession`. The token may be an async provider
+for the same account. Restart a manual CLI with fresh credentials after expiry.
 See the [simulated journeys](../../../packages/client/tests/agent-reader-sync.test.ts) for owner
 decisions, changed identities, interruptions and recovery without real credentials.

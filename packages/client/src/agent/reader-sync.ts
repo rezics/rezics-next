@@ -1,3 +1,4 @@
+import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import {
@@ -7,15 +8,26 @@ import {
   reviewReaderPosition,
   type ReaderPositionReview,
 } from '@rezics/progress';
-import type { KernelClient } from '../index.ts';
 import { decodeKernelFailure, parseRetryAfterDeadline } from '../problem.ts';
-import { AgentDelivery, closed, command, dispatcher, id, result, tool, type AgentOptions } from './runtime.ts';
+import type { AgentDecision, AgentHost, PersonalAgentSession } from './host-approval.ts';
+import {
+  AgentDelivery,
+  closed,
+  command,
+  dispatcher,
+  id,
+  result,
+  tool,
+  type AgentContext,
+  type AgentOptions,
+} from './runtime.ts';
 import { readAudiobookshelf } from './audiobookshelf.ts';
 import { readCalibrePosition, type CalibreReader } from './calibre.ts';
 import {
   changed,
   checkpoint,
   invalid,
+  personalSessionIdSchema,
   validateSelection,
   validPoint,
   type ReaderSyncStore,
@@ -26,18 +38,30 @@ import {
 } from './reader-sync-checkpoint.ts';
 
 export { CALIBRE_ROW_LIMIT_BYTES, validateCalibreBinding, type CalibreBinding } from './calibre.ts';
-export { revokeReaderSync, type ReaderSyncStore, type ReaderSyncSelection } from './reader-sync-checkpoint.ts';
+export {
+  inspectReaderSync,
+  revokeReaderSync,
+  type ReaderSyncStore,
+  type ReaderSyncSelection,
+} from './reader-sync-checkpoint.ts';
+
+const readSession = 'progress_session.read';
+const recordPosition = 'progress_session.record';
+const privateRead = { access: 'private', operations: [readSession] } as const;
+const update = { access: 'draft', operations: [readSession, recordPosition] } as const;
 
 export type ReaderSyncHost = {
   selection: ReaderSyncSelection;
   store: ReaderSyncStore;
   access: 'read' | 'draft';
-  token: NonNullable<AgentOptions['token']>;
   signal?: AbortSignal;
-  fetch?: typeof fetch;
+  observe?: AgentHost['observe'];
 } & (
-  | { audiobookshelfToken: string; readCalibre?: never }
-  | { readCalibre: CalibreReader; audiobookshelfToken?: never }
+  | { token: NonNullable<AgentOptions['token']>; fetch?: typeof fetch; personalSession?: never }
+  | { personalSession: PersonalAgentSession; token?: never; fetch?: never }
+) & (
+  | { audiobookshelfToken: string; audiobookshelfFetch?: typeof fetch; readCalibre?: never }
+  | { readCalibre: CalibreReader; audiobookshelfToken?: never; audiobookshelfFetch?: never }
 );
 
 type Reading = {
@@ -114,42 +138,94 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     store,
     access,
     token,
+    personalSession: paired,
+    observe,
     audiobookshelfToken,
+    audiobookshelfFetch,
     signal = new AbortController().signal,
     fetch: transport = globalThis.fetch,
   } = options;
-  if (!token || (access !== 'read' && access !== 'draft'))
-    invalid('Configure the reader account and read or draft access.');
+  const otherAuthority = [
+    'host',
+    'origin',
+    'accountId',
+    'publishingAs',
+    'allowDiscard',
+    'allowLibraryExport',
+    'ruleSelection',
+    'openingSelection',
+    'communitySelection',
+    'continuity',
+  ];
+  if (
+    (access !== 'read' && access !== 'draft') ||
+    otherAuthority.some((key) => key in options) ||
+    (paired
+      ? token !== undefined ||
+        options.fetch !== undefined ||
+        (!('kind' in target.source) && paired.fetch === (audiobookshelfFetch ?? transport)) ||
+        paired.clientId !== PERSONAL_AGENT_CLIENT_ID ||
+        !Value.Check(personalSessionIdSchema, paired.sessionId) ||
+        ('lifetime' in paired && paired.lifetime === 'once')
+      : !token)
+  )
+    invalid('Choose one reusable personal connection or matching account token, and read or draft access.');
+  const personalSessionId = paired?.sessionId;
+  const signer = paired?.fetch;
   let version = -1;
-  let kernel: KernelClient;
+  let context: AgentContext;
+  let needsRecord = false;
 
-  function guard(expected = version) {
+  function sameConnection() {
+    if (
+      !paired ||
+      signal.aborted ||
+      paired.origin !== target.origin ||
+      paired.accountId !== target.accountId ||
+      paired.clientId !== PERSONAL_AGENT_CLIENT_ID ||
+      paired.sessionId !== personalSessionId ||
+      paired.fetch !== signer ||
+      !paired.allows(readSession) ||
+      (needsRecord && !paired.allows(recordPosition))
+    )
+      return false;
+    if (version >= 0) return store.load().version === version;
+    // Discovery and dispatch must also stop on a replaced or revoked link.
+    checkpoint(store, target, personalSessionId);
+    return true;
+  }
+  function guard(expected = version, write = needsRecord) {
     if (signal.aborted)
       invalid('Stopped. Check status before continuing an interrupted command.', 'cancelled', 'read_state');
     if (expected < 0 || store.load().version !== expected) changed();
+    if (paired && (!context.canAccess('private') || (write && !context.allows(recordPosition))))
+      invalid('Check the original personal connection and progress permissions.', 'access_changed', 'reconcile');
   }
-  const guarded = (async (input, init) => {
-    guard();
-    return transport(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal });
-  }) as typeof fetch;
+  function guarded(send: typeof fetch) {
+    return (async (input, init) => {
+      guard();
+      return send(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal });
+    }) as typeof fetch;
+  }
 
   function bindSource(source: ReaderSyncSelection['source']) {
     const { readCalibre } = options;
     if ('kind' in source) {
-      if (typeof readCalibre !== 'function' || audiobookshelfToken !== undefined)
+      if (typeof readCalibre !== 'function' || audiobookshelfToken !== undefined || audiobookshelfFetch !== undefined)
         invalid('Configure only a local calibre reader for this source.');
       return () => readCalibrePosition(source, readCalibre, signal);
     }
     if (typeof audiobookshelfToken !== 'string' || !audiobookshelfToken || readCalibre !== undefined)
       invalid('Configure only an Audiobookshelf credential for this source.');
-    return () => readAudiobookshelf(source, audiobookshelfToken, signal, guarded);
+    const provider = guarded(audiobookshelfFetch ?? transport);
+    return () => readAudiobookshelf(source, audiobookshelfToken, signal, provider);
   }
   const readSource = bindSource(target.source);
 
   // Keep the source credential out of Kernel requests. The dispatcher checks the account binding.
   async function credential() {
     const value = typeof token === 'function' ? await token() : token;
-    if (value === audiobookshelfToken) invalid('Check the account selected for the Kernel credential.');
+    if (!value || value === audiobookshelfToken) invalid('Check the account selected for the Kernel credential.');
     return value;
   }
 
@@ -161,31 +237,34 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
   function draft() {
     if (access !== 'draft') invalid('This host has read access only.');
   }
-  async function run<T>(operation: (link: Link | null) => Promise<T>) {
+  async function run<T>(operation: (link: Link | null) => Promise<T>, write = false) {
     if (version !== -1) invalid('One reader operation is already in progress.', 'busy', 'read_state');
-    const state = checkpoint(store, target);
+    const state = checkpoint(store, target, personalSessionId);
     version = state.version;
+    needsRecord = write;
     try {
       guard();
       const response = await operation(state.link);
       // The dispatcher can refresh credentials after this operation gives up its slot.
       const completed = version;
       return new AgentDelivery(() => {
-        guard(completed);
+        guard(completed, write);
         return response;
       });
     } finally {
       version = -1;
+      needsRecord = false;
     }
   }
-  function linked<T>(operation: (link: Link) => Promise<T>) {
-    return run((link) =>
-      link ? operation(link) : invalid('Approve this device and session in the trusted host first.'),
+  function linked<T>(operation: (link: Link) => Promise<T>, write = false) {
+    return run(
+      (link) => (link ? operation(link) : invalid('Approve this device and session in the trusted host first.')),
+      write,
     );
   }
-  const endpoint = () => kernel.progressSessions({ sessionId: target.sessionId });
+  const endpoint = () => context.kernel().progressSessions({ sessionId: target.sessionId });
   async function read(link: Link | null): Promise<Reading> {
-    const response = await endpoint().get({ query: { view: 'FULL', presentation: 'FULL' } });
+    const response = await endpoint().get({ query: { view: 'FULL', presentation: 'FULL' }, fetch: { signal } });
     const { progressSession: session } = result(response);
     if (
       !session ||
@@ -229,10 +308,12 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
       if (link) invalid('This checkpoint already belongs to a link.');
       const reading = await read(null);
       const policy = await approve(structuredClone(reading));
+      if (paired && policy === 'forward') invalid('A personal connection needs owner review of each new value.');
       if (policy !== 'forward' && policy !== 'review') return { state: 'cancelled' } as const;
       const reviewRequired = reading.change !== 'same';
       save({
         selection: target,
+        ...(personalSessionId && { personalSessionId }),
         subjectId: reading.subjectId,
         versionSubjectId: reading.versionSubjectId,
         policy,
@@ -263,7 +344,7 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     save({ ...link, pending });
     const body = { revision: point.revision, measureId: target.unit, amount: point.source };
     const response = await endpoint()
-      .$record.post(body, command(pending.key))
+      .$record.post(body, { ...command(pending.key), fetch: { signal } })
       .catch(() => null);
     const session = response?.data?.progressSession;
     const saved = (session?.measures ?? (session ? [session] : [])).find((row) => row.unit === target.unit);
@@ -348,7 +429,7 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
       }
       if (!link.reviewRequired && view.reason !== 'manual') save({ ...link, reviewRequired: true });
       return { state: 'review', preview: view } as const;
-    });
+    }, true);
   }
 
   /** The owner can keep a local change, approve this exact position or deliberately retry an old command. */
@@ -373,36 +454,57 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
         return { state: 'kept', revision: fresh.point.revision } as const;
       }
       return send(link, fresh.point);
-    });
+    }, true);
   }
   const step = () => cycle(false);
   const retry = () => cycle(true);
   const agent = dispatcher(
-    { origin: target.origin, accountId: target.accountId, token: credential, access, fetch: guarded },
-    (context) => {
-      kernel = context.kernel();
+    {
+      origin: target.origin,
+      accountId: target.accountId,
+      access,
+      ...(paired ? { personalSession: paired } : { token: credential, fetch: guarded(transport) }),
+      host: {
+        ...(observe && { observe }),
+        ...(paired && {
+          isCurrent: sameConnection,
+          authorize({ tool }: AgentDecision) {
+            // A paired step can request a comparison. Only review() creates a command.
+            // A replay must already belong to this reviewed link.
+            const { link } = checkpoint(store, target, personalSessionId);
+            if (tool === 'reader_sync_status') return true;
+            if (tool === 'reader_sync_retry') return !!link?.pending;
+            return !!link && (tool === 'reader_sync_preview' || tool === 'reader_sync_step');
+          },
+        }),
+      },
+    },
+    (ctx) => {
+      context = ctx;
       const none = t.Object({}, closed);
       return [
         tool(
           'reader_sync_status',
-          'Inspect the link policy, review requirement and outstanding command status. No network request.',
+          'Inspect the link policy, review requirement and outstanding command status. No source or Kernel request.',
           none,
           status,
-          'private',
+          privateRead,
         ),
         tool(
           'reader_sync_preview',
           'Compare the selected reader position with the current edition and measure. No write.',
           none,
           preview,
-          'private',
+          privateRead,
         ),
         tool(
           'reader_sync_step',
-          'Process one update on the selected link. Only an approved forward change can record. Stop on review or pending.',
+          paired
+            ? 'Compare the selected positions and reconcile prior work. New values need owner review in the terminal.'
+            : 'Process one update on the selected link. Only an approved forward change can record. Stop on review or pending.',
           none,
           step,
-          'draft',
+          update,
           'replace',
         ),
         tool(
@@ -410,7 +512,7 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
           'Reconcile an outstanding update. Replay only the original unchanged command after retryAt. Stop on review.',
           none,
           retry,
-          'draft',
+          update,
           'replace',
         ),
       ];
