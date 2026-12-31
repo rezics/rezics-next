@@ -50,11 +50,10 @@ test('management review keeps evidence, failed drafts and delayed decisions atta
           refresh={() => {
             refreshes++;
           }}
-          next={() => {
-            requests = [rows[1]!];
-          }}
-          first={() => {
-            requests = rows;
+          current={undefined}
+          trail={{ page: 1, prior: [] }}
+          readPage={(_, movement) => {
+            requests = movement === 'next' ? [rows[1]!] : rows;
           }}
         />,
       ),

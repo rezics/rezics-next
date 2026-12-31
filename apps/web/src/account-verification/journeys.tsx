@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageMove } from '../search/visited-pages';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { personalRead } from '../kernel/query';
@@ -38,8 +39,7 @@ export function ReviewJourney() {
 }
 
 type ReviewCoordinate = string | undefined;
-type ReviewDirection = 'next' | 'previous' | 'first';
-type ReviewMovement = { direction: ReviewDirection; source: ReviewCoordinate };
+type ReviewMovement = { direction: PageMove; source: ReviewCoordinate };
 type FocusHandoff = { id: number; origin: HTMLElement; canceled: boolean; onFocus: (event: FocusEvent) => void };
 
 function ReviewerJourney({
@@ -81,8 +81,7 @@ function ReviewerJourney({
   const requestId = useRef(0);
   const movementRef = useRef<ReviewMovement | null>(null);
   const [movement, setMovement] = useState<ReviewMovement | null>(null);
-  const historyRef = useRef<ReviewCoordinate[]>([]);
-  const [history, setHistory] = useState<ReviewCoordinate[]>([]);
+  const [trail, setTrail] = useState(() => startTrail(undefined));
   const [movementLoading, setMovementLoading] = useState(false);
   const [focusAfterRead, setFocusAfterRead] = useState<number | null>(null);
   const focusHandoff = useRef<FocusHandoff | null>(null);
@@ -166,16 +165,8 @@ function ReviewerJourney({
     }
 
     const pendingMovement = movementRef.current;
-    if (pendingMovement?.direction === 'next') {
-      historyRef.current = [...historyRef.current, pendingMovement.source].slice(-8);
-      setHistory(historyRef.current);
-    } else if (pendingMovement?.direction === 'previous') {
-      historyRef.current = historyRef.current.slice(0, -1);
-      setHistory(historyRef.current);
-    } else if (pendingMovement?.direction === 'first') {
-      historyRef.current = [];
-      setHistory([]);
-    }
+    if (pendingMovement)
+      setTrail((prior) => advanceTrail(prior, pendingMovement.source, requested.cursor, pendingMovement.direction));
     movementRef.current = null;
     setMovement(null);
     setMovementLoading(false);
@@ -193,7 +184,7 @@ function ReviewerJourney({
   ]);
 
   const scheduleRead = useCallback(
-    (cursor: ReviewCoordinate, direction?: ReviewDirection, origin?: HTMLElement | null) => {
+    (cursor: ReviewCoordinate, direction?: PageMove, origin?: HTMLElement | null) => {
       if (!isCurrentOwner()) return;
       const id = ++requestId.current;
       const requested = { id, cursor };
@@ -233,18 +224,6 @@ function ReviewerJourney({
     (origin?: HTMLElement | null) => scheduleRead(request.current?.cursor, undefined, origin),
     [scheduleRead],
   );
-  const next = useCallback(
-    (cursor: string, origin?: HTMLElement | null) => scheduleRead(cursor, 'next', origin),
-    [scheduleRead],
-  );
-  const previous = useCallback(
-    (origin?: HTMLElement | null) => {
-      if (!historyRef.current.length) return;
-      scheduleRead(historyRef.current[historyRef.current.length - 1], 'previous', origin);
-    },
-    [scheduleRead],
-  );
-  const first = useCallback((origin?: HTMLElement | null) => scheduleRead(undefined, 'first', origin), [scheduleRead]);
   let page: ReadState<ReviewPage> | { state: 'loading' };
   if (loading) page = { state: 'loading' };
   else if (!viewerId || (query.data && query.data.viewerId !== viewerId)) page = { state: 'denied' };
@@ -262,10 +241,9 @@ function ReviewerJourney({
       canWrite={canWrite && !query.isFetching}
       refresh={refresh}
       retry={retry}
-      next={next}
-      previous={previous}
-      canPrevious={history.length > 0}
-      first={first}
+      current={request.current?.cursor}
+      trail={trail}
+      readPage={scheduleRead}
       queueRegionRef={queueRegion}
     />
   );

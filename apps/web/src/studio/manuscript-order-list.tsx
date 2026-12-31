@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -16,6 +17,10 @@ type Props = {
   navigate(pages: OrderPage[]): void;
   swap: ((firstOccurrenceId: string, secondOccurrenceId: string) => void) | null;
 };
+
+function orderAddress(page: OrderPage) {
+  return 'cursor' in page ? page.cursor : page.focus;
+}
 
 /** Positions belong to the complete outline. Two occurrences can have exactly the same label. */
 function Position({
@@ -58,6 +63,10 @@ export function OrderList({
 }: Props) {
   const options = { locale };
   const copy = orderCopy[locale];
+  // A swap returns to a specific occurrence, which has no known page number.
+  const focused = pages[0] && 'focus' in pages[0];
+  const current = pages.at(-1);
+  const prior = pages.slice(0, -1).map(orderAddress);
   const heading = useId();
   const firstLine = useRef<HTMLHeadingElement>(null);
   const review = useRef<HTMLHeadingElement>(null);
@@ -177,37 +186,22 @@ export function OrderList({
             {copy.empty}
           </p>
         )}
-        {!!(pages.length || nextCursor) && (
-          <div className="studio-action-row mt-3">
-            {pages.length > 0 && (
-              <Button
-                type="button"
-                className="ui-control"
-                variant="outline"
-                disabled={busy}
-                onClick={() => navigate(pages.slice(0, -1))}
-              >
-                {pages.length === 1 ? m.av_first_page({}, options) : m.av_previous_page({}, options)}
-              </Button>
-            )}
-            {nextCursor && (
-              <Button
-                type="button"
-                className="ui-control"
-                variant="outline"
-                disabled={busy}
-                onClick={() => navigate([...pages, { cursor: nextCursor }])}
-              >
-                {m.studio_draft_point_next({}, options)}
-              </Button>
-            )}
-            {pages.length > 1 && (
-              <Button type="button" className="ui-control" variant="ghost" disabled={busy} onClick={() => navigate([])}>
-                {m.av_first_page({}, options)}
-              </Button>
-            )}
-          </div>
-        )}
+        <VisitedPageNavigation
+          section={m.studio_book_outline_heading({}, options)}
+          locale={locale}
+          current={current && orderAddress(current)}
+          offered={nextCursor}
+          busy={busy}
+          trail={{
+            page: focused ? null : pages.length + 1,
+            prior: !current || focused ? prior : [undefined, ...prior],
+          }}
+          onSelect={(target, movement) => {
+            if (movement === 'first') navigate([]);
+            else if (movement === 'next' && nextCursor) navigate([...pages, { cursor: nextCursor }]);
+            else if (target && prior.includes(target)) navigate(pages.slice(0, prior.lastIndexOf(target) + 1));
+          }}
+        />
       </div>
     </section>
   );
