@@ -50,17 +50,29 @@ and sparse filters. Check the completed-session predicate on curated, Everything
 ## Bulk preparation, confirmation, summary and outcomes
 
 - Touches: admitted Source/filter/identity/foreign dependencies, complete selection/occurrence capture, exact target
-  commands/receipts/ACKs and native/shared retention. Summary reads one fixed header, never counts the manifest;
-  outcomes use immutable operation ordinals. Child, duplicate, rejected, lookahead, empty, failed, repeated and
-  rollback work stays in the composed cost. See the [inclusive bulk work contract](bulk-contract.md#inclusive-work).
+  commands/receipts/ACKs and native/shared retention. Each summary reads the operation header and groups at most
+  1,000 targets by state and reason. Outcomes seek by immutable operation ordinal. Child, duplicate, rejected,
+  lookahead, empty, failed, repeated and rollback work stays in the composed cost.
+  See the [inclusive bulk work contract](bulk-contract.md#inclusive-work).
 - Bound: filtered capture requests at most 100 Members pages of 100 raw rows (10,000 candidates), refuses above 1,000
   distinct Subjects or 1,000 effects, and sums every existing per-page reservation/build/read/query/currentness cost,
   descriptor check, occurrence expansion and manifest write. The per-page ceiling is not a whole-operation
-  measurement. Confirmation touches one authorized operation root and outbox event; the default worker handles at
-  most 100 manifest rows per step and ten steps per segment, including each target's existing native admission,
+  measurement. Confirmation touches one authorized operation root, its summary and the outbox event. The worker
+  handles at most 100 manifest rows per step and ten steps per segment, including each target's native admission,
   receipt reconciliation and acknowledgement. Result pages remain at most 20 rows plus lookahead; cleanup remains
   indexed and bounded to 100 child rows per command. These static bounds do not replace the original growth or
   custody measurements.
+  Each target attempt verifies the original manifest (1,001-row probe) and creation receipt. When a status,
+  addition or occurrence action also needs Subject access, only the verified immutable creation record is reused,
+  under that attempt's exact operation anchor and command time. Each restoration independently checks the native
+  receipt, current consent, account and resource. A retry or sibling target pays the verification cost again.
+  Same-home terminal evidence and the private receipt commit with the target. Cross-home effects still require
+  exact acknowledgement. Operation reads and exact preview, confirm and cancel replays close after 48 hours.
+  Paired review checks an authorized operation snapshot, at most two current Collection references and then
+  the original request and digest at the final owner snapshot. Sessions and presence, including Everything,
+  require the progress list action. Holdings and presence require the Copy list action. Every Boolean branch
+  counts. Saved filters, Liked and dynamic rules without established dependencies are withheld.
+  This check never repeats selection or loads outcome pages to disclose a summary.
   Real `pageBulkOutcomes` uses the independently authorized caller's source RR client and exact operation-owner
   proof: one `bulk_target_pkey` or exact-state `bulk_target_state` seek, route/operation/account predicates, at most
   21 fetched/20 emitted rows and last-emitted continuation only with lookahead. State is current at that snapshot;
@@ -68,10 +80,11 @@ and sparse filters. Check the completed-session predicate on curated, Everything
   counters change once per unique transition. Respacing retains its ordinary admitted cost. Cleanup is indexed,
   at most 100 charged child keys/page; outstanding-operation/byte admission and unknown receipt disposition remain
   prerequisites. A TTL/preparation quota is no aggregate manifest-byte bound.
-- Growth check: existing `test/library/growth-bulk-outcome-page.test.ts`,
-  `outcome pages have bounded rows and statements as operation targets grow`, covers first/deep pages in both pager
-  branches as targets/nonmatching states/other operations/owners grow, with bounded rows/statements, logarithmic
-blocks and no sequential scan/planner settings. In `specs/library-bulk-outcomes.test.ts`, check truthful
+- Growth check: `test/library/collection-bulk-disclosure.test.ts` covers paired and ordinary review of another
+  curator's source, negative session and presence filters, and withdrawal of source access. The existing
+  `test/library/growth-bulk-outcome-page.test.ts` covers first and deep pages in both pager branches as targets,
+  nonmatching states, other operations and owners grow, with bounded rows and statements, logarithmic blocks
+  and no sequential scan or planner settings. In `specs/library-bulk-outcomes.test.ts`, check truthful
   progress and summary privacy, indexed admission, replay and fixed outcome pages without manifest recounts.
   Verify native 64/512/4096 growth, authority, PoolAccess ABA, shared and native costs and custody separately.
 
