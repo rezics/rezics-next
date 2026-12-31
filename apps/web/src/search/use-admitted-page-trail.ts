@@ -4,7 +4,13 @@ import { advanceTrail, startTrail, type PageTrail } from './visited-pages';
 
 type Cursor = string | undefined;
 type Page = { scope: string; cursor: Cursor; next: string | null; trail: PageTrail };
-type Destination = 'collection-publication' | 'path-roots' | 'path-bindings' | 'realm-author';
+type Destination =
+  | 'collection-publication'
+  | 'path-roots'
+  | 'path-bindings'
+  | 'realm-author'
+  | 'publication-signals'
+  | 'catalogue-reports';
 // Some routes key the entire editor by address. Preserve one path per independent list
 // across that remount, never records or a path from another reader or filter.
 const routed = new WeakMap<AnyRouter, Partial<Record<Destination, Page>>>();
