@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../../media/cover-src';
 import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
@@ -313,9 +314,9 @@ function CurrentHostedCheckpointBooks(props: Props) {
           forgetReturn();
           controller.next(snapshot);
         },
-        previous: () => {
+        previous: (target) => {
           forgetReturn();
-          controller.previous(snapshot);
+          controller.previous(snapshot, target);
         },
         first: () => {
           forgetReturn();
@@ -331,7 +332,13 @@ function CurrentHostedCheckpointBooks(props: Props) {
   );
 }
 
-type Actions = { next: () => void; previous: () => void; first: () => void; retry: () => void; refresh: () => void };
+type Actions = {
+  next: () => void;
+  previous: (target?: string) => void;
+  first: () => void;
+  retry: () => void;
+  refresh: () => void;
+};
 type CaptureFocusScope = () => () => boolean;
 type FocusIntent = {
   action: keyof Actions;
@@ -371,7 +378,7 @@ export function HostedCheckpointBooksView({
   const options = { locale };
   const { result } = snapshot;
   const section = useRef<HTMLElement>(null);
-  const navigation = useRef<HTMLElement>(null);
+  const navigation = useRef<HTMLDivElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
   const [requested, setRequested] = useState(false);
   const updatesTitle = useRef<HTMLHeadingElement>(null);
@@ -420,24 +427,37 @@ export function HostedCheckpointBooksView({
     focusIntent.current = null;
     if (!recoverable) return;
     const preferred = result.state === 'unavailable' ? 'retry' : result.state === 'stale' ? 'first' : intent.action;
+    const buttons = [
+      ...(navigation.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled]):not([aria-disabled=true])') ??
+        []),
+    ];
+    const adjacent = (direction: string) =>
+      buttons.find((button) => button.getAttribute('aria-label')?.startsWith(direction));
+    const earlier = adjacent(m.search_window_previous({}, options)) ?? adjacent(m.prq_previous({}, options));
+    const later = adjacent(m.search_window_next({}, options)) ?? adjacent(m.prq_next({}, options));
     const control =
-      navigation.current?.querySelector<HTMLButtonElement>(
-        `button[data-books-action="${preferred}"]:not([disabled])`,
-      ) ?? navigation.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      buttons.find((button) => button.dataset.booksAction === preferred) ??
+      (preferred === 'next' ? later : earlier) ??
+      earlier ??
+      later ??
+      buttons[0];
     (control ?? host).focus();
   }, [captureFocusScope, recoverable, result.state, snapshot]);
 
+  function activate(action: keyof Actions, origin: HTMLButtonElement, keyboard: boolean, target?: string) {
+    focusIntent.current =
+      keyboard && origin === origin.ownerDocument.activeElement && captureFocusScope
+        ? { action, from: snapshot, origin, scope: captureFocusScope, current: captureFocusScope() }
+        : null;
+    if (preview) setRequested(true);
+    if (action === 'previous') actions?.previous(target);
+    else actions?.[action]();
+  }
   const actionProps = (action: keyof Actions) => ({
     disabled: snapshot.busy,
     'data-books-action': action,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      const origin = event.currentTarget;
-      focusIntent.current =
-        event.detail === 0 && origin === origin.ownerDocument.activeElement && captureFocusScope
-          ? { action, from: snapshot, origin, scope: captureFocusScope, current: captureFocusScope() }
-          : null;
-      if (preview) setRequested(true);
-      actions?.[action]();
+      activate(action, event.currentTarget, event.detail === 0);
     },
   });
 
@@ -484,22 +504,24 @@ export function HostedCheckpointBooksView({
     latest;
   const pager =
     actions && recoverable && (!preview || reading?.open || result.state !== 'loaded') ? (
-      <nav
+      <div
+        role="group"
         ref={navigation}
         aria-label={m.library_hosted_title({}, options)}
         className={compactNotice && preview !== 'books' ? 'flex max-w-[45%] flex-wrap gap-2' : 'flex flex-wrap gap-2'}
       >
-        {snapshot.previous ? (
-          <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('previous')}>
-            {m.library_continue_previous_window({}, options)}
-          </Button>
-        ) : null}
-        {result.state === 'loaded' && result.nextCursor !== null ? (
-          <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('next')}>
-            {m.library_next_page({}, options)}
-          </Button>
-        ) : null}
-        {snapshot.first ? (
+        {result.state === 'loaded' && (
+          <VisitedPageNavigation
+            section={m.library_hosted_title({}, options)}
+            locale={locale}
+            current={snapshot.cursor ?? undefined}
+            offered={result.nextCursor}
+            trail={snapshot.trail}
+            busy={snapshot.busy}
+            onSelect={(target, move, trigger, keyboard) => activate(move, trigger, keyboard, target)}
+          />
+        )}
+        {snapshot.first && result.state !== 'loaded' ? (
           <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('first')}>
             {m.library_continue_address_newest({}, options)}
           </Button>
@@ -519,7 +541,7 @@ export function HostedCheckpointBooksView({
             {m.library_hosted_refresh({}, options)}
           </Button>
         ) : null}
-      </nav>
+      </div>
     ) : null;
   if (preview === 'books') {
     const item = featured?.availability === 'available' ? featured : undefined;

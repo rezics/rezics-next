@@ -1,3 +1,5 @@
+import { LibraryPageLinks } from '../library-page-links';
+import type { PageTrail } from '../../search/visited-pages';
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -28,8 +30,6 @@ import type { ContinueWindowDirection, ContinueCursor } from './continue-window-
 export type ContinueWindowAction = {
   direction: ContinueWindowDirection;
   target: ContinueCursor;
-  href: string;
-  label: string;
 };
 
 /**
@@ -340,7 +340,7 @@ export function ContinueSection({
   destination = false,
   shelfPreview = false,
   newestHref,
-  windowActions,
+  windowSource,
   windowBusy = false,
   onWindowNavigate,
   onNewest,
@@ -355,7 +355,7 @@ export function ContinueSection({
   destination?: boolean;
   shelfPreview?: boolean;
   newestHref?: string;
-  windowActions?: ContinueWindowAction[];
+  windowSource?: { current: string | undefined; trail: PageTrail; href: (target: string | undefined) => string };
   windowBusy?: boolean;
   onWindowNavigate?: (action: ContinueWindowAction, restoreHeadingFocus: boolean) => void;
   onNewest?: () => void;
@@ -536,133 +536,31 @@ export function ContinueSection({
         </div>
       )}
       {destination && result.state === 'loaded' ? (
-        <WindowNavigation
-          actions={
-            windowActions ??
-            (result.next
-              ? [
-                  {
-                    direction: 'next',
-                    target: result.next,
-                    href: `/${locale}/library/continue?cursor=${encodeURIComponent(result.next)}`,
-                    label: m.library_next_page({}, options),
-                  },
-                ]
-              : [])
-          }
-          busy={windowBusy}
-          {...(onWindowNavigate ? { onNavigate: onWindowNavigate } : {})}
-        />
+        <>
+          <LibraryPageLinks
+            section={m.library_continue({}, options)}
+            current={windowSource?.current}
+            trail={windowSource?.trail}
+            offered={result.next}
+            busy={windowBusy}
+            locale={locale}
+            href={
+              windowSource?.href ??
+              ((target) => `/${locale}/library/continue${target ? '?cursor=' + encodeURIComponent(target) : ''}`)
+            }
+            onMove={
+              onWindowNavigate
+                ? ({ keyboard }, target, direction) => onWindowNavigate({ target: target ?? null, direction }, keyboard)
+                : undefined
+            }
+          />
+          {windowBusy && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.library_continue_loading({}, options)}
+            </p>
+          )}
+        </>
       ) : null}
     </section>
-  );
-}
-
-function WindowNavigation({
-  actions,
-  busy,
-  onNavigate,
-}: {
-  actions: ContinueWindowAction[];
-  busy: boolean;
-  onNavigate?: (action: ContinueWindowAction, restoreHeadingFocus: boolean) => void;
-}) {
-  const keyboardIntent = useRef<{
-    element: HTMLAnchorElement;
-    direction: ContinueWindowDirection;
-    target: ContinueCursor;
-    href: string;
-  } | null>(null);
-  const controlSignature = JSON.stringify(
-    actions.map(({ direction, target, href, label }) => [direction, target, href, label]),
-  );
-  useLayoutEffect(() => {
-    keyboardIntent.current = null;
-  }, [busy, controlSignature]);
-  if (actions.length === 0) return null;
-  return (
-    <div className="space-y-2">
-      <nav
-        aria-label={m.library_continue()}
-        aria-busy={busy || undefined}
-        className="flex flex-wrap gap-2 max-md:gap-6 max-md:p-3 pointer-coarse:gap-6 pointer-coarse:p-3"
-      >
-        {actions.map((action) => (
-          <a
-            key={`${action.direction}:${action.target ?? 'first'}`}
-            href={action.href}
-            aria-disabled={busy || undefined}
-            onPointerDown={() => {
-              keyboardIntent.current = null;
-            }}
-            onKeyDown={(event) => {
-              const admittedEnter =
-                event.key === 'Enter' &&
-                !event.repeat &&
-                !event.defaultPrevented &&
-                !busy &&
-                !!onNavigate &&
-                !event.metaKey &&
-                !event.ctrlKey &&
-                !event.shiftKey &&
-                !event.altKey;
-              keyboardIntent.current = admittedEnter
-                ? {
-                    element: event.currentTarget,
-                    direction: action.direction,
-                    target: action.target,
-                    href: action.href,
-                  }
-                : null;
-            }}
-            onBlur={(event) => {
-              if (keyboardIntent.current?.element === event.currentTarget) keyboardIntent.current = null;
-            }}
-            onClick={(event) => {
-              const intent = keyboardIntent.current;
-              keyboardIntent.current = null;
-              if (busy) {
-                event.preventDefault();
-                return;
-              }
-              if (
-                !onNavigate ||
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              const restoreHeadingFocus =
-                event.detail === 0 &&
-                intent?.element === event.currentTarget &&
-                intent.direction === action.direction &&
-                intent.target === action.target &&
-                intent.href === action.href &&
-                document.activeElement === event.currentTarget;
-              event.preventDefault();
-              onNavigate(action, restoreHeadingFocus);
-            }}
-            onAuxClick={(event) => {
-              keyboardIntent.current = null;
-              if (busy) event.preventDefault();
-            }}
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere aria-disabled:cursor-wait aria-disabled:opacity-60 max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]',
-            )}
-          >
-            {action.label}
-          </a>
-        ))}
-      </nav>
-      {busy ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.library_continue_loading()}
-        </p>
-      ) : null}
-    </div>
   );
 }
