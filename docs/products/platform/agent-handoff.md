@@ -63,6 +63,18 @@ stay in the review. Compare each proposed edit with the current entry before
 [confirming it](../../capabilities/library/entry-selected-correction.md).
 Cancelling the rest leaves confirmed edits in place.
 
+## Suggest a shelf status
+
+On one Library page, select up to 20 entries and choose **Review selection** →
+**Suggest a status**. The numbered prompt shares titles, editions, status choices
+and current statuses. You can also open a [private status proposal](../../../examples/agents/library-entries.md#propose-a-status-for-a-selection-in-web)
+for up to 16 entries selected on that page in the same account.
+
+Check the entries to change and edit the suggested status. **Preview checked entries**
+shows the result before a separate confirmation. Each status keeps its audience.
+Moving to In progress may also start a private follow. If a reply is lost, check
+the operation or retry the same confirmation in this visit.
+
 ## Ask about evidence
 
 - While [reading a book](../../../apps/web/src/books/reader/reading.md#ask-about-a-passage),

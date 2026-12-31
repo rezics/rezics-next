@@ -4,6 +4,7 @@ import type { LibraryExportPage, LibraryExportStatus } from '../index.ts';
 import { parseRetryAfterDeadline } from '../problem.ts';
 import { hostedReadingTools } from './hosted-reading.ts';
 import { libraryEntryTools } from './library-entry.ts';
+import { libraryStatusProposalTools } from './library-status-proposal.ts';
 import { copyTools } from './library-copies.ts';
 import { feedbackTools } from './library-feedback.ts';
 import { historyTools } from './library-history.ts';
@@ -123,6 +124,7 @@ export function libraryTools(context: AgentContext, allowLibraryExport: boolean)
   const shelf = [
     continueTool(context),
     ...libraryEntryTools(context),
+    ...libraryStatusProposalTools(context),
     ...readingShelfTools(context),
     ...progressTools(context),
     ...historyTools(context),

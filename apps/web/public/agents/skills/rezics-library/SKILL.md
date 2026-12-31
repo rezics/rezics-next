@@ -61,6 +61,17 @@ also needs progress read access. A label assignment has its own identity and rev
    original key, with `confirmed: true` to `library_entry_put` or
    `library_entry_annotation_put`. Check the receipt separately from the latest read.
 
+### Suggest one status for several entries
+
+Use the [handoff guide](/agents/skills/rezics-handoff/SKILL.md) for a numbered
+`shelfStatus` prompt from Web. With private entry access, you can also call
+`library_status_proposal` with 1–16 distinct existing `subjectIds` from one page and
+one exact profile `state`. Give the person just the returned `file` as private JSON.
+It contains an account ID and versioned entry identities. Keep it out of URLs and
+public messages. The person selects those entries and opens **Review selection**
+→ **Suggest a status**. The file and the numbered prompt both leave the final set,
+status, preview and confirmation in Web. Neither path records progress.
+
 ## Review an official designation
 
 Use `collection_designation_get` with the exact `id` and a `source` of `collections` for a public

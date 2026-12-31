@@ -35,6 +35,10 @@ the person applied, saved, purchased, queued or published anything.
 - For `library`, supply `edits` with a selected `number` and a `priority` from 1
   (highest) to 100. Use each number once at most. Include a replacement `note`
   only on explicit request. The saved note stays private.
+- For `shelfStatus`, choose one `state` ID from the supplied choices and a nonempty
+  subset of distinct item `numbers` from this shelf page. Omit uncertain entries.
+  Never infer reading progress from titles. The person checks the audience and a
+  fresh preview in Library before confirming.
 - For `list`, supply an `order` of `{number,reason,uncertain}` objects. Use every supplied
   position exactly once, including repeated titles. Leave missing positions alone. The
   separately approved whole-list request uses the [Collections guide](/agents/skills/rezics-collections/SKILL.md).
