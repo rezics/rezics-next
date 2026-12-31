@@ -9,11 +9,11 @@ import { PageHeading } from '../shell/page-heading';
 import { bulkOperationUndoHref } from './bulk-operation-undo';
 import { operationAction, OperationDates, operationLayout, OperationReturn } from './bulk-operation-presentation';
 import { OperationItem, stateLabels, isIssue } from './bulk-operation-item';
-import { hasOperationDestination } from './bulk-collection-destination';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { searchWindowFocus } from '../search/search-window/focus';
 import {
   canCancelBulkOperation,
+  hasOperationDestination,
   type LibraryBulkRecoveryRead,
   type LibraryBulkOutcome,
 } from './bulk-operation-recovery';

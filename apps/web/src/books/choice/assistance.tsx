@@ -18,14 +18,14 @@ import { ModelExchange } from '../../ai/model-exchange';
 import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { useAIVisibility } from '../../settings/ai-display';
-import { parseTemplateJson } from '../../templates/portable';
+import { useAIVisibility } from '../../ai/display';
+import { parsePastedJson } from '../../pasted-json';
 import { choiceCopy } from './copy';
 import type { ChoicePort } from './port';
 
 const ticket = () => crypto.randomUUID().replaceAll('-', '');
 const action = 'ui-control h-auto max-w-full whitespace-normal py-2 text-start';
-const answer = (text: string) => (text.length > inferenceReplyLimit ? null : parseTemplateJson(text));
+const answer = (text: string) => (text.length > inferenceReplyLimit ? null : parsePastedJson(text));
 
 export function Interpret({
   request,

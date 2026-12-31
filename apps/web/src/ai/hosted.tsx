@@ -2,7 +2,7 @@ import type { InferenceTask } from '@rezics/operations/inference';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
-import { useAIVisibility } from '../settings/ai-display';
+import { useAIVisibility } from './display';
 import { useHostedSession } from './hosted-access';
 import { HostedReview, HostedReviewActive, type HostedSession } from './hosted-review';
 

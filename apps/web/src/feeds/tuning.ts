@@ -1,5 +1,5 @@
 import type { SidebarSettings } from '@rezics/client';
-import { parseTemplateJson } from '../templates/portable';
+import { parsePastedJson } from '../pasted-json';
 import {
   homeReservationOverlaps,
   otherHomeTopics,
@@ -19,7 +19,7 @@ export function recipe({ more, less, keep, variety, allOf, anyOf, exclude, caps,
 }
 export function readRecipe(text: string): Signals | undefined {
   if (text.length > 16_384) return;
-  const parsed = parseTemplateJson(text);
+  const parsed = parsePastedJson(text);
   if (!validSignals(parsed) || !('format' in parsed) || parsed.format !== 'rezics-feed-v1') return;
   const { format, ...fields } = parsed;
   if (

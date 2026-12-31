@@ -1,6 +1,5 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { hasOperationDestination, retainsOperationDestination } from '../../../library/bulk-collection-destination';
 import {
   cancelBulkOperationRecovery,
   captureBulkOperationCancel,
@@ -11,7 +10,9 @@ import {
   appendBulkOutcomePage,
   BulkOutcomeWindows,
   canCancelBulkOperation,
+  hasOperationDestination,
   isCurrentBulkRecoveryAddress,
+  retainsOperationDestination,
   type LibraryBulkCancelIntent,
   type LibraryBulkRecoveryRead,
 } from '../../../library/bulk-operation-recovery';

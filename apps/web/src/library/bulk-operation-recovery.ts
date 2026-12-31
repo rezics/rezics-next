@@ -1,3 +1,4 @@
+import { hasAudience, usesCollection } from './bulk-collection-destination';
 import type { BulkOperation, BulkOutcomes, BulkOutcomePageRead } from './bulk-operation-recovery-native';
 
 export type LibraryBulkOperation = BulkOperation;
@@ -31,6 +32,26 @@ export function bulkRecoveryStatus(outcome: LibraryBulkOutcome): LibraryBulkReco
     case 'failed':
       return 'failed';
   }
+}
+
+/** Recovery only has the original stored operation. Never infer its audience from the current Collection. */
+export function hasOperationDestination(operation: BulkOperation) {
+  if (!usesCollection(operation)) return true;
+  return (
+    typeof operation.collectionId === 'string' &&
+    !!operation.collectionId.trim() &&
+    hasAudience(operation.destinationVisibility)
+  );
+}
+
+export function retainsOperationDestination(previous: BulkOperation, next: BulkOperation) {
+  if (!usesCollection(previous)) return !usesCollection(next);
+  return (
+    next.action === previous.action &&
+    hasOperationDestination(previous) &&
+    next.collectionId === previous.collectionId &&
+    next.destinationVisibility === previous.destinationVisibility
+  );
 }
 
 export function canCancelBulkOperation(operation: LibraryBulkOperation): boolean {

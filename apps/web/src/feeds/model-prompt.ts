@@ -1,5 +1,5 @@
 import { inferencePrompt, inferenceReplyLimit, modelItemLimit } from '@rezics/operations/inference';
-import { parseTemplateJson } from '../templates/portable';
+import { parsePastedJson } from '../pasted-json';
 import { validSignals, type Signals } from './tuning';
 
 export type ModelItem = { id: string; title: string; detail: string; label: string };
@@ -64,7 +64,7 @@ export function modelPrompt({ request, items }: ModelInput, ticket: string) {
 
 export function readSuggestion(text: string, ticket: string, { ids }: ModelInput): ModelSuggestion | null {
   if (text.length > replyLimit) return null;
-  const parsed = parseTemplateJson(text);
+  const parsed = parsePastedJson(text);
   if (
     !validSignals(parsed) ||
     !('ticket' in parsed) ||

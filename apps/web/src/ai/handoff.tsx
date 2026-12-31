@@ -13,7 +13,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
-import { parseTemplateJson } from '../templates/portable';
+import { parsePastedJson } from '../pasted-json';
 import { ModelExchange } from './model-exchange';
 
 type Props = {
@@ -42,7 +42,7 @@ function Ticket({ context, current, onReview, request }: Props & { request: stri
   }
   function accept(reply: string) {
     if (!active() || reply.length > inferenceReplyLimit) return false;
-    const proposal = readHandoffReply(handoff, parseTemplateJson(reply));
+    const proposal = readHandoffReply(handoff, parsePastedJson(reply));
     if (!proposal) return false;
     live.current = false;
     onReview(proposal);

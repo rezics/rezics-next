@@ -12,7 +12,7 @@ import {
 } from '@rezics/ui/content-section';
 import { m } from '../paraglide/messages.js';
 import { useSettingsShell } from './adapters/shell';
-import { setAIVisibility, useAIVisibility, type AIDisplayOption } from './ai-display';
+import { setAIVisibility, useAIVisibility, type AIDisplayOption } from '../ai/display';
 
 function DisplaySwitch({
   option,

@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { hasOperationDestination } from './bulk-collection-destination';
+import { hasOperationDestination } from './bulk-operation-recovery';
 
 type NativeOperation = ReturnType<KernelClient['libraryOperations']>;
 export type BulkOperation = NonNullable<Awaited<ReturnType<NativeOperation['get']>>['data']>['operation'];

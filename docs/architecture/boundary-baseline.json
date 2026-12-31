@@ -1175,11 +1175,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/library/operations/$id.tsx",
-          "edge": "value import \"../../../library/bulk-operation-recovery\" #1 => apps/web/src/library/bulk-operation-recovery.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/library/ratings.tsx",
           "edge": "value import \"../../ratings/own-votes/actions\" #1 => apps/web/src/ratings/own-votes/actions.ts"
         },

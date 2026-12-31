@@ -32,23 +32,3 @@ export function matchesDestination(operation: BulkOperation, selected: BulkColle
 export function usesCollection(operation: BulkOperation) {
   return operation.action === 'add_to_collection' || operation.action === 'remove_from_collection';
 }
-
-/** Recovery only has the original stored operation. Never infer its audience from the current Collection. */
-export function hasOperationDestination(operation: BulkOperation) {
-  if (!usesCollection(operation)) return true;
-  return (
-    typeof operation.collectionId === 'string' &&
-    !!operation.collectionId.trim() &&
-    hasAudience(operation.destinationVisibility)
-  );
-}
-
-export function retainsOperationDestination(previous: BulkOperation, next: BulkOperation) {
-  if (!usesCollection(previous)) return !usesCollection(next);
-  return (
-    next.action === previous.action &&
-    hasOperationDestination(previous) &&
-    next.collectionId === previous.collectionId &&
-    next.destinationVisibility === previous.destinationVisibility
-  );
-}

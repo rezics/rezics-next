@@ -6,7 +6,7 @@ import {
 } from '@rezics/operations/agent-handoff';
 import { inferenceReplyLimit, isInferenceTask, type ListOrderTask } from '@rezics/operations/inference';
 import { isCollectionTarget } from '@rezics/operations/resource';
-import { parseTemplateJson } from '../../../templates/portable';
+import { parsePastedJson } from '../../../pasted-json';
 import { LIBRARY_PAGE_LIMIT } from '../../read-query';
 import type { CollectionMember } from '../../reads';
 import { admitsCollectionOperation } from '../collection-records';
@@ -123,7 +123,7 @@ export function readHostedOrder(task: ListOrderTask, revision: number, input: st
   const { ticket, request, items } = task;
   const reply = readHandoffReply(
     { version: 1, ticket, request, context: { kind: 'list', revision, items } },
-    parseTemplateJson(input),
+    parsePastedJson(input),
   );
   return reply?.kind === 'list' ? reply.order : undefined;
 }
@@ -186,7 +186,7 @@ export function listReadRequest(source: EditableCollectionPage, entries: readonl
 /** A host can recommend a subset, but cannot extend the locally approved set or supply a native operand. */
 export function readListSelection(context: ListContext, ticket: string, input: string) {
   if (input.length > inferenceReplyLimit) return;
-  const value = parseTemplateJson(input);
+  const value = parsePastedJson(input);
   if (
     !value ||
     typeof value !== 'object' ||

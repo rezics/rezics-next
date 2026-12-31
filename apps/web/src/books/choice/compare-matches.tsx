@@ -19,7 +19,7 @@ import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
-import { parseTemplateJson } from '../../templates/portable';
+import { parsePastedJson } from '../../pasted-json';
 import { choiceCopy } from './copy';
 import type { ChoicePort } from './port';
 
@@ -216,7 +216,7 @@ function CompareSelection({
           }}
           accept={(text) => {
             if (!current() || text.length > inferenceReplyLimit) return false;
-            const reply = readBookAnswer(task, parseTemplateJson(text));
+            const reply = readBookAnswer(task, parsePastedJson(text));
             if (!reply || !('ranking' in reply)) return false;
             arrange(reply.ranking);
             return true;

@@ -5,7 +5,8 @@ import { isTemplateDefinition, type TemplateDefinition } from '@rezics/document/
 import { parseSearch, stringifySearch } from '../router-search';
 import { detailAddress, detailHref, galleryAddress, galleryHref, sharedTemplate, type GalleryAddress } from './address';
 import { draftCommand, metadataValid, startDraft } from './draft';
-import { parseDefinitionJson, parseTemplateJson, templatePrompt } from './portable';
+import { parsePastedJson } from '../pasted-json';
+import { parseDefinitionJson, templatePrompt } from './portable';
 
 const id = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
@@ -145,17 +146,17 @@ test('the editor rejects missing titles, repeated tags, duplicate Subjects and m
 
 test('AI exchange accepts one JSON response and only validates supported template data', () => {
   const json = JSON.stringify(initial);
-  expect(parseTemplateJson(json)).toEqual(initial);
+  expect(parsePastedJson(json)).toEqual(initial);
   const fenced = ['```json', json, '```'].join('\n');
-  expect(isTemplateDefinition(parseTemplateJson(fenced))).toBe(true);
+  expect(isTemplateDefinition(parsePastedJson(fenced))).toBe(true);
   for (const source of [
     'Explanation\n' + fenced,
     fenced + '\n' + fenced,
     '(function(){return {}})()',
     json + ' '.repeat(1024 * 1024),
   ])
-    expect(parseTemplateJson(source)).toBeNull();
-  expect(isTemplateDefinition(parseTemplateJson(JSON.stringify({ ...initial, fields: [] })))).toBe(false);
+    expect(parsePastedJson(source)).toBeNull();
+  expect(isTemplateDefinition(parsePastedJson(JSON.stringify({ ...initial, fields: [] })))).toBe(false);
   const prompt = templatePrompt({ type: 'object' }, initial, 'en', 'Add a rating.');
   expect(prompt).toContain('Add a rating.');
   expect(prompt).toContain(json);
@@ -185,5 +186,5 @@ test('an archive can only replace the definition after the same validation as a 
       parseDefinitionJson(JSON.stringify({ ...archive, draft: { definition: { ...initial, fields: [] } } })),
     ),
   ).toBe(false);
-  expect(parseTemplateJson(JSON.stringify(archive))).toEqual(archive);
+  expect(parsePastedJson(JSON.stringify(archive))).toEqual(archive);
 });

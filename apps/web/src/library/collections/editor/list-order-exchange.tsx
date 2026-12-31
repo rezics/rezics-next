@@ -5,7 +5,7 @@ import { HandoffExchange } from '../../../ai/handoff';
 import { useHostedSession } from '../../../ai/hosted-access';
 import { HostedReview, HostedReviewActive, usePaymentPending, type HostedSession } from '../../../ai/hosted-review';
 import { m } from '../../../paraglide/messages.js';
-import { useAIVisibility } from '../../../settings/ai-display';
+import { useAIVisibility } from '../../../ai/display';
 import { listOrderTask, readHostedOrder, type ListContext, type ListOrder } from './list-order';
 
 type Selection = {
