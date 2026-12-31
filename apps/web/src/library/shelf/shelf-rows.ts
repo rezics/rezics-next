@@ -132,9 +132,15 @@ type BulkStatusReview = {
   readError?: boolean;
 };
 
-function bulkStatusItems(rows: readonly ShelfRow[], ids: readonly string[]): BulkStatusSelectionItem[] {
+function bulkStatusItems(
+  rows: readonly ShelfRow[],
+  ids: readonly string[],
+  proposal?: StatusSelection,
+): BulkStatusSelectionItem[] {
+  // A local edit to a visible file target invalidates preview even when the shelf checkboxes are unrelated.
+  const reviewed = proposal?.file ? proposal.targets.map(({ subjectId }) => subjectId) : ids;
   return rows
-    .filter(({ entry }) => ids.includes(entry.subjectId))
+    .filter(({ entry }) => reviewed.includes(entry.subjectId))
     .map(({ entry }) => ({
       subjectId: entry.subjectId,
       state: entry.state ?? '',
@@ -406,9 +412,17 @@ export function useShelfRows(
   }, [locale, invalidateBulkStatusReview]);
   useEffect(() => {
     const unwatch = shelfOrigin?.watch(() => {
-      if (!isCurrent()) invalidateBulkStatusReview(false);
+      const file = bulkStatusReview.current?.proposal?.file;
+      if (!isCurrent() || (file && !file.current())) invalidateBulkStatusReview(false);
     });
-    return unwatch;
+    const leave = () => {
+      if (bulkStatusReview.current?.proposal?.file) invalidateBulkStatusReview(false);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      unwatch?.();
+    };
   }, [shelfOrigin, isCurrent, invalidateBulkStatusReview]);
 
   const previousInitial = useRef(initial);
@@ -432,7 +446,8 @@ export function useShelfRows(
     const review = bulkStatusReview.current;
     if (
       review &&
-      review.signature !== bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection()), review.state)
+      review.signature !==
+        bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection(), review.proposal), review.state)
     )
       invalidateBulkStatusReview();
     if (!labelSelection)
@@ -451,7 +466,8 @@ export function useShelfRows(
       const review = bulkStatusReview.current;
       if (
         review &&
-        review.signature !== bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection()), review.state)
+        review.signature !==
+          bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection(), review.proposal), review.state)
       )
         invalidateBulkStatusReview();
       if (!labelSelection)
@@ -663,47 +679,44 @@ export function useShelfRows(
     const ids = new Set(currentPageSelection());
     return currentRows.current.filter((row) => ids.has(row.entry.subjectId));
   };
-  const bulkSignature = (state: string) =>
-    bulkStatusSelectionSignature(bulkStatusItems(currentRows.current, currentPageSelection()), state);
+  const bulkSignature = (state: string, proposal?: StatusSelection) =>
+    bulkStatusSelectionSignature(bulkStatusItems(currentRows.current, currentPageSelection(), proposal), state);
   const bulkReviewIsCurrent = (review: BulkStatusReview) =>
     bulkStatusReviewMatches(
       review.signature,
-      bulkStatusItems(currentRows.current, currentPageSelection()),
+      bulkStatusItems(currentRows.current, currentPageSelection(), review.proposal),
       review.state,
       review.locale,
       currentLocale.current,
-      isCurrent() && bulkStatusReview.current?.manifest === review.manifest,
+      isCurrent() &&
+        (review.proposal?.file?.current() ?? true) &&
+        bulkStatusReview.current?.manifest === review.manifest,
     );
   const previewSelectedState = async (value: string, proposal?: StatusSelection) => {
-    const selected = selectedBulkRows();
+    const file = proposal?.file;
+    if (!currentViewer || !bulkWriteCurrent() || !hasMutationCredential()) return;
+    if (file && (file.viewer !== currentViewer || !file.current())) return;
+    const selected = file?.entries ?? selectedBulkRows().map(({ entry }) => entry);
     const proposed = proposal && new Set(proposal.targets.map((target) => target.subjectId));
-    const targets = proposed ? selected.filter(({ entry }) => proposed.has(entry.subjectId)) : selected;
+    const targets = proposed ? selected.filter((entry) => proposed.has(entry.subjectId)) : selected;
     if (
-      !currentViewer ||
-      (proposal &&
-        (!labelContext ||
-          !bulkReadResultCurrent() ||
-          !listCurrent() ||
-          proposal.state !== value ||
-          !matchesStatusTargets(
-            proposal.targets,
-            targets.map(({ entry }) => entry),
-          )))
+      proposal &&
+      ((!file && !labelContext) ||
+        !bulkReadResultCurrent() ||
+        !listCurrent() ||
+        proposal.state !== value ||
+        !matchesStatusTargets(proposal.targets, targets))
     )
       return;
     if (
-      !value ||
-      !targets.length ||
-      targets.some((row) => row.unknownIntent || row.unknownLabelIntent || row.unknownRemove) ||
-      !commonShelfStates(targets.map((row) => row.entry)).some((option) => option.id === value) ||
-      !bulkWriteCurrent() ||
-      !hasMutationCredential()
+      currentRows.current.some(
+        (row) =>
+          (row.unknownIntent || row.unknownLabelIntent || row.unknownRemove) &&
+          targets.some((target) => target.subjectId === row.entry.subjectId),
+      )
     )
       return;
-    const captured = captureBulkStatusPreview(
-      targets.map((row) => row.entry),
-      value,
-    );
+    const captured = captureBulkStatusPreview(targets, value);
     if (!captured.ok) {
       setBulkStatusError('preview');
       return;
@@ -722,11 +735,11 @@ export function useShelfRows(
       manifest,
       viewer: currentViewer,
       ...(proposal && { proposal }),
-      signature: bulkSignature(value),
+      signature: bulkSignature(value, proposal),
       locale,
       state: value,
-      stateLabel: commonStates.find((choice) => choice.id === value)?.label.text ?? value,
-      targets: targets.map(({ entry }) => ({
+      stateLabel: (file?.choices ?? commonStates).find((choice) => choice.id === value)?.label.text ?? value,
+      targets: targets.map((entry) => ({
         subjectId: entry.subjectId,
         title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
       })),
@@ -774,14 +787,21 @@ export function useShelfRows(
       });
       if (!bulkReviewIsCurrent(review)) return;
       if (review.proposal && result.operation.phase === 'preview') {
-        if (!labelContext || !bulkReadResultCurrent() || !listCurrent()) throw new Error('Shelf access changed');
+        const { file, targets } = review.proposal;
+        if (!bulkReadResultCurrent() || !listCurrent() || (!file && !labelContext))
+          throw new Error('Shelf access changed');
         const task = new AbortController();
         verification.current = task;
-        const rows = await statusSelectionReader
-          .read(labelContext.address, review.viewer, pageNumber ?? cursor, task.signal)
-          .finally(() => {
-            if (verification.current === task) verification.current = null;
-          });
+        const rows = await (
+          file
+            ? file.read(
+                targets.map(({ subjectId }) => subjectId),
+                task.signal,
+              )
+            : statusSelectionReader.read(labelContext!.address, review.viewer, pageNumber ?? cursor, task.signal)
+        ).finally(() => {
+          if (verification.current === task) verification.current = null;
+        });
         if (task.signal.aborted || !bulkReviewIsCurrent(review)) return;
         if (!matchesStatusPreview(review.proposal, review.operationId, result, rows)) {
           updateBulkStatusReview({ ...review, phase: 'unverified', readError: false });
@@ -1278,7 +1298,12 @@ export function useShelfRows(
     selectedEntries: selectedRows.map((row) => row.entry),
     selected: selectedRows.map((row) => row.entry.subjectId),
     commonStates,
-    bulkStatusReview: bulkStatusReviewState?.locale === locale && isCurrent() ? bulkStatusReviewState : null,
+    bulkStatusReview:
+      bulkStatusReviewState?.locale === locale &&
+      isCurrent() &&
+      (bulkStatusReviewState.proposal?.file?.current() ?? true)
+        ? bulkStatusReviewState
+        : null,
     bulkStatusReviewChanged,
     bulkStatusError,
     bulkStatusWriteAdmitted: bulkWriteCurrent() && hasMutationCredential(),

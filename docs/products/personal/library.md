@@ -21,6 +21,10 @@ Select **Record dated readings in History** to count past finishes in your repor
 Try the [1,000-book sample](https://storybook.rezics.com/?path=/story/library-imports-book-transfer--story-graph).
 Check the exceptions before choosing which [reading dates to import](../../journeys/library.md#try-import-a-storygraph-or-goodreads-shelf).
 
+If an assistant has suggested status changes, open **My Library → Organize → Open status proposal**.
+Choose the private JSON file in the same account. You can [edit the proposal](../platform/agent-handoff.md#suggest-a-shelf-status)
+across Library pages, then preview the checked entries before you confirm.
+
 ## Keep the edition a friend sent you
 
 Check the language, format and translator on the edition page. A Web serial and a translated

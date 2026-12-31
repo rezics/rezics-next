@@ -1,3 +1,4 @@
+import { statusPreview } from './shelf-status';
 import type { FakeRoute } from '../fake-modules';
 import type { BulkOperation, BulkOutcomes } from '../../library/bulk-operation-recovery-native';
 import { collectionStoryMembers, collectionStoryPaths } from './collection-stories';
@@ -10,55 +11,6 @@ let operation: BulkOperation | undefined;
 
 export function resetCollectionStatus() {
   operation = undefined;
-}
-
-function preview(state: string): BulkOperation {
-  const now = Date.now();
-  return {
-    id: crypto.randomUUID(),
-    route: 1,
-    action: 'set_status',
-    state,
-    collectionId: null,
-    selectionKind: 'query',
-    phase: 'preview',
-    selectionComplete: true,
-    occurrencesComplete: true,
-    cancelRequested: false,
-    selectionSource: {
-      id: collectionStoryPaths.readerPublicMany,
-      revision: 1,
-      membershipKind: 'curated',
-      exposure: 'public',
-      sourceDigest: 'reading-shelf',
-      filter: null,
-      sort: 'id',
-      scannedCandidates: size,
-      selectedSubjects: size,
-    },
-    counts: {
-      scannedCandidates: size,
-      selectedSubjects: size,
-      scannedOccurrences: 0,
-      capturedOccurrences: 0,
-      targets: size,
-      pending: size,
-      reconciling: 0,
-      applied: 0,
-      no_effect: 0,
-      conflict: 0,
-      denied: 0,
-      failed: 0,
-      cancelled: 0,
-    },
-    summary: null,
-    admittedAt: new Date(now).toISOString(),
-    targetBoundAt: null,
-    expiresAt: new Date(now + 3600000).toISOString(),
-    resultsExpireAt: new Date(now + 86400000).toISOString(),
-    finishedAt: null,
-    reason: null,
-  };
 }
 
 export const routes: FakeRoute[] = [
@@ -78,7 +30,17 @@ export const routes: FakeRoute[] = [
       )
         return;
       if (body.selection.filter) return { status: 422 };
-      operation = preview(body.state);
+      operation = statusPreview(body.state, size, {
+        id: collectionStoryPaths.readerPublicMany,
+        revision: 1,
+        membershipKind: 'curated',
+        exposure: 'public',
+        sourceDigest: 'reading-shelf',
+        filter: null,
+        sort: 'id',
+        scannedCandidates: size,
+        selectedSubjects: size,
+      });
       return { status: 201, operation };
     },
   },

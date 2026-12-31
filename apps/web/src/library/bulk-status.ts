@@ -240,7 +240,8 @@ const confirmNativeBulkStatus = createServerFn({ method: 'POST', strict: false }
     return responseData(result).operation;
   });
 
-const readNativeBulkStatus = createServerFn({ method: 'GET', strict: false })
+// Keep the expected account and private operation reference out of the browser request URL.
+const readNativeBulkStatus = createServerFn({ method: 'POST', strict: false })
   .validator((data: Omit<BulkStatusReadCall, 'headers'>) => data)
   .handler(async ({ data }): Promise<BulkStatusReadResult> => {
     const { client } = await nativeClient(data.viewer);

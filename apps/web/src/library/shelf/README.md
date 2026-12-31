@@ -20,9 +20,10 @@ All Collections and returned Everything and Liked destinations easy to reach. Sh
 from the remaining supplied Collections. In each group show the first eight and disclose any additional
 rows already received. Use All Collections for the directory and pin management.
 
-**Organize** holds Labels, Copies, the asset shelf, Record visibility, admitted imports, Shelf settings
-and available View details. A populated tracked shelf can also offer visibility changes for the current
-state. On an empty unfiltered shelf the import links appear beside **Browse**. Use the same registered
+**Organize** holds Labels, Copies, the asset shelf, Record visibility, admitted imports,
+**Open status proposal**, **Review agent task**, Shelf settings and available View details.
+A populated tracked shelf can also offer visibility changes for the current state. On an empty
+unfiltered shelf the import links appear beside **Browse**. Use the same registered
 preview operations for both placements. Keep the accessible names of icon actions on narrow screens.
 When space runs out, find Browse and the landing page’s Account bookmarks link under Organize.
 
@@ -208,7 +209,7 @@ enter 6 and retry the interrupted page. Revision 9 is missing. The 1998 edition 
 
 When every eligible entry is checked, keep focus on the page selector and mark the page selected.
 If label targets remain on other shelf pages, show both the total and the count on this page.
-Reviewing a status change uses only the current shelf page. A review shows five entries at a time.
+Manual status changes use only the current shelf page. A review shows five entries at a time.
 Choosing a status applies to all pages of that review. Compare titles across the review and the rest
 of the loaded shelf so a single selected edition keeps its distinguishing facts.
 
@@ -219,20 +220,30 @@ loaded state keys to the requested key. Keep every reviewed target in the previe
 Cancel dismisses an unconfirmed preview locally and keeps the selection. Only reported outcomes count
 as actual changes. Open admitted note and priority corrections from the selection review.
 
-**Suggest a status** works with a single selected shelf page. It needs current status choices, known
-audiences, entry incarnations, operation reads and the same preview and confirmation access as the manual
-path. Share a numbered prompt for up to twenty entries or open the private JSON file from
-`library_status_proposal`. That read-only tool can prepare up to sixteen existing entries. Select all
-of them in the same account and page. An extra, missing, duplicate or changed file target rejects the file.
-No account or entry identifiers travel in the numbered prompt. Both paths lead to an editable subset.
-Keep the original numbers and distinguish same-title works across the full selection.
+### Review a suggested status
 
-**Preview checked entries** freezes just the checked targets and one status. Before enabling confirmation,
-compare the native pending outcomes to those targets in order and reread the current owner shelf window.
-An unavailable or changed revision, incarnation, audience or status blocks confirmation. Show the audience
-counts and any possible private follow for `in_progress`. A lost response keeps the original request key.
-Check the operation or retry the same confirmation in this visit. The operation address can still show
-outcomes and request cancellation. An assistant suggestion never submits a command on its own.
+**Review selection → Suggest a status** shares up to twenty numbered titles, editions and statuses
+on one page. The prompt omits account and entry identifiers. This review can also match a private
+file against the loaded selection. Keep its original numbers and distinguish same-title works.
+
+**Organize → Open status proposal** accepts a [private file](../../../../../examples/agents/library-entries.md#propose-a-status-for-a-selection-in-web)
+from `library_status_proposal` without changing the shelf filter, page or checked entries. Validate the
+8 KiB file locally, including the current account and 1–16 distinct versioned Subjects. Send only the
+expected reader and exact Subject IDs in a private POST. Check the original visit and native session.
+Read one `library_entry.get` per Subject, at most four at a time. Do not search shelf pages or history.
+Use current titles and status choices in file order. Any missing, changed or replaced entry rejects
+the whole file. Preserve the shelf selection while the file supplies its own editable subset.
+
+Both paths need current audiences, incarnations, choices, operation and outcome reads, preview and
+confirmation access. **Preview checked entries** freezes the checked targets and one status.
+Compare the complete pending outcomes in order, then reread just the checked file entries or the
+original numbered shelf window. Block confirmation after expiry or a change of revision, incarnation,
+audience or status. Show audience counts and any possible private follow for `in_progress`.
+Only the owner's confirmation can apply changes. A lost response keeps the original request key.
+Check the operation or retry the same confirmation during this visit. The operation address can still
+show outcomes and request cancellation.
+
+### Review priorities and table details
 
 [Suggest priorities](../selected-entry-correction.md#ask-for-priorities) starts with the
 retained checked entries across pages. Choose up to 16 for one request and confirm each edit in Library.

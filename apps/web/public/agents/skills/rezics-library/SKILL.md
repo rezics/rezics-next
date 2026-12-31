@@ -71,12 +71,13 @@ Check verification independently.
 
 Use the [handoff guide](/agents/skills/rezics-handoff/SKILL.md) for a numbered
 `shelfStatus` prompt from Web. With private entry access, you can also call
-`library_status_proposal` with 1–16 distinct existing `subjectIds` from one page and
-one exact profile `state`. Give the person just the returned `file` as private JSON.
-It contains an account ID and versioned entry identities. Keep it out of URLs and
-public messages. The person selects those entries and opens **Review selection**
-→ **Suggest a status**. The file and the numbered prompt both leave the final set,
-status, preview and confirmation in Web. Neither path records progress.
+`library_status_proposal` for one exact profile `state` and 1–16 distinct existing
+`subjectIds` chosen by the owner, even across Library pages. Give the person just the
+returned `file` as private JSON. It contains the account and versioned entry identities.
+Keep it out of URLs and public messages. In the same account, choose **My Library →
+Organize → Open status proposal**. The owner can uncheck entries and edit the status.
+Only a separate Web confirmation after preview applies the change. A changed or replaced
+entry requires a new proposal. Neither path records progress.
 
 ## Review an official designation
 

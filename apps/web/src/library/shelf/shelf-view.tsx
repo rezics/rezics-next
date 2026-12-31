@@ -5,6 +5,8 @@ import { selectionGroups } from '../selection-identity';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { OperationReference } from '../bulk-operation-presentation';
 import { useShelfReturn, type useShelfSortReturn } from './shelf-return';
+import { StatusFileDialog, type useStatusFile } from './status-file';
+import type { StatusEntry } from './status-proposal';
 import { ShelfStatusAssistant } from './status-assistant';
 import { useShelfAssistant } from '../selected-entry-correction/assistant';
 import { useSelectedEntryCorrection, useSelectedEntryCorrectionAccess } from '../selected-entry-correction/view';
@@ -353,6 +355,7 @@ function Updated({ entry, locale }: { entry: PersonalLibraryEntry; locale: strin
   return <RelativeTime value={entry.lastActivityAt ?? entry.updatedAt} locale={locale} timeZone="UTC" />;
 }
 function canSelect(controls: Controls) {
+  if (controls.bulkStatusReview?.proposal?.file && controls.bulkStatusReview.phase !== 'complete') return false;
   return (
     controls.correctionAvailable ||
     controls.bulkStatusWriteAdmitted ||
@@ -413,12 +416,7 @@ function ShelfSelectionBar({
   const selectedState = controls.commonStates.some((option) => option.id === chosen) ? chosen : '';
   const nextFocus = useRef<RefObject<HTMLElement | null> | null>(null);
   const [reviewSnapshot, setReviewSnapshot] = useState<string | null>(null);
-  const reviewTargets: SelectionReviewItem[] = controls.selectedEntries.map((entry) => ({
-    subjectId: entry.subjectId,
-    title: titleOf(entry, controls.locale).text,
-    context: currentShelfWorkContext(entry, controls.locale),
-    ...reviewStatus(entry),
-  }));
+  const reviewTargets = controls.selectedEntries.map((entry) => reviewItem(entry, controls.locale));
   const signature = selectionReviewSignature(controls.selectedEntries);
   const statusSource =
     pageOnly &&
@@ -638,22 +636,24 @@ function BulkStatusReview({
   const summaryId = useId();
   const review = controls.bulkStatusReview;
   if (!review) return null;
-  const contexts = new Map(
-    controls.selectedEntries.map(
-      (entry) => [entry.subjectId, currentShelfWorkContext(entry, controls.locale)] as const,
-    ),
-  );
-  const statuses = new Map(controls.selectedEntries.map((entry) => [entry.subjectId, reviewStatus(entry)] as const));
+  const retainReviewFocus = async (action: Promise<void>) => {
+    await action;
+    if (controls.isCurrent() && document.activeElement === document.body) previewRef.current?.focus();
+  };
+  const file = review.proposal?.file;
+  const entries = file?.entries ?? controls.selectedEntries;
+  const contexts = new Map(entries.map((entry) => [entry.subjectId, currentShelfWorkContext(entry, controls.locale)]));
+  const statuses = new Map(entries.map((entry) => [entry.subjectId, reviewStatus(entry)]));
   const items = review.targets.map((target) => ({
     ...target,
-    ...(review.proposal && { number: controls.selected.indexOf(target.subjectId) + 1 }),
+    ...(review.proposal && { number: entries.findIndex((entry) => entry.subjectId === target.subjectId) + 1 }),
     context: contexts.get(target.subjectId) ?? null,
     ...statuses.get(target.subjectId),
   }));
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
   const peers = [
-    ...controls.reviewPeers,
-    ...controls.selectedEntries
+    ...(file ? filePeers(controls, entries) : controls.reviewPeers),
+    ...entries
       .filter((entry) => !targetTitles.has(entry.subjectId))
       .map((entry) => ({
         subjectId: entry.subjectId,
@@ -693,7 +693,7 @@ function BulkStatusReview({
           items={items}
           state={review.state}
           status={review.stateLabel}
-          excluded={controls.labelTargets.length - items.length}
+          excluded={file ? 0 : controls.labelTargets.length - items.length}
         />
       ) : null}
       {review.phase === 'uncertain' || review.phase === 'preview-uncertain' ? (
@@ -719,7 +719,7 @@ function BulkStatusReview({
           className="ui-control"
           variant="outline"
           disabled={controls.pending || !controls.bulkStatusWriteAdmitted}
-          onClick={() => void controls.retryBulkStatusPreview()}
+          onClick={() => void retainReviewFocus(controls.retryBulkStatusPreview())}
         >
           {m.library_bulk_status_retry_preview()}
         </Button>
@@ -730,12 +730,7 @@ function BulkStatusReview({
           <Button
             className="ui-control"
             disabled={controls.pending || !controls.bulkStatusWriteAdmitted}
-            onClick={async (event) => {
-              const button = event.currentTarget;
-              await controls.confirmSelectedState(review.state);
-              if (!button.isConnected && controls.isCurrent() && document.activeElement === document.body)
-                previewRef.current?.focus();
-            }}
+            onClick={() => void retainReviewFocus(controls.confirmSelectedState(review.state))}
           >
             {review.phase === 'uncertain'
               ? m.library_bulk_status_retry_confirmation()
@@ -765,7 +760,7 @@ function BulkStatusReview({
           className="ui-control"
           variant={review.phase === 'ready' ? 'ghost' : 'outline'}
           disabled={controls.pending || !controls.bulkStatusReadAdmitted}
-          onClick={() => void controls.recoverBulkStatus()}
+          onClick={() => void retainReviewFocus(controls.recoverBulkStatus())}
         >
           {m.library_bulk_status_recover()}
         </Button>
@@ -855,7 +850,23 @@ function ShelfEntryIdentity({
   );
 }
 
-function reviewStatus(entry: PersonalLibraryEntry) {
+function reviewItem(entry: StatusEntry, locale: string): SelectionReviewItem {
+  return {
+    subjectId: entry.subjectId,
+    title: titleOf(entry, locale).text,
+    context: currentShelfWorkContext(entry, locale),
+    ...reviewStatus(entry),
+  };
+}
+
+function filePeers(controls: Controls, entries: readonly StatusEntry[]) {
+  const ids = new Set(entries.map((entry) => entry.subjectId));
+  return controls.rows
+    .filter(({ entry }) => entry.subject && !ids.has(entry.subjectId))
+    .map(({ entry }) => reviewItem(entry, controls.locale));
+}
+
+function reviewStatus(entry: StatusEntry) {
   const stateLabel = visibleStateLabel(entry);
   return {
     state: entry.state,
@@ -864,7 +875,7 @@ function reviewStatus(entry: PersonalLibraryEntry) {
   };
 }
 
-function visibleStateLabel(entry: PersonalLibraryEntry) {
+function visibleStateLabel(entry: StatusEntry) {
   const status = stateLabel(entry.state, entry.stateLabel);
   if (!entry.audience || !status) return status;
   return [status, entry.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()].join(
@@ -1118,6 +1129,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
 }
 
 type ShelfEntriesProps = {
+  statusFile?: ReturnType<typeof useStatusFile>;
   toolbar?: (selection: ReactNode) => ReactNode;
   rememberSort?: ReturnType<typeof useShelfSortReturn>;
   mutationLease?: ShelfMutationLease;
@@ -1230,6 +1242,7 @@ function ShelfEntriesPage({
   toolbar,
   rememberSort,
   shelfReturn,
+  statusFile,
   locale,
   layout,
   size,
@@ -1369,6 +1382,40 @@ function ShelfEntriesPage({
       {shelfRows.statusNotice}
     </p>
   );
+  const fileDialog = statusFile && (
+    <StatusFileDialog
+      file={statusFile}
+      previewRef={previewRef}
+      blocked={
+        controls.pending ||
+        !!bulkRemoval.review ||
+        !!correction.editor ||
+        (!!controls.bulkStatusReview && controls.bulkStatusReview.phase !== 'complete')
+      }
+    >
+      {({ source, suggestion }, proceed) =>
+        controls.rows.some(
+          (row) =>
+            (row.unknownIntent || row.unknownLabelIntent || row.unknownRemove) &&
+            source.entries.some((entry) => row.entry.subjectId === entry.subjectId),
+        ) ? (
+          <p role="alert">{m.library_selection_unknown()}</p>
+        ) : (
+          <ShelfStatusAssistant
+            source={source}
+            initial={suggestion}
+            items={source.entries.map((entry) => reviewItem(entry, locale))}
+            peers={filePeers(controls, source.entries)}
+            preview={(proposal) => {
+              if (!source.current() || !controls.isCurrent()) return;
+              proceed();
+              void controls.previewSelectedState(proposal.state, { ...proposal, file: source });
+            }}
+          />
+        )
+      }
+    </StatusFileDialog>
+  );
   const notices = layout === 'grid' ? [] : shelfRows.rows.filter((row) => row.conflict || row.failure);
   if (
     !shelfRows.rows.length &&
@@ -1381,6 +1428,7 @@ function ShelfEntriesPage({
     return (
       <>
         {toolbar?.(null)}
+        {fileDialog}
         {statusNotice || empty}
         {paginationEnd}
       </>
@@ -1400,6 +1448,7 @@ function ShelfEntriesPage({
   return (
     <>
       {toolbar ? toolbar(actions) : actions}
+      {fileDialog}
       {statusNotice}
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">
@@ -1416,7 +1465,11 @@ function ShelfEntriesPage({
           {correction.editor}
         </div>
       ) : null}
-      <BulkStatusReview controls={controls} previewRef={previewRef} launcher={launcher} />
+      <BulkStatusReview
+        controls={controls}
+        previewRef={previewRef}
+        launcher={controls.bulkStatusReview?.proposal?.file && statusFile ? statusFile.launcher : launcher}
+      />
       <BulkLibraryRemovalReviewView controller={bulkRemoval} pending={shelfRows.pending} />
       <ShelfLabelOutcomes controls={controls} />
       {!shelfRows.rows.length && shelfRows.labelTargets.length ? empty : null}

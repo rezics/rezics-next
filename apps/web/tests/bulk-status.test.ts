@@ -4,8 +4,11 @@ import {
   matchesStatusPreview,
   matchesStatusTargets,
   matchStatusFile,
+  openStatusFile,
+  readStatusInput,
   statusContext,
   statusTarget,
+  type StatusEntry,
   type StatusSource,
 } from '../src/library/shelf/status-proposal';
 import type { ShelfSelectionCandidate } from '../src/library/shelf/shelf-selection';
@@ -191,6 +194,72 @@ test('status handoffs keep private identities local and reject unknown, repeated
     expect(matchStatusFile(selected, input)).toBeNull();
 });
 
+const pointEntries = selected.entries
+  .map((entry) => ({
+    ...entry,
+    subject: { id: entry.subjectId, label: 'Winter Light', type: 'schema:Book', types: ['schema:Book'], cover: null },
+    stateOptions: [completed],
+  }))
+  .reverse();
+const proposal = {
+  format: 'rezics.shelf-status/1',
+  accountId: selected.viewer,
+  state: completed.id,
+  targets: pointEntries.map(({ subjectId, revision, incarnationId }) => ({ subjectId, revision, incarnationId })),
+};
+
+test('a private file resolves only its validated identities, in file order, independently of page selection', async () => {
+  const reads: string[][] = [];
+  const visit = {
+    viewer: selected.viewer,
+    current: () => true,
+    read: async (ids: string[]) => {
+      reads.push(ids);
+      return pointEntries;
+    },
+  };
+  const { signal } = new AbortController();
+  const first = proposal.targets[0]!;
+  const oversized = new File([' '.repeat(8192), JSON.stringify(proposal)], 'large.json');
+  for (const input of [
+    await readStatusInput(oversized),
+    { ...proposal, accountId: id(101) },
+    { ...proposal, targets: [first, { ...first, revision: first.revision + 1 }] },
+    { ...proposal, targets: Array.from({ length: 17 }, (_, i) => ({ ...first, subjectId: id(200 + i) })) },
+    { ...proposal, confirmed: true },
+  ])
+    expect(await openStatusFile(input, visit, signal)).toBeNull();
+  expect(reads).toEqual([]);
+  const file = new File([JSON.stringify(proposal)], 'private.json');
+  const draft = await openStatusFile(await readStatusInput(file), visit, signal);
+  expect(reads).toEqual([[id(2), id(1)]]);
+  expect(draft?.suggestion).toEqual({ kind: 'shelfStatus', state: 'completed', numbers: [1, 2] });
+  expect(draft?.source.entries.map(({ audience }) => audience)).toEqual(['public', 'private']);
+});
+
+test('a missing, redirected, replaced or no longer readable file entry rejects the entire draft', async () => {
+  const [first, other] = [pointEntries[0]!, pointEntries[1]!];
+  const { audience: _, ...unknown } = other;
+  const { signal } = new AbortController();
+  let live = true;
+  const load = (entries: StatusEntry[] | null) =>
+    openStatusFile(proposal, { viewer: selected.viewer, current: () => live, read: async () => entries }, signal);
+  for (const rows of [
+    null,
+    [first],
+    [other, first],
+    [first, unknown],
+    [first, { ...other, revision: 4 }],
+    [first, { ...other, incarnationId: id(42) }],
+    [first, { ...other, subject: first.subject }],
+    [first, { ...other, stateOptions: [] }],
+  ])
+    expect(await load(rows)).toBeNull();
+  const pending = load(pointEntries);
+  live = false;
+  expect(await pending).toBeNull();
+});
+
 test('a subset needs its exact pending native preview and the same current audience, incarnation and revision', () => {
   const target = statusTarget(selected.entries[1]!);
   const selection = { state: completed.id, targets: [target] };
@@ -232,7 +301,22 @@ test('a subset needs its exact pending native preview and the same current audie
   };
   const result = { operation, outcomes: [row] };
   expect(matchesStatusPreview(selection, operation.id, result, [fresh])).toBe(true);
+  expect(
+    matchesStatusPreview(selection, operation.id, result, [
+      { ...fresh, inventory: { ...fresh.inventory, status: 'changed' } },
+    ]),
+  ).toBe(false);
   expect(matchesStatusPreview(selection, operation.id, { operation, outcomes: [row, row] }, [fresh])).toBe(false);
-  for (const change of [{ audience: 'private' as const }, { incarnationId: id(42) }, { revision: 4 }])
+  const exact = pointEntries[0]!;
+  const fromFile = { ...selection, file: { ...selected, entries: pointEntries, read: async () => [exact] } };
+  expect(matchesStatusPreview(fromFile, operation.id, result, [exact])).toBe(true);
+  expect(matchesStatusPreview(fromFile, operation.id, result, pointEntries)).toBe(false);
+  for (const change of [{ audience: 'private' as const }, { incarnationId: id(42) }, { revision: 4 }]) {
     expect(matchesStatusPreview(selection, operation.id, result, [{ ...fresh, ...change }])).toBe(false);
+    expect(matchesStatusPreview(fromFile, operation.id, result, [{ ...exact, ...change }])).toBe(false);
+  }
+  for (const change of [{ state: 'completed' }, { stateOptions: [] }, { subject: pointEntries[1]!.subject }])
+    expect(matchesStatusPreview(fromFile, operation.id, result, [{ ...exact, ...change }])).toBe(false);
+  const expired = { ...result, operation: { ...operation, expiresAt: new Date(0).toISOString() } };
+  expect(matchesStatusPreview(fromFile, operation.id, expired, [exact])).toBe(false);
 });

@@ -51,14 +51,15 @@ Omitting `field` reads both. Source observations stay out of these results.
 
 For a numbered prompt use [the handoff tools](../../apps/web/public/agents/skills/rezics-handoff/SKILL.md).
 With access to `library_entry.get`, call `library_status_proposal` for one profile `state` and
-1–16 distinct `subjectIds` from the same page. This reads the current incarnation and revision
-of every existing target. Save only the returned `file` object as private JSON
+1–16 distinct `subjectIds` the owner chose, even across Library pages. This reads the current
+incarnation and revision of every existing target. Save only the returned `file` object as private JSON
 (`rezics.shelf-status/1`). It includes an account identifier. Never put it in a link.
 
-In the same account, select those entries in Library and choose **Review selection** →
-**Suggest a status** → **Open status proposal**. The owner can change the subset and status
-before a fresh preview. If an entry was replaced, review the selection again. The proposal
-has no write authority. See [the Web review](../../docs/products/platform/agent-handoff.md#suggest-a-shelf-status).
+In the same account, choose **My Library → Organize → Open status proposal**. Web looks up
+the exact entries. The owner can uncheck entries and edit the status before a fresh preview.
+A missing, changed or replaced entry requires a new proposal. Only the owner can confirm
+[the Web review](../../docs/products/platform/agent-handoff.md#suggest-a-shelf-status).
+The file carries no write authority.
 
 ## Change Personal priority without reading the note
 

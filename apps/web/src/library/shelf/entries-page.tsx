@@ -3,6 +3,7 @@ import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
 import { ShelfPagination, VisitedPages } from './shelf-pagination';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
+import { useStatusFile } from './status-file';
 import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../../search/result-empty-state';
 import { lazy, Suspense, useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
@@ -266,6 +267,7 @@ export function PersonalLibraryPage({
   const [fallbackLease] = useState(shelfMutationLease);
   const [reviewOpen, showReview] = useState(false);
   const organize = useRef<HTMLButtonElement>(null);
+  const statusFile = useStatusFile(organize);
   const results = useRef<HTMLElement>(null);
   const rememberSort = useShelfSortReturn(results, isCurrent);
   const mutationLease = originatingLease ?? fallbackLease;
@@ -442,6 +444,19 @@ export function PersonalLibraryPage({
         />
       ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
+      {close && entriesAdmitted && !page.readState && statusFile && (
+        <button
+          type="button"
+          className="ui-menu-row"
+          aria-haspopup="dialog"
+          onClick={() => {
+            close();
+            statusFile.open();
+          }}
+        >
+          {m.ai_handoff_status_file()}
+        </button>
+      )}
       {close && entriesAdmitted && (
         <button
           type="button"
@@ -801,6 +816,7 @@ export function PersonalLibraryPage({
           </div>
         ) : (
           <ShelfEntries
+            statusFile={statusFile}
             {...(pageNumber ? { pageNumber } : {})}
             paginationEnd={!expired && (!page.entries.length || page.entries.length > 4) ? pagination(false) : null}
             toolbar={toolbar}

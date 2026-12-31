@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { taskReviewFormat, taskReviewLifetime, type TaskReview } from '@rezics/client/task-review';
 import { currentList } from '../current-list';
 import { chooseSelectValue } from '../../support/select-option';
@@ -65,13 +66,16 @@ const ownerParameters = {
     'library_operation.confirm',
   ],
 };
+const statusAccess = [...ownerParameters.admitted, 'library_operation.get', 'library_operation.outcomes'];
 function prepareMixedShelf() {
+  const requests = prepareStoryServerRequests();
   const shelfCollections = mixedShelfCollections(getLocale());
   memberShelfFixture.select('populated', shelfCollections.length);
   setLibraryNavigationStoryState({ shelfCollections });
   const chapter = prepareLibraryChapter();
   return () => {
     chapter();
+    requests();
     memberShelfFixture.select(null);
     setLibraryNavigationStoryState({});
   };
@@ -79,7 +83,7 @@ function prepareMixedShelf() {
 
 export const MixedShelf: Story = {
   name: 'My library',
-  parameters: { admitted: [...ownerParameters.admitted, 'library_continue.list'] },
+  parameters: { admitted: [...statusAccess, 'library_continue.list'] },
   beforeEach: () => {
     setContinueStorySize(3, { illustratedShelf: true });
     return () => setContinueStorySize(6);
@@ -793,6 +797,82 @@ export const MemberLarge: Story = {
       await expect(details.bottom).toBeGreaterThan(menu.top);
       await expect(details.right).toBeLessThanOrEqual(menu.left);
     }
+  },
+};
+
+export const StatusFileShelf: Story = {
+  name: 'Open a private status proposal across shelf pages',
+  parameters: { admitted: statusAccess },
+  beforeEach: () => memberShelf('large'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?layout=list"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
+};
+
+export const StatusFileInterrupted: Story = {
+  name: 'Check a lost status confirmation from an empty shelf filter',
+  parameters: { admitted: statusAccess },
+  beforeEach: () => {
+    memberShelf('sparse');
+    memberShelfFixture.loseStatusConfirmationReply();
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?state=planned&layout=list"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
+};
+
+export const StatusFileReview: Story = {
+  ...StatusFileShelf,
+  name: 'Change two proposed entries and keep the shelf selection',
+  tags: ['!dev'],
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const canvas = within(context.canvasElement);
+    const body = within(context.canvasElement.ownerDocument.body);
+    const otherPage = shelfVolumeTitle(19);
+    await expect(canvas.queryByRole('link', { name: otherPage })).toBeNull();
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Kokoro' }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_shelf_organize() }));
+    const name = m.ai_handoff_status_file();
+    await userEvent.click(await body.findByRole('button', { name }));
+    const dialog = within(await body.findByRole('dialog', { name }));
+    const proposal = {
+      format: 'rezics.shelf-status/1',
+      accountId: chapterReaderId,
+      state: 'planned',
+      targets: [otherPage, 'I Am a Cat', 'The Tale of Genji'].map(memberShelfFixture.statusTarget),
+    };
+    await userEvent.upload(
+      await dialog.findByLabelText(m.ai_handoff_status_file_label()),
+      new File([JSON.stringify(proposal)], 'private.json', { type: 'application/json' }),
+    );
+    await userEvent.click(await dialog.findByRole('checkbox', { name: m.ai_handoff_status_keep({ number: 3 }) }));
+    await userEvent.click(dialog.getByRole('button', { name: m.ai_handoff_status_preview() }));
+    const region = await canvas.findByRole('region', { name: m.library_bulk_status_journey() });
+    const review = within(region);
+    const confirm = await review.findByRole('button', { name: m.library_bulk_status_confirm() });
+    await expect(region).toHaveTextContent(m.ai_handoff_status_effect({ publicCount: 1, privateCount: 1 }));
+    await expect(region).toHaveTextContent(otherPage);
+    await expect(region).not.toHaveTextContent('Kokoro');
+    await expect(region).not.toHaveTextContent('The Tale of Genji');
+    await userEvent.click(confirm);
+    await expect(await review.findByText(m.library_selection_results())).toBeVisible();
+    await expect(region).toHaveTextContent(otherPage);
+    await expect(region).toHaveTextContent('I Am a Cat');
+    await expect(await canvas.findByRole('checkbox', { name: 'Kokoro' })).toBeChecked();
   },
 };
 
