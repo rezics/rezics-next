@@ -383,7 +383,7 @@ BEGIN
       WHERE (e.partition_no,e.job_id,e.job_epoch,e.unit,e.scope_digest,e.transaction_id)=
             (r/16,p_job,p_job_epoch,effect_unit,effect_scope,tid)
         AND e.plan_digest=encode(sha256(convert_to(p_decision,'UTF8')),'hex')
-        AND e.xmin::text=pg_current_xact_id()::text AND f.xmin=e.xmin AND g.xmin=e.xmin
+        AND e.xmin=pg_current_xact_id()::xid AND f.xmin=e.xmin AND g.xmin=e.xmin
     )
   THEN RAISE EXCEPTION 'identity_effect_stale'; END IF;
   SELECT * INTO STRICT m FROM semantic.identity_epoch_mapping WHERE route=r AND original=id FOR UPDATE;
@@ -1361,7 +1361,7 @@ BEGIN
     AND (b.requested_by IS NULL OR b.requested_by !~ '^urn:rezics:request:[0-9a-f-]{36}:[0-9a-f-]{36}$')
     AND NOT EXISTS (SELECT FROM semantic.erasure_source_seal s WHERE s.partition_no=p_home AND s.account_id=b.principal_id)
     AND NOT EXISTS (SELECT FROM semantic.erasure_source_commit c WHERE c.partition_no=p_home AND c.epoch=p.epoch
-                    AND c.position=p.position+1 AND c.xmin::text=pg_current_xact_id()::text);
+                    AND c.position=p.position+1 AND c.xmin=pg_current_xact_id()::xid);
   IF NOT FOUND THEN RETURN false; END IF;
 
   -- Each native receiving role list admits up to eight entries. Larger historical
@@ -1377,7 +1377,7 @@ BEGIN
   roles := array_append(coalesce(roles, ARRAY[]::text[]), 'actor');
 
   SELECT record_key INTO provenance_key FROM semantic.erasure_provenance
-  WHERE partition_no=p_home AND transaction_id=p_tx AND xmin::text=pg_current_xact_id()::text;
+  WHERE partition_no=p_home AND transaction_id=p_tx AND xmin=pg_current_xact_id()::xid;
   IF NOT FOUND THEN
     INSERT INTO semantic.erasure_provenance(partition_no,transaction_id) VALUES(p_home,p_tx)
     ON CONFLICT(partition_no,transaction_id) DO UPDATE SET transaction_id=EXCLUDED.transaction_id
@@ -1394,7 +1394,7 @@ BEGIN
       WHERE l.partition_no=p_home AND l.account_id=actor AND l.role='actor' AND l.store='write_basis'
         AND l.record_key=provenance_key AND l.source_transaction_id=p_tx
         AND l.source_position=native_position AND l.delivery_position=native_position
-        AND l.xmin::text=pg_current_xact_id()::text
+        AND l.xmin=pg_current_xact_id()::xid
     )
   ) item
   ON CONFLICT(partition_no,account_id,role,store,record_key) DO UPDATE SET
@@ -1518,7 +1518,7 @@ BEGIN
    END IF;
    IF EXISTS (
       SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
-      WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
+      WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin=pg_current_xact_id()::xid
         AND f.store=p_store AND f.record_key=p_key
    ) THEN RETURN; END IF;
   END IF;
@@ -1662,7 +1662,7 @@ BEGIN
  -- Every captured record can refer to the same immutable write basis. Its own
  -- transaction already holds the provenance row it just created or locked.
  SELECT record_key INTO provenance_key FROM semantic.erasure_provenance
- WHERE partition_no=p_home AND transaction_id=p_tx AND xmin::text=pg_current_xact_id()::text;
+ WHERE partition_no=p_home AND transaction_id=p_tx AND xmin=pg_current_xact_id()::xid;
  IF NOT FOUND THEN
    INSERT INTO semantic.erasure_provenance(partition_no,transaction_id) VALUES(p_home,p_tx)
    ON CONFLICT(partition_no,transaction_id) DO UPDATE SET transaction_id=EXCLUDED.transaction_id
@@ -1822,16 +1822,16 @@ BEGIN
  END IF;
  SELECT b.transaction_id INTO native_tx FROM core.partition p JOIN editorial.write_basis b
  ON b.partition_no=p.partition_no AND b.position=p.position
- WHERE p.partition_no=native_home AND b.xmin::text=pg_current_xact_id()::text;
+ WHERE p.partition_no=native_home AND b.xmin=pg_current_xact_id()::xid;
  IF native_tx IS NULL THEN
   SELECT n.transaction_id INTO native_tx FROM core.partition p JOIN semantic.identity_epoch_native_commit n
   ON n.partition_no=p.partition_no AND n.position=p.position
-  WHERE p.partition_no=native_home AND n.xmin::text=pg_current_xact_id()::text;
+  WHERE p.partition_no=native_home AND n.xmin=pg_current_xact_id()::xid;
  END IF;
  IF native_tx IS NULL THEN
   SELECT c.transaction_id INTO native_tx FROM core.partition p JOIN semantic.erasure_source_commit c
   ON c.partition_no=p.partition_no AND c.position=p.position
-  WHERE p.partition_no=native_home AND c.xmin::text=pg_current_xact_id()::text;
+  WHERE p.partition_no=native_home AND c.xmin=pg_current_xact_id()::xid;
  END IF;
  IF current_setting('semantic.erasure_cleanup',true)='on' THEN RETURN OLD; END IF;
  IF native_tx IS NULL THEN RAISE EXCEPTION 'Semantic source removal requires native command custody' USING ERRCODE='23514'; END IF;
@@ -2300,7 +2300,7 @@ CREATE FUNCTION semantic.capture_original_roles() RETURNS trigger
 DECLARE
   p_home integer:=NEW.partition_no;
   p_tx uuid:=NEW.transaction_id;
-  xid_now text := pg_current_xact_id()::text;
+  xid_now xid8 := pg_current_xact_id();
   origin record;
   home_route integer;
   head record;
@@ -2321,19 +2321,19 @@ BEGIN
             AND (b.epoch,b.position)=(c.epoch,c.position)
             AND b.principal_kind='account' AND b.requested_by IS NULL
             AND b.principal_id NOT IN ('00000000-0000-0000-0000-000000000000','00000000-0000-8000-8000-000000000001')
-            AND b.xmin::text=xid_now) AS actor,
+            AND b.xmin=xid_now::xid) AS actor,
          (SELECT ss.erasure_key FROM semantic.record_source_set ss
           WHERE (ss.partition_no,ss.transaction_id)=(p_home,p_tx)
-            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=9) AS set_key,
+            AND ss.sealed AND ss.native_xid=xid_now::text AND ss.members<=9) AS set_key,
          (SELECT o.subject::uuid FROM core.outbox o
           WHERE (o.partition_no,o.position,o.event_seq)=(p_home,c.position,0)
             AND (o.epoch,o.type,o.payload_state)=(c.epoch,'com.rezics.subject.created.v1','present')
-            AND o.xmin::text=xid_now) AS item
+            AND o.xmin=xid_now::xid) AS item
     INTO origin
     FROM semantic.erasure_source_commit c
-   WHERE (c.partition_no,c.transaction_id)=(p_home,p_tx) AND c.xmin::text=xid_now
+   WHERE (c.partition_no,c.transaction_id)=(p_home,p_tx) AND c.xmin=xid_now::xid
      AND EXISTS (SELECT FROM core.partition h WHERE (h.partition_no,h.epoch,h.position)=(p_home,c.epoch,c.position)
-                   AND h.write_state='active' AND h.xmin::text=xid_now);
+                   AND h.write_state='active' AND h.xmin=xid_now::xid);
   IF NOT FOUND OR origin.actor IS NULL OR origin.set_key IS NULL OR origin.item IS NULL
     THEN RETURN NULL; END IF;
   home_route:=get_byte(uuid_send(origin.item),10)*256+get_byte(uuid_send(origin.item),11);
@@ -2342,7 +2342,7 @@ BEGIN
                     WHERE (r.partition_no,r.principal_kind,r.principal_id,r.command_kind,r.idempotency_key)=
                       (p_home,'account',origin.actor,'subject.create',current_setting('semantic.birth_receipt',true))
                       AND (r.transaction_id,r.epoch,r.position,r.payload_state)=(p_tx,origin.epoch,origin.position,'present')
-                      AND r.xmin::text=xid_now)
+                      AND r.xmin=xid_now::xid)
      OR EXISTS (SELECT FROM semantic.erasure_source_seal WHERE partition_no=p_home AND account_id=origin.actor)
      OR EXISTS (SELECT FROM semantic.erasure_home WHERE partition_no=p_home AND account_id=origin.actor)
     THEN RETURN NULL; END IF;
@@ -2350,21 +2350,21 @@ BEGIN
          r.erasure_key AS revision_key, r.release,
          (SELECT s.erasure_key FROM semantic.subject s
           WHERE (s.route,s.subject_id)=(home_route,origin.item) AND s.recorded_transaction_id=p_tx
-            AND s.xmin::text=xid_now) AS subject_key,
+            AND s.xmin=xid_now::xid) AS subject_key,
          m.terminal,m.epoch AS identity_epoch,m.erasure_key AS mapping_key,
          (SELECT g.erasure_key FROM semantic.identity_epoch_home_gate g
           WHERE (g.route,g.destination,g.original)=(home_route,origin.item,origin.item)
-            AND g.recorded_transaction_id=p_tx AND g.xmin::text=xid_now
+            AND g.recorded_transaction_id=p_tx AND g.xmin=xid_now::xid
             AND g.terminal=origin.item AND m.epoch=g.epoch) AS gate_key
     INTO head
     FROM semantic.revision r, semantic.identity_epoch_mapping m
    WHERE (r.route,r.subject_id,r.revision)=(home_route,origin.item,1)
-     AND r.recorded_transaction_id=p_tx AND r.kind='create' AND r.xmin::text=xid_now
+     AND r.recorded_transaction_id=p_tx AND r.kind='create' AND r.xmin=xid_now::xid
      AND (m.route,m.original)=(home_route,origin.item)
-     AND m.recorded_transaction_id=p_tx AND m.terminal=origin.item AND m.xmin::text=xid_now;
+     AND m.recorded_transaction_id=p_tx AND m.terminal=origin.item AND m.xmin=xid_now::xid;
   IF NOT FOUND OR head.subject_key IS NULL OR head.gate_key IS NULL THEN RETURN NULL; END IF;
   IF NOT EXISTS (SELECT FROM semantic.erasure_source_role
-      WHERE (partition_no,transaction_id,account_id,role)=(p_home,p_tx,head.actor,'operator') AND xmin::text=xid_now)
+      WHERE (partition_no,transaction_id,account_id,role)=(p_home,p_tx,head.actor,'operator') AND xmin=xid_now::xid)
      OR EXISTS (SELECT FROM semantic.erasure_source_role WHERE partition_no=p_home AND transaction_id=p_tx
                 AND (account_id,role)<>(head.actor,'operator')) THEN RETURN NULL; END IF;
 
@@ -2383,16 +2383,16 @@ BEGIN
     SELECT 'fact',f.erasure_key,CASE WHEN f.statement_id IS NULL THEN f.slot_id END,
            f.statement_id,CASE WHEN f.statement_id IS NULL THEN f.release END
       FROM semantic.fact f WHERE (f.route,f.subject_id)=(head.route,head.item)
-        AND f.recorded_transaction_id=p_tx AND f.xmin::text=xid_now
+        AND f.recorded_transaction_id=p_tx AND f.xmin=xid_now::xid
     UNION ALL
     SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
       FROM semantic.record_source_set_member a WHERE (a.partition_no,a.transaction_id)=(p_home,p_tx)
-        AND a.subject_id=head.item AND a.source_revision=1 AND a.xmin::text=xid_now
+        AND a.subject_id=head.item AND a.source_revision=1 AND a.xmin=xid_now::xid
     UNION ALL
     SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
       FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) a
       WHERE (s.partition_no,s.transaction_id)=(p_home,p_tx)
-        AND s.erasure_key=head.set_key AND s.native_xid=xid_now AND s.sealed AND a.subject_id=head.item
+        AND s.erasure_key=head.set_key AND s.native_xid=xid_now::text AND s.sealed AND a.subject_id=head.item
     LIMIT 24
   )
   SELECT array_agg(ROW(a.store,a.record_key,a.slot_id,a.candidate_id,NULL,a.release)::semantic.original_role_image)
@@ -2523,7 +2523,7 @@ BEGIN
      AND EXISTS (
        SELECT FROM semantic.erasure_original o
        WHERE (o.partition_no,o.transaction_id)=(NEW.partition_no,NEW.transaction_id)
-         AND o.xmin::text=pg_current_xact_id()::text
+         AND o.xmin=pg_current_xact_id()::xid
          AND ARRAY(SELECT i.record_key FROM unnest(o.images || o.continuation) i
                    WHERE i.store='record_source_set_member')
              @> ARRAY(SELECT m.erasure_key FROM unnest(NEW.initial_sources) m)
@@ -2807,7 +2807,7 @@ BEGIN
    WHERE (e.route,e.account_id)=(NEW.route,OLD.owner_id)
      AND e.account_id=nullif(current_setting('semantic.erasure_account',true),'')::uuid
      AND b.principal_kind='account' AND b.principal_id='00000000-0000-8000-8000-000000000001'
-     AND b.client_id='internal-semantic-erasure' AND b.xmin::text=pg_current_xact_id()::text
+     AND b.client_id='internal-semantic-erasure' AND b.xmin=pg_current_xact_id()::xid
      AND p.write_state='active' AND NOT OLD.held AND NOT NEW.held AND NEW.write_fenced
      AND NEW.deleted_at IS NULL AND NEW.restore_until IS NULL AND NOT (NEW.withholding ? 'grants')
      AND NEW.revision=OLD.revision+1 AND NEW.lifecycle_revision=OLD.lifecycle_revision+1
@@ -3713,13 +3713,13 @@ BEGIN
  SELECT b.transaction_id,b.epoch,b.position INTO native_tx,native_epoch,native_position
  FROM core.partition p JOIN editorial.write_basis b ON b.partition_no=p.partition_no AND b.position=p.position
  WHERE p.partition_no=p_route/16 AND p.write_state='active' AND p.epoch=b.epoch
-   AND b.xmin::text=pg_current_xact_id()::text FOR UPDATE OF p;
+   AND b.xmin=pg_current_xact_id()::xid FOR UPDATE OF p;
  IF NOT FOUND THEN
   SELECT s.transaction_id,s.epoch,s.position INTO native_tx,native_epoch,native_position
   FROM core.partition p JOIN semantic.erasure_source_commit s ON s.partition_no=p.partition_no
     AND s.epoch=p.epoch AND s.position=p.position+1
   WHERE p.partition_no=p_route/16 AND p.write_state='active'
-    AND s.xmin::text=pg_current_xact_id()::text FOR UPDATE OF p;
+    AND s.xmin=pg_current_xact_id()::xid FOR UPDATE OF p;
   IF NOT FOUND AND p_command_transaction IS NOT NULL THEN
    SELECT p_command_transaction,p.epoch,p.position+1 INTO native_tx,native_epoch,native_position
    FROM core.partition p WHERE p.partition_no=p_route/16 AND p.write_state='active' FOR UPDATE OF p;
@@ -3775,7 +3775,7 @@ CREATE FUNCTION semantic.enroll_original_delivery() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 DECLARE
-  xid_now text := pg_current_xact_id()::text;
+  xid_now xid8 := pg_current_xact_id();
   terminal record;
 BEGIN
   -- The packet was assembled from these actual native keys and receipt
@@ -3783,7 +3783,7 @@ BEGIN
   SELECT p.position,p.account_id,p.transaction_id,p.partition_no,p.images || p.continuation AS images INTO terminal
     FROM semantic.erasure_original p JOIN semantic.erasure_source_commit c USING(partition_no,transaction_id)
     WHERE p.partition_no=NEW.partition_no AND p.transaction_id=NEW.original_transaction_id
-      AND c.epoch=NEW.original_epoch AND p.position=NEW.source_position AND p.xmin::text=xid_now;
+      AND c.epoch=NEW.original_epoch AND p.position=NEW.source_position AND p.xmin=xid_now::xid;
   IF FOUND THEN
     IF EXISTS (SELECT FROM semantic.erasure_source_role s WHERE s.partition_no=NEW.partition_no
                AND s.transaction_id=NEW.original_transaction_id AND (s.account_id,s.role)<>(terminal.account_id,'operator'))
@@ -4384,7 +4384,7 @@ BEGIN
        OR NOT EXISTS (
          SELECT FROM semantic.revision r WHERE r.route=get_byte(uuid_send(first_id),10)*256+get_byte(uuid_send(first_id),11)
            AND r.route/16=NEW.partition_no AND r.subject_id=first_id AND r.revision=1 AND r.kind='create'
-           AND r.recorded_transaction_id=NEW.transaction_id AND r.xmin::text=pg_current_xact_id()::text)
+           AND r.recorded_transaction_id=NEW.transaction_id AND r.xmin=pg_current_xact_id()::xid)
        OR EXISTS (SELECT FROM semantic.record_source_set_member m
            WHERE (m.partition_no,m.transaction_id)=(NEW.partition_no,NEW.transaction_id)) THEN
     RAISE EXCEPTION 'Invalid initial Semantic Source owner' USING ERRCODE='23514';
@@ -4754,7 +4754,7 @@ CREATE FUNCTION semantic.identity_epoch_mapping_owns(r integer, id uuid) RETURNS
  SELECT EXISTS(SELECT 1 FROM semantic.identity_epoch_mapping_fence f
  JOIN semantic.identity_epoch_mapping_effect e ON e.partition_no=r/16
    AND e.job_id=f.job_id AND e.job_epoch=f.job_epoch AND e.transaction_id=f.transaction_id
- WHERE f.route=r AND f.destination=id AND e.xmin::text=pg_current_xact_id()::text);
+ WHERE f.route=r AND f.destination=id AND e.xmin=pg_current_xact_id()::xid);
 $$;
 
 CREATE SEQUENCE semantic.erasure_record_key
@@ -4963,7 +4963,7 @@ BEGIN
   FROM semantic.subject s JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1)
   WHERE (s.route,s.subject_id)=(subject_route,subject) AND r.kind='create'
     AND s.recorded_transaction_id=r.recorded_transaction_id
-    AND s.xmin::text=pg_current_xact_id()::text AND r.xmin::text=pg_current_xact_id()::text
+    AND s.xmin=pg_current_xact_id()::xid AND r.xmin=pg_current_xact_id()::xid
     AND NOT EXISTS(SELECT 1 FROM semantic.revision later
       WHERE (later.route,later.subject_id)=(subject_route,subject) AND later.revision>1)
     AND NOT EXISTS(SELECT 1 FROM semantic.redirect d WHERE (d.route,d.subject_id)=(subject_route,subject));
@@ -5622,7 +5622,7 @@ BEGIN
         SELECT kind,recorded_transaction_id,xmin FROM semantic.revision
         WHERE (route,subject_id)=(f.route,f.destination) ORDER BY revision DESC LIMIT 1
       ) revision ON revision.kind='merge' AND revision.recorded_transaction_id=f.transaction_id
-        AND revision.xmin::text=pg_current_xact_id()::text
+        AND revision.xmin=pg_current_xact_id()::xid
       WHERE (f.route,f.destination,f.transaction_id)=(NEW.route,NEW.subject_id,NEW.recorded_transaction_id)
     ) THEN RETURN NEW; END IF;
   ELSIF TG_OP = 'DELETE' AND OLD.target IS NOT NULL AND EXISTS (
@@ -5632,7 +5632,7 @@ BEGIN
       WHERE (route,subject_id)=(OLD.route,OLD.subject_id) ORDER BY revision DESC LIMIT 1
     ) revision
     WHERE revision.revocation_receipt_id IS NOT NULL AND revision.revoked_survivor_id=OLD.target
-      AND revision.xmin::text=pg_current_xact_id()::text
+      AND revision.xmin=pg_current_xact_id()::xid
       AND NOT EXISTS (
         SELECT 1 FROM semantic.identity_epoch_mapping_fence
         WHERE (route,destination)=(OLD.route,OLD.subject_id)
@@ -6556,7 +6556,7 @@ BEGIN
  -- A command-body Source enrollment has a deferred native fence, never a setting as proof.
  SELECT coalesce((SELECT c.position FROM semantic.erasure_source_commit c
    WHERE c.partition_no=p_home AND c.epoch=p.epoch AND c.position=p.position+1
-     AND c.xmin::text=pg_current_xact_id()::text),p.position)
+     AND c.xmin=pg_current_xact_id()::xid),p.position)
  INTO delivery FROM core.partition p WHERE p.partition_no=p_home;
  IF p_position IS NULL THEN SELECT position INTO p_position FROM core.partition WHERE partition_no=p_home; END IF;
  IF p_store='outbound_link' THEN SELECT context_id='00000000-0000-8000-8000-000000000000' INTO is_global FROM semantic.outbound_link WHERE route BETWEEN p_home*16 AND p_home*16+15 AND erasure_key=p_key;
@@ -8361,7 +8361,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM editorial.write_basis b JOIN core.partition p USING(partition_no)
    WHERE b.partition_no=NEW.route/16 AND b.transaction_id=NEW.enrollment_transaction
      AND b.epoch=NEW.epoch AND b.position=NEW.position AND p.epoch=b.epoch
-     AND p.position=b.position AND p.write_state='active' AND b.xmin::text=pg_current_xact_id()::text)
+     AND p.position=b.position AND p.write_state='active' AND b.xmin=pg_current_xact_id()::xid)
  OR NOT EXISTS(SELECT 1 FROM editorial.write_basis b
    WHERE b.partition_no=NEW.route/16 AND b.transaction_id=NEW.source_transaction)
  OR (NEW.grant_transaction IS NOT NULL AND NOT EXISTS(SELECT 1 FROM editorial.write_basis b
@@ -8375,6 +8375,52 @@ CREATE FUNCTION semantic.validate_erasure_source_commit() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+ -- A Main projection is bound to the precise Account delivery and
+ -- this transaction's actual derived Subject revision. No actor command,
+ -- caller-selected Subject, detached role or uncommitted slot can qualify.
+ IF NEW.main_source_position IS NOT NULL OR NEW.main_source_slot IS NOT NULL THEN
+  IF NEW.agent_event AND NEW.main_source_position < NEW.position
+   AND NOT EXISTS (SELECT FROM editorial.write_basis b
+     WHERE (b.partition_no,b.transaction_id)=(NEW.partition_no,NEW.transaction_id))
+   AND NOT EXISTS (SELECT FROM core.receipt q
+     WHERE (q.partition_no,q.transaction_id)=(NEW.partition_no,NEW.transaction_id))
+   AND EXISTS (
+     SELECT FROM semantic.erasure_source_role r
+     JOIN access.account a ON a.account_id=r.account_id AND a.route=
+       get_byte(uuid_send(r.account_id),10)*256+get_byte(uuid_send(r.account_id),11)
+     JOIN access.main_lifecycle_delivery d ON (d.partition_no,d.position)=(r.partition_no,a.main_source_position)
+     JOIN access.main_lifecycle_checkpoint c ON c.partition_no=d.partition_no
+       AND (c.source_epoch,c.revision)>=(d.source_epoch,d.revision)
+     JOIN core.outbox origin ON (origin.partition_no,origin.position,origin.event_seq)=
+       (d.partition_no,d.position,a.main_source_slot)
+       AND (origin.epoch,origin.event_count)=(d.epoch,d.event_count)
+       AND origin.type IN ('com.rezics.access.account-updated.v1','com.rezics.access.account-tombstoned.v1')
+       AND origin.subject=a.account_id::text AND origin.data->>'accountId'=origin.subject
+     JOIN semantic.subject s ON (s.route,s.subject_id)=(a.route,semantic.personal_agent_id(a.account_id))
+     JOIN semantic.account_agent_subject l ON (l.route,l.subject_id,l.agent_id,l.account_id)=
+       (s.route,s.subject_id,s.subject_id,a.account_id) AND NOT l.verified
+     JOIN semantic.revision v ON (v.route,v.subject_id,v.revision)=(s.route,s.subject_id,s.current_revision)
+       AND v.recorded_transaction_id=r.transaction_id AND v.kind IN ('create','identity')
+     JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.event_seq)=
+       (r.partition_no,NEW.epoch,NEW.position,0)
+     WHERE (r.partition_no,r.transaction_id,r.role)=(NEW.partition_no,NEW.transaction_id,'subject')
+       AND a.route/16=r.partition_no AND (a.main_source_position,a.main_source_slot)=
+         (NEW.main_source_position,NEW.main_source_slot)
+       AND r.xmin=pg_current_xact_id()::xid AND v.xmin=r.xmin AND s.xmin=r.xmin AND o.xmin=r.xmin
+       AND CASE WHEN a.state='deleted' THEN
+         o.type='com.rezics.semantic.erasure.checkpoint.v1'
+         AND o.event_count=1 AND o.data='{}'::jsonb AND o.subject IS NULL
+       ELSE EXISTS (
+         SELECT FROM core.outbox event WHERE (event.partition_no,event.epoch,event.position,event.event_seq)=
+           (o.partition_no,o.epoch,o.position,o.event_count-1)
+           AND event.xmin=r.xmin AND event.subject=s.subject_id::text AND event.data->>'id'=event.subject
+           AND ((event.type='com.rezics.subject.created.v1' AND v.kind='create')
+             OR (event.type='com.rezics.subject.revised.v1' AND v.kind='identity'
+               AND event.data->>'revision'=v.revision::text))
+       ) END
+   ) THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'Invalid Main account agent projection' USING ERRCODE='23514';
+ END IF;
  IF NEW.agent_event AND (
    NOT EXISTS (SELECT FROM editorial.write_basis b
      JOIN semantic.erasure_source_role r ON (r.partition_no,r.transaction_id,r.account_id,r.role)=
@@ -8382,17 +8428,17 @@ BEGIN
      JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.event_seq)=(b.partition_no,b.epoch,b.position,0)
      WHERE (b.partition_no,b.transaction_id,b.epoch,b.position)=(NEW.partition_no,NEW.transaction_id,NEW.epoch,NEW.position)
        AND b.client_id='semantic-account-agent' AND b.principal_kind='account'
-       AND b.xmin::text=pg_current_xact_id()::text AND r.xmin=b.xmin AND o.xmin=b.xmin)
+       AND b.xmin=pg_current_xact_id()::xid AND r.xmin=b.xmin AND o.xmin=b.xmin)
    OR EXISTS (SELECT FROM core.receipt r WHERE (r.partition_no,r.transaction_id)=(NEW.partition_no,NEW.transaction_id))
  ) THEN RAISE EXCEPTION 'Invalid event-only account agent Source' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM editorial.write_basis b
    WHERE b.partition_no=NEW.partition_no AND b.transaction_id=NEW.transaction_id
-     AND b.epoch=NEW.epoch AND b.position=NEW.position AND b.xmin::text=pg_current_xact_id()::text) THEN
+     AND b.epoch=NEW.epoch AND b.position=NEW.position AND b.xmin=pg_current_xact_id()::xid) THEN
   RETURN NEW;
  END IF;
  IF EXISTS(SELECT 1 FROM semantic.identity_epoch_native_commit n
    WHERE n.partition_no=NEW.partition_no AND n.transaction_id=NEW.transaction_id
-     AND n.epoch=NEW.epoch AND n.position=NEW.position AND n.xmin::text=pg_current_xact_id()::text) THEN
+     AND n.epoch=NEW.epoch AND n.position=NEW.position AND n.xmin=pg_current_xact_id()::xid) THEN
   RETURN NEW;
  END IF;
  RAISE EXCEPTION 'Semantic Source receipt lacks same-command native custody' USING ERRCODE='23514';
@@ -8537,7 +8583,7 @@ BEGIN
   JOIN semantic.identity_public_output_gate g ON g.partition_no=b.partition_no AND g.capture_id=b.capture_id
   WHERE b.partition_no=NEW.partition_no AND b.capture_id=NEW.capture_id AND b.hold_id=NEW.hold_id
    AND b.payload=NEW.binding AND b.binding_digest=NEW.binding_digest AND b.definition_digest=NEW.definition_digest
-   AND b.xmin=pg_current_xact_id()::text::xid AND b.native_xid=pg_current_xact_id() AND g.xmin=b.xmin
+   AND b.xmin=pg_current_xact_id()::xid AND b.native_xid=pg_current_xact_id() AND g.xmin=b.xmin
    AND g.original_epoch=b.receiving_epoch AND g.receiving_epoch=b.receiving_epoch AND g.state='open' AND g.enrolled_count=0)
  THEN RAISE EXCEPTION 'public_output_accepted_requires_native_binding_and_gate'; END IF;
  RETURN NULL;
@@ -8595,7 +8641,7 @@ BEGIN
   JOIN core.outbox o ON o.partition_no=n.partition_no AND o.epoch=n.epoch AND o.position=n.position AND o.event_seq=0
   WHERE (n.partition_no,n.transaction_id,n.epoch,n.position)=
    (NEW.partition_no,NEW.transaction_id,NEW.native_epoch,NEW.native_position)
-   AND n.purpose=expected AND n.xmin=pg_current_xact_id()::text::xid AND o.xmin=n.xmin
+   AND n.purpose=expected AND n.xmin=pg_current_xact_id()::xid AND o.xmin=n.xmin
    AND p.write_state='active' AND p.moved_to IS NULL AND o.type='com.rezics.semantic.public-output.capture.v1')
  THEN RAISE EXCEPTION 'public_output_capture_not_native' USING ERRCODE='23514'; END IF;
  RETURN NEW;
@@ -9857,6 +9903,8 @@ CREATE TABLE semantic.erasure_source_commit (
     transaction_id uuid NOT NULL,
     epoch integer NOT NULL,
     "position" bigint NOT NULL,
+    main_source_position bigint,
+    main_source_slot integer,
     agent_event boolean DEFAULT false NOT NULL,
     CONSTRAINT erasure_source_commit_pkey PRIMARY KEY (partition_no, transaction_id)
 );

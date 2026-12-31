@@ -88,13 +88,13 @@ BEGIN
  WHERE route=NEW.source_route AND account_id=NEW.source_account_id
    AND direction=NEW.source_direction AND receipt_id=NEW.source_receipt_id
    AND source_partition=NEW.partition_no AND intent_digest=NEW.source_digest
-   AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+   AND xmin=pg_current_xact_id()::xid FOR SHARE;
  IF FOUND THEN
    SELECT * INTO a FROM access.agent_identity_recovery
    WHERE route=s.route AND account_id=s.account_id AND direction=s.direction AND receipt_id=s.receipt_id
      AND (source_partition,recovery_epoch,recovery_position,recovery_transaction_id)=
        (NEW.partition_no,NEW.source_epoch,NEW.source_position,NEW.source_transaction_id)
-     AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+     AND xmin=pg_current_xact_id()::xid FOR SHARE;
    IF FOUND AND access.agent_identity_recovery_valid(s) THEN
      IF NEW.artifact_type='command-receipt/v1' THEN
        expected:=decode('0101','hex') || substring(int4send(NEW.partition_no) from 3 for 2) || decode('01','hex') ||
@@ -108,7 +108,7 @@ BEGIN
          AND o.position=NEW.source_position AND o.event_seq=0 AND o.event_count=1
          AND o.type='com.rezics.access.account-updated.v1' AND o.subject=s.account_id::text
          AND o.data=jsonb_build_object('accountId',s.account_id::text) AND o.payload_state='present'
-         AND o.xmin::text=pg_current_xact_id()::text;
+         AND o.xmin=pg_current_xact_id()::xid;
        IF NOT FOUND THEN
          RAISE EXCEPTION 'Recovery copy lacks its actual account wakeup' USING ERRCODE='23514';
        END IF;
@@ -122,7 +122,7 @@ BEGIN
  -- Retain the exact original-writer admission rule for every other producer.
  SELECT * INTO i FROM core.agent_identity_inventory WHERE partition_no=NEW.partition_no AND source_route=NEW.source_route
    AND source_account_id=NEW.source_account_id AND source_direction=NEW.source_direction AND source_receipt_id=NEW.source_receipt_id
-   AND xmin::text=pg_current_xact_id()::text FOR UPDATE;
+   AND xmin=pg_current_xact_id()::xid FOR UPDATE;
  IF NOT FOUND OR i.state<>'declared' OR
    (NEW.source_digest,NEW.source_epoch,NEW.source_position,NEW.source_transaction_id,NEW.receiver_epoch,NEW.domain_generation)
    IS DISTINCT FROM (i.source_digest,i.source_epoch,i.source_position,i.source_transaction_id,i.receiver_epoch,i.domain_generation) THEN
@@ -139,7 +139,7 @@ DECLARE a access.agent_identity_recovery; i core.agent_identity_recovery_invento
 BEGIN
  SELECT * INTO a FROM access.agent_identity_recovery WHERE route=NEW.source_route
    AND account_id=NEW.source_account_id AND direction=NEW.source_direction AND receipt_id=NEW.source_receipt_id
-   AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+   AND xmin=pg_current_xact_id()::xid FOR SHARE;
  IF NOT FOUND THEN RETURN NEW; END IF;
  IF (a.source_partition,a.intent_digest,a.recovery_epoch,a.recovery_position,a.recovery_transaction_id)
     IS DISTINCT FROM (NEW.partition_no,NEW.source_digest,NEW.source_epoch,NEW.source_position,NEW.source_transaction_id) THEN
@@ -149,7 +149,7 @@ BEGIN
    AND source_direction=NEW.source_direction AND source_receipt_id=NEW.source_receipt_id
    AND recovery_epoch=NEW.source_epoch AND recovery_position=NEW.source_position
    AND recovery_transaction_id=NEW.source_transaction_id AND state='declared'
-   AND native_writer_state='open' AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+   AND native_writer_state='open' AND xmin=pg_current_xact_id()::xid FOR SHARE;
  IF NOT FOUND OR i.source_digest<>NEW.source_digest OR i.receiver_epoch<>NEW.receiver_epoch OR
     i.domain_generation<>NEW.domain_generation OR i.native_command_kind<>'access.agent-identity.recover' OR
     i.native_principal_id<>a.requested_by OR i.native_receipt_key<>a.recovery_receipt_key THEN
@@ -183,7 +183,7 @@ END $$;
 CREATE FUNCTION core.agent_identity_recovery_inventory_guard() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE a access.agent_identity_recovery; r core.receipt; declared_xmin text;
+DECLARE a access.agent_identity_recovery; r core.receipt; declared_xmin xid;
 BEGIN
  IF TG_OP='DELETE' THEN
    RAISE EXCEPTION 'Recovery identity inventory is permanent' USING ERRCODE='23514'; END IF;
@@ -195,13 +195,13 @@ BEGIN
      AND account_id=NEW.source_account_id AND direction=NEW.source_direction AND receipt_id=NEW.source_receipt_id
      AND source_partition=NEW.partition_no AND intent_digest=NEW.source_digest
      AND recovery_epoch=NEW.recovery_epoch AND recovery_position=NEW.recovery_position
-     AND recovery_transaction_id=NEW.recovery_transaction_id AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+     AND recovery_transaction_id=NEW.recovery_transaction_id AND xmin=pg_current_xact_id()::xid FOR SHARE;
    IF NOT FOUND THEN RAISE EXCEPTION 'Recovery identity inventory requires its actual Access writer' USING ERRCODE='23514'; END IF;
    SELECT * INTO r FROM core.receipt WHERE partition_no=NEW.partition_no AND principal_kind=NEW.native_principal_kind
      AND principal_id=NEW.native_principal_id AND command_kind=NEW.native_command_kind
      AND idempotency_key=NEW.native_receipt_key AND transaction_id=NEW.recovery_transaction_id
      AND epoch=NEW.recovery_epoch AND position=NEW.recovery_position AND payload_state='present'
-     AND request_digest=NEW.native_request_digest AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+     AND request_digest=NEW.native_request_digest AND xmin=pg_current_xact_id()::xid FOR SHARE;
    IF NOT FOUND OR NEW.native_receipt_key<>a.recovery_receipt_key OR NEW.native_principal_id<>a.requested_by OR
       (a.recovery_digest IS NOT NULL AND encode(NEW.native_request_digest,'hex')<>a.recovery_digest) THEN
      RAISE EXCEPTION 'Recovery identity inventory requires its actual command receipt' USING ERRCODE='23514'; END IF;
@@ -211,11 +211,11 @@ BEGIN
    IF NOT FOUND THEN RAISE EXCEPTION 'Recovery identity inventory home unavailable' USING ERRCODE='23514'; END IF;
    RETURN NEW;
  END IF;
- SELECT xmin::text INTO declared_xmin FROM core.agent_identity_recovery_inventory
+ SELECT xmin INTO declared_xmin FROM core.agent_identity_recovery_inventory
    WHERE partition_no=OLD.partition_no AND source_route=OLD.source_route
      AND source_account_id=OLD.source_account_id AND source_direction=OLD.source_direction
      AND source_receipt_id=OLD.source_receipt_id AND state='declared';
- IF declared_xmin IS DISTINCT FROM pg_current_xact_id()::text OR OLD.state<>'declared' OR NEW.state<>'sealed' OR
+ IF declared_xmin IS DISTINCT FROM pg_current_xact_id()::xid OR OLD.state<>'declared' OR NEW.state<>'sealed' OR
     NEW.native_writer_state<>'closed' OR
     (to_jsonb(NEW)-ARRAY['expected_locators','expected_event_types','native_writer_state','state']) IS DISTINCT FROM
     (to_jsonb(OLD)-ARRAY['expected_locators','expected_event_types','native_writer_state','state']) OR
@@ -488,7 +488,7 @@ BEGIN
    AND principal_id=i.native_principal_id AND command_kind=i.native_command_kind
    AND idempotency_key=i.native_receipt_key AND transaction_id=i.recovery_transaction_id
    AND epoch=i.recovery_epoch AND position=i.recovery_position AND request_digest=i.native_request_digest
-   AND payload_state='present' AND response='null'::jsonb AND xmin::text=pg_current_xact_id()::text;
+   AND payload_state='present' AND response='null'::jsonb AND xmin=pg_current_xact_id()::xid;
  expected_receipt:=decode('0101','hex')||substring(int4send(i.partition_no) from 3 for 2)||decode('01','hex')||
    uuid_send(i.native_principal_id)||int4send(7)||
    substring(int4send(split_part(i.native_receipt_key,'.',2)::integer) from 3 for 2)||
@@ -501,7 +501,7 @@ BEGIN
    AND position=i.recovery_position AND event_seq=0 AND event_count=1
    AND type='com.rezics.access.account-updated.v1' AND subject=i.source_account_id::text
    AND data=jsonb_build_object('accountId',i.source_account_id::text) AND payload_state='present'
-   AND xmin::text=pg_current_xact_id()::text;
+   AND xmin=pg_current_xact_id()::xid;
  IF NOT FOUND THEN RAISE EXCEPTION 'Recovery identity event is not its actual account wakeup' USING ERRCODE='23514'; END IF;
  FOR c IN SELECT * FROM core.agent_identity_history_copy WHERE partition_no=i.partition_no
    AND source_route=i.source_route AND source_account_id=i.source_account_id AND source_direction=i.source_direction

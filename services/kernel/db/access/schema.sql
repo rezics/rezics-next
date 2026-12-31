@@ -428,7 +428,7 @@ CREATE FUNCTION access.agent_identity_original_source_valid(home integer, s json
   WHERE b.partition_no=home AND b.receipt_key=s->'claim'->>'key'
     AND b.account_id::text=s->'input'->'receipt'->>'account' AND b.state='accepted'
     AND b.intent_digest=c.intent_digest AND (b.accepted_job,b.accepted_epoch)=(c.job_id,c.job_epoch)
-    AND NOT c.imported AND c.xmin::text<>pg_current_xact_id()::text
+    AND NOT c.imported AND c.xmin<>pg_current_xact_id()::xid
     AND c.intent=s->'input'->'intent' AND c.receipt=s->'input'->'receipt' AND c.intent_digest=s->>'digest'
     AND s->'native'=jsonb_build_object('partition',n.partition_no,'epoch',n.epoch,
       'position',n.position::text,'transactionId',n.transaction_id::text)
@@ -531,12 +531,12 @@ CREATE FUNCTION access.agent_identity_recovery_valid(i access.agent_identity_int
     AND r.principal_id=a.requested_by AND r.command_kind=i.native_command_kind
     AND r.idempotency_key=i.native_receipt_key AND r.transaction_id=a.source_transaction_id
     AND r.epoch=a.source_epoch AND r.position=a.source_position AND r.payload_state='present'
-    AND r.xmin::text<>pg_current_xact_id()::text
+    AND r.xmin<>pg_current_xact_id()::xid
   JOIN core.receipt c ON c.partition_no=a.source_partition AND c.principal_kind='account'
     AND c.principal_id=a.requested_by AND c.command_kind='access.agent-identity.recover'
     AND c.idempotency_key=a.recovery_receipt_key AND c.transaction_id=a.recovery_transaction_id
     AND c.epoch=a.recovery_epoch AND c.position=a.recovery_position
-    AND c.xmin::text=pg_current_xact_id()::text AND c.payload_state='present'
+    AND c.xmin=pg_current_xact_id()::xid AND c.payload_state='present'
     AND encode(c.request_digest,'hex')=a.recovery_digest
     AND c.request_digest=sha256(convert_to(format('[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]',
       to_json(i.delivery_key),to_json(i.source_transaction_id::text),i.source_epoch,to_json(i.source_position::text),
@@ -549,7 +549,7 @@ CREATE FUNCTION access.agent_identity_recovery_valid(i access.agent_identity_int
   JOIN core.partition p ON p.partition_no=a.source_partition AND p.write_state='active'
     AND p.epoch=a.source_epoch AND p.position>=a.recovery_position
   WHERE (a.route,a.account_id,a.direction,a.receipt_id)=(i.route,i.account_id,i.direction,i.receipt_id)
-    AND a.xmin::text=pg_current_xact_id()::text
+    AND a.xmin=pg_current_xact_id()::xid
     AND a.requested_by=i.requested_by AND a.decided_by IS NOT DISTINCT FROM i.decided_by
     AND a.source_partition=i.source_partition AND a.source_epoch=i.source_epoch
     AND a.source_position=i.source_position AND a.source_transaction_id=i.source_transaction_id
@@ -623,12 +623,12 @@ CREATE FUNCTION access.agent_identity_retained_recovery_valid(i access.agent_ide
     AND r.principal_id=a.requested_by AND r.command_kind=i.native_command_kind
     AND r.idempotency_key=i.native_receipt_key AND r.transaction_id=a.source_transaction_id
     AND r.epoch=a.source_epoch AND r.position=a.source_position AND r.payload_state='present'
-    AND r.xmin::text<>pg_current_xact_id()::text
+    AND r.xmin<>pg_current_xact_id()::xid
   JOIN core.receipt c ON c.partition_no=a.source_partition AND c.principal_kind='account'
     AND c.principal_id=a.requested_by AND c.command_kind='access.agent-identity.recover'
     AND c.idempotency_key=a.recovery_receipt_key
     AND c.transaction_id=a.recovery_transaction_id AND c.epoch=a.recovery_epoch
-    AND c.position=a.recovery_position AND c.xmin::text=pg_current_xact_id()::text
+    AND c.position=a.recovery_position AND c.xmin=pg_current_xact_id()::xid
     AND c.payload_state='present'
     AND c.request_digest=sha256(convert_to(format('[%s,%s,%s,%s,%s,%s]',
       to_json(i.delivery_key),to_json(i.source_transaction_id::text),i.source_epoch,
@@ -638,12 +638,12 @@ CREATE FUNCTION access.agent_identity_retained_recovery_valid(i access.agent_ide
   JOIN access.agent_identity_intent v ON v.route=i.route AND v.account_id=i.account_id
     AND v.direction='account-agent.verify' AND v.receipt_id=i.verification_receipt_id
     AND v.intent_digest=a.verification_intent_digest AND NOT v.minimized
-    AND v.xmin::text<>pg_current_xact_id()::text
+    AND v.xmin<>pg_current_xact_id()::xid
     AND v.source_epoch=i.source_epoch AND v.catalogue_id=i.catalogue_id
     AND v.source_position<r.position
     AND v.agent_id=i.agent_id AND v.account_kind=i.account_kind AND v.release=i.release
   WHERE (a.route,a.account_id,a.direction,a.receipt_id)=(i.route,i.account_id,i.direction,i.receipt_id)
-    AND a.xmin::text=pg_current_xact_id()::text
+    AND a.xmin=pg_current_xact_id()::xid
     AND a.requested_by=i.requested_by AND a.decided_by IS NOT DISTINCT FROM i.decided_by
     AND a.source_partition=i.source_partition AND a.source_epoch=i.source_epoch
     AND a.source_position=i.source_position AND a.source_transaction_id=i.source_transaction_id
@@ -1244,7 +1244,7 @@ BEGIN
   -- later read/relabel of the current floor or a fabricated old receipt.
   IF NOT EXISTS(SELECT 1 FROM access.lifecycle_fence_receipt f
      WHERE f.route=r AND f.account_id=a AND f.receipt_id=original.receipt_id
-       AND f.transaction_id=terminal.transaction_id AND f.xmin::text=pg_current_xact_id()::text)
+       AND f.transaction_id=terminal.transaction_id AND f.xmin=pg_current_xact_id()::xid)
      OR terminal.fence_receipt_id<>original.receipt_id THEN
    original.minimum_authn_epoch:=NULL; original.receipt_id:=NULL;
   END IF;
@@ -3054,6 +3054,9 @@ CREATE TABLE access.account (
     discovery_revision bigint DEFAULT 0 NOT NULL,
     discovery_registration_parent bigint,
     discovery_registration_writes integer,
+    main_source_position bigint,
+    main_source_slot integer,
+    main_automated boolean DEFAULT false NOT NULL,
     CONSTRAINT account_agent_verification_check CHECK ((((pending_agent_subject_id IS NULL) = (pending_agent_receipt_id IS NULL)) AND ((agent_verified AND (agent_subject_id IS NOT NULL) AND (agent_verification_receipt_id IS NOT NULL) AND (pending_agent_subject_id IS NULL)) OR ((NOT agent_verified) AND (agent_subject_id IS NULL) AND (agent_verification_receipt_id IS NULL))))),
     CONSTRAINT account_avatar_route_check CHECK (((avatar IS NULL) OR (route = ((get_byte(uuid_send(avatar), 10) * 256) + get_byte(uuid_send(avatar), 11))))),
     CONSTRAINT account_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
@@ -3065,6 +3068,7 @@ CREATE TABLE access.account (
     CONSTRAINT account_kind_check CHECK ((kind = ANY (ARRAY['actor'::text, 'organization'::text]))),
     CONSTRAINT account_links_check CHECK (((jsonb_typeof(links) = 'array'::text) AND (jsonb_array_length(links) <= 5))),
     CONSTRAINT account_live_timestamps CHECK (((state = 'deleted'::text) OR ((created_at IS NOT NULL) AND (public_changed_at IS NOT NULL)))),
+    CONSTRAINT account_main_source CHECK ((((main_source_position IS NULL) AND (main_source_slot IS NULL) AND (NOT main_automated)) OR ((main_source_position IS NOT NULL) AND (main_source_position > 0) AND (main_source_slot IS NOT NULL) AND (main_source_slot >= 0) AND (main_source_slot < 32) AND ((NOT main_automated) OR (kind = 'actor'::text))))),
     CONSTRAINT account_membership_time_check CHECK (isfinite(membership_time)),
     CONSTRAINT account_minimum_authn_epoch_check CHECK ((minimum_authn_epoch > 0)),
     CONSTRAINT account_operator_relation_version_check CHECK ((operator_relation_version >= 0)),
@@ -3224,11 +3228,11 @@ BEGIN
     NEW.public_changed_at := NEW.created_at;
   ELSIF ROW(NEW.account_id, NEW.kind, NEW.state, NEW.authn_fenced, NEW.avatar, NEW.public_views,
             NEW.speakers_listed, NEW.handle, NEW.display_name, NEW.avatar_url, NEW.biography,
-            NEW.links, NEW.operator_account_id, NEW.agent_verified, NEW.agent_subject_id)
+            NEW.links, NEW.operator_account_id, NEW.main_automated, NEW.agent_verified, NEW.agent_subject_id)
         IS DISTINCT FROM
         ROW(OLD.account_id, OLD.kind, OLD.state, OLD.authn_fenced, OLD.avatar, OLD.public_views,
             OLD.speakers_listed, OLD.handle, OLD.display_name, OLD.avatar_url, OLD.biography,
-            OLD.links, OLD.operator_account_id, OLD.agent_verified, OLD.agent_subject_id) THEN
+            OLD.links, OLD.operator_account_id, OLD.main_automated, OLD.agent_verified, OLD.agent_subject_id) THEN
     NEW.public_changed_at := statement_timestamp();
   ELSE
     NEW.public_changed_at := OLD.public_changed_at;
@@ -3506,7 +3510,7 @@ BEGIN
             AND r.principal_id=NEW.requested_by AND r.command_kind=NEW.native_command_kind
             AND r.idempotency_key=NEW.native_receipt_key
             AND r.transaction_id=NEW.source_transaction_id AND r.epoch=NEW.source_epoch
-            AND r.position=NEW.source_position AND r.xmin::text=pg_current_xact_id()::text)
+            AND r.position=NEW.source_position AND r.xmin=pg_current_xact_id()::xid)
         AND NOT access.agent_identity_recovery_valid(NEW)) THEN
         RAISE EXCEPTION 'Account identity intent lacks original same-command native receipt or verified native recovery' USING ERRCODE='23514';
     END IF;
@@ -3555,7 +3559,7 @@ BEGIN
    WHERE c.partition_no=NEW.partition_no AND c.transaction_id=NEW.transaction_id
     AND c.command_kind='access.agent-verification.reversed' AND c.idempotency_key=NEW.native_receipt_key
     AND c.principal_kind='account' AND c.epoch=NEW.owner_epoch AND c.position=NEW.position
-    AND c.xmin::text=pg_current_xact_id()::text AND o.xmin=c.xmin
+    AND c.xmin=pg_current_xact_id()::xid AND o.xmin=c.xmin
     AND o.type='com.rezics.access.agent-verification.reversed.v1' AND o.event_seq=0
     AND o.subject=NEW.account_id::text
     AND o.data->>'receiptId'=NEW.reversal_receipt_id::text
@@ -3640,7 +3644,7 @@ BEGIN
   OR NOT EXISTS(SELECT 1 FROM core.outbox o JOIN core.partition p USING(partition_no)
     WHERE o.partition_no=NEW.source_partition AND o.epoch=NEW.receiving_epoch
       AND o.position=NEW.receiving_position AND o.event_seq=0
-      AND o.xmin::text=pg_current_xact_id()::text
+      AND o.xmin=pg_current_xact_id()::xid
       AND p.epoch=o.epoch AND p.position=o.position AND p.write_state='active')
   OR NOT EXISTS(SELECT 1 FROM access.agent_identity_technical_role r
     WHERE (r.route,r.account_id,r.direction,r.receipt_id)=

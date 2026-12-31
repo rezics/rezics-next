@@ -166,8 +166,12 @@ Deployment rollback preserves the decision ledger, pending deliveries and perman
 
 [Lifecycle delivery](../kernel/src/access/main-lifecycle.ts) seeks the next 32 changes in one
 of 4096 homes by discovery revision, with one lookahead. A source epoch change restarts that home.
-The receiver compares its checkpoint and local epoch in the same transaction that projects the
-minimal account state. Each terminal row travels alone. Accepted effects awaiting installation hold
+The source limits serialized rows to 31 KiB within the 32 KiB reply. The receiver compares its
+checkpoint and local epoch while installing the minimal account state and the public attribution
+fields (handle, display name and automation indicator). It sends no operator identity or grant.
+Main derives [catalogue attribution](../kernel/src/semantic/docs/agents.md) from this exact delivery
+slot and the current locked account. Catalogue verification retains its own authority.
+Each terminal row travels alone. Accepted effects awaiting installation hold
 the original tombstone back. The receiver installs the original receipt, floor, version and PostgreSQL
 timestamp including microseconds, creates the native barrier and emits one tombstone event.
 A repeated barrier cannot recreate a retired receipt. The only historical omission is a deletion

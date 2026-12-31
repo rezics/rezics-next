@@ -1,4 +1,5 @@
 import { readSnapshotPartitions } from '../database/read-snapshot.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { recordSemanticProducerRole } from './erasure-producer.ts';
@@ -25,6 +26,8 @@ import { accountAgentId, accountAgentsForSubjects, type AccountAgentLink } from 
 import { AccountAgentScopeGrowthError, AccountAgentVerificationError } from './agents.ts';
 import { SEMANTIC_ERASURE_CHECKPOINT, SUBJECT_REVISED } from './events.ts';
 import claimSubjects from './agent-claim-subjects.sql';
+import accountAgentSource from './account-agent-source.sql';
+import commitAccountAgent from './account-agent-commit.sql';
 import accountAgentSubject from './account-agent-subject.sql';
 import insertAccountAgentSubject from './account-agent-subject-insert.sql';
 import readAccountAgentRevocation from './account-agent-read-revocation.sql';
@@ -146,9 +149,14 @@ async function syncAgentLabel(
   row: AgentSubjectRow,
   name: string | null,
   language: string,
+  type = row.type,
 ): Promise<{ subject: Item; changed: boolean; events: { type: string; subject: string; data: unknown }[] }> {
   const labels = name === null ? {} : { [language]: name };
-  if (Object.keys(row.labels).length === Object.keys(labels).length && (name === null || row.labels[language] === name))
+  if (
+    row.type === type &&
+    Object.keys(row.labels).length === Object.keys(labels).length &&
+    (name === null || row.labels[language] === name)
+  )
     return { subject: await subjectFromRow(tx, row), changed: false, events: [] };
   const facts = name === null ? [] : itemFacts(row.id, { labels });
   const release = await activeRelease(tx);
@@ -156,7 +164,7 @@ async function syncAgentLabel(
   await syncLabel.run(tx as PoolClient, {
     route,
     subject_id: row.id,
-    type: row.type,
+    type,
     release: release.digest,
     revision: row.revision + 1,
     transaction_id: transactionId,
@@ -166,7 +174,7 @@ async function syncAgentLabel(
   const subject = resolveItem(
     row.id,
     agentFacts(labels),
-    row.type,
+    type,
     {},
     {
       revision: row.revision + 1,
@@ -330,6 +338,8 @@ async function ensureInTransaction(
   tx: CommandTransaction,
   transactionId: string,
   options: { account: Account; kind: AgentKind; name: string | null; language?: string },
+  projected = false,
+  withdrawing = false,
 ): Promise<{
   value: { subject: Item; created: boolean };
   events: { type: string; subject: string; data: unknown }[];
@@ -347,6 +357,7 @@ async function ensureInTransaction(
     return { value: { subject: linked.subject, created: false }, events: [], changed: false };
   }
   if (!row) {
+    if (withdrawing) throw new AccountAgentVerificationError('The withdrawal target is no longer visible');
     const active = await activeRelease(tx);
     if (!active) throw new NoActiveDefinitionReleaseError();
     const type =
@@ -391,9 +402,24 @@ async function ensureInTransaction(
       : options.kind === 'organization'
         ? 'schema:Organization'
         : 'schema:SoftwareApplication';
-  if (row.type !== wantedType)
-    throw new AccountAgentVerificationError('Account agent kind cannot be changed after creation');
-  const label = await syncAgentLabel(tx, transactionId, agentRoute, row, options.name, language);
+  const type = withdrawing ? row.type : wantedType;
+  if (row.type !== type) {
+    // An operator change may reclassify the original node. A catalogue
+    // survivor and an unrelated Subject never acquire an account's type.
+    const link = (await accountAgentsForSubjects(tx, [agentId])).get(agentId);
+    if (
+      !projected ||
+      !active.release.types[type] ||
+      !['schema:Person', 'schema:SoftwareApplication'].includes(row.type) ||
+      type === 'schema:Organization' ||
+      link?.verified !== false ||
+      link.account !== account ||
+      link.subject !== agentId ||
+      link.agent_id !== agentId
+    )
+      throw new AccountAgentVerificationError('Account agent kind does not match its native binding');
+  }
+  const label = await syncAgentLabel(tx, transactionId, agentRoute, row, options.name, language, type);
   return {
     value: { subject: label.subject, created: false },
     events: label.events,
@@ -429,42 +455,69 @@ function accountAgentProducer(account: string, agentRoute: number, agentId: stri
 /** Ensure one account graph agent at its deterministic account-partition id. */
 export async function ensureAccountAgent(
   pool: Pool,
-  options: { account: Account; kind: AgentKind; name: string | null; language?: string; deadline?: number },
+  options: { account: Account; deadline?: number } & (
+    | { kind: AgentKind; name: string | null; language?: string }
+    | { projection: { revision: string; mainPosition: string | null } }
+  ),
 ): Promise<{ subject: Item; created: boolean }> {
   const account = accountIdOf(options.account);
   const agentId = accountAgentId(account);
   const agentRoute = routeOf(agentId)!;
+  const explicit = 'projection' in options ? null : { ...options, account };
+  const projection = 'projection' in options ? { ...options.projection } : null;
+  const mainPosition = projection?.mainPosition ?? null;
   try {
     const outcome = await runIdentityTerminalCommand(
       pool,
       {
         partition: partitionOf(agentRoute),
-        principal: { kind: 'account', id: account },
-        basis: { clientId: ACCOUNT_AGENT_PRODUCER, requestedBy: null },
-        authorization: accountAgentProducer(account, agentRoute, agentId),
+        ...(mainPosition === null
+          ? {
+              principal: { kind: 'account' as const, id: account },
+              basis: { clientId: ACCOUNT_AGENT_PRODUCER, requestedBy: null },
+              authorization: accountAgentProducer(account, agentRoute, agentId),
+            }
+          : { maintenance: true as const }),
         ...(options.deadline !== undefined ? { deadline: options.deadline } : {}),
       },
       async (tx, { transactionId }) => {
-        await recordSemanticProducerRole(tx, transactionId, accountIdOf(options.account), 'subject');
-        const state = await tx.query(
-          'SELECT state,authn_fenced AS fenced FROM access.account WHERE route=$1 AND account_id=$2 FOR SHARE',
-          [routeOf(account), account],
+        const state = await accountAgentSource.run(tx, { route: agentRoute, account_id: account });
+        if (
+          (state?.mainPosition ?? null) !== mainPosition ||
+          (projection && (!state || state.revision !== projection.revision))
+        )
+          throw new AccountAgentVerificationError('Account projection changed during delivery');
+        if (mainPosition !== null) bindCommandHistoryEvidence(tx, []);
+        await recordSemanticProducerRole(tx, transactionId, account, 'subject');
+        const withdrawing = !!state && (state.state !== 'active' || state.fenced);
+        // Account text allows 4096 UTF-16 units. A catalogue label admits
+        // 250, with no surrounding whitespace. Never truncate a name.
+        const display = state?.displayName?.trim();
+        const kind: AgentKind =
+          state?.kind === 'organization' ? 'organization' : state?.automated ? 'software' : 'person';
+        const name = display && display.length <= 250 ? display : (state?.handle ?? null);
+        const effective = explicit
+          ? { ...explicit, name: withdrawing ? null : explicit.name }
+          : { account, kind, name: withdrawing ? null : name };
+        const result = await ensureInTransaction(
+          tx,
+          transactionId,
+          effective,
+          !!projection,
+          withdrawing && !!projection,
         );
-        // An old producer input is never authority to restore the display name after native account T.
-        const effective =
-          state.rows[0]?.state === 'deleted' || state.rows[0]?.fenced ? { ...options, name: null } : options;
-        const result = await ensureInTransaction(tx, transactionId, effective);
         if (!result.changed) throw new NoAgentChange(result.value);
-        // An event-only projection has no command receipt. Bind that fact to
-        // its original Source, actor, epoch and actual outbox in this commit.
-        const original = await tx.query(
-          `INSERT INTO semantic.erasure_source_commit(partition_no,transaction_id,epoch,position,agent_event)
-           SELECT partition_no,$2,epoch,position+1,true FROM core.partition
-           WHERE partition_no=$1 AND write_state='active'`,
-          [partitionOf(agentRoute), transactionId],
-        );
-        if (!original.rowCount) throw new AccountAgentVerificationError();
-        if (state.rows[0]?.state === 'deleted') {
+        // A split Main projection is a maintenance write. Its Source is
+        // the exact original lifecycle slot, never an actor write basis.
+        const params = nativeQueryValues(commitAccountAgent, {
+          partition_no: partitionOf(agentRoute),
+          transaction_id: transactionId,
+          main_position: mainPosition === null ? null : BigInt(mainPosition),
+          main_slot: state?.mainSlot ?? null,
+        });
+        const original = await tx.query(commitAccountAgent.sql, params);
+        if (original.rowCount !== 1) throw new AccountAgentVerificationError();
+        if (state?.state === 'deleted') {
           // Never publish a late projection for a deleted account. The
           // tombstone drives Search and the sealed local pass discovers this
           // label removal. A new agent or extra dependency must roll back.

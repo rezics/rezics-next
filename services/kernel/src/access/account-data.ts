@@ -203,7 +203,7 @@ export async function readPublicIdentityObservations(
         handle: row.handle,
         displayName: row.displayName,
         state: 'active',
-        automated: row.operatorId !== null,
+        automated: row.automated,
         operatorId: row.operatorId,
         avatarMediaId: row.avatarMediaId,
         nativeState: row.nativeState,

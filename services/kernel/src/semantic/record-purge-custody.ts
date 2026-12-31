@@ -464,7 +464,7 @@ export async function enrollResourceRecordSources(
       const grant = await tx.query(
         `SELECT 1 FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2
           AND subject_kind='identity' AND subject_id=$3 AND subject_role='' AND grant_role='semantic.context.owner'
-          AND xmin::text=pg_current_xact_id()::text LIMIT 1`,
+          AND xmin=pg_current_xact_id()::xid LIMIT 1`,
         [route, id, creator],
       );
       accounts.push({
