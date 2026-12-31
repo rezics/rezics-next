@@ -315,7 +315,7 @@
   "auth_device_promote_help": "Richte hier einen gerätegebundenen Bestätigungsschlüssel ein. Scanne den Code dann mit einem anderen Bestätigungsgerät.",
   "auth_device_raise": "Advanced einrichten",
   "auth_device_rating_vote": "Bewertungen abgeben oder ändern",
-  "auth_device_reduced": "Berechtigung auf diesem Gerät entfernt.",
+  "auth_device_reduced": "Berechtigung für die ausgewählte Verbindung entfernt.",
   "auth_device_reduction_hint": "Diese Berechtigung nur auf diesem Gerät entfernen. Um sie wiederherzustellen, musst du dich erneut anmelden.",
   "auth_device_reduction_unknown": "Die Änderung konnte nicht bestätigt werden. Lade die Liste vor einem neuen Versuch neu.",
   "auth_device_relax": "Zurück zu Enhanced",

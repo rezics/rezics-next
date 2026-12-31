@@ -315,7 +315,7 @@
   "auth_device_promote_help": "この端末専用の承認鍵を作成し、別の承認端末でコードを読み取ってください。",
   "auth_device_raise": "高度な保護を設定",
   "auth_device_rating_vote": "評価を送信または変更",
-  "auth_device_reduced": "このデバイスから権限を削除しました。",
+  "auth_device_reduced": "選択した接続からこの権限を削除しました。",
   "auth_device_reduction_hint": "このデバイスからのみ権限を削除します。再度許可するにはログインし直してください。",
   "auth_device_reduction_unknown": "権限の変更を確認できませんでした。再試行する前に一覧を再読み込みしてください。",
   "auth_device_relax": "強化保護に戻す",

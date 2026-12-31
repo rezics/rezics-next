@@ -315,7 +315,7 @@
   "auth_device_promote_help": "在此设备上创建专用的批准密钥，然后使用另一台批准设备扫描二维码。",
   "auth_device_raise": "设置高级保护",
   "auth_device_rating_vote": "提交或修改你的评分",
-  "auth_device_reduced": "已从这台设备移除权限。",
+  "auth_device_reduced": "已移除所选连接的这项权限。",
   "auth_device_reduction_hint": "仅从这台设备移除此权限。如需恢复，请重新登录。",
   "auth_device_reduction_unknown": "无法确认权限变更。请重新加载列表后再试。",
   "auth_device_relax": "恢复增强保护",

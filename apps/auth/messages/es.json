@@ -315,7 +315,7 @@
   "auth_device_promote_help": "Crea una clave de aprobación vinculada a este dispositivo y escanea el código con otro dispositivo que pueda aprobar inicios de sesión.",
   "auth_device_raise": "Configurar la protección avanzada",
   "auth_device_rating_vote": "Enviar o cambiar tus valoraciones",
-  "auth_device_reduced": "Se ha quitado el permiso en este dispositivo.",
+  "auth_device_reduced": "Se ha retirado el permiso de la conexión seleccionada.",
   "auth_device_reduction_hint": "Quitar este permiso solo en este dispositivo. Para recuperarlo tendrás que volver a iniciar sesión.",
   "auth_device_reduction_unknown": "No se pudo confirmar el cambio de permiso. Recarga la lista antes de volver a intentarlo.",
   "auth_device_relax": "Volver a la protección mejorada",

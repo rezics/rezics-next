@@ -315,7 +315,7 @@
   "auth_device_promote_help": "在這部裝置上建立專用的核准金鑰，再使用另一部核准裝置掃描 QR 碼。",
   "auth_device_raise": "設定進階保護",
   "auth_device_rating_vote": "提交或修改你的評分",
-  "auth_device_reduced": "已從這台裝置移除權限。",
+  "auth_device_reduced": "已移除所選連線的這項權限。",
   "auth_device_reduction_hint": "僅從這台裝置移除此權限。如需恢復，請重新登入。",
   "auth_device_reduction_unknown": "無法確認權限變更。請重新載入清單後再試。",
   "auth_device_relax": "恢復加強保護",

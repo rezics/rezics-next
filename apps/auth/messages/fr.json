@@ -315,7 +315,7 @@
   "auth_device_promote_help": "Créez une clé d’approbation liée à cet appareil, puis scannez le code avec un autre appareil autorisé à approuver les connexions.",
   "auth_device_raise": "Configurer la protection avancée",
   "auth_device_rating_vote": "Publier ou modifier vos notes",
-  "auth_device_reduced": "Autorisation retirée sur cet appareil.",
+  "auth_device_reduced": "Autorisation retirée pour la connexion sélectionnée.",
   "auth_device_reduction_hint": "Retirer cette autorisation uniquement sur cet appareil. Pour la rétablir, vous devrez vous reconnecter.",
   "auth_device_reduction_unknown": "La modification n’a pas pu être confirmée. Rechargez la liste avant de réessayer.",
   "auth_device_relax": "Revenir à la protection renforcée",
