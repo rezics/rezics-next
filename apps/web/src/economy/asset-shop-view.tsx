@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { verifiedShopFile } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -159,7 +161,8 @@ export function AssetShop({
   const storage = pendingShopCommand(subject);
   const [retained, setRetained] = useState(() => storage.read());
   const [view, setView] = useState<View | null>(shopSubject && admission.browse ? 'browse' : null);
-  const [before, setBefore] = useState<string | null>(null);
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const before = pages.at(-1)?.cursor ?? null;
   const [revision, setRevision] = useState(0);
   const [quote, setQuote] = useState<ShopQuote | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -200,12 +203,13 @@ export function AssetShop({
     window.addEventListener('pageshow', restored);
     return () => window.removeEventListener('pageshow', restored);
   }, [view, refetch]);
-  function navigate(next: View, cursor: string | null = null) {
+  function navigate(next: View, destinations = firstCursorPage()) {
+    if (!stillOwns()) return;
     setOpening(undefined);
     if (next === 'purchases' && view === 'purchases') purchasesTab.current?.focus();
     else setPurchaseQuery('');
     setView(next);
-    setBefore(cursor);
+    setPages(destinations);
     setQuote(null);
     setNotice(null);
     setOrders([]);
@@ -275,7 +279,7 @@ export function AssetShop({
           command.kind === 'cancel' ||
           command.kind === 'claim'
         )
-          navigate('subscriptions', command.kind === 'subscribe' ? null : before);
+          navigate('subscriptions', command.kind === 'subscribe' ? firstCursorPage() : pages);
         if (command.kind === 'listing') navigate('listings');
         if (command.kind === 'credit' && view !== 'sales') navigate('sales');
         if ((command.kind === 'settle' || command.kind === 'refund') && view !== 'purchases') navigate('purchases');
@@ -418,8 +422,13 @@ export function AssetShop({
               delivery={admission.benefit}
               first={before === null}
               submit={submit}
-              navigate={(cursor) => navigate('subscriptions', cursor)}
               download={(subscriptionId, offerId, file) => download(subscriptionId, file, undefined, offerId)}
+            />
+            <VisitedPageNavigation
+              {...cursorPageNavigation(pages, data.page.next, (target) => navigate('subscriptions', target))}
+              locale={locale}
+              section={m.economy_membership_title()}
+              busy={busy}
             />
           </div>
         ) : page ? (
@@ -454,23 +463,12 @@ export function AssetShop({
                       {!selling && purchaseQuery.trim() ? m.economy_shop_no_match() : m.economy_no_orders()}
                     </p>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    {before && (
-                      <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(view)}>
-                        {m.economy_first_page()}
-                      </Button>
-                    )}
-                    {page.next && (
-                      <Button
-                        className="ui-control-sm"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(view, page.next)}
-                      >
-                        {m.economy_next_page()}
-                      </Button>
-                    )}
-                  </div>
+                  <VisitedPageNavigation
+                    {...cursorPageNavigation(pages, page.next, (target) => navigate(view, target))}
+                    locale={locale}
+                    section={views[view]()}
+                    busy={busy}
+                  />
                 </>
               ) : (
                 <ShopOffers
