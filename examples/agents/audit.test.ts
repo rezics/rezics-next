@@ -214,6 +214,14 @@ test('reviewing session and presence filters requires progress on both status an
   });
 });
 
+test('private copies need a Collection read for both source checks and a write only to create', () => {
+  const read = 'agent_collections:read';
+  const write = 'agent_collections:write';
+  expect(path('collection_copy_preview', 'public selection').scopes).toEqual([read]);
+  expect(path('collection_create', 'private copy of public selection').scopes).toEqual([read, write]);
+  expect(path('collection_create', 'new list, plan or rule without private conditions').scopes).toEqual([write]);
+});
+
 test('saved rules need only their own families before member execution, and never geographic access', () => {
   const read = 'agent_collections:read';
   const write = 'agent_collections:write';

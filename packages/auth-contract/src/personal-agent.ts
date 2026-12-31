@@ -259,7 +259,9 @@ allow(
   'collection.metadata_history_list',
   'collection.metadata_history_change',
 );
-allow('agent_collections:read', ['collection:create'], 'collection.plan_preview', 'collection.copy_preview');
+allow('agent_collections:read', ['collection:create'], 'collection.plan_preview');
+// The preview checks creation authority and reads only the selected public source placements.
+allow('agent_collections:read', ['collection:create', 'collection:read'], 'collection.copy_preview');
 allow(
   ['agent_library:read', 'agent_collections:read'],
   ['library_entry:list', 'copy:list', 'collection:read', 'collection:update'],
@@ -490,11 +492,13 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     scopes.includes('agent_ratings:read')
   )
     actions.add('rating:vote');
-  // Managed Subject reads, Everything and the private reading marker each need a separate Collection read.
+  // Managed Subject reads, Everything and the private reading marker need a separate Collection read.
+  // Saving a private copy also rechecks its public source. Other lists can be created without this read.
   if (
     scopes.includes('agent_collections:read') &&
     [
       'library_record.list',
+      'collection.create',
       'collection_member.update',
       'subject.get',
       'subject.members',

@@ -84,13 +84,17 @@ const copySelection = {
 };
 const curated = { title, description: description(250), capabilities };
 const privateList = { ...curated, visibility: t.Literal('private') };
-const change = t.Union([
+const newLists = [
   t.Object({ ...curated, visibility, ...presentation }, closed),
   t.Object(
     { title, description: description(2000), visibility, ...presentation, membershipKind: t.Literal('dynamic'), rule },
     closed,
   ),
   t.Object({ ...privateList, plan: t.Array(t.Object({ ...stop, note: t.Optional(note) }, closed), stops) }, closed),
+] as const;
+const createList = t.Union([...newLists]);
+const createListOrCopy = t.Union([
+  ...newLists,
   t.Object(
     {
       ...privateList,
@@ -131,6 +135,7 @@ function checkedRule(input: Static<typeof rule>, audience: Static<typeof visibil
 
 export function collectionsTools(context: AgentContext): AgentTool[] {
   const list = (collectionId: string) => context.kernel().collections({ collectionId });
+  const canCopy = context.canUseAction('collection.create', 'collection:read');
   return [
     tool(
       'collection_list',
@@ -212,8 +217,9 @@ export function collectionsTools(context: AgentContext): AgentTool[] {
     ),
     tool(
       'collection_create',
-      'Create a reviewed curated list, private copy or plan, or dynamic Collection with an explicit rule source. Choose private unless sharing is authorized. Shared creation requires publish access. A saved query can still be preparing.',
-      t.Object({ ...reviewed, change }, closed),
+      'Create a reviewed curated list, private plan or dynamic Collection with an explicit rule source. Choose private unless sharing is authorized. Shared creation requires publish access. A saved query can still be preparing.' +
+        (canCopy ? ' Use copy for a reviewed selection from a public list.' : ''),
+      t.Object({ ...reviewed, change: canCopy ? createListOrCopy : createList }, closed),
       async ({ key, change }) => {
         audience(context, change.visibility);
         const body = 'rule' in change ? { ...change, rule: checkedRule(change.rule, change.visibility) } : change;
