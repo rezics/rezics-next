@@ -7,22 +7,27 @@
   max-width: none;
 }
 
-@media (width >= 48rem) {
-  /* Episodes without a playable stage keep the reader's usual navigation. */
-  [data-slot='sidebar-wrapper']:has(
-    [data-shell-navigation='drawer'],
-    [data-subject-layout='episode'] [data-watch-stage]
-  ) {
-    & [data-shell-desktop-navigation] {
-      display: none;
-    }
+/* Theater reaches the divider. Keep the toggle entirely on the navigation side. */
+[data-slot='sidebar-wrapper']:has([data-video-theater] [data-theater]) {
+  --theater-rail-gutter: 2rem;
 
-    & :is([data-shell-navigation-trigger], [data-open-navigation]) {
-      display: inline-flex;
-    }
+  @media (pointer: coarse) {
+    --theater-rail-gutter: 2.75rem;
+  }
 
-    & [data-shell-script-free-navigation] {
-      display: block;
-    }
+  & [data-shell-rail-toggle] {
+    translate: calc(1px - 100%) 0;
+  }
+
+  & #shell-navigation {
+    padding-inline-end: var(--theater-rail-gutter);
+  }
+
+  & [data-shell-desktop-navigation] {
+    min-width: var(--theater-rail-gutter);
+  }
+
+  & [data-shell-rail-divider][data-collapsed] {
+    inset-inline-start: var(--theater-rail-gutter);
   }
 }

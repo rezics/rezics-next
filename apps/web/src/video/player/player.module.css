@@ -67,7 +67,7 @@
 }
 .player[data-theater] {
   height: min(
-    56.25vw,
+    56.25cqi,
     calc(100dvh - var(--video-top, 0px) - max(var(--bottom-nav-height, 0px), clamp(3rem, 9dvh, 7rem)))
   );
 }
@@ -1093,8 +1093,11 @@ svg.arrow {
       right: 16px;
     }
   }
-  .modes [data-theater-button]:not([data-expand]) {
-    display: none;
+  /* Opening the rail can narrow an active theater. Always leave a way back. */
+  @media (width < 48rem) {
+    .player:not([data-theater]) .modes [data-theater-button]:not([data-expand]) {
+      display: none;
+    }
   }
 
   .surface .read {

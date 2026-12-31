@@ -835,6 +835,11 @@ export const VideoWork: Story = {
   args: { entry: 'trailer' },
   async play({ canvas, canvasElement }) {
     await expect(await canvas.findByRole('button', playTrailer)).toBeVisible();
+    if (window.matchMedia('(width >= 48rem)').matches) {
+      const controls: string[] = [m.shell_collapse_navigation(), m.shell_expand_navigation()];
+      await expect(await canvas.findByRole('button', { name: (name) => controls.includes(name) })).toBeVisible();
+      await expect(canvas.queryByRole('button', { name: m.shell_open_navigation() })).toBeNull();
+    }
     await expect(await canvas.findByRole('link', { name: 'Did anyone spot the second light?' })).toBeVisible();
     await expect(
       canvasElement.querySelector('[data-slot="work-rating-headline"], [data-slot="personal-rating-trigger"]'),

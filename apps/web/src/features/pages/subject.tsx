@@ -3492,14 +3492,11 @@ export function SubjectPage({
                     <PageLayout
                       data-subject-layout={overview && !page.account ? presentation.layout : undefined}
                       data-shell-layout={software || gameOverview || watch ? 'wide' : undefined}
-                      data-shell-navigation={
-                        software || (watch && presentation.layout !== 'episode') ? 'drawer' : undefined
-                      }
                       data-software-layout={software ? '' : undefined}
                       className={cn(
                         'flex w-full flex-col gap-8',
                         chapter && 'mx-auto max-w-3xl gap-5',
-                        watch && 'mx-auto max-w-[71rem] px-3 sm:px-6 sm:pt-5',
+                        watch && 'mx-auto max-w-[71rem] px-3 sm:px-6',
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >

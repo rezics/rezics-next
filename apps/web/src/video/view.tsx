@@ -569,7 +569,6 @@ function Viewer(props: ViewProps) {
       <div
         ref={focus}
         data-slot="video-activation"
-        data-watch-stage={stage ? '' : undefined}
         tabIndex={-1}
         className={props.caption && empty && !file ? 'grid min-w-0 gap-4 pt-3 sm:pt-0' : 'grid min-w-0 gap-4'}
       >

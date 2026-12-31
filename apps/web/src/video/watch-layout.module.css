@@ -18,8 +18,17 @@
   }
 }
 
-.layout:has([data-theater]) > div {
-  padding-block-start: 0;
+@media (width >= 40rem) {
+  .layout {
+    --watch-inset: 1.25rem;
+  }
+  .layout > div:not(:has([data-theater])) {
+    padding-block-start: var(--watch-inset);
+  }
+  /* The player's scroll target can be measured before the page removes its top padding. */
+  .layout [data-theater] {
+    scroll-margin-top: calc(var(--video-top) + var(--watch-inset));
+  }
 }
 
 /* Measure the available page width without the scrollbar. Only the stage leaves the centered column. */

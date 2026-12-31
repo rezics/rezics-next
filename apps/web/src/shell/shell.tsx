@@ -247,11 +247,7 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
   const nonce = useShellStyleNonce();
   return (
     <noscript>
-      <nav
-        aria-label={m.shell_navigation()}
-        className="border-b border-border/60 px-3 py-2 md:hidden"
-        data-shell-script-free-navigation
-      >
+      <nav aria-label={m.shell_navigation()} className="border-b border-border/60 px-3 py-2 md:hidden">
         <GlobalNavigationLinks visit={visit} session={session} surface="script-free" />
       </nav>
       <style nonce={nonce}>{'[data-open-navigation]{display:none!important}'}</style>

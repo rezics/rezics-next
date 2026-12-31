@@ -62,9 +62,10 @@ empty read keeps the work and its return path available.
 
 ## Play and share
 
-On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) extends the picture
-to both edges below the site header. The shared chapter and transcript panel moves alongside
-the title. Gallery expansion stays in the gallery viewer.
+On a standalone Video work, [theater mode](../../../video/watch-layout.tsx) fills the main column
+beside the site sidebar. The sidebar can open and close while the same player stays mounted.
+The shared chapter and transcript panel moves alongside the title when space allows.
+Gallery expansion stays in the gallery viewer.
 
 Play and Show transcript each require the server to authorize the current publication revision.
 An active [Video work](../../../video/player/README.md#leaving-the-picture) can remain in a miniplayer

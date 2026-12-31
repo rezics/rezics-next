@@ -41,8 +41,8 @@ arrows to browse ranges. Selecting **16–20** replaces only the rows below the 
 On [an episode with video](https://storybook.rezics.com/?path=/story/pages-library-anime--episode-with-video),
 **See all** opens the watch panel. Switch between episodes, chapters and the transcript when available.
 Choosing a chapter seeks within the current cut. Opening the list alone starts no playback.
-Close the panel with its close button or Escape. Episodes without a player use the usual site navigation.
-When a wide player needs the space, open site navigation from the header.
+Close the panel with its close button or Escape. Every episode uses the [usual site navigation](../../../apps/web/src/shell/README.md#global-sidebar).
+Collapse the desktop sidebar to give the picture more room. On phones, open navigation from the header.
 
 A [shared episode link](https://storybook.rezics.com/?path=/story/pages-library-anime--direct-episode)
 can open without a list visit. Show the current position and a route to the parent when the episode has
