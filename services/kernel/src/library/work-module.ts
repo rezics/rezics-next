@@ -1,7 +1,7 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
-import { maintenancePartitionPage, advanceMaintenanceSegment } from './maintenance-route-sweep.ts';
+import { maintenancePartitionPage } from './maintenance-route-sweep.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
-import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
+import { PARTITIONS } from '../route/route.ts';
+import { registerLibrarySweep } from './native-maintenance.ts';
 import { purgeExpiredLabelConsolidations } from './label-consolidation.ts';
 import { purgeExpiredEntryAnnotationReviews } from './entry-annotation-correction.ts';
 import { cutoverEntryIncarnationsPage } from './entry-incarnation-cutover.ts';
@@ -33,142 +33,72 @@ export const libraryWorkModule: WorkModule = {
 
 export const ENTRY_INCARNATION_CUTOVER_SWEEP_WORKFLOW = 'library.entryIncarnationCutoverSweep';
 export const ENTRY_INCARNATION_CUTOVER_SCHEDULE = 'library.entryIncarnationCutover.every-10-minutes';
-type IncarnationSweep = { root: string; sequence: number; partition: number; after: string | null };
-
-async function registerEntryIncarnationCutover({ pool, client, clock }: WorkContext) {
-  const page = DBOS.registerStep(
-    (partition: number, after: string | null) =>
-      maintenancePartitionPage(pool, 'entry', partition, after, (partition, after) =>
-        cutoverEntryIncarnationsPage({ pool, client, clock }, { partition, after, limit: 100 }),
-      ),
-    { name: 'library.entryIncarnationCutoverPage', ...COMMAND_STEP_RETRIES },
-  );
-  const continuation = DBOS.registerStep(
-    async (input: IncarnationSweep) => {
-      await client.enqueue(
-        {
-          workflowName: 'library.entryIncarnationCutoverSegment',
-          queueName: 'maintenance',
-          workflowID: `library.entryIncarnationCutover:${input.root}:${input.sequence}`,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        input,
-      );
-    },
-    { name: 'library.entryIncarnationCutoverContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const segment = async (input: IncarnationSweep) => {
-    const { partition, after } = await advanceMaintenanceSegment(input, page);
-    if (partition < 4096) await continuation({ ...input, partition, after, sequence: input.sequence + 1 });
-    return { partition, after };
-  };
-  DBOS.registerWorkflow(segment, { name: 'library.entryIncarnationCutoverSegment' });
-  DBOS.registerWorkflow(() => segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, after: null }), {
-    name: ENTRY_INCARNATION_CUTOVER_SWEEP_WORKFLOW,
-  });
-  await client.applySchedules([
-    {
-      scheduleName: ENTRY_INCARNATION_CUTOVER_SCHEDULE,
-      workflowName: ENTRY_INCARNATION_CUTOVER_SWEEP_WORKFLOW,
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
-}
-
 export const LABEL_CONSOLIDATION_RETENTION_SWEEP_WORKFLOW = 'library.labelConsolidationRetentionSweep';
 export const LABEL_CONSOLIDATION_RETENTION_SCHEDULE = 'library.labelConsolidationRetention.every-10-minutes';
-type ConsolidationSweep = { root: string; sequence: number; partition: number; after: string | null };
-
-async function registerLabelConsolidationRetention({ pool, client, clock }: WorkContext) {
-  const page = DBOS.registerStep(
-    (partition: number, after: string | null) =>
-      maintenancePartitionPage(pool, 'consolidation', partition, after, (partition, after) =>
-        purgeExpiredLabelConsolidations({ pool, clock }, { partition, limit: 100, after }),
-      ),
-    { name: 'library.labelConsolidationRetentionPage', ...COMMAND_STEP_RETRIES },
-  );
-  const continuation = DBOS.registerStep(
-    async (input: ConsolidationSweep) => {
-      await client.enqueue(
-        {
-          workflowName: 'library.labelConsolidationRetentionSegment',
-          queueName: 'maintenance',
-          workflowID: `library.labelConsolidationRetention:${input.root}:${input.sequence}`,
-          workflowIDReusePolicy: 'return-existing',
-        },
-        input,
-      );
-    },
-    { name: 'library.labelConsolidationRetentionContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const segment = async (input: ConsolidationSweep) => {
-    const { partition, after } = await advanceMaintenanceSegment(input, page);
-    if (partition < 4096) await continuation({ ...input, sequence: input.sequence + 1, partition, after });
-    return { partition, after };
-  };
-  DBOS.registerWorkflow(segment, { name: 'library.labelConsolidationRetentionSegment' });
-  DBOS.registerWorkflow(async () => segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, after: null }), {
-    name: LABEL_CONSOLIDATION_RETENTION_SWEEP_WORKFLOW,
-  });
-  await client.applySchedules([
-    {
-      scheduleName: LABEL_CONSOLIDATION_RETENTION_SCHEDULE,
-      workflowName: LABEL_CONSOLIDATION_RETENTION_SWEEP_WORKFLOW,
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
-}
-
 export const ENTRY_ANNOTATION_CORRECTION_RETENTION_SWEEP_WORKFLOW = 'library.entryAnnotationCorrectionRetentionSweep';
 export const ENTRY_ANNOTATION_CORRECTION_RETENTION_SCHEDULE =
   'library.entryAnnotationCorrectionRetention.every-10-minutes';
-type EntryAnnotationCorrectionSweep = { root: string; sequence: number; partition: number; after: string | null };
+type Frontier = { partition: number; after: string | null; selected?: number };
 
-async function registerEntryAnnotationCorrectionRetention({ pool, client, clock }: WorkContext) {
-  const page = DBOS.registerStep(
-    (partition: number, after: string | null) =>
-      maintenancePartitionPage(pool, 'annotation', partition, after, (partition, after) =>
-        purgeExpiredEntryAnnotationReviews({ pool, clock }, { partition, limit: 100, after }),
-      ),
-    { name: 'library.entryAnnotationCorrectionRetentionPage', ...COMMAND_STEP_RETRIES },
-  );
-  const continuation = DBOS.registerStep(
-    async (input: EntryAnnotationCorrectionSweep) => {
-      await client.enqueue(
-        {
-          workflowName: 'library.entryAnnotationCorrectionRetentionSegment',
-          queueName: 'maintenance',
-          workflowID: `library.entryAnnotationCorrectionRetention:${input.root}:${input.sequence}`,
-          workflowIDReusePolicy: 'return-existing',
+async function registerPartitionSweep(
+  context: WorkContext,
+  schedule: string,
+  workflow: string,
+  family: 'entry' | 'consolidation' | 'annotation',
+  read: (partition: number, after: string | null) => Promise<{ next: string | null }>,
+) {
+  await registerLibrarySweep<Frontier>(context, {
+    schedule,
+    workflow,
+    intervalMinutes: 10,
+    start: () => ({ partition: 0, after: null }),
+    onFailure({ selected }) {
+      return selected !== undefined && selected + 1 < PARTITIONS ? { partition: selected + 1, after: null } : null;
+    },
+    async page(input) {
+      delete input.selected;
+      const next = await maintenancePartitionPage(
+        context.pool,
+        family,
+        input.partition,
+        input.after,
+        (partition, after) => {
+          // A failed home stays eligible next tick. Exhausted retries must not starve later homes.
+          input.selected = partition;
+          return read(partition, after);
         },
-        input,
       );
+      return next.nextPartition < PARTITIONS ? { partition: next.nextPartition, after: next.next } : null;
     },
-    { name: 'library.entryAnnotationCorrectionRetentionContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const segment = async (input: EntryAnnotationCorrectionSweep) => {
-    const { partition, after } = await advanceMaintenanceSegment(input, page);
-    if (partition < 4096) await continuation({ ...input, sequence: input.sequence + 1, partition, after });
-    return { partition, after };
-  };
-  DBOS.registerWorkflow(segment, { name: 'library.entryAnnotationCorrectionRetentionSegment' });
-  DBOS.registerWorkflow(async () => segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, after: null }), {
-    name: ENTRY_ANNOTATION_CORRECTION_RETENTION_SWEEP_WORKFLOW,
   });
-  await client.applySchedules([
-    {
-      scheduleName: ENTRY_ANNOTATION_CORRECTION_RETENTION_SCHEDULE,
-      workflowName: ENTRY_ANNOTATION_CORRECTION_RETENTION_SWEEP_WORKFLOW,
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
+}
+
+function registerEntryIncarnationCutover(context: WorkContext) {
+  return registerPartitionSweep(
+    context,
+    ENTRY_INCARNATION_CUTOVER_SCHEDULE,
+    ENTRY_INCARNATION_CUTOVER_SWEEP_WORKFLOW,
+    'entry',
+    (partition, after) => cutoverEntryIncarnationsPage(context, { partition, after, limit: 100 }),
+  );
+}
+
+function registerLabelConsolidationRetention(context: WorkContext) {
+  return registerPartitionSweep(
+    context,
+    LABEL_CONSOLIDATION_RETENTION_SCHEDULE,
+    LABEL_CONSOLIDATION_RETENTION_SWEEP_WORKFLOW,
+    'consolidation',
+    (partition, after) => purgeExpiredLabelConsolidations(context, { partition, limit: 100, after }),
+  );
+}
+
+function registerEntryAnnotationCorrectionRetention(context: WorkContext) {
+  return registerPartitionSweep(
+    context,
+    ENTRY_ANNOTATION_CORRECTION_RETENTION_SCHEDULE,
+    ENTRY_ANNOTATION_CORRECTION_RETENTION_SWEEP_WORKFLOW,
+    'annotation',
+    (partition, after) => purgeExpiredEntryAnnotationReviews(context, { partition, limit: 100, after }),
+  );
 }

@@ -132,35 +132,29 @@ export async function deliverFollowCountApplication(ports: FollowCountDeliveryPo
   await ports.acknowledge(replacement);
 }
 
-/** Keep child identifiers tied to the original page, including when the first
- * home is idle. Every home is sampled and a failed sample still admits all
- * children to independent recovery before the sweep reports the failure. */
-export async function planFollowCountBatches(groups: number[][], sample?: (homes: number[]) => Promise<number[]>) {
-  let pending: Set<number> | undefined;
-  let failure: PromiseRejectedResult | undefined;
-  if (sample) {
-    try {
-      pending = new Set(await sample(groups.flat()));
-    } catch (reason) {
-      failure = { status: 'rejected', reason };
-    }
+/** Sample every home once. A failed sample still admits all homes to
+ * independent recovery before the service reports the failure. */
+export async function planFollowCountBatches(groups: number[][], sample: (homes: number[]) => Promise<number[]>) {
+  try {
+    const pending = new Set(await sample(groups.flat()));
+    const batches = groups.map((group) => group.filter((home) => pending.has(home))).filter((group) => group.length);
+    return { batches, failure: undefined };
+  } catch (reason) {
+    return { batches: groups, failure: { reason } };
   }
-  const batches = groups.flatMap((group) => {
-    const work = pending ? group.filter((home) => pending.has(home)) : group;
-    return work.length ? [{ first: group[0]!, work }] : [];
-  });
-  return { batches, failure };
 }
 
-/** One scheduler segment has at most 93 persisted steps. Native pages stay at
- * 100 keys and the caller persists only a continuation locator. */
+/** One segment handles one bootstrap page of each kind, at most sixteen
+ * account pages of 100 keys and seventy current-source deliveries. */
 export async function runFollowCountPartition(ports: FollowCountPartitionPorts, partition: number): Promise<boolean> {
   let more = false;
   try {
     const targets = await ports.targets(partition),
       discovery = await ports.discover(partition);
     const owner = await ports.owner(partition);
-    more = !targets.complete || !discovery.complete || owner.examined > 0;
+    // A completed empty owner can have a successor. An unfinished owner
+    // with no progress is awaiting terminal erasure and must not spin.
+    more = !targets.complete || !discovery.complete || (owner !== null && (owner.complete || owner.examined > 0));
     const account = await ports.accountKey(partition);
     if (account)
       for (let page = 0; page < 16; page++) {

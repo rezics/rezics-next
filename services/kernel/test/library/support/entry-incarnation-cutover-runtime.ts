@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { createPool } from '../../../src/database/pool.ts';
-import { libraryWorkModule, ENTRY_INCARNATION_CUTOVER_SCHEDULE } from '../../../src/library/work-module.ts';
+import { libraryWorkModule } from '../../../src/library/work-module.ts';
 import { routeOf } from '../../../src/route/route.ts';
-import { createWorkClient } from '../../../src/work/client.ts';
+import { composeLibraryDomain } from '../../../src/composition/library.ts';
+import { installNativeHistoryPreload } from '../../../src/composition/preload.ts';
+import { workerTestEnv } from '../../support/worker-env.ts';
+import { createNativeLibraryWorkClient } from './native-library-fixture-binding.ts';
 import { composeWork } from '../../../src/composition/work.ts';
 import { observeRetentionQueries } from './native-query-observer.ts';
 
@@ -28,7 +31,9 @@ if (import.meta.main) {
   const [mode, executorId, timePath] = process.argv.slice(2);
   if (!executorId || !timePath) throw new Error('Cutover runtime requires executor identity and clock file');
   const pool = createPool(process.env.DATABASE_URL!);
-  const client = await createWorkClient(process.env.DATABASE_URL!);
+  installNativeHistoryPreload();
+  composeLibraryDomain({ pool });
+  const client = await createNativeLibraryWorkClient(pool);
   let parked = false;
   let sourceBarrier: Promise<void> | undefined;
   pool.connect = new Proxy(pool.connect, {
@@ -73,9 +78,8 @@ if (import.meta.main) {
     databaseUrl: process.env.DATABASE_URL!,
     executorId,
     clock: () => new Date(Number(readFileSync(timePath, 'utf8'))),
-    env: {},
+    env: workerTestEnv(),
   });
-  await client.pauseSchedule(ENTRY_INCARNATION_CUTOVER_SCHEDULE);
   await work.launch();
   console.log('worker-ready');
   process.once(

@@ -10,10 +10,7 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
-import { CANONICAL_SOURCE_WORKFLOW } from '../../src/library/canonical-source-store.ts';
-import { readOwnerIndexWorkFrontier } from '../../src/library/owner-index.ts';
-import { nextOwnerPin } from '../../src/library/owner-index-metadata.ts';
-import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
+import wakeOwner from '../../src/library/owner-index-wake.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
@@ -327,8 +324,24 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await f.request(as, 'GET', `/v1/libraryImports/bangumi/${bangumi.uploadId}`)).status).toBe(401);
   await startWorker();
   await terminal(as.accountId);
-  await syncTotals();
+  // Feedback purge has its own event. Only its actual projection may withdraw the report here.
+  const totalsDeadline = Date.now() + 30_000;
+  while ((await totals()).readers !== 0) {
+    if (Date.now() >= totalsDeadline) throw new Error('Native reading totals did not observe the withdrawal');
+    await Bun.sleep(50);
+  }
   expect(await totals()).toMatchObject({ readers: 0, noWarnings: 0, moods: [] });
+  expect(
+    (
+      await f.db.admin.query(
+        `SELECT w.workflow_uuid FROM core.history_event_consumer r
+     JOIN dbos.workflow_status w ON w.workflow_uuid=r.workflow_id
+     WHERE r.partition_no=$1 AND r.consumer IN ('library_reading_totals','library_member_listing','library_collection_listing')
+     LIMIT 1`,
+        [partitionOf(routeOf(as.accountId)!)],
+      )
+    ).rows,
+  ).toEqual([]);
   for (const table of [
     'reading_feedback',
     'fic',
@@ -535,16 +548,8 @@ test('default native erasure releases the logical Everything registration and re
   const subjectId = await f.subject();
   await f.json(as, 'PUT', `/v1/libraryEntries/${subjectId}`, 201, { state: 'planned' });
   await startWorker();
-  for (let turn = 0; turn < 24; turn++) {
-    const ownerFrontier = await readOwnerIndexWorkFrontier(f.db.pool, accountId);
-    const metadata = ownerFrontier?.phase === 'ready';
-    if (metadata && (await nextOwnerPin(f.db.pool, accountId)) === undefined) break;
-    const handle = await f.client.enqueue(
-      { workflowName: OWNER_INDEX_WORKFLOW, queueName: 'workflows', workflowID: crypto.randomUUID() },
-      { accounts: [accountId], frontier: ownerFrontier, metadata },
-    );
-    await handle.getResult();
-  }
+  // Wake the existing native owner head early. Its final committed step owes the logical Source.
+  await wakeOwner.run(f.db.pool, { route, account_id: accountId });
   const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
   const incarnation = `${collectionId}:everything`;
   const partition = partitionOf(route);
@@ -552,18 +557,25 @@ test('default native erasure releases the logical Everything registration and re
     { route, collectionId, incarnation, scope: 'private_builtin' },
     { accountId },
   );
-  let sourceState: unknown;
-  for (let turn = 0; turn < 40; turn++) {
-    const handle = await f.client.enqueue(
-      { workflowName: CANONICAL_SOURCE_WORKFLOW, queueName: 'workflows', workflowID: crypto.randomUUID() },
-      { accounts: [accountId], collectionId },
-    );
-    sourceState = await handle.getResult();
-    if (sourceState === 'ready') break;
-    // Default maintenance can win the same native capture or registration fence.
-    if (sourceState === 'unavailable') await Bun.sleep(100);
+  const sourceDeadline = Date.now() + 60_000;
+  while (
+    !(
+      await f.db.admin.query('SELECT 1 FROM library.canonical_source_head WHERE (route,collection_id)=($1,$2)', [
+        route,
+        collectionId,
+      ])
+    ).rowCount
+  ) {
+    if (Date.now() >= sourceDeadline) throw new Error('Default owner index failed to publish logical Everything');
+    await Bun.sleep(50);
   }
-  expect(sourceState).toBe('ready');
+  expect(
+    (
+      await f.db.admin.query(
+        "SELECT name FROM dbos.workflow_status WHERE name IN ('library.ownerIndex','library.canonicalSource') LIMIT 1",
+      )
+    ).rows,
+  ).toEqual([]);
   const {
     rows: [logical],
   } = await f.db.pool.query<{ captureId: string; registration: string; released: boolean }>(
@@ -601,9 +613,24 @@ test('default native erasure releases the logical Everything registration and re
     ).rows[0];
   expect(await logicalStructure()).toEqual({ head: true, generation: true, sourceReference: true, scope: true });
 
+  // Leave both claimed and unclaimed native work across the 50-row removal boundary.
+  await f.db.admin.query(
+    `INSERT INTO library.canonical_source_job(route,account_id,collection_id,pending,attempt,due_at)
+     SELECT $1,$2,k,i%2=0,CASE WHEN i%2=1 THEN gen_random_uuid() END,clock_timestamp()+interval '1 hour'
+     FROM unnest($3::uuid[]) WITH ORDINALITY AS keys(k,i)`,
+    [route, accountId, Array.from({ length: 51 }, () => newId(route))],
+  );
   const erasure = await deletePersona(f.options, as);
   expect(erasure.accountId).toBe(accountId);
   await terminal(as.accountId);
+  expect(
+    (
+      await f.db.admin.query('SELECT 1 FROM library.canonical_source_job WHERE route=$1 AND account_id=$2 LIMIT 1', [
+        route,
+        accountId,
+      ])
+    ).rows,
+  ).toEqual([]);
   expect(await logicalStructure()).toEqual({ head: false, generation: false, sourceReference: false, scope: false });
   for (const table of ['native_source_capture', 'native_source_receipt', 'native_source_hold'])
     expect(

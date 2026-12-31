@@ -36,7 +36,7 @@ export interface TypePreparationEvidence {
   readonly reservationId: string | null;
 }
 
-/** Persisted with the native page checkpoint/outbox, before enqueue; never contains source text. */
+/** Rebuilt from the native page checkpoint and header. Never contains source text. */
 export interface TypePreparationIntent {
   readonly evidence: TypePreparationEvidence;
   readonly chunk: number;

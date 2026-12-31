@@ -113,8 +113,8 @@ values, revision, pins and timestamps. GET never stamps. This API slice does not
 or retained-profile readiness as migrated.
 
 **Native incarnation repair.** `entry-incarnation-cutover.ts` exports the private
-`cutoverEntryIncarnationsPage({pool,clock?},{partition,after,limit})`. A partition is 0–4095 and a raw page limit is
-1–100. The optional internal `client` dependency reuses the worker's existing DBOS client. Discovery checks the
+`cutoverEntryIncarnationsPage({pool,client,clock?},{partition,after,limit})`. A partition is 0–4095 and a raw page limit is
+1–100. The worker passes its bound `client` for the Core operational transaction. Discovery checks the
 current native partition and materializes at most the requested number of live primary keys in
 `(route,account_id,subject_id)` order, including non-null and subsequently ineligible rows. No NULL-only index,
 global count or owner enumeration is required. A full page resumes after its last raw key; an underfull page ends
@@ -132,13 +132,14 @@ It allocates no user sequence, receipt, command transaction identity, event or p
 stay byte-equal. Account T, absent custody and unavailable partitions remain pending under their existing owners;
 repair supplies neither account revival nor a cleanup acknowledgement. An exact-source CAS loser is pending too.
 
-The single default `libraryWorkModule` registers `library.entryIncarnationCutover.every-10-minutes` on the existing
-maintenance queue, with UTC cron and no automatic backfill. Each segment performs at most 100 bounded page steps;
-an unfinished routing frontier continues with deterministic root/sequence workflow IDs in existing DBOS history.
-Native commit before checkpoint is replay-safe. Every new scheduled sweep starts at partition zero rather than a
-permanent highwater, so moved/fenced partitions, CAS losers and behind-frontier changes can be recovered. This is
-technical identity repair, not owner-sequence, profile, canonical-index or full Library readiness. New native fills
-already allocate non-null IDs and updates preserve them; fresh-request guard enforcement uses the locked current
+The default `libraryWorkModule` installs `library.entryIncarnationCutover.every-10-minutes` on the native
+maintenance schedule. The next UTC tick or a trusted wake starts a pass from partition zero. A route-leading
+seek skips empty partitions. Each turn reads at most one raw page and holds the next key only in memory.
+The schedule row stores the UTC slot and lease. It carries no owner, entry, result or failure data.
+If the worker stops before or after a native commit, the next lease holder starts at the first indexed route.
+The guarded update preserves a committed incarnation. Each fresh pass revisits moved or fenced partitions,
+CAS losers and rows arriving behind the frontier. This repair makes no claim about profile or index readiness.
+New native fills allocate non-null IDs and updates preserve them. Guard enforcement uses the locked current
 row as described above. Owner GET reads expose the actual stored guard and never stamp it.
 
 Existing first-scope concealment, Everything support from other live facts, the 18 legacy outcome pairs, and

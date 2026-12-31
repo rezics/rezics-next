@@ -46,7 +46,12 @@ link and that person's action, seat and curator rows. The issuing workspace keep
 its [allocated entry IDs](workspace-issue.sql) until owner erasure. A notebook recipient
 keeps imported content after the private source association is erased. A new
 import locks the actual source account and rejects a missing or terminal owner.
-Shelf maintenance scratch and rebuild intents retire after sealing. Session
+Shelf maintenance scratch and rebuild intents retire after sealing. The
+[maintenance root page](erasure-maintenance-roots.sql) also removes up to 50
+canonical Source job keys, including leased rows. Two title controls and at
+most 48 shelf runs share its 100-key budget. A delayed worker settles only
+its existing token. Another wake requires a live account fence. The final
+probe checks the same owner prefix even after a lost acknowledgement. Session
 and entry derivatives drain after their writers. Owner controls retire last.
 
 The terminal worker waits for exact Source custody. Logical Everything work

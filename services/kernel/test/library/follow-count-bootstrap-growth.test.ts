@@ -76,16 +76,16 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       return result;
     }
     const report = await checkGrowth(world.native.growth, {
-      name: 'Follow native bounded bootstrap first page and same-client continuation',
+      name: 'Follow native bounded bootstrap first page and committed owner cursor',
       scales,
       warmups,
       repetitions,
       bounds: { statements: 'constant', rows: 'constant', blocks: 'logarithmic' },
       includeBackends: true,
       // runOperationalTransaction commits the read-only authority clock first,
-      // then one serializable owner page with its continuation on the same client.
-      // Include the transaction-local scan settings before both ordered reads.
-      attempts: { commands: 2, serialStatements: [1, 10] },
+      // then the fence, scan settings, owner read and lock, coverage, upper
+      // key read and update, and one page that also commits the next cursor.
+      attempts: { commands: 2, serialStatements: [1, 8] },
       async grow(_db, scale) {
         // A complete signed scale can outlive the previous access token.
         // Obtain ordinary credentials for the same identities before use.

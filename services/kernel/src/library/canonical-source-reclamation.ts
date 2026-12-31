@@ -1,19 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { enqueueCanonicalSource } from './canonical-source-queue.ts';
+import { randomUUID } from 'node:crypto';
 import { sumBounds } from '@rezics/bounds';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
 import { commandTime } from '../command/command.ts';
-import { enqueueIntent, runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
+import { runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
 import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import { libraryScopeSourceKey } from '../semantic/identity-scope-closure.ts';
 import type { WorkContext } from '../work/registry.ts';
-import {
-  CANONICAL_SOURCE_WORKFLOW,
-  canonicalObservationDigest,
-  type CanonicalBasis,
-} from './canonical-source-store.ts';
+import { canonicalObservationDigest, type CanonicalBasis } from './canonical-source-store.ts';
 import { curatedDispositions, type CuratedOwner, type DetachedSlot } from './canonical-source-disposition.ts';
 import { workStepDeadline } from './collection-command-work.ts';
 import { NativeCollectionWork } from './collection-native-work.ts';
@@ -193,13 +190,7 @@ export async function reclaimCuratedSourcePage(
           basis,
         );
         if (!progress) return false;
-        const id = createHash('sha256').update(JSON.stringify(progress)).digest('hex');
-        await enqueueIntent(tx, {
-          queue: 'maintenance',
-          workflowName: CANONICAL_SOURCE_WORKFLOW,
-          workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:reclaim:${id}`,
-          input: { accounts: [account], collectionId: input.collectionId },
-        });
+        await enqueueCanonicalSource(tx, account, input.collectionId);
         return true;
       },
     );

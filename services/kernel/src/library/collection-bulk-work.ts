@@ -1,3 +1,4 @@
+import { registerLibrarySweep } from './native-maintenance.ts';
 import type { ResourceReader } from '../resource/reader.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { isDeepStrictEqual } from 'node:util';
@@ -525,53 +526,22 @@ export async function registerCollectionBulkWork(context: WorkContext) {
       },
     },
   ]);
-  const expiry = DBOS.registerStep(
-    async (from: number): Promise<number | boolean> => {
-      const route = await nextMaintenanceRoute(pool, 'bulk', from);
-      if (route === undefined) return ROUTES;
+  await registerLibrarySweep<{ from: number; selected?: number }>(context, {
+    schedule: 'library.collectionBulk.expiry.every-10-minutes',
+    workflow: 'library.collectionBulkExpirySweep',
+    intervalMinutes: 10,
+    start: () => ({ from: 0 }),
+    onFailure({ selected }) {
+      return selected !== undefined && selected + 1 < ROUTES ? { from: selected + 1 } : null;
+    },
+    async page(input) {
+      delete input.selected;
+      const route = await nextMaintenanceRoute(pool, 'bulk', input.from);
+      if (route === undefined) return null;
+      input.selected = route;
       const more = await expireCollectionBulkPage({ pool, clock }, route);
-      return more ? route : route + 1;
+      if (more) return { from: route };
+      return route + 1 < ROUTES ? { from: route + 1 } : null;
     },
-    { name: 'library.collectionBulk.expiryPage', ...COMMAND_STEP_RETRIES },
-  );
-  type Sweep = { root: string; route: number; segment: number };
-  const continueSweep = DBOS.registerStep(
-    async (input: Sweep) =>
-      enqueueAndDiscardHandle(() =>
-        client.enqueue(
-          {
-            workflowName: 'library.collectionBulkExpirySegment',
-            workflowID: `${input.root}:bulk-expiry:${input.segment}`,
-            workflowIDReusePolicy: 'return-existing',
-            queueName: 'maintenance',
-          },
-          input,
-        ),
-      ),
-    { name: 'library.collectionBulk.expiryContinue', ...COMMAND_STEP_RETRIES },
-  );
-  const sweep = async (input: Sweep) => {
-    let route = input.route;
-    for (let n = 0; n < 100 && route < ROUTES; n++) {
-      const next = await expiry(route);
-      // Older completed steps recorded whether the requested route had children left.
-      if (typeof next === 'number') route = next;
-      else if (!next) route++;
-    }
-    if (route < ROUTES) await continueSweep({ ...input, route, segment: input.segment + 1 });
-  };
-  DBOS.registerWorkflow(sweep, { name: 'library.collectionBulkExpirySegment' });
-  DBOS.registerWorkflow(() => sweep({ root: DBOS.workflowID!, route: 0, segment: 0 }), {
-    name: 'library.collectionBulkExpirySweep',
   });
-  await client.applySchedules([
-    {
-      scheduleName: 'library.collectionBulk.expiry.every-10-minutes',
-      workflowName: 'library.collectionBulkExpirySweep',
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
 }

@@ -185,5 +185,5 @@ export async function bootstrapNextFollowCountOwner(deps: CountRuntime, partitio
         )
       ).rows[0],
   );
-  return owner ? bootstrapFollowCountOwner(deps, owner.account_id) : { examined: 0, complete: true };
+  return owner ? bootstrapFollowCountOwner(deps, owner.account_id) : null;
 }

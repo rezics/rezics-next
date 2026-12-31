@@ -11,7 +11,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import type { WorkContext } from '../work/registry.ts';
-import { selectedCost, SELECTED_COST } from '../work/selected-runtime-cost.ts';
+import { selectedCost } from '../work/selected-runtime-cost.ts';
 import headers from './canonical-shared-heads.sql';
 import { CANONICAL_SOURCE_RECEIVING_COST } from './canonical-source-bounds.ts';
 import { canonicalObservationDigest } from './canonical-source-store.ts';
@@ -27,14 +27,12 @@ import { accountSourceIdentity, nativeSourceFence } from './native-source-fence.
 
 const width = 20;
 type Cursor = { updatedAt: string; route: number; collectionId: string };
-export type SharedSweep = { root: string; sequence: number; cutoff: string; after: Cursor };
+export type SharedSweep = { cutoff: string; after: Cursor };
 
-export function sharedSweep(root: string, at: Date, lane: 'recent' | 'recovery'): SharedSweep {
+export function sharedSweep(at: Date, lane: 'recent' | 'recovery'): SharedSweep {
   // Scheduling time bounds discovery only. The full pass also covers slow
   // commits, downtime and changes to a registration without a header edit.
   return {
-    root,
-    sequence: 0,
     cutoff: at.toISOString(),
     after: {
       updatedAt: lane === 'recent' ? new Date(at.getTime() - 120_000).toISOString() : '-infinity',
@@ -245,40 +243,4 @@ export async function wakeSharedHead(context: WorkContext, collectionId: string,
       return;
     throw error;
   }
-}
-
-export async function runSharedSegment(
-  input: SharedSweep,
-  discover: (sweep: SharedSweep) => ReturnType<typeof discoverSharedHeads>,
-  wake: (collectionId: string) => Promise<void>,
-  resume: (sweep: SharedSweep) => Promise<void>,
-) {
-  let sweep = input;
-  for (let examined = 0; examined < 100; examined += width) {
-    const { ids, next } = await discover(sweep);
-    if (ids.length > width) throw new TypeError('Shared Source page exceeds the funded prefix');
-    for (const id of ids) await wake(id);
-    if (!next) return;
-    sweep = { ...sweep, after: next };
-  }
-  await resume({ ...sweep, sequence: sweep.sequence + 1 });
-}
-
-/** The cursor is the only new retained input. Reserve the standalone SDK
- * transaction even after a whole segment of skips or a replay. */
-export async function continueSourceSweep(input: { root: string; sequence: number }, context: WorkContext) {
-  if (Buffer.byteLength(JSON.stringify(input)) > 4096) throw new TypeError('Invalid Source sweep locator');
-  const cost = sumBounds(SELECTED_COST().transaction, SELECTED_COST().enqueue, SELECTED_COST().rollback);
-  const ledger = new CollectionSourceLedger({ reservationId: randomUUID(), remaining: cost }, workStepDeadline());
-  await ledger.bounded(cost, () =>
-    context.client.enqueue(
-      {
-        workflowName: 'library.canonicalSourceSweepSegment',
-        queueName: 'maintenance',
-        workflowID: `library.canonicalSourceSweep:${input.root}:${input.sequence}`,
-        workflowIDReusePolicy: 'return-existing',
-      },
-      input,
-    ),
-  );
 }

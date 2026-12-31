@@ -43,14 +43,26 @@ export async function inspectNativeLabelCollections(
       [account.partition, ownedCollectionIds],
     ),
     database.query<LibraryLabelsInspection['collectionWork'][number]>(
-      `SELECT event.data->>'collectionId' AS "collectionId", workflow.name AS kind, workflow.status AS state
+      `SELECT event.data->>'collectionId' AS "collectionId", work.kind, work.state
          FROM core.outbox AS event
-         JOIN dbos.workflow_status AS workflow ON workflow.workflow_uuid=event.id::text
+         JOIN LATERAL (
+           SELECT r.consumer AS kind,r.state FROM core.history_event_consumer r
+           WHERE (r.partition_no,r.position,r.event_seq)=(event.partition_no,event.position,event.event_seq)
+             AND r.consumer='library_collection_listing'
+             AND r.workflow_id=concat_ws(':','fx',event.epoch,event.partition_no,event.position,event.event_seq,r.consumer)
+             AND (r.coordinate_only OR EXISTS (
+               SELECT 1 FROM library.native_projection j
+               WHERE (j.partition_no,j.consumer,j.position,j.event_seq,j.epoch)=
+                     (r.partition_no,r.consumer,r.position,r.event_seq,event.epoch)
+             ))
+           UNION ALL
+           SELECT workflow.name,workflow.status FROM dbos.workflow_status AS workflow
+           WHERE workflow.workflow_uuid=event.id::text AND workflow.name='library.collectionListing'
+         ) work ON true
         WHERE event.partition_no=$1
           AND event.type='com.rezics.library.collection.listing.changed.v1'
           AND event.subject=ANY($2::text[])
           AND event.data->>'collectionId'=ANY($2::text[])
-          AND workflow.name='library.collectionListing'
         ORDER BY event.position, event.event_seq`,
       [account.partition, ownedCollectionIds],
     ),

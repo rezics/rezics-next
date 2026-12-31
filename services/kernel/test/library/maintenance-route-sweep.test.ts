@@ -4,16 +4,18 @@ import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { historyExecutionPort } from '../../src/history/application/index.ts';
-import { advanceMaintenanceSegment } from '../../src/library/maintenance-route-sweep.ts';
+import { maintenancePartitionPage } from '../../src/library/maintenance-route-sweep.ts';
+import { runLibrarySweep } from './support/native-maintenance.ts';
+import { observeRetentionQueries } from './support/native-query-observer.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
-import { newId, PARTITIONS, ROUTES } from '../../src/route/route.ts';
+import { newId, ROUTES } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';
 import { workExecutionPort } from '../../src/work/selected-runtime.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 
-test('empty maintenance sources finish in one durable step and a sparse sweep visits its real route', async () => {
+test('empty Library lanes settle at the next UTC slot without SDK copies and sparse expiry retries the same page', async () => {
   const database = await openIsolatedDatabase();
   const pool = createPool(database.url);
   installNativeHistoryPreload();
@@ -23,34 +25,61 @@ test('empty maintenance sources finish in one durable step and a sparse sweep vi
     workExecutionPort(),
     historyExecutionPort,
   );
+  const clock = () => new Date('2026-01-01T12:05:15Z');
+  const routes: number[] = [];
+  let failNext = false;
+  await observeRetentionQueries(pool, ({ sql, values }) => {
+    if (!sql.includes('SELECT route FROM library.bulk_operation WHERE route >= ')) return;
+    routes.push(Number(values[0]));
+    if (failNext) {
+      failNext = false;
+      throw Object.assign(new Error('Retry a transient read'), { code: '40001' });
+    }
+  });
+  await client.applySchedules([
+    {
+      scheduleName: 'library.collectionBulk.expiry.every-10-minutes',
+      workflowName: 'library.collectionBulkExpirySweep',
+      queueName: 'maintenance',
+      schedule: '*/10 * * * *',
+      cronTimezone: 'UTC',
+      automaticBackfill: false,
+    },
+  ]);
   const work = await composeWork([libraryWorkModule], {
     pool,
     client,
+    clock,
     databaseUrl: database.url,
     env: workerTestEnv(),
     executorId: crypto.randomUUID(),
   });
-  async function run(workflowName: string) {
-    const workflowID = crypto.randomUUID();
-    const handle = await client.enqueue({ workflowName, queueName: 'maintenance', workflowID });
-    await handle.getResult({ pollingIntervalMs: 25 });
-    return (await client.listWorkflowSteps(workflowID))!.map(({ name, output }) => ({ name, output }));
-  }
+  const run = (schedule: string) => runLibrarySweep({ pool, clock }, schedule);
+  const bulk = 'library.collectionBulk.expiry.every-10-minutes';
+  const lanes = [
+    bulk,
+    'library.entryIncarnationCutover.every-10-minutes',
+    'library.labelConsolidationRetention.every-10-minutes',
+    'library.entryAnnotationCorrectionRetention.every-10-minutes',
+    'library.canonicalSource.every-10-minutes',
+    'library.canonicalSource.shared.every-minute',
+    'library.canonicalSource.shared.recovery',
+    'library.membersPreparation.every-10-minutes',
+    'library.typePreparation.every-minute',
+    'library.shelfMaintenance.every-10-minutes',
+  ];
   try {
     await work.launch();
-    const bulk = 'library.collectionBulkExpirySweep';
-    const expiry = 'library.collectionBulk.expiryPage';
-    expect(await run(bulk)).toEqual([{ name: expiry, output: ROUTES }]);
-    for (const kind of [
-      'entryIncarnationCutover',
-      'labelConsolidationRetention',
-      'entryAnnotationCorrectionRetention',
-    ]) {
-      const counts = kind === 'entryIncarnationCutover' ? { stamped: 0, pending: 0 } : { removed: 0 };
-      expect(await run(`library.${kind}Sweep`)).toEqual([
-        { name: `library.${kind}Page`, output: { examined: 0, ...counts, next: null, nextPartition: PARTITIONS } },
-      ]);
-    }
+    await Promise.all(
+      lanes.map(async (schedule) => {
+        expect(await client.getSchedule(schedule)).toBeFalsy();
+        const next = await run(schedule);
+        const minute = schedule.endsWith('every-minute') ? '06' : schedule.endsWith('recovery') ? '13' : '10';
+        expect(next).toEqual(new Date(`2026-01-01T12:${minute}:00Z`));
+      }),
+    );
+    expect(routes).toEqual([0]);
+    routes.length = 0;
     const route = ROUTES - 7,
       operation = newId(route);
     await pool.query(
@@ -59,10 +88,10 @@ test('empty maintenance sources finish in one durable step and a sparse sweep vi
        VALUES ($1, $2, $3, '{}', '{}', '{}', repeat('a', 64), 0, 'preview', now(), now() + interval '5 min', now() + interval '1 day')`,
       [route, operation, newId(route)],
     );
-    expect(await run(bulk)).toEqual([
-      { name: expiry, output: route + 1 },
-      { name: expiry, output: ROUTES },
-    ]);
+    failNext = true;
+    await run(bulk);
+    expect(routes).toEqual([0, 0, route + 1]);
+    expect((await pool.query("SELECT name FROM dbos.workflow_status WHERE name LIKE 'library.%'")).rows).toEqual([]);
     expect(
       (
         await pool.query('SELECT 1 FROM library.bulk_operation WHERE route = $1 AND operation_id = $2', [
@@ -82,18 +111,20 @@ test('empty maintenance sources finish in one durable step and a sparse sweep vi
   }
 }, 120_000);
 
-test('segments resume old local cursors before seeking from the next partition', async () => {
-  const seen: [number, string | null][] = [];
-  const frontier = await advanceMaintenanceSegment({ partition: 8, after: null }, async (partition, after) => {
-    seen.push([partition, after]);
-    if (seen.length === 1) return { next: 'retained' };
-    if (seen.length === 2) return { next: null };
-    return { next: null, nextPartition: PARTITIONS };
-  });
-  expect(seen).toEqual([
-    [8, null],
-    [8, 'retained'],
-    [9, null],
-  ]);
-  expect(frontier).toEqual({ partition: PARTITIONS, after: null });
+test('a retained local cursor is read before any sparse route seek', async () => {
+  const result = await maintenancePartitionPage(
+    {
+      connect: () => {
+        throw new Error('Unexpected route discovery');
+      },
+    } as never,
+    'entry',
+    8,
+    'retained',
+    async (partition, after) => {
+      expect([partition, after]).toEqual([8, 'retained']);
+      return { next: null };
+    },
+  );
+  expect(result).toEqual({ nextPartition: 9, next: null });
 });

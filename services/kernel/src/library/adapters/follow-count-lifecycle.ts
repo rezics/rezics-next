@@ -6,8 +6,8 @@ export { FOLLOW_COUNT_ACCOUNT_EVENTS } from '../contract/index.ts';
 
 import { lockCountOwner, type CountRuntime } from './follow-count-source.ts';
 
-/** The real Effect.admit client commits owner admission before enqueue and relay checkpoint.
- * Event ID deduplicates keyed replay; event time, never workflow time, ages the item. */
+/** The relay transaction admits native work and advances its checkpoint atomically.
+ * Event ID deduplicates replay and event time ages the item. */
 export async function admitFollowCountAccount(client: PoolClient, event: CloudEvent) {
   const type = FOLLOW_COUNT_ACCOUNT_EVENTS.find((type) => type === event.type);
   if (

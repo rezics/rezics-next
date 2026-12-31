@@ -17,18 +17,23 @@ account/follow state under the existing account writer barrier, updates desired 
 revision when eligibility changes. Per-edge revisions survive partition moves as row data. Timestamps and transaction
 UUIDs do not order replacements. Retain negative delivery rows until terminal erasure; no transition history is needed.
 
-DBOS effects are wake-ups. Every delivery attempt invokes native current-source reconciliation, including a positive
-first application; it never replays a saved positive or a `+1` delta. Release the source client before invoking the
-native target command. Acknowledgement clears pending work only if the acknowledged revision is still current;
-otherwise newer work remains pending. A crash after target commit retries idempotently. SQL owns current work and
-acknowledgements, rather than a completed DBOS step's saved result. Native routing still rejects moved/fenced partitions.
+Every delivery attempt reconciles the current source, including a positive first application. Release the source
+client before invoking the native target command. Acknowledgement clears pending work only if the acknowledged
+revision is still current. A crash after target commit retries idempotently from the native pending index.
+Native routing still rejects moved or fenced partitions.
+
+The [follow activity consumer](../../../services/kernel/src/library/follow-activity-work.ts) advances one
+committed follow change per turn. Before each [Content inventory page](../../../services/kernel/src/content/feed-delivery.ts),
+it renews the native event lease, reopens the current follow and verifies its eligible inverse. Redirects change
+the inverse destination while inventory stays with the original target. The worker retains the cursor in memory
+and retries transient failures on that page. An interrupted event can repeat up to sixteen pages of 128 candidates
+and deliver at most 2,000 references per pass. Viewer-home writes are idempotent.
 
 Every active/suspended/fenced/terminal account state change commits its outbox event in the transition's own
-transaction. Library does not install a trigger on Access account state. Its effect admits the account maintenance
-item through `Effect.admit`, using the event's `time` as the item's change time, before the workflow is enqueued and
-before the relay checkpoint advances. An event is acknowledged only once its item exists; queued, pending or failed
-workflows therefore leave an unprocessed item. The shared `Effect.admit` ABI and relay ordering are owned by Accounts; Library registers its own
-account-work admission on that real delivered hook. Kernel records each relay consumer's oldest pending envelope time and observation time in
+transaction. The Library `library_follow_count_account` native effect admits suspension, reinstatement and operator
+fence changes in the relay transaction. The event ID deduplicates replay. The event time ages the pending account
+row. Its admission and the consumer receipt transfer commit before any page can observe the work. Terminal
+deletion uses the separate Library erasure participant. Kernel records each relay consumer's oldest pending envelope time and observation time in
 `core.consumer_lag`; `readConsumerLag` reads that row and `consumerReady` reports false for missing, stale or old
 pending work. Readiness requires Library's oldest unprocessed item age and `consumerReady` for the `effects` consumer
 to each remain within five minutes of the change. Suspension/reactivation pages only that account's own follows in stable
@@ -111,10 +116,26 @@ simultaneously current population. The gate covers every installed source partit
 ones with no previously delivered followers. An unrelated unfinished follow-count job may close this projection's
 gate for all targets; unrelated projections have separate health.
 
-Durable source work is the truth for unfinished changes: unrelayed pair work, running/failed/exhausted DBOS retries,
-unfinished account-state and erasure pages, and target acknowledgements still owed. Coalescing, retry, leases and
-heartbeats preserve the oldest uncompleted change timestamp. Index pending work by oldest time. An enqueue checkpoint
-or a completed source page is not delivery completion.
+Durable source work tracks pending pairs, unfinished account-state and erasure pages, and target acknowledgements
+still owed. Coalescing, retry, leases and heartbeats preserve the oldest uncompleted change timestamp. Index
+pending work by oldest time. A source page can finish while its target acknowledgements remain pending.
+
+The [native page service](../../../services/kernel/src/library/adapters/follow-count-work.ts) claims a 15-second
+database lease and renews it during work. Its first turn checks coverage immediately. Each subsequent sweep
+starts on a ten-second cadence and coalesces elapsed ticks during a long pass. A turn seeks up to 32 installed
+homes after the last partition. Four lanes each visit at most eight homes in order. A failed idle or page
+observation falls back to individual work. A failed home leaves other homes free to advance. Temporary failures
+use the shared command retry policy, then the next sweep can rediscover unfinished rows.
+
+Between sweep pages the service gives up to four homes another turn. It seeks the next committed account-work
+partition by index, returning to the beginning after the last partition. An idle worker polls every 250 ms.
+The [scheduler](../../../services/kernel/src/library/adapters/follow-count-scheduler.ts) retains only partition
+numbers, retry times and attempt counts. The native account reader also keeps one volatile
+`(oldest_pending_at, route, account_id)` seek key per active home. It wraps after the last key
+so an account awaiting terminal disposal cannot monopolize its partition. A restart recovers
+from the native indexes and committed cursors. The health check always samples the oldest pending change.
+Each home advances one target page, one discovery page, one owner page, at most sixteen account pages and
+seventy deliveries before its health sample. A new worker renews coverage across every installed home.
 
 Sample the oldest uncompleted change and sampling time per installed source partition, including an explicit idle
 sample. For sample time `s`, oldest pending time `o` and request time `t`, use the conservative bound
@@ -130,12 +151,11 @@ can observe all 4,096 source partitions at the same instant. It locks the placem
 health root, then takes a fresh statement snapshot. Every home must be open with source and target bootstrap
 complete. All 4,369 tree nodes must have their exact membership, readiness, prior sample and no pending age.
 Indexed probes must find no incomplete owner, pending pair, account work or unfinished local terminal source.
-The durable step returns one boolean. It reduces the two fixed metadata sets in place, with one extra home as
-an overflow guard and no page of Follow records. Four SQL statements including transaction control replace 41
-home pages and 163 sample calls (1,834 statements before workflow bookkeeping). The sweep updates one root
-without locking any partition head. On contention, incomplete coverage, outstanding work or failure the ordinary
-sweep still samples groups of up to 32 homes and maintains their individual evidence. A failed attempt remains
-visible after recovery.
+The sampler returns one boolean. It reduces the two fixed metadata sets in place, with one extra home as an
+overflow guard and no page of Follow records. Its four SQL statements including transaction control update one
+root without locking any partition head. On contention, incomplete coverage, outstanding work or failure the
+ordinary sweep samples groups of up to 32 homes and maintains their individual evidence. The service reports
+any failure after the other homes in the page have run.
 
 The root stores the database statement time and a conservative sample time. Use the earliest of that statement,
 the Effects observation and its oldest pending event when present. Missing Effects evidence prevents this path.
@@ -144,7 +164,7 @@ cannot erase its age. Keep the conservative time until all individual samples po
 the next complete idle observation. A change of placement or restore generation invalidates the common sample.
 The root still reports its own readiness and pending age, and readers independently check Effects freshness
 and pending age against five minutes. An in-flight source writer still costs five seconds of safety margin.
-A delayed commit or replay of the saved step cannot refresh either timestamp.
+A delayed commit cannot refresh either timestamp.
 
 All borrowed count reads use the same Library connection lifetime: time, Collection, Account, Realm, management,
 total, outgoing and both health observations retain the original request deadline for pool waiting and every query,
@@ -155,7 +175,7 @@ existing lifetime.
 
 Decision: Follow admission uses the bounded borrowed-read lifetime and discards failed transaction connections without rollback.
 
-Dispatch and sampling run at most every 10 seconds. Provision and measure healthy end-to-end completion within
+Provision and measure healthy end-to-end completion within
 60 seconds, including large-account fan-out; alert on violations. A recent heartbeat cannot redefine healthy.
 Return retryable `503 dependency_unavailable`, `Retry-After` and no count when the conservative bound exceeds
 300 seconds, health is unknown, bootstrap is incomplete or Access is unavailable. A known bound at exactly
@@ -176,7 +196,7 @@ successor at a time could still sort the remaining suffix 99 times. Seek a singl
 in primary-key order with the same route and account at both ends. Even an incremental
 sort can consume all 2,048 rows of the first owner. Discourage both kinds of sort
 inside this bootstrap transaction only, charging the settings statement with the
-other nine serializable statements of the first full page. Require the native
+other seven serializable statements of the first full page. Require the native
 plan to examine one upper key and 100 inputs for a full first page at each scale.
 Read up to 100 installed source keys in that same interval. This avoids a separate unique-index
 descent for every already captured pair. Retained negatives can occupy extra slots in that second
@@ -184,7 +204,8 @@ range. Only an exact key match can skip an insert. The uniqueness check still de
 remaining attempt. The same statement inserts missing source rows, increments the counter
 by newly inserted positives and advances through the last examined Follow key even
 when every insert conflicts. It never overwrites a newer replacement. The operational step commits a
-read-only clock observation and then the serializable page with any continuation. The
+read-only clock observation and then the serializable page with its owner cursor. A partial index on
+unfinished owners locates the next page, including after a crash. The
 [growth check](../../../services/kernel/test/library/follow-count-bootstrap-growth.test.ts) charges both commits
 at 128, 512 and 2,048 stored keys.
 
@@ -207,8 +228,9 @@ bounded. These are work bounds, not elapsed-time guarantees under contention.
 
 Storage is O(current source and target pairs), support rows and totals, without transition history. Terminal evidence
 is payload-free. Store revisions/support/totals as native bigints, decimal strings in durable JSON and safe integers
-in responses. Durable steps follow the [kernel's bounded job step limits](../../../services/kernel/README.md#bounded-job-steps).
-Reuse existing PostgreSQL commands, outbox and DBOS scheduling; no separate maintenance engine is required.
+in responses. Pages follow the [kernel's bounded job step limits](../../../services/kernel/README.md#bounded-job-steps).
+Count maintenance writes no SDK schedules, inputs, results or errors. Historical SDK copies still require
+independent custody evidence.
 
 ## Terminal deletion and minimization
 

@@ -23,8 +23,7 @@ export async function nextMaintenanceRoute(pool: Pool, family: keyof typeof firs
   return result.rows[0]?.route;
 }
 
-type Frontier = { partition: number; after: string | null };
-type Page = { next: string | null; nextPartition?: number };
+type Page = { next: string | null };
 
 export async function maintenancePartitionPage(
   pool: Pool,
@@ -37,24 +36,10 @@ export async function maintenancePartitionPage(
   if (after === null) {
     const route = await nextMaintenanceRoute(pool, family, partition * (ROUTES / PARTITIONS));
     if (route === undefined) {
-      const counts = family === 'entry' ? { stamped: 0, pending: 0 } : { removed: 0 };
-      return { examined: 0, ...counts, next: null, nextPartition: PARTITIONS };
+      return { next: null, nextPartition: PARTITIONS };
     }
     partition = partitionOf(route);
   }
   const page = await read(partition, after);
   return { ...page, nextPartition: page.next === null ? partition + 1 : partition };
-}
-
-export async function advanceMaintenanceSegment(
-  { partition, after }: Frontier,
-  page: (partition: number, after: string | null) => Promise<Page>,
-): Promise<Frontier> {
-  for (let n = 0; n < 100 && partition < PARTITIONS; n++) {
-    const result = await page(partition, after);
-    after = result.next;
-    // Steps committed before route discovery returned only their local cursor.
-    partition = result.nextPartition ?? (after === null ? partition + 1 : partition);
-  }
-  return { partition, after };
 }

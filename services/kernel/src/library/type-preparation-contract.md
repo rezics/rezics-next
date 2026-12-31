@@ -4,7 +4,7 @@ This owns preparation of an exact private type key before an ordinary Library en
 `createTypePreparationPorts` implements producer, metadata continuation, revalidation and native consumption;
 `createTypePreparationContinuation` exposes only continuation to the existing Library WorkModule without an Actor or
 Access substitute. Default source observation uses the delivered semantic identity reader and same-RR full reader.
-Entry creation consumes these ports; durable pending rows are recovered by the registered bounded metadata workflow.
+Entry creation consumes these ports. The Library page service recovers pending rows directly from the native index.
 Native outcome, physical-cost and final maintenance activation proof remain with the integration checks.
 
 The owning rules are [exact identity, entry writes and source stamps](shelf-contract.md), the account/gate barriers in
@@ -78,7 +78,7 @@ do not rewrite the immutable header. The header may reference the reservation wi
 The native checkpoint stores chunk ordinal, committed byte offset, node, state and deterministic receipt identity.
 `TypePreparationIntent` carries only its bounded header reference/binding and chunk/offset. Validate all supplied
 identifiers and checkpoint numbers against native rows before doing work. Missing evidence/reservation or mismatched
-binding fails closed; never reconstruct a deleted reservation from workflow data. A cancelled generation remains
+binding fails closed; never reconstruct a deleted reservation from a locator. A cancelled generation remains
 ineligible. A new owner epoch changes identity even for the same original request key, preventing old metadata receipts
 from trapping a retry after rebuild. Changed item identity, partition epoch or redirect requires fresh observations and
 a new preparation; position advancement alone does not change the retained binding. Do not permanently replay an old
@@ -94,24 +94,24 @@ An exceptional collision returns pending metadata, not a public operation or par
 Initial native exact-value comparisons and final exact-value equality/publication are still required. Source metadata
 proves an unchanged accepted source input; it is not hash equality or a substitute for dictionary collision handling.
 
-Each continuation is one existing durable effect/native command, at most 100 point edges and one direct stored bytea
-slice of at most 25,600 bytes. Offset and node advance atomically with those edges and the next enqueue intent. For a
+Each continuation is one native command, at most 100 point edges and one direct stored bytea
+slice of at most 25,600 bytes. Offset and node advance atomically with those edges and the next pending checkpoint. For a
 successful traversal of L bytes, page payload totals L, edges are ceil(L/256) and pages ceil(L/25600), excluding retries
 and separately measured initialization/final full-value publication. Final exact text/value/terminal publication and
 ready receipt are atomic. UUID conflict retries are bounded per page and remain resumable; exhaustion of a page budget
 is not a permanent invalid-type error. Prefixes and distinct equal-digest values retain distinct exact terminals.
 
-Use the existing core command receipt and outbox plus `events/effects.ts` relay. A metadata event contains only the
-intent. Each committed logical chunk emits its successor once under a deterministic native receipt keyed by preparation,
-owner/source epochs and chunk/offset; the final chunk has its own stable final receipt. The existing effect workflow id
-binds committed envelope epoch/partition/position/event sequence and effect name. Receipt input includes the immutable
-bounded binding, source/origin identities and checkpoint, never source text. A replay returns its committed result
-without applying a second page.
-Record the successor event in the SAME commit as progress. Relay checkpoints advance only after durable enqueue, so
-commit-before-enqueue, enqueue-before-ack and ack-before-next-dispatch crashes all recover through the existing log.
-A crash around final publication/receipt likewise sees either a complete ready mapping or the previous checkpoint.
-Use bounded page workflows; no new worker process, request-held loop, scanner over full account history, or lock across
-pages is required. A page may stop on transient dependency failure and retry with current native evidence.
+The Core receipt binds the preparation, native evidence, chunk and offset. A replay returns the committed
+result without applying another page. The progress row and its change event commit together. The event names
+the preparation and owner. The next runnable intent comes from the progress row and immutable header.
+
+Every minute UTC the [recovery service](type-preparation-work.ts) seeks up to 100 pending intents using
+`(route, account_id, preparation_id)` and the existing `state = 'pending' AND enqueue_pending` index.
+Each turn decodes one owner's checkpoint and runs one continuation. A successor stays pending in the same
+commit, then rotates behind its peers in worker memory. No SDK argument, result or error carries an identity.
+Transient failure retries the same intent. Exhausted retries defer that intent until the next pass and let
+other owners continue. On executor loss the next worker begins at the first indexed key. Final publication
+leaves a complete ready mapping or the preceding checkpoint. No lock or connection spans turns.
 
 Before every bounded owner page, publication and consumption, revalidate source and origin using
 `semantic/item-identity.readItemIdentityVersion(client, id)` and `readPartition` in the SAME new RR per independently
@@ -170,13 +170,13 @@ store/SQL versus adapter if needed. Dependencies are code imports only, never a 
 
 | Owner                 | Concrete scope                                                                                                | Code prerequisites                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Schema/interface      | Native immutable evidence/checkpoint and enqueue data, storage/erasure constraints; retain these ports        | Existing shelf reservation/gate schema                                     |
+| Schema/interface      | Native immutable evidence, checkpoints and pending index, storage/erasure constraints; retain these ports        | Existing shelf reservation/gate schema                                     |
 | Producer              | Authorize, observe one hop, bounded reserve, native evidence and initial outbox                               | Schema and concrete `preparation-source.ts`, composed `shelf-type-keys.ts` |
 | Bounded effect runner | One native continuation, receipt/event recovery, final readiness, cancellation                                | Schema and composed key port; no entry hook dependency                     |
 | Entry-hook consumer   | Current Access/revalidation, consume readiness before ordinary entry effects and retryable 503                | Producer, runner, ordinary entry store/hooks                               |
 | Final wiring          | Sole owner of `work.ts`, `work-module.ts`, kernel composition and shared-stub re-exports; real outcome driver | All concrete modules above and entry hooks                                 |
 
-The driver uses real production commands, Access and fixtures, observes actual SQL/source/commit/enqueue boundaries and
+The driver uses real production commands, Access and fixtures, observes actual SQL, source, commit and recovery boundaries and
 pauses actual effects. It must not model rules, normalize failures, fabricate keys or counters, or mutate source truth
 with raw SQL. Fault injection may remove evidence or corrupt a binding only at the native persistence seam under test.
 Root paths, forced digest collisions, byte/transaction bounds, every crash gap, deadline retry, source/owner/deletion

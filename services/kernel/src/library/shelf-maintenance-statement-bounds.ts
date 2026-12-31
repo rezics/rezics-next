@@ -26,7 +26,6 @@ import stepBind from './shelf-maintenance-step-bind.sql';
 import advance from './shelf-maintenance-advance.sql';
 import cancel from './shelf-maintenance-cancel.sql';
 import runnable from './shelf-maintenance-runnable.sql';
-import ack from './shelf-maintenance-ack.sql';
 import authorizedCollection from './shelf-maintenance-authorized-collection.sql';
 import entries from './shelf-maintenance-entries.sql';
 import entryBackfill from './shelf-maintenance-entry-backfill.sql';
@@ -251,7 +250,6 @@ function definitions() {
         [stepBind, mutate(2)],
         [advance, { ...mutate(2), results: 1, resultBytes: row({ sequence: D }) }],
         [cancel, mutate(2)],
-        [ack, mutate(2)],
         [
           runnable,
           seek({
@@ -261,8 +259,6 @@ function definitions() {
             epoch: D,
             sequence: D,
             segment: I,
-            kind: 'backfill',
-            attempt: D,
           }),
         ],
         [authorizedCollection, point({ id: U })],

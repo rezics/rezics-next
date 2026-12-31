@@ -25,15 +25,16 @@ The source examines only occurrences of this subject in this Collection through 
 (a finite original occurrence population, paged by the registered worker); apply uses point keys on version, fence, pair and subject aggregate.
 Statements and examined rows are constant plus this bounded multiplicity, with B-tree depth in storage size.
 
-## Listing-change workflow and publication visibility
+## Listing changes and publication visibility
 
 Visibility changes/deletions keep the existing source-local command and atomic `collection.listing.changed` event.
-The registered default Library effect enqueues `library.collectionListing` using the event ID. Each
-`library.syncCollectionPage` uses at most 100 indexed successor seeks to distinct subject IDs; duplicates are skipped
-by seeking strictly after the previous subject, rather than scanning a DISTINCT population. It releases its source
-connection before syncing each affected subject home. A segment executes at most two pages, then persists a
-continuation in the existing DBOS workflows queue with only Collection ID, last subject ID and root workflow ID.
-Retry/recovery repeat against current source truth. No additional worker, queue or domain write in GET exists.
+[Native admission](native-projection.ts) reserves only the new event coordinate in the same transaction
+as its open receipt. The worker reopens that exact original before every page. A page uses at most
+100 indexed successor seeks to distinct subject IDs. It releases the source connection before syncing
+each affected subject home. The worker holds only the last completed page's subject key and renews the
+lease during long pages. A transient failure retries that page. A replacement executor can repeat the
+interrupted event against current source truth. Only the last successful page allows the consumer
+receipt to close. Earlier SDK deliveries retain their own independent dispatch and proof requirements.
 
 The maintained exact count becomes visible after publication finishes, not synchronously in the Collection command.
 A page that encounters a withdrawn positive returns dependency-unavailable readiness instead of certifying its stale

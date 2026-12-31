@@ -37,7 +37,7 @@ and the cost of a repair.
 | `community/realm.ts`, `community/README.md`                                                          | `updateRealm` uses ordinary `realm:manage` on the Realm identity. Installed `community.realm.owner` supplies management through native resource roles. Count code must use that evaluator.                                                                                                                                                                                                                           |
 | `access/account-data.ts`, account public reader SQL                                                  | `readPublicAccountByAgent(pool, subjectId)` follows the verified subject pointer, checks the actual account's active state and reciprocal agent binding, then returns public identity with account `id`. Empty means no usable public account resolution.                                                                                                                                                            |
 | `library/listing.ts`, `listing-source-observation.sql`, `listing-apply.sql`, `listing-counts.ts`                 | Existing projection counts public Collection membership only; it is not a follow projection or an incoming-count adapter.                                                                                                                                                                                                                                                                                            |
-| `command/command.ts`, `events/effects.ts`, `work/queues.ts`                                          | Native commands commit changes, receipts and outbox together. Effects provide deterministic workflow IDs, retries and release-before-delivery; queue concurrency does not order target application. `Effect.admit(client, event)` commits owner admission before enqueue/checkpoint and releases its connection before delivery.                                                                                     |
+| `command/command.ts`, `events/effects.ts`, `work/polling.ts`                                         | Native commands commit changes, receipts and outbox together. Account admission commits with the relay receipt. A leased page service discovers committed work by partition. Current source revisions order target application. |
 | [Library triggers](../../../services/kernel/db/library/migrations/)                                                             | The installed follow trigger maintains per-original bigint revisions, negative replacements, oldest pending age and an owner-local observed live counter. Owners remain bootstrap-incomplete; this counter is not yet a disclosed outgoing total.                                                                                                                                                                    |
 
 Source paths in this inventory are relative to `services/kernel/src/`. Source delivery rows, bounded bootstrap/delivery, canonical aggregates and health sampling now have runtime
@@ -140,12 +140,13 @@ Source bootstrap, current-source delivery, canonical pair/support/total maintena
 HTTP and the full native driver form one capability. Source storage does not establish a separately ready tier.
 
 `follow-count-source.ts` and `follow-count-bootstrap.ts` own finite source/target coverage and native current-source
-reconciliation. Bootstrap continuation commits through the same operational client; no positive snapshot is stored
-in workflow inputs. `follow-count-target.ts` applies higher per-original revisions atomically with support and total,
+reconciliation. Each bootstrap page commits its cursor with its replacements. `follow-count-target.ts` applies
+higher per-original revisions atomically with support and total,
 stages exact source-home receiving locators before target checkout, and serializes all applies with terminal fences.
-`follow-count-lifecycle.ts` registers atomic keyed account-event admission and revision-bound own-source pages.
-`follow-count-health.ts` reduces indexed pending ages and idle samples; initial coverage and pending drain precede
-readiness. `follow-count-work.ts` installs dispatch on the default Library WorkModule. The two count routes are
+`follow-count-lifecycle.ts` provides atomic keyed account-event admission and revision-bound own-source pages.
+`follow-count-health.ts` reduces indexed pending ages and idle samples. Initial coverage and pending drain precede
+readiness. `follow-count-work.ts` installs a native account effect and [bounded periodic recovery](follow-count-maintenance.md#kernel-maintenance-readiness)
+on the default Library WorkModule. The two count routes are
 mounted by `personal-routes.ts` in `createKernel`, with native bearer/scopes/gate/admission, closed DTOs and no-store.
 
 `erasure-follow-counts.ts` extends the existing fixed Library participant with exact destination withdrawals and

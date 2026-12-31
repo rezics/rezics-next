@@ -1,8 +1,8 @@
 /** Canonical Source sweep and repair. */
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
-import { withConnection } from '../database/pool.ts';
-import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import {
@@ -27,20 +27,14 @@ import {
   canonicalSourceCallAllowance,
 } from './canonical-source-bounds.ts';
 import { runSourceSegment, type RegistrationAdvance, type SourceTurn } from './canonical-source-registration.ts';
-import {
-  continueSourceSweep,
-  discoverSharedHeads,
-  runSharedSegment,
-  sharedSweep,
-  wakeSharedHead,
-  type SharedSweep,
-} from './canonical-shared-heads.ts';
+import { discoverSharedHeads, sharedSweep, wakeSharedHead, type SharedSweep } from './canonical-shared-heads.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
 import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
 import { ownerPublicationCandidateSQL } from './identity-native-planner-statements.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
-import { COLLECTION_PUBLICATION_WORKFLOW } from './contract/index.ts';
+import { registerCanonicalSourceQueue } from './canonical-source-queue.ts';
+import { registerLibrarySweep } from './native-maintenance.ts';
 import publicationRecoverySQL from './collection-publication-recovery.sql';
 import publicationSupersededSQL from './collection-publication-superseded.sql';
 import { collectionPublicationOutputProducer } from './collection-publication-output.ts';
@@ -62,8 +56,7 @@ const sourceStepAllowance = (observations = librarySemanticObservations()): Cano
 });
 type SourceLocator = { accounts: [string]; collectionId: string };
 type SourceSweep = {
-  root: string;
-  sequence: number;
+  skip?: SourceSweep;
   partition: number;
   route: number | null;
   collection: string | null;
@@ -267,8 +260,7 @@ async function retireSupersededPublication(context: WorkContext, row: { route: n
 async function recoverCollectionPublication(
   context: WorkContext,
   input: { route: number; collection: string; owner: string },
-  sweep: string,
-): Promise<void> {
+): Promise<'more' | 'done'> {
   const { route, collection, owner } = input;
   const publication = await withCollectionReadConnection(
     context.pool,
@@ -276,29 +268,23 @@ async function recoverCollectionPublication(
     async (tx) =>
       (await tx.query<{ publicationId: string }>(publicationRecoverySQL.sql, [route, collection, owner])).rows[0],
   );
-  if (!publication) return;
-  await context.client.enqueue(
-    {
-      queueName: 'workflows',
-      workflowName: COLLECTION_PUBLICATION_WORKFLOW,
-      workflowID: `${publication.publicationId}:recovery:${sweep}:output:0`,
-      workflowIDReusePolicy: 'return-existing',
-    },
-    {
-      route,
-      publicationId: publication.publicationId,
-      collectionId: collection,
-      ownerAccountId: owner,
-      accounts: [owner],
-    },
-    0,
-  );
+  if (!publication) return 'done';
+  // Only a COMPLETE native episode can match this query. No new preparation or SDK history.
+  const { captureSelectedOutput } = await import('./collection-publication-work.ts');
+  return captureSelectedOutput(context, {
+    route,
+    publicationId: publication.publicationId,
+    collectionId: collection,
+    ownerAccountId: owner,
+    accounts: [owner],
+  });
 }
 
-/** The existing Library worker owns native checkpoints. No Source GET writes, scheduler or new participant. */
 export async function registerCollectionSourceWork(context: WorkContext): Promise<void> {
   bindCanonicalSourceWork(context);
   const page = (input: SourceLocator) => advanceCollectionSourceWork(context, input);
+  registerCanonicalSourceQueue(context, page);
+  // Independently owned, already-dispatched original work can still open its recorded locator.
   const step = DBOS.registerStep(
     (input: SourceLocator, last: boolean, previous?: RegistrationAdvance) =>
       advanceCollectionSourceTurn(context, input, last, previous),
@@ -310,11 +296,16 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
   DBOS.registerWorkflow((input: SourceLocator) => runSourceSegment((last, previous) => step(input, last, previous)), {
     name: CANONICAL_SOURCE_WORKFLOW,
   });
-  const sweepPage = DBOS.registerStep(
-    async (input: SourceSweep): Promise<SourceSweep> => {
+  await registerLibrarySweep<SourceSweep>(context, {
+    schedule: 'library.canonicalSource.every-10-minutes',
+    workflow: 'library.canonicalSourceSweep',
+    intervalMinutes: 10,
+    start: () => ({ partition: 0, route: null, collection: null }),
+    onFailure: (input) => input.skip ?? null,
+    async page(input) {
       // Without a row cursor, seek past the greatest key of the preceding route.
       const afterRoute = input.route ?? input.partition * 16 - 1;
-      const { rows } = await withConnection(context.pool, (client) =>
+      const { rows } = await withBoundedReadConnection(context.pool, workStepDeadline(), (client) =>
         client.query<{
           route: number;
           collection: string;
@@ -381,16 +372,22 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
         ),
       );
       const row = rows[0];
-      if (!row) return { ...input, partition: PARTITIONS, route: null, collection: null };
+      if (!row) return null;
+      const next = { partition: partitionOf(row.route), route: row.route, collection: row.collection };
+      // Never let an unhealthy collection permanently block later keys.
+      input.skip = next;
       const builtin = row.builtin === 'everything' || row.builtin === 'state';
-      if (row.owner && (builtin || row.saved_publication))
-        await recoverCollectionPublication(context, { ...row, owner: row.owner }, input.root);
+      if (
+        row.owner &&
+        (builtin || row.saved_publication) &&
+        (await recoverCollectionPublication(context, { ...row, owner: row.owner })) === 'more'
+      )
+        return input;
       if (builtin) {
         // Revisit after capture, transfer or terminal cleanup progresses.
         if ((await advanceFrozenCollection(context, row)) !== 'waiting') return input;
         await retireSupersededPublication(context, row);
       }
-      const next = { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
       if (row.owner) {
         if (
           row.writer_guard &&
@@ -408,73 +405,32 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
       }
       return next;
     },
-    { name: 'library.canonicalSourceSweepPage', ...COMMAND_STEP_RETRIES },
-  );
-  const discover = DBOS.registerStep((input: SharedSweep) => discoverSharedHeads(context, input), {
-    name: 'library.canonicalSourceSharedPage',
-    ...COMMAND_STEP_RETRIES,
   });
-  const wake = DBOS.registerStep((collectionId: string) => wakeSharedHead(context, collectionId), {
-    name: 'library.canonicalSourceSharedWake',
-    ...COMMAND_STEP_RETRIES,
-  });
-  const continuation = DBOS.registerStep((input: SourceSweep | SharedSweep) => continueSourceSweep(input, context), {
-    name: 'library.canonicalSourceSweepContinue',
-    ...COMMAND_STEP_RETRIES,
-  });
-  async function segment(input: SourceSweep | SharedSweep) {
-    if ('after' in input) return runSharedSegment(input, discover, wake, continuation);
-    let next = input;
-    for (let n = 0; n < 100 && next.partition < PARTITIONS; n++) next = await sweepPage(next);
-    if (next.partition < PARTITIONS) await continuation({ ...next, sequence: next.sequence + 1 });
-  }
-  DBOS.registerWorkflow(segment, { name: 'library.canonicalSourceSweepSegment' });
-  DBOS.registerWorkflow(
-    (at: Date, lane: unknown) =>
-      lane === 'recent' || lane === 'recovery'
-        ? segment(sharedSweep(DBOS.workflowID!, at, lane))
-        : segment({ root: DBOS.workflowID!, sequence: 0, partition: 0, route: null, collection: null }),
-    { name: 'library.canonicalSourceSweep' },
-  );
-  await context.client.applySchedules([
-    {
-      scheduleName: 'library.canonicalSource.shared.every-minute',
-      workflowName: 'library.canonicalSourceSweep',
-      context: 'recent',
-      schedule: '* * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-    {
-      scheduleName: 'library.canonicalSource.shared.recovery',
-      workflowName: 'library.canonicalSourceSweep',
-      context: 'recovery',
-      schedule: '3,13,23,33,43,53 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-    {
-      scheduleName: 'library.canonicalSource.every-10-minutes',
-      workflowName: 'library.canonicalSourceSweep',
-      schedule: '*/10 * * * *',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-      queueName: 'maintenance',
-    },
-  ]);
-}
 
-// Library-owned declaration region. Components never grant or refill work. A whole
-// installed declaration covers only the enforced selected Library schedule.
-export {
-  IDENTITY_HISTORY_ORIGINAL_LIBRARY_DECLARATION,
-  declareLibraryIdentityStatement,
-  assembleLibraryIdentityOriginalComponents,
-  LIBRARY_IDENTITY_CHECKOUT_WORK,
-  LIBRARY_IDENTITY_ORIGINAL_MISSING_OPERANDS,
-  assembleLibraryIdentitySelectedBodies,
-  LIBRARY_IDENTITY_SELECTED_MULTIPLICITIES,
-  LIBRARY_IDENTITY_SELECTED_MISSING_OPERANDS,
-} from './identity-original-work.ts';
+  type SharedPass = { sweep: SharedSweep | null; pending: readonly string[] };
+  function afterWake(input: SharedPass) {
+    const pending = input.pending.slice(1);
+    return !pending.length && !input.sweep ? null : { sweep: input.sweep, pending };
+  }
+  for (const lane of ['recent', 'recovery'] as const) {
+    const recent = lane === 'recent';
+    await registerLibrarySweep<SharedPass>(context, {
+      schedule: recent ? 'library.canonicalSource.shared.every-minute' : 'library.canonicalSource.shared.recovery',
+      workflow: 'library.canonicalSourceSweep',
+      intervalMinutes: recent ? 1 : 10,
+      ...(recent ? {} : { offsetMinutes: 3 as const }),
+      start: (at) => ({ sweep: sharedSweep(at, lane), pending: [] }),
+      onFailure: (input) => (input.pending.length ? afterWake(input) : null),
+      async page(input) {
+        const [id] = input.pending;
+        if (id) {
+          await wakeSharedHead(context, id);
+          return afterWake(input);
+        }
+        if (!input.sweep) return null;
+        const { ids, next } = await discoverSharedHeads(context, input.sweep);
+        return ids.length || next ? { sweep: next ? { ...input.sweep, after: next } : null, pending: ids } : null;
+      },
+    });
+  }
+}

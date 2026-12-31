@@ -26,7 +26,7 @@ afterAll(async () => {
 const owner = (accountId: string) => ({ route: routeOf(accountId)!, accountId });
 const actor = (person: { bearer: string }) =>
   f.kernel.testAccess.authenticate(person.bearer, { pool: f.db.pool, deadline: Date.now() + 5000 });
-const ops = () => createShelfMaintenanceOps({ pool: f.db.pool, access: f.kernel.testAccess, client: f.client });
+const ops = () => createShelfMaintenanceOps({ pool: f.db.pool, access: f.kernel.testAccess });
 async function finish(binding: ShelfMaintenanceBinding) {
   for (let n = 0; n < 100; n++) {
     const receipt = await ops().page(binding);
@@ -71,12 +71,13 @@ test.serial(
     ).toBe('backfill');
     // An uncommitted future locator has neither a durable header nor receipt authority.
     await expect(ops().page({ ...requested, sequence: '1' })).rejects.toThrow();
-    const recovered = await ops().recover({ after: null, limit: 100 });
-    expect(recovered.enqueued.some((binding) => binding.runId === requested.runId)).toBe(true);
-    expect((await f.client.getWorkflow(`shelf:${account.accountId}:${requested.runId}:0:0:0:0`))?.workflowName).toBe(
-      'library.shelfMaintenance',
-    );
-    const drained = await ops().page(requested);
+    const recovered = await ops().recover({ after: null, limit: 1 });
+    expect(recovered.receipts).toHaveLength(1);
+    const drained = recovered.receipts[0]!;
+    expect(drained.binding).toEqual(requested);
+    expect(recovered.next).toEqual([account.route, account.accountId, requested.runId]);
+    expect((await ops().recover({ after: recovered.next, limit: 1 })).receipts).toEqual([]);
+    expect(await f.client.getWorkflow(`shelf:${account.accountId}:${requested.runId}:0:0:0:0`)).toBeUndefined();
     expect(await ops().page(requested)).toEqual(drained);
     expect(drained.next?.epoch).toBe('1');
     expect(
@@ -223,7 +224,6 @@ test.serial(
     const changing = createShelfMaintenanceOps({
       pool: f.db.pool,
       access: f.kernel.testAccess,
-      client: f.client,
       sources: {
         async observe(id) {
           const source = await observePreparationSource({ pool: f.db.pool }, id);
@@ -264,7 +264,6 @@ test.serial(
     const replayOnly = createShelfMaintenanceOps({
       pool: f.db.pool,
       access: f.kernel.testAccess,
-      client: f.client,
       sources: {
         observe: async () => {
           throw new Error('advanced header must not prepare another source');
@@ -313,7 +312,7 @@ test.serial(
     ).rejects.toThrow();
     expect((await readErasureStatus(f.db.pool, account.accountId))?.state).toBe('pending');
     const recovered = await ops().recover({ after: null, limit: 100 });
-    expect(recovered.enqueued.some((b) => b.runId === requested.runId)).toBe(false);
+    expect(recovered.receipts.some(({ binding }) => binding.runId === requested.runId)).toBe(false);
   },
   30000,
 );

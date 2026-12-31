@@ -11,7 +11,7 @@ function rotationStart(cutoff: string): string {
   return Number.parseInt(bits, 2).toString(16).padStart(8, '0');
 }
 
-/** Only the common schedule cutoff crosses the SDK boundary. A failed owner
+/** Only the common schedule cutoff survives a restart. A failed owner
  * cannot prevent the rest of the page from reaching its own native fence.
  */
 export async function expireOrderedPreparations(
