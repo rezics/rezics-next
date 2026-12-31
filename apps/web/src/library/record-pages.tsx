@@ -1,9 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
-import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { m } from '../paraglide/messages.js';
-import { PageChoice } from './shelf/shelf-pagination';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useRecordVisit } from './record-visit';
 
 // The route remounts for each reader, locale and filter. Only the server supplies the next cursor.
@@ -46,7 +44,7 @@ export function useRecordPages(clearReceipt: () => void) {
       target.scrollIntoView({ block: 'center' });
       return;
     }
-    (region.querySelector<HTMLButtonElement>('nav [role="combobox"]') ?? region).focus({ preventScroll: true });
+    (region.querySelector<HTMLElement>('nav [aria-current="page"]') ?? region).focus({ preventScroll: true });
     (region.closest('[data-record-view]') ?? region).scrollIntoView({ block: 'start' });
   }
   function discardLaterPages(through = offset) {
@@ -70,7 +68,9 @@ export function RecordNavigation({
 }) {
   const { offset, pages, choose, missing } = position;
   const page = offset + 1;
-  const count = next === null ? page : pages.length + 1;
+  // A fresh continuation can have a different token for the same page. Keep the other visits until
+  // the reader discards them, and expose only the one extra page actually offered by this read.
+  const count = next === null ? page : Math.max(pages.length + 1, next ? page + 1 : page);
   const pageable = offset > 0 || !!next || count > 1;
   if (!order && !pageable && !retry) return null;
   return (
@@ -78,46 +78,19 @@ export function RecordNavigation({
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         {order && <span className="text-sm text-muted-foreground">{order}</span>}
         {pageable && (
-          <PageNavigation
+          <CataloguePageNavigation
             className={order ? 'me-0 w-auto py-0' : ''}
-            aria-label={order ? m.library_shelf_address_cursor() : m.rwshelfspot_page_links()}
-          >
-            <PaginationContent className="flex-wrap justify-center">
-              <PaginationItem>
-                <PageButton
-                  direction="previous"
-                  compact={!!order}
-                  disabled={disabled || !offset}
-                  onClick={() => choose(offset - 1)}
-                >
-                  {m.favorites_previous()}
-                </PageButton>
-              </PaginationItem>
-              {count > 1 ? (
-                <PageChoice
-                  current={page}
-                  pages={Array.from({ length: count }, (_, i) => i + 1)}
-                  label={(page) => m.library_window_number({ page })}
-                  disabled={disabled}
-                  choose={(page) => choose(page - 1)}
-                />
-              ) : (
-                <PaginationItem>
-                  <PagePosition>{m.library_window_number({ page })}</PagePosition>
-                </PaginationItem>
-              )}
-              <PaginationItem>
-                <PageButton
-                  direction="next"
-                  compact={!!order}
-                  disabled={disabled || !next}
-                  onClick={() => next && choose(offset + 1, next)}
-                >
-                  {m.favorites_next()}
-                </PageButton>
-              </PaginationItem>
-            </PaginationContent>
-          </PageNavigation>
+            page={page}
+            pages={count}
+            labels={{
+              navigation: order ? m.library_shelf_address_cursor() : m.rwshelfspot_page_links(),
+              previous: m.favorites_previous(),
+              next: m.favorites_next(),
+              page: (page) => m.library_window_number({ page }),
+            }}
+            disabled={disabled}
+            onPageChange={(target) => choose(target - 1, target === page + 1 ? (next ?? undefined) : undefined)}
+          />
         )}
       </div>
       {order && missing && !retry && <p role="status">{m.library_records_missing()}</p>}

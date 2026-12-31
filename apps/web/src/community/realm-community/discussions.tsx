@@ -161,7 +161,6 @@ function RealmWindow({ realmId, search }: RealmList) {
           trail,
           href: (next?: string) => href(search.sort, next),
           count: page.pinnedThreads.length + page.threads.length,
-          nextLabel: filtered ? m.board_discussion_search_next() : m.threads_next_page(),
         }
       : null;
   const results = useRef<HTMLElement>(null);

@@ -210,10 +210,10 @@ export function discoveryHomePlay(heading: string, spotlight: string, collection
       await expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
       await expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
       await expect(getComputedStyle(within(cards[0]!).getByRole('heading')).webkitLineClamp).toBe('2');
-      await userEvent.click(panel.getByRole('button', { name: 'Next items' }));
+      await userEvent.click(panel.getByRole('link', { name: 'Page 2' }));
       await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '2'));
       await expect(within(grid).getAllByRole('listitem')).toHaveLength(12 - firstCount);
-      await userEvent.click(panel.getByRole('button', { name: 'Previous items' }));
+      await userEvent.click(panel.getByRole('link', { name: 'Page 1' }));
       await waitFor(() => expect(grid).toHaveAttribute('data-discovery-page', '1'));
     }
 

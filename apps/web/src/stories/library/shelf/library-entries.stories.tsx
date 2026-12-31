@@ -1,3 +1,4 @@
+import { pageNavigationLabels } from '@rezics/ui/page-navigation';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { taskReviewFormat, taskReviewLifetime, type TaskReview } from '@rezics/client/task-review';
 import { currentList } from '../current-list';
@@ -777,8 +778,8 @@ export const MemberLarge: Story = {
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
     const pages = within(canvas.getByRole('navigation', { name: m.library_tracked_entries() }));
-    await expect(pages.getByRole('button', { name: m.catalogue_page_jump() })).toBeVisible();
-    await expect(canvas.queryByRole('textbox', { name: m.catalogue_page_jump() })).toBeNull();
+    await expect(pages.getByRole('button', { name: pageNavigationLabels(getLocale()).jump })).toBeVisible();
+    await expect(canvas.queryByRole('textbox', { name: pageNavigationLabels(getLocale()).jump })).toBeNull();
     const table = canvas.getByRole('table');
     const activityDate = table.querySelector('[data-shelf-column="lastActivity"] time')!;
     const dateText = canvasElement.ownerDocument.createRange();
@@ -880,11 +881,13 @@ export const StatusFileReview: Story = {
 
 async function jumpToShelfPage(canvasElement: HTMLElement, page: number) {
   const top = within(within(canvasElement).getByRole('navigation', { name: m.library_tracked_entries() }));
-  const jump = top.getByRole('button', { name: m.catalogue_page_jump() });
+  const jump = top.getByRole('button', { name: pageNavigationLabels(getLocale()).jump });
   await waitFor(() => expect(jump).toBeEnabled());
   await enterLinkOrButton(jump);
   const dialog = within(
-    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.catalogue_page_jump() }),
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: pageNavigationLabels(getLocale()).jump,
+    }),
   );
   await waitFor(() => expect(dialog.getByRole('textbox')).toHaveFocus());
   await userEvent.keyboard(String(page) + '{Enter}');
@@ -905,20 +908,22 @@ export const MemberLargePaging: Story = {
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_tracked_entries() })).toHaveFocus());
     const footer = canvas.getByRole('navigation', { name: m.rwshelfspot_page_links() });
     const pages = Math.ceil(largeShelfCount / PERSONAL_SHELF_PAGE_LIMIT);
-    const gaps = within(footer).getAllByRole('button', { name: m.catalogue_page_jump() });
+    const gaps = within(footer).getAllByRole('button', { name: pageNavigationLabels(getLocale()).jump });
     await expect(gaps).toHaveLength(2);
     const body = within(canvasElement.ownerDocument.body);
     for (const gap of gaps) {
       await enterLinkOrButton(gap);
-      const dialog = within(await body.findByRole('dialog', { name: m.catalogue_page_jump() }));
-      const target = dialog.getByRole('textbox', { name: m.catalogue_page_jump() });
+      const dialog = within(await body.findByRole('dialog', { name: pageNavigationLabels(getLocale()).jump }));
+      const target = dialog.getByRole('textbox', { name: pageNavigationLabels(getLocale()).jump });
       await waitFor(() => expect(target).toHaveFocus());
       await userEvent.keyboard(String(pages + 1) + '{Enter}');
       await expect(target).toHaveFocus();
       await expect(dialog.getByRole('alert')).toHaveTextContent(String(pages));
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(gap).toHaveFocus());
-      await waitFor(() => expect(body.queryByRole('textbox', { name: m.catalogue_page_jump() })).toBeNull());
+      await waitFor(() =>
+        expect(body.queryByRole('textbox', { name: pageNavigationLabels(getLocale()).jump })).toBeNull(),
+      );
     }
     await expect(footer.querySelectorAll('[aria-current=page]')).toHaveLength(1);
     await expect(within(footer).queryByRole('link', { name: m.library_window_number({ page: 20 }) })).toBeNull();

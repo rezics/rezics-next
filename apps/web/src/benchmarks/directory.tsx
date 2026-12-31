@@ -69,39 +69,34 @@ function Index({
       )}
       {rows.some((model) => model.score === null) && <p className={help}>{m.benchmark_incomplete()}</p>}
       <div ref={start} className={pageBody}>
-        {(status || matrix) && (
+        {status && (
+          <div className={'flex min-w-0 flex-wrap items-center gap-x-2 justify-between ' + pageBand}>
+            {status}
+            <Button variant="ghost" size="sm" onClick={showVersions}>
+              {m.benchmark_versions()}
+              <Direction aria-hidden />
+            </Button>
+          </div>
+        )}
+        {matrix && (
           <div
             className={
-              (status ? pageBand : 'hidden @3xl:grid pb-2') +
-              ' gap-4 text-sm items-center ' +
-              (matrix ? '@3xl:grid ' + tracks : '')
+              'sticky top-[var(--shell-header-height,4rem)] z-10 hidden @3xl:grid gap-4 items-center bg-background py-2 text-sm ' +
+              tracks
             }
           >
-            {status && (
-              <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 justify-between">
-                {status}
-                <Button variant="ghost" size="sm" onClick={showVersions}>
-                  {m.benchmark_versions()}
-                  <Direction aria-hidden />
-                </Button>
+            <span>{m.conversation_release()}</span>
+            <span>{m.benchmark_index()}</span>
+            {selection.map(({ detail, weight }) => (
+              <div key={detail.id} className="min-w-0 wrap-anywhere">
+                <strong>
+                  {detail.title} · {detail.version}
+                </strong>
+                <p className={help}>
+                  {detail.publisher} · ×{weight}
+                </p>
               </div>
-            )}
-            {matrix && (
-              <>
-                <span className="hidden @3xl:block">{m.conversation_release()}</span>
-                <span className="hidden @3xl:block">{m.benchmark_index()}</span>
-                {selection.map(({ detail, weight }) => (
-                  <div key={detail.id} className="hidden @3xl:block min-w-0 wrap-anywhere">
-                    <strong>
-                      {detail.title} · {detail.version}
-                    </strong>
-                    <p className={help}>
-                      {detail.publisher} · ×{weight}
-                    </p>
-                  </div>
-                ))}
-              </>
-            )}
+            ))}
           </div>
         )}
         <ul className={'divide-y border-b tabular-nums ' + (status ? '' : 'border-t')} aria-label={m.benchmark_index()}>

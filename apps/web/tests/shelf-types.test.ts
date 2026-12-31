@@ -196,7 +196,9 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(counts()).toEqual([2, 2]);
     expect(host.textContent).toContain('Work 2');
     // Next is the entry keyset, never the independently held Type-index token.
-    await go(link(m.library_next_page()).getAttribute('href')!);
+    await go(
+      window.document.querySelector<HTMLAnchorElement>('nav[data-slot=pagination] a[rel=next]')!.getAttribute('href')!,
+    );
     expect(latest().cursor).toBe('entry-movies');
     expect(latest().type).toBe('schema:Movie');
     expect(counts()).toEqual([3, 2]);
@@ -228,7 +230,9 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(latest().type).toBe('schema:Movie');
     expect(counts()).toEqual([5, 2]);
     stale = true;
-    await go(link(m.library_next_page()).getAttribute('href')!);
+    await go(
+      window.document.querySelector<HTMLAnchorElement>('nav[data-slot=pagination] a[rel=next]')!.getAttribute('href')!,
+    );
     expect(counts()).toEqual([7, 2]);
     expect(
       reads

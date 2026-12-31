@@ -261,7 +261,7 @@ export const HomeTabCarousel: Story = {
         expect(new Set(books.map((book) => Math.round(book.getBoundingClientRect().top))).size).toBe(2);
         expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
         expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
-        expect(panel.queryByRole('button', { name: 'Next books' })).not.toBeInTheDocument();
+        expect(panel.queryByRole('navigation', { name: label + ' pages' })).not.toBeInTheDocument();
         expect(within(books[0]!).getByRole('link')).toHaveAccessibleName(leader);
         if (tabs === completed) expect(within(grid).queryByRole('link', { name: ferry })).not.toBeInTheDocument();
       }

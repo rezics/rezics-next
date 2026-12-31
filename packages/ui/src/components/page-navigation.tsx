@@ -8,6 +8,8 @@ import { pageNavigationLabels } from './page-navigation-messages';
 import { Pagination } from '../shadcn/pagination';
 import { cn } from '../utils';
 
+export { pageNavigationLabels };
+
 /** Keep native address links distinct from in-place commands. A position is text, never a self-link. */
 export function PageNavigation({ className, ...props }: ComponentProps<'nav'>) {
   return (

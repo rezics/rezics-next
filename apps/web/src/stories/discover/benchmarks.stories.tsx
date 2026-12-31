@@ -1,3 +1,5 @@
+import { pageNavigationLabels } from '@rezics/ui/page-navigation';
+import { getLocale } from '../../paraglide/runtime.js';
 import { chooseSelectOptionByName } from '../support/select-option';
 import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -166,9 +168,9 @@ export const VersionBelowIndex: Story = {
     const page = within(within(canvasElement).getByRole('main'));
     const pages = () => within(page.getAllByRole('navigation', { name: m.benchmark_index() })[0]!);
     await page.findAllByRole('navigation', { name: m.benchmark_index() });
-    await userEvent.click(pages().getByRole('button', { name: m.catalogue_page_jump() }));
+    await userEvent.click(pages().getByRole('button', { name: pageNavigationLabels(getLocale()).jump }));
     const editor = await within(canvasElement.ownerDocument.body).findByRole('textbox', {
-      name: m.catalogue_page_jump(),
+      name: pageNavigationLabels(getLocale()).jump,
     });
     await userEvent.type(editor, '5{Enter}');
     await waitFor(() =>

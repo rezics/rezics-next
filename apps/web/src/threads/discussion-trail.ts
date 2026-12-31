@@ -1,3 +1,5 @@
+import type { PageActivation } from '../search/visited-page-navigation';
+import type { PageMove } from '../search/visited-pages';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../reader/lifetime';
@@ -96,7 +98,6 @@ export function useDiscussionTrail(
       : undefined;
   const before = visit?.before ?? [];
   const number = cursor ? visit?.number : 1;
-  const previous = before.at(-1);
   const forward = next && next !== cursor && !before.includes(next) ? next : null;
   const cancel = useRef<(() => void) | undefined>(undefined);
   const focus = useRef<{ entry: string; link: HTMLElement } | undefined>(undefined);
@@ -128,18 +129,20 @@ export function useDiscussionTrail(
     cancel.current = stop;
   }
 
-  function move(target: Cursor, path: readonly Cursor[], position?: number) {
-    return (event: MouseEvent<HTMLAnchorElement>) => {
-      if (!current() || browserSessionOwner.getSnapshot() !== session) {
-        event.preventDefault();
-        return;
-      }
-      if (!router || !key || !plainClick(event)) return;
-      const link = event.currentTarget;
-      const href = link.getAttribute('href');
-      if (!href) return;
-      record(target, path, href, link, position);
-    };
+  function onMove({ href, trigger }: PageActivation, target: string | undefined, movement: PageMove) {
+    if (!current() || browserSessionOwner.getSnapshot() !== session) return;
+    if (!router || !key) return false;
+    if (movement === 'next') {
+      if (!forward || target !== forward) return;
+      record(forward, [...before, cursor ?? null].slice(-depth), href, trigger, number && number + 1);
+    } else if (movement === 'first') {
+      record(null, [], href, trigger, 1);
+    } else {
+      const index = before.indexOf(target ?? null);
+      if (index < 0) return;
+      record(target ?? null, before.slice(0, index), href, trigger, number && number - before.length + index);
+    }
+    void router.navigate({ href });
   }
 
   // Only an explicit movement may move focus. Back and Forward retain browser restoration.
@@ -151,23 +154,10 @@ export function useDiscussionTrail(
     return active === pending.link || active === document.body || active === document.documentElement;
   }
   return {
-    number,
-    before,
-    choose(target: Cursor, href: string, control: HTMLButtonElement) {
-      const index = before.indexOf(target);
-      if (!router || !key || !number || index < 0 || !current() || browserSessionOwner.getSnapshot() !== session)
-        return;
-      record(target, before.slice(0, index), href, control, number - before.length + index);
-      void router.navigate({ href });
-    },
-    previous,
+    current: cursor,
+    trail: { page: number ?? null, prior: before.map((value) => value ?? undefined) },
     next: forward,
-    recordJump(target: Cursor, href: string) {
-      record(target, [...before, cursor ?? null].slice(-depth), href);
-    },
-    onPrevious: move(previous ?? null, before.slice(0, -1), number && number - 1),
-    onFirst: move(null, [], 1),
-    onNext: move(forward, [...before, cursor ?? null].slice(-depth), number && number + 1),
+    onMove,
     takeFocus,
   };
 }

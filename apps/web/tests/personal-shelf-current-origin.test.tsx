@@ -764,9 +764,7 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     await ui.run(() => start!.click());
     await select('Private A 1');
     const previous = ui.controls;
-    const next = [...ui.host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent === ui.m.library_next_page(),
-    )!;
+    const next = ui.host.querySelector<HTMLAnchorElement>('nav[data-slot=pagination] a[rel=next]')!;
     expect(new URL(next.href).searchParams.get('cursor')).toBe(cursor);
     await act(async () => {
       await ui.router.navigate({ href: next.getAttribute('href')! });

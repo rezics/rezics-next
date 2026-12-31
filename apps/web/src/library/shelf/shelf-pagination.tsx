@@ -1,7 +1,7 @@
-import { ChoiceField } from '@rezics/ui/choice-field';
-import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { RetainedPageNumbers } from '../../search/visited-page-navigation';
+import { numberedPageClass, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
-import { useRef, type MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import type { EntriesWindowControls, ShelfPosition } from './entries-window-navigation';
@@ -11,69 +11,6 @@ import { shelfHref, type ShelfPresentationIntent } from './shelf-params';
 type Owner = Extract<PersonalLibraryView, { signedIn: true }>;
 type Navigation = NonNullable<Owner['navigation']>;
 const pageName = (page: number) => m.library_window_number({ page });
-
-export function PageChoice({
-  current,
-  pages,
-  label,
-  disabled,
-  choose,
-}: {
-  current: number;
-  pages: number[];
-  label: (page: number) => string;
-  disabled: boolean;
-  choose: (page: number, control: HTMLButtonElement) => void;
-}) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <PaginationItem>
-      <ChoiceField
-        ref={trigger}
-        aria-label={m.library_shelf_address_cursor()}
-        className="ui-control-sm w-fit border-transparent bg-transparent px-1.5 font-medium tabular-nums hover:bg-muted max-sm:gap-0.5 max-sm:px-0.5 max-[23rem]:text-[13px]"
-        value={String(current)}
-        disabled={disabled}
-        items={pages.map((page) => ({ value: String(page), label: label(page) }))}
-        onValueChange={(value) => {
-          if (trigger.current) choose(Number(value), trigger.current);
-        }}
-      />
-    </PaginationItem>
-  );
-}
-
-export function VisitedPages<T extends ShelfPosition>({
-  current,
-  visited,
-  choose,
-  disabled = false,
-}: {
-  current: number;
-  visited: readonly T[] | undefined;
-  choose: ((position: T, control: HTMLButtonElement) => void) | undefined;
-  disabled?: boolean;
-}) {
-  if (!visited || !choose || visited.length < 2)
-    return (
-      <PaginationItem>
-        <PagePosition>{pageName(current)}</PagePosition>
-      </PaginationItem>
-    );
-  const first = current - visited.length;
-  return (
-    <PageChoice
-      current={current}
-      pages={Array.from({ length: visited.length + 1 }, (_, i) => first + i)}
-      label={pageName}
-      disabled={disabled}
-      choose={(page, control) => {
-        const target = visited[page - first];
-        if (target !== undefined) choose(target, control);
-      }}
-    />
-  );
-}
 
 export function ShelfPagination({
   locale,
@@ -181,6 +118,62 @@ export function ShelfPagination({
       />
     );
   }
+  if (current) {
+    const visited = controls?.visited ?? (previous === undefined ? [] : [previous]);
+    const earliest = current - visited.length;
+    const from = earliest === 2 && start ? 1 : earliest;
+    const destination = (page: number) => {
+      if (page === current + 1) return { position: next, kind: 'next' as const };
+      if (page === 1 && earliest > 1) return { position: null, kind: 'first' as const };
+      return { position: visited[page - earliest]!, kind: 'previous' as const };
+    };
+    return (
+      <PageNavigation
+        data-shelf-pages={top ? 'top' : 'bottom'}
+        className={top ? 'mx-0 w-auto gap-0 py-0' : 'gap-0'}
+        aria-label={labels.navigation}
+        aria-busy={controls?.busy || undefined}
+      >
+        {from > 1 && start && (
+          <PageLink
+            href={href(null)}
+            aria-disabled={controls?.busy || undefined}
+            onClick={(event) => click(event, null, 'first')}
+          >
+            {m.library_window_first()}
+          </PageLink>
+        )}
+        <RetainedPageNumbers
+          from={from}
+          to={current + (next ? 1 : 0)}
+          page={current}
+          position={pageName(current)}
+          locale={locale}
+          busy={controls?.busy}
+          onJump={(page) => {
+            const { position, kind } = destination(page);
+            move(position, kind);
+          }}
+        >
+          {(page) => {
+            const { position, kind } = destination(page);
+            return (
+              <PageLink
+                className={numberedPageClass}
+                href={href(position)}
+                aria-label={pageName(page)}
+                aria-disabled={controls?.busy || undefined}
+                rel={page === current - 1 ? 'prev' : page === current + 1 ? 'next' : undefined}
+                onClick={(event) => click(event, position, kind)}
+              >
+                {page}
+              </PageLink>
+            );
+          }}
+        </RetainedPageNumbers>
+      </PageNavigation>
+    );
+  }
   const destination = (target: ShelfPosition, kind: Parameters<EntriesWindowControls['move']>[0], name: string) => (
     <PaginationItem>
       <PageLink
@@ -204,34 +197,11 @@ export function ShelfPagination({
     >
       <PaginationContent className="flex-wrap justify-center">
         {start && previous !== null && destination(null, 'first', m.library_window_first())}
-        {!top && current === 1 && previous === undefined && (
-          <PaginationItem>
-            <PageButton direction="previous" disabled>
-              {labels.previous}
-            </PageButton>
-          </PaginationItem>
-        )}
         {previous !== undefined && destination(previous, 'previous', labels.previous)}
-        {current ? (
-          <VisitedPages
-            current={current}
-            visited={controls?.visited}
-            disabled={!!controls?.busy}
-            choose={(position) => move(position, 'previous')}
-          />
-        ) : (
-          <PaginationItem>
-            <PagePosition>{m.subject_connections_current_page()}</PagePosition>
-          </PaginationItem>
-        )}
+        <PaginationItem>
+          <PagePosition>{m.subject_connections_current_page()}</PagePosition>
+        </PaginationItem>
         {next !== null && destination(next, 'next', labels.next)}
-        {!top && current && next === null && (
-          <PaginationItem>
-            <PageButton direction="next" disabled>
-              {labels.next}
-            </PageButton>
-          </PaginationItem>
-        )}
       </PaginationContent>
     </PageNavigation>
   );

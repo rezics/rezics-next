@@ -2,7 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { SelectionBar } from '@rezics/ui/selection-bar';
-import { ChoiceField } from '@rezics/ui/choice-field';
+import { RetainedPageNumbers } from '../search/visited-page-navigation';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import {
   useEffect,
@@ -15,8 +15,7 @@ import {
 } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronsLeft } from 'lucide-react';
-import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { numberedPageClass, PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
@@ -351,6 +350,14 @@ function OwnedWatches({
   };
   const pagingDisabled = readWaiting || state.write === 'sending';
   const pageLabel = (page: number) => m.subject_connections_page_status({ page });
+  const position = state.position;
+  const earliest = position === null ? null : position - state.previous.length;
+  const firstRetained = earliest !== null && earliest <= 2 ? 1 : earliest;
+  const turn = (target: number) => {
+    if (target === 1) return controller.first();
+    if (position !== null && target < position) return controller.previous(position - target);
+    return controller.next();
+  };
   const guardPage = (event: SyntheticEvent) => {
     if (controller.ownsPage(state)) return;
     event.preventDefault();
@@ -630,57 +637,71 @@ function OwnedWatches({
               {(state.cursor !== null || state.next !== null) && (
                 <PageNavigation
                   aria-label={m.settings_watches_heading()}
-                  className="sticky top-[var(--shell-header-height,4rem)] z-10 items-center gap-1 border-y bg-background py-1"
+                  className="sticky top-[var(--shell-header-height,4rem)] z-10 items-center gap-0 border-y bg-background py-1"
                 >
-                  {state.cursor !== null && (
-                    <PageButton
-                      title={m.settings_watches_first()}
-                      disabled={pagingDisabled}
-                      onClick={(event) => movePage(event, controller.first)}
-                    >
-                      <ChevronsLeft aria-hidden className="size-4 rtl:rotate-180" />
-                      <span className="sr-only">{m.settings_watches_first()}</span>
+                  {state.cursor !== null && firstRetained !== 1 && (
+                    <PageButton disabled={pagingDisabled} onClick={(event) => movePage(event, controller.first)}>
+                      {m.settings_watches_first()}
                     </PageButton>
                   )}
-                  <PageButton
-                    direction="previous"
-                    compact
-                    title={m.settings_watches_previous()}
-                    disabled={pagingDisabled || !state.previous.length}
-                    onClick={(event) => movePage(event, controller.previous)}
-                  >
-                    {m.settings_watches_previous()}
-                  </PageButton>
-                  {state.position !== null && state.previous.length ? (
-                    <ChoiceField
-                      aria-label={m.catalogue_page_jump()}
-                      className="w-fit border-transparent bg-transparent font-medium tabular-nums hover:bg-muted"
-                      value="0"
-                      disabled={pagingDisabled}
-                      onValueChange={(value) => {
+                  {position !== null && firstRetained !== null ? (
+                    <RetainedPageNumbers
+                      page={position}
+                      from={firstRetained}
+                      to={position + (state.next !== null ? 1 : 0)}
+                      position={pageLabel(position)}
+                      busy={pagingDisabled}
+                      onJump={(target) => {
                         if (!controller.ownsPage(state)) return;
                         continuation.current = { kind: 'window', movement: focusMovement.current };
-                        void controller.previous(Number(value));
+                        void turn(target);
                       }}
-                      items={Array.from({ length: state.previous.length + 1 }, (_, index) => {
-                        const distance = state.previous.length - index;
-                        return { value: String(distance), label: pageLabel(state.position! - distance) };
-                      })}
-                    />
+                    >
+                      {(target) => (
+                        <PageButton
+                          className={numberedPageClass}
+                          aria-label={pageLabel(target)}
+                          title={
+                            target === position - 1
+                              ? m.settings_watches_previous()
+                              : target === position + 1
+                                ? m.settings_watches_next()
+                                : pageLabel(target)
+                          }
+                          disabled={pagingDisabled}
+                          onClick={(event) => movePage(event, () => turn(target))}
+                        >
+                          {target}
+                        </PageButton>
+                      )}
+                    </RetainedPageNumbers>
                   ) : (
-                    <PagePosition>
-                      {state.position === null ? m.subject_connections_current_page() : pageLabel(state.position)}
-                    </PagePosition>
+                    <>
+                      {!!state.previous.length && (
+                        <PageButton
+                          direction="previous"
+                          compact
+                          title={m.settings_watches_previous()}
+                          disabled={pagingDisabled}
+                          onClick={(event) => movePage(event, controller.previous)}
+                        >
+                          {m.settings_watches_previous()}
+                        </PageButton>
+                      )}
+                      <PagePosition>{m.subject_connections_current_page()}</PagePosition>
+                      {state.next !== null && (
+                        <PageButton
+                          direction="next"
+                          compact
+                          title={m.settings_watches_next()}
+                          disabled={pagingDisabled}
+                          onClick={(event) => movePage(event, controller.next)}
+                        >
+                          {m.settings_watches_next()}
+                        </PageButton>
+                      )}
+                    </>
                   )}
-                  <PageButton
-                    direction="next"
-                    compact
-                    title={m.settings_watches_next()}
-                    disabled={pagingDisabled || state.next === null}
-                    onClick={(event) => movePage(event, controller.next)}
-                  >
-                    {m.settings_watches_next()}
-                  </PageButton>
                 </PageNavigation>
               )}
               {state.rows.length === 0 ? (

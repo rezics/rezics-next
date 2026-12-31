@@ -1,7 +1,6 @@
 import type { SelectionSearchPage } from '@rezics/client';
-import { PageButton, PageNavigation } from '@rezics/ui/page-navigation';
-import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
-import { VisitedPages } from '../library/shelf/shelf-pagination';
+import { PageButton } from '@rezics/ui/page-navigation';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useRef, type Ref, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -179,48 +178,39 @@ export function ReplySearchResults({
         </ol>
       )}
       {page && canPage && (page.position.cursor || next || partial || page.result.state !== 'ready') && (
-        <PageNavigation aria-label={name}>
-          <PaginationContent className="flex-wrap justify-center">
-            {(partial ||
-              (page.position.cursor && !page.position.previous.includes(null)) ||
-              page.result.state === 'expired') && (
-              <PaginationItem>
-                <PageButton onClick={() => go(firstReplyPosition)}>{m.board_directory_restart()}</PageButton>
-              </PaginationItem>
-            )}
-            {previous !== undefined && !(previous === null && page.result.state === 'expired') && (
-              <PaginationItem>
-                <PageButton direction="previous" onClick={() => revisit(previous)}>
-                  {m.public_account_previous_page()}
-                </PageButton>
-              </PaginationItem>
-            )}
-            {page.result.state !== 'expired' && (
-              <VisitedPages current={page.position.number} visited={page.position.previous} choose={revisit} />
-            )}
-            {page.result.state === 'unavailable' && (
-              <PaginationItem>
-                <PageButton onClick={() => go(page.position)}>{m.status_retry()}</PageButton>
-              </PaginationItem>
-            )}
-            {next && (
-              <PaginationItem>
-                <PageButton
-                  direction="next"
-                  onClick={() =>
-                    go({
-                      number: page.position.number + 1,
-                      cursor: next,
-                      previous: [...page.position.previous, page.position.cursor].slice(-8),
-                    })
-                  }
-                >
-                  {m.threads_next_page()}
-                </PageButton>
-              </PaginationItem>
-            )}
-          </PaginationContent>
-        </PageNavigation>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {(partial || page.result.state === 'expired') && (
+            <PageButton onClick={() => go(firstReplyPosition)}>{m.board_directory_restart()}</PageButton>
+          )}
+          {page.result.state === 'expired' ? (
+            previous && (
+              <PageButton direction="previous" onClick={() => revisit(previous)}>
+                {m.public_account_previous_page()}
+              </PageButton>
+            )
+          ) : (
+            <VisitedPageNavigation
+              current={page.position.cursor ?? undefined}
+              offered={next}
+              section={name}
+              locale={locale}
+              trail={{ page: page.position.number, prior: page.position.previous.map((cursor) => cursor ?? undefined) }}
+              onSelect={(cursor, movement) => {
+                if (movement === 'first') return go(firstReplyPosition);
+                if (movement === 'previous') return revisit(cursor ?? null);
+                if (cursor)
+                  go({
+                    number: page.position.number + 1,
+                    cursor,
+                    previous: [...page.position.previous, page.position.cursor].slice(-8),
+                  });
+              }}
+            />
+          )}
+          {page.result.state === 'unavailable' && (
+            <PageButton onClick={() => go(page.position)}>{m.status_retry()}</PageButton>
+          )}
+        </div>
       )}
     </>
   );

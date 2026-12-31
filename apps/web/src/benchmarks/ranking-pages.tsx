@@ -4,7 +4,7 @@ import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 
 const size = 12;
-export const pageBand = 'sticky top-[var(--shell-header-height,4rem)] z-10 bg-background py-1 border-b';
+export const pageBand = 'bg-background py-1 border-b';
 export const pageBody =
   'grid min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+0.5rem)] [&_:is(a,button)]:scroll-mt-40';
 
@@ -34,14 +34,15 @@ export function useRankingPages<T extends Parameters<typeof cohortKey>[0]>(
     start.current?.scrollIntoView({ block: 'start' });
   }, [current]);
   const pageName = (page: number) => m.library_window_number({ page });
-  const controls = count > 1 && (
-    <CataloguePageNavigation
-      page={current + 1}
-      pages={count}
-      onPageChange={turn}
-      labels={{ navigation: label, previous: m.geography_previous(), next: m.geography_next(), page: pageName }}
-    />
-  );
+  const controls = (navigation: string) =>
+    count > 1 && (
+      <CataloguePageNavigation
+        page={current + 1}
+        pages={count}
+        onPageChange={turn}
+        labels={{ navigation, previous: m.geography_previous(), next: m.geography_next(), page: pageName }}
+      />
+    );
   return {
     start,
     offset,
@@ -51,9 +52,9 @@ export function useRankingPages<T extends Parameters<typeof cohortKey>[0]>(
         <span>
           #{offset + 1}–{Math.min(offset + size, items.length)} / {items.length}
         </span>
-        <div className="min-w-0">{controls}</div>
+        <div className="min-w-0">{controls(label)}</div>
       </div>
     ),
-    controls,
+    controls: controls([label, m.rwshelfspot_page_links()].join(' · ')),
   };
 }

@@ -1,4 +1,3 @@
-import { chooseSelectOptionByName } from '../../support/select-option';
 import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
@@ -205,12 +204,12 @@ function story(view: View): Story {
         lastStop.focus();
         await userEvent.keyboard('{Enter}');
         await expect(canvas.getByRole('heading', { name: m.settings_watches_heading() })).toHaveFocus();
-        const next = canvas.getByRole('button', { name: m.settings_watches_next() });
+        const next = canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 2 }) });
         next.focus();
         await userEvent.keyboard('{Enter}');
         await canvas.findByText(m.settings_watches_end());
         await expect(canvas.getByRole('heading', { name: m.settings_watches_heading() })).toHaveFocus();
-        const previous = canvas.getByRole('button', { name: m.settings_watches_previous() });
+        const previous = canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 1 }) });
         previous.focus();
         await userEvent.keyboard('{Enter}');
         await canvas.findByText(m.settings_watches_empty());
@@ -237,12 +236,16 @@ function story(view: View): Story {
           'href',
           localizeHref(publicationPath),
         );
-        await expect(canvas.getByRole('button', { name: m.settings_watches_previous() })).toBeEnabled();
+        await expect(
+          canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 1 }) }),
+        ).toBeEnabled();
         if (view === 'keyboard-returned') await expect(stop).toHaveFocus();
       } else if (view === 'large') {
         await canvas.findByRole('link', { name: watchTitle(0) });
         await expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })).toHaveLength(20);
-        await expect(canvas.getByRole('button', { name: m.settings_watches_next() })).toBeEnabled();
+        await expect(
+          canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 2 }) }),
+        ).toBeEnabled();
       } else {
         await canvas.findByRole('link', { name: 'Reading together: autumn discoveries' });
         await canvas.findByRole('searchbox', { name: m.rwsettingsearch_label() });
@@ -263,16 +266,15 @@ export const LargeInventoryPaging: Story = {
   play: async (context) => {
     await LargeInventory.play!(context);
     const canvas = within(context.canvasElement);
-    canvas.getByRole('button', { name: m.settings_watches_next() }).focus();
+    canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 2 }) }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('link', { name: watchTitle(20) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: watchTitle(0) })).toBeNull();
     await expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })).toHaveLength(20);
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })[0]).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: m.settings_watches_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 3 }) }));
     await expect(await canvas.findByRole('link', { name: watchTitle(40) })).toBeVisible();
-    const pages = canvas.getByRole('combobox', { name: m.catalogue_page_jump() });
-    await chooseSelectOptionByName(pages, m.subject_connections_page_status({ page: 1 }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_connections_page_status({ page: 1 }) }));
     await expect(await canvas.findByRole('link', { name: watchTitle(0) })).toBeVisible();
   },
 };
