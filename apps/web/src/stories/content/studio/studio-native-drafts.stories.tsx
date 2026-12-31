@@ -318,7 +318,11 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   await userEvent.click(form.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.click(form.getByRole('button', { name: m.realm_picker_choose() }));
   const picker = within(canvasElement.ownerDocument.body);
-  await userEvent.click(await picker.findByRole('button', { name: m.realms_more() }));
+  await userEvent.click(
+    await picker.findByRole('button', {
+      name: (name) => name.endsWith([m.library_window_number({ page: 2 }), m.realm_picker_browse()].join(' · ')),
+    }),
+  );
   await chooseSelectOptionByName(await picker.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
   await userEvent.click(picker.getByRole('button', { name: m.home_realm_select() }));
   await userEvent.click(form.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
