@@ -9,7 +9,8 @@ import {
 } from '../../command/command.ts';
 import { withConnection } from '../../database/pool.ts';
 import { partitionOf } from '../../route/route.ts';
-import { sealHistoryAccount } from './gates.ts';
+import { sealHistoryAfterHandoff } from './gates.ts';
+import { lockHistoryWriterCut } from './writer-cut.ts';
 import { recordHistoryFamilyArtifactWatch } from './receiving.ts';
 import { lockHistoryBarrier } from '../application/receiving.ts';
 import { commandHistoryKind } from '../application/records.ts';
@@ -19,6 +20,7 @@ import {
   type HistoryFamilySource,
   type HistoryProducerFamily,
   HistoryRegistry,
+  MAX_HISTORY_FAMILY_SOURCES,
   decodeLocator,
   nativeHistoryProducerFamily,
 } from '../contract/index.ts';
@@ -148,6 +150,7 @@ async function advanceLocked(
     job.fence_revision !== fence.revision ||
     job.definition_digest !== definition.digest
   ) {
+    job.domain_generation = domain.generation;
     await tx.query(
       `UPDATE core.history_family_coverage SET partition_cursor=-1,current_partition=NULL,artifact_type=NULL,
             locator=NULL,phase='scan',gap=NULL,proof_id=NULL,definition_digest=$4,domain_generation=$5,fence_revision=$6
@@ -179,17 +182,17 @@ async function advanceLocked(
     if ('partition' in next) return next;
     answer = next;
   }
-  // Our own seal changes have the same native invalidation as any other writer. Only this
-  // transaction holds the account's exclusive fence; adopt those changes with its checkpoint.
+  // A receiving watch can change the account fence. Adopt the locked revision with its checkpoint.
   await tx.query(
     `UPDATE core.history_family_coverage SET phase=$4,gap=$5,proof_id=$6,
           fence_revision=(SELECT revision FROM core.history_family_fence WHERE account_route=$2 AND account_id=$3),
-          next_run=now() WHERE family=$1 AND account_route=$2 AND account_id=$3`,
+          next_run=now()+$7::int*interval '1 second' WHERE family=$1 AND account_route=$2 AND account_id=$3`,
     [
       ...key,
       answer.state === 'more' ? 'scan' : answer.state,
-      answer.gap ?? null,
+      answer.state === 'pending' ? (answer.gap ?? null) : null,
       answer.state === 'complete' ? Bun.randomUUIDv7() : null,
+      answer.state === 'more' && answer.gap ? 1 : 0,
     ],
   );
   return { progress: answer, checkpointed: true };
@@ -225,39 +228,66 @@ async function segment(
   // Another worker may have advanced the cursor before command admission.
   // Leave any different home for the next ordinary cursor step.
   if (hasLiveCommandTransaction(tx) && currentCommand(tx).partition !== home.partition_no) return { state: 'more' };
-  await sealHistoryAccount(tx, home.partition_no, barrier.accountRoute, barrier.accountId);
-  const enrolled = (
-    await tx.query<{
-      artifact_type: HistoryArtifactType;
-      producer: string;
-      producer_version: number;
-      definition_digest: string;
-      barrier_version: number;
-      barrier_at: string;
-      partition_epoch: number;
-    }>(
-      `SELECT artifact_type,producer,producer_version,definition_digest,barrier_version,barrier_at,partition_epoch
-     FROM core.history_family_enrollment WHERE family=$1 AND account_route=$2 AND account_id=$3 AND partition_no=$4
-     ORDER BY artifact_type,producer LIMIT 101 FOR SHARE`,
-      [...key, home.partition_no],
-    )
-  ).rows;
-  for (const source of definition.sources) {
-    const enrollment = enrolled.find(
-      (row) => row.artifact_type === source.artifactType && row.producer === source.producer,
-    );
-    if (
-      !enrollment ||
-      enrollment.producer_version !== source.version ||
-      enrollment.definition_digest !== definition.digest ||
-      enrollment.barrier_version !== barrier.version ||
-      enrollment.barrier_at !== barrier.at ||
-      enrollment.partition_epoch !== home.epoch
-    )
-      return { state: 'pending', gap: `${family}:${source.artifactType}:${source.producer}:historical-enrollment` };
+  if (!(await sealHistoryAfterHandoff(tx, home.partition_no, barrier)))
+    return { state: 'more', gap: 'access-history-handoff-pending' };
+  const cut = await lockHistoryWriterCut(
+    tx,
+    barrier,
+    home.partition_no,
+    home.epoch,
+    job.domain_generation,
+    definition.registry_digest,
+  );
+  if (cut.state === 'pending' || cut.state === 'more') return cut;
+  if (definition.sources.length === 0 || definition.sources.length > MAX_HISTORY_FAMILY_SOURCES)
+    return { state: 'pending', gap: family + ':invalid-definition' };
+  type Enrollment = {
+    artifact_type: HistoryArtifactType;
+    producer: string;
+    producer_version: number;
+    definition_digest: string;
+    barrier_version: number;
+    barrier_at: string;
+    partition_epoch: number;
+  };
+  // Metadata is finite independently of data cardinality. Read all historical
+  // owner declarations by exact keyset pages, including the 101st producer.
+  const enrolled = new Map<string, Enrollment>();
+  let after: [string, string] = ['', ''];
+  for (;;) {
+    const rows: Enrollment[] = (
+      await tx.query<Enrollment>(
+        `SELECT artifact_type,producer,producer_version,definition_digest,barrier_version,barrier_at,partition_epoch
+        FROM core.history_family_enrollment WHERE family=$1 AND account_route=$2 AND account_id=$3 AND partition_no=$4
+          AND (artifact_type,producer)>($5,$6)
+        ORDER BY artifact_type,producer LIMIT 100 FOR SHARE`,
+        [...key, home.partition_no, ...after],
+      )
+    ).rows;
+    for (const row of rows) enrolled.set(row.artifact_type + ':' + row.producer, row);
+    if (enrolled.size > MAX_HISTORY_FAMILY_SOURCES)
+      return { state: 'pending', gap: family + ':historical-producer-inventory-changed' };
+    if (rows.length < HISTORY_FAMILY_PAGE) break;
+    const last = rows.at(-1)!;
+    after = [last.artifact_type, last.producer];
   }
-  if (enrolled.length !== definition.sources.length)
-    return { state: 'pending', gap: `${family}:historical-producer-inventory-changed` };
+  // A partial explicit owner inventory is never completed by the group cut.
+  if (cut.state === 'explicit' || enrolled.size) {
+    for (const source of definition.sources) {
+      const enrollment = enrolled.get(source.artifactType + ':' + source.producer);
+      if (
+        !enrollment ||
+        enrollment.producer_version !== source.version ||
+        enrollment.definition_digest !== definition.digest ||
+        enrollment.barrier_version !== barrier.version ||
+        enrollment.barrier_at !== barrier.at ||
+        enrollment.partition_epoch !== home.epoch
+      )
+        return { state: 'pending', gap: `${family}:${source.artifactType}:${source.producer}:historical-enrollment` };
+    }
+    if (enrolled.size !== definition.sources.length)
+      return { state: 'pending', gap: family + ':historical-producer-inventory-changed' };
+  }
   const page = (
     await tx.query<{ artifact_type: HistoryArtifactType; locator: Buffer }>(
       `SELECT artifact_type,locator FROM core.history_locator
@@ -305,13 +335,18 @@ async function segment(
       const foreign = (
         await tx.query<{ family: string }>(
           `SELECT d.family FROM core.history_family_definition d
-            JOIN core.history_family_enrollment e ON e.family=d.family AND e.definition_digest=d.digest
-            WHERE d.family<>$1 AND d.registry_digest=$2 AND e.account_route=$3 AND e.account_id=$4
-              AND e.partition_no=$5 AND e.partition_epoch=$6 AND e.barrier_version=$7 AND e.barrier_at=$8
-              AND e.artifact_type=$9 AND e.producer=$10
-              AND d.sources @> jsonb_build_array(jsonb_build_object('artifactType',e.artifact_type,
-                'producer',e.producer,'version',e.producer_version))
-            LIMIT 2 FOR SHARE OF d,e`,
+            WHERE d.family<>$1 AND d.registry_digest=$2 AND (
+              EXISTS (SELECT FROM core.history_family_enrollment e WHERE e.family=d.family
+                AND e.account_route=$3 AND e.account_id=$4 AND e.partition_no=$5 AND e.partition_epoch=$6
+                AND e.barrier_version=$7 AND e.barrier_at=$8 AND e.definition_digest=d.digest
+                AND e.artifact_type=$9::text AND e.producer=$10::text
+                AND d.sources @> jsonb_build_array(jsonb_build_object('artifactType',e.artifact_type,
+                    'producer',e.producer,'version',e.producer_version)) FOR SHARE)
+              OR ($11::boolean AND d.sources @> jsonb_build_array(jsonb_build_object(
+                    'artifactType',$9::text,'producer',$10::text,'version',1))
+                AND NOT EXISTS (SELECT FROM core.history_family_enrollment e
+                  WHERE e.family=d.family AND e.account_route=$3 AND e.account_id=$4 AND e.partition_no=$5))
+            ) LIMIT 2 FOR SHARE OF d`,
           [
             family,
             definition.registry_digest,
@@ -323,6 +358,7 @@ async function segment(
             barrier.at,
             row.artifact_type,
             producer,
+            cut.state === 'covered',
           ],
         )
       ).rows;

@@ -40,7 +40,7 @@ export function ZONE_HISTORY_FAMILY_SOURCES(): readonly HistoryFamilySource[] {
   );
 }
 
-export type ZoneHistoryConsumerDependencies = Readonly<{ history: HistoryRegistry }>;
+export type ZoneHistoryConsumerDependencies = Readonly<{ history: HistoryRegistry; writerCoverage?: boolean }>;
 
 async function readiness(
   tx: CommandTransaction,
@@ -54,15 +54,20 @@ async function readiness(
 }
 
 /** Register every delivered Zone History producer and its exact native consumer disposition.
- * Durable work remains an explicit family gap; neither an empty scan nor an unconditional owner
- * can claim that future Zone work has no consumer. */
-export function registerZoneHistoryConsumers({ history }: ZoneHistoryConsumerDependencies): void {
+ * Only the installed Work writer can account for durable copies. Standalone registration
+ * keeps the SDK gap open, including when there are no current Zone jobs. */
+export function registerZoneHistoryConsumers({ history, writerCoverage }: ZoneHistoryConsumerDependencies): void {
   if (JSON.stringify(eventTypes()) !== JSON.stringify(actualEventTypes()))
     throw new TypeError('Zone event producer inventory changed without History adoption');
   for (const type of ZONE_HISTORY_EVENT_TYPES) {
     if (classifyEvent(type).kind !== 'non-personal') throw new TypeError('Zone base event classification changed');
   }
-  history.registerCoverage('zones', ['command-receipt/v1', 'outbox-event/v1']);
+  history.registerCoverage(
+    'zones',
+    writerCoverage
+      ? ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1']
+      : ['command-receipt/v1', 'outbox-event/v1'],
+  );
   history.registerFamilySources('zones', 1, ZONE_HISTORY_FAMILY_SOURCES());
 
   for (const kind of ZONE_HISTORY_RECEIPT_KINDS) {

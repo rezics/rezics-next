@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { withConnection } from '../../database/pool.ts';
-import { sealHistoryAccount } from './gates.ts';
+import { requireHistorySeal } from './gates.ts';
 import type { WorkClient } from '../../work/client.ts';
 import {
   advanceAgentIdentityConsumerMaintenance,
@@ -181,7 +181,7 @@ async function prepareIdentitySDKWorkRetirement(
     const held = await lockRecordedAgentIdentityHistory(tx, client, unit.stage!, context);
     if (held.state === 'pending') return held.gap;
     await reserveIdentityHistoryWork(pool, IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK.seal);
-    await sealHistoryAccount(tx, 0, job.account_route, job.account_id);
+    await requireHistorySeal(tx, 0, job.account_route, job.account_id);
     await reserveIdentityHistoryWork(pool, IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK.nativeWorkRead);
     const work = (
       await tx.query<{ state: string; owner_ready: boolean; owner: string }>(
@@ -298,7 +298,7 @@ async function minimizeIdentitySDKWork(
     const held = await lockRecordedAgentIdentityHistory(tx, client, unit.stage!, context);
     if (held.state === 'pending') return held.gap;
     await reserveIdentityHistoryWork(pool, IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK.seal);
-    await sealHistoryAccount(tx, 0, job.account_route, job.account_id);
+    await requireHistorySeal(tx, 0, job.account_route, job.account_id);
     await reserveIdentityHistoryWork(
       pool,
       addNativeWork(
@@ -396,7 +396,7 @@ export async function minimizeHistoryWork(
         await tx.query('COMMIT');
         return custody.gap;
       }
-      await sealHistoryAccount(tx, job.partition_no, job.account_route, job.account_id);
+      await requireHistorySeal(tx, job.partition_no, job.account_route, job.account_id);
       const result = await tx.query('SELECT * FROM core.history_work WHERE partition_no=$1 AND work_id=$2 FOR UPDATE', [
         job.partition_no,
         key.workId,
@@ -475,7 +475,7 @@ export async function minimizeHistoryWork(
     await tx.query('BEGIN');
     try {
       if (!(await lockHistoryBarrier(tx, barrier))) throw new TypeError('History barrier mismatch');
-      await sealHistoryAccount(tx, job.partition_no, job.account_route, job.account_id);
+      await requireHistorySeal(tx, job.partition_no, job.account_route, job.account_id);
       await tx.query(
         `UPDATE core.history_work SET absence_verified=true WHERE partition_no=$1 AND work_id=$2 AND state='retired'`,
         [job.partition_no, key.workId],

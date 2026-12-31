@@ -93,7 +93,7 @@ BEGIN
   END IF;
   UPDATE core.history_writer_home SET gap=kind||':'||
     CASE WHEN producer ~ '^[a-z][a-zA-Z0-9_.:-]{0,95}$' THEN producer ELSE 'unknown' END||':source-unverified'
-  WHERE partition_no=NEW.partition_no AND gap IS NULL;
+  WHERE partition_no=NEW.partition_no AND (gap IS NULL OR gap='historical-writer-origin-unavailable');
   IF FOUND THEN UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton; END IF;
   RETURN NULL;
 END;

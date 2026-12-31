@@ -12,7 +12,7 @@ import { RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.t
 import { stageAccountCopy } from './account-copy-work.ts';
 import { LIBRARY_BULK_TARGET_HISTORY_OWNER } from './library-bulk-receipt-owner.ts';
 import { stageLibraryResourceHistory } from './library-resource-history-work.ts';
-import { sealHistoryAccount } from './gates.ts';
+import { sealHistoryAfterHandoff } from './gates.ts';
 import { minimizeHistoryReceipt } from './receipt.ts';
 import { minimizeHistoryOutbox } from './outbox.ts';
 import { minimizeHistoryWork } from './durable.ts';
@@ -186,13 +186,14 @@ export async function advanceSharedHistory(
             partition,
           ])
         ).rows[0];
-        if (!native || native.write_state !== 'active' || native.moved_to !== null) {
+        const unavailable = !native || native.write_state !== 'active' || native.moved_to !== null;
+        if (unavailable || !(await sealHistoryAfterHandoff(tx, partition, proof))) {
           await tx.query(
             "UPDATE core.history_progress SET state='pending',proof=NULL WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3",
             [job.account_route, job.account_id, partition],
           );
           // Retrying this native home is necessary; a moved/unavailable home is never skipped.
-          answer = result('more', 'partition-unavailable');
+          answer = result('more', unavailable ? 'partition-unavailable' : 'access-history-handoff-pending');
           // Only this locked, pre-dispatch branch can record a no-effect successor.
           // An uncertain commit cannot manufacture it in a catch or lease-expiry path.
           await tx.query(
@@ -202,7 +203,6 @@ export async function advanceSharedHistory(
             [jobId, selection?.originalId ?? null],
           );
         } else {
-          await sealHistoryAccount(tx, partition, job.account_route, job.account_id);
           await tx.query(
             `INSERT INTO core.history_progress(account_route,account_id,barrier_id,store_kind,partition_no,partition_epoch)
              VALUES($1,$2,$2,'kernel',$3,$4) ON CONFLICT DO NOTHING`,
