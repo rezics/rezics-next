@@ -40,9 +40,11 @@ the plan. Keep unresolved wishes until you decide how to handle them.
 
 Run `rule_describe` again with this document to check the meaning. For a private preview,
 point `REZICS_AGENT_SESSION` at your paired session file. Grant only the reads needed by the
-recipe. A queue preview needs book, library, progress and collection reads. Applying it also
-needs permission to append and, for a new queue, create a collection. For a token host, leave
-the session unset and supply the Kernel origin, account ID and matching token.
+recipe. A queue preview needs `agent_subjects:read`, `agent_library:read`, `agent_progress:read`
+and `agent_collections:read`. Choose a duration that permits multiple requests. To approve
+and apply an append, include `agent_collections:write` on that connection. This also permits
+creating a new queue. For a token host, leave the session unset and supply the Kernel origin,
+account ID and matching token.
 
 Allow only the intended host and assistant to see private results. Use the
 [terminal reviewer](review-rule.ts) for human review outside the assistant. It asks before
@@ -51,6 +53,7 @@ reading and can create one new private output file. It never sends a write to RE
 ```sh
 bun examples/agents/cli.ts rule_describe < "$PRIVATE/volumes.json"
 bun examples/agents/cli.ts rule_preview < "$PRIVATE/volumes.json"
+unset REZICS_AGENT_POLICY_FILE
 bun examples/agents/review-rule.ts "$PRIVATE/volumes.json" "$PRIVATE/decision.json"
 ```
 
@@ -71,8 +74,10 @@ echo '{}' | REZICS_AGENT_ACCESS=draft REZICS_AGENT_RULE_SELECTION_FILE="$PRIVATE
   bun examples/agents/cli.ts rule_apply
 ```
 
-The reviewer grants ten minutes for this exact selection. Keep the same paired session
-through review and application. A session change requires a fresh decision. An SDK host can
+The reviewer grants up to ten minutes for this exact selection, capped by the paired
+connection's expiry. The owner terminal checks the local connection or the static token's
+account and any expiry before saving. Kernel authenticates remote requests. Keep the same
+paired session through review and application. A session change requires a fresh decision. An SDK host can
 supply a `RuleSelection` under its own narrowly authorized policy. Pin one site, account,
 paired `sessionId` when present, rule and effect. Persist the selection before sending.
 Never load a proposed selection from model output.

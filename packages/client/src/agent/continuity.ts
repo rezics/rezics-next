@@ -1,4 +1,3 @@
-import { decodeJwt } from 'jose';
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import { readChanges } from './changes.ts';
@@ -23,7 +22,18 @@ import {
   type Task,
 } from './continuity-checkpoint.ts';
 import { memoTools } from './knowledge-memos.ts';
-import { AgentError, closed, dispatcher, id, result, tool, type AgentContext, type AgentOptions } from './runtime.ts';
+import { withManualTokenGuard } from './manual-host.ts';
+import {
+  AgentError,
+  closed,
+  dispatcher,
+  id,
+  manualAgentToken,
+  result,
+  tool,
+  type AgentContext,
+  type AgentOptions,
+} from './runtime.ts';
 
 export {
   purgeContinuity,
@@ -56,7 +66,8 @@ function sourceChanged(): never {
 
 // The only write that can leave this host is a link on the selected private memo.
 // Guard both sides of authentication. A revoke after transport handoff cannot recall it.
-function channel(options: AgentOptions, guard: () => void) {
+function channel(settings: AgentOptions, guard: () => void) {
+  const options = withManualTokenGuard(settings);
   const { personalSession, token, accountId, origin } = options;
   const transport = options.fetch ?? globalThis.fetch;
   const fetch = (async (input, init) => {
@@ -67,7 +78,7 @@ function channel(options: AgentOptions, guard: () => void) {
     guard();
     try {
       const value = typeof token === 'function' ? await token() : token;
-      if (value && decodeJwt(value).sub === accountId) return value;
+      if (value) return manualAgentToken(accountId, value);
     } catch {
       // A provider error can contain a credential or host path.
     }

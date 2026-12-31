@@ -2,13 +2,15 @@ import { createInterface } from 'node:readline/promises';
 import {
   AgentError,
   createContinuityHost,
+  manualAgentToken,
   purgeContinuity,
   revokeContinuity,
   type AgentOptions,
   type ContinuityScope,
   type ContinuitySelection,
 } from '@rezics/client/agent';
-import { openPersonalAgent } from './personal.ts';
+import { localAgentHost } from './access.ts';
+import { personalConnection } from './personal.ts';
 import { openContinuityStore } from './reader-store.ts';
 import { errorData } from './stdio.ts';
 
@@ -54,7 +56,6 @@ See examples/agents/continuity.md for approvals, disclosure and recovery.`;
 
 export async function continuityConnection(): Promise<AgentOptions> {
   const {
-    REZICS_AGENT_SESSION: path,
     REZICS_ACCOUNT_ID: accountId,
     REZICS_ORIGIN: origin,
     REZICS_ACCESS_TOKEN: token,
@@ -62,13 +63,15 @@ export async function continuityConnection(): Promise<AgentOptions> {
   } = process.env;
   if (setting('REZICS_AGENT_TOPICS') !== 'continuity' || (access !== 'read' && access !== 'draft'))
     throw new AgentError('Choose the continuity topic alone with read or draft access.');
-  if (path !== undefined) {
-    if (token || origin) throw new AgentError('Use the paired account and origin alone.');
-    const personalSession = await openPersonalAgent(path, accountId);
-    return { personalSession, origin: personalSession.origin, accountId: personalSession.accountId, access };
-  }
+  if (process.env.REZICS_AGENT_POLICY_FILE !== undefined)
+    throw new AgentError('Keep the assistant policy in its own host. Unset REZICS_AGENT_POLICY_FILE for owner review.');
+  const personalSession = await personalConnection();
+  const activity = localAgentHost(undefined, process.env.REZICS_AGENT_ACTIVITY);
+  const settings = { access, ...(activity && { host: activity }) } as const;
+  if (personalSession)
+    return { ...settings, personalSession, origin: personalSession.origin, accountId: personalSession.accountId };
   if (!origin || !accountId || !token) throw new AgentError('Choose one private account and Kernel connection.');
-  return { origin, accountId, token, access };
+  return { ...settings, origin, accountId, token: manualAgentToken(accountId, token) };
 }
 
 function positions(text: string) {

@@ -19,8 +19,10 @@ terminal history and backups private. This is local storage without application-
 Set `REZICS_AGENT_TOPICS=continuity` and `REZICS_AGENT_CHECKPOINT` in the host.
 Choose a [personal connection](personal.md) in `REZICS_AGENT_SESSION` with enough lifetime for
 multiple reads, or supply `REZICS_ORIGIN`, `REZICS_ACCOUNT_ID` and a matching account JWT in
-`REZICS_ACCESS_TOKEN`. The host checks its subject and Kernel checks the credential.
-The owner and assistant can use distinct connections for the same origin and account.
+`REZICS_ACCESS_TOKEN`. Keep `REZICS_AGENT_POLICY_FILE` in the assistant's environment and unset
+it for the owner commands and task desk. The two hosts can use distinct connections for the
+same origin and account. If you set `REZICS_AGENT_ACTIVITY`, the owner terminal records the
+memo tools it calls. Review the checkpoint itself for local decisions and outstanding links.
 
 | Review | Paired permission | Owner selection |
 | --- | --- | --- |
@@ -32,6 +34,7 @@ Run the following in the owner terminal. The local draft grant lets the host sav
 Review the exact source and who may see the data, then type `start`.
 
 ```sh
+unset REZICS_AGENT_POLICY_FILE
 export REZICS_AGENT_ACCESS=draft
 bun examples/agents/continuity.ts start-shelf
 ```
@@ -124,6 +127,11 @@ result. It cannot reconstruct missing changes. A failed or denied read leaves th
 
 ## Resolve a change or interruption
 
+- The host checks a static JWT's account and any expiry before local decisions, including
+  assignment and discarding a preview. Kernel authenticates and authorizes requests to the
+  service. If your credential expires during review, restore access to the same account,
+  reopen the same checkpoint and check `status` before deciding again. A sent link request
+  may still take effect. Offline `revoke` and `purge` remain available.
 - A task version conflict means someone else acted first. Inspect `status` before deciding
   again. A different entry revision, incarnation or page membership during review requires
   a new preview. Use `refresh` to discard just the unfinished page, then `step` again.
@@ -182,6 +190,9 @@ On first use await `owner.start({kind:'shelf'})` before calling `connect()`. A l
 `owner.step(version)` stages the next page. Use `owner.review(version, approve)` with a callback
 that presents the preview and returns the person's selected positions or `'cancel'`. A draft
 assistant needs its own host authorization. Only pass the agent dispatcher to stdio.
+For a token provider, Kernel requests check each returned token. Synchronous owner controls
+do not call an asynchronous provider. Bind `host.isCurrent` to the provider's current local
+account and approval when these controls need to follow its lifetime.
 
 ## Cost and evidence
 

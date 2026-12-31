@@ -1,5 +1,6 @@
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
+import { withManualTokenGuard } from './manual-host.ts';
 import { changeReads, changesTools } from './changes.ts';
 import { fingerprint } from './rule-contract.ts';
 import { ruleReads, rulesTools } from './rules.ts';
@@ -50,7 +51,7 @@ function connection(options: AgentOptions): AgentOptions {
   if (options.personalSession) return { ...options, access: 'read' };
   const { token, accountId } = options;
   if (!token || !accountId || !options.origin) unavailable();
-  if (typeof token === 'string') return { ...options, access: 'read', token: manualAgentToken(accountId, token) };
+  if (typeof token === 'string') return withManualTokenGuard({ ...options, access: 'read' });
   return {
     ...options,
     access: 'read',

@@ -135,6 +135,9 @@ Removal erases the local selection and positions. Manage your source JSON, backu
 separately. A pause or removal cannot take back data already received. Use `resume NAME` to renew
 the same watch for 30 days. Use `edit NAME FILE` to approve a replacement and take a new baseline.
 The connection can expire or be revoked sooner. Reopen the MCP host after approval changes.
+The host checks the account and any expiry on a static token again before `restart` can clear
+partial decisions. Kernel authenticates requests to the service. If the token expires, reopen
+the watch with a current credential for the same account and inspect the saved position.
 
 ## Use the SDK
 
