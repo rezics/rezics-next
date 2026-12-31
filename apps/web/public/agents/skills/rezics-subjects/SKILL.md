@@ -15,8 +15,9 @@ For an incomplete name use `subject_suggest` with `text` and optional ordered `l
 Choose a `picker` of `subject` or `work`, or supply a `typeId` or native `filter` instead.
 Check each hit's `workContext` for the creator, role, related Work or release and date
 precision. Dates can be unknown or withheld. This list has at most ten suggestions and is
-never exhaustive. For Collection, private owner or inverse conditions, keep the complete
-filter and use `subject_search`.
+never exhaustive. Keep a selected Realm or Collection in the filter. A Collection requires
+both Subject and Collection read access. For private owner or inverse conditions, keep the
+complete filter and use `subject_search`.
 
 For known IDs, `subject_previews` takes up to 32 `subjectIds` and preserves input order and
 repeats. Inspect a `redirected` survivor before using it. An `unavailable` row leaves both

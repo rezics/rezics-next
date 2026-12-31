@@ -51,11 +51,11 @@ test('additional private reads and edit advice follow independent approvals on t
   const day = 'library_reading_day.list';
   expect(personalAgentActions(progress, day)).not.toContain('progress_session:update');
   expect(personalAgentActions([...progress, 'agent_progress:write'], day)).toContain('progress_session:update');
-  for (const id of ['subject.get', 'subject.members']) {
+  for (const id of ['subject.get', 'subject.members', 'subject.suggest']) {
     expect(personalAgentActions(subjects, id)).toEqual(['subject:read']);
     expect(personalAgentActions([...subjects, ...collections], id)).toContain('collection:read');
   }
-  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'subject.suggest')).toEqual(['subject:read']);
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'subject.suggest')).toEqual(['collection:read', 'subject:read']);
   const marker = 'collection_member.update';
   expect(personalAgentActions(['agent_collections:write'], marker)).toEqual(['collection:update']);
   expect(personalAgentActions([...collections, 'agent_collections:write'], marker)).toContain('collection:read');

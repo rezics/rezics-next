@@ -505,6 +505,7 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
       'subject.get',
       'subject.members',
       'subject.search',
+      'subject.suggest',
       'subject.facets',
     ].includes(operation)
   )

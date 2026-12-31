@@ -1383,7 +1383,7 @@ export function searchRoutes<App>(
           operationId: 'subject.suggest',
           [requiresNativeAdmission]: true,
           description:
-            'Exact Book, Book Series and Edition prefixes are public. Without a filter, picker selects Subjects or creative works within the viewer’s Search access, limited to books when Search is closed. Repeat languages in preference order to select one label.',
+            'Exact Book, Book Series and Edition prefixes are public. Without a filter, picker selects Subjects or creative works within the viewer’s Search access, limited to books when Search is closed. Keep a selected Realm or Collection in the filter. Filtered results require current access to the selected resource. Repeat languages in preference order to select one label.',
           'x-exposure': 'public',
           'x-private-response': true,
           'x-action': 'subject:read',
