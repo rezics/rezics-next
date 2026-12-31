@@ -1,12 +1,14 @@
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
+import { LIFECYCLE_SERVICE_ID } from '../../src/access/lifecycle-history.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { createPool } from '../../src/database/pool.ts';
+import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createLifecycleCommands, createLifecycleInternals, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createOrganizationCloseRunner } from '../../src/access/organization-close-work.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 
-const pool = createPool(process.env.DATABASE_URL!);
+const pool = createReceiptTestPool(process.env.DATABASE_URL!);
 const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
 const commands = createLifecycleCommands({ pool, access });
 const internal = createLifecycleInternals({
@@ -162,10 +164,10 @@ for (const reset of [false, true]) {
     let sequence: number | null = 0;
     while (sequence !== null) {
       const before = await rows(org);
-      const expected = before.slice(0, 100);
+      const expected = before.slice(0, 63);
       const result = await step(org, sequence);
       expect(result.count).toBe(expected.length);
-      expect(await rows(org)).toEqual(before.slice(100));
+      expect(await rows(org)).toEqual(before.slice(63));
       for (const row of expected) {
         expect(removed.has(row.row_key)).toBe(false);
         removed.add(row.row_key);
@@ -174,8 +176,16 @@ for (const reset of [false, true]) {
       expect(work.cursor_row_key).toBe(result.next === null ? null : expected.at(-1)!.row_key);
       independent(work, members);
       const receipt = await pool.query(
-        "SELECT response FROM core.receipt WHERE partition_no=$1 AND command_kind='access.organization-close.page' AND idempotency_key=$2",
-        [routeOf(org)! >>> 4, `${routeOf(org)}:organization-close:${org}:${sequence}`],
+        "SELECT response FROM core.receipt WHERE partition_no=$1 AND command_kind='access.organization-close.page' AND idempotency_key=ANY($2::text[])",
+        [
+          routeOf(org)! >>> 4,
+          nativeReceiptKeyCandidates(
+            pool,
+            'access.organization-close.page',
+            LIFECYCLE_SERVICE_ID,
+            `${routeOf(org)}:organization-close:${org}:${sequence}`,
+          ),
+        ],
       );
       expect(receipt.rows[0].response.members.sort()).toEqual(
         [...new Set(expected.map((row) => row.member_account_id))].sort(),
@@ -198,7 +208,7 @@ for (const reset of [false, true]) {
     expect(total).toBe(initial.length);
     expect(removed.size).toBe(initial.length);
     expect(await rows(org)).toEqual([]);
-    expect(await checkpoint(org)).toMatchObject({ step: 5, complete: true, cursor_row_key: null });
+    expect(await checkpoint(org)).toMatchObject({ step: 7, complete: true, cursor_row_key: null });
     expect(
       (
         await pool.query(
@@ -235,18 +245,17 @@ test('a failed checkpoint rolls back the page deletions and terminal slots toget
     await pool.query('DROP TRIGGER reject_close_checkpoint ON access.organization_close');
     await pool.query('DROP FUNCTION access.reject_close_checkpoint()');
   }
-  expect(await step(org, 0)).toEqual({ count: 100, next: 1 });
-  expect(await step(org, 1)).toEqual({ count: 5, next: null });
+  expect(await step(org, 0)).toEqual({ count: 63, next: 1 });
+  expect(await step(org, 1)).toEqual({ count: 42, next: null });
 });
 
 test('an exactly full final page is followed by an empty page that clears the cursor', async () => {
-  const { org } = await fixture(25);
-  await pool.query('DELETE FROM access.organization_member WHERE route=$1 AND organization_id=$2 AND row_key=$3', [
-    routeOf(org),
-    org,
-    (await rows(org))[0]!.row_key,
-  ]);
-  expect(await step(org, 0)).toEqual({ count: 100, next: 1 });
+  const { org } = await fixture(16);
+  await pool.query(
+    'DELETE FROM access.organization_member WHERE route=$1 AND organization_id=$2 AND row_key=ANY($3::uuid[])',
+    [routeOf(org), org, (await rows(org)).slice(0, 2).map((row) => row.row_key)],
+  );
+  expect(await step(org, 0)).toEqual({ count: 63, next: 1 });
   expect(await rows(org)).toEqual([]);
   expect((await checkpoint(org)).cursor_row_key).not.toBeNull();
   expect(await step(org, 1)).toEqual({ count: 0, next: null });

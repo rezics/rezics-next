@@ -1,6 +1,6 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { createPool } from '../../src/database/pool.ts';
+import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { readAccount, readOrganizationRole, readPublicIdentities } from '../../src/access/account-data.ts';
 import { readPublicAccountByHandle } from '../../src/access/public-identity.ts';
@@ -17,7 +17,7 @@ import { accessCheck } from '../../src/request/access.ts';
 import { createWorkflowApprovals } from '../../src/access/workflow-approvals.ts';
 import operatorMember from '../../src/access/operator-member.sql';
 
-const pool = createPool(process.env.DATABASE_URL!);
+const pool = createReceiptTestPool(process.env.DATABASE_URL!);
 afterAll(() => pool.end());
 const actions = new Map([...LIFECYCLE_ACTIONS, ['content:edit', { anonymous: false }] as const]);
 const access = admittedAccess({ actions });
@@ -201,10 +201,10 @@ test('cleanup is bounded, replayable and restartable and preserves accounts, gra
   expect(preserved.rowCount).toBeGreaterThan(204);
   await commands.tombstone(await context(owner), { accountId: org, key: key() });
   const runner = createOrganizationCloseRunner({ pool });
-  expect(await runner.step(org, 0)).toEqual({ count: 100, next: 1 });
-  expect(await memberships(org)).toBe(105);
-  expect(await runner.step(org, 0)).toEqual({ count: 100, next: 1 });
-  expect(await memberships(org)).toBe(105);
+  expect(await runner.step(org, 0)).toEqual({ count: 63, next: 1 });
+  expect(await memberships(org)).toBe(142);
+  expect(await runner.step(org, 0)).toEqual({ count: 63, next: 1 });
+  expect(await memberships(org)).toBe(142);
   await createOrganizationCloseRunner({ pool }).continueCommitted(org);
   await runner.continueCommitted(org);
   expect(await memberships(org)).toBe(0);

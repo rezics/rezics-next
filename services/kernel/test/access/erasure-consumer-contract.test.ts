@@ -1,7 +1,19 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readBatch, type Envelope } from '../../src/events/log.ts';
+import {
+  ACCOUNT_ROLE_BITS as roles,
+  COMMAND_HISTORY_KINDS,
+  decodeLocator,
+  encodeLocator,
+} from '../../src/history/contract/index.ts';
+import { lockAccessLifecycleHistoryHandoff } from '../../src/access/erasure-history-producers.ts';
+import {
+  consumeAccountDiscoveryClaim,
+  deliverAccountDiscoveryIntent,
+} from '../../src/access/account-discovery-work.ts';
+import { handleRoute } from '../../src/access/handle-route.ts';
 import type { CommandTransaction } from '../../src/command/command.ts';
 import { shareAccount } from '../../src/access/account-share.ts';
 import { lifecycleExecutor } from '../../src/access/lifecycle-20261025094010-command.ts';
@@ -32,6 +44,80 @@ const internal = createLifecycleInternals({
 });
 const key = () => Bun.randomUUIDv7();
 const eventType = 'com.rezics.access.account-tombstoned.v1';
+
+test('claim and account delivery record only the original event subjects across both homes', async () => {
+  const handle = `history_${key().replaceAll('-', '')}`;
+  const route = handleRoute(handle);
+  const accountRoute = (route + 16) % 65536;
+  const accountId = newId(accountRoute);
+  await pool.query(
+    `INSERT INTO access.account(route,account_id,kind,state,handle,transaction_id)
+     VALUES($1,$2,'actor','active',$3,$2)`,
+    [accountRoute, accountId, handle],
+  );
+  await pool.query(
+    `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
+     VALUES($1,$2,$3,'active',$3)`,
+    [route, handle, accountId],
+  );
+  const claim = (
+    await pool.query(
+      'SELECT revision::text FROM access.account_discovery_claim_intent WHERE route=$1 AND account_id=$2',
+      [route, accountId],
+    )
+  ).rows[0];
+  const input = { route, accountId, revision: claim.revision };
+  expect(await consumeAccountDiscoveryClaim({ pool }, input)).toBe(true);
+  expect(await consumeAccountDiscoveryClaim({ pool }, input)).toBe(true);
+  const delivered = await deliverAccountDiscoveryIntent({ pool }, input, 'claim');
+  expect(delivered.value).toBe(true);
+  expect((await deliverAccountDiscoveryIntent({ pool }, input, 'claim')).value).toBe(false);
+  const local = (
+    await pool.query('SELECT revision::text FROM access.account_discovery_intent WHERE route=$1 AND account_id=$2', [
+      accountRoute,
+      accountId,
+    ])
+  ).rows[0];
+  expect(
+    (
+      await deliverAccountDiscoveryIntent(
+        { pool },
+        { route: accountRoute, accountId, revision: local.revision },
+        'account',
+      )
+    ).value,
+  ).toBe(true);
+  const copies = await pool.query(
+    `SELECT partition_no,artifact_type,locator,roles FROM core.history_locator
+     WHERE partition_no=ANY($1::int[]) AND account_route=$2 AND account_id=$3`,
+    [[partitionOf(route), partitionOf(accountRoute)], accountRoute, accountId],
+  );
+  expect(copies.rows).toHaveLength(3);
+  const observed = [];
+  for (const row of copies.rows) {
+    expect(row.artifact_type).toBe('outbox-event/v1');
+    expect(row.roles).toBe(roles.subject);
+    const key = decodeLocator('outbox-event/v1', row.locator);
+    if (key.artifactType !== 'outbox-event/v1') throw new Error('Expected original discovery event');
+    expect(key.partitionNo).toBe(row.partition_no);
+    const event = (
+      await pool.query(
+        `SELECT type,subject,data->>'source' AS source,history_roles
+       FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3`,
+        [key.partitionNo, key.position, key.eventSeq],
+      )
+    ).rows[0];
+    expect(event.subject).toBe(accountId);
+    expect(event.history_roles).toBe(1);
+    if (event.source === 'claim') {
+      expect(key.partitionNo).toBe(partitionOf(route));
+      expect(key.position).toBe(delivered.position);
+    } else expect(key.partitionNo).toBe(partitionOf(accountRoute));
+    if (event.source) expect(event.type).toBe('com.rezics.access.account-discovery-changed.v1');
+    observed.push(event.source ?? event.type);
+  }
+  expect(observed.sort()).toEqual(['account', 'claim', 'com.rezics.access.account-updated.v1']);
+});
 
 async function person(operator: string | null = null) {
   const id = newId(0x7351);
@@ -99,6 +185,58 @@ async function assertBarrier(
   expect(all.rows[0].n).toBe(1);
 }
 
+async function assertTombstoneHistory(
+  accountId: string,
+  outcome: { partition: number; position: bigint; transactionId: string },
+  expected: { account_id: string; roles: number }[],
+  slots = 1,
+) {
+  const result = await pool.query(
+    `SELECT principal_id, idempotency_key, history_kind_id::int AS kind, history_roles
+     FROM core.receipt WHERE partition_no=$1 AND transaction_id=$2 AND command_kind='access.account-tombstoned'`,
+    [outcome.partition, outcome.transactionId],
+  );
+  expect(result.rows).toHaveLength(1);
+  const receipt = result.rows[0];
+  expect(receipt.kind).toBe(COMMAND_HISTORY_KINDS['access.account-tombstoned']);
+  expect(receipt.history_roles).toBe(expected.length);
+  const [, version, token] = receipt.idempotency_key.split('.');
+  const copies = [
+    encodeLocator({
+      artifactType: 'command-receipt/v1',
+      partitionNo: outcome.partition,
+      principalKind: 'account',
+      principalId: receipt.principal_id,
+      commandKindId: receipt.kind,
+      keyVersion: Number(version),
+      keyToken: Buffer.from(token, 'base64url').toString('hex'),
+    }),
+    ...Array.from({ length: slots }, (_, eventSeq) =>
+      encodeLocator({
+        artifactType: 'outbox-event/v1',
+        partitionNo: outcome.partition,
+        position: outcome.position,
+        eventSeq,
+      }),
+    ),
+  ];
+  for (const locator of copies) {
+    const observed = await pool.query(
+      'SELECT account_id,roles FROM core.history_locator WHERE partition_no=$1 AND locator=$2',
+      [outcome.partition, Buffer.from(locator)],
+    );
+    expect(observed.rows).toHaveLength(expected.length);
+    for (const role of expected) expect(observed.rows).toContainEqual(role);
+  }
+  const route = routeOf(accountId)!;
+  const barrier = (
+    await pool.query('SELECT version,at::text FROM access.erasure WHERE route=$1 AND account_id=$2', [route, accountId])
+  ).rows[0];
+  expect(barrier).toBeDefined();
+  // A dispatched tombstone cannot stand in for its issuer's consumption.
+  expect(await lockAccessLifecycleHistoryHandoff(pool, { accountId, accountRoute: route, ...barrier })).toBe(false);
+}
+
 for (const withContinuation of [true, false]) {
   test(`person deletion ${withContinuation ? 'with a committed continuation' : 'without a continuation'} emits exactly one tombstone in its barrier envelope`, async () => {
     const accountId = await person();
@@ -143,6 +281,11 @@ test("an automated account deleted by its operator's manager emits exactly one t
   const outcome = await commands.tombstone(ctx, request);
   expect((await commands.tombstone(ctx, request)).replayed).toBe(true);
   await assertBarrier(accountId, outcome);
+  await assertTombstoneHistory(accountId, outcome, [
+    { account_id: accountId, roles: roles.subject },
+    { account_id: operator, roles: roles.operator },
+    { account_id: manager, roles: roles.principal | roles.actor | roles['acting-human'] },
+  ]);
 });
 
 test('organization close emits exactly one tombstone in its barrier envelope before bounded cleanup', async () => {
@@ -164,6 +307,15 @@ test('organization close emits exactly one tombstone in its barrier envelope bef
   const request = { accountId, key: key() };
   const outcome = await commands.tombstone(ctx, request);
   await assertBarrier(accountId, outcome);
+  await assertTombstoneHistory(
+    accountId,
+    outcome,
+    [
+      { account_id: accountId, roles: roles.subject },
+      { account_id: owner, roles: roles.principal | roles.actor | roles['acting-human'] | roles.owner },
+    ],
+    2,
+  );
   const runner = createOrganizationCloseRunner({ pool });
   await runner.continueCommitted(accountId);
   await runner.continueCommitted(accountId);
@@ -177,6 +329,7 @@ function ownerCommand(accountId: string, body: (tx: CommandTransaction, transact
       route: routeOf(accountId)!,
       id: accountId,
       kind: 'account-updated',
+      history: { subject: accountId },
       key: key(),
       input: {},
       deadline: Date.now() + 10000,

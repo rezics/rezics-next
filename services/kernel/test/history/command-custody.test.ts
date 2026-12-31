@@ -12,6 +12,7 @@ import {
 import { receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { decodeLocator } from '../../src/history/contract/locator.ts';
 import { ACCOUNT_ROLE_BITS as R } from '../../src/history/contract/contracts.ts';
+import { COMMAND_HISTORY_KINDS } from '../../src/history/contract/record-vocabulary.ts';
 import { COMMAND_HISTORY_COVERAGE, declareCommandHistory } from '../../src/history/adapters/record.ts';
 import { accountCopyFixture } from './account-copy-fixture.ts';
 import { guardHistoryAccounts, sealHistoryAccount } from '../../src/history/adapters/gates.ts';
@@ -53,21 +54,34 @@ afterAll(async () => {
     }
   }
 });
-async function locators(accountId: string) {
-  return readOnly(
-    f.db.admin,
-    async (db) =>
-      (
-        await db.query(
-          `SELECT * FROM core.history_locator
-    WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 ORDER BY artifact_type,locator`,
-          [partitionOf(routeOf(accountId)!), routeOf(accountId), accountId],
-        )
-      ).rows,
-  );
+async function locators(accountId: string, partition = partitionOf(routeOf(accountId)!)) {
+  return readOnly(f.db.admin, async (db) => {
+    const sources = (
+      await db.query(
+        `SELECT * FROM core.history_locator WHERE partition_no=$1 AND account_route=$2 AND account_id=$3
+       AND artifact_type IN ('command-receipt/v1','outbox-event/v1') ORDER BY artifact_type,locator`,
+        [partition, routeOf(accountId), accountId],
+      )
+    ).rows;
+    const preferences = [];
+    for (const row of sources) {
+      const key = decodeLocator(row.artifact_type, row.locator);
+      if (key.artifactType === 'command-receipt/v1') {
+        if (key.commandKindId === COMMAND_HISTORY_KINDS[kind]) preferences.push(row);
+      } else if (key.artifactType === 'outbox-event/v1') {
+        const producer = await db.query(
+          `SELECT 1 FROM editorial.write_basis b JOIN core.receipt r USING(partition_no,transaction_id,position)
+           WHERE b.partition_no=$1 AND b.position=$2 AND r.command_kind=$3`,
+          [partition, key.position, kind],
+        );
+        if (producer.rowCount === 1) preferences.push(row);
+      }
+    }
+    return preferences;
+  });
 }
 const deliveries = new Map<string, readonly Envelope[]>();
-async function driveDefault(accountId: string, crash = false) {
+async function admitPending(accountId: string) {
   let eventId = '';
   let jobId = '';
   const result = await projectBatch(f.db.pool, {
@@ -97,37 +111,53 @@ async function driveDefault(accountId: string, crash = false) {
     },
   });
   expect(result.status).toBe('read');
-  jobId = await work.admitted(accountId, partitionOf(routeOf(accountId)!));
+  jobId = await work.admitted(accountId);
   expect(eventId).not.toBe('');
   expect(jobId).not.toBe(eventId);
-  expect(await work.select()).toEqual({ state: 'more', gap: null });
-  if (crash) {
-    await f.db.admin.query(`CREATE FUNCTION core.custody_crash_cut() RETURNS trigger LANGUAGE plpgsql AS $$
+  expect(await work.select()).toEqual({ state: 'more', gap: 'access-history-handoff-pending' });
+  expect(await work.receive()).toBe(false);
+  const job = await f.db.admin.query(
+    `SELECT phase,scan_partition,NOT EXISTS(SELECT FROM core.local_history_work w WHERE w.job_id=j.job_id) AS idle
+     FROM core.preference_history_job j WHERE job_id=$1`,
+    [jobId],
+  );
+  expect(job.rows).toEqual([{ phase: 'scan', scan_partition: 0, idle: true }]);
+  return jobId;
+}
+async function minimizePreferenceCopies(accountId: string) {
+  const copies = (await locators(accountId)).filter((row) => row.artifact_type === 'command-receipt/v1');
+  expect(copies).toHaveLength(2);
+  expect(copies.every((row) => row.state === 'pending')).toBe(true);
+  await f.db.admin.query(`CREATE FUNCTION core.custody_crash_cut() RETURNS trigger LANGUAGE plpgsql AS $$
           BEGIN RAISE EXCEPTION 'custody-crash-cut'; END $$`);
-    await f.db.admin.query(`CREATE TRIGGER custody_crash_cut BEFORE UPDATE OF state ON core.history_locator
+  await f.db.admin.query(`CREATE TRIGGER custody_crash_cut BEFORE UPDATE OF state ON core.history_locator
           FOR EACH ROW WHEN (NEW.state='minimized') EXECUTE FUNCTION core.custody_crash_cut()`);
-    try {
-      await expect(work.receive()).rejects.toThrow('custody-crash-cut');
-      const cut = await locators(accountId);
-      expect(cut.every((row) => row.state === 'pending')).toBe(true);
+  try {
+    await expect(work.minimizePreference(accountId, copies[0]!.locator)).rejects.toThrow('custody-crash-cut');
+    const cut = await locators(accountId);
+    expect(cut.every((row) => row.state === 'pending')).toBe(true);
+    for (const copy of copies) {
+      const key = decodeLocator('command-receipt/v1', copy.locator);
+      if (key.artifactType !== 'command-receipt/v1') throw new Error('Expected preference command receipt');
       const source = await f.db.admin.query(
         `SELECT response,payload_state FROM core.receipt
-            WHERE partition_no=$1 AND principal_id=$2 AND command_kind=$3`,
-        [partitionOf(routeOf(accountId)!), accountId, kind],
+              WHERE partition_no=$1 AND principal_id=$2 AND command_kind=$3 AND idempotency_key=$4`,
+        [
+          key.partitionNo,
+          key.principalId,
+          kind,
+          `rk1.${key.keyVersion}.${Buffer.from(key.keyToken, 'hex').toString('base64url')}`,
+        ],
       );
-      expect(source.rows.every((row) => row.payload_state === 'present' && row.response !== null)).toBe(true);
-    } finally {
-      await f.db.admin.query('DROP TRIGGER custody_crash_cut ON core.history_locator');
-      await f.db.admin.query('DROP FUNCTION core.custody_crash_cut()');
+      expect(source.rows).toHaveLength(1);
+      expect(source.rows[0].payload_state).toBe('present');
+      expect(source.rows[0].response).not.toBeNull();
     }
+  } finally {
+    await f.db.admin.query('DROP TRIGGER custody_crash_cut ON core.history_locator');
+    await f.db.admin.query('DROP FUNCTION core.custody_crash_cut()');
   }
-  await f.db.admin.query('UPDATE core.local_history_work SET next_attempt=now() WHERE job_id=$1', [jobId]);
-  expect(await work.receive()).toBe(true);
-  expect(await work.select()).toEqual({ state: 'more', gap: null });
-  expect(await work.receive()).toBe(true);
-  expect(jobId).not.toBe('');
-  expect(await work.receive()).toBe(false);
-  return jobId;
+  for (const copy of copies) await work.minimizePreference(accountId, copy.locator);
 }
 
 test('real HTTP preferences capture the exact version-zero receipt and outbox copy without request identity fields', async () => {
@@ -283,11 +313,7 @@ test('rollback, serialization retry, duplicate delivery, foreign subject localit
     ),
   ).rejects.toThrow('rollback-cut');
   expect(await f.stored(actor, 'rollback', p)).toBeUndefined();
-  const before = await f.db.admin.query('SELECT * FROM core.history_locator WHERE partition_no=$1 AND account_id=$2', [
-    p,
-    foreign.accountId,
-  ]);
-  expect(before.rows).toHaveLength(0);
+  expect(await locators(foreign.accountId, p)).toHaveLength(0);
   let attempts = 0;
   const ctx = await f.context(actor, p);
   let prepares = 0;
@@ -324,16 +350,7 @@ test('rollback, serialization retry, duplicate delivery, foreign subject localit
   expect(replay.replayed).toBe(true);
   expect(attempts).toBe(2);
   expect(replay.transactionId).toBe(applied.transactionId);
-  const rows = await readOnly(
-    f.db.admin,
-    async (db) =>
-      (
-        await db.query('SELECT * FROM core.history_locator WHERE partition_no=$1 AND account_id=ANY($2::uuid[])', [
-          p,
-          [actor.accountId, foreign.accountId],
-        ])
-      ).rows,
-  );
+  const rows = [...(await locators(actor.accountId, p)), ...(await locators(foreign.accountId, p))];
   expect(rows).toHaveLength(2);
   expect(rows.find((row) => row.account_id === foreign.accountId).roles).toBe(R.subject);
   expect(rows.every((row) => row.partition_no === p)).toBe(true);
@@ -496,14 +513,7 @@ test('producer-before-seal orders on two real connections, then rejects every co
     await sealer.query('COMMIT');
     await expect(f.command(actor, 'empty-late', scope(empty))).rejects.toBeInstanceOf(HistorySealedError);
     expect(await f.stored(actor, 'empty-late')).toBeUndefined();
-    expect(
-      (
-        await f.db.admin.query('SELECT * FROM core.history_locator WHERE partition_no=$1 AND account_id=$2', [
-          p,
-          empty.accountId,
-        ])
-      ).rows,
-    ).toHaveLength(0);
+    expect(await locators(empty.accountId, p)).toHaveLength(0);
   } finally {
     release.release();
     await sealer.query('ROLLBACK');
@@ -511,7 +521,7 @@ test('producer-before-seal orders on two real connections, then rejects every co
   }
 }, 120_000);
 
-test('ordinary account deletion drives the default registered receipt minimizer; replay refuses without disclosing provenance', async () => {
+test('default selection waits for issuer handoff and the preference minimizer protects replay without disclosing provenance', async () => {
   const subject = await f.auth.person('custody-erased');
   const other = await f.auth.person('custody-unrelated');
   const principal = await f.auth.person('custody-living-reader');
@@ -535,7 +545,8 @@ test('ordinary account deletion drives the default registered receipt minimizer;
   await f.command(principal, 'living-reader', scope(subject), undefined, p);
   const livingOriginal = await f.stored(principal, 'living-reader', p);
   await deletePersona({ pool: f.db.pool, auth: f.auth }, subject);
-  const jobId = await driveDefault(subject.accountId, true);
+  const jobId = await admitPending(subject.accountId);
+  await minimizePreferenceCopies(subject.accountId);
   const minimized = await f.stored(subject, key);
   expect(minimized.response).toBeNull();
   expect(minimized.payload_state).toBe('minimized');
@@ -616,11 +627,13 @@ test('ordinary account deletion drives the default registered receipt minimizer;
   const status = await readErasureStatus(f.db.admin, subject.accountId);
   expect(status!.participants['shared-history']!.outcome).toBe('pending');
   const progress = await f.db.admin.query(
-    'SELECT state,proof FROM core.history_progress WHERE account_route=$1 AND account_id=$2 AND partition_no=$3',
-    [routeOf(subject.accountId), subject.accountId, p],
+    `SELECT phase,scan_partition,NOT EXISTS(
+       SELECT FROM core.history_progress p WHERE p.account_route=j.account_route AND p.account_id=j.account_id
+       AND (p.state<>'pending' OR p.proof IS NOT NULL)
+     ) AS unverified FROM core.preference_history_job j WHERE job_id=$1`,
+    [jobId],
   );
-  expect(progress.rows).toHaveLength(1);
-  expect(progress.rows.every((row) => row.state === 'pending' && row.proof === null)).toBe(true);
+  expect(progress.rows).toEqual([{ phase: 'scan', scan_partition: 0, unverified: true }]);
 }, 180_000);
 
 test('the complete production unit rejects 65 distinct references and oversized payloads without source or custody writes', async () => {

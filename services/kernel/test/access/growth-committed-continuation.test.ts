@@ -11,11 +11,12 @@ import {
 import { lifecycleExecutor } from '../../src/access/lifecycle-20261025094010-command.ts';
 import { createAccess } from '../../src/access/permission.ts';
 import loadContinuation from '../../src/access/committed-continuation-load.sql';
-import { createPool, withConnection } from '../../src/database/pool.ts';
+import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
+import { withConnection } from '../../src/database/pool.ts';
 import { capture, checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
 let db: GrowthDatabase;
-let fixtures: ReturnType<typeof createPool>;
+let fixtures: ReturnType<typeof createReceiptTestPool>;
 const referenceKeys = { current: 1, keys: new Map([[1, randomBytes(32)]]) };
 const access = createAccess({ actions: new Map(), accountEvidence: () => null });
 const runner = (pool = db.pool) => createCommittedContinuations({ pool, access, referenceKeys, pageSize: 2 });
@@ -253,7 +254,7 @@ async function insertUnrelatedFenceHistory(database: GrowthDatabase, seed: strin
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  fixtures = createPool(db.url);
+  fixtures = createReceiptTestPool(db.url);
   await insertAccount(accountId);
   await insertContinuation(accountId, 'fixed', 'live');
 });
@@ -322,7 +323,14 @@ test('one fanout page completion stays bounded as unrelated continuations and op
           key: `${commandKeyPrefix}:operator-responsibility-page`,
         };
         await lifecycleExecutor(fixtures)(
-          { route, id: operator, kind: 'operator.fence-page', key: operator, input: {} },
+          {
+            route,
+            id: operator,
+            kind: 'operator.fence-page',
+            history: { subject: operator, operator },
+            key: operator,
+            input: {},
+          },
           async (tx, transactionId) => {
             await insertDeletionContinuation(tx, {
               accountId: operator,

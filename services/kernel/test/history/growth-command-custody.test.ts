@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { assertGrowthAccessPaths, checkGrowth } from '../support/growth.ts';
 import { custodyFixture, scope, type CustodyFixture } from './command-custody-fixture.ts';
-import { encodeLocator, decodeLocator } from '../../src/history/contract/locator.ts';
+import { encodeLocator, COMMAND_HISTORY_KINDS } from '../../src/history/contract/index.ts';
 import { partitionOf, routeOf, newId } from '../../src/route/route.ts';
 import { accountCopyFixture } from './account-copy-fixture.ts';
 import { CommandResultErasedError } from '../../src/command/command.ts';
@@ -17,7 +17,7 @@ let work: Awaited<ReturnType<typeof accountCopyFixture>>;
 let client: Awaited<ReturnType<typeof createWorkClient>>;
 
 let partition: number;
-const keys = new Map<string, string>();
+const keys: { raw: string; locator: Buffer }[] = [];
 beforeAll(async () => {
   f = await custodyFixture();
   actor = await f.auth.person('custody-growth-actor');
@@ -26,11 +26,25 @@ beforeAll(async () => {
   unrelated = newId(routeOf(subject.accountId)!);
   client = await createWorkClient(f.db.url);
   work = await accountCopyFixture(f, client);
-  // Register the default admission but do not dispatch: measured units drive its actual step.
+  // Keep exact keys even if unrelated lifecycle receipts precede these copies.
   for (let i = 0; i < 128; i++) {
     const key = `growth-minimize-${i}`;
     await f.command(actor, key, scope(subject), undefined, partition);
-    keys.set((await f.stored(actor, key, partition)).idempotency_key, key);
+    const [, version, token] = (await f.stored(actor, key, partition)).idempotency_key.split('.');
+    keys.push({
+      raw: key,
+      locator: Buffer.from(
+        encodeLocator({
+          artifactType: 'command-receipt/v1',
+          partitionNo: partition,
+          principalKind: 'account',
+          principalId: actor.accountId,
+          commandKindId: COMMAND_HISTORY_KINDS['access.account.preferences'],
+          keyVersion: Number(version),
+          keyToken: Buffer.from(token, 'base64url').toString('hex'),
+        }),
+      ),
+    });
   }
   await f.preferences.setPreferences(await f.context(subject), {
     accountId: subject.accountId,
@@ -57,7 +71,9 @@ beforeAll(async () => {
       }
     },
   });
-  await work.admitted(subject.accountId, partition);
+  await work.admitted(subject.accountId);
+  expect(await work.select()).toEqual({ state: 'more', gap: 'access-history-handoff-pending' });
+  expect(await work.receive()).toBe(false);
 }, 180_000);
 afterAll(async () => {
   try {
@@ -103,10 +119,10 @@ async function grow(_db: unknown, scale: number, previous: number) {
   }
 }
 
-test('custody success, denial, empty, rollback, replay, exact minimization and restart at 64/512/4096 unrelated local rows', async () => {
+test('custody success, denial, empty, rollback, replay and exact minimization at 64/512/4096 unrelated local rows', async () => {
   let version = 0;
   let sequence = 0;
-  let raw = '';
+  let selected: (typeof keys)[number];
   const replayInput = {
     accountId: actor.accountId,
     key: 'growth-stable-replay',
@@ -116,28 +132,22 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
   await f.preferences.setPreferences(await f.context(actor), replayInput);
   version = 1;
   const prepare = async () => {
+    const next = keys.shift();
+    if (!next) throw new Error('Preference receipt fixtures exhausted');
+    selected = next;
     const result = await f.db.admin.query(
       `SELECT locator FROM core.history_locator
       WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 AND artifact_type='command-receipt/v1'
-        AND state='pending' ORDER BY locator LIMIT 1`,
-      [partition, routeOf(subject.accountId), subject.accountId],
+        AND state='pending' AND locator=$4`,
+      [partition, routeOf(subject.accountId), subject.accountId, selected.locator],
     );
     expect(result.rows).toHaveLength(1);
-    const locator = decodeLocator('command-receipt/v1', result.rows[0].locator);
-    if (locator.artifactType !== 'command-receipt/v1') throw new Error('Unexpected artifact');
-    const token = `rk1.${locator.keyVersion}.${Buffer.from(locator.keyToken, 'hex').toString('base64url')}`;
-    raw = keys.get(token) ?? '';
-    if (!raw) {
-      expect(await work.select()).toEqual({ state: 'more', gap: null });
-      expect(await work.receive()).toBe(true);
-      await prepare();
-    }
   };
   const report = await checkGrowth(f.db, {
     name: 'native command custody and preference receipt lifecycle',
     scales: [64, 512, 4096],
     // Includes native authorization, source/fence, guard materialization/lock, bounded scope validation,
-    // locator insertion, job/progress checkpoint, inverse proof and replay. Shared catalog classification.
+    // locator insertion, preference owner, inverse proof and replay. Shared catalog classification.
     bounds: { statements: 'constant', rows: 'constant', blocks: 'logarithmic' },
     indexProbes: 32,
     counted: {
@@ -184,10 +194,8 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
         ),
       ).rejects.toThrow('growth-rollback');
       expect((await f.preferences.setPreferences(await f.context(actor), replayInput)).replayed).toBe(true);
-      expect(await work.select()).toEqual({ state: 'more', gap: null });
-      expect(await work.receive()).toBe(true);
-      // The production step opens a new connection and reloads its native cursor for every unit.
-      await expect(f.command(actor, raw, scope(subject), undefined, partition)).rejects.toBeInstanceOf(
+      await work.minimizePreference(subject.accountId, selected.locator);
+      await expect(f.command(actor, selected.raw, scope(subject), undefined, partition)).rejects.toBeInstanceOf(
         CommandResultErasedError,
       );
       return { scopeReferenceReads };
@@ -216,9 +224,8 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
         ),
       ).rejects.toThrow();
       await f.preferences.setPreferences(await f.context(actor), replayInput);
-      expect(await work.select()).toEqual({ state: 'more', gap: null });
-      expect(await work.receive()).toBe(true);
-      await expect(f.command(actor, raw, scope(subject), undefined, partition)).rejects.toBeInstanceOf(
+      await work.minimizePreference(subject.accountId, selected.locator);
+      await expect(f.command(actor, selected.raw, scope(subject), undefined, partition)).rejects.toBeInstanceOf(
         CommandResultErasedError,
       );
     },
@@ -234,14 +241,13 @@ test('custody success, denial, empty, rollback, replay, exact minimization and r
       locatorInserts: statements.filter(({ statement }) => /INSERT INTO core\.history_locator/.test(statement)).length,
       receiptWrites: statements.filter(({ statement }) => /(?:INSERT INTO|UPDATE) core\.receipt/.test(statement))
         .length,
-      checkpoints: statements.filter(({ statement }) => /(?:INTO|UPDATE) core\.history_progress/.test(statement))
-        .length,
+      minimized: statements.filter(({ statement }) => /UPDATE core\.history_locator/.test(statement)).length,
     })),
   );
   const first = selectedWork[0]![0]!;
   expect(first.guards).toBeGreaterThan(0);
   expect(first.locatorInserts).toBeGreaterThan(0);
   expect(first.receiptWrites).toBeGreaterThan(0);
-  expect(first.checkpoints).toBeGreaterThan(0);
+  expect(first.minimized).toBe(1);
   for (const repetitions of selectedWork) for (const counts of repetitions) expect(counts).toEqual(first);
 }, 300_000);

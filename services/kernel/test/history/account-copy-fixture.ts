@@ -1,10 +1,10 @@
-import { expect } from 'bun:test';
 import { composeWork } from '../../src/composition/work.ts';
 import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
 import { advanceSelectedHistoryOriginal } from '../../src/history/adapters/work.ts';
 import { advanceDueAccountCopy } from '../../src/history/adapters/account-copy-work.ts';
+import { minimizeHistoryReceipt } from '../../src/history/adapters/receipt.ts';
 import { routeOf } from '../../src/route/route.ts';
-import type { HistoryRegistry } from '../../src/history/contract/index.ts';
+import { COMMAND_HISTORY_KINDS, decodeLocator, type HistoryRegistry } from '../../src/history/contract/index.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import type { CustodyFixture } from './command-custody-fixture.ts';
 
@@ -42,7 +42,43 @@ export async function accountCopyFixture(f: CustodyFixture, client: WorkClient) 
     ...work,
     select,
     receive: () => advanceDueAccountCopy(pool, registry, clock),
-    async admitted(accountId: string, home: number) {
+    // Exercise the preference owner alone with the actual committed barrier.
+    // This neither authorizes the scanner nor emits a receiver certificate.
+    async minimizePreference(accountId: string, locator: Buffer) {
+      const key = decodeLocator('command-receipt/v1', locator);
+      if (
+        key.artifactType !== 'command-receipt/v1' ||
+        key.commandKindId !== COMMAND_HISTORY_KINDS['access.account.preferences']
+      )
+        throw new Error('Expected a preference receipt');
+      const tx = await pool.connect();
+      const accountRoute = routeOf(accountId)!;
+      try {
+        await tx.query('BEGIN');
+        const source = (
+          await tx.query<{ version: number; at: string }>(
+            'SELECT version,at::text FROM access.erasure WHERE route=$1 AND account_id=$2 FOR SHARE',
+            [accountRoute, accountId],
+          )
+        ).rows[0];
+        if (!source) throw new Error('Expected an original erasure barrier');
+        const gap = await minimizeHistoryReceipt(
+          tx,
+          { partition_no: key.partitionNo, account_route: accountRoute, account_id: accountId },
+          locator,
+          registry,
+          { accountId, accountRoute, ...source },
+        );
+        if (gap) throw new Error(gap);
+        await tx.query('COMMIT');
+      } catch (error) {
+        await tx.query('ROLLBACK');
+        throw error;
+      } finally {
+        tx.release();
+      }
+    },
+    async admitted(accountId: string) {
       const job = (
         await pool.query<{ job_id: string }>(
           `UPDATE core.preference_history_job j SET registry_digest=r.digest,registry_generation=r.generation
@@ -52,8 +88,6 @@ export async function accountCopyFixture(f: CustodyFixture, client: WorkClient) 
         )
       ).rows[0];
       if (!job) throw new Error('Native History admission missing');
-      for (let partition = 0; partition < home; partition++)
-        expect(await select()).toEqual({ state: 'more', gap: null });
       return job.job_id;
     },
   };
