@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -42,20 +43,18 @@ type PendingCoordinateMove = OwnVotesCoordinateMove & {
   authorityKey: string;
   from: string | null;
   responseVersion: number;
-  previousIndex: number;
   readState: 'staged' | 'failed';
 };
 
 type CoordinateVisit = {
   authorityKey: string;
-  cursors: Array<string | null>;
-  currentIndex: number;
+  cursor: string | null;
+  trail: PageTrail;
   pending: PendingCoordinateMove | null;
 };
 
 type OwnVotesCoordinateSnapshot = {
-  hasPrevious: boolean;
-  previousCursor: string | null;
+  trail: PageTrail;
   pending: PendingCoordinateMove | null;
 };
 
@@ -97,7 +96,7 @@ const noReturnState: ReturnState = {
   clear: () => undefined,
   focusUnchanged: () => false,
   pendingCoordinate: () => null,
-  coordinates: () => ({ hasPrevious: false, previousCursor: null, pending: null }),
+  coordinates: (_authority, cursor) => ({ trail: startTrail(cursor ?? undefined), pending: null }),
   stageCoordinateMove: () => null,
   admitCoordinate: () => undefined,
   failCoordinateRead: () => undefined,
@@ -199,33 +198,24 @@ export function OwnVotesReturnProvider({ children }: { children: ReactNode }) {
   const pendingCoordinate = useCallback(() => coordinateVisit.current?.pending ?? null, []);
   const coordinates = useCallback((authorityKey: string, cursor: string | null): OwnVotesCoordinateSnapshot => {
     const visit = coordinateVisit.current;
-    if (!visit || visit.authorityKey !== authorityKey || visit.cursors[visit.currentIndex] !== cursor)
-      return { hasPrevious: false, previousCursor: null, pending: visit?.pending ?? null };
-    return {
-      hasPrevious: visit.currentIndex > 0,
-      previousCursor: visit.currentIndex > 0 ? visit.cursors[visit.currentIndex - 1]! : null,
-      pending: visit.pending,
-    };
+    if (!visit || visit.authorityKey !== authorityKey || visit.cursor !== cursor)
+      return { trail: startTrail(cursor ?? undefined), pending: visit?.pending ?? null };
+    return { trail: visit.trail, pending: visit.pending };
   }, []);
   const stageCoordinateMove = useCallback<ReturnState['stageCoordinateMove']>(
     (authorityKey, cursor, responseVersion, move) => {
       const visit = coordinateVisit.current;
       if (!visit || visit.authorityKey !== authorityKey || visit.pending) return null;
-      const currentCursor = visit.cursors[visit.currentIndex];
+      const currentCursor = visit.cursor;
       if (currentCursor !== cursor && !(move.kind === 'first' && move.cursor === null)) return null;
       if (move.kind === 'first' && move.cursor !== null) return null;
-      if (
-        move.kind === 'previous' &&
-        (visit.currentIndex === 0 || visit.cursors[visit.currentIndex - 1] !== move.cursor)
-      )
-        return null;
+      if (move.kind === 'previous' && !visit.trail.prior.includes(move.cursor ?? undefined)) return null;
       const pending: PendingCoordinateMove = {
         ...move,
         id: crypto.randomUUID(),
         authorityKey,
         from: cursor,
         responseVersion,
-        previousIndex: visit.currentIndex,
         readState: 'staged',
       };
       publishCoordinates({ ...visit, pending });
@@ -239,26 +229,19 @@ export function OwnVotesReturnProvider({ children }: { children: ReactNode }) {
       if (visit?.authorityKey === authorityKey && visit.pending?.authorityKey === authorityKey) {
         const pending = visit.pending;
         if (pending.cursor === cursor) {
-          let cursors: Array<string | null>;
-          let currentIndex: number;
-          if (pending.kind === 'first') {
-            cursors = [null];
-            currentIndex = 0;
-          } else if (pending.kind === 'previous') {
-            cursors = visit.cursors.slice(0, pending.previousIndex);
-            currentIndex = cursors.length - 1;
-          } else {
-            cursors = [...visit.cursors.slice(0, pending.previousIndex + 1), cursor];
-            if (cursors.length > OWN_VOTES_PREDECESSOR_LIMIT + 1)
-              cursors = cursors.slice(cursors.length - (OWN_VOTES_PREDECESSOR_LIMIT + 1));
-            currentIndex = cursors.length - 1;
-          }
-          publishCoordinates({ authorityKey, cursors, currentIndex, pending: null });
+          const trail = advanceTrail(
+            visit.trail,
+            visit.cursor ?? undefined,
+            cursor ?? undefined,
+            pending.kind === 'continue' ? 'next' : pending.kind,
+            OWN_VOTES_PREDECESSOR_LIMIT,
+          );
+          publishCoordinates({ authorityKey, cursor, trail, pending: null });
           return;
         }
       }
-      if (visit?.authorityKey === authorityKey && visit.cursors[visit.currentIndex] === cursor) return;
-      publishCoordinates({ authorityKey, cursors: [cursor], currentIndex: 0, pending: null });
+      if (visit?.authorityKey === authorityKey && visit.cursor === cursor) return;
+      publishCoordinates({ authorityKey, cursor, trail: startTrail(cursor ?? undefined), pending: null });
     },
     [publishCoordinates],
   );
