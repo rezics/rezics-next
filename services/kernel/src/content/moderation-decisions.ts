@@ -354,7 +354,7 @@ export function createModerationDecisionEffect(pool: Pool): Effect {
                 decisionId: decision.decision_id,
                 reportId: null,
                 sourceId: decision.decision_id,
-                createdAt: new Date(decidedAt),
+                createdAt: decidedAt,
               },
             ]);
         },

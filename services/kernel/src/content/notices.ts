@@ -78,7 +78,8 @@ export type NoticeInput = Readonly<{
   decisionId: string | null;
   reportId: string | null;
   sourceId: string;
-  createdAt: Date;
+  /** Native event or decision timestamp. Keep its microseconds until PostgreSQL orders the Inbox. */
+  createdAt: string;
   context?: GeoNoticeContext;
 }>;
 
@@ -152,7 +153,7 @@ function validateNotice(notice: NoticeInput): number {
   ] as const) {
     if (id !== null) requiredRoute(id, name);
   }
-  if (!(notice.createdAt instanceof Date) || !Number.isFinite(notice.createdAt.getTime()))
+  if (typeof notice.createdAt !== 'string' || !Number.isFinite(Date.parse(notice.createdAt)))
     throw new TypeError('Invalid notice creation time');
   return route;
 }
@@ -176,7 +177,7 @@ export async function writeNotices(client: QueryClient, notices: readonly Notice
       decision_id: notice.decisionId,
       report_id: notice.reportId,
       source_id: notice.sourceId,
-      created_at: notice.createdAt.toISOString(),
+      created_at: notice.createdAt,
       geo_context: notice.context ?? null,
     });
     groups.set(partition, rows);
@@ -311,7 +312,7 @@ async function finalizeRecipientNotice(
 ): Promise<'reconsider' | void> {
   const route = validateNotice(notice);
   // A redrive older than the retained decision horizon cannot reopen a send.
-  if (notice.createdAt.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return;
+  if (Date.parse(notice.createdAt) < clock().getTime() - NOTICE_RETENTION_MS) return;
   return within(deadline, () =>
     withConnection(pool, async (connection) => {
       const client = deadlineClient(connection, deadline);
@@ -398,7 +399,7 @@ async function finalizeRecipientNotice(
             const claimed = await recordFinalization.run(client, {
               ...key,
               sent,
-              created_at: notice.createdAt.toISOString(),
+              created_at: notice.createdAt,
             });
             if (claimed && sent) await writeNotices(client, [notice]);
           }

@@ -169,7 +169,7 @@ async function notify(pool: Pool, id: string, source?: Awaited<ReturnType<typeof
             reportId: id,
             decisionId: row.decision_id,
             sourceId: id,
-            createdAt: new Date(row.resolved_at!),
+            createdAt: row.resolved_at!,
           },
         ]);
     },

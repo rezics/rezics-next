@@ -44,13 +44,13 @@ export async function lockConversationMute(client: AccessClient, key: Conversati
 export async function conversationMuteApplies(
   client: AccessClient,
   key: ConversationMuteKey,
-  publishedAt?: Date,
+  publishedAt?: string,
 ): Promise<boolean> {
   const result = await client.query(
     `SELECT 1 FROM content.conversation_notice_mute
      WHERE route=$1 AND account_id=$2 AND thread_id=$3
        AND (unmuted_at IS NULL OR unmuted_at >= $4::timestamptz)`,
-    [key.route, key.accountId, key.threadId, publishedAt?.toISOString() ?? null],
+    [key.route, key.accountId, key.threadId, publishedAt ?? null],
   );
   return result.rowCount === 1;
 }

@@ -55,7 +55,7 @@ test('notice writes discard a checkout when a successful BEGIN reaches the deadl
     decisionId: null,
     reportId: null,
     sourceId: newId(route),
-    createdAt: new Date(),
+    createdAt: new Date().toISOString(),
   };
   const start = Date.now();
   const deadline = start + 30_000;
@@ -372,7 +372,7 @@ test('current recipient preference or eligibility before commit suppresses perma
           sourceId: post.id,
           decisionId: null,
           reportId: null,
-          createdAt: new Date(event.time),
+          createdAt: event.time,
         },
         readable,
         deadline,
@@ -410,7 +410,7 @@ test('a withdrawn view spends no decision, even with delivery off, and surviving
         id: threadId,
         firstPost: { id: postId },
       } = await f.thread();
-      const match = { recipientId, actorId, threadId, postId, createdAt: new Date() };
+      const match = { recipientId, actorId, threadId, postId, createdAt: new Date().toISOString() };
       const deadline = Date.now() + 30_000;
       const view = (active: boolean) =>
         finalizeDiscussionViewNotice(f.db.pool, { ...match, readable: true }, deadline, async () => active);

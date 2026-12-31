@@ -104,9 +104,11 @@ Each Inbox list, exact-item and unread-summary visit carries one deadline throug
 Bulk mark seen takes an owned notice id and advances the marker only forward in the same immutable inbox order.
 Items at or before the marker are read; marking an older item cannot make newer seen items unread again.
 The frontier stores the owned notice's immutable `(created_at, notice_id)` tuple in `notice_seen`, independently
-of that notice's lifetime. PostgreSQL compares and copies the full timestamp precision; UUID breaks exact time
-ties. List cursor keys also retain database timestamp precision. Delivery time and UUID time never substitute for
-creation time: a delayed notice at or before the frontier is read even if its UUID is newer.
+of that notice's lifetime. Recipient writes preserve the source event, decision or resolution time to PostgreSQL
+microsecond precision. PostgreSQL compares and copies that precision and uses UUIDs to break exact ties.
+Public `createdAt` values show UTC milliseconds. List cursor keys retain database precision even when displayed
+times match. A [delayed report outcome](../../test/content/report-outcomes-http.test.ts) at or before the
+frontier is read even if its UUID is newer.
 Concurrent marks atomically keep the greater tuple; replaying an equal or older mark leaves `seen_at` unchanged.
 One-item acknowledgement sets `notice.acknowledged_at` once on the owned row. Concurrent replay preserves
 the first timestamp. All and the exact read compute the flag from that field and the bulk tuple, without
