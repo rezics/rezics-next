@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { createSettingsShellPort, SettingsShellProvider } from '../src/settings';
 import { DisplayPreferences } from '../src/settings/display-preferences';
 import {
@@ -45,6 +46,9 @@ test('Settings display consumes the AppearanceControls bound at composition', ()
   );
   expect(html).toContain('data-appearance="bound"');
   expect(html).toContain('id="settings-display-heading"');
+  expect(html).toContain(m.settings_display_ai_books());
+  expect(html).not.toContain(m.ai_hosted_title());
+  expect(html).not.toContain('settings-ai-notice');
 });
 
 test('Auth management hrefs stay on Settings and the session re-export', () => {

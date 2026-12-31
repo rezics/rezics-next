@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { HostedTransport } from '../../ai/hosted';
+import { HostedTransport } from '../../ai/hosted-access';
 import { useHostedFixture } from '../../ai/hosted-fixture';
 import { bookId } from '../../kernel/fixtures/book-showcase';
 import { discoveryArtwork } from '../../kernel/fixtures/manga-anime-discovery-artwork';
