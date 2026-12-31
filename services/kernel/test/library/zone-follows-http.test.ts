@@ -123,6 +123,52 @@ test('published Zone follows use common receipts, bounded pages and retained-edg
   expect(outgoing.rows).toEqual([{ observed_live_count: '1' }]);
 }, 180_000);
 
+test('guarded unfollow checks the current audience and replays across a later refollow', async () => {
+  const zone = await f.create();
+  const published = await f.call(
+    'owner',
+    'POST',
+    `/v1/zones/${zone.id}:publish`,
+    { visibility: 'public' },
+    f.conditional(zone.revision),
+  );
+  expect(published.status).toBe(200);
+  const path = `/v1/follows/${zone.id}`;
+  const privateOnly = path + '?expectedAudience=private';
+  const publicOnly = path + '?expectedAudience=public';
+  const remove = (url: string, key = randomUUID()) =>
+    f.call('editor', 'DELETE', url, undefined, { 'idempotency-key': JSON.stringify(key) });
+  const read = async () => (await f.call('editor', 'GET', path + '?view=BASIC')).body.follow;
+
+  // The private opt-out records a negative intent even before the first follow.
+  expect((await remove(publicOnly)).status).toBe(409);
+  expect((await remove(privateOnly)).body.follow.state).toBe('unfollowed');
+  expect((await remove(publicOnly)).status).toBe(409);
+  const idleKey = randomUUID();
+  const idle = await remove(privateOnly, idleKey);
+  expect(idle.body.follow.state).toBe('unfollowed');
+  expect((await f.call('editor', 'PUT', path)).status).toBe(200);
+  const observed = await read();
+  expect(observed.audience).toBe('private');
+  expect((await remove(privateOnly, idleKey)).body).toEqual(idle.body);
+  expect((await remove(publicOnly)).status).toBe(409);
+  expect(await read()).toEqual(observed);
+
+  const publish = { audience: 'public', transactionId: observed.transactionId };
+  expect((await f.call('editor', 'PATCH', path, publish)).status).toBe(200);
+  expect(await remove(privateOnly)).toMatchObject({ status: 409, body: { code: 'conflict' } });
+  expect(await read()).toMatchObject({ state: 'following', audience: 'public' });
+  const key = randomUUID();
+  const removed = await remove(publicOnly, key);
+  expect(removed.body.follow.state).toBe('unfollowed');
+  expect((await f.call('editor', 'PUT', path)).status).toBe(200);
+  expect((await remove(publicOnly, key)).body).toEqual(removed.body);
+  expect((await remove(privateOnly, key)).status).toBe(422);
+  expect((await remove(path, key)).status).toBe(422);
+  expect(await read()).toMatchObject({ state: 'following', audience: 'private' });
+  expect((await remove(privateOnly)).body.follow.state).toBe('unfollowed');
+}, 180_000);
+
 test('withheld native labels stay concealed for an existing Zone follow', async () => {
   const zone = await f.create();
   const published = await f.call(

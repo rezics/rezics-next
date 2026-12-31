@@ -9,6 +9,7 @@ import {
   currentCommand,
   type CommandTransaction,
   mintReadTime,
+  noEffect,
   type CommandAttempt,
   type CommandEvent,
   type CommandOutcome,
@@ -16,6 +17,7 @@ import {
 import type { KernelClock } from '../clock.ts';
 import { allowRealmRead, readRealmSettingsHead, realmReadEligibility } from '../community/realm-read.ts';
 import { withConnection } from '../database/pool.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from '../request/access-check.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
@@ -265,7 +267,9 @@ export function createFollowCommands(config: FollowDeps) {
   ): Promise<FollowWrite> {
     try {
       const command = await run();
-      return { follow: command.value, changed: !command.replayed, command };
+      // A guarded no-op receipt retains the previous edge's transaction ID.
+      const changed = !command.replayed && command.value.transactionId === command.transactionId;
+      return { follow: command.value, changed, command };
     } catch (error) {
       if (!(error instanceof UnchangedFollow)) throw error;
       const follow = await load(accountId, resource.id, deadline);
@@ -279,10 +283,13 @@ export function createFollowCommands(config: FollowDeps) {
     actor: AccountActor,
     input: FollowTarget | string,
     requestKey: string,
-    intent: 'follow' | 'unfollow',
     deadline: number,
-    audience: 'public' | 'private' = 'private',
+    change:
+      | { intent: 'follow'; audience: FollowPoint['audience'] }
+      | { intent: 'unfollow'; expectedAudience: FollowPoint['audience'] | undefined },
   ): Promise<FollowWrite> {
+    const { intent } = change;
+    const expectedAudience = change.intent === 'unfollow' ? change.expectedAudience : undefined;
     const action = intent === 'follow' ? 'follow:create' : 'follow:delete';
     const kind = intent === 'follow' ? 'library.follow' : 'library.unfollow';
     const requested = typeof input === 'string' ? input : followResource(input);
@@ -309,7 +316,12 @@ export function createFollowCommands(config: FollowDeps) {
             action,
             kind,
             requestKey: frame.requestKey,
-            input: intent === 'follow' ? { ...target, audience } : target,
+            input:
+              change.intent === 'follow'
+                ? { ...target, audience: change.audience }
+                : expectedAudience === undefined
+                  ? target
+                  : { ...target, expectedAudience },
             deadline: frame.deadline,
             followOperation: true,
             async prepare(attempt) {
@@ -329,16 +341,27 @@ export function createFollowCommands(config: FollowDeps) {
             }
             if (!prepared.target) throw new LibraryNotFoundError();
             const route = routeOf(frame.accountId)!;
-            const stored = await readStoredFollow(tx, route, frame.accountId, frame.targetId);
+            const stored = await readOwnerFollow(tx, route, frame.accountId, frame.targetId);
             if (stored && !sameResource(followResource(stored), followResource(prepared.target)))
               throw new LibraryNotFoundError();
+            // Check the owner's point in the serializable attempt after exact replay. The
+            // preflight identity read cannot tell us which audience this write would remove.
+            if (expectedAudience !== undefined) {
+              const isPublic = stored?.state === 'following' && stored.audience === 'public';
+              if (isPublic !== (expectedAudience === 'public')) throw new ProblemError('conflict');
+              if (stored?.state === 'unfollowed') {
+                // Bind this success too. Retrying after a refollow must not delete the new edge.
+                const { audience: _audience, ...edge } = stored;
+                return noEffect(edge);
+              }
+            }
             if (intent === 'unfollow' && existing && !stored) throw new LibraryNotFoundError();
             const changed = await applyFollow(tx, route, {
               accountId: frame.accountId,
               targetId: frame.targetId,
               targetType: stored?.targetType ?? prepared.target.targetType,
               accountKind: intent === 'follow' ? (prepared.target.accountKind ?? null) : null,
-              audience,
+              audience: change.intent === 'follow' ? change.audience : 'private',
               intent,
               reason: 'explicit',
               transactionId: command.transactionId,
@@ -368,7 +391,10 @@ export function createFollowCommands(config: FollowDeps) {
     const original = typeof input === 'string' ? input : Object.freeze({ ...input });
     return withFollowWork(deadline, () =>
       withRequestDeadline(deadline, async () =>
-        write(await admit(actor, 'follow:create', deadline), original, requestKey, 'follow', deadline, audience),
+        write(await admit(actor, 'follow:create', deadline), original, requestKey, deadline, {
+          intent: 'follow',
+          audience,
+        }),
       ),
     );
   }
@@ -414,11 +440,15 @@ export function createFollowCommands(config: FollowDeps) {
     input: FollowTarget | string,
     requestKey: string,
     deadline = workStepDeadline(),
+    expectedAudience?: FollowPoint['audience'],
   ): Promise<FollowWrite> {
     const original = typeof input === 'string' ? input : Object.freeze({ ...input });
     return withFollowWork(deadline, () =>
       withRequestDeadline(deadline, async () =>
-        write(await admit(actor, 'follow:delete', deadline), original, requestKey, 'unfollow', deadline),
+        write(await admit(actor, 'follow:delete', deadline), original, requestKey, deadline, {
+          intent: 'unfollow',
+          expectedAudience,
+        }),
       ),
     );
   }

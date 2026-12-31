@@ -15,6 +15,7 @@ import partition from '../partition/read.sql';
 import time from '../command/time.sql';
 import receipt from '../command/read-receipt.sql';
 import fence from '../command/fence.sql';
+import noEffectFence from '../command/no-effect-fence.sql';
 import { routeOf } from '../route/route.ts';
 import { collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
 import collection from './collection-reads-collection.sql';
@@ -372,6 +373,16 @@ export function followCommandPlan(original: FollowCommandOriginal, deadline: num
           keys: 4,
           rows: 4 + 6 + 4 + 4 + 5,
           points: 1 + 5 + 3 + 3,
+          seeks: 1,
+          output: 1,
+          width: size({ epoch: -2147483648, position: int8 }),
+        });
+      if (sql === noEffectFence.sql)
+        return sqlWork(sql, operands, {
+          // Share the partition row, retain the guarded receipt and account for CTE outputs.
+          keys: 2,
+          rows: 2 + 4 + 3,
+          points: 1 + 3,
           seeks: 1,
           output: 1,
           width: size({ epoch: -2147483648, position: int8 }),
