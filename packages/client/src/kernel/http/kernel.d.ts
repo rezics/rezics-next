@@ -4050,7 +4050,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               error: never;
             };
             "patch": { // collection_member.update
-              body: { note: string | null; } | { destination: { context: string; holderId: string; statement: string; series?: { id: string; statement: string; }; language?: string; languageStatement?: string; origin?: { id: string; statement: string; }; } | null; } | { readingRevision: number; choice: 'clear' | 'current' | 'done' | 'skip'; continueAtMemberId?: string; };
+              body: ({ note: string | null; } & { choice?: never; continueAtMemberId?: never; destination?: never; readingRevision?: never; }) | ({ destination: { context: string; holderId: string; statement: string; series?: { id: string; statement: string; }; language?: string; languageStatement?: string; origin?: { id: string; statement: string; }; } | null; } & { choice?: never; continueAtMemberId?: never; note?: never; readingRevision?: never; }) | ({ readingRevision: number; choice: 'clear' | 'current' | 'done' | 'skip'; continueAtMemberId?: string; } & { destination?: never; note?: never; });
               headers: { "idempotency-key": string; 'if-match'?: string; };
               params: { collectionId: string; memberId: string; };
               query: unknown;
