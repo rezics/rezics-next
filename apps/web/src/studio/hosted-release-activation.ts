@@ -79,12 +79,13 @@ export type ActivationReadback =
   | 'empty'
   | 'verified';
 export type ActivationComparison =
-  | { kind: 'idle'; cursor?: string | null; navigation?: VersionNavigation }
+  | { kind: 'idle'; cursor?: string | null; exact?: boolean; navigation?: VersionNavigation }
   | { kind: 'loading'; cursor: string | null; pausing?: true }
   | { kind: 'ready'; cursor: string | null; navigation: VersionNavigation; page: ComparisonPage }
   | {
       kind: 'failed';
       cursor: string | null;
+      exact?: boolean;
       navigation: VersionNavigation;
       reason: 'stale' | 'invalid' | 'unavailable';
     };
@@ -151,7 +152,7 @@ export class HostedReleaseActivationVisit {
       error: null,
       comparison:
         !this.selectionChanged && options.native.readComparison
-          ? { kind: 'idle', cursor: this.comparisonPosition.read() }
+          ? { kind: 'idle', ...(this.comparisonPosition.read() ?? { cursor: null }) }
           : null,
     };
     this.readerLink = new HostedReleaseReaderLinkProjection(
@@ -230,8 +231,8 @@ export class HostedReleaseActivationVisit {
     let navigation = comparison.navigation ?? initialVersionNavigation();
     const address =
       direction === 'resume'
-        ? comparison.kind === 'idle' && comparison.cursor
-          ? (navigation.staged ?? { cursor: comparison.cursor, movement: 'first' as const })
+        ? comparison.kind === 'idle' && (comparison.cursor || comparison.exact)
+          ? (navigation.staged ?? { cursor: comparison.cursor ?? null, movement: 'first' as const })
           : null
         : versionAddress(navigation, direction, comparison.kind === 'ready' ? comparison.page.nextCursor : null);
     if (!address) return;
@@ -240,7 +241,10 @@ export class HostedReleaseActivationVisit {
     let { cursor } = address;
     let target = address;
     let visited = cursor ? rememberCursor(undefined, cursor) : undefined;
-    const back = address.movement === 'previous' || (direction === 'first' && comparison.kind === 'ready');
+    const exact =
+      direction === 'resume' || direction === 'retry'
+        ? (comparison.kind === 'idle' || comparison.kind === 'failed') && comparison.exact === true
+        : address.movement === 'previous' || (direction === 'first' && comparison.kind === 'ready');
     const input: ComparisonRequest = {
       catalogueId: review.catalogueId,
       stageId: review.stageId,
@@ -266,7 +270,7 @@ export class HostedReleaseActivationVisit {
           this.update({
             ...this.state,
             phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
-            comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, reason },
+            comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, exact, reason },
           });
           return;
         }
@@ -289,9 +293,9 @@ export class HostedReleaseActivationVisit {
         // Every successful native window has an address, including automatically
         // traversed empty ones. An explicit return stops on the selected page.
         navigation = admitVersionAddress(navigation, target);
-        if (back || page.items.length || !page.nextCursor) {
+        if (exact || page.items.length || !page.nextCursor) {
           // Reopening must show this page again until the writer explicitly moves past it.
-          this.comparisonPosition.remember(cursor);
+          this.comparisonPosition.remember(cursor || exact ? { cursor, exact: true } : null);
           this.update({ ...this.state, comparison: { kind: 'ready', navigation, cursor, page } });
           return;
         }
@@ -304,7 +308,7 @@ export class HostedReleaseActivationVisit {
         cursor = next.cursor;
         visited = rememberCursor(visited, cursor);
         target = next;
-        this.comparisonPosition.remember(cursor);
+        this.comparisonPosition.remember({ cursor, exact: false });
         if (this.state.comparison?.kind === 'loading' && this.state.comparison.pausing) {
           this.update({
             ...this.state,
@@ -318,7 +322,13 @@ export class HostedReleaseActivationVisit {
       if (current() && this.state.kind === 'active')
         this.update({
           ...this.state,
-          comparison: { kind: 'failed', navigation: { ...navigation, staged: target }, cursor, reason: 'unavailable' },
+          comparison: {
+            kind: 'failed',
+            navigation: { ...navigation, staged: target },
+            cursor,
+            exact,
+            reason: 'unavailable',
+          },
         });
     } finally {
       if (this.comparisonRequest === request) this.comparisonRequest = null;

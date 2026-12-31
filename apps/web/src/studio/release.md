@@ -188,6 +188,8 @@ at that exact window. A saved position without local visit history reopens witho
 
 Studio saves one opaque checkpoint per account, authentication epoch and Book in local storage.
 It requires the same stage, candidate generation, source revision and previous publication.
+The hint distinguishes a paused scan from a page the writer chose to revisit.
+A retry or a new visit stops on that page even when it contains no changes.
 No title, chapter text or permission travels with it. The server rechecks the selection and access
 on each read. A rejected position clears the hint and offers the first page. A changed selection
 requires reopening preparation. Temporary read failures allow retry at the same position.

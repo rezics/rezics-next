@@ -40,7 +40,9 @@ export function sealedStageLocator(owner: HostedOwnedBook) {
   };
 }
 
-/** The device remembers only the latest selection and opaque seek. Read once
+type ComparisonPosition = Readonly<{ cursor: string | null; exact: boolean }>;
+
+/** Remember the selection, opaque seek and whether to stop on this page. Read once
  * per visit so another tab cannot move an open review past a changed row. */
 export function comparisonLocator(
   owner: HostedOwnedBook,
@@ -54,26 +56,29 @@ export function comparisonLocator(
   let observed: string | null = null;
   let matches = false;
   return {
-    read(): string | null {
+    read(): ComparisonPosition | null {
       try {
         observed = window.localStorage.getItem(key);
         if (!observed) return null;
         const value: unknown = JSON.parse(observed);
-        if (!Array.isArray(value) || value.length !== binding.length + 1 || !binding.every((id, i) => value[i] === id))
+        if (!Array.isArray(value) || value.length !== binding.length + 2 || !binding.every((id, i) => value[i] === id))
           return null;
         matches = true;
         const cursor: unknown = value[binding.length];
-        return typeof cursor === 'string' && cursor.length && cursor.length <= 2048 ? cursor : null;
+        const exact: unknown = value[binding.length + 1];
+        if (typeof exact !== 'boolean') return null;
+        if (cursor === null && exact) return { cursor, exact };
+        return typeof cursor === 'string' && cursor.length && cursor.length <= 2048 ? { cursor, exact } : null;
       } catch {
         return null;
       }
     },
-    remember(cursor: string | null) {
+    remember(position: ComparisonPosition | null) {
       try {
         // Leave an observed update from another tab alone.
         if (window.localStorage.getItem(key) !== observed) return;
-        if (cursor) {
-          const stored = JSON.stringify([...binding, cursor]);
+        if (position) {
+          const stored = JSON.stringify([...binding, position.cursor, position.exact]);
           window.localStorage.setItem(key, stored);
           observed = stored;
           matches = true;

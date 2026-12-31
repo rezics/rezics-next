@@ -720,7 +720,12 @@ function bodyPin(title: string, revision: number, isDefault = false): Comparison
 test('the writer opens the sealed comparison, retries the exact sparse page, and sees the native language changes', async () => {
   const f = fixture();
   let failed = false;
+  let retryFirst = false;
   const readComparison = mock(async (input: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (input.cursor === null && failed && !retryFirst) {
+      retryFirst = true;
+      return { ok: false, error: { kind: 'unavailable', message: 'First page unavailable' } };
+    }
     if (input.cursor === null)
       return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'sparse-next' } };
     if (!failed) {
@@ -796,6 +801,8 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     expect(unavailable!.queryByText(id(82))).toBeNull();
     expect(details!.getByText(copy.details)).toBeDefined();
     await act(async () => report.getByRole('button', { name: /Previous · Page 1/ }).click());
+    expect(report.getByRole('alert').textContent).toBe(copy.failed);
+    await act(async () => report.getByRole('button', { name: copy.retry }).click());
     expect(report.getByText(copy.empty)).toBeDefined();
     await act(async () => report.getByRole('button', { name: /Next · Page 2/ }).click());
     expect(readComparison.mock.calls.slice(-2).map(([input]) => input.cursor)).toEqual([null, 'sparse-next']);
@@ -1045,11 +1052,19 @@ test('after closing a tab, only the same selection reopens the last removal unti
   expect(resumed.snapshot()).toMatchObject({
     comparison: { kind: 'ready', page: { items: [{ change: 'removed' }], nextCursor: null } },
   });
+  // An explicit return stops on that empty page, including in the next visit.
+  await resumed.readComparison('previous');
+  expect(requests.at(-1)).toBe('1998');
   resumed.dispose();
   window.sessionStorage.clear();
+  const returned = open();
+  await returned.readComparison('resume');
+  expect(requests.slice(1999)).toEqual(['1999', '1998', '1998']);
+  await returned.readComparison('next');
+  returned.dispose();
   const reopened = open();
   await reopened.readComparison('resume');
-  expect(requests.slice(1999)).toEqual(['1999', '1999']);
+  expect(requests.slice(-2)).toEqual(['1999', '1999']);
   const restart = reopened.readComparison();
   reopened.dispose();
   await restart;

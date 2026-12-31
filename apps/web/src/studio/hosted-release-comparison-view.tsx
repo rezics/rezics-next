@@ -125,6 +125,7 @@ export function HostedReleaseComparisonView({
     if ((comparison.kind === 'ready' || comparison.kind === 'failed' || paused) && visit.isCurrent())
       heading.current?.focus();
   }, [comparison, visit]);
+  const canResume = comparison.kind === 'idle' && !!(comparison.cursor || comparison.exact);
   const stale = comparison.kind === 'failed' && comparison.reason === 'stale';
   return (
     <section aria-label={copy.heading} aria-busy={comparison.kind === 'loading'} className="min-w-0 space-y-3">
@@ -137,13 +138,13 @@ export function HostedReleaseComparisonView({
       </h3>
       {comparison.kind === 'idle' ? (
         <div className="flex flex-wrap items-start gap-3">
-          {comparison.cursor && (
+          {canResume && (
             <Button className={control} variant="outline" onClick={() => void visit.readComparison('resume')}>
               {outlineComparisonCopy(locale).more}
             </Button>
           )}
           <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
-            {comparison.cursor ? copy.back : copy.first}
+            {canResume ? copy.back : copy.first}
           </Button>
         </div>
       ) : null}
