@@ -129,6 +129,41 @@ test('an editable goal preview checks write permission without linking to a PUT 
   expect(scopes('library_yearly_goal_progress')).toEqual(['agent_progress:read']);
 });
 
+test('reading reports and shelves request rating reads only when comparing scores', () => {
+  const library = 'agent_library:read';
+  const ratings = 'agent_ratings:read';
+  const progress = 'agent_progress:read';
+  expect(path('reading_report', 'read or abandoned').scopes).toEqual([progress]);
+  expect(path('reading_report', 'compare scores').scopes).toEqual([ratings, progress]);
+  expect(path('reading_report', 'planned').scopes).toEqual([library, progress]);
+  expect(path('reading_report', 'owned or match holdings with score comparison')).toMatchObject({
+    action: ['library_reading_insights.report', 'progress_session:list', 'copy:list', 'rating:vote'],
+    scopes: [library, ratings, progress],
+  });
+  expect(path('library_entry_ordered', 'personalScore').scopes).toEqual([library, ratings, progress]);
+});
+
+test('reading shared evidence and changing a shared vote use separate channels', () => {
+  expect(path('rating_aggregate', 'public evidence').scopes).toEqual(['agent_subjects:read']);
+  expect(path('rating_aggregate', 'protected Realm').scopes).toEqual(['agent_subjects:read', 'agent_community:read']);
+  expect(scopes('rating_vote_preview')).toEqual(['agent_ratings:read']);
+  const host = report.separateHosts.find(({ tools }) => tools.includes('rating_vote_edit'));
+  expect(host?.acceptsPairing).toBe(false);
+  for (const id of ['rating.vote_put', 'rating.vote_delete'])
+    expect(report.operations.find((row) => row.operationId === id)?.pairing).toBeNull();
+});
+
+test('a nonpublic Subject needs a grant on the retained plan and the label change', () => {
+  const branch = path('library_label_consolidation_apply', 'nonpublic Subject');
+  expect(branch.scopes).toEqual(['agent_library:read', 'agent_labels:write', 'agent_subjects:read']);
+  expect([branch.action, ...(branch.also ?? [])]).toEqual(
+    expect.arrayContaining([
+      ['library_label.consolidation_result', 'subject:read'],
+      ['library_label.consolidation_apply', 'subject:read'],
+    ]),
+  );
+});
+
 test('restoring an entry checks the current Subject separately from the status audience', () => {
   const both = ['agent_library:read', 'agent_library:write'];
   expect(path('library_entry_restore_preview', 'public Subject').scopes).toEqual(['agent_library:read']);

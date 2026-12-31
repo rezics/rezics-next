@@ -46,6 +46,9 @@ Ending a connection cannot recall data you shared or undo work already submitted
 | Keep checked findings together | Approve the selected references and destination [research table](../../capabilities/knowledge/research-table.md#keep-findings-from-a-personal-agent). Creating or revising a table needs its own permission. |
 | Suggest a status for several books | Choose a [numbered selection](agent-handoff.md#suggest-a-shelf-status) or share a private proposal made with read access. Preview the entries before confirming. |
 | Resume a book or export Library records | Choose Library explicitly. Approve the receiving host separately before exporting private records. |
+| Review [a year of reading](../../capabilities/library/reading-report.md#read-one-page-with-an-agent) | Allow progress reads. Add Library reads for plans or holdings and rating reads to compare scores. |
+| Combine [private labels](../../../examples/agents/labels.md) | Allow Library reads and label changes. Check the selected books and both labels before moving any assignments. |
+| Compare books on [your own criteria](../../../examples/agents/ratings.md) | Allow rating reads. Add rating writes to save personal questions and answers. Voting on shared questions needs separate approval. |
 | Save a private note | Allow draft changes and choose the notebook. |
 | Check a series for possible gaps | Approve the [series review](../personal/collections.md#review-a-series) and inspect each edition before adding it to Read next. |
 | Review new work since the last visit | Choose a [watch list](../../../examples/agents/watch.md) and review each source separately. For a saved book, take the last completed revision number to **Catalogue changes** in Library. |

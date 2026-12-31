@@ -31,7 +31,8 @@ echo '{"state":"planned","view":"FULL","language":"en","limit":6}' | bun example
   Where `library_entry_ordered` is available, it accepts an exact Type, state, direction and order.
   Title order accepts a prefix or substring. Date orders can jump through `navigation.through`, then
   follow `next` without `page`. Sorted reads need a progress action on the list operation itself.
-  Personal score order also needs rating access. Use `library_entry_personal` for a missing priority.
+  Personal score order also needs rating access (`agent_ratings:read` on a personal connection).
+  Use `library_entry_personal` for a missing priority.
 - `library_label_assignments` takes one `subjectId` or one `labelId`. Use `view:"FULL"` by Subject for
   label names. Use `BASIC` by label for assigned Subject IDs, including records without a status.
   A host with both entry list and progress access on this operation can request `FULL` by label

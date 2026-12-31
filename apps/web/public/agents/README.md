@@ -13,9 +13,10 @@ access and effects. Use `rezics_meaning` for business evidence and `rezics_view`
 | ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------ |
 | Find a tool or inspect an API operation                    | [API discovery](/agents/skills/rezics-api/SKILL.md)           | `api`                    |
 | Publish an approved Thread or reply for another account | [Shared publishing](/agents/skills/rezics-publishing/SKILL.md) | `publishing` |
-| Choose a book using your own agent | [Reading](/agents/skills/rezics-reading/SKILL.md) | `reading` |
+| Choose a book or review a year of reading | [Reading](/agents/skills/rezics-reading/SKILL.md) | `reading` |
+| Compare rating evidence or manage personal questions and answers | [Ratings](/agents/skills/rezics-ratings/SKILL.md) | `ratings` |
 | Curate Home and edit private feeds, tabs and sidebar groups | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
-| Compare editions, manage Read next, resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
+| Compare editions, manage private labels and Read next, resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
 | Find openings and review private requests and replies | [Openings](/agents/skills/rezics-openings/SKILL.md) | `openings` |

@@ -167,6 +167,11 @@ const separateHosts = [
   { tools: ['publishing_scope', 'discussion_publish'], channel: 'Delegated publisher', acceptsPairing: false },
   { tools: ['opening_apply'], channel: 'Reviewed opening selection', acceptsPairing: false },
   { tools: ['discussion_publish_own', 'club_apply'], channel: 'Reviewed community selection', acceptsPairing: false },
+  {
+    tools: ['rating_vote_edit', 'rating_vote_clear'],
+    channel: 'Account host with one approved change to an existing shared vote',
+    acceptsPairing: false,
+  },
   { tools: ['rule_apply'], channel: 'Exact Read next selection and session', acceptsPairing: true },
   {
     tools: ['continuity_status', 'continuity_outcomes', 'continuity_step', 'continuity_propose', 'continuity_pause'],

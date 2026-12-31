@@ -168,10 +168,49 @@ function recipes() {
   ];
 }
 
+function reportPages(): Branch[] {
+  const operation = 'library_reading_insights.report';
+  const page = (selection: string, ...extra: string[]): Branch => ({
+    ...branch(selection, operation),
+    action: [operation, 'progress_session:list', ...extra],
+  });
+  return [
+    page('read or abandoned'),
+    page('compare scores', 'rating:vote'),
+    page('planned', 'library_entry:list'),
+    page('planned with score comparison', 'library_entry:list', 'rating:vote'),
+    page('owned or match holdings', 'copy:list'),
+    page('owned or match holdings with score comparison', 'copy:list', 'rating:vote'),
+  ];
+}
+
+// A consolidation may read the retained plan before the mutation. Each of the
+// two calls must be able to check the original Subject, even on a later retry.
+function labelSubjects(links: string[]): Branch[] {
+  const [action, ...also] = links
+    .filter((id) => id !== 'library_label.list')
+    .map((id): ActionCheck => [id, 'subject:read']);
+  if (!action) throw new Error('Review the selected label operations');
+  return [
+    branch('public Subject', ...links),
+    { ...branch('nonpublic Subject', ...links), action, ...(also.length && { also }) },
+  ];
+}
+
 function branches(name: string, links: string[], pairedLinks?: string[]): Branch[] | undefined {
   switch (name) {
     case 'reading_choices':
       return reading();
+    case 'reading_report':
+      return reportPages();
+    case 'rating_questions':
+    case 'rating_question':
+    case 'rating_populations':
+    case 'rating_aggregate':
+      return [
+        branch('public evidence', ...links),
+        { ...branch('protected Realm', ...links), action: [links[0]!, 'realm:read'] },
+      ];
     case 'rule_preview':
       return recipes();
     case 'changes_check':
@@ -282,11 +321,22 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
     case 'library_label_assignments':
       return [
         branch('BASIC or by Subject', ...links),
+        { ...branch('by nonpublic Subject', ...links), action: ['library_label.assignment_list', 'subject:read'] },
         {
           ...branch('FULL by label', ...links),
           action: ['library_label.assignment_list', 'library_entry:list', 'progress_session:list'],
         },
       ];
+    case 'library_label_proposal':
+    case 'library_label_assign':
+    case 'library_label_assignment_restore':
+    case 'library_label_consolidation_review':
+    case 'library_label_consolidation_confirm':
+    case 'library_label_consolidation_result':
+    case 'library_label_consolidation_apply':
+    case 'library_label_consolidation_retry':
+    case 'library_label_consolidation_cancel':
+      return labelSubjects(links);
     case 'collection_member_reading':
       return [
         { ...branch('private reading marker', ...links), action: ['collection_member.update', 'collection:read'] },

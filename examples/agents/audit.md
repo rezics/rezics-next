@@ -67,6 +67,9 @@ bun --no-env-file examples/agents/audit.ts --scope agent_tables:revise
 | Selection | How to read the result |
 | --- | --- |
 | [New completions](rules.md) | The `completions` watch needs Library and progress reads. The incremental `read_next` recipe also checks the current series and private queue. A manual review of earlier completions uses the existing paged status and session readers. |
+| Reading history | `reading_report` uses progress reads. Planned or owned books and holding checks add Library reads. Score comparisons add rating reads independently. |
+| [Private labels](labels.md) | Consolidation review, confirmation, execution, retry and cancellation need Library reads and label writes. Reading the retained result needs Library reads. Checks on a nonpublic Subject can also require Subject reads on each call. |
+| [Ratings](ratings.md) | Subject reads cover public rating evidence. Protected Realm questions, populations and results add community reads. Rating reads cover your own votes. Rating writes cover only personal questions and answers. A shared question can count even a hidden vote. |
 | [Discussion discovery](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion) | `author_discussions` uses community reads for openings and replies. `subject_discussions`, `subject_discussion_search` and the public directory in `realm_discussions` and `realm_discussion_search` also need Subject reads. Private classifications remain outside pairing. `discussion_post` rechecks the board and Realm both when locating the Post and when opening the page. |
 | [Follow an author](personal.md#select-permissions) | With community reads, `follow_target` checks the handle's current public identity. Starting from an author ID calls the same operation twice. Reading a follow uses the returned Subject ID. Changing the follow needs community write and exact host approval. |
 | [Saved Collection rules](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#save-a-dynamic-rule) | Check every condition for rule creation, review or replacement. Paging members checks both the stored rule and the source population. Combine the permissions for all matching rows. Geographic rules require a separate client. |
@@ -101,8 +104,9 @@ To see which tools actually read notes, use `--operation knowledge_document.priv
   either endorsement requires another channel. `outside` lists operations missing from
   the grant. A presence filter consults Library records, copies and reading sessions.
   Ordered shelves and FULL assignments by label need Library and progress reads.
-  Looking up label names by Subject or reading shelf totals needs only Library access.
-  Ordering by personal score also needs `rating:vote`, which personal grants exclude.
+  Looking up label names by public Subject or reading shelf totals needs only Library access.
+  Ordering by personal score also needs `agent_ratings:read`. The native `rating:vote`
+  action on that read cannot authorize a shared vote command.
   A guarded first reading checks progress history on start, completion and any journal update.
   The read approval for these checks must cover progress even if a feed also shows activity.
   `missingAction` identifies requirements no personal grant can satisfy. `withheldByHost`
@@ -113,7 +117,8 @@ To see which tools actually read notes, use `--operation knowledge_document.priv
   a personal session access. `local` tools need no Kernel call. `separateHosts` identifies
   known tools that need an independent selection or entry point. These names are excluded
   from the sampled counts. The audit never supplies a delegated publisher, venue or community
-  approval, reviewed rule change, watch selection or active task. `acceptsPairing` indicates
+  approval, [approved shared vote](ratings.md), reviewed rule change, watch selection
+  or active task. `acceptsPairing` indicates
   which channels support a personal session. An assigned [continuity](continuity.md) task
   follows its own shelf or collection read. A [watch](watch.md) needs the reads for its
   selected change or monitor. A [Read next change](../../packages/client/src/agent/rules.ts)

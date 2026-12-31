@@ -142,9 +142,11 @@ return the affected record. Request reads separately to inspect other records or
 | `agent_notes:read`, `agent_notes:create`, `agent_notes:revise` | Inspect notebooks, document history and links, add notebooks or notes, or edit and organize notes. Other collaborators may see edits to shared material. |
 | `agent_tables:read`, `agent_tables:create`, `agent_tables:revise` | List and read private research tables, create one or replace the contents of an existing table. These permissions are separate from notebook access. Even a change to one row uses a full versioned replacement. Keep the host approval specific to the reviewed change. |
 | `agent_library:read`, `agent_library:write` | Read entries, labels, personal annotations and copies, or change entries, visibility, notes, priorities and copies. Restoring a status keeps its audience, including public visibility. Setting `in_progress` in a regular edit can also start a private follow. Include Collection and progress reads for Everything. |
+| `agent_labels:write` | Create or rename a private Library label, assign or remove it on a Subject, or restore one assignment. Combining selected assignments needs Library reads too. Deleting or restoring an entire label requires a separate account review. |
+| `agent_ratings:read`, `agent_ratings:write` | Read your personal questions and answers and your votes on shared questions. Writes cover creating, retiring or restoring personal questions and setting or clearing your personal answers. Votes on shared questions require a separate decision even when the answer stays hidden. |
 | `agent_progress:read`, `agent_progress:write` | Read progress, diary, journal, your feedback, hosted chapters, yearly goals, bookmarks and saved places. Writes cover sessions, diary, journals, private feedback, yearly goals, saving bookmarks and updating places. Share and withdraw answers in the native editor. Continue needs both Library and progress reads. |
 | `agent_collections:read`, `agent_collections:write` | Read collections, history, rules and previews, or create lists and change their entries, rules and visibility. Public lists can expose changes. Official endorsement requires a separate publishing decision. Reviewing a Library operation also needs Library reads. |
-| `agent_subjects:read` | Search Subjects, look up active editorial Contexts, inspect revisions and definitions, and read public notes and conversations. Personal search filters need the corresponding Library or collection read. |
+| `agent_subjects:read` | Search Subjects, look up active editorial Contexts, inspect revisions and definitions, and read public notes, conversations and rating evidence. Personal search filters need the corresponding Library or collection read. |
 | `agent_studio:read`, `agent_studio:write` | Inspect manuscripts, chapter drafts and history, or edit chapters, title and order. Publishing a release is separate. |
 | `agent_chats:read`, `agent_chats:write` | Read your conversations and drafts or prepare and edit a private transcript. Sharing requires a separate flow. |
 | `agent_community:read`, `agent_community:write` | Read discussions by place or author, resolve a public follow target, inspect notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
@@ -178,9 +180,14 @@ rechecks the original filter and current access before disclosing status or outc
 Use the account's own review for private Liked or a source whose original permissions
 cannot be established.
 
-Ordered shelves and FULL assignments by label need both Library and progress reads.
-Personal score order needs separate rating access and stays outside pairing. Use the
-[entry guide](library-entries.md) to choose a smaller projection or confirm a change.
+For [ordered shelves](library-entries.md) and FULL assignments by label, allow Library
+and progress reads. Add `agent_ratings:read` to sort by personal score. For [label
+changes](labels.md), include Subject reads when the selected Subject needs private disclosure.
+
+Start a reading report with progress reads. Add Library reads to check plans or holdings.
+Comparing scores also needs `agent_ratings:read`. For [shared rating evidence](ratings.md),
+start with Subject reads. Add community reads to inspect questions, populations or results
+in a protected Realm where you already have access.
 
 The [operation list](../../packages/auth-contract/src/personal-agent.ts) is a ceiling. Every call still
 needs the relevant platform feature, account and resource permissions. A narrower host policy can hide
