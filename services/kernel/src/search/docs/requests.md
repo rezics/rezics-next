@@ -109,6 +109,12 @@ one current item. Keep properties already present in the ordinary facts there. A
 Edition never inherits the Book's credits or tags. Omit a qualified credit that would
 lose its meaning in a short label.
 
+An explicit `schema:keywords` request, including a Collection card, uses one ordinary
+`facts` property. The [projection](../hits.ts) admits only direct, publicly labelled
+Concepts. It applies the same [level-zero rule](../../semantic/book-topics.ts) before
+dropping qualifiers. Withheld values still count toward the first three distinct
+candidates. Never refill the prefix or widen it for a selected filter.
+
 ### Public All Books preview
 
 The [Books Zone](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone) sends
