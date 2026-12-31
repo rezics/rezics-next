@@ -11,7 +11,8 @@ WHERE r.partition_no=:partition_no::integer AND r.principal_kind='account'
   AND (r.command_kind NOT IN ('rating.segment.page','rating.voter-realm.membership') OR (
     r.history_roles=1
     AND NOT EXISTS (
-      SELECT FROM editorial.write_basis w WHERE (w.partition_no,w.position)=(r.partition_no,r.position)
+      -- A no-effect receipt can retain the position of an unrelated command.
+      SELECT FROM editorial.write_basis w WHERE (w.partition_no,w.transaction_id)=(r.partition_no,r.transaction_id)
     )
     AND EXISTS (
       SELECT FROM access.erasure e JOIN access.account a USING(route,account_id)

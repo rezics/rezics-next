@@ -1,4 +1,8 @@
+import type { TSchema } from 'typebox';
+import { Value } from 'typebox/value';
+import { lockHistoryBarrier } from '../history/application/index.ts';
 import {
+  ACCOUNT_ROLE_BITS,
   COMMAND_HISTORY_KINDS,
   type HistoryArtifact,
   type HistoryBarrier,
@@ -7,6 +11,7 @@ import {
   type HistoryTransaction,
 } from '../history/contract/index.ts';
 import { memoizedValue } from '../memoized.ts';
+import { partitionOf, routeOf } from '../route/contract.ts';
 import {
   CLASSIFICATION_BALLOT_CHANGED,
   CLASSIFICATION_BALLOT_CLEANUP,
@@ -23,44 +28,48 @@ import {
 import eventWitness from './erasure-history-event.sql';
 import receiptWitness from './erasure-history-receipt.sql';
 
+const SEGMENT_PAGE = 'com.rezics.rating.segment.page.v1';
+const REALM_CHANGED = 'com.rezics.rating.voter-realm.changed.v1';
+const ELIGIBILITY_CHANGED = 'com.rezics.rating.eligibility.changed.v1';
+const voterProjection = {
+  home: 'actor',
+  role: 'voter',
+  events: [ELIGIBILITY_CHANGED, SEGMENT_PAGE, REALM_CHANGED],
+} as const;
+
 function ratingHistory() {
   return memoizedValue(ratingHistory, () => {
     const commands = Object.keys(ratingSources()) as RatingKind[];
-    const userEvents = [...new Set<string>(Object.values(ratingSources()).flatMap<string>((source) => source.events))];
-    const mixedEvents: readonly string[] = [
-      IDENTITY_RATING_VOTE_EVENT,
-      CLASSIFICATION_BALLOT_CHANGED,
-      CLASSIFICATION_BALLOT_CLEANUP,
-    ];
+    const events = new Set<string>(Object.values(ratingSources()).flatMap<string>((source) => source.events));
+    const projections = new Map<string, 'actor' | 'voter'>([
+      [IDENTITY_RATING_VOTE_EVENT, 'voter'],
+      [CLASSIFICATION_BALLOT_CHANGED, 'actor'],
+      [CLASSIFICATION_BALLOT_CLEANUP, 'actor'],
+    ]);
+    for (const event of voterProjection.events) {
+      events.add(event);
+      projections.set(event, 'voter');
+    }
 
-    /** User commands, projection commands and the SDK own separate physical copies.
-     * Mixed events have a converted user path and a maintenance path that must still
-     * run after T. The continuation's event family is Semantic, not Rating. */
+    // Registration covers the current writers. Older receipt and SDK copies
+    // retain their own obligations. The continuation belongs to Semantic.
     const inventory = {
       converted: {
-        receipts: commands,
-        events: userEvents.filter((type) => type !== CONTINUATION && !mixedEvents.includes(type)),
+        receipts: [...commands, 'rating.segment.page', 'rating.voter-realm.membership'],
+        events: [...events].filter((type) => type !== CONTINUATION),
         durableWork: [],
       },
       incomplete: {
         receipts: [
           'rating.voter-eligibility.event',
-          'rating.voter-realm.membership',
           'rating.classification-ballot.lifecycle',
           'rating.classification-ballot.project',
           'rating.classification-ballot.cleanup',
-          'rating.segment.page',
           'rating.segment.pending.start',
           'rating.segment.pending.finish',
           'rating.subject-merge.page',
         ],
-        events: [
-          ...mixedEvents,
-          'com.rezics.rating.eligibility.changed.v1',
-          'com.rezics.rating.segment.page.v1',
-          'com.rezics.rating.voter-realm.changed.v1',
-          'com.rezics.rating.erasure-page.applied.v1',
-        ],
+        events: ['com.rezics.rating.erasure-page.applied.v1'],
         durableWork: [
           'rating_aggregate',
           'rating_voter_realms',
@@ -86,7 +95,7 @@ function ratingHistory() {
       semanticContinuation: CONTINUATION,
     } as const;
 
-    return { commands, userEvents, inventory };
+    return { commands, events, projections, inventory };
   });
 }
 
@@ -111,6 +120,25 @@ function association(artifact: HistoryArtifact, barrier: HistoryBarrier, kind: R
   return ratingAuthority(artifact.accounts, ratingSources()[kind], artifact.partition);
 }
 
+// Service projections carry one exact role per slot, even when a merge
+// changes several voters in one envelope. There is no acting principal.
+function projectionOwner(artifact: HistoryArtifact, barrier: HistoryBarrier, role: 'actor' | 'voter') {
+  const [owner] = artifact.accounts;
+  if (
+    !owner ||
+    artifact.accounts.length !== 1 ||
+    owner.roles !== ACCOUNT_ROLE_BITS[role] ||
+    owner.accountId !== barrier.accountId ||
+    owner.accountRoute !== barrier.accountRoute ||
+    routeOf(owner.accountId) !== owner.accountRoute ||
+    partitionOf(owner.accountRoute) !== artifact.partition ||
+    artifact.locator.artifactType === 'durable-work/v1' ||
+    artifact.locator.partitionNo !== artifact.partition
+  )
+    return;
+  return owner;
+}
+
 export function registerRatingHistoryConsumers(
   history: HistoryRegistry,
   lockRatingImportRelease: (tx: HistoryTransaction, voterId: string) => Promise<boolean>,
@@ -119,10 +147,10 @@ export function registerRatingHistoryConsumers(
     key: { partitionNo: number; position: bigint; eventSeq: number },
   ) => Promise<boolean>,
 ) {
-  const { commands, userEvents, inventory } = ratingHistory();
+  const { commands, events, projections, inventory } = ratingHistory();
   const sources = ratingSources();
   const all = [...inventory.converted.events, ...inventory.incomplete.events, ...inventory.nonPersonalEvents];
-  const catalogue = RATING_EVENTS();
+  const catalogue: Readonly<Record<string, TSchema>> = RATING_EVENTS();
   if (
     all.length !== Object.keys(catalogue).length ||
     new Set(all).size !== all.length ||
@@ -130,7 +158,8 @@ export function registerRatingHistoryConsumers(
   )
     throw new TypeError('Incomplete Rating history inventory');
 
-  for (const name of commands)
+  for (const name of inventory.converted.receipts) {
+    const projection = name === 'rating.segment.page' || name === 'rating.voter-realm.membership';
     history.registerOwner({
       name,
       artifactType: 'command-receipt/v1',
@@ -138,13 +167,16 @@ export function registerRatingHistoryConsumers(
       selectedReceiver: 'account-copy/v1',
       async readiness(tx, artifact, barrier) {
         const key = artifact.locator;
-        const authority = association(artifact, barrier, name);
+        const owner = projection
+          ? projectionOwner(artifact, barrier, 'voter')
+          : association(artifact, barrier, name)?.actor;
         if (
-          !authority ||
+          !owner ||
           key.artifactType !== 'command-receipt/v1' ||
           key.commandKindId !== COMMAND_HISTORY_KINDS[name] ||
           key.principalKind !== 'account' ||
-          key.principalId !== authority.actor.accountId
+          key.principalId !== owner.accountId ||
+          (projection && !(await lockHistoryBarrier(tx, barrier)))
         )
           return gap;
         const receipt = await receiptWitness.run(tx, {
@@ -159,15 +191,18 @@ export function registerRatingHistoryConsumers(
         // Imported score reconciliation consumes this response, even after
         // the provider payload has been scrubbed. The Library graph retires
         // all four native import owners before its independent History check.
-        if (name === 'rating.vote.put' && !(await lockRatingImportRelease(tx, authority.actor.accountId)))
+        if (name === 'rating.vote.put' && !(await lockRatingImportRelease(tx, owner.accountId)))
           return { ready: false, gap: 'rating-import-consumption-pending' };
         return { ready: true };
       },
     });
-  for (const name of userEvents) {
+  }
+  for (const name of events) {
     const origins = commands.filter((kind) => sources[kind].events.some((event) => event === name));
-    const first = origins[0]!;
-    const source = sources[first];
+    const first = origins[0];
+    const source = first ? sources[first] : voterProjection;
+    const role = projections.get(name);
+    const schema = catalogue[name];
     if (origins.some((kind) => sources[kind].home !== source.home || sources[kind].role !== source.role))
       throw new TypeError('Ambiguous Rating history event');
     history.registerOwner({
@@ -177,14 +212,25 @@ export function registerRatingHistoryConsumers(
       selectedReceiver: 'account-copy/v1',
       async readiness(tx, artifact, barrier) {
         const key = artifact.locator;
-        const authority = association(artifact, barrier, first);
-        if (!authority || key.artifactType !== 'outbox-event/v1') return gap;
+        const projection = role && projectionOwner(artifact, barrier, role);
+        const owner = projection ?? (first && association(artifact, barrier, first)?.actor);
+        // A Realm promotion may follow a membership change or a segment
+        // page. Vote changes in a merge retain their individual slot numbers.
+        if (
+          !owner ||
+          key.artifactType !== 'outbox-event/v1' ||
+          ((name === SEGMENT_PAGE || name === ELIGIBILITY_CHANGED) && key.eventSeq !== 0) ||
+          (name === REALM_CHANGED && key.eventSeq > 1)
+        )
+          return gap;
         const row = await eventWitness.run(tx, {
           partition_no: key.partitionNo,
           position: key.position.toString(),
           event_seq: key.eventSeq,
           event_type: name,
           owner_count: artifact.accounts.length,
+          maintenance_actor: projection !== undefined,
+          actor_id: owner.accountId,
           ballot: name === CLASSIFICATION_BALLOT_CHANGED || name === CLASSIFICATION_BALLOT_CLEANUP,
           vote: name === IDENTITY_RATING_VOTE_EVENT,
           continuation: name === CONTINUATION,
@@ -192,16 +238,17 @@ export function registerRatingHistoryConsumers(
         if (!row) return { ready: false, gap: 'rating-event-consumption-pending' };
         if (
           row.payloadState === 'present' &&
-          !ratingEventMatches(
-            source,
-            {
-              type: name,
-              ...(row.subject === null ? {} : { subject: row.subject }),
-              data: row.data,
-            },
-            key.partitionNo,
-            authority.actor.accountId,
-          )
+          ((name !== CONTINUATION && (!schema || !Value.Check(schema, row.data))) ||
+            !ratingEventMatches(
+              source,
+              {
+                type: name,
+                ...(row.subject === null ? {} : { subject: row.subject }),
+                data: row.data,
+              },
+              key.partitionNo,
+              owner.accountId,
+            ))
         )
           return gap;
         if (name === CONTINUATION && !(await verifyRatingContinuation(tx, key)))

@@ -14,8 +14,23 @@ WHERE (o.partition_no,o.position,o.event_seq)=(:partition_no::integer,:position:
                'com.rezics.rating.vote.changed.v1','com.rezics.rating.segment.page.v1',
                'com.rezics.rating.voter-realm.changed.v1','com.rezics.rating.eligibility.changed.v1')
     AND o.history_roles=1 AND NOT EXISTS (
-    SELECT FROM editorial.write_basis w WHERE (w.partition_no,w.position)=(o.partition_no,o.position)
-  )))
+      SELECT FROM editorial.write_basis w WHERE (w.partition_no,w.position)=(o.partition_no,o.position)
+    )
+  ))
+  -- User and projection writers share these event names. An already minimized
+  -- event still needs its exact original actor and command receipt.
+  AND (:maintenance_actor::boolean OR NOT (:ballot::boolean OR :vote::boolean) OR EXISTS (
+    SELECT FROM editorial.write_basis w
+    JOIN core.receipt r USING (partition_no,transaction_id,epoch,position)
+    WHERE (w.partition_no,w.position,w.epoch)=(o.partition_no,o.position,o.epoch)
+      AND w.actor_account_id=:actor_id::uuid AND r.actor_account_id=w.actor_account_id
+      AND r.history_roles=o.history_roles
+      AND ((:ballot::boolean AND (r.command_kind,r.history_kind_id) IN (
+             ('rating.classification-ballot.set',7004),('rating.classification-ballot.clear',7005)))
+        OR (:vote::boolean AND (r.command_kind,r.history_kind_id) IN (
+             ('rating.vote.put',7000),('rating.identity.commit',7008))))
+    FOR SHARE OF w,r
+  ))
   AND (NOT :ballot::boolean OR EXISTS (
     SELECT FROM core.consumer_checkpoint b
     WHERE b.partition_no=o.partition_no AND b.epoch=o.epoch
