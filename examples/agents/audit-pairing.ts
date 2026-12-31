@@ -1,0 +1,277 @@
+import {
+  PERSONAL_AGENT_SCOPES,
+  personalAgentActions,
+  personalAgentAllows,
+  type PersonalAgentScope,
+} from '@rezics/client/personal-agent';
+
+export type Scopes = readonly PersonalAgentScope[];
+type Branch = {
+  selection: string;
+  operations: string[];
+  action?: [string, string];
+};
+type Operation = { operationId: string; action?: string | undefined; requiredActions?: string[] | undefined };
+type Grant = {
+  scopes: PersonalAgentScope[];
+  anyActiveGrant?: true;
+  missing?: string[];
+  extraActions?: { scope: PersonalAgentScope; actions: string[] }[];
+};
+type Path = Branch & {
+  scopes?: PersonalAgentScope[];
+  unresolved?: string[];
+  outside?: string[];
+  missingAction?: string;
+  withheldByHost?: true;
+};
+
+// A link set is a union of possible calls. Split alternatives and optional steps at the input
+// boundary (including supporting reads) before consulting Auth. Each row is one conjunction.
+const branch = (selection: string, ...operations: string[]): Branch => ({ selection, operations });
+const everything = (selection: string, ...operations: string[]): Branch => ({
+  selection,
+  operations,
+  action: ['library_record.list', 'collection:read'],
+});
+
+function reading() {
+  const identity = ['subject.get', 'subject.relations', 'reading_signals.summary'];
+  const facts = ['library_record.list', 'copy.list', 'progress_session.discovery', 'progress_session.list'];
+  const books = [...identity, ...facts];
+  const sources = {
+    catalogue: 'subject.search',
+    collection: 'collection_member.list',
+    'series / editions': 'subject.links',
+    stalled: 'library_continue.list',
+  };
+  return [
+    ...Object.entries(sources).flatMap(([kind, operation]) => [
+      branch(kind, ...identity, operation),
+      branch(kind + ' with includeLibrary', ...books, operation),
+    ]),
+    everything('shelf / owned / planned', ...books),
+    branch('next', ...books, 'collection.list', 'collection_member.list'),
+    branch('continuations', ...books, 'subject.links'),
+  ];
+}
+
+function recipes() {
+  const books = [
+    'library_record.list',
+    'progress_session.discovery',
+    'progress_session.list',
+    'copy.list',
+    'subject.get',
+    'subject.relations',
+    'reading_signals.summary',
+  ];
+  return [
+    branch('following', 'feed_item.list'),
+    branch('following with saved filters', 'feed_item.list', 'account.read_preferences'),
+    branch('collection_additions', 'collection.structure_history_list'),
+    branch(
+      'collection_additions with current titles',
+      'collection.structure_history_list',
+      'collection_member.shared_get',
+    ),
+    branch('read_next', ...books, 'subject.links', 'collection.list'),
+    everything('curate shelf / owned / planned', ...books, 'collection.get'),
+    branch('curate stalled', ...books, 'collection.get', 'library_continue.list'),
+  ];
+}
+
+function branches(name: string, links: string[]): Branch[] | undefined {
+  switch (name) {
+    case 'reading_choices':
+      return reading();
+    case 'rule_preview':
+      return recipes();
+    case 'changes_check':
+      return [
+        branch('collection', 'collection.structure_history_list'),
+        branch('library', 'library_entry_state_history.list'),
+        branch('progress', 'progress_session.read', 'progress_session.changes'),
+        branch('subject', 'subject.list_revisions'),
+        branch('manuscript', 'manuscript.list_revisions'),
+        branch('knowledge', 'knowledge_document.history', 'knowledge_document.compare'),
+        branch('memo_reference', 'knowledge_memo.search'),
+      ];
+    case 'knowledge_reference':
+    case 'knowledge_prepare_repair':
+      return [
+        branch('private target', ...links.filter((id) => id !== 'knowledge_document.public_read')),
+        branch('public target', ...links),
+      ];
+    case 'library_books':
+      return [branch('with subjectId', ...links), everything('without subjectId', ...links)];
+    case 'library_book_candidates':
+      return [everything('Everything', ...links)];
+    case 'library_read_next_add':
+      return [
+        branch('existing queue', ...links.filter((id) => id !== 'collection.create')),
+        branch('new queue', ...links),
+      ];
+    case 'library_progress_transition':
+      return links.filter((id) => id !== 'progress_session.read').map((id) => branch(id, id, 'progress_session.read'));
+    case 'library_reading_finish': {
+      const complete = ['progress_session.read', 'progress_session.complete'];
+      return [false, true].flatMap((create) => {
+        const label = create ? 'new session' : 'existing session';
+        const operations = create ? [...complete, 'progress_session.create'] : complete;
+        return [
+          branch(label, ...operations),
+          branch(
+            label + ' with journal',
+            ...operations,
+            'progress_session_journal.read',
+            'progress_session_journal.update',
+          ),
+        ];
+      });
+    }
+    case 'library_operation_get':
+      return [branch('status', 'library_operation.get'), branch('review with destination', ...links)];
+    case 'library_operation_preview':
+    case 'library_operation_repreview':
+    case 'library_operation_confirm':
+      return [
+        branch('no collection destination', ...links.filter((id) => id !== 'collection.get')),
+        branch('collection destination', ...links),
+      ];
+    case 'subject_inspect':
+      return [
+        branch('preview', 'subject.get'),
+        branch('relation', ...links),
+        {
+          ...branch('private Collection with Library topic', 'subject.get'),
+          action: ['subject.get', 'collection:read'],
+        },
+      ];
+    case 'subject_members':
+      return [
+        branch('catalogue', ...links),
+        {
+          ...branch('private Collection with Library topic', ...links),
+          action: ['subject.members', 'collection:read'],
+        },
+      ];
+    case 'subject_search':
+      return [
+        branch('catalogue', ...links),
+        {
+          ...branch('private owner filter with Library topic', ...links),
+          action: ['subject.search', 'library_entry:list'],
+        },
+        { ...branch('Collection filter', ...links), action: ['subject.search', 'collection:read'] },
+      ];
+    case 'subject_facets':
+      return [
+        branch('catalogue', ...links),
+        { ...branch('Collection filter', ...links), action: ['subject.facets', 'collection:read'] },
+      ];
+    case 'subject_proposal_status':
+      return [branch('revision', 'subject.read_revision'), branch('current evidence', ...links)];
+    case 'discussion_destination':
+      return [branch('Global or Realm rules', 'realm.home'), branch('Realm opening form', ...links)];
+    case 'discussion_prepare': {
+      const reply = ['post.locate', 'thread.reading_page'];
+      return [
+        // Global has no opening form request. Access to the tool still needs one eligible read.
+        branch('Global opening', 'realm.home'),
+        branch('Global reply', ...reply),
+        branch('Realm reply', 'realm.home', ...reply),
+        branch('Realm opening', 'realm.home', 'realm.discussion_form'),
+      ];
+    }
+    case 'collection_designation_get':
+    case 'collection_designation_put':
+    case 'library_hosted_chapters':
+    case 'library_reading_summary':
+    case 'author_discussions':
+    case 'follow_set':
+    case 'thread_watch_set':
+    case 'realm_discussions':
+    case 'realm_discussion_search':
+      return links.map((id) => branch(id, id));
+    default:
+      return;
+  }
+}
+
+// Auth currently requires a conjunction for each exact operation. Omit one scope at a time,
+// then check sufficiency. A future disjunctive grant must not silently become an empty grant.
+function minimum(allows: (scopes: Scopes) => boolean) {
+  if (!allows(PERSONAL_AGENT_SCOPES)) return null;
+  const required = PERSONAL_AGENT_SCOPES.filter(
+    (scope) => !allows(PERSONAL_AGENT_SCOPES.filter((candidate) => candidate !== scope)),
+  );
+  if (!allows(required)) throw new Error('Review alternatives in the personal agent contract.');
+  return required;
+}
+
+export function operationGrant({ operationId, action, requiredActions }: Operation): Grant | null {
+  const scopes = minimum((grant) => personalAgentAllows(grant, operationId));
+  if (!scopes) return null;
+  // openapi.read is available to any valid pairing. The catalogue reflects that pairing's own actions.
+  if (!scopes.length) return { scopes, anyActiveGrant: true };
+  const permitted = (grant: Scopes) => personalAgentActions(grant, operationId) ?? [];
+  const actions = permitted(scopes);
+  const missing = [...(action ? [action] : []), ...(requiredActions ?? [])].filter((id) => !actions.includes(id));
+  const extraActions = PERSONAL_AGENT_SCOPES.flatMap((scope) => {
+    if (scopes.includes(scope)) return [];
+    const extra = permitted([...scopes, scope]).filter((id) => !actions.includes(id));
+    return extra.length ? [{ scope, actions: extra }] : [];
+  });
+  return {
+    scopes,
+    ...(missing.length && { missing }),
+    ...(extraActions.length && { extraActions }),
+  };
+}
+
+export function toolPairing(
+  name: string,
+  links: string[],
+  grants: Map<string, Grant | null>,
+  visible: (scopes: Scopes) => boolean,
+) {
+  const selections = branches(name, links);
+  const plans = selections ?? [branch('host links', ...links)];
+  const covered = new Set(plans.flatMap((row) => row.operations));
+  if (covered.size !== links.length || links.some((id) => !covered.has(id)))
+    return { status: 'review', paths: [], reason: 'Branch links changed' };
+
+  const paths = plans.map((plan): Path => {
+    const { operations, action } = plan;
+    const unresolved = operations.filter((id) => !grants.has(id) || grants.get(id)?.missing);
+    if (unresolved.length) return { ...plan, unresolved };
+    const outside = operations.filter((id) => grants.get(id) === null);
+    if (outside.length) return { ...plan, outside };
+    const needed = new Set(operations.flatMap((id) => grants.get(id)!.scopes));
+    if (action) {
+      const extra = minimum((grant) => personalAgentActions(grant, action[0])?.includes(action[1]) === true);
+      if (!extra) return { ...plan, missingAction: action[1] };
+      for (const scope of extra) needed.add(scope);
+    }
+    const scopes = PERSONAL_AGENT_SCOPES.filter((scope) => needed.has(scope));
+    if (!visible(scopes)) return { ...plan, withheldByHost: true };
+    return { ...plan, scopes };
+  });
+  const eligible = paths.filter((row) => row.scopes);
+  // A newly added anyOf tool could still be visible without some of its linked operations.
+  // Ask for a branch review instead of silently reporting a union as its grant.
+  const review =
+    paths.some((row) => row.unresolved) ||
+    visible(PERSONAL_AGENT_SCOPES) !== (eligible.length > 0) ||
+    (!selections &&
+      paths[0]?.scopes?.some((scope) => visible(PERSONAL_AGENT_SCOPES.filter((candidate) => candidate !== scope))));
+  if (review)
+    return {
+      status: 'review',
+      reason: 'Check the branch requirements against the dispatcher and contract',
+      paths: paths.map(({ scopes: _, ...path }): Path => path),
+    };
+  const status = !eligible.length ? 'unavailable' : eligible.length === plans.length ? 'eligible' : 'partial';
+  return { status, paths };
+}

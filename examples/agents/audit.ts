@@ -1,10 +1,12 @@
 import { readdir } from 'node:fs/promises';
 import { agentTopics, rezicsAgent } from '@rezics/client/agent';
+import { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_SCOPES, personalAgentAllows } from '@rezics/client/personal-agent';
 import manifest from '../../apps/web/public/agents/index.json';
+import { operationGrant, toolPairing, type Scopes } from './audit-pairing.ts';
 
 type Topic = (typeof agentTopics)[number];
-type Profile = 'guest' | 'account';
-type Policy = { access: string; operations: string[] };
+type Profile = 'guest' | 'account' | 'paired';
+type Policy = { access: string; operations: string[]; readOnly: boolean };
 type Tool = { name: string; profiles: Partial<Record<Profile, Policy>> };
 type Family = { family: string; count: number; unlinked: string[] };
 type Definition = {
@@ -17,7 +19,7 @@ type Definition = {
 };
 
 const scope =
-  'Offline host declarations against contracts/openapi.json. Exact host approvals are absent. Installation and authorization are unknown.';
+  'Offline host declarations and personal grant eligibility. No requests, exact approvals, installed features or live permissions verified.';
 const registered = new Set<string>(agentTopics);
 // Continuity selects its operation by opening an active assignment. Never open or invent a task for reporting.
 const offlineTopics = agentTopics.filter((topic: string) => topic !== 'continuity');
@@ -27,27 +29,60 @@ const offline = async (): Promise<never> => {
   throw new Error('The offline audit cannot request credentials, guides or network data.');
 };
 
-// Inspect only dispatcher metadata. No CLI environment, approved selection or persisted checkpoint is loaded.
-async function describe(topics: readonly Topic[], profile: Profile) {
-  const account = profile === 'account';
-  const options = {
-    origin: 'https://kernel.invalid',
+const accountId = '00000000-0000-7000-8000-000000000001';
+const origin = 'https://kernel.invalid';
+
+function build(topics: readonly Topic[], profile: Profile, scopes: Scopes = PERSONAL_AGENT_SCOPES) {
+  const common = {
     topics,
     guides: manifest.skills.map((entry) => ({ ...entry, read: offline })),
+  };
+  const elevated = { access: 'publish' as const, allowDiscard: true };
+  if (profile === 'paired')
+    return rezicsAgent({
+      ...common,
+      ...elevated,
+      // Same discovery policy as approve.ts. No change is ever approved or sent.
+      host: { authorize: () => false },
+      personalSession: {
+        origin,
+        accountId,
+        clientId: PERSONAL_AGENT_CLIENT_ID,
+        sessionId: 'offline',
+        expiresAt: Number.MAX_SAFE_INTEGER,
+        scopes,
+        isActive: () => true,
+        allows: (id) => personalAgentAllows(scopes, id),
+        fetch: offline as typeof fetch,
+      },
+    });
+  return rezicsAgent({
+    ...common,
+    origin,
     fetch: offline as typeof fetch,
-    ...(account && {
-      accountId: '00000000-0000-7000-8000-000000000001',
+    ...(profile === 'account' && {
+      ...elevated,
+      accountId,
       token: offline,
-      access: 'publish' as const,
-      allowDiscard: true,
       allowLibraryExport: topics.some((topic) => topic === 'library'),
     }),
-  };
-  const host = rezicsAgent(options);
+  });
+}
+
+// Inspect only dispatcher metadata. No CLI environment, approved selection or persisted checkpoint is loaded.
+async function describe(topics: readonly Topic[], profile: Profile) {
+  const host = build(topics, profile);
   const tools = new Map<string, Policy>();
   for (const { name, access } of host.permissions) {
-    const descriptor = (await host.call('rezics_capabilities', { tool: name })) as { operations?: string[] };
-    tools.set(name, { access, operations: sorted(descriptor.operations ?? []) });
+    const descriptor = (await host.call('rezics_capabilities', { tool: name })) as {
+      operations?: string[];
+      annotations: { readOnlyHint: boolean };
+    };
+    tools.set(name, {
+      access,
+      operations: sorted(descriptor.operations ?? []),
+      readOnly: descriptor.annotations.readOnlyHint,
+    });
   }
   return tools;
 }
@@ -56,15 +91,17 @@ async function registry() {
   const tools = new Map<string, Tool>();
   const shared = new Set<string>();
   const selections = new Map<string, Record<Profile, string[]>>();
-  for (const profile of ['guest', 'account'] as const) {
+  for (const profile of ['guest', 'account', 'paired'] as const) {
     const common = await describe([], profile);
     const combined = await describe(offlineTopics, profile);
     const add = (name: string, policy: Policy) => {
       const tool: Tool = tools.get(name) ?? { name, profiles: {} };
       const previous = tool.profiles[profile];
-      if (previous && previous.access !== policy.access) throw new Error('Ambiguous host access for ' + name);
+      if (previous && (previous.access !== policy.access || previous.readOnly !== policy.readOnly))
+        throw new Error('Ambiguous host access for ' + name);
       tool.profiles[profile] = {
         access: policy.access,
+        readOnly: policy.readOnly,
         operations: sorted([...(previous?.operations ?? []), ...policy.operations]),
       };
       tools.set(name, tool);
@@ -75,7 +112,7 @@ async function registry() {
     }
     for (const topic of offlineTopics) {
       const entries = await describe([topic], profile);
-      const names: Record<Profile, string[]> = selections.get(topic) ?? { guest: [], account: [] };
+      const names: Record<Profile, string[]> = selections.get(topic) ?? { guest: [], account: [], paired: [] };
       names[profile] = sorted([...entries.keys()].filter((name) => !common.has(name)));
       selections.set(topic, names);
       for (const [name, policy] of entries) add(name, policy);
@@ -83,7 +120,7 @@ async function registry() {
     // Some workflows need more than one enabled topic, for example a Subject query with Library facts.
     for (const [name, policy] of combined) add(name, policy);
   }
-  const single = new Set([...selections.values()].flatMap(({ guest, account }) => [...guest, ...account]));
+  const single = new Set([...selections.values()].flatMap((row) => Object.values(row).flat()));
   const names = sorted(tools.keys());
   return {
     tools: names.map((name) => tools.get(name)!),
@@ -125,7 +162,36 @@ async function topicRows(selections: Map<string, Record<Profile, string[]>>) {
   );
 }
 
-async function audit() {
+// These paths have independent owner selections. Keep them outside sampled host and link counts.
+const separateHosts = [
+  { tools: ['publishing_scope', 'discussion_publish'], channel: 'Delegated publisher', acceptsPairing: false },
+  { tools: ['opening_apply'], channel: 'Reviewed opening selection', acceptsPairing: false },
+  { tools: ['discussion_publish_own', 'club_apply'], channel: 'Reviewed community selection', acceptsPairing: false },
+  { tools: ['rule_apply'], channel: 'Exact Read next selection and session', acceptsPairing: true },
+  {
+    tools: ['continuity_status', 'continuity_outcomes', 'continuity_step', 'continuity_propose', 'continuity_pause'],
+    channel: 'Current owner-assigned task and local checkpoint',
+    acceptsPairing: true,
+  },
+  { tools: ['watch_digest'], channel: 'Watch host with current owner-selected sources', acceptsPairing: true },
+];
+
+function pairedPreview() {
+  const selected = new Map<string, Set<string>>();
+  return (name: string, scopes: Scopes) => {
+    const key = scopes.join(' ');
+    let names = selected.get(key);
+    if (!names) {
+      // Every valid pairing has at least one scope, including catalogue-only discovery.
+      const host = build(offlineTopics, 'paired', scopes.length ? scopes : PERSONAL_AGENT_SCOPES);
+      names = new Set(host.permissions.map((entry) => entry.name));
+      selected.set(key, names);
+    }
+    return names.has(name);
+  };
+}
+
+export async function audit() {
   const { tools, selections, shared, combinedOnly } = await registry();
   const topics = await topicRows(selections);
   const links = new Map<string, string[]>();
@@ -143,6 +209,7 @@ async function audit() {
   ).json();
   const ids = new Set<string>();
   const operations = [];
+  const grants = new Map<string, ReturnType<typeof operationGrant>>();
   const groups = new Map<string, Family>();
   for (const [path, methods] of Object.entries(contract.paths)) {
     for (const [method, definition] of Object.entries(methods)) {
@@ -156,6 +223,12 @@ async function audit() {
       const names = links.get(operationId) ?? [];
       if (!names.length) group.unlinked.push(operationId);
       groups.set(family, group);
+      const grant = operationGrant({
+        operationId,
+        action: definition['x-action'],
+        requiredActions: definition['x-required-actions'],
+      });
+      grants.set(operationId, grant);
       operations.push({
         operationId,
         method: method.toUpperCase(),
@@ -166,6 +239,7 @@ async function audit() {
         requiredExposures: definition['x-required-exposures'],
         mount: definition['x-requires-mount'],
         tools: names,
+        pairing: grant,
       });
     }
   }
@@ -178,19 +252,92 @@ async function audit() {
     .filter((id) => !ids.has(id))
     .map((operationId) => ({ operationId, tools: links.get(operationId)! }));
   const linked = operations.filter((op) => op.tools.length).length;
+  const visible = pairedPreview();
+  const rows = tools.map(({ name, profiles }) => {
+    const links = sorted(Object.values(profiles).flatMap((profile) => profile.operations));
+    const pairing = local.includes(name)
+      ? { status: 'local', paths: [] }
+      : !links.length
+        ? { status: 'review', paths: [] }
+        : toolPairing(name, links, grants, (scopes) => visible(name, scopes));
+    return { name, profiles, pairing };
+  });
+  const pairedLinks = new Map<string, Set<string>>();
+  for (const { name, pairing } of rows) {
+    for (const path of pairing.paths) {
+      if (!path.scopes) continue;
+      for (const id of path.operations) {
+        const callers = pairedLinks.get(id) ?? new Set();
+        callers.add(name);
+        pairedLinks.set(id, callers);
+      }
+    }
+  }
+  const reverse = operations.map((op) => ({ ...op, pairedTools: sorted(pairedLinks.get(op.operationId) ?? []) }));
+  const supported = reverse.filter((op) => op.pairing && !op.pairing.missing);
+  const unavailable = rows.filter((row) => row.pairing.status === 'unavailable');
+  const pairing = {
+    eligible: rows.filter(({ pairing }) => pairing.status === 'eligible').map(({ name }) => name),
+    partial: rows.filter(({ pairing }) => pairing.status === 'partial').map(({ name }) => name),
+    unavailable: unavailable.map(({ name }) => name),
+    manualOnly: unavailable.filter((row) => !row.profiles.guest && row.profiles.account).map((row) => row.name),
+    guestWithoutPairing: unavailable.filter((row) => row.profiles.guest).map((row) => row.name),
+    review: rows.filter(({ pairing }) => pairing.status === 'review').map(({ name }) => name),
+    unlinked: supported.filter((op) => !op.pairedTools.length).map((op) => op.operationId),
+    actionMismatch: reverse.filter((op) => op.pairing?.missing).map((op) => op.operationId),
+  };
+  const scopes = PERSONAL_AGENT_SCOPES.map((scope) => ({
+    scope,
+    paths: rows.flatMap(({ name, pairing }) =>
+      pairing.paths.flatMap((path) =>
+        path.scopes?.includes(scope) ? [{ name, selection: path.selection, scopes: path.scopes }] : [],
+      ),
+    ),
+    operations: supported.filter((op) => op.pairing?.scopes.includes(scope)).map((op) => op.operationId),
+    extraActions: supported.flatMap((op) => {
+      const extra = op.pairing?.extraActions?.find((entry) => entry.scope === scope);
+      return extra ? [{ operationId: op.operationId, actions: extra.actions }] : [];
+    }),
+  }));
   const summary = {
     topics: registered.size,
     sampledTopics: selections.size,
     topicsWithSkill: topics.filter((row) => row.registered && row.skill === 'matched').length,
     tools: tools.length,
     localTools: local.length,
+    pairing: {
+      eligible: pairing.eligible.length,
+      partial: pairing.partial.length,
+      unavailable: pairing.unavailable.length,
+      manualOnly: pairing.manualOnly.length,
+      guestWithoutPairing: pairing.guestWithoutPairing.length,
+      review: pairing.review.length,
+      operations: supported.length,
+      unlinked: pairing.unlinked.length,
+      actionMismatch: pairing.actionMismatch.length,
+    },
     nonlocalToolsWithoutLinks: withoutLinks.length,
     operations: operations.length,
     linked,
     unlinked: operations.length - linked,
     unknownIds: unknown.length,
   };
-  return { scope, summary, topics, tools, shared, combinedOnly, local, withoutLinks, operations, families, unknown };
+  return {
+    scope,
+    summary,
+    topics,
+    tools: rows,
+    shared,
+    combinedOnly,
+    local,
+    withoutLinks,
+    operations: reverse,
+    families,
+    unknown,
+    pairing,
+    scopes,
+    separateHosts,
+  };
 }
 
 type Report = Awaited<ReturnType<typeof audit>>;
@@ -199,22 +346,39 @@ function overview(report: Report) {
   const { scope, summary, topics, families, unknown, withoutLinks } = report;
   console.log(scope);
   console.log(JSON.stringify(summary, null, 2));
-  console.log('\nTopic\tSkill\tGuest\tAccount\tSkipped');
+  console.log('\nTopic\tSkill\tGuest\tAccount\tPaired preview\tSkipped');
   for (const row of topics)
-    console.log([row.topic, row.skill, row.guest?.length ?? '-', row.account?.length ?? '-', row.skipped ?? ''].join('\t'));
+    console.log(
+      [
+        row.topic,
+        row.skill,
+        row.guest?.length ?? '-',
+        row.account?.length ?? '-',
+        row.paired?.length ?? '-',
+        row.skipped ?? '',
+      ].join('\t'),
+    );
+  console.log('\nOnly some paths eligible for pairing', report.pairing.partial.join(', '));
+  console.log('\nManual account host only', report.pairing.manualOnly.join(', '));
+  console.log('\nGuest path available outside pairing', report.pairing.guestWithoutPairing.join(', '));
+  if (report.pairing.review.length) console.log('\nReview pairing paths', report.pairing.review.join(', '));
+  if (report.pairing.actionMismatch.length)
+    console.log('\nReview native actions', report.pairing.actionMismatch.join(', '));
   console.log('\nShared tools', report.shared.join(', '));
   if (report.combinedOnly.length) console.log('Combined topics only', report.combinedOnly.join(', '));
   console.log('\nFamilies with unlinked operations (unlinked / declared)');
   for (const row of families) if (row.unlinked.length) console.log(row.family, row.unlinked.length, '/', row.count);
   if (withoutLinks.length) console.log('\nNonlocal tools without links\n' + withoutLinks.join('\n'));
   if (unknown.length) console.log('\nLinks outside the contract\n' + JSON.stringify(unknown, null, 2));
-  console.log('\nUse --json for all rows or --topic, --tool, --operation or --family with an exact name.');
+  console.log('\nUse --json for all rows or --topic, --tool, --operation, --scope or --family with an exact name.');
 }
 
 function select(report: Report, flag: string, name: string) {
   if (flag === '--topic') return report.topics.find((row) => row.topic === name);
-  if (flag === '--tool') return report.tools.find((row) => row.name === name);
+  if (flag === '--tool')
+    return report.tools.find((row) => row.name === name) ?? report.separateHosts.find((row) => row.tools.includes(name));
   if (flag === '--family') return report.families.find((row) => row.family === name);
+  if (flag === '--scope') return report.scopes.find((row) => row.scope === name);
   if (flag === '--operation') return report.operations.find((row) => row.operationId === name);
 }
 
@@ -228,7 +392,7 @@ if (import.meta.main) {
     const match = args.length === 2 && flag && name && select(report, flag, name);
     if (match) console.log(JSON.stringify(match, null, 2));
     else {
-      console.error('Expected --json or one exact --topic, --tool, --operation or --family name.');
+      console.error('Expected --json or one exact --topic, --tool, --operation, --scope or --family name.');
       process.exitCode = 1;
     }
   }

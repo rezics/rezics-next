@@ -1,70 +1,101 @@
 # Inspect agent tools offline
 
-From a trusted checkout with the Bun workspace installed, run the [audit](audit.ts).
-It reads the [client dispatcher](../../packages/client/src/agent/index.ts), the
-[skill index](../../apps/web/public/agents/index.json), local skill files and the
-[checked-in OpenAPI contract](../../contracts/openapi.json). It requires no server or credentials.
+Run the [audit](audit.ts) in a trusted checkout with the Bun workspace installed. It reads the
+[client dispatcher](../../packages/client/src/agent/index.ts), [personal grant rules](../../packages/auth-contract/src/personal-agent.ts),
+[skill index](../../apps/web/public/agents/index.json), local skill files and [OpenAPI contract](../../contracts/openapi.json).
+It uses no credentials, CLI settings, saved work or network.
 
 ```sh
-bun examples/agents/audit.ts
-bun examples/agents/audit.ts --topic reading
-bun examples/agents/audit.ts --tool reading_choices
-bun examples/agents/audit.ts --operation progress_session.list
-bun examples/agents/audit.ts --family conversation
-bun examples/agents/audit.ts --json | jq '.unknown, .withoutLinks'
+bun --no-env-file examples/agents/audit.ts
+bun --no-env-file examples/agents/audit.ts --topic reading
+bun --no-env-file examples/agents/audit.ts --tool reading_choices
+bun --no-env-file examples/agents/audit.ts --scope agent_collections:read
+bun --no-env-file examples/agents/audit.ts --operation library_record.list
+bun --no-env-file examples/agents/audit.ts --family conversation
+bun --no-env-file examples/agents/audit.ts --json | jq '.unknown, .withoutLinks, .pairing.review'
 ```
 
-The default report shows totals, skill matches, tool counts and families with unlinked
+The default report summarizes topics, tool names, pairing eligibility and families with unlinked
 operations. Exact lookups return one JSON row. A missing lookup exits with a nonzero status.
-Use `--json` for one complete JSON document. For example, inspect the tools declaring an
-account preference read and the actions each operation requires.
+Use `--json` for one complete JSON document.
+
+## Choose the narrowest grant for the job
+
+1. Look up the tool and find your input in `pairing.paths`. Each path lists the scopes needed
+   **together** for that selection. Choose one path. For example, a catalogue window in
+   `reading_choices` needs Subject reads. Adding Library facts also needs Library and progress
+   reads. Browsing Everything requires Collection reads as well. `library_books` can still inspect
+   one exact Subject without the Everything grant.
+2. Check `profiles.paired.access` and `readOnly`. The profile previews an active session with
+   all personal scopes, publish-level host access, discard enabled and an approval callback
+   that refuses every request. Only local descriptions are read. A change still needs exact
+   [host approval](approval.md). Shared destinations may also require publish access. Discard
+   needs an explicit host switch. The account, target, current revision and server gates still matter.
+3. Use `--scope` to list paths that need a permission, including their other required scopes.
+   `operations` lists direct operation grants. `extraActions` lists extra native actions enabled
+   on top of other grants, for example to resolve Subject links on private memos. A tool can
+   require those permissions only for some input fields. An empty scope list on live catalogue
+   discovery means any active pairing. [One-request grants](personal.md#check-the-request) can
+   expire during a tool that reads multiple pages, checks a target or verifies a write.
+
+For a read-only inventory, select paths from the paired preview. To find approved operations
+without a corresponding host path, inspect `pairing.unlinked` separately.
 
 ```sh
-bun examples/agents/audit.ts --json |
-  jq '.operations[] | select(.action == "account:read" and (.tools | index("feed_configuration_save")))'
+bun --no-env-file examples/agents/audit.ts --json |
+  jq '.tools[] | select(.profiles.paired.readOnly == true) | {name, paths: .pairing.paths}'
+bun --no-env-file examples/agents/audit.ts --json |
+  jq '.operations[] | select(.pairing and (.pairedTools | length == 0)) | {operationId, tools, pairing}'
 ```
 
-## Read the results
+## Interpret coverage
 
-- `topics` joins registered topics, indexed guides and skill directories. A matched skill
-  has one canonical manifest entry and a file with the corresponding front matter name.
-  A guide can describe work in another host. A matching file says nothing about execution.
-- `guest` and `account` list named tools for each sampled topic in isolation. A `skipped`
-  reason replaces those lists when a registered topic needs an active assignment.
-  `shared` lists tools available with an empty topic selection. `combinedOnly` lists
-  additional tools observed when all sampled topics are selected together.
-  Totals count unique names across those hosts.
-- `tools` records each name's access level and operation links per profile, combining links
-  across topic selections. A link describes a possible call. For example, a public reading
-  plan uses no account history. A signed-in reader can explicitly choose a private source.
-  A multi-step command can also read its target before writing and confirm it afterward.
-- `operations` contains the reverse lookup with method, path, declared action, exposure,
-  any extra requirements and matching tool names. `families` groups operation IDs by the
-  text before their first dot. Each `unlinked` list contains contract IDs without an
-  observed tool link. SDK calls, specialized hosts and workflows requiring approval may
-  still support them. This count cannot measure product completeness.
-- `local` names tools that operate entirely in the host. `withoutLinks` names nonlocal
-  tools with no operation links in either profile. `unknown` pairs a tool's referenced ID
-  with its callers when the ID is absent from the checked-in contract. Review the source
-  and any optional mount before deciding whether to correct a link or update the contract.
+- `topics` joins registered topics, indexed guides and skill directories. A matched skill has
+  one canonical manifest entry and a file with the corresponding front matter name. A guide
+  may cover a different host. Each topic lists names discovered in isolation. `shared` lists
+  tools available with no topics and `combinedOnly` requires multiple topics. The totals count
+  unique names across sampled hosts.
+- `guest` supplies only an invalid network origin. `account` adds a placeholder account,
+  a refusing token provider, publish access, discard and Library export. `paired` uses the
+  personal session interface with the same operation filter as the signed client. All
+  transports refuse requests. Each profile's operation links are the union of possible calls.
+- `pairing.eligible` lists tools with an eligible path for every audited selection.
+  `partial` means only some selections qualify. For instance, the Collection designation
+  tools can use a personal grant for Collections while catalogue designations need another
+  channel. `outside` lists operations missing from the grant. `missingAction` identifies an
+  additional action missing for that input on an otherwise eligible operation.
+  `withheldByHost` marks a path
+  the dispatcher omits even with those operation grants. For example, a personal sidebar
+  grant cannot change notification settings through the same preference endpoint.
+- `pairing.unavailable` splits into `manualOnly` (observed only in the trusted account host)
+  and `guestWithoutPairing` (a guest path exists). Public exposure on a route does not grant
+  a personal session access. `local` tools need no Kernel call. `separateHosts` identifies
+  known tools that need an independent selection or entry point. These names are excluded
+  from the sampled counts. The audit never supplies a delegated publisher, venue or community
+  approval, reviewed rule change, watch selection or active task. `acceptsPairing` indicates
+  which channels support a personal session. An assigned [continuity](continuity.md) task
+  follows its own shelf or collection read. A [watch](watch.md) needs the reads for its
+  selected change or monitor. A [Read next change](../../packages/client/src/agent/rules.ts)
+  requires the corresponding preview reads and a Collection write. A [delegated publisher](../../packages/client/src/agent/publishing.ts)
+  needs the author's current grant to a separate account.
+- `operations` records each method, path, declared action, exposure, additional requirements,
+  mount, linked `tools`, eligible `pairedTools` and personal grant. A null `pairing` means
+  the operation is outside the personal contract. `families` groups IDs before their first dot.
+  An unlinked ID may have an SDK call, a specialized host or a workflow requiring another
+  approval. Link counts cannot measure product completeness.
+- `withoutLinks` lists nonlocal tools with no links. `unknown` lists linked IDs absent from
+  OpenAPI. `pairing.actionMismatch` reports missing native actions. `pairing.review` calls
+  out inconsistent or unresolved paths. Inspect the source before treating any as supported.
 
-## What the host supplies
+## Maintain the audit
 
-The audit asks only `rezics_capabilities` for descriptions. Both profiles use an invalid
-network destination and reject any attempt to fetch. The account profile supplies a
-placeholder account with a token provider that always refuses, publish-level host policy,
-discard enabled and Library export enabled for the Library topic. The audit never opens
-the operator's profile or reads CLI settings. Continuity chooses its operation from a
-current owner-assigned task. The report counts its registration and guide separately
-and skips tool discovery for that topic. Starting a task would read the selected source.
+[Path descriptions](audit-pairing.ts) separate alternative sources, supporting reads and
+input-specific actions. Update them when changing those branches. For each exact operation the
+audit removes one scope at a time from the full grant, checks that the remaining necessary
+scopes suffice and compares the actions to OpenAPI. It asks the dispatcher whether the tool
+appears for that scope set. It flags changed path links and unexpected scope alternatives
+for review. This is a static inventory. It cannot validate every payload or resource condition.
 
-No author delegation, opening decision, rule or community approval is supplied. Tools
-requiring those choices can be absent even with an installed guide. In particular, a host
-without a selected publishing grant offers neither `publishing_scope` nor `discussion_publish`.
-Review the [publishing path](../../packages/client/src/agent/publishing.ts) separately.
-The [reader sync host](reader-sync.ts) and operator commands also have their own entry points.
-
-For an actual account, use the [configured host](README.md#configure-access-in-the-host)
-and inspect its current `rezics_capabilities`. Where supported, use `rezics_operations`
-or `rezics_operation` for the current viewer's installed route metadata. Only the server can
-authorize an actual call against the selected resource and current grant.
+For actual access, inspect the [configured host](README.md#configure-access-in-the-host) and its
+current `rezics_capabilities`. Where supported, use `rezics_operations` or `rezics_operation`
+for installed route metadata. Only the server can authorize a call against the current grant.
