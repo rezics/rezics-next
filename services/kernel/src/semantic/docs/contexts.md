@@ -42,7 +42,8 @@ A request examines at most 100 raw candidate rows, including rejected matches an
 pages retain an opaque continuation. Native incomplete/moved/unknown coverage returns 503 `semantic_not_ready`,
 never a fabricated empty EOF. The existing maintenance workflow and outbox effect populate retained Contexts,
 including Global, and bridge creation, native label/owner changes, delete, restore and purge through retained
-route/key frontiers. Each step selects one Source Context; the request never enumerates all homes or history.
+route/key frontiers. Each step selects one Source Context in numeric erasure-key order within a route.
+The cursor preserves that key as decimal text. The request never enumerates all homes or history.
 Native epoch/write-state changes invalidate that home's coverage synchronously. Empty installed homes are certified
 at migration's writer cut. The existing worker starts a bounded initial population before relays start.
 

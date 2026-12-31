@@ -554,8 +554,8 @@ export async function sealRecordPurgeSourceInventory(
           ? root.frontier
           : '0';
       const page = await tx.query<{ key: string; position: string | null }>(
-        `SELECT key::text,position::text FROM semantic.record_purge_command WHERE partition_no=$1 AND source_key=$2
-       AND key>$3::bigint ORDER BY key LIMIT 4 FOR UPDATE`,
+        `SELECT key::text,position::text FROM semantic.record_purge_command c WHERE partition_no=$1 AND source_key=$2
+       AND key>$3::bigint ORDER BY c.key LIMIT 4 FOR UPDATE`,
         [id.partition, id.key, frontier],
       );
       if (page.rows.some((row) => row.position === null))
