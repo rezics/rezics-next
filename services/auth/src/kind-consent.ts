@@ -33,7 +33,6 @@ type Transition = {
   account_id: string | null;
   target: unknown;
   frontier_seq: string;
-  after_seq: string;
   state: TransitionState;
 };
 type Dependency = {
@@ -735,26 +734,21 @@ export function createKindConsentParticipant(input: {
     const row = transition.rows[0];
     if (!row) return changeResult('pending', id, PAGE_CONTROL_WORK);
     if (row.state === 'applied' || row.state === 'ready') return changeResult('applied', id);
+    // The active partial index is the work queue. The high water measures confirmed
+    // progress but cannot exclude an older dependency still waiting for its receipt.
     const page = await database.query<Dependency>(
       `SELECT enrollment_seq::text,reference_id::text,account_id,client_id,consumer_route,
         owner_account_id,collection_id,preparation_id,origin_id
-       FROM auth_kind_consent_dependency
+       FROM auth_kind_consent_dependency d
        WHERE active AND ($1::boolean OR (client_id=$2 AND ($3::text IS NULL OR account_id=$3)))
-         AND enrollment_seq>$4 AND enrollment_seq<=$5
-       ORDER BY enrollment_seq LIMIT $6`,
-      [
-        row.transition_kind === 'restore',
-        row.client_id,
-        row.account_id,
-        row.after_seq,
-        row.frontier_seq,
-        KIND_CONSENT_PAGE_SIZE,
-      ],
+         AND d.enrollment_seq<=$4
+       ORDER BY d.enrollment_seq LIMIT $5`,
+      [row.transition_kind === 'restore', row.client_id, row.account_id, row.frontier_seq, KIND_CONSENT_PAGE_SIZE],
     );
     if (!page.rows.length) {
-      await withTransaction(database, async (connection) => {
+      const ready = await withTransaction(database, async (connection) => {
         await lockChange(connection, row.client_id, row.account_id ?? undefined);
-        await connection.query(
+        return connection.query(
           `UPDATE auth_kind_consent_transition SET state='ready',updated_at=clock_timestamp()
            WHERE transition_id=$1 AND state='pending'
              AND NOT EXISTS (SELECT 1 FROM auth_kind_consent_dependency d
@@ -763,7 +757,7 @@ export function createKindConsentParticipant(input: {
           [id, row.client_id, row.account_id, row.frontier_seq, row.transition_kind === 'restore'],
         );
       });
-      return changeResult('applied', id, PAGE_CONTROL_WORK);
+      return changeResult(ready.rowCount === 1 ? 'applied' : 'pending', id, PAGE_CONTROL_WORK);
     }
     const source = receiver;
     if (!source) return changeResult('pending', id, PAGE_CONTROL_WORK);
@@ -957,8 +951,13 @@ export function createKindConsentParticipant(input: {
     continueTransition: transitionPage,
     async continuePending() {
       const pending = await database.query<{ transition_id: string }>(
-        `SELECT transition_id::text FROM auth_kind_consent_transition
-         WHERE state='pending' ORDER BY created_at,transition_id LIMIT 1`,
+        `WITH turn AS (
+           SELECT transition_id FROM auth_kind_consent_transition
+           WHERE state='pending' ORDER BY updated_at,transition_id LIMIT 1 FOR UPDATE SKIP LOCKED
+         )
+         UPDATE auth_kind_consent_transition t SET updated_at=clock_timestamp()
+         FROM turn WHERE t.transition_id=turn.transition_id
+         RETURNING t.transition_id::text`,
       );
       const transitionId = pending.rows[0]?.transition_id;
       if (!transitionId) return null;

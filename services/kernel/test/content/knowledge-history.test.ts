@@ -171,4 +171,19 @@ test('owners move and reorder stable placements, reload exact structure and body
     },
   );
   expect(cycle.status).toBe(400);
+
+  // Cross 9/10 and leave the initial structure for a second 20-row Web page.
+  for (let i = 8; i <= 21; i++) await create('More ' + i, null);
+  const path = `/v1/accounts/${accountId}/knowledge/notebooks/${notebook.notebookId}/history?limit=20`;
+  const first = await fixture.call('GET', path);
+  expect(first.status).toBe(200);
+  expect(first.value.revisions.map((row: { revisionNumber: string }) => row.revisionNumber)).toEqual(
+    Array.from({ length: 20 }, (_, index) => String(21 - index)),
+  );
+  expect(first.value.next).toBeString();
+  const last = await fixture.call('GET', path + '&cursor=' + encodeURIComponent(first.value.next));
+  expect(last.status).toBe(200);
+  expect(last.value.revisions).toHaveLength(1);
+  expect(last.value.revisions[0].structureRevisionId).toBe(notebook.structureRevisionId);
+  expect(last.value.next).toBeNull();
 });

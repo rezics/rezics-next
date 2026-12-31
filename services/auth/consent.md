@@ -66,7 +66,10 @@ before calling the native same-home receiver. Each transition advances at most
 then verify that exact current fence before Auth records the receipt. Lost or
 ambiguous replies retry the same transition identity. A missing receiver or an
 unverified result keeps the transition pending and prevents the Auth mutation.
-The default maintenance workflow advances pending invalidation pages. Restored
+Maintenance rotates pending transitions by last turn, including when a receiver is unavailable.
+Each page seeks the earliest active enrollment through the fixed frontier in numeric order.
+A verified receipt removes that entry from the active index. The recorded high water cannot
+hide an older missing receipt. Only the locked empty-set check can mark a transition ready. Restored
 Auth service and isolated restore-host admission fence the restored generation
 before opening normal admission. Database guards also reject direct consent,
 client, coverage and client-reduction authority writes that bypass an active or

@@ -133,7 +133,7 @@ async function inspect(
     }>(
       `SELECT prefix,generation::text,index_uuid,incarnation::text,state FROM search.discovery_generation
        WHERE partition_no=0 AND prefix=$1 AND state='active'
-       ORDER BY generation LIMIT $2${lock ? ' FOR SHARE' : ''}`,
+       ORDER BY discovery_generation.generation LIMIT $2${lock ? ' FOR SHARE' : ''}`,
       [prefix, MAX_SUBJECT_GENERATIONS + 1],
     )
   ).rows;

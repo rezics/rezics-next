@@ -79,7 +79,7 @@ export async function recordAuthReceivingCopy(database: Pool, id: string, workfl
   const work = (
     await database.query<{ control_revision: string }>(
       `SELECT control_revision::text
-    FROM auth_receiving_work WHERE obligation_id=$1 ORDER BY control_revision DESC LIMIT 1`,
+    FROM auth_receiving_work w WHERE obligation_id=$1 ORDER BY w.control_revision DESC LIMIT 1`,
       [id],
     )
   ).rows[0];

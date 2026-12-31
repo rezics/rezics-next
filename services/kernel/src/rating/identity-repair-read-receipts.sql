@@ -8,6 +8,6 @@ SELECT page_id AS "pageId",
        mode,
        obligation_id AS "obligationId",
        mapping_digest AS "mappingDigest"
-FROM rating.identity_repair_receipt
+FROM rating.identity_repair_receipt r
 WHERE route = $1::integer AND voter_id = $2::uuid
-ORDER BY generation, page_id;
+ORDER BY r.generation, page_id;
