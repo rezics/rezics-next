@@ -10,6 +10,7 @@ import {
   type ReadingSelection,
 } from '../reading-choice.ts';
 import { BookShelfError } from '../reading-shelf.ts';
+import type { CompletedSubject } from '../reading-sources/continuations.ts';
 import { ReadNextError } from '../read-next.ts';
 import { ReadingReportError } from '../reading-report.ts';
 import { ReadingSignalsError } from '../reading-signals.ts';
@@ -61,7 +62,12 @@ function evidence(row: ChoiceEvidence) {
   return { book: identity, votes, ...match, preview: previewFacts(row) };
 }
 
-export async function readChoiceWindow(context: AgentContext, selection: ReadingSelection, accountBound: boolean) {
+export async function readChoiceWindow(
+  context: AgentContext,
+  selection: ReadingSelection,
+  accountBound: boolean,
+  completion?: CompletedSubject | null,
+) {
   if (
     (!accountBound && usesPersonalLibrary(selection)) ||
     !canRead(context, selection.source.kind, selection.includeLibrary)
@@ -74,7 +80,7 @@ export async function readChoiceWindow(context: AgentContext, selection: Reading
     const page = await readReadingChoices(
       context.kernel(),
       selection,
-      accountBound ? { accountId: context.account() } : {},
+      accountBound ? { accountId: context.account(), ...(completion !== undefined && { completion }) } : {},
     );
     return { ...page, matches: page.matches.map(evidence), uncertain: page.uncertain.map(evidence) };
   } catch (error) {

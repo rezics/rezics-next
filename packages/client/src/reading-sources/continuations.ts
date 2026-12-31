@@ -64,50 +64,57 @@ async function finished(client: KernelClient, input: ChoiceWindow, { from, curso
 /** Never carry a completed title or an unread verdict across requests. Reopen
  * the same finished record while draining its memberships and exact ordinal. */
 export async function readContinuations(client: KernelClient, input: ChoiceWindow): Promise<ChoiceSourcePage> {
-  const { language, signal } = input;
   let position = resume(input.cursor);
   let window = await finished(client, input, position);
   if (!window.row && !window.next && !position.series && position.from === 'entries') {
     position = { from: 'sessions' };
     window = await finished(client, input, position);
   }
-  signal?.throwIfAborted();
+  input.signal?.throwIfAborted();
   const { row, next } = window;
-  const result: ChoiceSourcePage = {
-    books: [],
-    unavailable: 0,
-    next: next
-      ? encodeChoiceCursor({ from: position.from, cursor: next })
-      : position.from === 'entries'
-        ? encodeChoiceCursor({ from: 'sessions' })
-        : null,
-  };
-  if (!row || row.state !== 'completed' || !Value.Check(id, row.subjectId) || row.subject?.id !== row.subjectId) {
-    if (position.series) throw new ChoiceSourceError(409);
-    if (row) result.unavailable++;
+  const completion =
+    row?.state === 'completed' && Value.Check(id, row.subjectId) && row.subject?.id === row.subjectId
+      ? { subjectId: row.subjectId, subjectType: row.subject.type }
+      : null;
+  const result = await readCompletionBooks(
+    client,
+    { language: input.language, ...bookReadOptions(input), ...(position.series && { cursor: position.series }) },
+    completion,
+  );
+  if (row && !completion) result.unavailable++;
+  if (result.next) result.next = encodeChoiceCursor({ ...position, series: result.next });
+  else if (next) result.next = encodeChoiceCursor({ from: position.from, cursor: next });
+  else if (position.from === 'entries') result.next = encodeChoiceCursor({ from: 'sessions' });
+  return result;
+}
+
+export type CompletedSubject = { subjectId: string; subjectType: string };
+
+/** The caller reopens the finished record. Only the inner series cursor belongs here. */
+export async function readCompletionBooks(
+  client: KernelClient,
+  input: ChoiceWindow,
+  completion: CompletedSubject | null,
+): Promise<ChoiceSourcePage> {
+  const { language, signal, cursor } = input;
+  const result: ChoiceSourcePage = { books: [], unavailable: 0, next: null };
+  if (completion?.subjectType !== 'schema:Book' && completion?.subjectType !== 'bf:Instance') {
+    if (cursor) throw new ChoiceSourceError(409);
     return result;
   }
-  if (row.subject.type !== 'schema:Book' && row.subject.type !== 'bf:Instance') {
-    if (position.series) throw new ChoiceSourceError(409);
-    return result;
-  }
+  if (!Value.Check(id, completion.subjectId)) throw new ChoiceSourceError(400);
 
   const source = { language, ...bookReadOptions(input) };
-  const book = await readBookIdentity(client, row.subjectId, source);
+  const book = await readBookIdentity(client, completion.subjectId, source);
   signal?.throwIfAborted();
-  if (!book?.workId || book.type !== row.subject.type) {
-    if (position.series) throw new ChoiceSourceError(409);
+  if (!book?.workId || book.type !== completion.subjectType) {
+    if (cursor) throw new ChoiceSourceError(409);
     result.unavailable++;
     return result;
   }
 
-  const page = await seriesReferences(
-    client,
-    { kind: 'series', id: book.subjectId },
-    { ...source, ...(position.series && { cursor: position.series }) },
-    book,
-  );
-  if (page.next) result.next = encodeChoiceCursor({ ...position, series: page.next });
+  const page = await seriesReferences(client, { kind: 'series', id: book.subjectId }, input, book);
+  result.next = page.next;
   const subjectIds = page.rows.flatMap((item) => (item && Value.Check(id, item.subjectId) ? [item.subjectId] : []));
   result.unavailable += page.rows.length - subjectIds.length;
   if (!subjectIds.length) return result;

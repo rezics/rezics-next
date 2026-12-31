@@ -4,6 +4,7 @@ import { defaults, validSignals } from '../feed-tuning.ts';
 import { sidebarSettingsSchema } from '../kernel/access/sidebar-settings.ts';
 import { ReadingSelectionSchema } from '../reading-choice.ts';
 import { readingCheckpoint } from '../reading-cursor.ts';
+import { completionCheckpoint, completionKey } from './library-completions.ts';
 import { AgentError, closed, id, type AgentContext } from './runtime.ts';
 import { reviewDigest } from './subject-preview.ts';
 
@@ -13,7 +14,20 @@ const base = {
   version: t.Literal(1),
   name: t.String({ minLength: 1, maxLength: 80, pattern: '\\S' }),
 };
-const queue = t.Object({ ...base, kind: t.Literal('read_next'), language, plan }, closed);
+const queue = t.Object(
+  {
+    ...base,
+    kind: t.Literal('read_next'),
+    mode: t.Optional(
+      t.Enum(['new', 'all'] as const, {
+        description: 'Use new to start from now and save each visit. Omit or use all for a one-time history review.',
+      }),
+    ),
+    language,
+    plan,
+  },
+  closed,
+);
 const curate = t.Object(
   {
     ...base,
@@ -66,7 +80,14 @@ const marker = t.Union([
   t.Null(),
   t.Object({ id: t.String({ minLength: 1, maxLength: 512 }), occurredAt: t.String({ maxLength: 64 }) }, closed),
 ]);
-const reading = t.Object({ kind: t.Literal('read_next'), step }, closed);
+const reading = t.Union([
+  t.Object({ kind: t.Literal('read_next'), step }, closed),
+  t.Object({ kind: t.Literal('read_next'), arrivals: completionCheckpoint }, closed),
+  t.Object(
+    { kind: t.Literal('read_next'), replay: completionCheckpoint, source: digest, step: t.Optional(step) },
+    closed,
+  ),
+]);
 const position = t.Union([
   reading,
   t.Object({ kind: t.Literal('curate'), step, revision }, closed),
@@ -106,6 +127,7 @@ export const selectionSchema = t.Object(
         action: t.Literal('append'),
         subjectId: id,
         completedSubjectId: id,
+        completion: t.Optional(completionKey),
         seriesId: id,
         position: t.Integer({ minimum: 2, maximum: 9999 }),
         collectionId: t.Union([id, t.Null()]),
@@ -122,7 +144,7 @@ export type RuleSelection = Static<typeof selectionSchema>;
 export function templates(collectionId?: string): PersonalRule[] {
   const language = 'en';
   const examples: PersonalRule[] = [
-    { version: 1, name: 'Next volumes', kind: 'read_next', language, plan: emptyReadingPlan() },
+    { version: 1, name: 'Next volumes', kind: 'read_next', mode: 'new', language, plan: emptyReadingPlan() },
     { version: 1, name: 'Books I follow', kind: 'following', language, itemKind: 'schema:Book', filters: {} },
   ];
   if (collectionId) {
@@ -157,7 +179,12 @@ export function describe(rule: PersonalRule) {
     case 'curate':
       return 'Check a private shelf window. Propose exact matches for the selected private list. Review through Collections separately.';
     case 'read_next':
-      return 'Check finished entries and sessions for unstarted next volumes. Skip exact books already queued. Only a separate host selection can create Read next and append one book.';
+      return (
+        (rule.mode === 'new'
+          ? 'Save an empty baseline, then check newly completed entries and sessions. Keep the end checkpoint. '
+          : 'Check all completed entries and sessions once. ') +
+        'Suggest unstarted next volumes outside Read next. Only a separate host selection can create the queue and append one book.'
+      );
   }
 }
 

@@ -120,6 +120,86 @@ function reader() {
   return { serve, state, posts };
 }
 
+test('new finishes pin one completion across sparse series pages, approval and the next visit', async () => {
+  const { serve, posts } = reader();
+  const live = { ...rule, mode: 'new' } as const;
+  const recorded = { kind: 'session', subjectId: completed, subjectType: book, position: '9007199254740993' };
+  let replay = recorded;
+  const positions: (string | null)[] = [];
+  const otherReads: URL[] = [];
+  const transport = (request: Request) => {
+    const url = new URL(request.url);
+    const { pathname, searchParams } = url;
+    if (pathname === '/v1/libraryCompletions') {
+      const cursor = searchParams.get('checkpoint');
+      positions.push(cursor);
+      if (searchParams.get('limit') !== '1') return json(400, {});
+      const quiet = { completions: [], unavailable: 0, end: true };
+      if (!cursor) return json(200, { ...quiet, checkpoint: 'start', replay: 'baseline' });
+      if (cursor === 'start')
+        return json(200, { completions: [], unavailable: 1, end: false, checkpoint: 'visible', replay: 'hidden' });
+      if (cursor === 'next') return json(200, { ...quiet, checkpoint: 'next', replay: 'idle' });
+      if (cursor !== 'visible' && cursor !== 'pinned') return json(400, {});
+      return json(200, {
+        ...quiet,
+        completions: [cursor === 'pinned' ? replay : recorded],
+        checkpoint: 'next',
+        replay: 'pinned',
+      });
+    }
+    otherReads.push(url);
+    if (pathname.endsWith('/links') && !searchParams.has('cursor'))
+      return json(200, { links: [], freshness: { caught_up: true }, next: 'ties' });
+    return serve(request);
+  };
+  const read = (checkpoint?: Parameters<typeof previewRule>[1]['checkpoint']) =>
+    previewRule(host(transport), { rule: live, ...(checkpoint && { checkpoint }) });
+  const baseline = await read();
+  expect(baseline).toMatchObject({ state: 'baseline', end: true, effects: [] });
+  const hidden = await read(baseline.checkpoint!);
+  expect(hidden).toMatchObject({ unavailable: 1, end: false, effects: [] });
+  expect(otherReads).toHaveLength(0);
+  const sparse = await read(hidden.checkpoint!);
+  expect(sparse).toMatchObject({
+    end: false,
+    effects: [],
+    request: { checkpoint: { position: { replay: 'pinned' } } },
+    checkpoint: { position: { replay: 'pinned' } },
+  });
+  const page = await read(sparse.checkpoint!);
+  if (page.kind !== 'read_next') throw new Error('Missing completion');
+  expect(page.end).toBe(true);
+  expect(page.effects).toEqual([
+    expect.objectContaining({
+      completedSubjectId: completed,
+      completion: { kind: 'session', position: recorded.position },
+      subjectId,
+    }),
+  ]);
+  const selection = {
+    origin,
+    accountId,
+    request: page.request,
+    key: crypto.randomUUID(),
+    effect: page.effects[0]!,
+    expiresAt: Date.now() + 60_000,
+  };
+  const writer = (ruleSelection: RuleSelection) => host(transport, { access: 'draft', ruleSelection });
+  expect(() => writer({ ...selection, request: { rule: live } })).toThrow('host-selected');
+  // Even the same Subject and sequel under another completion must not satisfy this approval.
+  replay = { ...recorded, position: '9007199254740994' };
+  await expect(writer(selection).call('rule_apply', {})).rejects.toThrow('supporting evidence');
+  expect(posts).toHaveLength(0);
+  replay = recorded;
+  await expect(writer(selection).call('rule_apply', {})).rejects.toThrow('reconciliation');
+  const reopened = await previewRule(host(transport), selection.request);
+  expect(reopened).toMatchObject({ alreadyQueued: [subjectId], effects: [], checkpoint: page.checkpoint, end: true });
+  expect(await read(reopened.checkpoint!)).toMatchObject({ state: 'unchanged', effects: [], end: true });
+  expect(positions).toEqual([null, 'start', 'visible', 'pinned', 'pinned', 'pinned', 'pinned', 'next']);
+  expect(otherReads.some((url) => url.searchParams.get('state') === 'completed')).toBe(false);
+  expect(posts).toHaveLength(1);
+});
+
 test('a repeated sequel needs a current host selection and a lost append is reconciled without another placement', async () => {
   const { serve, state, posts } = reader();
   const preview = host(serve, { access: 'draft' });
