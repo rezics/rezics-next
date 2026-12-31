@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { AgentError, previewRule, rezicsAgent, type RuleSelection } from '@rezics/client/agent';
+import { AgentError, manualAgentToken, previewRule, rezicsAgent, type RuleSelection } from '@rezics/client/agent';
 import { personalConnection } from './cli.ts';
 import { errorData } from './stdio.ts';
 
@@ -34,7 +34,7 @@ async function review() {
     throw new AgentError('Connect your personal session or supply one site, account and token.');
   const host = rezicsAgent({
     topics: ['rules'],
-    ...(personalSession ? { personalSession } : { origin, accountId, token: token! }),
+    ...(personalSession ? { personalSession } : { origin, accountId, token: manualAgentToken(accountId, token!) }),
   });
   const file = Bun.file(source);
   if (file.size > limit) throw new AgentError('Rule request exceeds 256 KiB.');
@@ -74,6 +74,8 @@ async function review() {
     console.log('A gap needs review. Keep the previous completed visit. No position saved.');
     return;
   }
+  if (page.kind === 'following' && page.state === 'restart')
+    console.log('Replay Following from the returned position. Match activity IDs to avoid counting results twice.');
   if (page.kind === 'curate' && page.proposal) {
     const choice = prompt('Type propose for a separate Collections preview, or press Enter to continue.');
     if (choice === null) return;

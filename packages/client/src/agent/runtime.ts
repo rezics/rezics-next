@@ -1,3 +1,4 @@
+import { decodeJwt } from 'jose';
 import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { createKernelClient, type KernelClient } from '../index.ts';
@@ -39,6 +40,19 @@ export class AgentError extends Error {
   toJSON() {
     return { ...this.recovery, message: this.message };
   }
+}
+
+/** Catch a stale terminal credential before opening private tools. Kernel still verifies and authorizes the JWT. */
+export function manualAgentToken(accountId: string | undefined, token: string): string {
+  try {
+    if (accountId && Value.Check(id, accountId) && decodeJwt(token).sub === accountId) return token;
+  } catch {
+    // Never expose token contents or decoder diagnostics.
+  }
+  throw new AgentError('Choose the account and its matching access token.', {
+    code: 'account_mismatch',
+    next: 'check_access',
+  });
 }
 
 const uncertain = 'Retry an uncertain write only with its original key and payload.';

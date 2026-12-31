@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { AgentError, rezicsAgent, type OpeningPreview } from '@rezics/client/agent';
+import { AgentError, manualAgentToken, rezicsAgent, type OpeningPreview } from '@rezics/client/agent';
 import { errorData } from './stdio.ts';
 
 // Run in the person's private terminal, outside the model's tools. This process can only read Kernel.
@@ -8,7 +8,7 @@ async function review() {
   const [source, destination] = process.argv.slice(2);
   if (!origin || !accountId || !token || !source || !destination || !process.stdin.isTTY || !process.stdout.isTTY)
     throw new AgentError('Use an authenticated terminal with a proposal file and a new private selection file.');
-  const host = rezicsAgent({ origin, accountId, token, topics: ['openings'] });
+  const host = rezicsAgent({ origin, accountId, token: manualAgentToken(accountId, token), topics: ['openings'] });
   const file = Bun.file(source);
   if (file.size > 16_384) throw new AgentError('Opening proposal exceeds 16 KiB.');
   const proposal = await file.json();

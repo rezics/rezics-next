@@ -155,6 +155,10 @@ the page. Treat unresolved, unavailable and rejected records separately. A prefe
 rank a match without being required. Respect any `retryAfterSeconds`. A busy or denied read
 cannot establish that nothing changed.
 
-For a monitor keep the final checkpoint for next time. For a completed reading scan, return to
-the original request on the next visit. A stale native cursor requires replay from the prior
-completed monitor checkpoint or a fresh reading scan. Keep only the private records you need.
+Keep the final monitor checkpoint for next time. If a Following cursor expires mid-visit,
+`state: "restart"` returns a checkpoint for replay from the last completed visit. Save that
+position and use it with the same rule. Discard partial results or deduplicate by activity ID.
+An empty completed visit still counts, so the first new activity will appear on replay.
+If the initial baseline was interrupted, replay establishes it. For a completed reading scan
+or a stale reading cursor, start again with the original request. Keep only the private records
+you need.
