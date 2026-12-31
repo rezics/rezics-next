@@ -115,7 +115,7 @@ nativeTest(
     const book = current.books.find((entry) => entry.id === target.subject)!;
     expect(book).toBeDefined();
 
-    await page.getByRole('button', { name: m.prq_next(), exact: true }).click();
+    await page.getByRole('button', { name: m.library_window_number({ page: 2 }), exact: true }).click();
     await page.getByText(book.title, { exact: true }).waitFor();
     await page.getByRole('link', { name: m.prq_open_candidate(), exact: true }).first().click();
     await page.waitForURL(/\/edit\?/);

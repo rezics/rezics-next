@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail } from '../../search/visited-pages';
 import { Globe, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
@@ -43,7 +45,7 @@ export function ProviderContextChoiceField({
   const id = useId();
   const visit = useProviderVisit(current, source);
   const [lookup, setLookup] = useState(initialLookup);
-  const { query, pages } = lookup;
+  const { query, position } = lookup;
   const open = !selected || editing;
   const field = useRef<HTMLFieldSetElement>(null);
   const focus = useRef<'search' | 'change' | 'results' | null>(null);
@@ -94,16 +96,19 @@ export function ProviderContextChoiceField({
             : phase === 'unavailable'
               ? m.rwqueuechoice_unavailable({}, o)
               : '';
-  async function search(target: ProviderContextLookup['pages'] = [undefined], resume = false) {
+  async function search(
+    target: NonNullable<ProviderContextLookup['position']> = { current: undefined, trail: startTrail(undefined) },
+    resume = false,
+  ) {
     if (!visit.live() || generation !== sequence.current) return;
-    const cursor = target.at(-1);
+    const cursor = target.current;
     const invalid = contextChoiceInput({ query, ...(cursor !== undefined ? { cursor } : {}) });
     resolution.current++;
     setResolving(false);
     const version = ++sequence.current;
     setPage(undefined);
     if (invalid) {
-      save({ query, pages: [] });
+      save({ query });
       setPhase(invalid.field === 'cursor' ? 'cursor' : 'query');
       return;
     }
@@ -112,10 +117,10 @@ export function ProviderContextChoiceField({
       const result = await source.search({ query, ...(cursor !== undefined ? { cursor } : {}) });
       if (!visit.live() || version !== sequence.current) return;
       if ('kind' in result) {
-        if (result.kind !== 'unavailable') save({ query, pages: [] });
+        if (result.kind !== 'unavailable') save({ query });
         setPhase(result.kind === 'invalid' ? (result.field === 'cursor' ? 'cursor' : 'query') : result.kind);
       } else {
-        save({ query, pages: target });
+        save({ query, position: target });
         if (!resume) focus.current = 'results';
         setPage(result);
         setPhase('ready');
@@ -138,7 +143,7 @@ export function ProviderContextChoiceField({
       if ('kind' in result || result.context.id !== target || result.context.state !== 'active') {
         const denied = !('kind' in result) || result.kind === 'denied';
         focus.current = 'search';
-        if (denied) save({ query, pages: [] });
+        if (denied) save({ query });
         setPhase(denied ? 'denied' : 'unavailable');
       } else {
         const resolved = providerContextLabel(result, locale, m.prq_global({}, o));
@@ -224,7 +229,7 @@ export function ProviderContextChoiceField({
                 if (!visit.live() || generation !== sequence.current) return;
                 focus.current = 'search';
                 onEditingChange(true);
-                if (pages.length) void search(pages, true);
+                if (position) void search(position, true);
               }}
             >
               {m.rwqueuechoice_change({}, o)}
@@ -268,7 +273,7 @@ export function ProviderContextChoiceField({
                   sequence.current++;
                   resolution.current++;
                   setResolving(false);
-                  save({ query: event.target.value, pages: [] });
+                  save({ query: event.target.value });
                   setPage(undefined);
                   setPhase('idle');
                 }}
@@ -280,8 +285,8 @@ export function ProviderContextChoiceField({
             </Button>
           </div>
           {!selected && <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>}
-          {!page && pages.length > 0 && phase !== 'loading' && (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => void search(pages)}>
+          {!page && position && phase !== 'loading' && (
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void search(position)}>
               {m.rwqueuechoice_resume({}, o)}
             </Button>
           )}
@@ -345,28 +350,20 @@ export function ProviderContextChoiceField({
                   );
                 })}
               </ul>
-              <div className="flex flex-wrap justify-between gap-2">
-                {pages.length > 1 && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    onClick={() => void search(pages.slice(0, -1))}
-                  >
-                    {m.rwqueuechoice_previous({}, o)}
-                  </Button>
-                )}
-                {page.next !== null && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control ms-auto"
-                    onClick={() => void search([...pages.slice(-4), page.next!])}
-                  >
-                    {m.setup_context_next({}, o)}
-                  </Button>
-                )}
-              </div>
+              {position && (
+                <VisitedPageNavigation
+                  {...position}
+                  offered={page.next}
+                  locale={locale}
+                  section={m.setup_context_results_label({}, o)}
+                  onSelect={(current, movement) =>
+                    void search({
+                      current,
+                      trail: advanceTrail(position.trail, position.current, current, movement, 4),
+                    })
+                  }
+                />
+              )}
             </ContentItemFrame>
           )}
         </>
