@@ -9,6 +9,7 @@ import type { ReleaseRatingType } from '../../ratings/work-sources-config';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
+import { bestRank, type Snak } from './reading-values';
 import { ReleaseQuestionChoices } from './release-question-choices';
 import { readSubjectRatingPopulations } from './subject-rating-populations-actions';
 import { RatingControlContext } from './rating-control-context';
@@ -17,7 +18,6 @@ import { RealmQuestionFigure } from './work-ratings';
 import { languageName } from '../../subject/language';
 import { readingDateText, timePresentation } from '../../subject/time-presentation';
 import { editionCitation, type EditionCitationInput } from '../catalogue/literary-reader/edition-citation';
-import { selectedStatements } from '../catalogue/release-fidelity/model';
 import type { SoftwareFacts } from '../catalogue/software-releases/model';
 
 export function editionRatingFacts(input: EditionCitationInput) {
@@ -34,8 +34,8 @@ export function editionRatingFacts(input: EditionCitationInput) {
 }
 
 function versionFacts(
-  version: Pick<NonNullable<SoftwareFacts['version']>, 'value'> | undefined,
-  date: Pick<NonNullable<SoftwareFacts['date']>, 'value'> | undefined,
+  version: Pick<Snak, 'value'> | undefined,
+  date: Pick<Snak, 'value'> | undefined,
   locale: string,
   application?: string,
 ) {
@@ -58,7 +58,7 @@ export function softwareRatingFacts(fields: SoftwareFacts, locale: string) {
 /** Use only a single unqualified value on this exact release. Never borrow a parent date or version. */
 export function gameRatingFacts(subject: SubjectRead['subject'], locale: string) {
   const current = (property: string, datatype: string) => {
-    const rows = selectedStatements(subject.statements[property]);
+    const rows = bestRank(subject.statements[property] ?? []);
     const row = rows.length === 1 && rows[0];
     if (!row || row.property.id !== property || row.property.data_type !== datatype || row.qualifiers.length) return;
     return row;
