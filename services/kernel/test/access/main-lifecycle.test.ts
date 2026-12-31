@@ -1,5 +1,16 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { applyAccountAgentEffect, synchronizeAccountAgent } from '../../src/access/account-agent-effect.ts';
+import { accountDiscoverySource } from '../../src/access/account-discovery-source.ts';
+import { readPublicIdentities } from '../../src/access/account-data.ts';
+import { platformMainAuthority } from '../../src/access/main-authority.ts';
+import { readContributionAttributions, readFollowAgentAttributions } from '../../src/access/public-identity.ts';
+import { bindMainAuthority } from '../../src/command/main-protocol.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { accountAgentId } from '../../src/semantic/agents.ts';
+import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
+import subject from '../../src/semantic/account-agent-subject.sql';
 import { migratePlatform } from '../../scripts/migrations.ts';
 import { advanceMainLifecycle, readMainLifecycle } from '../../src/access/main-lifecycle.ts';
 import { MAIN_LIFECYCLE_PAGE_SIZE, type MainLifecycleReader } from '../../src/access/main-lifecycle-contract.ts';
@@ -143,7 +154,7 @@ async function handoff(platform: Pool, main: Pool) {
 
   await platform.query(
     `INSERT INTO access.account (route, account_id, kind, state, transaction_id, display_name)
-     SELECT $1, id, 'actor', 'active', gen_random_uuid(), 'Private name'
+     SELECT $1, id, 'actor', 'active', gen_random_uuid(), 'Public name'
      FROM unnest($2::uuid[]) WITH ORDINALITY AS account(id,n) ORDER BY n`,
     [route, ids],
   );
@@ -170,7 +181,12 @@ async function handoff(platform: Pool, main: Pool) {
       eventSeq: ids.indexOf(row.account_id),
     });
   }
-  expect(await owner()).toEqual({ state: 'active', authn_fenced: false, minimum_authn_epoch: '1', display_name: null });
+  expect(await owner()).toEqual({
+    state: 'active',
+    authn_fenced: false,
+    minimum_authn_epoch: '1',
+    display_name: 'Public name',
+  });
 
   // Rewriting the first item after the page moves it beyond the cursor.
   // A slower reader returning an old page cannot rewind the new checkpoint.
@@ -261,6 +277,7 @@ async function handoff(platform: Pool, main: Pool) {
             kind: 'actor',
             state: 'active',
             fenced: false,
+            attribution: { handle: null, displayName: 'Obsolete', automated: false },
             minimumAuthnEpoch: '4',
             transactionId: Bun.randomUUIDv7(),
             revision,
@@ -291,6 +308,135 @@ async function handoff(platform: Pool, main: Pool) {
   ).toEqual([{ state: 'deleted', version: null }]);
 }
 
+async function attribution(platform: Pool, main: Pool) {
+  await bootstrapRelease(main, bundledRelease);
+  bindMainAuthority(main, platformMainAuthority(platform));
+  const accountId = newId(route);
+  const organization = newId(route);
+  const agent = accountAgentId(accountId);
+  const read: MainLifecycleReader = (request, deadline) => readMainLifecycle(platform, request, deadline);
+  const advance = () => advanceMainLifecycle(main, partition, read, Date.now() + 15_000);
+  const node = async (id = agent) => {
+    const result = await subject.run(main, { route, subject_id: id });
+    return Array.isArray(result) ? result[0] : result;
+  };
+  const search = async () => (await accountDiscoverySource(main).read(partition, [accountId])).accounts;
+  const follow = async () => (await readFollowAgentAttributions(main, [agent])).get(agent);
+  const author = async () => (await readContributionAttributions(main, [accountId])).get(accountId);
+  const source = async () =>
+    (
+      await main.query(
+        `SELECT a.discovery_revision::text AS revision, a.main_source_position::text AS "mainPosition",
+                o.id, o.type, o.subject, o.data, o.epoch
+           FROM access.account a JOIN core.outbox o ON (o.partition_no,o.position,o.event_seq)=
+             (a.route/16,a.main_source_position,a.main_source_slot)
+          WHERE a.route=$1 AND a.account_id=$2`,
+        [route, accountId],
+      )
+    ).rows[0];
+
+  await platform.query(
+    `INSERT INTO access.account(route,account_id,kind,state,transaction_id,display_name,biography,handle)
+     VALUES ($1,$2,'actor','active',gen_random_uuid(),'Before','Outside the attribution allowlist',NULL),
+            ($1,$3,'organization','active',gen_random_uuid(),NULL,NULL,'guild')`,
+    [route, accountId, organization],
+  );
+  await advance();
+  await synchronizeAccountAgent(main, organization);
+  expect(await node(accountAgentId(organization))).toMatchObject({
+    type: 'schema:Organization',
+    labels: { und: 'guild' },
+  });
+  const first = await source();
+  const delivery = {
+    specversion: '1.0' as const,
+    id: first.id,
+    type: first.type,
+    data: first.data,
+    subject: first.subject,
+    source: `urn:rezics:log:${partition}.${first.epoch}`,
+    sequence: first.mainPosition.padStart(19, '0'),
+    time: new Date().toISOString(),
+    datacontenttype: 'application/json' as const,
+  };
+  expect(delivery.type).toBe('com.rezics.access.account-updated.v1');
+  expect(delivery.data).toEqual({ accountId });
+  const replay = () => applyAccountAgentEffect(main, delivery);
+  await replay();
+  const initial = await node();
+  expect(initial).toMatchObject({ type: 'schema:Person', labels: { und: 'Before' } });
+  await replay();
+  expect((await node())?.revision).toBe(initial?.revision);
+
+  await platform.query("UPDATE access.account SET display_name='After' WHERE route=$1 AND account_id=$2", [
+    route,
+    accountId,
+  ]);
+  await advance();
+  await replay();
+  expect((await node())?.labels).toEqual({ und: 'After' });
+  expect(await follow()).toMatchObject({ id: accountId, displayName: 'After' });
+  expect(await author()).toEqual({ id: accountId, kind: 'actor', displayName: 'After' });
+  expect(await search()).toMatchObject([{ id: accountId, displayName: 'After' }]);
+
+  // Same label, different kind. The public flag grants no local operator relationship.
+  await platform.query('UPDATE access.account SET operator_account_id=$3 WHERE route=$1 AND account_id=$2', [
+    route,
+    accountId,
+    organization,
+  ]);
+  await advance();
+  await replay();
+  expect(await node()).toMatchObject({ type: 'schema:SoftwareApplication', labels: { und: 'After' } });
+  expect(await readPublicIdentities(main, [route], [accountId])).toMatchObject([
+    { automated: true, operatorId: null },
+  ]);
+  expect(
+    (await main.query('SELECT biography,operator_account_id FROM access.account WHERE route=$1 AND account_id=$2', [
+      route,
+      accountId,
+    ])).rows,
+  ).toEqual([{ biography: null, operator_account_id: null }]);
+  const { revision, mainPosition } = await source();
+  await platform.query('UPDATE access.account SET display_name=NULL WHERE route=$1 AND account_id=$2', [
+    route,
+    accountId,
+  ]);
+  await advance();
+  await replay();
+  await expect(ensureAccountAgent(main, { account: accountId, projection: { revision, mainPosition } })).rejects.toThrow(
+    'projection changed',
+  );
+  expect((await node())?.labels).toEqual({});
+  expect(await follow()).toMatchObject({ id: accountId, displayName: null });
+  expect(await author()).toMatchObject({ id: accountId, displayName: null });
+  expect(await search()).toMatchObject([{ id: accountId, displayName: null }]);
+
+  // Two valid names require separate replies after JSON escaping.
+  await platform.query(
+    'UPDATE access.account SET display_name=$3, operator_account_id=NULL WHERE route=$1 AND account_id=ANY($2::uuid[])',
+    [route, [accountId, organization], '\u0001'.repeat(4096)],
+  );
+  expect((await advance()).more).toBe(true);
+  expect((await advance()).more).toBe(false);
+  await replay();
+  expect(await node()).toMatchObject({ type: 'schema:Person', labels: {} });
+  await platform.query("UPDATE access.account SET display_name='Restored' WHERE route=$1 AND account_id=$2", [
+    route,
+    accountId,
+  ]);
+  await advance();
+  await replay();
+  expect((await node())?.labels).toEqual({ und: 'Restored' });
+  await terminate(platform, accountId);
+  await advance();
+  await replay();
+  expect((await node())?.labels).toEqual({});
+  expect(await follow()).toBeUndefined();
+  expect(await author()).toEqual({ displayName: 'Deleted account' });
+  expect(await search()).toEqual([]);
+}
+
 test('Platform hands off changed accounts and waits for every accepted effect before Main tombstones once', async () => {
   const empty = new URL(process.env.DATABASE_URL!);
   empty.pathname = '/template0';
@@ -303,6 +449,7 @@ test('Platform hands off changed accounts and waits for every accepted effect be
     try {
       await historical(platform, main);
       await handoff(platform, main);
+      await attribution(platform, main);
     } finally {
       await closeDatabaseResources(() => main.end(), product.close);
     }

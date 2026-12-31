@@ -10269,6 +10269,52 @@ CREATE FUNCTION semantic.validate_erasure_source_commit() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+ -- A Main projection is bound to the precise Account delivery and
+ -- this transaction's actual derived Subject revision. No actor command,
+ -- caller-selected Subject, detached role or uncommitted slot can qualify.
+ IF NEW.main_source_position IS NOT NULL OR NEW.main_source_slot IS NOT NULL THEN
+  IF NEW.agent_event AND NEW.main_source_position < NEW.position
+   AND NOT EXISTS (SELECT FROM editorial.write_basis b
+     WHERE (b.partition_no,b.transaction_id)=(NEW.partition_no,NEW.transaction_id))
+   AND NOT EXISTS (SELECT FROM core.receipt q
+     WHERE (q.partition_no,q.transaction_id)=(NEW.partition_no,NEW.transaction_id))
+   AND EXISTS (
+     SELECT FROM semantic.erasure_source_role r
+     JOIN access.account a ON a.account_id=r.account_id AND a.route=
+       get_byte(uuid_send(r.account_id),10)*256+get_byte(uuid_send(r.account_id),11)
+     JOIN access.main_lifecycle_delivery d ON (d.partition_no,d.position)=(r.partition_no,a.main_source_position)
+     JOIN access.main_lifecycle_checkpoint c ON c.partition_no=d.partition_no
+       AND (c.source_epoch,c.revision)>=(d.source_epoch,d.revision)
+     JOIN core.outbox origin ON (origin.partition_no,origin.position,origin.event_seq)=
+       (d.partition_no,d.position,a.main_source_slot)
+       AND (origin.epoch,origin.event_count)=(d.epoch,d.event_count)
+       AND origin.type IN ('com.rezics.access.account-updated.v1','com.rezics.access.account-tombstoned.v1')
+       AND origin.subject=a.account_id::text AND origin.data->>'accountId'=origin.subject
+     JOIN semantic.subject s ON (s.route,s.subject_id)=(a.route,semantic.personal_agent_id(a.account_id))
+     JOIN semantic.account_agent_subject l ON (l.route,l.subject_id,l.agent_id,l.account_id)=
+       (s.route,s.subject_id,s.subject_id,a.account_id) AND NOT l.verified
+     JOIN semantic.revision v ON (v.route,v.subject_id,v.revision)=(s.route,s.subject_id,s.current_revision)
+       AND v.recorded_transaction_id=r.transaction_id AND v.kind IN ('create','identity')
+     JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.event_seq)=
+       (r.partition_no,NEW.epoch,NEW.position,0)
+     WHERE (r.partition_no,r.transaction_id,r.role)=(NEW.partition_no,NEW.transaction_id,'subject')
+       AND a.route/16=r.partition_no AND (a.main_source_position,a.main_source_slot)=
+         (NEW.main_source_position,NEW.main_source_slot)
+       AND r.xmin::text=pg_current_xact_id()::text AND v.xmin=r.xmin AND s.xmin=r.xmin AND o.xmin=r.xmin
+       AND CASE WHEN a.state='deleted' THEN
+         o.type='com.rezics.semantic.erasure.checkpoint.v1'
+         AND o.event_count=1 AND o.data='{}'::jsonb AND o.subject IS NULL
+       ELSE EXISTS (
+         SELECT FROM core.outbox event WHERE (event.partition_no,event.epoch,event.position,event.event_seq)=
+           (o.partition_no,o.epoch,o.position,o.event_count-1)
+           AND event.xmin=r.xmin AND event.subject=s.subject_id::text AND event.data->>'id'=event.subject
+           AND ((event.type='com.rezics.subject.created.v1' AND v.kind='create')
+             OR (event.type='com.rezics.subject.revised.v1' AND v.kind='identity'
+               AND event.data->>'revision'=v.revision::text))
+       ) END
+   ) THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'Invalid Main account agent projection' USING ERRCODE='23514';
+ END IF;
  IF NEW.agent_event AND (
    NOT EXISTS (SELECT FROM editorial.write_basis b
      JOIN semantic.erasure_source_role r ON (r.partition_no,r.transaction_id,r.account_id,r.role)=
@@ -12125,6 +12171,8 @@ CREATE TABLE semantic.erasure_source_commit (
     transaction_id uuid NOT NULL,
     epoch integer NOT NULL,
     "position" bigint NOT NULL,
+    main_source_position bigint,
+    main_source_slot integer,
     agent_event boolean DEFAULT false NOT NULL
 );
 

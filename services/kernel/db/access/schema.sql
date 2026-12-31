@@ -2944,6 +2944,9 @@ CREATE TABLE access.account (
     discovery_revision bigint DEFAULT 0 NOT NULL,
     discovery_registration_parent bigint,
     discovery_registration_writes integer,
+    main_source_position bigint,
+    main_source_slot integer,
+    main_automated boolean DEFAULT false NOT NULL,
     CONSTRAINT account_agent_verification_check CHECK ((((pending_agent_subject_id IS NULL) = (pending_agent_receipt_id IS NULL)) AND ((agent_verified AND (agent_subject_id IS NOT NULL) AND (agent_verification_receipt_id IS NOT NULL) AND (pending_agent_subject_id IS NULL)) OR ((NOT agent_verified) AND (agent_subject_id IS NULL) AND (agent_verification_receipt_id IS NULL))))),
     CONSTRAINT account_avatar_route_check CHECK (((avatar IS NULL) OR (route = ((get_byte(uuid_send(avatar), 10) * 256) + get_byte(uuid_send(avatar), 11))))),
     CONSTRAINT account_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
@@ -2955,6 +2958,7 @@ CREATE TABLE access.account (
     CONSTRAINT account_kind_check CHECK ((kind = ANY (ARRAY['actor'::text, 'organization'::text]))),
     CONSTRAINT account_links_check CHECK (((jsonb_typeof(links) = 'array'::text) AND (jsonb_array_length(links) <= 5))),
     CONSTRAINT account_live_timestamps CHECK (((state = 'deleted'::text) OR ((created_at IS NOT NULL) AND (public_changed_at IS NOT NULL)))),
+    CONSTRAINT account_main_source CHECK ((((main_source_position IS NULL) AND (main_source_slot IS NULL) AND (NOT main_automated)) OR ((main_source_position IS NOT NULL) AND (main_source_position > 0) AND (main_source_slot IS NOT NULL) AND (main_source_slot >= 0) AND (main_source_slot < 32) AND ((NOT main_automated) OR (kind = 'actor'::text))))),
     CONSTRAINT account_membership_time_check CHECK (isfinite(membership_time)),
     CONSTRAINT account_minimum_authn_epoch_check CHECK ((minimum_authn_epoch > 0)),
     CONSTRAINT account_operator_relation_version_check CHECK ((operator_relation_version >= 0)),
@@ -3112,11 +3116,11 @@ BEGIN
     NEW.public_changed_at := NEW.created_at;
   ELSIF ROW(NEW.account_id, NEW.kind, NEW.state, NEW.authn_fenced, NEW.avatar, NEW.public_views,
             NEW.speakers_listed, NEW.handle, NEW.display_name, NEW.avatar_url, NEW.biography,
-            NEW.links, NEW.operator_account_id, NEW.agent_verified, NEW.agent_subject_id)
+            NEW.links, NEW.operator_account_id, NEW.main_automated, NEW.agent_verified, NEW.agent_subject_id)
         IS DISTINCT FROM
         ROW(OLD.account_id, OLD.kind, OLD.state, OLD.authn_fenced, OLD.avatar, OLD.public_views,
             OLD.speakers_listed, OLD.handle, OLD.display_name, OLD.avatar_url, OLD.biography,
-            OLD.links, OLD.operator_account_id, OLD.agent_verified, OLD.agent_subject_id) THEN
+            OLD.links, OLD.operator_account_id, OLD.main_automated, OLD.agent_verified, OLD.agent_subject_id) THEN
     NEW.public_changed_at := statement_timestamp();
   ELSE
     NEW.public_changed_at := OLD.public_changed_at;

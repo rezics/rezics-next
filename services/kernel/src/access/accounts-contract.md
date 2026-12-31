@@ -17,22 +17,31 @@ different account does not prove delivery. The issuer still needs its own contin
 
 ## Account graph agents
 
-The accounts work module registers the native [account agent receiver](account-agent-effect.ts).
-Person and automated-account activation use `com.rezics.access.actor-activated.v1`. Organization creation uses
-`com.rezics.access.organization-created.v1`. A committed display-name change emits
-`com.rezics.access.account-display-name-changed.v1`. The effect also consumes account tombstones, authentication
-fences, floor advances and establishment, suspension and reinstatement, operator subject fencing and unfencing,
-and verification reversal completion. It reads the current account row by its `(route, account_id)` anchor and
-calls Semantic's `ensureAccountAgent` as platform work. An actor without an operator is a `person`, an organization is
-an `organization`, and an actor with an operator is `software`. The label uses the current display name or handle and
-language `und`. When no global definition release is active, the effect completes without creating an agent;
-there is no agent work yet. Every other failure propagates so delivery retries from current account state.
+Platform owns the public ID fields. Its [lifecycle page](main-lifecycle-page.sql) adds only the current
+handle, display name and automation flag for live IDs. Pending and deleted rows carry no attribution.
+Main replaces these fields atomically at the same epoch and revision checkpoint as lifecycle delivery,
+including nulls. The automation flag keeps the account ineligible for direct actor admission. It supplies no
+operator ID, grant or controller. Live contribution attribution preserves suspension privacy. Follows and
+[discovery](account-discovery-contract.md) still require active, unfenced accounts. A handle in ID attribution
+cannot establish a searchable claim or a profile destination. Main has no public profile or Search admission.
 
-An account's display name is personal data. Deletion or fencing erases its existing agent node's label with
-`name: null`, including all label history, revisions and event or receipt copies. The node's stored type preserves
-its kind after deletion clears the operator. Missing nodes are left absent. Clearing a fence restores the current
-display name, falling back to the handle. Other non-active accounts do not acquire labels. A merged account node
-ignores label synchronization, preserving the independently maintained catalogue agent's labels.
+The accounts work module registers the native [account agent receiver](account-agent-effect.ts). It consumes
+Main's reference-only account updates as well as native activation, handle publication, display-name,
+operator, fence, suspension, reversal and deletion events. The receiver reads the current account key and
+local discovery revision. [Semantic](../semantic/account-agents.ts) locks the same account, checks that
+revision and derives the label and kind itself. A delayed delivery can only observe today's projection.
+A race during a command aborts that attempt. A missing definition release defers birth to the backfill.
+
+An unoperated actor maps to Person, an operated actor to SoftwareApplication and an organization to
+Organization. Use the trimmed public name when it fits the catalogue's 250 UTF-16 units, otherwise the
+handle. If neither fits, remove the label. Keep the derived Subject ID and its exact backlink through a
+Person to software change, even if the label stays the same. Fencing and deletion clear existing labels
+without creating nodes. Withdrawal leaves no former name in revisions or event bodies.
+
+The verified catalogue survivor keeps its independent labels and links. A managed actor cannot advertise
+a former Person verification through public account, follow or discovery reads. Only the original native
+verification reversal can restore the separate account node. The receiver projects its current kind and
+label after restoration.
 
 Deleting a verified account first queues the durable verification reversal. Its final step synchronizes the
 restored account node from the current account row, erasing the label after unmerge, page removal and Access cleanup
@@ -40,8 +49,10 @@ complete. Replayed events and reversal steps converge on the current state.
 
 Run `bun services/kernel/scripts/ensure-account-agents.ts` during deployment after activating the global definition
 release to backfill active, unfenced accounts, including those skipped before a release was active.
-It scans in `(route, account_id)` keyset order with pages of 100, releases each page before issuing its per-account
-Semantic command, and can be rerun safely after interruption.
+The initial lifecycle walk is the durable source backfill. The local repair entry
+[`ensureAccountAgentPage`](../../scripts/ensure-account-agents.ts) releases each 100-key scan page before
+issuing the same per-account commands. Persist the exclusive `(route, accountId)` cursor only after success.
+The command-line entry drives all pages and can restart safely.
 
 ## Retry an Access delivery
 
