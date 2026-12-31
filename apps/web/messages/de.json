@@ -2689,7 +2689,6 @@
   "catalogue_file_unknown_codec": "Dieser Codec wird so angezeigt, wie er erfasst wurde. Er ist mit keinem Abspielformat verknüpft.",
   "catalogue_file_unreleased": "Katalogdatei- und Release-Group-Typen sind in den aktuellen Definitionen nicht enthalten, daher kann dieses Profil nicht gezeigt werden.",
   "catalogue_page_jump": "Gehe zu Seite",
-  "catalogue_page_range": "Gib eine ganze Zahl zwischen 1 und {pages} ein.",
   "catalogue_part_add_chapter": "Kapitel hinzufügen",
   "catalogue_part_add_track": "Titel hinzufügen",
   "catalogue_part_cite_contents": "Geprüftes Inhaltsverzeichnis als Quelle angeben",

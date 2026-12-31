@@ -2689,7 +2689,6 @@
   "catalogue_file_unknown_codec": "このコーデックは、記録されたとおりに表示しています。再生形式とは結び付いていません。",
   "catalogue_file_unreleased": "カタログファイルとリリースグループのタイプは現在の定義にないため、このプロフィールは表示できません。",
   "catalogue_page_jump": "ページへ移動",
-  "catalogue_page_range": "1 から {pages} までの整数を入力してください。",
   "catalogue_part_add_chapter": "章を追加",
   "catalogue_part_add_track": "曲を追加",
   "catalogue_part_cite_contents": "確認した本書の目次を出典にする",

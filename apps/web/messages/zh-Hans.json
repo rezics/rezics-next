@@ -2689,7 +2689,6 @@
   "catalogue_file_unknown_codec": "此编码格式按所记录的内容显示。它并未关联到播放器格式。",
   "catalogue_file_unreleased": "当前定义中没有目录文件和发布组类型，因此无法显示此档案。",
   "catalogue_page_jump": "跳转到页码",
-  "catalogue_page_range": "请输入 1 到 {pages} 之间的整数。",
   "catalogue_part_add_chapter": "添加章节",
   "catalogue_part_add_track": "添加曲目",
   "catalogue_part_cite_contents": "引用我核对过的本书目录",
