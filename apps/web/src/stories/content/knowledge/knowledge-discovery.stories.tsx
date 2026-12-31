@@ -55,7 +55,7 @@ const meta = {
     docs: { description: { story: illustrative } },
   },
   args: {
-    onMore: () => undefined,
+    onPage: () => undefined,
     onContinue: () => undefined,
     onRestart: () => undefined,
     snapshot: {
@@ -95,7 +95,7 @@ export const Populated: Story = {
     await expect(canvas.getByRole('link', { name: knowledgeTitle })).toBeVisible();
     await expect(canvas.queryByText(/author|anonymous|notebook/i)).toBeNull();
     await expect(canvas.queryByText(knowledgeLicence)).toBeNull();
-    await tabTo(canvas.getByRole('button', { name: m.knowledge_discovery_more() }));
+    await tabTo(canvas.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }));
   },
 };
 
@@ -146,6 +146,7 @@ export const Sparse: Story = {
     snapshot: {
       state: 'ready',
       cursor: 'opaque-sparse',
+      positions: [{}, { cursor: 'opaque-sparse', page: 2 }],
       busy: false,
       page: { documents: [], next: 'opaque+/=more' },
     },
@@ -153,7 +154,7 @@ export const Sparse: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(m.knowledge_discovery_sparse());
-    await tabTo(canvas.getByRole('button', { name: m.knowledge_discovery_more() }));
+    await tabTo(canvas.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 3 })) }));
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };
@@ -166,7 +167,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(m.knowledge_discovery_empty());
-    await expect(canvas.queryByRole('button', { name: m.knowledge_discovery_more() })).toBeNull();
+    await expect(canvas.queryByRole('navigation')).toBeNull();
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };

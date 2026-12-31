@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { knowledgeId, type KnowledgePublicDocument } from './public-read';
 import type { KnowledgeDiscoveryPage, KnowledgeDiscoveryRead, KnowledgeDiscoveryRequest } from './discovery';
 import { isPlatformClosedError } from '../kernel/platform-closed';
@@ -19,6 +20,7 @@ export type KnowledgeDiscoverySnapshot = Readonly<{
   status?: number;
   cursor: string | null;
   page?: KnowledgeDiscoveryPage;
+  positions?: readonly CursorPage[];
   frontier?: string;
   busy: boolean;
 }>;
@@ -111,7 +113,7 @@ export class KnowledgeDiscoveryReading {
   private live(sequence: number) {
     return !this.retired && this.current() && this.sequence === sequence;
   }
-  async open(cursor: string | null) {
+  async open(cursor: string | null, positions: readonly CursorPage[] = firstCursorPage(cursor ?? undefined)) {
     if (this.retired || !this.current()) return;
     const sequence = ++this.sequence;
     this.publish(preparing(cursor));
@@ -124,21 +126,22 @@ export class KnowledgeDiscoveryReading {
       });
     } catch (error) {
       if (isPlatformClosedError(error)) throw error;
-      if (this.live(sequence)) this.publish({ state: 'unavailable', status: 503, cursor, busy: false });
+      if (this.live(sequence)) this.publish({ state: 'unavailable', status: 503, cursor, positions, busy: false });
       return;
     }
     if (!this.live(sequence)) return;
     if (result.state === 'ready') {
-      this.publish({ state: 'ready', cursor, page: result.page, busy: false });
+      this.publish({ state: 'ready', cursor, positions, page: result.page, busy: false });
       return;
     }
     if (result.state === 'preparing') {
-      this.publish({ state: 'preparing', cursor, frontier: result.next, busy: false });
+      this.publish({ state: 'preparing', cursor, positions, frontier: result.next, busy: false });
       return;
     }
     this.publish({
       state: result.state,
       status: result.status,
+      ...(result.state === 'unavailable' ? { positions } : {}),
       cursor,
       busy: false,
     });
@@ -153,15 +156,17 @@ export class KnowledgeDiscoveryReading {
   actions(snapshot: KnowledgeDiscoverySnapshot) {
     const current = () => !this.retired && this.current() && this.snapshot === snapshot && !snapshot.busy;
     return {
-      more: () => {
-        if (current() && snapshot.state === 'ready' && snapshot.page?.next) void this.open(snapshot.page.next);
+      turnPage: (positions: CursorPage[]) => {
+        if (current() && snapshot.state === 'ready') void this.open(positions.at(-1)?.cursor ?? null, positions);
       },
+      // A preparation frontier is part of the same result page. Keep the cursor that started that page.
       continuePreparation: () => {
-        if (current() && snapshot.state === 'preparing' && snapshot.frontier) void this.open(snapshot.frontier);
+        if (current() && snapshot.state === 'preparing' && snapshot.frontier)
+          void this.open(snapshot.frontier, snapshot.positions);
       },
       retry: () => {
         if (current() && (snapshot.state === 'denied' || snapshot.state === 'unavailable'))
-          void this.open(snapshot.cursor);
+          void this.open(snapshot.cursor, snapshot.positions);
       },
       restart: () => {
         if (current() && canRestartKnowledgeDiscovery(snapshot)) void this.open(null);

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -118,7 +120,7 @@ export type KnowledgeDiscoveryPanelProps = {
   returnTo: string;
   snapshot: KnowledgeDiscoverySnapshot;
   noteAction?: ReactNode;
-  onMore?: (() => void) | undefined;
+  onPage?: ((positions: CursorPage[]) => void) | undefined;
   onContinue?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
   onRestart?: (() => void) | undefined;
@@ -131,7 +133,7 @@ export function KnowledgeDiscoveryPanel({
   returnTo,
   snapshot,
   noteAction,
-  onMore,
+  onPage,
   onContinue,
   onRetry,
   onRestart,
@@ -300,7 +302,12 @@ export function KnowledgeDiscoveryPanel({
     empty ||
     sparse ||
     atEnd;
-  const restart = snapshot.cursor !== null && snapshot.state !== 'restart' && canRestartKnowledgeDiscovery(snapshot);
+  const positions = snapshot.positions ?? firstCursorPage(snapshot.cursor ?? undefined);
+  const restart =
+    snapshot.cursor !== null &&
+    snapshot.state !== 'restart' &&
+    (snapshot.state !== 'ready' || !positions.at(-1)?.cursor) &&
+    canRestartKnowledgeDiscovery(snapshot);
   let presentationState: string;
   if (snapshot.state === 'preparing') {
     presentationState = snapshot.frontier
@@ -418,20 +425,19 @@ export function KnowledgeDiscoveryPanel({
           {m.knowledge_discovery_end({}, options)}
         </p>
       ) : null}
-      {(next && onMore) || (restart && onRestart) ? (
-        <div className="flex flex-wrap gap-2">
-          {next
-            ? actionButton(
-                'more',
-                onMore,
-                m.knowledge_discovery_more({}, options),
-                next,
-                sparse ? descriptionId : undefined,
-              )
-            : null}
-          {restart && actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
-        </div>
-      ) : null}
+      {snapshot.state === 'ready' && onPage && (
+        <VisitedPageNavigation
+          section={m.knowledge_discovery_heading({}, options)}
+          locale={locale}
+          busy={snapshot.busy}
+          {...cursorPageNavigation(positions, next, (pages, trigger, keyboard) => {
+            if (keyboard && trigger === document.activeElement) requestOrientation(pages.at(-1)?.cursor ?? null);
+            else cancelOrientation();
+            onPage(pages);
+          })}
+        />
+      )}
+      {restart && actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
     </section>
   );
 }
@@ -496,7 +502,7 @@ export function KnowledgeDiscoveryCaller({
       returnTo={returnTo}
       snapshot={snapshot}
       noteAction={noteAction}
-      onMore={actions?.more}
+      onPage={actions?.turnPage}
       onContinue={actions?.continuePreparation}
       onRetry={actions?.retry}
       onRestart={actions?.restart}
