@@ -784,13 +784,14 @@ export function createEntryCommands(config: Dependencies) {
       throw new TypeError('Entry state history options must be an object');
     if (Object.keys(options).some((key) => !['cursor', 'limit', 'beforeRevision', 'incarnationId'].includes(key)))
       throw new TypeError('Entry state history options contain an unknown field');
-    const { beforeRevision, incarnationId: selected } = options;
+    const { beforeRevision, incarnationId: expectedIncarnationId } = options;
     if (
-      (beforeRevision === undefined) !== (selected === undefined) ||
+      (beforeRevision === undefined) !== (expectedIncarnationId === undefined) ||
       (beforeRevision !== undefined && options.cursor !== undefined)
     )
       throw new LibraryEntryInvalidError('Supply an exclusive revision and incarnation together without a cursor');
-    const seek = beforeRevision === undefined ? null : { before: revision(beforeRevision), id: incarnationId(selected) };
+    const seek =
+      beforeRevision === undefined ? null : { before: revision(beforeRevision), id: incarnationId(expectedIncarnationId) };
     const limit = options.limit ?? DEFAULT_PAGE_SIZE;
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_STATE_HISTORY_PAGE_SIZE())
       throw new RangeError(`History page limit must be an integer from 1 to ${MAX_STATE_HISTORY_PAGE_SIZE()}`);

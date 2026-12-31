@@ -1002,8 +1002,26 @@ function followView({ targetId, targetType, state, reason, updatedAt, accountId 
   return { targetId, targetType, state, reason, updatedAt, ownerId: accountId };
 }
 
-/** Private account-owned library transport. Domain commands retain authorization and receipts. */
+// Both branches extend the same host. Emit their client declarations separately.
+export type PersonalLibraryHttp = ReturnType<typeof readingMatchRoutes> & ReturnType<typeof accountLibraryRoutes>;
+
+function libraryConfig(dependencies: Dependencies) {
+  return () => ({ ...dependencies, access: dependencies.access() });
+}
+
 export function personalLibraryRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const config = libraryConfig(dependencies);
+  readingMatchRoutes(app, config);
+  accountLibraryRoutes(app, dependencies, config);
+  return app;
+}
+
+/** Private account-owned library transport. Domain commands retain authorization and receipts. */
+function accountLibraryRoutes(
+  app: ReturnType<typeof createApp>,
+  dependencies: Dependencies,
+  config: ReturnType<typeof libraryConfig>,
+) {
   const audienceRole = t.Union([t.Literal('active'), t.Literal('planned')]);
   const audiencePerson = t.Object(
     {
@@ -1024,7 +1042,6 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
     profileId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
   };
-  const config = () => ({ ...dependencies, access: dependencies.access() });
   const entries = () => createEntryCommands(config());
   const corrections = () =>
     createEntryAnnotationCorrectionCommands({
@@ -1140,7 +1157,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
       revalidate,
     });
   }
-  return readingMatchRoutes(app, config)
+  return app
     .post(
       '/v1/libraryEntryAnnotationCorrections',
       {

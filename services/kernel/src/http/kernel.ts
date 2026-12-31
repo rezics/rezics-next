@@ -109,7 +109,7 @@ import { libraryArchiveMergeRoutes } from '../library/library-archive-merge-rout
 import { passageNotebookRoutes } from '../library/passage-notebook-routes.ts';
 import { copyArchiveRoutes } from '../library/copy-archive-routes.ts';
 import { libraryArchiveCollectionRecoveryRoutes } from '../library/library-archive-collection-recovery-routes.ts';
-import { personalLibraryRoutes } from '../library/personal-routes.ts';
+import { personalLibraryRoutes, type PersonalLibraryHttp } from '../library/personal-routes.ts';
 import { aniListImportRoutes } from '../library/list-import-anilist-routes.ts';
 import { vndbImportRoutes } from '../library/list-import-vndb-routes.ts';
 import { goodreadsImportRoutes } from '../library/list-import-goodreads-routes.ts';
@@ -1224,7 +1224,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof feedRoutes> &
   ReturnType<typeof pinRoutes> &
   ReturnType<typeof personalLabelRoutes> &
-  ReturnType<typeof personalLibraryRoutes> &
+  PersonalLibraryHttp &
   ReturnType<typeof bangumiImportRoutes> &
   ReturnType<typeof malImportRoutes> &
   ReturnType<typeof aniListImportRoutes> &
