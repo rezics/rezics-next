@@ -1,15 +1,14 @@
 import { Database, constants as sqlite } from 'bun:sqlite';
 import { closeSync, constants, lstatSync, openSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
+import type { ReaderSyncStore } from '@rezics/client/reader-sync';
 
-const maxBytes = 16 * 1024;
-const applicationId = 0x525a5244; // RZRD
-
-type ReaderStore = {
-  load(): { version: number; value: unknown };
-  save(version: number, value: unknown): boolean;
-  close(): void;
-};
+const readerId = 0x525a5244; // RZRD
+const continuityId = 0x525a4354; // RZCT
+const personalSessionId = 0x525a4153; // RZAS
+const activityId = 0x525a414c; // RZAL
+const outcomeBytes = 16 * 1024;
+type ReaderStore = ReaderSyncStore & { close(): void };
 
 function protect<T>(action: () => T): T {
   try {
@@ -20,7 +19,7 @@ function protect<T>(action: () => T): T {
   }
 }
 
-function inspect(path: string) {
+function inspect(path: string, paged: boolean) {
   const uid = process.geteuid?.();
   if (uid === undefined || !isAbsolute(path) || resolve(path) !== path || /-(?:journal|wal|shm)$/u.test(path))
     throw new Error();
@@ -46,7 +45,7 @@ function inspect(path: string) {
         info.uid !== uid ||
         info.nlink !== 1 ||
         (info.mode & 0o777) !== 0o600 ||
-        info.size > 512 * 1024)
+        (!paged && info.size > 512 * 1024))
     )
       throw new Error();
     return info;
@@ -59,8 +58,26 @@ function inspect(path: string) {
 
 /** A dedicated path selected by the trusted host, never a path from the reader or an agent tool call. */
 export function openReaderStore(path: string): ReaderStore {
-  return protect<ReaderStore>(() => {
-    if (!inspect(path)) {
+  return openCheckpoint(path, readerId, (store) => store);
+}
+
+export function openPersonalSessionStore(path: string): ReaderStore {
+  return openCheckpoint(path, personalSessionId, (store) => store);
+}
+
+export function openAgentActivityStore(path: string): ReaderStore {
+  return openCheckpoint(path, activityId, (store) => store);
+}
+
+function openCheckpoint<T>(
+  path: string,
+  applicationId: number,
+  bind: (store: ReaderStore, db: Database, current: () => void) => T,
+) {
+  const paged = applicationId === continuityId;
+  const maxBytes = paged ? 64 * 1024 : 16 * 1024;
+  return protect(() => {
+    if (!inspect(path, paged)) {
       try {
         closeSync(
           openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600),
@@ -69,10 +86,10 @@ export function openReaderStore(path: string): ReaderStore {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       }
     }
-    const file = inspect(path);
+    const file = inspect(path, paged);
     if (!file) throw new Error();
     const current = () => {
-      const now = inspect(path);
+      const now = inspect(path, paged);
       if (!now || now.dev !== file.dev || now.ino !== file.ino) throw new Error();
     };
     const db = new Database(path, sqlite.SQLITE_OPEN_READWRITE | sqlite.SQLITE_OPEN_NOFOLLOW);
@@ -94,6 +111,11 @@ export function openReaderStore(path: string): ReaderStore {
           ) STRICT;
           INSERT INTO reader_checkpoint VALUES (1, 0, 'null');
         `);
+        if (paged)
+          db.run(`CREATE TABLE review_page (
+            page INTEGER PRIMARY KEY CHECK (page BETWEEN 1 AND 9007199254740991),
+            payload TEXT NOT NULL CHECK (length(CAST(payload AS BLOB)) <= ${outcomeBytes})
+          ) STRICT`);
       }).immediate();
       const read = db.query<{ version: number; payload: string }, []>(
         'SELECT version, payload FROM reader_checkpoint WHERE id = 1',
@@ -101,7 +123,7 @@ export function openReaderStore(path: string): ReaderStore {
       const update = db.query<void, [string, number]>(
         'UPDATE reader_checkpoint SET payload = ?, version = version + 1 WHERE id = 1 AND version = ?',
       );
-      return {
+      const store: ReaderStore = {
         load: () =>
           protect(() => {
             current();
@@ -126,9 +148,55 @@ export function openReaderStore(path: string): ReaderStore {
           }),
         close: () => protect(() => db.close()),
       };
+      return bind(store, db, current);
     } catch (error) {
       db.close();
       throw error;
     }
+  });
+}
+
+/** The complete reviewed page and the next position become visible in the same commit. */
+export function openContinuityStore(path: string) {
+  return openCheckpoint(path, continuityId, (store, db, current) => {
+    const insert = db.query<void, [number, string]>('INSERT INTO review_page(page, payload) VALUES (?, ?)');
+    const read = db.query<{ payload: string }, [number]>('SELECT payload FROM review_page WHERE page = ?');
+    const remove = db.query<void, []>(
+      'DELETE FROM review_page WHERE page IN (SELECT page FROM review_page ORDER BY page LIMIT 16)',
+    );
+    const remaining = db.query<{ page: number }, []>('SELECT page FROM review_page ORDER BY page LIMIT 1');
+    return {
+      ...store,
+      append(version: number, value: unknown, page: number, outcomes: unknown) {
+        return protect(() => {
+          current();
+          const payload = JSON.stringify(outcomes);
+          if (!Number.isSafeInteger(page) || !payload || Buffer.byteLength(payload) > outcomeBytes) throw new Error();
+          return db.transaction(() => {
+            if (!store.save(version, value)) return false;
+            insert.run(page, payload);
+            return true;
+          }).immediate();
+        });
+      },
+      page(page: number): unknown {
+        return protect(() => {
+          current();
+          const row = read.get(page);
+          if (!row || Buffer.byteLength(row.payload) > outcomeBytes) throw new Error();
+          return JSON.parse(row.payload);
+        });
+      },
+      purge(version: number) {
+        return protect(() => {
+          current();
+          return db.transaction(() => {
+            if (store.load().version !== version) throw new Error();
+            remove.run();
+            return remaining.get() === null;
+          }).immediate();
+        });
+      },
+    };
   });
 }
