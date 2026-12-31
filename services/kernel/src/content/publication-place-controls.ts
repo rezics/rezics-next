@@ -611,7 +611,7 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
         response: { 200: withHeaders(pinAdvice, sessionHeader()), ...failures() },
         detail: {
           ...privateOperation,
-          ...previewRead,
+          ...previewRead(),
           operationId: 'publication_place.inspect_pin_advice',
           'x-action': 'board:pin_advice',
           security: accountSecurity,

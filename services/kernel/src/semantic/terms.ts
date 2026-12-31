@@ -54,10 +54,13 @@ export type TermsPatch = {
 export type TermsResult = { subject: string; revision: number };
 export type TermChange = { field: keyof Terms; languages: string[] };
 
-export class TermChangeLimitError extends SubjectInputError {
+export class TermChangeLimitError extends Error {
+  readonly violations: Violation[];
   constructor(count: number, violation: Violation) {
-    super([violation]);
-    this.message = `This revision changes ${count} fields across languages. Save at most ${MAX_SUBJECT_SOURCE_UNITS} at a time. Each alias list counts once.`;
+    super(
+      `This revision changes ${count} fields across languages. Save at most ${MAX_SUBJECT_SOURCE_UNITS} at a time. Each alias list counts once.`,
+    );
+    this.violations = [violation];
   }
 }
 

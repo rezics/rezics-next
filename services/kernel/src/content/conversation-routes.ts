@@ -139,7 +139,7 @@ export function conversationRoutes(app: ReturnType<typeof createApp>, deps: Know
         body: strictContentSchema(t.Object(review, closed)),
         response: response(t.Object({ conversation: conversationSchema, previewSha256: hash }, closed)),
         // Disclosure requires the same account action and body limit as publication.
-        detail: { ...privateDetail('preview', true), ...previewRead },
+        detail: { ...privateDetail('preview', true), ...previewRead() },
       },
       async ({ params, actor, body, admission, job, session }) => {
         requireAccount(actor);

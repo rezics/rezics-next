@@ -92,7 +92,7 @@ test('the last write is still available after a preview and a refused inspection
     overrides: JSON.stringify({ anonymous: { write: one, preview: one } }),
   });
   const app = createApp({ pool, writeRate, ratePeer: () => '192.0.2.1' })
-    .post('/preview', { detail: { ...detail('collection:create'), ...previewRead } }, () => 'preview')
+    .post('/preview', { detail: { ...detail('collection:create'), ...previewRead() } }, () => 'preview')
     .post('/confirm', { detail: detail('collection:create', 'write') }, () => ++effects);
 
   expect((await app.handle(request('/preview'))).status).toBe(200);

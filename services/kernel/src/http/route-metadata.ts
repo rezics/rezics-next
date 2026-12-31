@@ -13,10 +13,12 @@ export type RateLimitDeclaration = OperationRateLimit;
 export { defineRateLimit };
 
 /** A bounded preview reserves one inspection, keeping the final command's capacity available. */
-export const previewRead = Object.freeze({
-  'x-read-only': true,
-  'x-rate-limit': defineRateLimit({ family: 'preview', units: 1 }),
-});
+export function previewRead() {
+  return {
+    'x-read-only': true,
+    'x-rate-limit': defineRateLimit({ family: 'preview', units: 1 }),
+  } as const;
+}
 
 export { customMethod, customMethodPath } from './custom-method.ts';
 export { RATE_LIMIT_FAMILIES } from '@rezics/operations';

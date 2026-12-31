@@ -1104,7 +1104,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         params: collectionParams,
         body: strict(t.Object(copySelectionBody, closed)),
         response: { 200: copyPreviewSchema, ...failures() },
-        detail: { ...detail('collection.copy_preview', 'collection:create'), ...previewRead },
+        detail: { ...detail('collection.copy_preview', 'collection:create'), ...previewRead() },
       },
       async ({ params, body, actor, admission, job, set, request }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
