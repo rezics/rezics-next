@@ -84,7 +84,16 @@ mounted under the expected authority and gate. Progress uses the account. A vote
 with the rating scope and personal Library exposure. A hidden question leaves unrelated Entry controls intact.
 Score operations are limited to `rating.vote_put` and `rating.vote_delete` while the standard question
 meaning is current. Entry and vote command writers remain unchanged.
-The helper adds no HTTP route or generated client DTO; shared response publication remains with Content.
+Home and Collections own publication of their private page envelopes. Other callers must narrow the
+returned data to their own decision.
+
+`POST /v1/libraryEntryStates` is a private, read-only [Book and Edition lookup](book-entry-states.ts).
+A current account with both Entry read and update scopes supplies up to 50 distinct Subject IDs from
+one visible result page. The server confirms each exact disclosed creative work and its actual type,
+then uses the bounded viewer action reader and rechecks the Subject observation. The response includes
+a stored state or confirmed absence only where `library_entry.put` is currently available. Omission
+is unknown. Changed disclosure or stale personal facts withhold the batch. Never expose the reader, vote,
+audience, incarnation or revisions in this result. [Caller cost](cost-entries.md#book-result-shelf-states)
 
 The mounted Kernel can compare the exact identity evidence for a page on one physical pool. The opening
 and both closing visits must use that same pool. Independently routed consumers keep the separate home
