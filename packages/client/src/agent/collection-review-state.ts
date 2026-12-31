@@ -126,7 +126,12 @@ const checkpoint = t.Object(
     retryAt: count,
     pages: count,
     rows: count,
+    unavailableRows: count,
     complete: t.Boolean(),
+    positionLost: t.Boolean(),
+    // A confirmed restart must prove the same pages through the original stopping point.
+    prefix: t.Union([digest, t.Null()]),
+    replay: t.Union([t.Object({ pages: count, prefix: digest }, closed), t.Null()]),
     cursor: next,
     // Cycle detection uses one moving reference, irrespective of the list's length.
     trail: t.Union([t.Null(), t.Object({ checkpoint: next, interval: count, sinceCheckpoint: count }, closed)]),
@@ -173,8 +178,12 @@ export function load(store: CollectionReviewStore) {
   const numbers = state.witnesses.flatMap((witness) => witness.numbers);
   if (
     state.complete !== (state.pages > 0 && !state.cursor) ||
-    state.rows > state.pages * 100 ||
+    !Number.isSafeInteger(state.rows + state.unavailableRows) ||
+    state.rows + state.unavailableRows > state.pages * 100 ||
     (state.pages === 0) !== (state.trail === null) ||
+    (state.pages === 0) !== (state.prefix === null) ||
+    (state.replay && (state.complete || state.pages >= state.replay.pages)) ||
+    (state.positionLost && !state.pages) ||
     (!state.pages && state.cursor) ||
     (state.proposal && !state.complete) ||
     numbers.length > 20 ||
@@ -197,10 +206,19 @@ export function inspectCollectionReview(store: CollectionReviewStore) {
   return {
     version,
     phase:
-      Date.now() >= state.expiresAt ? 'expired' : state.proposal ? 'proposed' : state.complete ? 'complete' : 'reading',
+      Date.now() >= state.expiresAt
+        ? 'expired'
+        : state.positionLost
+          ? 'position_lost'
+          : state.proposal
+            ? 'proposed'
+            : state.complete
+              ? 'complete'
+              : 'reading',
     expiresAt: state.expiresAt,
     pages: state.pages,
     rows: state.rows,
+    unavailableRows: state.unavailableRows,
   };
 }
 

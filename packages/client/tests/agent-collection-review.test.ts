@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
 import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import {
   createCollectionReviewHost,
@@ -145,6 +145,8 @@ test('a filtered review binds 17 occurrences of the same work across 300 matches
     expect(Object.fromEntries(url.searchParams)).toEqual({
       view: 'BASIC',
       limit: '100',
+      reviewRevision: '8',
+      reviewUntil: String(settings.personalSession.expiresAt),
       sort: 'id',
       filter: JSON.stringify(filter),
       ...(url.searchParams.has('cursor') && { cursor: url.searchParams.get('cursor') }),
@@ -315,7 +317,12 @@ test('manual reads preserve occurrence ranks, use no filter or discovery and rej
     ).rejects.toThrow();
     for (const url of sent) {
       if (url.pathname === members)
-        expect(Object.fromEntries(url.searchParams)).toEqual({ view: 'BASIC', limit: '100' });
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+          view: 'BASIC',
+          limit: '100',
+          reviewRevision: '8',
+          reviewUntil: String(settings.personalSession.expiresAt),
+        });
       if (visibility === 'unlisted') expect([members, parent]).toContain(url.pathname);
     }
   }
@@ -332,4 +339,206 @@ test('withdrawal while a page is in flight withholds its result and prevents the
   await expect(call(review, step, { receipt: first.receipt })).rejects.toThrow();
   expect(sent.map((url) => url.pathname)).toEqual([parent, parent, members]);
   expect(inspectCollectionReview(store).phase).toBe('closed');
+});
+
+test('withheld manual slots preserve pagination and ranks without disclosing identities or supplying evidence', async () => {
+  for (const selected of [false, true]) {
+    const { settings, store, native, rows } = fixture(false);
+    const hidden = (id: string) => ({ id, target: null, subjectId: null, resource: null, note: 'private owner note' });
+    const before = hidden(Bun.randomUUIDv7());
+    const between = hidden(Bun.randomUUIDv7());
+    native.page = (cursor) =>
+      cursor === null
+        ? json(200, { members: [before], next: 'owner-next' })
+        : json(200, { members: [rows[0], between, rows[1]], next: null });
+    const review = await createCollectionReviewHost(
+      settings,
+      store,
+      { ...manual, returnEntries: selected ? manual.returnEntries : [] },
+      () => true,
+    );
+    const first = await call(review, step, { receipt: (await call(review)).receipt });
+    expect(first).toMatchObject({ phase: 'reading', pages: 1, visibleRows: 0, unavailableRows: 1 });
+    const last = await call(review, step, { receipt: first.receipt });
+    expect(last).toMatchObject({
+      phase: selected ? 'ready' : 'complete',
+      pages: 2,
+      visibleRows: 2,
+      unavailableRows: 2,
+    });
+    const verified = await call(review);
+    const data = JSON.stringify([store.load(), first, last, verified]);
+    for (const privateValue of [before.id, between.id, before.note]) expect(data).not.toContain(privateValue);
+    if (!selected) continue;
+    expect(verified.items.map((item) => item.rank)).toEqual([2, 4]);
+    await call(review, propose, { receipt: verified.receipt, order });
+    await expect(
+      review.finish((decision) => {
+        expect(decision.unavailableRows).toBe(2);
+        native.page = () => json(200, { members: [hidden(rows[0]!.id), between, rows[1]], next: null });
+        return true;
+      }),
+    ).rejects.toThrow();
+    expect(inspectCollectionReview(store).phase).toBe('closed');
+  }
+});
+
+function refusedPosition(code: 'invalid_cursor' | 'stale_cursor') {
+  const status = code === 'invalid_cursor' ? 400 : 409;
+  return json(status, {
+    type: 'https://rezics.com/problems/' + code,
+    title: status === 400 ? 'Invalid Cursor' : 'Stale Cursor',
+    code,
+    status,
+    effect_status: 'not_applicable',
+    retryable: false,
+    request_id: crypto.randomUUID(),
+  });
+}
+
+test('a rejected evidence position blocks release until the owner explicitly rechecks the same pages', async () => {
+  const { settings, store, native, sent } = fixture();
+  const request = { ...matches, returnEntries: chosen.slice(0, 2) };
+  const review = await createCollectionReviewHost(settings, store, request, () => true);
+  const initial = inspectCollectionReview(store);
+  if (initial.phase !== 'reading') throw new Error('Expected a live review');
+  native.page = (cursor) =>
+    cursor
+      ? json(200, { members: [{ kind: 'dynamic', subjectId: repeated }], next: null })
+      : json(200, { members: [], next: 'fresh' });
+  async function scan(host: Host) {
+    const pending = await call(host, step, { receipt: (await call(host)).receipt });
+    return call(host, step, { receipt: pending.receipt });
+  }
+  const ready = await scan(review);
+  const proposal = await call(review, propose, { receipt: ready.receipt, order });
+  const pages = () => sent.filter((url) => url.pathname === members).map((url) => url.searchParams.get('cursor'));
+  const count = pages().length;
+  await expect(
+    review.finish(() => {
+      native.page = () => refusedPosition('invalid_cursor');
+      return true;
+    }),
+  ).rejects.toThrow('page position');
+  expect(pages().slice(count)).toEqual(['fresh', 'fresh']);
+  expect(inspectCollectionReview(store)).toMatchObject({ phase: 'position_lost', pages: 2 });
+  const owner = await createCollectionReviewHost(settings, store, request);
+  expect(await call(owner)).toMatchObject({ phase: 'position_lost' });
+  await expect(call(owner, propose, { receipt: proposal.receipt, order })).rejects.toThrow();
+  expect(await owner.restart(() => false)).toBe(false);
+  expect(await owner.restart((decision) => decision.hasProposal && decision.pages === 2)).toBe(true);
+  expect(pages().length).toBe(count + 2);
+  expect(review.agent.tools).toHaveLength(0);
+  expect(inspectCollectionReview(store)).toMatchObject({ pages: 0, phase: 'reading', expiresAt: initial.expiresAt });
+  native.page = (cursor) =>
+    cursor === null
+      ? json(200, { members: [], next: 'replacement' })
+      : json(200, { members: [{ kind: 'dynamic', subjectId: repeated }], next: null });
+  const checked = await scan(owner);
+  expect(checked.phase).toBe('ready');
+  await expect(owner.finish(() => true)).rejects.toThrow();
+  await call(owner, propose, { receipt: checked.receipt, order });
+  expect(await owner.finish(() => true)).toEqual({ version: 1, ticket, kind: 'list', order });
+});
+
+test('a stale native basis or a changed earlier page cannot resume under the old approval', async () => {
+  for (const issue of ['stale_cursor', 'invalid_cursor'] as const) {
+    const { settings, store, native, rows } = fixture(false);
+    const review = await createCollectionReviewHost(settings, store, { ...manual, returnEntries: [] }, () => true);
+    native.page = (cursor) =>
+      cursor === null ? json(200, { members: [rows[0]], next: 'more' }) : refusedPosition(issue);
+    const first = await call(review, step, { receipt: (await call(review)).receipt });
+    const result = call(review, step, { receipt: first.receipt });
+    if (issue === 'stale_cursor') await expect(result).rejects.toThrow();
+    else {
+      expect(await result).toMatchObject({ phase: 'position_lost' });
+      await review.restart(() => true);
+      native.page = () => json(200, { members: [rows[1]], next: 'changed' });
+      await expect(call(review, step, { receipt: (await call(review)).receipt })).rejects.toThrow();
+    }
+    expect(inspectCollectionReview(store).phase).toBe('closed');
+    await expect(review.restart(() => true)).rejects.toThrow();
+  }
+});
+
+test('page two remains verifiable through a long traversal and owner decision without a prefix rescan', async () => {
+  const start = Date.now();
+  const minute = 60_000;
+  try {
+    for (const filtered of [true, false]) {
+      setSystemTime(new Date(start));
+      const { settings, store, sent, native, rows } = fixture(filtered);
+      settings.personalSession.expiresAt = start + 9 * 60 * minute;
+      const request = filtered ? { ...matches, returnEntries: manual.returnEntries } : manual;
+      const cursors = [null, 'two', 'three'];
+      native.page = (cursor) => {
+        const page = cursors.indexOf(cursor);
+        if (page < 0) throw new Error('Unexpected review page');
+        return json(200, {
+          members: Array.from({ length: 100 }, (_, i) => {
+            const index = page * 100 + i;
+            if (filtered) return { kind: 'dynamic', subjectId: numberId(101 + index) };
+            if (page === 1 && i < 2) return rows[i];
+            return { id: numberId(1001 + index), target: { family: 'subject', id: repeated }, subjectId: repeated };
+          }),
+          next: cursors[page + 1] ?? null,
+        });
+      };
+      const review = await createCollectionReviewHost(settings, store, request, () => true);
+      const first = await call(review, step, { receipt: (await call(review)).receipt });
+      setSystemTime(new Date(start + 16 * minute));
+      const second = await call(review, step, { receipt: first.receipt });
+      setSystemTime(new Date(start + 32 * minute));
+      const resumed = await createCollectionReviewHost(settings, store, request);
+      const ready = await call(resumed, step, { receipt: second.receipt });
+      expect(ready).toMatchObject({ phase: 'ready', pages: 3, visibleRows: 300 });
+      setSystemTime(new Date(start + 48 * minute));
+      const verified = await call(resumed);
+      expect(verified.items.map((item) => item.rank)).toEqual(filtered ? [200, 200] : [101, 102]);
+      await call(resumed, propose, { receipt: verified.receipt, order });
+      const reply = await resumed.finish(() => {
+        setSystemTime(new Date(start + 64 * minute));
+        return true;
+      });
+      expect(reply).toEqual({ version: 1, kind: 'list', ticket, order });
+      const pages = sent.filter((url) => url.pathname === members).map((url) => url.searchParams);
+      expect(pages.map((params) => params.get('cursor'))).toEqual([...cursors, 'two', 'two', 'two', 'two']);
+      for (const params of pages) {
+        expect(params.get('reviewRevision')).toBe('8');
+        expect(params.get('reviewUntil')).toBe(String(start + 8 * 60 * minute));
+        expect(params.get('sort')).toBe(filtered ? 'id' : null);
+        expect(params.get('filter')).toBe(filtered ? JSON.stringify(filter) : null);
+      }
+    }
+  } finally {
+    setSystemTime();
+  }
+});
+
+test('expiry of a pinned manual token inside the owner prompt prevents release and further reads', async () => {
+  const start = Date.now();
+  const exp = Math.floor(start / 1000) + 60;
+  const token = 'test.' + Buffer.from(JSON.stringify({ sub: accountId, exp })).toString('base64url') + '.fixture';
+  try {
+    setSystemTime(new Date(start));
+    const { settings, store, sent } = fixture(false);
+    const { origin, fetch } = settings.personalSession;
+    const review = await createCollectionReviewHost({ origin, accountId, token, fetch }, store, manual, () => true);
+    const ready = await call(review, step, { receipt: (await call(review)).receipt });
+    await call(review, propose, { receipt: ready.receipt, order });
+    let before = 0;
+    await expect(
+      review.finish(() => {
+        before = sent.length;
+        setSystemTime(new Date(exp * 1000));
+        return true;
+      }),
+    ).rejects.toThrow();
+    expect(before).toBeGreaterThan(0);
+    expect(review.agent.tools).toHaveLength(0);
+    expect(sent).toHaveLength(before);
+    expect(inspectCollectionReview(store).phase).toBe('proposed');
+  } finally {
+    setSystemTime();
+  }
 });

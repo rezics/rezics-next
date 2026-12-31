@@ -96,13 +96,18 @@ const sharedOccurrence = t.Object({ ...member, ownerManagement: t.Optional(t.Boo
 export async function readMemberPage(
   context: AgentContext,
   { collectionId, filter, language, ...query }: Static<typeof memberPage>,
+  review?: { revision: number; until: number },
 ) {
   if (query.readingFrom && (filter || query.sort)) invalid('Reading dates exclude filter and sort.');
   const response = await context
     .kernel()
     .collections({ collectionId })
     .members.get({
-      query: { ...query, ...(filter && { filter: JSON.stringify(condition(filter)) }) },
+      query: {
+        ...query,
+        ...(review && { reviewRevision: review.revision, reviewUntil: review.until }),
+        ...(filter && { filter: JSON.stringify(condition(filter)) }),
+      },
       ...(language && { headers: { 'accept-language': language } }),
     });
   const data = result<NonNullable<typeof response.data>>(response);

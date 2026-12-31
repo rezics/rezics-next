@@ -98,6 +98,8 @@ async function resolve(context: AgentContext, request: ReviewRequest) {
   return { selected, titles };
 }
 
+export class PositionLost extends Error {}
+
 export class Waiting extends Error {
   constructor(readonly seconds: number) {
     super('Preparing this list page.');
@@ -105,18 +107,29 @@ export class Waiting extends Error {
 }
 
 async function windowAt(context: AgentContext, request: ReviewRequest, state: ReviewState, before: string | null) {
-  const response = await readMemberPage(context, {
-    collectionId: request.collectionId,
-    limit: request.limit,
-    view: request.view,
-    ...(before !== null && { cursor: before }),
-    ...(request.scope === 'all-matches' && { sort: request.sort, filter: request.filter }),
+  const response = await readMemberPage(
+    context,
+    {
+      collectionId: request.collectionId,
+      limit: request.limit,
+      view: request.view,
+      ...(before !== null && { cursor: before }),
+      ...(request.scope === 'all-matches' && { sort: request.sort, filter: request.filter }),
+    },
+    { revision: request.revision, until: state.expiresAt },
+  ).catch((error: unknown) => {
+    // Only a refused continuation is recoverable this way. A stale source or a denied read
+    // must still invalidate the visit. Invalid does not prove the cause was expiry.
+    if (before !== null && error instanceof AgentError && error.toJSON().code === 'invalid_cursor')
+      throw new PositionLost();
+    throw error;
   });
   if (response.collectionId !== request.collectionId) changed();
   if ('preparing' in response) throw new Waiting(response.retryAfterSeconds ?? 1);
   const found = new Map<number, number>();
   const rows: string[] = [];
   let previous: string | null = null;
+  let unavailableRows = 0;
   for (const member of response.members) {
     if ('kind' in member && member.kind === 'dynamic') {
       if (request.scope !== 'all-matches' || 'id' in member || (previous !== null && member.subjectId <= previous))
@@ -125,10 +138,19 @@ async function windowAt(context: AgentContext, request: ReviewRequest, state: Re
       for (const item of state.selected) if (item.subject === member.subjectId) found.set(item.number, rows.length);
       rows.push(member.subjectId);
     } else {
-      if (request.scope !== 'all-occurrences' || !('id' in member) || !isCollectionTarget(member.target)) changed();
+      if (request.scope !== 'all-occurrences' || !('id' in member)) changed();
+      const match = request.returnEntries.find(({ memberId }) => memberId === member.id);
+      // Owner management can return a slot without a readable target. Preserve its position
+      // and page boundary without retaining its identity or treating it as evidence.
+      if (member.target === null) {
+        if (match || member.subjectId !== null || member.subject != null || member.resource != null) changed();
+        rows.push('unavailable');
+        unavailableRows++;
+        continue;
+      }
+      if (!isCollectionTarget(member.target)) changed();
       const target = collectionTargetIdentity(member.target);
       if (member.subjectId !== (isCatalogueTarget(target) ? target.id : null)) changed();
-      const match = request.returnEntries.find(({ memberId }) => memberId === member.id);
       if (match) {
         const selected = state.selected.find((entry) => entry.number === match.number);
         if (request.visibility !== 'unlisted' && selected?.target !== stamp(target)) changed();
@@ -138,13 +160,24 @@ async function windowAt(context: AgentContext, request: ReviewRequest, state: Re
     }
   }
   // A native cursor may be reissued. Compare the disclosed page and whether the list ended here.
-  return { rows, found, next: response.next, previous, proof: stamp({ rows, more: response.next !== null }) };
+  return {
+    rows,
+    unavailableRows,
+    found,
+    next: response.next,
+    previous,
+    proof: stamp({ rows, more: response.next !== null }),
+  };
 }
 
 /** At most one new native window per step, including a window with zero visible results. */
 export async function readNext(context: AgentContext, request: ReviewRequest, state: ReviewState) {
-  if (!state.pages) state.selected = (await resolve(context, request)).selected;
-  const { rows, next, found, previous, proof } = await windowAt(context, request, state, state.cursor);
+  if (!state.pages) {
+    const { selected } = await resolve(context, request);
+    if (state.replay && !Value.Equal(selected, state.selected)) changed();
+    state.selected = selected;
+  }
+  const { rows, unavailableRows, next, found, previous, proof } = await windowAt(context, request, state, state.cursor);
   if (request.scope === 'all-matches' && rows.length && state.lastSubject && rows[0]! <= state.lastSubject) changed();
   if (previous) state.lastSubject = previous;
   const trail = readingCheckpoint(state.trail, state.cursor, next);
@@ -156,13 +189,24 @@ export async function readNext(context: AgentContext, request: ReviewRequest, st
       if (seen.has(number)) changed();
       seen.add(number);
     }
-    state.witnesses.push({ before: state.cursor, offset: state.rows, page: proof, numbers: [...found.keys()] });
+    state.witnesses.push({
+      before: state.cursor,
+      offset: state.rows + state.unavailableRows,
+      page: proof,
+      numbers: [...found.keys()],
+    });
   }
   state.pages++;
-  state.rows += rows.length;
-  if (!Number.isSafeInteger(state.pages) || !Number.isSafeInteger(state.rows)) changed();
+  state.rows += rows.length - unavailableRows;
+  state.unavailableRows += unavailableRows;
+  if (!Number.isSafeInteger(state.pages) || !Number.isSafeInteger(state.rows + state.unavailableRows)) changed();
   state.cursor = next;
   state.complete = next === null;
+  state.prefix = stamp([state.prefix, proof]);
+  if (state.replay && (state.complete || state.pages === state.replay.pages)) {
+    if (state.pages !== state.replay.pages || state.prefix !== state.replay.prefix) changed();
+    state.replay = null;
+  }
   if (state.complete && seen.size !== request.returnEntries.length) changed();
 }
 
@@ -179,7 +223,7 @@ export async function evidence(context: AgentContext, request: ReviewRequest, st
   }
   return request.returnEntries.map(({ number }) => {
     const rank = ranks.get(number);
-    if (!rank || rank > state.rows) changed();
+    if (!rank || rank > state.rows + state.unavailableRows) changed();
     // Unlisted lists have no native exact title reader. Other labels can also be absent.
     return {
       number,

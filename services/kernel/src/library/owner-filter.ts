@@ -431,6 +431,8 @@ export function evaluateOwnerFilterLeaves(
 }
 
 export type CollectionMemberQuery = {
+  /** Only the native curator reader supplies this bound position. */
+  review?: import('./collection-review-position.ts').CollectionReview;
   cursor?: string | null;
   limit?: number;
   filter?: string;

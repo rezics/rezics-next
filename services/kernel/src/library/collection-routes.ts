@@ -1675,6 +1675,24 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             ...pageQuery(),
             filter: t.Optional(t.String()),
             sort: t.Optional(t.String()),
+            reviewRevision: t.Optional(
+              t.Numeric({
+                minimum: 1,
+                maximum: 2_147_483_647,
+                multipleOf: 1,
+                description:
+                  'Curator review of this saved revision in BASIC pages of 100. Requires reviewUntil. Continue with the same revision, deadline, filter and sort.',
+              }),
+            ),
+            reviewUntil: t.Optional(
+              t.Numeric({
+                minimum: 1,
+                maximum: 8_640_000_000_000_000,
+                multipleOf: 1,
+                description:
+                  'Original review deadline in Unix milliseconds. Requires reviewRevision. Each position expires by this deadline or eight hours after starting, whichever comes first.',
+              }),
+            ),
             readingFrom: t.Optional(
               t.String({
                 minLength: 10,
@@ -1723,6 +1741,16 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       async ({ params, query, actor, admission, job, set, request }) => {
         set.headers['cache-control'] = 'private, no-store';
         const languages = languageRanges(request.headers.get('accept-language'));
+        if ((query.reviewRevision === undefined) !== (query.reviewUntil === undefined))
+          throw new ProblemError('invalid_request');
+        if (
+          query.reviewRevision !== undefined &&
+          (query.readingFrom !== undefined ||
+            query.view !== 'BASIC' ||
+            query.limit !== 100 ||
+            isFavoriteCollection(actor, params.collectionId))
+        )
+          throw new ProblemError('unsupported_query');
         if (query.readingFrom !== undefined) {
           if (query.filter !== undefined || query.sort !== undefined) throw new ProblemError('unsupported_query');
           const page = await admission.run('normal', job, () =>
@@ -1742,6 +1770,11 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           return membersHttpResponse(page);
         }
         const memberQuery = {
+          ...(query.reviewRevision !== undefined &&
+            query.reviewUntil !== undefined && {
+              reviewRevision: query.reviewRevision,
+              reviewUntil: query.reviewUntil,
+            }),
           ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
           ...(query.limit === undefined ? {} : { limit: query.limit }),
           ...(query.filter === undefined ? {} : { filter: query.filter }),
@@ -1813,7 +1846,12 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                   },
                   job.deadline,
                 )
-              : read().readMembers(actor, params.collectionId, { ...basicQuery(query), languages }, job.deadline),
+              : read().readMembers(
+                  actor,
+                  params.collectionId,
+                  { ...(query.reviewRevision === undefined ? basicQuery(query) : memberQuery), languages },
+                  job.deadline,
+                ),
         );
         if (ownerOverlay) {
           // The same reader just finalized FULL projection and the entire original Source after the overlay.

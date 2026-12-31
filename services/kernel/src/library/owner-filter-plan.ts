@@ -321,8 +321,16 @@ async function readWorkingOwnerFilterPage(
       sort: 'id',
     },
   };
-  let after: string | null = null;
-  if (options.cursor !== undefined && options.cursor !== null) {
+  const review = options.review?.position({
+    query,
+    epoch: current.observation.stamp.epoch,
+    basis: current.observation.basis.digest,
+    capture: binding.scope.captureId,
+    revision: binding.scope.committedRevision.toString(),
+    fence: native.binding(binding)!.ownerFence ?? '',
+  });
+  let after: string | null = review?.after ?? null;
+  if (!review && options.cursor !== undefined && options.cursor !== null) {
     if (!options.cursor || options.cursor.length > 4096) throw new ProblemError('invalid_cursor');
     const cursor = await decodeListCursor(deps.tokens, cursorBinding, options.cursor, (deps.clock ?? systemClock)());
     if (!cursor.ok) throw new ProblemError('invalid_cursor');
@@ -439,6 +447,13 @@ async function readWorkingOwnerFilterPage(
     if (disclosed.length !== members.length) throw unavailable();
   }
   requireAccessDeadline(input.deadline);
+  if (review) {
+    if (exhausted) return { members: disclosed, next: null };
+    // The native bounded plan prepares sparse pages. A nonterminal 200 ends
+    // at the last disclosed match. Never serialize a skipped candidate.
+    if (!after || disclosed.at(-1)?.subjectId !== after) throw unavailable();
+    return { members: disclosed, next: review.next(after) };
+  }
   return listMemberPage(
     disclosed,
     deps.tokens,
