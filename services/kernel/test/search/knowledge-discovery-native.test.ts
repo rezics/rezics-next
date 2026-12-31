@@ -38,9 +38,9 @@ async function operator(path: string, body?: unknown) {
 async function selectionEvent(documentId: string): Promise<CloudEvent> {
   const row = (
     await f.pool.query<{ data: unknown; id: string; position: string }>(
-      `SELECT id,position::text,data FROM core.outbox
+      `SELECT id,position::text,data FROM core.outbox AS event
      WHERE type='com.rezics.content.knowledge.publication.changed.v1' AND subject=$1
-     ORDER BY position DESC,event_seq DESC LIMIT 1`,
+     ORDER BY event.position DESC,event_seq DESC LIMIT 1`,
       [documentId],
     )
   ).rows[0]!;
@@ -131,6 +131,7 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
     });
   const temporary = await select(intermediate.revisionId, publication.publicationId);
   const delayed = await selectionEvent(selected.documentId);
+  expect(delayed.data).toMatchObject({ publicationId: temporary.publicationId });
 
   // Interleave A -> B -> A after the first worker observes B but before it finishes A.
   let reselected = false;
@@ -145,7 +146,10 @@ test('a public Subject lists only current Knowledge with Search closed, even dur
           expect(publicationId).toBe(publication.publicationId);
           expect(value).toBeNull();
           expect((await select(selected.revisionId, temporary.publicationId)).publicationId).toBe(publicationId);
-          await admit(delivery, await selectionEvent(id));
+          const current = await selectionEvent(id);
+          expect(current.id).not.toBe(oldEvent.id);
+          expect(current.data).toMatchObject({ publicationId });
+          await admit(delivery, current);
           reselected = true;
         }
         return value;
