@@ -71,6 +71,12 @@ reads withhold it, and allows candidate pages to return only `{id, deleted:true}
 and source-fence checks. Restore retains the first deletion window and does not change adoption, moderation,
 subject visibility or source custody. Both routes authorize the original write-revision resource at fresh native T;
 restore also prepares current Global `statement:propose` on its own released connection for every attempt and replay.
+Replacement adoption rechecks every proposed id against the public slot visibility predicate in
+the same native transaction as the head change. Withdrawal and retraction invalidate a stale selection
+with an editorial conflict, preserving the existing selection and its head. A hidden or undisclosed
+id still receives the ordinary unsupported-input response. Restoration retains the historical decision
+and does not apply a replacement that failed while the contribution was withdrawn.
+
 The native publication producer records the affected public selected slot before and after the mutation at the
 original command T. The subject security revision and existing bounded link-delta producer invalidate current
 Source/graph evidence; Search recognizes the registered candidate lifecycle events as reindexing hints.

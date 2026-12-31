@@ -1,3 +1,4 @@
+import { retainFollowsProgress } from './selected-follows-checkpoint.ts';
 import { declareSemanticCommandHistory } from './account-erasure-roles.ts';
 import {
   beginSemanticRecordSourceSet,
@@ -23,10 +24,7 @@ import readAdoptionSubject from './candidates-read-adoption-subject.sql';
 import readCompactCandidate from './candidates-read-compact-candidate.sql';
 import readDecisionCandidate from './candidates-read-decision-candidate.sql';
 import readHidden from './candidates-read-hidden.sql';
-import {
-  reserveSelectedFollowsDecision,
-  stagedFollowsReservationEnabled,
-} from './selected-follows-adoption-reservation.ts';
+import { reserveSelectedFollowsDecision } from './selected-follows-adoption-reservation.ts';
 import { expandSlot, insertAcceptance, latestAdoption, slotView } from './slots.ts';
 import { appendEditorialRevision, retryEditorialUniqueness } from './candidate-command.ts';
 import { EditorialConflictError, SubjectNotFoundError } from './contract/subject-errors.ts';
@@ -53,7 +51,7 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
       clock: options.clock,
     },
     async (tx, { transactionId }) => {
-      const initialSourceSet = stagedFollowsReservationEnabled(pool) ? null : await beginSemanticRecordSourceSet(tx);
+      const sourceSet = await beginSemanticRecordSourceSet(tx);
       type CandidateRow = {
         revision: number;
         release: string;
@@ -81,7 +79,7 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
         )[0] as CandidateRow | undefined;
       }
       if (!candidate) throw new SubjectNotFoundError();
-      if (initialSourceSet) await collectSemanticCandidateSource(tx, options.subject, options.candidate);
+      await collectSemanticCandidateSource(tx, options.subject, options.candidate);
       const concealed = await readHidden.run(tx, {
         route,
         subject_id: options.subject,
@@ -106,8 +104,6 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
         options,
         candidate.slot_id,
       );
-      const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
-      if (!initialSourceSet) await collectSemanticCandidateSource(tx, options.subject, options.candidate);
       const publicationBefore =
         options.context === GLOBAL_CONTEXT
           ? await subjectPageSlot(
@@ -247,7 +243,7 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
         throw error;
       }
     },
-  );
+  ).catch(retainFollowsProgress);
   return {
     ...command.value,
     component: { partition: command.partition, epoch: command.epoch, position: command.position },

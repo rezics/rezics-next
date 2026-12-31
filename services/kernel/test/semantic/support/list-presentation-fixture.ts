@@ -103,6 +103,7 @@ export async function createListPresentationFixture(
     'definitions:publish',
     'definitions:activate',
   ];
+  const types = new Map<string, string>();
   const candidateStatements = new Map<string, { subject: string; statement: unknown }>();
   const record = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -182,6 +183,7 @@ export async function createListPresentationFixture(
       },
     });
     const id = result.subject.id as string;
+    types.set(id, type);
     homes.add(partitionOf(routeOf(id)!));
     await drain();
     return id;
@@ -210,7 +212,7 @@ export async function createListPresentationFixture(
       const statement = proposed.statement;
       if (!record(statement.property) || statement.property.id !== property || !record(statement.value))
         throw new Error('List adoption property does not match its proposal');
-      const address = statementRelationSlot(property, relation, statement, (id) => routeOf(id) !== null) ?? {};
+      const address = statementRelationSlot(property, relation, statement, (id) => routeOf(id) !== null, types.get(id)) ?? {};
       const slot = relationSlotForApi(id, property, relation, address);
       const group = groups.get(slot) ?? { address, candidates: [] };
       group.candidates.push(candidate);

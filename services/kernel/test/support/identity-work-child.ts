@@ -1,7 +1,4 @@
-import pg from 'pg';
 import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
-import { accountPoolQueries } from '../../src/database/pool.ts';
-import { installStagedFollowsReservation } from '../../src/semantic/selected-follows-adoption-reservation.ts';
 import { startWorker } from '../../src/worker.ts';
 import type { IdentityWorkProcessConfig } from './identity-work-process.ts';
 import { testReceiptKeysEnv } from './receipt-keys.ts';
@@ -25,15 +22,6 @@ const worker = await startWorker(
     executorId,
     // Search indexing, shared history and identity publication share this pool.
     poolSize,
-    ...(input.selectedFollowsIdentity
-      ? {
-          kernelPool(connectionString: string) {
-            const pool = accountPoolQueries(new pg.Pool({ connectionString, max: poolSize }));
-            installStagedFollowsReservation(pool, { identityAdmission: true });
-            return pool;
-          },
-        }
-      : {}),
     handleSignals: false,
     effectsRelay: input.effectsRelay === true,
   },

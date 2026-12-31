@@ -1,3 +1,4 @@
+import { singleParentSlot } from '@rezics/definitions/contract';
 import { jsonObjectParameter, jsonParameter } from '../database/json.ts';
 import { collectSemanticRecordFacts, currentSemanticRecordSourceSet } from './record-source-set.ts';
 import listRelationContexts from './relation-context-list.sql';
@@ -10,7 +11,7 @@ import { statementAudience } from './statement-reader.ts';
 import { writeFacts } from './write-facts.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { StaleEditorialHeadError } from './contract/definition-values.ts';
-import { statementSlotId, type FactRow, type Statement } from './item.ts';
+import { statementSlotId, SubjectInputError, type FactRow, type Statement } from './item.ts';
 import insertAcceptanceCurrent from './slots-insert-acceptance-current.sql';
 import insertAcceptanceHead from './slots-insert-acceptance.sql';
 import insertAdoptionHead from './slots-insert-adoption.sql';
@@ -49,6 +50,15 @@ export type Adoption = {
 };
 export function slotId(subject: string, property: string): string {
   return statementSlotId(subject, property);
+}
+
+/** The original holder Type is authoritative even when the HTTP address was parsed before opening its home. */
+export function candidateSlot(options: { subject: string; property: string; slot?: string }, type: string) {
+  const { subject, property, slot } = options;
+  if (slot && !singleParentSlot(property, type)) return slot;
+  const primary = slotId(subject, property);
+  if (slot && slot !== primary) throw new SubjectInputError([{ pointer: '/property', code: 'invalid_format' }]);
+  return primary;
 }
 
 /** A single bounded resolver for virtual compact state and persisted editorial state. */
@@ -490,6 +500,34 @@ export async function effectiveGlobalSlotFacts(
   const visible = await omitHidden(tx, subject, facts);
   await collectSemanticRecordFacts(tx, subject, visible);
   return { facts: visible, basis };
+}
+
+/** Graph admission consumes a boolean predicate, never the neighboring Subject's payload or
+ * provenance. Resolve exactly the public selection, including a Context's inherited rejections. */
+export async function selectedFollowsEdge(
+  tx: CommandTransaction,
+  subject: string,
+  slot: string,
+  context: string,
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+  target: string,
+  restoredCandidate?: string,
+) {
+  const property = 'wdt:P155';
+  const view =
+    context === GLOBAL_CONTEXT
+      ? await currentGlobalSelection(tx, subject, property, slot)
+      : await readContextSlot(tx, subject, property, context, defaults, slot, await readSlotHead(tx, subject, slot), 'effective');
+  const facts = await omitHidden(tx, subject, view.facts);
+  return facts.some((fact) => {
+    const { rank, value } = fact.body as Statement;
+    return (
+      (rank === 'normal' || rank === 'preferred') &&
+      value.type === 'value' &&
+      value.content === target &&
+      (!restoredCandidate || fact.statement_id === restoredCandidate)
+    );
+  });
 }
 
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };

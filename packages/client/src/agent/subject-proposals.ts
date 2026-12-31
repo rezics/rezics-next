@@ -145,8 +145,8 @@ export function subjectProposalTools(host: AgentContext) {
             rejectContent: (property) => property.datatype === 'document' || property.datatype === 'media',
           });
           if (check.violations.length) return { state: 'invalid' as const, violations: check.violations };
-          const slot = statementRelationSlot(row.propertyId, field.relation, statement, (target) =>
-            Value.Check(id, target),
+          const slot = statementRelationSlot(
+            row.propertyId, field.relation, statement, (target) => Value.Check(id, target), typeId,
           );
           return { state: 'checked' as const, statement, targets: check.targets, slot };
         });

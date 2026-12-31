@@ -16036,6 +16036,40 @@ ALTER TABLE semantic.withdrawn_proposal
     FOREIGN KEY (route, subject_id, candidate_id)
     REFERENCES semantic.record_lifecycle(route, subject_id, candidate_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
 
+CREATE INDEX fact_follows_incoming ON semantic.fact USING btree (((body->'value'->>'content')), subject_id, slot_id)
+    WHERE kind = 'statement' AND operation = 'assert' AND property = 'wdt:P155' AND body->'value'->>'type' = 'value';
+
+CREATE INDEX candidate_follows_incoming ON semantic.candidate USING btree (((statement->'value'->>'content')), subject_id, slot_id)
+    WHERE property = 'wdt:P155' AND statement->'value'->>'type' = 'value';
+
+-- Bounded, disposable path proofs. Content and decision history stay in the native slot stores.
+CREATE TABLE semantic.follows_scan (
+    scan_id uuid PRIMARY KEY,
+    proof text UNIQUE,
+    step bigint NOT NULL,
+    expires timestamp with time zone NOT NULL
+);
+
+CREATE INDEX follows_scan_drain ON semantic.follows_scan (expires, scan_id);
+
+CREATE TABLE semantic.follows_vertex (
+    vertex uuid PRIMARY KEY,
+    revision bigint NOT NULL,
+    scan_id uuid
+);
+
+CREATE TABLE semantic.follows_step (
+    scan_id uuid NOT NULL,
+    context_id uuid NOT NULL,
+    root uuid NOT NULL,
+    vertex uuid NOT NULL,
+    cursor jsonb,
+    PRIMARY KEY (scan_id, context_id, root, vertex)
+);
+
+CREATE INDEX follows_open_step ON semantic.follows_step (scan_id, context_id, root, vertex)
+    WHERE cursor IS NOT NULL;
+
 -- migrate:down
 DO $$ BEGIN
     RAISE EXCEPTION 'The initial database baseline cannot be rolled back';

@@ -95,9 +95,10 @@ export function relationSlotForStatement(
   property: string,
   body: unknown,
   relation?: RelationDefinition,
+  holder?: string,
 ): string {
-  const address = statementRelationSlot(property, relation, body, (id) => route.routeOf(id) !== null);
-  return relationSlotForApi(route, subject, property, relation, address ?? {});
+  const address = statementRelationSlot(property, relation, body, (id) => route.routeOf(id) !== null, holder);
+  return relationSlotForApi(route, subject, property, relation, address ?? {}, holder);
 }
 
 export function relationSlotForApi(
@@ -106,8 +107,9 @@ export function relationSlotForApi(
   property: string,
   relation: RelationDefinition | undefined,
   input: { target?: string; sameAs?: string; key?: string },
+  holder?: string,
 ): string {
-  if (!relation || !relationHasTargetSlot(property, relation)) return statementSlotId(route, subject, property);
+  if (!relation || !relationHasTargetSlot(property, relation, holder)) return statementSlotId(route, subject, property);
   if (input.target !== undefined) {
     return relationSlotId(route, subject, property, input.target, {
       declared: relation.slotKey !== undefined,
@@ -203,6 +205,7 @@ export function itemFacts(
         group.property,
         body,
         release?.properties[group.property]?.relation,
+        _type,
       );
       const seq = (sequences.get(slot) ?? 0) + 1;
       sequences.set(slot, seq);

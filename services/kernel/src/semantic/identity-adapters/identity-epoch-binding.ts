@@ -1,3 +1,4 @@
+import { retainFollowsProgress } from '../selected-follows-checkpoint.ts';
 import { createIdentityNativeCommitRecorder } from './native-commit.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { statementBytes } from '../../database/statement-bytes.ts';
@@ -484,7 +485,7 @@ export function createIdentityBindingOperations(capabilities: NativeIdentityCapa
     await cmd().runCommand(pool, await commandAuthorityAt(authority, partition), async (tx) => {
       const existing = await read(tx, input);
       if (existing && existing.state !== 'not-applied') return cmd().noEffect(null);
-      await reserveSelectedFollowsIdentity(tx, pool, input, prepared.sources, 'new');
+      await reserveSelectedFollowsIdentity(tx, input, prepared.sources, 'new');
       const source = transactionSources.get(tx);
       if (source) bindSemanticProducerRoles(tx, source.roles);
       recordIdentityEpochNativeCommit(tx, 'admission');
@@ -537,7 +538,7 @@ export function createIdentityBindingOperations(capabilities: NativeIdentityCapa
           },
         ],
       };
-    });
+    }).catch(retainFollowsProgress);
     const committed = await lookupIdentityBinding(pool, authority, input);
     if (!committed)
       throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Native receipt claim lost custody');

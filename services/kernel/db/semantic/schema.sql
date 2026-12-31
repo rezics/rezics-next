@@ -12907,6 +12907,45 @@ CREATE TABLE semantic.identity_epoch_installation_cut (
 
 
 --
+CREATE INDEX fact_follows_incoming ON semantic.fact USING btree (((body->'value'->>'content')), subject_id, slot_id)
+    WHERE kind = 'statement' AND operation = 'assert' AND property = 'wdt:P155' AND body->'value'->>'type' = 'value';
+
+CREATE INDEX candidate_follows_incoming ON semantic.candidate USING btree (((statement->'value'->>'content')), subject_id, slot_id)
+    WHERE property = 'wdt:P155' AND statement->'value'->>'type' = 'value';
+
+-- Bounded, disposable path proofs. Content and decision history stay in the native slot stores.
+CREATE TABLE semantic.follows_scan (
+    scan_id uuid NOT NULL,
+    proof text,
+    step bigint NOT NULL,
+    expires timestamp with time zone NOT NULL
+);
+
+CREATE INDEX follows_scan_drain ON semantic.follows_scan (expires, scan_id);
+
+CREATE TABLE semantic.follows_vertex (
+    vertex uuid NOT NULL,
+    revision bigint NOT NULL,
+    scan_id uuid
+);
+
+CREATE TABLE semantic.follows_step (
+    scan_id uuid NOT NULL,
+    context_id uuid NOT NULL,
+    root uuid NOT NULL,
+    vertex uuid NOT NULL,
+    cursor jsonb
+);
+
+CREATE INDEX follows_open_step ON semantic.follows_step (scan_id, context_id, root, vertex)
+    WHERE cursor IS NOT NULL;
+
+
+ALTER TABLE ONLY semantic.follows_scan ADD CONSTRAINT follows_scan_pkey PRIMARY KEY (scan_id);
+ALTER TABLE ONLY semantic.follows_scan ADD CONSTRAINT follows_scan_proof_key UNIQUE (proof);
+ALTER TABLE ONLY semantic.follows_vertex ADD CONSTRAINT follows_vertex_pkey PRIMARY KEY (vertex);
+ALTER TABLE ONLY semantic.follows_step ADD CONSTRAINT follows_step_pkey PRIMARY KEY (scan_id, context_id, root, vertex);
+
 -- Name: identity_epoch_job; Type: TABLE; Schema: semantic; Owner: -
 --
 

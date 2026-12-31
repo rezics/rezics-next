@@ -219,7 +219,8 @@ export function checkSubjectStructure(input: unknown, release?: Pick<Release, 'p
           const relation = release.properties[prop]?.relation;
           const selections = new Map<string, number>();
           for (const entry of entries) {
-            const key = JSON.stringify(statementRelationSlot(prop, relation, entry, routedTarget) ?? {});
+            const holder = typeof input.type === 'string' ? input.type : undefined;
+            const key = JSON.stringify(statementRelationSlot(prop, relation, entry, routedTarget, holder) ?? {});
             const count = (selections.get(key) ?? 0) + 1;
             selections.set(key, count);
             if (count === MAX_SLOT_SELECTION + 1) add(at, 'out_of_range');
@@ -555,7 +556,7 @@ export function checkSubjectRelease(
       const pointer = at(path, index);
       if (statement.rank === 'deprecated') add(`${pointer}/rank`, 'unsupported');
       if (gameWorks) {
-        const target = statementRelationSlot(id, property.relation, statement, routedTarget)?.target;
+        const target = statementRelationSlot(id, property.relation, statement, routedTarget, typeof input.type === 'string' ? input.type : undefined)?.target;
         if (!target || gameWorks.has(target)) add(pointer, 'out_of_range');
         else gameWorks.add(target);
       } else if (!property.multivalued && index > 0) add(pointer, 'out_of_range');

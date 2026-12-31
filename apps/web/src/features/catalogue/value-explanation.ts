@@ -127,12 +127,12 @@ export function valueFailure(status: number): Failure {
 }
 
 /** Derive the exact native slot only from emitted metadata and this disclosed statement. */
-function selectedSlot(statement: Statement, definitions: GuideRelease): CandidateSlot | undefined {
+function selectedSlot(statement: Statement, definitions: GuideRelease, type: string): CandidateSlot | undefined {
   const property = definitions.properties[statement.property.id];
   if (!property) return;
   const relation = property.relation;
-  if (!relationHasTargetSlot(statement.property.id, relation)) return {};
-  return candidateSlotForStatement(statement, definitions);
+  if (!relationHasTargetSlot(statement.property.id, relation, type)) return {};
+  return candidateSlotForStatement(statement, definitions, type);
 }
 
 /** One current read establishes the fact. One bounded slot page can add metadata, never replace it. */
@@ -244,7 +244,7 @@ export async function readValueExplanation(
         : matchesValueRevision(subject, selected, detail.detail)
           ? { ...detail, detail: { ...detail.detail, propertyLabel: page.propertyLabel } }
           : { kind: 'unavailable' };
-    const slot = definitions && selectedSlot(selected, definitions);
+    const slot = definitions && selectedSlot(selected, definitions, subject.type);
     if (!slot) page.competition = { kind: 'unavailable' };
     else {
       const query = new URLSearchParams({ candidateField: input.property });

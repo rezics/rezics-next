@@ -11,7 +11,7 @@ import { statementAudience } from './statement-disclosure.ts';
 import { readRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { factDataTypes, resolveItem, type Statement } from './item.ts';
-import { candidateFact, resolveSlot, slotId, slotView, type Candidate } from './slots.ts';
+import { candidateFact, candidateSlot, resolveSlot, slotId, slotView, type Candidate } from './slots.ts';
 import readCandidatePage from './candidates-read-candidate-page.sql';
 import readCandidateLifecycle from './candidates-read-lifecycle.sql';
 import readCandidateOwners from './candidates-read-owners.sql';
@@ -93,11 +93,11 @@ async function candidatePage(pool: Pool, ring: KeyRing, options: CandidatePageOp
       Number(after[1]) <= 32 &&
       typeof after[2] === 'string' &&
       routeOf(after[2]) === routeOf(options.subject),
-    async (client, after) => {
+    async (client, after, type) => {
       const identityAdmitted =
         options.identity?.actor.kind === 'account' &&
         (await readPartition(client, partitionOf(routeOf(options.subject)!)))?.writeState === 'active';
-      const slot = options.slot ?? slotId(options.subject, options.property);
+      const slot = candidateSlot(options, type);
       const state = await resolveSlot(client, options.subject, options.property, options.context, slot);
       type Decided = Candidate & { verdict: 'accept' | 'reject' | 'abstain' | null; head: number | null };
       let rows: Decided[];

@@ -12,10 +12,10 @@ import type { CandidateListingCheckpoint, ShowcaseJournal } from './showcase-jou
 import type { ShowcaseRelationSlot } from './showcase-publication-contract.ts';
 
 /** Native reads and adoptions address the same statement. */
-export function relationSlot(statement: BatchStatement): ShowcaseRelationSlot | undefined {
+export function relationSlot(statement: BatchStatement, holder?: string | null): ShowcaseRelationSlot | undefined {
   const property = statement.property.id;
-  return statementRelationSlot(property, bundledRelease.properties[property]?.relation, statement, (id) =>
-    nativeUuid.test(id),
+  return statementRelationSlot(
+    property, bundledRelease.properties[property]?.relation, statement, (id) => nativeUuid.test(id), holder ?? undefined,
   );
 }
 

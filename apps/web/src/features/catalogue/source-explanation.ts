@@ -144,7 +144,7 @@ export function explainSourcePage(
     const comparable =
       definitions?.types[subject.type]?.properties?.includes(property) &&
       definitions.properties[property] &&
-      !relationHasTargetSlot(property, relation);
+      !relationHasTargetSlot(property, relation, subject.type);
     const allowed =
       actions.state === 'available' &&
       actions.actions.some(
