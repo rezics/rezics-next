@@ -466,7 +466,10 @@ function readingPage(
                   units: 16,
                   revision: 2,
                 },
-                actions: { state: 'current', allowed: [] },
+                actions: {
+                  state: 'current',
+                  allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+                },
               },
               {
                 rowKey: featured.id,
@@ -481,7 +484,10 @@ function readingPage(
                     }
                   : { state: 'absent' },
                 vote: { state: 'absent', questionId: QUESTION, questionRevision: 1 },
-                actions: { state: 'current', allowed: [] },
+                actions: {
+                  state: 'current',
+                  allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+                },
               },
             ],
           },

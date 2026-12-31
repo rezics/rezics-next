@@ -21,6 +21,7 @@ import { FeedActionBar, type FeedActionBarProps } from './action-bar';
 import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInstalled } from './home-feed-reaction';
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
+import { isBookShelf } from './home-work-library/action';
 import { feedPostByline } from './card-attribution';
 import { feedPostRevision, feedReviewDetails } from './card-presentation';
 import { ThreadCardMenu, ThreadCardSave } from './thread-card-menu';
@@ -222,12 +223,13 @@ export function HomeFeedActions({
           : undefined
       }
       library={
-        workId && href
+        workId && href && !isBookShelf(item.key.kind)
           ? {
               control: (
                 <HomeWorkLibraryAction
                   rowKey={item.id}
                   subjectId={workId}
+                  subjectType={item.key.kind}
                   href={href}
                   title={homeFeedTitle(item, locale)}
                   locale={locale}

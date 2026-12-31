@@ -29,7 +29,8 @@ import {
 } from './card-presentation';
 import type { FeedActionBarProps } from './action-bar';
 import { admittedFeedWorkId } from './home-work-library/contract';
-import { HomeWorkRating } from './home-work-library/view';
+import { HomeWorkLibraryAction, HomeWorkRating } from './home-work-library/view';
+import { isBookShelf } from './home-work-library/action';
 import { HomeCollectionPreview, HomePublicOwnerContext } from './home-public-owner/view';
 
 function readingProgress(item: Extract<FeedItem, { source: 'continue' }>, locale: string) {
@@ -118,6 +119,21 @@ export function homeFeedItemPresentation(
     linkPreview,
     ...(titleLang && { titleLang }),
     menu,
+    ...(workId && details && hasIdentity && isBookShelf(item.key.kind)
+      ? {
+          layout: 'book',
+          headerAction: (
+            <HomeWorkLibraryAction
+              rowKey={item.id}
+              subjectId={workId}
+              subjectType={item.key.kind}
+              href={details}
+              title={title}
+              locale={locale}
+            />
+          ),
+        }
+      : {}),
     visual,
     byline: subject && !!summary.authors?.length && <FeedWorkByline item={item} locale={locale} />,
     className: cn(

@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { analyzeResults } from '../src/search/result-analysis';
-import { ResultList, type ResultHit } from '../src/search/results';
+import { recordedBookState } from '../src/kernel/fake/library-entry-states';
+import { readerStateText } from '../src/shell/reader-facts';
+import { resultTitles } from '../src/search/result-titles';
+import { ResultList, ResultRow, type ResultHit } from '../src/search/results';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { isCatalogueHit } from '../src/search/discovery';
@@ -138,20 +141,26 @@ test('namesake Book links and shelf actions use displayed credits and break rema
       facts: { [author]: [{ kind: 'item' as const, id: writer, labels: { en: name } }] },
     };
   });
-  const document = renderedDocument(
-    renderToStaticMarkup(
-      createElement(ResultList, {
-        hits,
-        librarySignedIn: true,
-        scopeType: book,
-        locale: 'en',
-        hitTypes: { [book]: { en: 'Book' } },
-        yearProperties: [],
-      }),
-    ),
-  );
-  const choices = hits.map((hit) => {
-    const row = document.querySelector(`[data-search-hit="${hit.id}"]`)!;
+  const presentation = {
+    librarySignedIn: true,
+    scopeType: book,
+    locale: 'en',
+    hitTypes: { [book]: { en: 'Book' } },
+    yearProperties: [],
+  };
+  const titles = resultTitles(hits, presentation);
+  const state = recordedBookState('active')!;
+  const choices = hits.map((hit, index) => {
+    const row = renderedDocument(
+      renderToStaticMarkup(
+        createElement(ResultRow, {
+          ...presentation,
+          titles,
+          hit,
+          entry: index === 1 ? { state: 'present', entryState: state } : { state: 'absent' },
+        }),
+      ),
+    );
     const link = row.querySelector('h2 a')!;
     const choice = link.getAttribute('aria-label')!;
     const writer = hit.facts[author][0]!;
@@ -159,9 +168,9 @@ test('namesake Book links and shelf actions use displayed credits and break rema
     expect(choice).toContain(writer.labels.en);
     expect(row.querySelector('[data-property] a')!.getAttribute('href')).toContain(writer.id);
     const shelf = row.querySelector('[data-slot="feed-library-action"]')!;
-    expect(shelf.textContent).toBe('Shelf');
+    expect(shelf.textContent).toBe(index === 1 ? readerStateText(book, state, 'en') : '');
     expect(shelf.getAttribute('aria-label')).toContain(choice);
-    expect(shelf.getAttribute('href')).toContain(hit.id);
+    expect(shelf.getAttribute('href')).toBe(link.getAttribute('href') + '?slot=collections');
     const short = row.querySelector('[data-content-item-slot="metadata"] bdi')?.textContent;
     if (writer.labels.en === 'Otis Reed') expect(short).toBeUndefined();
     else expect(choice).toContain(short!);
