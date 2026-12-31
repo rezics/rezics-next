@@ -96,10 +96,12 @@ async function closePending(deps: Pick<Dependencies, 'pool' | 'clock'>, key: Col
       );
       const operation = await readCollectionBulk(tx, key);
       if (!operation) return noEffect(0);
+      // A withdrawn Subject denies one target. It never supplies a stop reason for siblings.
       const stopped = (
         await tx.query<{ reason: BulkReason }>(
           `SELECT reason FROM library.bulk_target
-        WHERE route=$1 AND operation_id=$2 AND state IN ('denied','cancelled') ORDER BY ordinal LIMIT 1`,
+        WHERE route=$1 AND operation_id=$2 AND state IN ('denied','cancelled')
+          AND reason IN ('authority_lost','cancel_requested','execution_expired') ORDER BY ordinal LIMIT 1`,
           [key.route, key.operationId],
         )
       ).rows[0];
@@ -321,7 +323,7 @@ export async function runCollectionBulkPage(deps: Dependencies, input: Collectio
       (
         await tx.query(
           `SELECT ordinal FROM library.bulk_target WHERE route=$1 AND operation_id=$2
-      AND state='denied' ORDER BY ordinal LIMIT 1`,
+      AND state='denied' AND reason='authority_lost' ORDER BY ordinal LIMIT 1`,
           [input.route, input.operationId],
         )
       ).rowCount === 1;
@@ -424,6 +426,14 @@ export async function runCollectionBulkPage(deps: Dependencies, input: Collectio
         result.reason === 'deadline' ? 'deadline' : 'overloaded',
         partitionOf(key.route),
       );
+    }
+    // A refused occurrence can return without opening a command. There is
+    // then no local transaction to settle its row. Only remote results use ACK.
+    if (!isRemote(command) && result.evidence.transactionId === null) {
+      if (result.evidence.outcome !== 'denied' || result.evidence.reason !== 'authority_lost')
+        throw new Error('Receipt-less bulk evidence is not an authority refusal');
+      await closePending(deps, key, 'authority_lost');
+      return true;
     }
     if (isRemote(command) && !(await acknowledgeCollectionBulkOutcome(runtime, result.evidence))) return false;
   }

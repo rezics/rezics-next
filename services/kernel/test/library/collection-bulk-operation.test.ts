@@ -354,15 +354,9 @@ test('filtered preview exhausts native Members pages before status confirmation'
   expect(remaining.rows[0]?.count).toBe(0);
 }, 300000);
 
-test('current authority loss prevents another effect and result disclosure', async () => {
-  await f.setLibraryOpen(true);
-  const a = await entry(),
-    b = await entry(),
-    created = await preview([a.subjectId, b.subjectId]),
-    id = created.value.operation.id;
-  await bulk.confirm(f.owner.actor, id, key());
+async function firstStatusTarget(operation: { id: string; route: number }) {
   const stored = await withConnection(f.pool, async (tx) => {
-    const locator = { route: created.value.operation.route, operationId: id, accountId: f.owner.actor.accountId };
+    const locator = { route: operation.route, operationId: operation.id, accountId: f.owner.actor.accountId };
     return {
       operation: (await readCollectionBulk(tx, locator))!,
       row: (await pageCollectionBulkManifest(tx, { ...locator, limit: 1 }))[0]!,
@@ -376,7 +370,7 @@ test('current authority loss prevents another effect and result disclosure', asy
   const command = {
     source: stored.operation.initiator.operation,
     sourceDigest: stored.operation.sourceDigest,
-    target: { ...stored.row.target, operationId: id, ordinal: stored.row.ordinal },
+    target: stored.row.target,
     receipt: stored.row.receipt,
     identity: {
       clientId: stored.operation.initiator.actor.clientId,
@@ -385,6 +379,38 @@ test('current authority loss prevents another effect and result disclosure', asy
     chunkIndex: 0,
     deadline: workStepDeadline(),
   };
+  return { runtime, command };
+}
+
+test('a denied Subject does not supply the stop reason for a cancelled sibling', async () => {
+  const hidden = await entry(),
+    kept = await entry();
+  const { operation } = (await preview([hidden.subjectId, kept.subjectId])).value;
+  await bulk.confirm(f.owner.actor, operation.id, key());
+  const withdrawn = await f.send('steward', 'POST', `/v1/subjects/${hidden.subjectId}:hide`, {
+    reason: 'Subject unavailable to the confirmed operation',
+  });
+  expect(withdrawn.status).toBe(200);
+  const { runtime, command } = await firstStatusTarget(operation);
+  expect(await executeStatusTarget(runtime, command)).toMatchObject({
+    kind: 'terminal',
+    evidence: { outcome: 'denied', reason: 'target_denied' },
+  });
+  await bulk.cancel(f.owner.actor, operation.id, key());
+  await runCollectionBulkPage(dependencies(), { route: operation.route, operationId: operation.id });
+  const page = await bulk.outcomes(f.owner.actor, operation.id, { state: 'cancelled' });
+  expect(page.outcomes).toMatchObject([{ subjectId: kept.subjectId, reason: 'cancel_requested' }]);
+  expect((await f.commands.readEntry(f.owner.actor, kept.subjectId)).revision).toBe(kept.revision);
+});
+
+test('current authority loss prevents another effect and result disclosure', async () => {
+  await f.setLibraryOpen(true);
+  const a = await entry(),
+    b = await entry(),
+    created = await preview([a.subjectId, b.subjectId]),
+    id = created.value.operation.id;
+  await bulk.confirm(f.owner.actor, id, key());
+  const { runtime, command } = await firstStatusTarget(created.value.operation);
   const committed = await executeStatusTarget(runtime, command);
   expect(committed).toMatchObject({ kind: 'terminal', evidence: { outcome: 'applied' } });
   await f.setLibraryOpen(false);
