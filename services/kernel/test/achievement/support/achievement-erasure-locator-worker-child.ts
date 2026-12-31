@@ -1,4 +1,4 @@
-import { erasureWorkModule } from '../../../src/access/erasure.ts';
+import { erasureWorkModule } from '../../../src/access/erasure-work.ts';
 import { achievementErasureWorkModule } from '../../../src/achievement/erasure-work.ts';
 import { installNativeHistoryPreload } from '../../../src/composition/preload.ts';
 import { readWorkerConfig, startWorker, workerShutdownDeadline } from '../../../src/worker.ts';

@@ -7,7 +7,7 @@ import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { contributionErasureWorkModule } from '../incentive/contribution-erasure-work.ts';
 import { checkInErasureWorkModule } from '../incentive/check-in-erasure.ts';
 import { createInitiatorRestorer } from '../access/durable-initiator.ts';
-import { erasureWorkModule } from '../access/erasure.ts';
+import { erasureWorkModule } from '../access/erasure-work.ts';
 import { messagingRetentionWorkModule } from './messaging.ts';
 import { achievementErasureWorkModule } from '../achievement/erasure-work.ts';
 import { sharedHistoryWorkModule } from '../history/application/index.ts';

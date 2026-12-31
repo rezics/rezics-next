@@ -1,5 +1,6 @@
 import { nativeErasureTable } from './erasure-native-stores.ts';
-import { prepareLiveCopyDiscovery, retainedLiveCopyPrefix } from './live-copy-erasure.ts';
+import { prepareLiveCopyDiscovery } from './live-copy-erasure.ts';
+import { retainedLiveCopyPrefix } from './live-copy-seal.ts';
 import type { Pool } from 'pg';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';

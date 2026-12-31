@@ -580,6 +580,8 @@
         "services/kernel/src/access/application/**"
       ],
       "publicEntries": [
+        "services/kernel/src/access/erasure-history.ts",
+        "services/kernel/src/access/live-copy-seal.ts",
         "services/kernel/src/access/presence.ts",
         "services/kernel/src/access/account-authority.ts",
         "services/kernel/src/access/account-data.ts",
@@ -709,6 +711,7 @@
         "kernel-memoized",
         "kernel-platform",
         "kernel-problem",
+        "kernel-route-contract",
         "kernel-semantic",
         "kernel-semantic-contract",
         "operations"
@@ -719,10 +722,16 @@
         "services/kernel/src/access/account-viewer-actions.ts",
         "services/kernel/src/access/adapters/content-purchases.ts",
         "services/kernel/src/access/adapters/shelf-title.ts",
+        "services/kernel/src/access/erasure-custody.ts",
+        "services/kernel/src/access/erasure-history-producers.ts",
         "services/kernel/src/access/erasure-status-route.ts",
+        "services/kernel/src/access/erasure-work.ts",
         "services/kernel/src/access/gates/declaration.ts",
         "services/kernel/src/access/gates/routes.ts",
         "services/kernel/src/access/geo-search-reader-cut.ts",
+        "services/kernel/src/access/main-auth-closure-contract.ts",
+        "services/kernel/src/access/main-auth-closure.ts",
+        "services/kernel/src/access/platform-erasure.ts",
         "services/kernel/src/access/routes.ts"
       ]
     },
@@ -909,6 +918,7 @@
         "services/kernel/src/commerce/buyer-payment-method-routes.ts",
         "services/kernel/src/commerce/content-edition-buyer-fact.ts",
         "services/kernel/src/commerce/content-post-buyer-fact.ts",
+        "services/kernel/src/commerce/erasure-history.ts",
         "services/kernel/src/commerce/giveaways/routes.ts",
         "services/kernel/src/commerce/giveaways/service.ts",
         "services/kernel/src/commerce/giveaways/stock.ts",
@@ -1061,6 +1071,7 @@
       "compositionEntries": [
         "services/kernel/src/content/about-post.ts",
         "services/kernel/src/content/config.ts",
+        "services/kernel/src/content/erasure-history.ts",
         "services/kernel/src/content/feed-routes.ts",
         "services/kernel/src/content/operation-client.ts",
         "services/kernel/src/content/realm-discussion-destination.ts",
@@ -1183,6 +1194,7 @@
         "kernel-community-contract",
         "kernel-community-core",
         "kernel-content",
+        "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
         "kernel-library-contract",
@@ -1196,6 +1208,7 @@
       "postgresPaths": ["services/kernel/src/community/**"],
       "compositionEntries": [
         "services/kernel/src/community/ambient.ts",
+        "services/kernel/src/community/erasure-history.ts",
         "services/kernel/src/community/following-realm-targets.ts"
       ]
     },
@@ -1241,6 +1254,7 @@
         "services/kernel/src/rating/question-scale.ts"
       ],
       "publicEntries": [
+        "services/kernel/src/rating/erasure-evidence.ts",
         "services/kernel/src/rating/index.ts",
         "services/kernel/src/rating/module.ts",
         "services/kernel/src/rating/own-votes-counted.ts",
@@ -1266,11 +1280,13 @@
         "kernel-access",
         "kernel-community",
         "kernel-content",
+        "kernel-history-application",
         "kernel-history-contract",
         "kernel-identity-core",
         "kernel-library",
         "kernel-memoized",
         "kernel-platform",
+        "kernel-route-contract",
         "kernel-search",
         "kernel-semantic",
         "kernel-rating-application",
@@ -1281,7 +1297,10 @@
       ],
       "capabilities": ["rating"],
       "postgresPaths": ["services/kernel/src/rating/**"],
-      "compositionEntries": ["services/kernel/src/rating/realm-rank-convergence.ts"]
+      "compositionEntries": [
+        "services/kernel/src/rating/erasure-history.ts",
+        "services/kernel/src/rating/realm-rank-convergence.ts"
+      ]
     },
     {
       "id": "kernel-library-contract",
@@ -1440,6 +1459,7 @@
         "services/kernel/src/library/continue-routes.ts",
         "services/kernel/src/library/copy-archive-routes.ts",
         "services/kernel/src/library/diary-routes.ts",
+        "services/kernel/src/library/erasure-import-receipts.ts",
         "services/kernel/src/library/geo-subscription-routes.ts",
         "services/kernel/src/library/label-routes.ts",
         "services/kernel/src/library/library-archive-collection-recovery-routes.ts",
@@ -1579,6 +1599,7 @@
         "services/kernel/src/presentation/http/profiles.ts",
         "services/kernel/src/presentation/setup.ts",
         "services/kernel/src/search/access-capabilities.ts",
+        "services/kernel/src/search/account-lifecycle-history.ts",
         "services/kernel/src/search/collection-discovery.ts",
         "services/kernel/src/search/discovery-host.ts",
         "services/kernel/src/search/discovery-kind-directory.ts",
@@ -1602,6 +1623,7 @@
       "paths": ["services/kernel/src/semantic/**", "services/kernel/db/semantic/**"],
       "publicEntries": [
         "services/kernel/src/semantic/chapter-destinations.ts",
+        "services/kernel/src/semantic/deletion/zone-history.ts",
         "services/kernel/src/semantic/eligibility.ts",
         "services/kernel/src/semantic/video.ts",
         "services/kernel/src/semantic/music.ts",
@@ -1768,6 +1790,7 @@
         "services/kernel/src/semantic/adapters/account-discovery.ts",
         "services/kernel/src/semantic/canonical-birth-coverage.ts",
         "services/kernel/src/semantic/definition-catalogue.ts",
+        "services/kernel/src/semantic/erasure-history.ts",
         "services/kernel/src/semantic/geo-activity-places.ts",
         "services/kernel/src/semantic/http/bulk.ts",
         "services/kernel/src/semantic/http/chapter-discovery.ts",
@@ -2067,9 +2090,18 @@
       "paths": ["services/kernel/src/openings/**", "services/kernel/db/openings/**"],
       "publicEntries": ["services/kernel/src/openings/routes.ts", "services/kernel/src/openings/work.ts"],
       "compositionEntries": [
+        "services/kernel/src/openings/history.ts",
         "services/kernel/src/openings/trash.ts"
       ],
-      "allowedDependencies": ["kernel-platform", "kernel-access", "openings", "openings-planner", "kernel-problem"],
+      "allowedDependencies": [
+        "kernel-platform",
+        "kernel-access",
+        "kernel-history-application",
+        "kernel-history-contract",
+        "openings",
+        "openings-planner",
+        "kernel-problem"
+      ],
       "capabilities": ["opening-requests", "opening-bookings"],
       "postgresPaths": ["services/kernel/src/openings/**"]
     },
@@ -2370,6 +2402,7 @@
         "services/kernel/src/economy/prediction-routes.ts",
         "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
+        "services/kernel/src/events/platform-effects.ts",
         "services/kernel/src/http/app.ts",
         "services/kernel/src/http/messaging-delivery.ts",
         "services/kernel/src/http/messaging.ts",
@@ -2386,7 +2419,8 @@
         "services/kernel/src/launcher/published-release.ts",
         "services/kernel/src/http/book-detail-admission.ts",
         "services/kernel/src/application-data/trash.ts",
-        "services/kernel/src/private-files/trash.ts"
+        "services/kernel/src/private-files/trash.ts",
+        "services/kernel/src/work/adapters/history-coverage.ts"
       ]
     },
     {
@@ -6072,6 +6106,11 @@
       "publicEntries": [
         "services/kernel/src/history/adapters/index.ts",
         "services/kernel/src/history/adapters/command-history.ts"
+      ],
+      "compositionEntries": [
+        "services/kernel/src/history/adapters/owners.ts",
+        "services/kernel/src/history/adapters/platform-erasure.ts",
+        "services/kernel/src/history/adapters/writer-ports.ts"
       ],
       "allowedDependencies": [
         "kernel-access",

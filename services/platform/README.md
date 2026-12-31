@@ -47,9 +47,11 @@ opens a schedule-preserving client against that schema without launching another
 Registry or client failures leave separate Access and effects turns available. Login and Vault
 readiness do not wait for cleanup.
 
-The [local relay](../kernel/src/composition/platform-effects.ts) discovers lagging homes, validates
+The [local relay](../kernel/src/events/platform-effects.ts) discovers lagging homes, validates
 up to 32 consecutive envelopes in one home and stops at the first operation requiring native work.
-For a tombstone it checks the immutable Auth obligation, floor, receipt and deletion barrier.
+The [Account receiver](../kernel/src/access/platform-erasure.ts) checks the immutable Auth obligation,
+floor, receipt and deletion barrier. Organization deletion also requires the original second event
+updating the same account. Other tombstones, suspensions and reinstatements occupy a single slot.
 It admits Access progress and shared history alongside their exact source dispositions. The
 coordinator already owns the committed erasure row. Organization closure, operator pages and
 session revocation must finish their own work before the checkpoint passes them. A stale source

@@ -6,7 +6,7 @@ import {
   type HistoryRegistry,
   type HistoryTransaction,
 } from '../history/contract/index.ts';
-import { verifyRatingContinuation } from '../semantic/erasure-history.ts';
+import { memoizedValue } from '../memoized.ts';
 import {
   CLASSIFICATION_BALLOT_CHANGED,
   CLASSIFICATION_BALLOT_CLEANUP,
@@ -23,70 +23,76 @@ import {
 import eventWitness from './erasure-history-event.sql';
 import receiptWitness from './erasure-history-receipt.sql';
 
-const commands = Object.keys(ratingSources) as RatingKind[];
-const userEvents = [...new Set<string>(Object.values(ratingSources).flatMap<string>((source) => source.events))];
-const mixedEvents: readonly string[] = [
-  IDENTITY_RATING_VOTE_EVENT,
-  CLASSIFICATION_BALLOT_CHANGED,
-  CLASSIFICATION_BALLOT_CLEANUP,
-];
+function ratingHistory() {
+  return memoizedValue(ratingHistory, () => {
+    const commands = Object.keys(ratingSources()) as RatingKind[];
+    const userEvents = [...new Set<string>(Object.values(ratingSources()).flatMap<string>((source) => source.events))];
+    const mixedEvents: readonly string[] = [
+      IDENTITY_RATING_VOTE_EVENT,
+      CLASSIFICATION_BALLOT_CHANGED,
+      CLASSIFICATION_BALLOT_CLEANUP,
+    ];
 
-/** User commands, projection commands and the SDK own separate physical copies.
- * Mixed events have a converted user path and a maintenance path that must still
- * run after T. The continuation's event family is Semantic, not Rating. */
-export const RATING_HISTORY_PRODUCER_INVENTORY = {
-  converted: {
-    receipts: commands,
-    events: userEvents.filter((type) => type !== CONTINUATION && !mixedEvents.includes(type)),
-    durableWork: [],
-  },
-  incomplete: {
-    receipts: [
-      'rating.voter-eligibility.event',
-      'rating.voter-realm.membership',
-      'rating.classification-ballot.lifecycle',
-      'rating.classification-ballot.project',
-      'rating.classification-ballot.cleanup',
-      'rating.segment.page',
-      'rating.segment.pending.start',
-      'rating.segment.pending.finish',
-      'rating.subject-merge.page',
-    ],
-    events: [
-      ...mixedEvents,
-      'com.rezics.rating.eligibility.changed.v1',
-      'com.rezics.rating.segment.page.v1',
-      'com.rezics.rating.voter-realm.changed.v1',
-      'com.rezics.rating.erasure-page.applied.v1',
-    ],
-    durableWork: [
-      'rating_aggregate',
-      'rating_voter_realms',
-      'rating_voter_eligibility',
-      'rating_segment_job',
-      'rating.segmentJob',
-      'rating_subject_merge_job',
-      'rating.subjectMerge',
-    ],
-  },
-  nonPersonalEvents: [
-    'com.rezics.rating.aggregate.applied.v1',
-    'com.rezics.rating.classification-aggregate.changed.v1',
-    'com.rezics.rating.erasure-progressed.v1',
-    'com.rezics.rating.population.pending.v1',
-    'com.rezics.rating.population-total.delivery.v1',
-    'com.rezics.rating.prior_epoch.work.v1',
-    'com.rezics.rating.public_figure.changed.v1',
-    'com.rezics.rating.realm_rank.changed.v1',
-    'com.rezics.rating.subject-merge.page.v1',
-  ],
-  nonPersonalEffects: ['rating_population_total', 'rating_public_figure'],
-  semanticContinuation: CONTINUATION,
-} as const;
+    /** User commands, projection commands and the SDK own separate physical copies.
+     * Mixed events have a converted user path and a maintenance path that must still
+     * run after T. The continuation's event family is Semantic, not Rating. */
+    const inventory = {
+      converted: {
+        receipts: commands,
+        events: userEvents.filter((type) => type !== CONTINUATION && !mixedEvents.includes(type)),
+        durableWork: [],
+      },
+      incomplete: {
+        receipts: [
+          'rating.voter-eligibility.event',
+          'rating.voter-realm.membership',
+          'rating.classification-ballot.lifecycle',
+          'rating.classification-ballot.project',
+          'rating.classification-ballot.cleanup',
+          'rating.segment.page',
+          'rating.segment.pending.start',
+          'rating.segment.pending.finish',
+          'rating.subject-merge.page',
+        ],
+        events: [
+          ...mixedEvents,
+          'com.rezics.rating.eligibility.changed.v1',
+          'com.rezics.rating.segment.page.v1',
+          'com.rezics.rating.voter-realm.changed.v1',
+          'com.rezics.rating.erasure-page.applied.v1',
+        ],
+        durableWork: [
+          'rating_aggregate',
+          'rating_voter_realms',
+          'rating_voter_eligibility',
+          'rating_segment_job',
+          'rating.segmentJob',
+          'rating_subject_merge_job',
+          'rating.subjectMerge',
+        ],
+      },
+      nonPersonalEvents: [
+        'com.rezics.rating.aggregate.applied.v1',
+        'com.rezics.rating.classification-aggregate.changed.v1',
+        'com.rezics.rating.erasure-progressed.v1',
+        'com.rezics.rating.population.pending.v1',
+        'com.rezics.rating.population-total.delivery.v1',
+        'com.rezics.rating.prior_epoch.work.v1',
+        'com.rezics.rating.public_figure.changed.v1',
+        'com.rezics.rating.realm_rank.changed.v1',
+        'com.rezics.rating.subject-merge.page.v1',
+      ],
+      nonPersonalEffects: ['rating_population_total', 'rating_public_figure'],
+      semanticContinuation: CONTINUATION,
+    } as const;
+
+    return { commands, userEvents, inventory };
+  });
+}
 
 /** Converted producers only. Registration cannot establish a historical cut. */
 export function RATING_HISTORY_FAMILY_SOURCES(): readonly HistoryFamilySource[] {
-  const { receipts, events } = RATING_HISTORY_PRODUCER_INVENTORY.converted;
+  const { receipts, events } = ratingHistory().inventory.converted;
   return [
     ...receipts.map((producer) => ({ artifactType: 'command-receipt/v1' as const, producer, version: 1 })),
     ...events.map((producer) => ({ artifactType: 'outbox-event/v1' as const, producer, version: 1 })),
@@ -102,14 +108,19 @@ function association(artifact: HistoryArtifact, barrier: HistoryBarrier, kind: R
     !artifact.accounts.some((a) => a.accountId === barrier.accountId && a.accountRoute === barrier.accountRoute)
   )
     return;
-  return ratingAuthority(artifact.accounts, ratingSources[kind], artifact.partition);
+  return ratingAuthority(artifact.accounts, ratingSources()[kind], artifact.partition);
 }
 
 export function registerRatingHistoryConsumers(
   history: HistoryRegistry,
   lockRatingImportRelease: (tx: HistoryTransaction, voterId: string) => Promise<boolean>,
+  verifyRatingContinuation: (
+    tx: HistoryTransaction,
+    key: { partitionNo: number; position: bigint; eventSeq: number },
+  ) => Promise<boolean>,
 ) {
-  const inventory = RATING_HISTORY_PRODUCER_INVENTORY;
+  const { commands, userEvents, inventory } = ratingHistory();
+  const sources = ratingSources();
   const all = [...inventory.converted.events, ...inventory.incomplete.events, ...inventory.nonPersonalEvents];
   const catalogue = RATING_EVENTS();
   if (
@@ -154,10 +165,10 @@ export function registerRatingHistoryConsumers(
       },
     });
   for (const name of userEvents) {
-    const origins = commands.filter((kind) => ratingSources[kind].events.some((event) => event === name));
+    const origins = commands.filter((kind) => sources[kind].events.some((event) => event === name));
     const first = origins[0]!;
-    const source = ratingSources[first];
-    if (origins.some((kind) => ratingSources[kind].home !== source.home || ratingSources[kind].role !== source.role))
+    const source = sources[first];
+    if (origins.some((kind) => sources[kind].home !== source.home || sources[kind].role !== source.role))
       throw new TypeError('Ambiguous Rating history event');
     history.registerOwner({
       name,

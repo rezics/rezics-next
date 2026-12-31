@@ -26,7 +26,7 @@ import {
   type CommunityRecordsCursor,
 } from './account-erasure-records.ts';
 import type { NoticeErasureCursor } from '../content/notices.ts';
-import { readRatingErasureDone, verifyRatingErasureDone } from '../rating/erasure-status.ts';
+import { readRatingErasureDone, verifyRatingErasureDone } from '../rating/erasure-evidence.ts';
 import nextDue from './account-erasure-records-next-due.sql';
 
 const workflow = 'community.account-erasure.step';

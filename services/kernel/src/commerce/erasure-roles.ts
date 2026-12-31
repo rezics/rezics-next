@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { LIVE_COPY_PREFIX, retainedLiveCopyPrefix } from '../access/live-copy-erasure.ts';
+import { LIVE_COPY_PREFIX, retainedLiveCopyPrefix } from '../access/live-copy-seal.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { PARTITIONS, partitionOf } from '../route/route.ts';
 import state from './erasure-role-state.sql';

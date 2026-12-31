@@ -37,10 +37,10 @@ import {
 
 const closed = { additionalProperties: false } as const;
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
-const observedRevision = t.String({ pattern: HOSTED_READING_REVISION.source });
 const readPosition = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 function hostedReadingSchemas() {
   return memoizedValue(hostedReadingSchemas, () => {
+    const observedRevision = t.String({ pattern: HOSTED_READING_REVISION.source });
     const {
       hostedReadingId: id,
       hostedReadingDigest: digest,
@@ -119,13 +119,13 @@ function hostedReadingSchemas() {
       ),
     ]);
 
-    return { id, position, address, resume, metadata };
+    return { id, position, address, resume, metadata, observedRevision };
   });
 }
 
 function getResponse() {
   return memoizedValue(getResponse, () => {
-    const { id, address, resume } = hostedReadingSchemas();
+    const { id, address, resume, observedRevision } = hostedReadingSchemas();
     return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id, revision: observedRevision }, closed),
       t.Object(
@@ -144,7 +144,7 @@ function getResponse() {
 
 function metadataResponse() {
   return memoizedValue(metadataResponse, () => {
-    const { id, address, metadata } = hostedReadingSchemas();
+    const { id, address, metadata, observedRevision } = hostedReadingSchemas();
     return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id, revision: observedRevision }, closed),
       t.Object(
@@ -270,7 +270,7 @@ export type HostedReadingRouteDependencies = {
 };
 
 export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
-  const { id } = hostedReadingSchemas();
+  const { id, position, observedRevision } = hostedReadingSchemas();
   const passageAddress = hostedPassageAddress();
   const passageEdition = { catalogueId: id, publicationRevisionId: id };
   const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
@@ -534,7 +534,7 @@ export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependenc
         body: strict(
           hostedChapterAddressSchema({
             subjectId: id,
-            documentPosition: t.Optional(t.Union([hostedReadingSchemas().position, t.Null()])),
+            documentPosition: t.Optional(t.Union([position, t.Null()])),
             expectedRevision: observedRevision,
           }),
         ),

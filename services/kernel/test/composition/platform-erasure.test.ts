@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { migratePlatform } from '../../scripts/migrations.ts';
 import { advanceErasureCompletion } from '../../src/access/erasure.ts';
 import { openErasureOperationalClient } from '../../src/access/erasure-operational-client.ts';
-import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
+import { createLifecycleCommands, createLifecycleInternals, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createPlatformErasureStep } from '../../src/composition/platform-erasure.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
@@ -140,6 +140,98 @@ test('standalone Platform verifies the actual tombstone, recovers admission befo
     });
     expect((await observe()).phase).toBeGreaterThan(0);
     expect((await pool.query('SELECT participant FROM access.erasure_acknowledgement')).rows).toEqual([]);
+  } finally {
+    await closeDatabaseResources(
+      () => client?.close(),
+      () => pool.end(),
+      platform.close,
+    );
+  }
+}, 60_000);
+
+test('Platform requires the original account update before closing a tombstoned organization', async () => {
+  const empty = new URL(process.env.DATABASE_URL!);
+  empty.pathname = '/template0';
+  const platform = await openIsolatedDatabase(empty);
+  const pool = createPool(platform.url, { max: 2 });
+  let client: WorkClient | undefined;
+  try {
+    await migratePlatform(platform.url);
+    configureTestReceiptKeys(pool);
+    const route = 0x2456;
+    const owner = newId(route);
+    const organizationId = newId(route);
+    await pool.query(
+      "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','active',$2)",
+      [route, owner],
+    );
+    await pool.query(
+      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
+       SELECT $1,$2,$2,action,'(,)'::tstzrange,$2
+       FROM unnest(ARRAY['account:read','account:update','account:delete','account:manage']) AS action`,
+      [route, owner],
+    );
+    const internal = createLifecycleInternals({
+      pool,
+      routeKey: new Uint8Array(32),
+      provisioningEvidence: async () => null,
+      recoveryEvidence: async () => null,
+    });
+    const reservation = await internal.reserveCoordination({
+      accountId: owner,
+      relatedAccountId: organizationId,
+      purpose: 'membership',
+      key: Bun.randomUUIDv7(),
+    });
+    await internal.createOrganization({
+      organizationId,
+      ownerAccountId: owner,
+      ownerReservationId: reservation.value.reservationId,
+      key: Bun.randomUUIDv7(),
+    });
+    const registry = await installHistoryRegistry(pool, 'platform');
+    client = await openErasureOperationalClient(pool, { preserveSchedules: true });
+    const advance = createPlatformErasureStep({ pool, client, registry, env: {} });
+    // Deliver the reservation and organization creation on the shared home.
+    await advance(0n);
+    const access = admittedAccess({ actions: LIFECYCLE_ACTIONS });
+    const deadline = Date.now() + 10_000;
+    const actor = await authenticateAccount(
+      access,
+      { pool, deadline },
+      { accountId: owner, clientId: 'platform-organization-test', scopes: [...LIFECYCLE_ACTIONS.keys()] },
+    );
+    const deletion = await createLifecycleCommands({ pool, access }).tombstone(
+      { actor, deadline },
+      { accountId: organizationId, key: Bun.randomUUIDv7() },
+    );
+    const slot = [deletion.partition, deletion.position.toString()];
+    const companion = (accountId: string) =>
+      pool.query(
+        `UPDATE core.outbox SET data=jsonb_build_object('accountId',$3::uuid)
+       WHERE partition_no=$1 AND position=$2 AND event_seq=1
+         AND type='com.rezics.access.account-updated.v1' AND event_count=2`,
+        [...slot, accountId],
+      );
+    expect((await companion(owner)).rowCount).toBe(1);
+    await expect(advance(0n)).rejects.toThrow('Platform effect source');
+    expect(
+      (await pool.query('SELECT FROM core.preference_history_job WHERE account_id=$1', [organizationId])).rowCount,
+    ).toBe(0);
+    await companion(organizationId);
+    expect(await advance(0n)).toBe(true);
+    expect(
+      (
+        await pool.query(
+          `SELECT c.complete, e.event_seq, e.state, k.position
+       FROM access.organization_close c
+       JOIN core.history_event_consumer e ON e.partition_no=$1 AND e.position=$2 AND e.consumer='organization_close'
+       JOIN core.consumer_checkpoint k ON k.partition_no=e.partition_no AND k.consumer='effects'
+       WHERE c.route=$3 AND c.organization_id=$4`,
+          [...slot, route, organizationId],
+        )
+      ).rows,
+    ).toEqual([{ complete: true, event_seq: 0, state: 'completed', position: slot[1] }]);
   } finally {
     await closeDatabaseResources(
       () => client?.close(),

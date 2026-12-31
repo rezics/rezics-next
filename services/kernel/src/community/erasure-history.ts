@@ -1,7 +1,7 @@
 import type { CommandTransaction } from '../command/command.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import {
-  ACCOUNT_ROLE_BITS,
+  ACCOUNT_ROLE_BITS as bits,
   COMMAND_HISTORY_KINDS,
   type HistoryArtifact,
   type HistoryBarrier,
@@ -17,7 +17,6 @@ const sources = {
   'community.realm.unban': 'com.rezics.community.realm.unban.v1',
 } as const;
 type Kind = keyof typeof sources;
-const bits = ACCOUNT_ROLE_BITS;
 const gap = { ready: false, gap: 'community-realm-association-unavailable' } as const;
 
 function isBan(kind: Kind) {

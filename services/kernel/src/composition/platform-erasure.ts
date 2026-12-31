@@ -1,55 +1,36 @@
 import type { Pool } from 'pg';
-import { createCommittedContinuations } from '../access/committed-continuations.ts';
-import { advanceDueErasure } from '../access/erasure-dispatch.ts';
-import { openErasureOperationalClient } from '../access/erasure-operational-client.ts';
-import type { CommittedSessionRevocationWorkflow } from '../access/session-revocation-work.ts';
-import { systemClock } from '../clock.ts';
-import { advanceDueAccountCopy } from '../history/adapters/account-copy-work.ts';
-import { advanceInstalledHistoryCoverage, installHistoryRegistry } from '../history/adapters/installed.ts';
-import { advanceHistoryAcknowledgement } from '../history/adapters/shared-history.ts';
-import { advanceSelectedHistoryOriginal } from '../history/adapters/work.ts';
-import { installHistoryComposition } from '../history/application/index.ts';
+import {
+  createPlatformErasureAccess,
+  openPlatformErasureClient,
+  type PlatformAuthorities,
+} from '../access/platform-erasure.ts';
+import { createPlatformEffectsStep } from '../events/platform-effects.ts';
+import { createPlatformHistoryPages, installPlatformHistory } from '../history/adapters/platform-erasure.ts';
 import type { HistoryRegistry } from '../history/contract/index.ts';
-import type { Access } from '../request/access.ts';
-import type { KeyRing } from '../tokens/seal.ts';
 import { assertSelectedWorkClient, type WorkClient } from '../work/client.ts';
-import { createPlatformEffectsStep, type PlatformContinuations } from './platform-effects.ts';
+
+export type { PlatformAuthorities };
 
 type PlatformContext = {
   pool: Pool;
   env: Readonly<Record<string, string | undefined>>;
 };
-export type PlatformAuthorities = {
-  access: Access;
-  referenceKeys: KeyRing;
-  sessions: CommittedSessionRevocationWorkflow;
-};
-type Page = () => Promise<boolean>;
-
 function pages(
   { pool, env }: PlatformContext,
   registry: () => Promise<HistoryRegistry>,
   client: () => Promise<WorkClient>,
-  continuations?: PlatformContinuations,
-): Page[] {
+  authorities?: PlatformAuthorities,
+) {
+  const history = createPlatformHistoryPages(pool, env, registry, client);
+  const access = createPlatformErasureAccess(pool, history.admitSharedHistory, authorities);
   return [
-    createPlatformEffectsStep(pool, continuations),
-    () => advanceDueErasure(pool, 'native'),
-    () => advanceDueErasure(pool, 'coordinator'),
-    async () => advanceInstalledHistoryCoverage(pool, await registry()),
-    async () => advanceDueAccountCopy(pool, await registry(), systemClock),
-    async () => {
-      const installed = await registry();
-      const result = await advanceSelectedHistoryOriginal({
-        pool,
-        env,
-        registry: installed,
-        client: await client(),
-        clock: systemClock,
-      });
-      return result !== null;
-    },
-    async () => advanceHistoryAcknowledgement(pool, await registry()),
+    createPlatformEffectsStep(pool, access),
+    access.native,
+    access.coordinator,
+    history.coverage,
+    history.accountCopy,
+    history.original,
+    history.acknowledge,
   ];
 }
 
@@ -75,24 +56,18 @@ export function createPlatformErasureStep(
 /** The issuer owns Auth's executor. Only History needs a Kernel SDK client.
  * Failed setup of that client or a registry leaves the native pages runnable. */
 export function openPlatformErasure(context: PlatformContext & PlatformAuthorities) {
-  const { pool, access, referenceKeys, sessions } = context;
-  const operators = createCommittedContinuations({ pool, access, referenceKeys, clock: systemClock });
+  const { pool } = context;
   let installed: HistoryRegistry | undefined;
   let client: WorkClient | undefined;
   async function registry() {
     if (!installed) {
-      const { nativeHistoryComposition } = await import('./history.ts');
-      installHistoryComposition(nativeHistoryComposition());
-      installed = await installHistoryRegistry(pool, 'platform');
+      const { installSharedHistory } = await import('./native-history.ts');
+      installSharedHistory();
+      installed = await installPlatformHistory(pool);
     }
     return installed;
   }
-  const steps = pages(
-    context,
-    registry,
-    async () => (client ??= await openErasureOperationalClient(pool, { preserveSchedules: true })),
-    { operators, sessions, referenceKeys },
-  );
+  const steps = pages(context, registry, async () => (client ??= await openPlatformErasureClient(pool)), context);
   let index = 0;
   let active = false;
   return {

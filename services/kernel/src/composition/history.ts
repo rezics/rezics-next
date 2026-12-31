@@ -3,101 +3,19 @@
  * Foreign modules see only the application facades.
  */
 import { WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
-import { isWebsiteProgressRecordReceipt } from '../library/progress-record-receipt.ts';
-import * as commandHistory from '../history/adapters/command-history.ts';
-import {
-  addNativeWork,
-  admitSharedHistory,
-  advanceAgentIdentityConsumerMaintenance,
-  advanceSelectedHistoryOriginal,
-  advanceSharedHistory,
-  AGENT_IDENTITY_HISTORY_ABSENCE_COST,
-  AGENT_IDENTITY_HISTORY_GUARD_COST,
-  agentIdentityRetirementReadiness,
-  assertAgentIdentityHistoryUnit,
-  assertAgentIdentitySourceHandoff,
-  associateAgentIdentityWorkSource,
-  associateIdentityFxOriginal,
-  associateSelectedEpisode,
-  beginRecordHistorySerialization,
-  bindIdentityOriginalEffect,
-  captureAgentIdentityInventory,
-  currentAgentIdentityHistoryUnit,
-  declareAgentIdentityInventory,
-  declareAgentIdentitySource,
-  declareCommandRecordSources,
-  declareCommandRecordSourceSet,
-  enqueueAgentIdentityReversal,
-  enqueueAgentIdentityVerification,
-  finalizeAgentIdentityInventory,
-  finalizeCommandRecordSourceSet,
-  finishSelectedEpisode,
-  historyDeadline,
-  historyExecutionPort,
-  historyReceivingGap,
-  IDENTITY_HISTORY_ACCOUNTS_DECLARATION,
-  IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK,
-  IDENTITY_HISTORY_COMMAND_CONTROL,
-  identityHistoryCommand,
-  identityHistoryConnection,
-  isIdentityOriginalEffect,
-  localSharedHistoryWorkModule,
-  lockAgentIdentityReceivingArtifact,
-  lockHistoryBarrier,
-  lockRecordedAgentIdentityHistory,
-  lookupAgentIdentityReceivingCopies,
-  minimizeRecordHistoryPurge,
-  nativeWork,
-  prepareRecordHistoryPurge,
-  readAgentIdentityCopyReceiving,
-  readAgentIdentityInventory,
-  readAgentIdentityInventoryInTransaction,
-  readAgentIdentityNativeInventory,
-  readAgentIdentityReceivingArtifact,
-  readAgentIdentityRecoveryArtifactInTransaction,
-  readAgentIdentityRecoveryInventory,
-  readAgentIdentityRecoveryInventoryInTransaction,
-  readAgentIdentityRetirementStage,
-  readAgentIdentitySDKFence,
-  readAgentIdentitySDKReceivingBinding,
-  readAgentIdentitySDKRetirement,
-  readAgentIdentitySDKRetirementGap,
-  readAgentIdentitySDKWriterState,
-  readAgentIdentitySourceHandoff,
-  readHistoryOwnerCoverage,
-  verifyHistoryOwnerCoverage,
-  readHistoryReceivingReceipt,
-  receiveOperationalWorkDestination,
-  recordAgentIdentityWorkSource,
-  recordCommandRecordSourceSetCopy,
-  recordDurableWorkLocator,
-  recordHistoryReceivingProof,
-  recordRecordHistoryCopy,
-  redriveSharedHistory,
-  registerPositionedOperationalHistoryWork,
-  releaseAgentIdentitySource,
-  releaseCommandRecordSources,
-  releaseCommandRecordSourceSet,
-  requireIdentityFxOriginalDispatch,
-  reserveIdentityHistoryWork,
-  reserveOperationalWorkTransfer,
-  resolveAgentIdentitySDKWork,
-  retireAgentIdentitySDKWork,
-  sharedHistoryWorkModule,
-  unpricedIdentityHistoryWork,
-  verifyAgentIdentityInventory,
-  verifyAgentIdentityRecoveryArtifactReadiness,
-  verifyAgentIdentityRecoveryInventory,
-  verifyAgentIdentityRetirementStage,
-  verifyAgentIdentityWorkReplay,
-  verifyCurrentHistoryReceiving,
-  verifyHistoryReceivingReceipt,
-  withAgentIdentityHistoryUnit,
-  withPrepaidAgentIdentityHistoryUnit,
-} from '../history/adapters/index.ts';
-import { installHistoryComposition } from '../history/application/index.ts';
-import { type HistoryComposition } from '../history/contract/index.ts';
+import { registerAccessLifecycleSearchReader } from '../access/erasure-history-producers.ts';
+import { registerCommerceHistoryConsumers } from '../commerce/erasure-history.ts';
+import { registerCommunityHistoryConsumers } from '../community/erasure-history.ts';
+import { registerContentHistoryConsumers } from '../content/erasure-history.ts';
 import { bindNativeRecordSourceSetProducer, bindProgressRecordOwner } from '../history/adapters/index.ts';
+import type { HistoryRegistry } from '../history/contract/index.ts';
+import { lockRatingImportRelease } from '../library/erasure-import-receipts.ts';
+import { isWebsiteProgressRecordReceipt } from '../library/progress-record-receipt.ts';
+import { registerOpeningHistoryConsumers } from '../openings/history.ts';
+import { registerRatingHistoryConsumers } from '../rating/erasure-history.ts';
+import { verifyRatingErasureDone } from '../rating/erasure-evidence.ts';
+import { lockAccountLifecycleSearchConsumers } from '../search/account-lifecycle-history.ts';
+import { registerSemanticHistoryConsumers, verifyRatingContinuation } from '../semantic/erasure-history.ts';
 import {
   appendSemanticRecordSourceSet,
   beginSemanticRecordSourceSet,
@@ -114,104 +32,22 @@ import {
   verifySemanticRecordSourceSet,
 } from '../semantic/record-source-set.ts';
 import { installIdentitySourceConsumerRuntime } from './identity-source-consumer.ts';
+import { installSharedHistory } from './native-history.ts';
 
-/** The composed implementation, bound by name. Every member has exactly one native adapter. */
-export function nativeHistoryComposition(): HistoryComposition {
-  return {
-    ...commandHistory,
-    readHistoryOwnerCoverage,
-    verifyHistoryOwnerCoverage,
-    verifyHistoryReceivingReceipt,
-    recordHistoryReceivingProof,
-    historyDeadline,
-    lockHistoryBarrier,
-    historyReceivingGap,
-    readHistoryReceivingReceipt,
-    verifyCurrentHistoryReceiving,
-    beginRecordHistorySerialization,
-    declareCommandRecordSources,
-    declareCommandRecordSourceSet,
-    releaseCommandRecordSources,
-    recordRecordHistoryCopy,
-    finalizeCommandRecordSourceSet,
-    releaseCommandRecordSourceSet,
-    recordCommandRecordSourceSetCopy,
-    prepareRecordHistoryPurge,
-    minimizeRecordHistoryPurge,
-    recordDurableWorkLocator,
-    historyExecutionPort,
-    registerPositionedOperationalHistoryWork,
-    reserveOperationalWorkTransfer,
-    receiveOperationalWorkDestination,
-    associateSelectedEpisode,
-    finishSelectedEpisode,
-    admitSharedHistory,
-    advanceSharedHistory,
-    redriveSharedHistory,
-    sharedHistoryWorkModule,
-    advanceSelectedHistoryOriginal,
-    localSharedHistoryWorkModule: localSharedHistoryWorkModule,
-    declareAgentIdentitySource,
-    releaseAgentIdentitySource,
-    recordAgentIdentityWorkSource,
-    lookupAgentIdentityReceivingCopies,
-    readAgentIdentityCopyReceiving,
-    readAgentIdentityReceivingArtifact,
-    readAgentIdentityInventory,
-    verifyAgentIdentityInventory,
-    readAgentIdentityRecoveryInventory,
-    readAgentIdentityRecoveryInventoryInTransaction,
-    readAgentIdentityRecoveryArtifactInTransaction,
-    verifyAgentIdentityRecoveryInventory,
-    verifyAgentIdentityRecoveryArtifactReadiness,
-    declareAgentIdentityInventory,
-    captureAgentIdentityInventory,
-    finalizeAgentIdentityInventory,
-    readAgentIdentityInventoryInTransaction,
-    readAgentIdentityNativeInventory,
-    currentAgentIdentityHistoryUnit,
-    withAgentIdentityHistoryUnit,
-    readAgentIdentityRetirementStage,
-    verifyAgentIdentityRetirementStage,
-    agentIdentityRetirementReadiness,
-    readAgentIdentitySDKRetirementGap,
-    readAgentIdentitySDKRetirement,
-    readAgentIdentitySDKReceivingBinding,
-    readAgentIdentitySDKFence,
-    retireAgentIdentitySDKWork,
-    readAgentIdentitySDKWriterState,
-    lockAgentIdentityReceivingArtifact,
-    enqueueAgentIdentityVerification,
-    enqueueAgentIdentityReversal,
-    associateAgentIdentityWorkSource,
-    verifyAgentIdentityWorkReplay,
-    readAgentIdentitySourceHandoff,
-    bindIdentityOriginalEffect,
-    isIdentityOriginalEffect,
-    requireIdentityFxOriginalDispatch,
-    associateIdentityFxOriginal,
-    identityHistoryCommand,
-    reserveIdentityHistoryWork,
-    nativeWork,
-    addNativeWork,
-    identityHistoryCommandControl: IDENTITY_HISTORY_COMMAND_CONTROL,
-    withPrepaidAgentIdentityHistoryUnit,
-    advanceAgentIdentityConsumerMaintenance,
-    AGENT_IDENTITY_HISTORY_GUARD_COST,
-    AGENT_IDENTITY_HISTORY_ABSENCE_COST,
-    lockRecordedAgentIdentityHistory,
-    identityHistoryConnection,
-    unpricedIdentityHistoryWork,
-    identityHistoryAccountsLocalWork: () => IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK,
-    IDENTITY_HISTORY_ACCOUNTS_DECLARATION,
-    resolveAgentIdentitySDKWork,
-    assertAgentIdentityHistoryUnit,
-    assertAgentIdentitySourceHandoff,
-  };
+export { nativeHistoryComposition } from './native-history.ts';
+
+function registerMainHistoryConsumers(history: HistoryRegistry) {
+  registerCommerceHistoryConsumers(history);
+  registerCommunityHistoryConsumers(history);
+  registerContentHistoryConsumers(history);
+  registerOpeningHistoryConsumers(history);
+  registerRatingHistoryConsumers(history, lockRatingImportRelease, verifyRatingContinuation);
+  registerSemanticHistoryConsumers(history);
 }
 
 /** Process composition installs the native History before requests are served or Work runs. */
 export function installNativeHistory(): void {
+  registerAccessLifecycleSearchReader(lockAccountLifecycleSearchConsumers);
   bindProgressRecordOwner(WEBSITE_CLIENT_ID, isWebsiteProgressRecordReceipt);
   bindNativeRecordSourceSetProducer({
     appendSemanticRecordSourceSet,
@@ -228,6 +64,6 @@ export function installNativeHistory(): void {
     validateSemanticRecordSourceSetLocator,
     verifySemanticRecordSourceSet,
   });
-  installHistoryComposition(nativeHistoryComposition());
+  installSharedHistory({ registerMainHistoryConsumers, verifyRatingErasureDone });
   installIdentitySourceConsumerRuntime();
 }

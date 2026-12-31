@@ -14,21 +14,49 @@ import { registerCommunityPollHistoryConsumers } from './community-poll-consumer
 import { registerManuscriptEditorHistoryConsumers } from './manuscript-editor-consumers.ts';
 import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
 import { searchObservationSource } from './handles.ts';
-import { type HistoryReceivingContext } from '../contract/index.ts';
-
+import { registerHistoryWriterFamilies } from './writer-families.ts';
 import type { Pool } from 'pg';
-import { AGENT_IDENTITY_WORK_OWNER, type HistoryRegistry } from '../contract/index.ts';
+import {
+  AGENT_IDENTITY_WORK_OWNER,
+  type HistoryArtifact,
+  type HistoryOwner,
+  type HistoryReceivingContext,
+  type HistoryRegistry,
+  type HistoryTransaction,
+} from '../contract/index.ts';
 import { agentIdentityRetirementReadiness } from '../application/index.ts';
 import { verifyAgentIdentityRecoveryArtifactReadiness } from '../application/identity.ts';
-import { registerCommerceHistoryConsumers } from '../../commerce/erasure-history.ts';
-import { registerCommunityHistoryConsumers } from '../../community/erasure-history.ts';
-import { registerSemanticHistoryConsumers } from '../../semantic/erasure-history.ts';
+
+type Consumers = {
+  lockLifecycleEventReaders(tx: HistoryTransaction, artifact: HistoryArtifact): Promise<boolean>;
+  registerAccessLifecycleHistoryConsumers(history: HistoryRegistry): void;
+  verifyAccessLifecycleHistoryReadiness: HistoryOwner['readiness'];
+  registerMainHistoryConsumers?(history: HistoryRegistry): void;
+};
+
+let installed: Consumers | undefined;
+export function installHistoryConsumers(ports: Consumers) {
+  if (
+    installed &&
+    (installed.lockLifecycleEventReaders !== ports.lockLifecycleEventReaders ||
+      installed.registerAccessLifecycleHistoryConsumers !== ports.registerAccessLifecycleHistoryConsumers ||
+      installed.verifyAccessLifecycleHistoryReadiness !== ports.verifyAccessLifecycleHistoryReadiness ||
+      (installed.registerMainHistoryConsumers &&
+        ports.registerMainHistoryConsumers &&
+        installed.registerMainHistoryConsumers !== ports.registerMainHistoryConsumers))
+  )
+    throw new Error('History consumer owner changed');
+  installed = Object.freeze({ ...installed, ...ports });
+}
 
 /** Install identical native dispositions for ordinary delivery and isolated replay.
  * No workflow, effect, timer or client is started by owner registration. */
 export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
+  const consumers = installed;
+  if (!consumers) throw new Error('Access History consumers are not installed');
   if (history.requiredFamilies.includes('library')) {
-    registerZoneHistoryConsumers({ history });
+    if (!consumers.registerMainHistoryConsumers) throw new Error('Main History consumers are not installed');
+    registerZoneHistoryConsumers({ history, writerCoverage: true });
     registerLibraryBulkReceiptConsumer({ history });
     registerLibraryResourceConsumers(history);
     registerProgressRecordOwner(history);
@@ -49,10 +77,9 @@ export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
         return { ready: true };
       },
     });
-    registerCommerceHistoryConsumers(history);
-    registerCommunityHistoryConsumers(history);
-    registerSemanticHistoryConsumers(history);
+    consumers.registerMainHistoryConsumers(history);
   } else registerAccessPrivateFileConsumers(history);
+  consumers.registerAccessLifecycleHistoryConsumers(history);
   history.registerOwner({
     name: AGENT_IDENTITY_WORK_OWNER,
     artifactType: 'durable-work/v1',
@@ -93,6 +120,8 @@ export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
     version: 1,
     selectedReceiver: 'account-copy/v1',
     async readiness(tx, artifact, barrier, receiving: HistoryReceivingContext | undefined) {
+      if (!(await consumers.lockLifecycleEventReaders(tx, artifact)))
+        return { ready: false, gap: 'account-lifecycle-reader-pending' };
       const recovery = await verifyAgentIdentityRecoveryArtifactReadiness(tx, artifact, barrier, pool, {
         ...(receiving?.deadline === undefined ? {} : { deadline: receiving.deadline }),
         ...searchObservationSource(receiving?.accountErasureSearchObservation),
@@ -123,7 +152,8 @@ export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
         );
         if (current.rowCount === 1) return { ready: true };
       }
-      return { ready: false, gap: 'account-updated-owner-currentness-unavailable' };
+      return consumers.verifyAccessLifecycleHistoryReadiness(tx, artifact, barrier, receiving);
     },
   });
+  registerHistoryWriterFamilies(history);
 }

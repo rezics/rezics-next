@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { partitionOf } from '../route/route.ts';
+import { lockMainCounterCustody, lockPlatformCounterCustody } from './erasure-custody.ts';
 import type { ErasureDiscoveryPage } from './erasure-progress.ts';
 
 /** Append only: these positions are durable scheduling identities. */
@@ -318,8 +319,7 @@ async function platformRatingReleased(tx: PoolClient, route: string, accountId: 
   );
   const root = result.rows[0];
   if (!root) return false;
-  const { lockHistorySdkCoverage } = await import('../work/adapters/history-coverage.ts');
-  const evidence = await lockHistorySdkCoverage(
+  return lockPlatformCounterCustody(
     tx,
     {
       accountRoute: Number(route),
@@ -327,10 +327,8 @@ async function platformRatingReleased(tx: PoolClient, route: string, accountId: 
       version: 1,
       at: root.at,
     },
-    0,
     root.epoch,
   );
-  return evidence.state === 'covered' && Buffer.byteLength(evidence.cut) > 0 && Buffer.byteLength(evidence.cut) <= 256;
 }
 
 async function ratingCounterBlocker(
@@ -388,8 +386,7 @@ async function ratingCounterBlocker(
   // This verification does not wait for the Access or Community ACK.
   if (subject.platform)
     return (await platformRatingReleased(tx, key[0]!, row.subject)) ? null : 'rating-controller-projection-custody';
-  const { verifyRatingErasureDone } = await import('../rating/erasure-status.ts');
-  return (await verifyRatingErasureDone(tx, row.subject, 'native-access')).done
+  return (await lockMainCounterCustody(tx, row.subject))
     ? null
     : 'rating-controller-projection-custody';
 }

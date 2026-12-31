@@ -4,7 +4,7 @@ import { advanceNativeErasure, openNativeErasure, NATIVE_ERASURE_GROUPS } from '
 import { createKernel } from '../../src/http/kernel.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { discoverErasurePage } from '../../src/access/erasure-progress.ts';
-import { LIVE_COPY_PREFIX } from '../../src/access/live-copy-erasure.ts';
+import { LIVE_COPY_PREFIX } from '../../src/access/live-copy-seal.ts';
 import { LiveCopyPendingError } from '../../src/access/live-copy.ts';
 import { readErasureStatus } from '../../src/access/erasure.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';

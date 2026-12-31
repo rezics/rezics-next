@@ -3,10 +3,10 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
   advanceErasureCompletion,
   ERASURE_LOCATOR_EFFECTS,
-  erasureWorkModule,
   readErasureStatus,
   resolveLocatorWork,
 } from '../../src/access/erasure.ts';
+import { erasureWorkModule } from '../../src/access/erasure-work.ts';
 import { recordLateErasureItem, resolveLateErasureItem } from '../../src/access/index.ts';
 import { LifecycleDeniedError } from '../../src/access/lifecycle.ts';
 import { runCommand, type CommandTransaction } from '../../src/command/command.ts';

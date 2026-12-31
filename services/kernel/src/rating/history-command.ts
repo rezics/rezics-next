@@ -13,6 +13,7 @@ import {
   type AccountReference,
   type CommandHistoryKind,
 } from '../history/contract/index.ts';
+import { memoizedValue } from '../memoized.ts';
 import { partitionOf, routeOf } from '../route/contract.ts';
 import {
   CLASSIFICATION_BALLOT_CHANGED,
@@ -31,61 +32,70 @@ type RatingSource = Readonly<{
   home: 'actor' | 'question' | 'subject';
   events: readonly string[];
 }>;
-const personal = { role: 'voter', home: 'actor', events: ['com.rezics.rating.personal.changed.v1'] } as const;
-const ballot = {
-  role: 'actor',
-  home: 'actor',
-  events: [CLASSIFICATION_BALLOT_CHANGED, CLASSIFICATION_BALLOT_CLEANUP],
-} as const;
-const identity = { role: 'voter', home: 'actor', events: [RATING_IDENTITY_WORK] } as const;
-const lifecycle = {
-  role: 'actor',
-  home: 'question',
-  events: ['com.rezics.rating.question.lifecycle-changed.v1'],
-} as const;
-const statistic = {
-  role: 'actor',
-  home: 'subject',
-  events: ['com.rezics.rating.source_statistic.changed.v1'],
-} as const;
-const classification = {
-  role: 'actor',
-  home: 'subject',
-  events: ['com.rezics.rating.source_classification.changed.v1'],
-} as const;
-export const ratingSources = {
-  'rating.vote.put': {
-    role: 'voter',
-    home: 'actor',
-    events: [IDENTITY_RATING_VOTE_EVENT, 'com.rezics.rating.vote.audience-changed.v1'],
-  },
-  'rating.personal.create': personal,
-  'rating.personal.lifecycle': personal,
-  'rating.personal.answer': personal,
-  'rating.classification-ballot.set': ballot,
-  'rating.classification-ballot.clear': ballot,
-  'rating.identity.admit': identity,
-  'rating.identity.select': identity,
-  'rating.identity.commit': {
-    role: 'voter',
-    home: 'actor',
-    events: [RATING_IDENTITY_WORK, RATING_IDENTITY_PAGE, IDENTITY_RATING_VOTE_EVENT, CONTINUATION],
-  },
-  'rating.identity.cancel': identity,
-  'rating.question.create': { role: 'creator', home: 'question', events: ['com.rezics.rating.question.created.v1'] },
-  'rating.question.label': {
-    role: 'author',
-    home: 'question',
-    events: ['com.rezics.rating.question.label-changed.v1'],
-  },
-  'rating.question.lifecycle.active': lifecycle,
-  'rating.question.lifecycle.retired': lifecycle,
-  'rating.source_statistic.write': statistic,
-  'rating.source_statistic.clear': statistic,
-  'rating.source_classification.put': classification,
-  'rating.source_classification.clear': classification,
-} as const satisfies Partial<Record<CommandHistoryKind, RatingSource>>;
-export type RatingKind = keyof typeof ratingSources;
+
+export function ratingSources() {
+  return memoizedValue(ratingSources, () => {
+    const personal = { role: 'voter', home: 'actor', events: ['com.rezics.rating.personal.changed.v1'] } as const;
+    const ballot = {
+      role: 'actor',
+      home: 'actor',
+      events: [CLASSIFICATION_BALLOT_CHANGED, CLASSIFICATION_BALLOT_CLEANUP],
+    } as const;
+    const identity = { role: 'voter', home: 'actor', events: [RATING_IDENTITY_WORK] } as const;
+    const lifecycle = {
+      role: 'actor',
+      home: 'question',
+      events: ['com.rezics.rating.question.lifecycle-changed.v1'],
+    } as const;
+    const statistic = {
+      role: 'actor',
+      home: 'subject',
+      events: ['com.rezics.rating.source_statistic.changed.v1'],
+    } as const;
+    const classification = {
+      role: 'actor',
+      home: 'subject',
+      events: ['com.rezics.rating.source_classification.changed.v1'],
+    } as const;
+    return {
+      'rating.vote.put': {
+        role: 'voter',
+        home: 'actor',
+        events: [IDENTITY_RATING_VOTE_EVENT, 'com.rezics.rating.vote.audience-changed.v1'],
+      },
+      'rating.personal.create': personal,
+      'rating.personal.lifecycle': personal,
+      'rating.personal.answer': personal,
+      'rating.classification-ballot.set': ballot,
+      'rating.classification-ballot.clear': ballot,
+      'rating.identity.admit': identity,
+      'rating.identity.select': identity,
+      'rating.identity.commit': {
+        role: 'voter',
+        home: 'actor',
+        events: [RATING_IDENTITY_WORK, RATING_IDENTITY_PAGE, IDENTITY_RATING_VOTE_EVENT, CONTINUATION],
+      },
+      'rating.identity.cancel': identity,
+      'rating.question.create': {
+        role: 'creator',
+        home: 'question',
+        events: ['com.rezics.rating.question.created.v1'],
+      },
+      'rating.question.label': {
+        role: 'author',
+        home: 'question',
+        events: ['com.rezics.rating.question.label-changed.v1'],
+      },
+      'rating.question.lifecycle.active': lifecycle,
+      'rating.question.lifecycle.retired': lifecycle,
+      'rating.source_statistic.write': statistic,
+      'rating.source_statistic.clear': statistic,
+      'rating.source_classification.put': classification,
+      'rating.source_classification.clear': classification,
+    } as const satisfies Partial<Record<CommandHistoryKind, RatingSource>>;
+  });
+}
+export type RatingKind = keyof ReturnType<typeof ratingSources>;
 
 /** Check identities as actually bound by Access. In particular an actor's current
  * operator is not an assignment and cannot supply a missing principal. */
@@ -148,16 +158,17 @@ export function ratingEventMatches(source: RatingSource, event: CommandEvent, pa
  * zero); returning the original result preserves the executor's noEffect marker. */
 export function ratingHistoryCommand(command: typeof runCommand = runCommand): typeof runCommand {
   return async (pool, input, body) => {
+    const sources = ratingSources();
     if (
       input.maintenance ||
       input.principal.kind !== 'account' ||
       !input.authorization ||
       !input.receipt ||
-      !Object.hasOwn(ratingSources, input.receipt.kind)
+      !Object.hasOwn(sources, input.receipt.kind)
     )
       throw new TypeError('Missing Rating command authority');
     const kind = input.receipt.kind as RatingKind;
-    const source = ratingSources[kind];
+    const source = sources[kind];
     const accountId = input.principal.id;
     const accountRoute = routeOf(accountId);
     const native = input.authorization;

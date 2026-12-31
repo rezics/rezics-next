@@ -1,6 +1,7 @@
-import { registerErasureTurns } from './erasure-dispatch.ts';
+import { registerErasureTurns } from './erasure-turns.ts';
 import { memoizedValue } from '../memoized.ts';
-import { LIVE_COPY_PREFIX, minimizeLiveCopyInventory } from './live-copy-erasure.ts';
+import { minimizeLiveCopyInventory } from './live-copy-erasure.ts';
+import { LIVE_COPY_PREFIX } from './live-copy-seal.ts';
 import { LiveCopyPendingError } from './live-copy.ts';
 import {
   continuationRoleBlocker,

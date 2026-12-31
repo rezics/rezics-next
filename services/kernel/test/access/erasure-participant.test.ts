@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createPool } from '../../src/database/pool.ts';
-import { readErasureStatus, erasureWorkModule } from '../../src/access/erasure.ts';
+import { readErasureStatus } from '../../src/access/erasure.ts';
+import { erasureWorkModule } from '../../src/access/erasure-work.ts';
 import { advanceNativeErasure, NATIVE_ERASURE_GROUPS } from '../../src/access/erasure-native.ts';
 import { composeAccessApplication } from '../../src/composition/access.ts';
 import { bindExecutionContract } from '../../src/command/execution-contract.ts';
@@ -34,7 +35,7 @@ async function start() {
       '--eval',
       `
     import { startWorker, readWorkerConfig } from './src/worker.ts';
-    import { erasureWorkModule } from './src/access/erasure.ts';
+    import { erasureWorkModule } from './src/access/erasure-work.ts';
     await startWorker(readWorkerConfig(process.env), [erasureWorkModule]);
     console.log('native-worker-ready');
   `,

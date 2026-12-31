@@ -11,8 +11,12 @@ vocabulary, receiving and operational types, error classes, and the typed `Histo
 `contract/ports.ts`. `kernel-history-core` owns pure operational cost declarations. `kernel-history-application`
 exports the receiving, record, operational, shared-work and identity facades; they invoke only the installed contract
 capability. `kernel-history-adapters` implements that capability with native Postgres operations, command execution,
-and Access, Semantic, Search, Zones and Work owner bindings. [Native composition](../../composition/history.ts)
-binds the [Semantic record source set](../../semantic/record-source-set.ts) before installing History.
+and Access, Semantic, Search, Zones and Work owner bindings. [Main composition](../../composition/history.ts)
+binds the [Semantic record source set](../../semantic/record-source-set.ts) and provides the Commerce,
+Community, Content, Openings, Rating and Semantic consumers. The [shared bindings](../../composition/native-history.ts)
+install the native Access lifecycle consumers and the writer checks for Access and the SDK.
+Standalone Platform uses only the shared bindings. Isolated recovery uses the same registrations
+for each installed store without starting a worker.
 An isolated adapter resolves that same public entry and refuses when the owner is missing.
 
 `beginSemanticRecordSourceSet` declares the set once and registers a seal guard. A History consumer
@@ -29,7 +33,7 @@ entries. Access keeps compatibility re-exports at `access/shared-history.ts` and
 
 Native adapters import owner facade leaves (`application/composition.ts`, `identity.ts`, `records.ts`, `receiving.ts`,
 `shared.ts`, `operational.ts`) rather than the application barrel, so sibling cycles stay on those public entries. The composition root in
-`composition/history.ts` binds every capability method to its native adapter. Server and worker startup, and the shared
+`composition/native-history.ts` binds every capability method to its native adapter. Server and worker startup, and the shared
 runtime defaults in `composition/runtime-defaults.ts`, install that composition before use; `composition/preload.ts`
 exposes the same binding through an explicit preload hook used by
 `test/support/native-history-composition.ts`. Calling a facade before installation throws; there is no fallback
