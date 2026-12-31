@@ -52,6 +52,7 @@ async function openFacetControls(context: { canvasElement: HTMLElement }, source
 }
 
 export const SignedOut: Story = {
+  globals: { visitor: 'guest' },
   name: 'Signed out',
   play: async (context) => {
     await searchReady(context);
@@ -67,24 +68,24 @@ export const SignedOut: Story = {
     await context.userEvent.keyboard('{Escape}');
     await waitFor(() => expect(about).toHaveFocus());
   },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.search} />,
+  render: () => <PageStory path={pagePaths.search} />,
 };
 
 export const SignedIn: Story = {
-  name: 'Member',
+  name: 'Recorded results',
   play: searchReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths.search} />,
+  render: () => <PageStory path={pagePaths.search} />,
 };
 
 export const Typed: Story = {
   name: 'Typed query',
   play: searchTypedReady,
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-typed']} />,
+  render: () => <PageStory path={pagePaths['search-typed']} />,
 };
 
 const visits = new WeakMap<HTMLDivElement, PageStoryContext>();
 
-function SearchVisit({ visitor, path }: { visitor: 'Signed In' | 'Signed Out'; path: string }) {
+function SearchVisit({ path }: { path: string }) {
   const host = useRef<HTMLDivElement>(null);
   const onReady = useCallback((visit: PageStoryContext) => {
     const element = host.current;
@@ -96,7 +97,7 @@ function SearchVisit({ visitor, path }: { visitor: 'Signed In' | 'Signed Out'; p
   }, []);
   return (
     <div ref={host} data-search-visit>
-      <PageStory visitor={visitor} path={path} onReady={onReady} />
+      <PageStory path={path} onReady={onReady} />
     </div>
   );
 }
@@ -133,13 +134,14 @@ async function openBookAndReturn(context: { canvasElement: HTMLElement }, activa
 }
 
 export const MemberBookReturn: Story = {
-  render: () => <SearchVisit visitor="Signed In" path={pagePaths['search-typed']} />,
+  globals: { visitor: 'member' },
+  render: () => <SearchVisit path={pagePaths['search-typed']} />,
   play: (context) => openBookAndReturn(context, 'keyboard'),
 };
 
 export const SameTitle: Story = {
   name: 'Distinguish a work from its edition',
-  render: () => <SearchVisit visitor="Signed In" path="/search?q=lighthouse" />,
+  render: () => <SearchVisit path="/search?q=lighthouse" />,
   play: async ({ canvasElement }) => {
     const {
       traversalSubjects: { namesake, original, creator },
@@ -168,8 +170,9 @@ export const SameTitle: Story = {
 };
 
 export const SameTitleShelves: Story = {
+  globals: { visitor: 'member' },
   name: 'Return to shelf options for the work and its edition',
-  render: () => <SearchVisit visitor="Signed In" path="/search?q=lighthouse" />,
+  render: () => <SearchVisit path="/search?q=lighthouse" />,
   play: async ({ canvasElement }) => {
     const {
       traversalSubjects: { namesake, original },
@@ -213,7 +216,7 @@ export const EmptyQuery: Story = {
     await searchStoryResults(context.canvasElement);
     await expect(searchStoryField(context.canvasElement)).toHaveValue('');
   },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-empty-query']} />,
+  render: () => <PageStory path={pagePaths['search-empty-query']} />,
 };
 
 async function emptyResults(context: { canvasElement: HTMLElement }) {
@@ -232,14 +235,15 @@ export const NoResults: Story = {
     const { results } = await emptyResults(context);
     await expect(results.queryByRole('link', { name: m.search_empty_book_family() })).toBeNull();
   },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-no-results']} />,
+  render: () => <PageStory path={pagePaths['search-no-results']} />,
 };
 
 const emptyBookParams = new URLSearchParams({ type: typedSearch.filterType, q: emptySearch.query });
 
 export const MemberNoResults: Story = {
+  globals: { visitor: 'member' },
   name: 'Member, broaden an empty Book search',
-  render: () => <SearchVisit visitor="Signed In" path={`/search?${emptyBookParams}`} />,
+  render: () => <SearchVisit path={`/search?${emptyBookParams}`} />,
   play: async (context) => {
     const { results } = await emptyResults(context);
     const { router, queryClient } = searchVisit(context.canvasElement);
@@ -275,7 +279,7 @@ export const Facets: Story = {
     await searchTypedReady(context);
     await expect(await openFacetControls(context, 'on-demand')).not.toBeChecked();
   },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-facets']} />,
+  render: () => <PageStory path={pagePaths['search-facets']} />,
 };
 
 export const ActiveFacet: Story = {
@@ -284,17 +288,17 @@ export const ActiveFacet: Story = {
     await openBookAndReturn(context, 'pointer');
     await expect(await openFacetControls(context, 'selected')).toBeChecked();
   },
-  render: () => <SearchVisit visitor="Signed Out" path={pagePaths['search-facet-active']} />,
+  render: () => <SearchVisit path={pagePaths['search-facet-active']} />,
 };
 
 export const TopRated: Story = {
   name: 'Sorted by rating',
   play: searchRatingReady,
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-rating']} />,
+  render: () => <PageStory path={pagePaths['search-rating']} />,
 };
 
 export const MixedCards: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira" prepareFixture={installActivityReturnFixture} />,
+  render: () => <PageStory path="/search?q=Mira" prepareFixture={installActivityReturnFixture} />,
   play: async (context) => {
     await pageReady(context);
     const results = await searchStoryResults(context.canvasElement);
@@ -306,7 +310,7 @@ export const MixedCards: Story = {
   },
 };
 export const MixedUnavailable: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20unavailable" />,
+  render: () => <PageStory path="/search?q=Mira%20unavailable" />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -315,7 +319,7 @@ export const MixedUnavailable: Story = {
   },
 };
 export const MixedPreparing: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20preparing" />,
+  render: () => <PageStory path="/search?q=Mira%20preparing" />,
   play: async (context) => {
     await pageReady(context);
     await expect(await within(context.canvasElement).findByText(m.search_reader_results_not_ready())).toBeVisible();
@@ -323,7 +327,7 @@ export const MixedPreparing: Story = {
 };
 
 export const FactualUnknownKind: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20facts" />,
+  render: () => <PageStory path="/search?q=Mira%20facts" />,
   play: async (context) => {
     await pageReady(context);
     const main = await searchStoryResults(context.canvasElement);
@@ -335,7 +339,7 @@ export const FactualUnknownKind: Story = {
   },
 };
 export const RestartRequired: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20restart&cursor=old%2B%2F%3D" />,
+  render: () => <PageStory path="/search?q=Mira%20restart&cursor=old%2B%2F%3D" />,
   play: async (context) => {
     await pageReady(context);
     const main = await searchStoryResults(context.canvasElement);
@@ -345,7 +349,7 @@ export const RestartRequired: Story = {
   },
 };
 export const ContinuedResults: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20continued&cursor=opaque-hits-page%2B%2F%3D" />,
+  render: () => <PageStory path="/search?q=Mira%20continued&cursor=opaque-hits-page%2B%2F%3D" />,
   play: async (context) => {
     await pageReady(context);
     const main = await searchStoryResults(context.canvasElement);
@@ -369,7 +373,7 @@ async function lastTypePage(canvasElement: HTMLElement) {
 }
 
 export const MoreKindMetadata: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira%20facts" />,
+  render: () => <PageStory path="/search?q=Mira%20facts" />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -399,7 +403,7 @@ export const MoreKindMetadata: Story = {
 export const SelectedAcrossTypePages: Story = {
   name: 'Types selected across pages',
   render: () => (
-    <SearchVisit visitor="Signed Out" path="/search?q=Mira%20facts&language=en&cursor=opaque-hits-page%2B%2F%3D" />
+    <SearchVisit path="/search?q=Mira%20facts&language=en&cursor=opaque-hits-page%2B%2F%3D" />
   ),
   play: async (context) => {
     await pageReady(context);
@@ -480,7 +484,7 @@ export const RestartTypeChoices: Story = {
 /** One complete order changes the route. Back restores the executed continuation. */
 export const SortNavigation: Story = {
   render: () => (
-    <SearchVisit visitor="Signed Out" path="/search?q=Mira%20continued&language=en&cursor=old-sort-hits%2B%2F%3D" />
+    <SearchVisit path="/search?q=Mira%20continued&language=en&cursor=old-sort-hits%2B%2F%3D" />
   ),
   play: async (context) => {
     await pageReady(context);
@@ -520,7 +524,7 @@ export const SortNavigation: Story = {
 };
 
 export const ResultFilters: Story = {
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-facet-active']} />,
+  render: () => <PageStory path={pagePaths['search-facet-active']} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(await searchStoryResults(context.canvasElement));
