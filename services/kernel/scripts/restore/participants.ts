@@ -43,6 +43,7 @@ import {
 } from '../../src/history/contract/index.ts';
 import { advanceLibraryErasure } from '../../src/library/erasure-participant.ts';
 import { advanceImportsErasure } from '../../src/imports/erasure.ts';
+import { createRatingRecoverySteps } from '../../src/rating/work-module.ts';
 import { acknowledgeSearchErasure, stepSearchErasure } from '../../src/search/erasure.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
 import type { WorkClient } from '../../src/work/client.ts';
@@ -176,6 +177,12 @@ export function restoreParticipants(
       client: maintenance.platformClient,
       env,
     });
+  // Borrow only the isolated counter. An absent credential cannot substitute
+  // for a completed participant, and frozen verification runs no page.
+  const rating =
+    maintenance && process.env.RESTORE_RATING_COUNTER_SECRET
+      ? createRatingRecoverySteps(main, { KERNEL_RATING_COUNTER_SECRET: process.env.RESTORE_RATING_COUNTER_SECRET })
+      : undefined;
   let authorization: ReturnType<typeof createWorkerAuthorization> | undefined;
   const mainPorts = receivingPorts(main, createAuthHistoryProofBindings(main), plan, 'main');
   const generation = plan.auth.incarnation;
@@ -251,7 +258,7 @@ export function restoreParticipants(
       // keep the next invocation on the same absent producer or consumer.
       if (turn % 2n === 1n) return advancePlatform(turn / 2n);
       const context = { pool: main, client: maintenance.client, env, clock: systemClock };
-      switch (Number((turn / 2n) % 10n)) {
+      switch (Number((turn / 2n) % (rating ? 13n : 10n))) {
         case 0:
           return advanceInstalledHistoryCoverage(main, maintenance.main);
         case 1:
@@ -273,8 +280,14 @@ export function restoreParticipants(
           return advanceDueLibraryResourceHistory(main, maintenance.main, systemClock);
         case 8:
           return advanceDueSemanticLinkHistory(main, maintenance.main);
-        default:
+        case 9:
           return advanceImportsErasure(main);
+        case 10:
+          return rating!.delivery();
+        case 11:
+          return rating!.terminal();
+        default:
+          return rating!.erasure();
       }
     },
     async home(partition: number, deadline: number) {

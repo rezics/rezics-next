@@ -204,7 +204,10 @@ and pending queues. No command starts a server, workflow executor, queue worker 
    its current family certificate and the dispositions of previous SDK deliveries.
    For frozen collection cleanup supply the isolated worker's `RESTORE_ROUTE_KEY`, `RESTORE_SESSION_KEYS`,
    `RESTORE_AUTH_ISSUER`, `RESTORE_AUTH_AUDIENCE` and `RESTORE_AUTH_JWKS_URL`. The worker loads only
-   these deployment settings and the receipt ring. Block production egress throughout recovery.
+   these deployment settings and the receipt ring for collection work. Set `RESTORE_RATING_COUNTER_SECRET`
+   from the isolated installation to advance admitted Rating deliveries, terminal dispatch and erasure
+   on separate turns. Without it the scheduler cannot advance those pages. Outstanding Rating evidence
+   still blocks promotion. Frozen verification never starts these services. Block production egress throughout recovery.
    The scheduler reads Main's
    nine-owner evidence, including its effects frontier, late items, retentions and resolutions. It requires
    separate Platform Access, Auth and local History and re-locks native family coverage. Provide the signed

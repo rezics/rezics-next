@@ -50,8 +50,9 @@ A failed page remains open. Its lease becomes due after 60 seconds, and other la
 
 Population-total work, pending epoch checks and full figure pages yield to the scheduler before
 publication continues. Each predecessor keeps its own durable cursor. A process restart resumes outstanding
-delivery through the same native commands. An isolated owner can call `createRatingDeliveryStep` with the
-borrowed pool and the configured counter secret to advance admitted work without launching a relay.
+delivery through the same native commands. The isolated restore scheduler calls `createRatingRecoverySteps`
+with the borrowed pool and isolated counter secret. It rotates delivery, terminal dispatch and local
+erasure pages on separate turns without launching a relay.
 An idle poll says only that no lane was due. Previously queued SDK work and missing original evidence
 still require independent resolution.
 

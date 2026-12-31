@@ -6,7 +6,8 @@ import { advanceDeliveryPage, nativeRatingEffect, singleRatingDelivery, type Rat
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { createNativeRatingCapabilities } from './adapters/native.ts';
 import { createRatingAggregateEffect } from './aggregate-effect.ts';
-import { startRatingErasure } from './erasure-worker.ts';
+import { advanceRatingErasure, startRatingErasure } from './erasure-worker.ts';
+import { advanceRatingTerminalDispatch } from './erasure-dispatch.ts';
 import { createClassificationBallotRelay } from './classification-ballot-projector.ts';
 import { createVoterEligibilityEffect } from './eligibility.ts';
 import { createPopulationTotalEffect } from './population-total.ts';
@@ -125,10 +126,15 @@ export function advanceRatingDelivery(
 }
 
 /** The isolated owner can advance already admitted originals without starting a worker or a relay. */
-export function createRatingDeliveryStep(pool: Pool, env: WorkContext['env']) {
+export function createRatingRecoverySteps(pool: Pool, env: WorkContext['env']) {
   const counter = createRatingCounter({ secret: counterSecret(env[RATING_COUNTER_SECRET_ENV]) });
-  const deliveries = ratingDeliveries({ pool, counter, capabilities: createNativeRatingCapabilities() });
-  return () => advanceDeliveryPage(pool, deliveries);
+  const capabilities = createNativeRatingCapabilities();
+  const deliveries = ratingDeliveries({ pool, counter, capabilities });
+  return {
+    delivery: () => advanceDeliveryPage(pool, deliveries),
+    terminal: () => advanceRatingTerminalDispatch(pool, counter, capabilities),
+    erasure: () => advanceRatingErasure(pool, capabilities),
+  };
 }
 
 function counterSecret(value: string | undefined): Uint8Array {
