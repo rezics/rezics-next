@@ -189,6 +189,28 @@ Only the ordinary save sends commands. Its confirmed steps, exact retries and co
 review keep their existing lifetime. For a draft opened from a filter, compare conflicts
 against that same manual window and return to the filtered read on save or cancel.
 
+### Optional Platform Agent
+
+The [selected-entry exchange](list-order-exchange.tsx) checks the current reader’s
+[hosted access](../../../ai/hosted-access.ts) without sending a brief. The
+[hosted task](../../../../../../packages/operations/src/inference.ts) uses a fresh ticket,
+the brief and only the selected positions and titles. The local revision binds the
+[ordinary List reply](../../../../../../packages/operations/src/agent-handoff-list.ts).
+Do not pass the approved whole-list request to inference. Switching paths retires the
+previous ticket.
+
+The reader inspects private titles and the full prompt before the free quote. Recheck
+the original page and, for filters, the same manual window before each quote, approval
+or exact retry, then before opening the native review and before adopting it. A changed
+selection or loss of access stops the next step. The provider never sees local evidence.
+The [hosted review](../../../ai/hosted-review.tsx) owns price, Wallet reference and
+settlement. While a charge is unresolved, closing the dialog returns to the payment.
+Hiding new offers in another tab retires an unused quote and preserves a submitted
+review. Stopping the wait preserves a reference until acknowledged. A replay supplies
+only a receipt. An unusable answer can still be charged. Keep suggestions in memory
+until the reader explicitly previews them. Only the ordinary editor can change or save
+the draft.
+
 ### Approved list reads
 
 Use the [personal list review host](../../../../../../examples/agents/list-review.md)

@@ -1,5 +1,10 @@
 import { WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
-import { inferencePrompt, inferencePromptFingerprint, type ShortlistTask } from '@rezics/operations/inference';
+import {
+  inferencePrompt,
+  inferencePromptFingerprint,
+  type ListOrderTask,
+  type ShortlistTask,
+} from '@rezics/operations/inference';
 import { openAIProvider } from '../../src/ai/provider.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
@@ -213,7 +218,7 @@ test('spending requires an installed, exact policy and an unrouted recipient', (
   }
 });
 
-test('paid comparisons require a current individual grant at discovery, quote and reservation, including retry', async () => {
+test('paid comparisons and list orders require a current individual grant at discovery, quote and reservation, including retry', async () => {
   const { binding, accountId, wallet, ledger, task: quoteTask, meter: direct, request: freshQuote } = await fixture();
   const model = 'fixture-2026-10-01';
   const meter = createNativeInferenceMeter(pool, {
@@ -247,14 +252,37 @@ test('paid comparisons require a current individual grant at discovery, quote an
       { number: 1, fact: 'unknown', reason: 'Length unknown.' },
     ],
   });
+  const list = {
+    purpose: 'list_order',
+    ticket: 'fa'.repeat(16),
+    request: 'Separate repeats.',
+    items: [
+      { number: 4, title: 'River' },
+      { number: 100, title: 'River' },
+    ],
+  } satisfies ListOrderTask;
+  const proposed = JSON.stringify({
+    version: 1,
+    ticket: list.ticket,
+    kind: 'list',
+    order: [100, 4].map((number) => ({ number, uncertain: true, reason: 'The titles are identical.' })),
+  });
   const prompts: string[] = [];
   const transport = (async (_url, init) => {
-    prompts.push(JSON.parse(String(init?.body)).input);
+    const prompt = JSON.parse(String(init?.body)).input;
+    prompts.push(prompt);
     return Response.json({
       model,
       object: 'response',
       status: 'completed',
-      output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text }] }],
+      output: [
+        {
+          type: 'message',
+          role: 'assistant',
+          status: 'completed',
+          content: [{ type: 'output_text', text: prompt === inferencePrompt(list) ? proposed : text }],
+        },
+      ],
       usage: { input_tokens: 300, output_tokens: 50, total_tokens: 350 },
     });
   }) as typeof fetch;
@@ -281,14 +309,14 @@ test('paid comparisons require a current individual grant at discovery, quote an
   const user = await accountToken({ accountId, clientId: WEBSITE_CLIENT_ID, scopes });
   const otherClient = await accountToken({ accountId, clientId: 'agent', scopes });
   const key = crypto.randomUUID();
-  const call = (path: string, body?: object, token = user) =>
+  const call = (path: string, body?: object, token = user, idempotencyKey = key) =>
     app.handle(
       new Request('http://kernel.test/v1/' + path, {
         method: body ? 'POST' : 'GET',
         headers: {
           authorization: 'Bearer ' + token,
           ...(body && { 'content-type': 'application/json' }),
-          ...(path === 'inference/run' && { 'idempotency-key': JSON.stringify(key) }),
+          ...(path === 'inference/run' && { 'idempotency-key': JSON.stringify(idempotencyKey) }),
         },
         ...(body && { body: JSON.stringify(body) }),
       }),
@@ -353,11 +381,31 @@ test('paid comparisons require a current individual grant at discovery, quote an
     text: null,
     receipt: answer.receipt,
   });
+  const orderRequest = { task: list, promptFingerprint: await inferencePromptFingerprint(inferencePrompt(list)) };
+  const price = await (await call('inference/quote', orderRequest)).json();
+  expect(price).toMatchObject({ purpose: list.purpose, promptFingerprint: orderRequest.promptFingerprint });
+  const orderApproval = { ...orderRequest, quoteId: price.quoteId, authorizedMaximum: price.maximum };
+  const orderKey = crypto.randomUUID();
+  const pay = (body = orderApproval) => call('inference/run', body, user, orderKey);
+  const changed = { ...list, items: [list.items[0]!, { number: 100, title: 'A new title' }] };
+  expect((await pay({ ...orderApproval, task: changed })).status).toBe(412);
+  await revoke('gate:economy');
+  expect((await pay()).status).toBe(403);
+  expect(prompts).toEqual([inferencePrompt(task)]);
+  await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:economy']);
+  const order = await (await pay()).json();
+  expect(order).toMatchObject({
+    replayed: false,
+    text: proposed,
+    receipt: { purpose: list.purpose, status: 'captured', cost: '1' },
+  });
+  expect(await (await pay()).json()).toEqual({ replayed: true, text: null, receipt: order.receipt });
   await revoke('gate:platform_agent');
   expect((await call('inference/run', approval)).status).toBe(403);
-  expect(prompts).toEqual([inferencePrompt(task)]);
-  expect(await meter.history({ accountId, deadline: Date.now() + 5000, limit: 1 })).toEqual({
-    entries: [answer.receipt],
+  expect((await pay()).status).toBe(403);
+  expect(prompts).toEqual([inferencePrompt(task), inferencePrompt(list)]);
+  expect(await meter.history({ accountId, deadline: Date.now() + 5000, limit: 2 })).toEqual({
+    entries: [order.receipt, answer.receipt],
     next: null,
   });
 }, 90_000);

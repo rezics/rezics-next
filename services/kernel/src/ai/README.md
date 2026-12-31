@@ -55,13 +55,23 @@ may still settle. Verify usage independently before resolving an uncertain reser
 
 ## Bounded operation
 
-The four tasks accept up to 1,000 request characters. A plan takes only that request.
+The five tasks accept up to 1,000 request characters. A plan takes only that request.
 An introduction adds one projected book. A comparison adds two to five numbered books.
 Feed tuning adds up to twenty numbered excerpts. All use the same
 [closed task contract](../../../../packages/operations/src/inference.ts). For a comparison,
 the book numbers must be a complete permutation. A reason must cite an available field or
 mark the evidence unknown. Only the reader can reorder the displayed matches, restore
 their original order or start a separate native queue change.
+
+`list_order` quotes only the reader's brief and 2–20 numbered titles, including titles on a
+private list. Each title has at most 180 characters. Page positions from 1 to 100 must
+increase, may skip positions and can name different occurrences of the same title.
+The request ticket binds the [List reply](../../../../packages/operations/src/agent-handoff-list.ts).
+No list ID, revision, filter, note, account or read permission goes to the provider.
+A fresh request uses the same individual gates, one quoted maximum and one reservation.
+The [editor](../../../../apps/web/src/library/collections/editor/README.md#suggested-list-order)
+validates the complete order and rechecks the local selection. Inference cannot read a
+collection, choose other entries, apply a move or save the draft.
 
 The [provider](provider.ts) allows at most 1 MiB for an encoded request, 512 KiB for a
 response and 16,384 UTF-16 units for the returned text.

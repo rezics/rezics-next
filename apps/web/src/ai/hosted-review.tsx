@@ -1,5 +1,6 @@
 import type { InferenceQuote, InferenceReceipt } from '@rezics/client/inference';
 import { inferencePrompt, inferencePromptFingerprint, type InferenceTask } from '@rezics/operations/inference';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -14,7 +15,7 @@ import type { HostedCommand, HostedResult } from './hosted-actions';
 export const HostedReviewActive = createContext<((active: boolean) => void) | null>(null);
 
 // A changing result window must not replace a request whose settlement is unknown.
-type Payment = { id: string; reveal: () => void };
+export type Payment = { id: string; reveal: () => void };
 const PaymentReview = createContext<{
   payment: Payment | null;
   track: (next: Payment | null) => void;
@@ -24,11 +25,22 @@ export function usePaymentPending() {
   return !!useContext(PaymentReview)?.payment;
 }
 
-export function HostedReviewGroup({ children }: { children: ReactNode }) {
+export function HostedReviewGroup({
+  children,
+  onPayment,
+}: {
+  children: ReactNode;
+  onPayment?: (payment: Payment | null) => void;
+}) {
   const [payment, track] = useState<Payment | null>(null);
+  useLayoutEffect(() => {
+    if (!onPayment || !payment) return;
+    onPayment(payment);
+    return () => onPayment(null);
+  }, [onPayment, payment]);
   return (
     <PaymentReview value={{ payment, track }}>
-      {payment && (
+      {payment && !onPayment && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 border-b pb-1 text-sm" role="status">
           <p>{m.ai_hosted_keep()}</p>
           <Button type="button" variant="link" onClick={payment.reveal} className="min-h-11 px-0">
@@ -58,6 +70,7 @@ type ReviewProps = HostedSession & {
   task: InferenceTask;
   accept: (text: string) => boolean;
   back?: () => void;
+  unavailableMessage?: string | undefined;
 };
 
 const reviewButton =
@@ -213,7 +226,7 @@ export function HostedPrompt({ prompt }: { prompt: string }) {
   );
 }
 
-export function HostedReview({ accountId, task, request, current, accept, back }: ReviewProps) {
+export function HostedReview({ accountId, task, request, current, accept, back, unavailableMessage }: ReviewProps) {
   const prompt = inferencePrompt(task);
   const [review, setReview] = useState<Review>({ kind: 'ready' });
   const [busy, setBusy] = useState<'run' | 'quote' | null>(null);
@@ -351,7 +364,14 @@ export function HostedReview({ accountId, task, request, current, accept, back }
       {review.kind !== 'receipt' &&
         review.kind !== 'unavailable' &&
         review.kind !== 'unconfirmed' &&
-        review.kind !== 'stale' && <HostedPrompt prompt={prompt} />}
+        review.kind !== 'stale' &&
+        (task.purpose === 'list_order' ? (
+          <NativeDisclosure label={m.feeds_ai_preview()}>
+            <HostedPrompt prompt={prompt} />
+          </NativeDisclosure>
+        ) : (
+          <HostedPrompt prompt={prompt} />
+        ))}
       <div
         ref={result}
         tabIndex={-1}
@@ -368,7 +388,9 @@ export function HostedReview({ accountId, task, request, current, accept, back }
           </div>
         ) : review.kind === 'unavailable' || review.kind === 'stale' ? (
           <div>
-            <p role="status">{review.kind === 'stale' ? m.ai_hosted_stale() : m.ai_hosted_unavailable()}</p>
+            <p role="status">
+              {review.kind === 'stale' ? m.ai_hosted_stale() : (unavailableMessage ?? m.ai_hosted_unavailable())}
+            </p>
             <WalletLink />
           </div>
         ) : price && amount ? (

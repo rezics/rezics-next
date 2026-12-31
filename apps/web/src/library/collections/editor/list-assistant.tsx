@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { HandoffExchange } from '../../../ai/handoff';
+import { HostedReviewGroup, type Payment } from '../../../ai/hosted-review';
 import { m } from '../../../paraglide/messages.js';
 import { isPlatformClosedError } from '../../../session/reading-policy';
 import type { CollectionMember } from '../../reads';
@@ -27,6 +27,7 @@ import {
   type OrderEntry,
   type ReadOrderPage,
 } from './list-order';
+import { ListOrderExchange } from './list-order-exchange';
 import { ListOrderHost } from './list-order-host';
 import { OrderReview } from './list-order-review';
 
@@ -43,6 +44,7 @@ export function ListAssistant(props: Props) {
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [basis, setBasis] = useState<Props>();
+  const [payment, setPayment] = useState<Payment | null>(null);
   const open =
     !!basis &&
     basis.source === props.source &&
@@ -75,21 +77,25 @@ export function ListAssistant(props: Props) {
         open={open}
         title={name}
         description={props.source.title}
-        closeLabel={m.library_collection_cancel()}
+        closeLabel={payment ? m.ai_hosted_return() : m.library_collection_cancel()}
         finalFocus={() => opener.current ?? false}
         onOpenChange={(visible) => {
-          if (!visible) setBasis(undefined);
+          if (visible) return;
+          if (payment) payment.reveal();
+          else setBasis(undefined);
         }}
       >
         {open && (
-          <OrderSession
-            {...basis}
-            apply={(page, order) => {
-              if (!basis.current() || !basis.apply(page, order)) return false;
-              setBasis(undefined);
-              return true;
-            }}
-          />
+          <HostedReviewGroup onPayment={setPayment}>
+            <OrderSession
+              {...basis}
+              apply={(page, order) => {
+                if (!basis.current() || !basis.apply(page, order)) return false;
+                setBasis(undefined);
+                return true;
+              }}
+            />
+          </HostedReviewGroup>
         )}
       </ResponsiveDialog>
     </>
@@ -242,6 +248,41 @@ function OrderSession({ source, members, selected, read, current, apply }: Props
       />
     );
   const context = listContext(source.revision, request);
+  const titles = request.length > 0 && (
+    <NativeDisclosure label={m.ai_handoff_list_selected()}>
+      <ol className="grid gap-1">
+        {context.items.map(({ number, title }) => (
+          <li key={number}>
+            {number}. <bdi>{title}</bdi>
+          </li>
+        ))}
+      </ol>
+    </NativeDisclosure>
+  );
+  const controls = (
+    <div className="flex flex-wrap gap-2 border-t pt-2">
+      {request.length > 0 && (
+        <Button type="button" className="ui-control" variant="outline" onClick={() => setHost(!host)}>
+          {host
+            ? m.ai_handoff_list_selected_only()
+            : filtered
+              ? m.ai_handoff_list_all_filtered()
+              : m.ai_handoff_list_all()}
+        </Button>
+      )}
+      <Button
+        type="button"
+        className="ui-control"
+        variant="ghost"
+        onClick={() => {
+          setRequest(undefined);
+          setHost(false);
+        }}
+      >
+        {m.ai_handoff_list_choose()}
+      </Button>
+    </div>
+  );
   return (
     <div className="grid min-w-0 gap-2 wrap-anywhere">
       <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold outline-none">
@@ -251,58 +292,36 @@ function OrderSession({ source, members, selected, read, current, apply }: Props
             ? m.ai_handoff_list_count({ count: request.length, total: source.memberCount })
             : m.library_collection_selection_count({ count: request.length })}
       </h3>
-      {request.length > 0 && (
-        <NativeDisclosure label={m.ai_handoff_list_selected()}>
-          <ol className="grid gap-1">
-            {context.items.map(({ number, title }) => (
-              <li key={number}>
-                {number}. <bdi>{title}</bdi>
-              </li>
-            ))}
-          </ol>
-        </NativeDisclosure>
-      )}
       {host ? (
-        <ListOrderHost
-          source={source}
-          entries={request}
-          current={current}
-          onReview={(order) => setReview({ selection: request, order })}
-        />
-      ) : (
         <>
-          <p className="text-muted-foreground">{m.ai_handoff_list_privacy()}</p>
-          <HandoffExchange
-            context={context}
+          {titles}
+          <ListOrderHost
+            source={source}
+            entries={request}
             current={current}
-            onReview={(proposal) => {
-              if (current() && proposal.kind === 'list') setReview({ selection: request, order: proposal.order });
-            }}
+            onReview={(order) => setReview({ selection: request, order })}
           />
+          {controls}
         </>
-      )}
-      <div className="flex flex-wrap gap-2 border-t pt-2">
-        {request.length > 0 && (
-          <Button type="button" className="ui-control" variant="outline" onClick={() => setHost(!host)}>
-            {host
-              ? m.ai_handoff_list_selected_only()
-              : filtered
-                ? m.ai_handoff_list_all_filtered()
-                : m.ai_handoff_list_all()}
-          </Button>
-        )}
-        <Button
-          type="button"
-          className="ui-control"
-          variant="ghost"
-          onClick={() => {
-            setRequest(undefined);
-            setHost(false);
+      ) : (
+        <ListOrderExchange
+          titles={titles}
+          context={context}
+          current={current}
+          viewer={source.provenance?.viewerId}
+          verify={async () => {
+            try {
+              const latest = await verify(window.visit, generation.current);
+              return latest && current() && sameOrderWindow(window.page, latest) ? 'ready' : 'changed';
+            } catch (error) {
+              return isNotFound(error) || isRedirect(error) || isPlatformClosedError(error) ? 'changed' : 'failed';
+            }
           }}
+          onReview={(order) => setReview({ selection: request, order })}
         >
-          {m.ai_handoff_list_choose()}
-        </Button>
-      </div>
+          {controls}
+        </ListOrderExchange>
+      )}
     </div>
   );
 }

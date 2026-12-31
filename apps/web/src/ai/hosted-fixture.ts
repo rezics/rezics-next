@@ -19,6 +19,25 @@ function answer(task: InferenceTask, invalid: boolean) {
         unread: 'prefer',
       },
     };
+  if (task.purpose === 'list_order') {
+    return {
+      version: 1,
+      kind: 'list',
+      ticket,
+      order: task.items.toReversed().map(({ number, title }, index) => {
+        const repeat = task.items.some((entry) => entry.number !== number && entry.title === title);
+        return {
+          number,
+          uncertain: repeat,
+          reason: repeat
+            ? index === 0
+              ? 'Start with the later reading. The titles alone cannot distinguish these visits.'
+              : 'Compare this visit with the other readings of the same work.'
+            : 'Use a different title to separate two readings.',
+        };
+      }),
+    };
+  }
   if (task.purpose === 'book_shortlist')
     return {
       ticket,
@@ -65,13 +84,13 @@ export function useHostedFixture(scenario: Scenario) {
         model: 'gpt-5.4-mini-2026-03-17',
         purpose: command.task.purpose,
         priceVersion: '2026-06',
-        maximum: '62',
+        maximum: command.task.purpose === 'list_order' ? '431' : '62',
         assetId: scenario === 'held' ? 'TEST-READING-CREDIT-EXPERIMENTAL-2026-EXTENDED' : 'TEST-CREDIT',
         scale: 4,
         inputPerMillion: '7500',
         outputPerMillion: '45000',
-        maxInputTokens: 2048,
-        maxOutputTokens: 1024,
+        maxInputTokens: command.task.purpose === 'list_order' ? 32768 : 2048,
+        maxOutputTokens: command.task.purpose === 'list_order' ? 4096 : 1024,
         expiresAt: new Date(Date.now() + (scenario === 'expired' && !quote.current ? -1 : 300_000)).toISOString(),
       };
       return { kind: 'quoted', quote: quote.current };

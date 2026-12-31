@@ -4,7 +4,7 @@ import {
   type AgentHandoffContext,
   type AgentHandoffProposal,
 } from '@rezics/operations/agent-handoff';
-import { inferenceReplyLimit } from '@rezics/operations/inference';
+import { inferenceReplyLimit, isInferenceTask, type ListOrderTask } from '@rezics/operations/inference';
 import { isCollectionTarget } from '@rezics/operations/resource';
 import { parseTemplateJson } from '../../../templates/portable';
 import { LIBRARY_PAGE_LIMIT } from '../../read-query';
@@ -105,6 +105,27 @@ export function sameOrderWindow(before: EditableCollectionPage, after: EditableC
 
 export function listContext(revision: number, entries: readonly OrderEntry[]): ListContext {
   return { kind: 'list', revision, items: entries.map(({ number, title }) => ({ number, title })) };
+}
+
+// The brief and this exact projection go to quote and approval. Only the local handoff has a revision.
+export function listOrderTask(context: ListContext, brief: string, ticket: string) {
+  const task: ListOrderTask = {
+    purpose: 'list_order',
+    ticket,
+    request: brief.trim(),
+    items: context.items.map(({ number, title }) => ({ number, title })),
+  };
+  return isInferenceTask(task) ? task : null;
+}
+
+export function readHostedOrder(task: ListOrderTask, revision: number, input: string) {
+  if (input.length > inferenceReplyLimit) return;
+  const { ticket, request, items } = task;
+  const reply = readHandoffReply(
+    { version: 1, ticket, request, context: { kind: 'list', revision, items } },
+    parseTemplateJson(input),
+  );
+  return reply?.kind === 'list' ? reply.order : undefined;
 }
 
 /** Checked entries fill only their own slots. The other positions, including skipped repeats, stay fixed. */
