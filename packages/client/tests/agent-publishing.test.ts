@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '../src/agent/index.ts';
+import { agentToken } from './agent-token.ts';
 
 test('a publisher is host-bound, retries the same document across processes and stops on withdrawal', async () => {
   const id = () => Bun.randomUUIDv7();
   const executor = id();
+  const token = agentToken(executor);
   const publishingAs = { accountId: id(), grantId: id() };
   const authorId = publishingAs.accountId;
   const placeId = id();
@@ -23,7 +25,7 @@ test('a publisher is host-bound, retries the same document across processes and 
   const origin = 'https://kernel.test';
   const fetcher = (async (url, init) => {
     const request = new Request(url, init);
-    expect(request.headers.get('authorization')).toBe('Bearer agent-only');
+    expect(request.headers.get('authorization')).toBe('Bearer ' + token);
     if (request.method === 'GET') {
       expect(request.url).toBe(origin + '/v1/accounts/' + authorId + '/publishing-grants/' + publishingAs.grantId);
       return Response.json({
@@ -49,7 +51,7 @@ test('a publisher is host-bound, retries the same document across processes and 
   const options = {
     origin,
     accountId: executor,
-    token: async () => 'agent-only',
+    token: async () => token,
     fetch: fetcher,
     topics: ['publishing'] as const,
   };
@@ -77,6 +79,20 @@ test('a publisher is host-bound, retries the same document across processes and 
   }
   expect(sent[0]).toEqual(sent[1]);
   expect(JSON.parse(sent[0]!)).toMatchObject({ publishingAs, parentId });
+  // The author token cannot replace the contributor's between grant lookup and submission.
+  const attempts: string[] = [];
+  const switched = rezicsAgent({
+    ...options,
+    publishingAs,
+    access: 'publish',
+    token: async () => (attempts.length ? agentToken(authorId) : token),
+    fetch: (async (input, init) => {
+      attempts.push(new Request(input, init).method);
+      return fetcher(input, init);
+    }) as typeof fetch,
+  });
+  await expect(switched.call('discussion_publish', input)).rejects.toThrow();
+  expect(attempts).toEqual(['GET']);
   status = 'revoked';
   await expect(run().call('discussion_publish', input)).rejects.toThrow('unavailable');
   expect(sent).toHaveLength(2);

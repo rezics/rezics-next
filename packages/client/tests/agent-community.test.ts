@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { agentAccount } from './agent-token.ts';
 import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { PAGE_GLOBAL_CONTEXT as global } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
@@ -9,7 +10,7 @@ import { json } from './recording-client.ts';
 const id = () => Bun.randomUUIDv7();
 const origin = 'https://kernel.test';
 const accountId = id();
-const owner = { origin, accountId, token: 'test-only' };
+const owner = { origin, ...agentAccount(accountId) };
 const topics = ['community'] as const;
 const selected = { ...owner, topics };
 const draft = { ...selected, access: 'draft' as const };
@@ -296,7 +297,7 @@ test('one host-approved reply binds the parent revision and author across retrie
   const apply = 'discussion_publish_own';
   await expect(rezicsAgent({ ...selected, access: 'publish', fetch }).call(apply, { change })).rejects.toThrow();
   await expect(rezicsAgent({ ...host, access: 'draft' }).call(apply, { change })).rejects.toThrow();
-  expect(() => rezicsAgent({ ...host, accountId: id() })).toThrow();
+  expect(() => rezicsAgent({ ...host, ...agentAccount(id()) })).toThrow();
   expect(() => rezicsAgent({ ...host, origin: 'https://other.test' })).toThrow();
   expect(() => rezicsAgent({ ...host, communitySelection: { ...communitySelection, expiresAt: Date.now() } })).toThrow(
     'approval time',

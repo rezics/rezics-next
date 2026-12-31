@@ -4,15 +4,7 @@ import { withManualTokenGuard } from './manual-host.ts';
 import { changeReads, changesTools } from './changes.ts';
 import { fingerprint } from './rule-contract.ts';
 import { ruleReads, rulesTools } from './rules.ts';
-import {
-  AgentError,
-  closed,
-  dispatcher,
-  manualAgentToken,
-  tool,
-  type AgentContext,
-  type AgentOptions,
-} from './runtime.ts';
+import { AgentError, closed, dispatcher, tool, type AgentContext, type AgentOptions } from './runtime.ts';
 import {
   changed,
   checkSource,
@@ -45,26 +37,11 @@ type Selection = { name: string; store: WatchStore };
 type Decision = 'acknowledge' | 'review' | 'gap' | number[];
 type Slot = Selection & { watchId: string | null; operations: readonly string[] };
 
-// Scope the existing token-provider convention to a single account, including across refresh.
-// Kernel still authenticates each request. Never reflect an invalid token or provider exception.
 function connection(options: AgentOptions): AgentOptions {
   if (options.personalSession) return { ...options, access: 'read' };
   const { token, accountId } = options;
   if (!token || !accountId || !options.origin) unavailable();
-  if (typeof token === 'string') return withManualTokenGuard({ ...options, access: 'read' });
-  return {
-    ...options,
-    access: 'read',
-    token: async () => {
-      let value;
-      try {
-        value = await token();
-      } catch {
-        return unavailable();
-      }
-      return manualAgentToken(accountId, value);
-    },
-  };
+  return withManualTokenGuard({ ...options, access: 'read' });
 }
 
 function recovery(detail: ReturnType<AgentError['toJSON']> | undefined) {

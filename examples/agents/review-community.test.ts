@@ -13,10 +13,11 @@ import { join } from 'node:path';
 import { rezicsAgent, type CommunitySelection } from '@rezics/client/agent';
 import { optionsFromEnvironment } from './environment.ts';
 import { reviewCommunity } from './review-community.ts';
+import { agentToken } from '../../packages/client/tests/agent-token.ts';
 
 const origin = 'https://kernel.test';
 const accountId = Bun.randomUUIDv7();
-const token = 'fixture.' + Buffer.from(JSON.stringify({ sub: accountId })).toString('base64url') + '.fixture';
+const token = agentToken(accountId);
 const env = {
   REZICS_ORIGIN: origin,
   REZICS_ACCOUNT_ID: accountId,

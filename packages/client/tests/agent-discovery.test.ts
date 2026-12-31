@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '../src/agent/index.ts';
+import { agentAccount } from './agent-token.ts';
 
 test('a shared field keeps both meanings and suggests only readers enabled in this host', async () => {
   const local = rezicsAgent({ topics: ['api'] });
@@ -41,10 +42,10 @@ test('exact contract reads use the current viewer and cannot retain a permission
     'x-required-exposures': requiredExposures,
   };
   let visible = true;
+  const account = agentAccount();
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...account,
     topics: ['api'],
     fetch: (async (input, init) => {
       const request = new Request(input, init);
@@ -83,7 +84,7 @@ test('exact contract reads use the current viewer and cannot retain a permission
   for (const req of requests) {
     expect(req.method).toBe('GET');
     expect(req.redirect).toBe('error');
-    expect(req.headers.get('authorization')).toBe('Bearer test-only');
+    expect(req.headers.get('authorization')).toBe('Bearer ' + account.token);
   }
 });
 

@@ -70,7 +70,20 @@ for file and package reads. Web, CLI and the Subjects tools use one typed transp
 
 Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
-from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`
+from the public site sources and exposes the same schemas as the CLI.
+
+When passing `accountId` and `token`, use an access JWT whose `sub` matches the account and whose
+`exp` is still in the future. For delegated publishing, this account is the contributor. The author
+belongs in `publishingAs`. Kernel verifies the signature and permissions on every request.
+
+A token provider can renew credentials for the same account. Cache a valid token in the host.
+The dispatcher asks for it before each request. Private tools also check before acting and before
+delivering results. A host that reviews or logs calls adds one check before review or logging
+and another after a return log callback. Local guides and schema inspection never call the provider.
+On a change of reader, create a new dispatcher. If a result was withheld after a write, check
+the current state before retrying with the original key and payload.
+
+Select `topics: ['feeds']`
 for [curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model) and [Feed configuration](../../examples/agents/README.md#edit-private-feeds-and-sidebar-groups).
 The `feed_read` tool projects compact previews from one `client.feedItems.get` result. A Subject
 recommendation keeps the Subject destination and the selected Post identity, revision and language.

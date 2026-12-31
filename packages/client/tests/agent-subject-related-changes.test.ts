@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { checkChanges, rezicsAgent } from '../src/agent/index.ts';
+import { agentToken } from './agent-token.ts';
 
 const uuid = () => crypto.randomUUID();
 const accountId = uuid();
@@ -79,7 +80,7 @@ function fixture() {
     origin: 'https://kernel.test',
     topics: ['changes'],
     accountId,
-    token: 'test-only',
+    token: agentToken(accountId),
     fetch: (async (input, init) => {
       const url = new URL(new Request(input, init).url);
       requests.push(url);
@@ -181,7 +182,7 @@ test('an authored Book needs the exact credit between holder reads, even beyond 
     origin: 'https://kernel.test',
     topics: ['changes'],
     accountId,
-    token: 'test-only',
+    token: agentToken(accountId),
     fetch: (async (input, init) => {
       const url = new URL(new Request(input, init).url);
       if (url.pathname.endsWith('/' + author.id)) return Response.json(item(author));

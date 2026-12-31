@@ -6,12 +6,13 @@ import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { rezicsAgent, type PersonalAgentSession } from '../src/agent/index.ts';
 import * as hostedBook from '../src/hosted-book.ts';
 import { json } from './recording-client.ts';
+import { agentAccount, agentToken } from './agent-token.ts';
 
 function routed() {
   const id = Bun.randomUUIDv7();
   return id.slice(0, 24) + 'b00c' + id.slice(28);
 }
-const host = { origin: 'https://kernel.test', accountId: routed(), token: 'test-only' };
+const host = { origin: 'https://kernel.test', ...agentAccount(routed()) };
 const topics = ['studio'] as const;
 const catalogueId = routed();
 const documentId = routed();
@@ -197,13 +198,13 @@ test('a retained comparison pages one change index, refreshes both disclosures a
 test('an expired visit and a different digest cannot expose retained blocks or trigger an implicit full read', async () => {
   const save = saved(revisionId, 'Original.');
   const pin = { ...address, revisionId, sha256: save.sha256 };
-  const { sent, agent, fetch } = transport(
+  const { sent, fetch } = transport(
     json(200, save),
     evidence({ ...save, sha256: saved(revisionId, 'Different.').sha256 }),
     json(200, save),
     json(200, save),
   );
-  const { call } = agent('read');
+  const { call } = rezicsAgent({ ...host, topics, fetch, token: async () => agentToken(host.accountId) });
   const first = (await call('studio_document', pin)) as { visit: string };
   const next = { ...pin, fromBlock: 20, visit: first.visit };
   await expect(call('studio_document', next)).rejects.toThrow('selection');

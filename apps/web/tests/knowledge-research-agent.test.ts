@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { rezicsAgent } from '@rezics/client/agent';
 import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { researchDraft } from '../src/knowledge/research/draft';
+import { agentAccount } from '../../../packages/client/tests/agent-token.ts';
 
 test('a host saves two judgments on different passages of one publication without losing anchors or audience protection', async () => {
   const notebookId = Bun.randomUUIDv7();
@@ -34,8 +35,7 @@ test('a host saves two judgments on different passages of one publication withou
   const host = rezicsAgent({
     topics: ['knowledge'],
     origin: 'https://kernel.test',
-    accountId: Bun.randomUUIDv7(),
-    token: 'test-only',
+    ...agentAccount(Bun.randomUUIDv7()),
     access: 'draft',
     fetch: (async (input, init) => {
       const request = new Request(input, init);

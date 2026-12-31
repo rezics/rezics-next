@@ -14,6 +14,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { emptyReadingPlan, type ReadingPlan } from '@rezics/operations/reading-choice';
 import type { ReadingSignals } from '@rezics/operations/reading-signals';
 import { json } from './recording-client.ts';
+import { agentAccount } from './agent-token.ts';
 
 const work = '01951e0a-0001-7000-8000-000000000001';
 const imported = '01951e0a-0001-7000-8000-000000000002';
@@ -327,11 +328,11 @@ test('the agent bookshelf keeps status-only imports, completed sessions and a pu
       },
     });
   }
+  const account = agentAccount();
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
     topics: ['reading'],
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...account,
     fetch: (async (input, init) => {
       const request = new Request(input, init);
       requests.push(request);
@@ -362,7 +363,7 @@ test('the agent bookshelf keeps status-only imports, completed sessions and a pu
   expect(JSON.stringify(result)).not.toContain('Private receipt');
   expect(
     requests.every(
-      (request) => request.method === 'GET' && request.headers.get('authorization') === 'Bearer test-only',
+      (request) => request.method === 'GET' && request.headers.get('authorization') === 'Bearer ' + account.token,
     ),
   ).toBeTrue();
   requests.length = 0;

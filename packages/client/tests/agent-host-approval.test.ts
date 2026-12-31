@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
 import {
   rezicsAgent,
   reviewAgentProposal,
@@ -7,6 +7,7 @@ import {
   type AgentPolicy,
   type PersonalAgentSession,
 } from '../src/agent/index.ts';
+import { agentToken } from './agent-token.ts';
 
 const accountId = crypto.randomUUID();
 const origin = 'https://kernel.test';
@@ -27,6 +28,30 @@ const paired = (send: () => Response): PersonalAgentSession => ({
   fetch: (async () => send()) as typeof fetch,
   isActive: () => true,
   allows: () => true,
+});
+
+test('a direct SDK grant must match the access JWT and expire even while a write is in flight', async () => {
+  const exp = Math.floor(Date.now() / 1000) + 30;
+  const options = { origin, accountId, topics, access: 'draft' } as const;
+  for (const token of [agentToken(crypto.randomUUID()), agentToken(accountId, 1), 'opaque'])
+    expect(() => rezicsAgent({ ...options, token })).toThrow('matching access token');
+  const log: AgentActivity[] = [];
+  const agent = rezicsAgent({
+    ...options,
+    token: agentToken(accountId, exp),
+    host: { observe: (event) => log.push(event) },
+    fetch: (async () => {
+      setSystemTime(new Date(exp * 1000));
+      return Response.json({ notebookId: crypto.randomUUID(), structureRevisionId: crypto.randomUUID() });
+    }) as typeof fetch,
+  });
+  try {
+    await expect(agent.call(notebook, create)).rejects.toThrow('Reconcile');
+    expect(log.map(({ phase }) => phase)).toEqual(['started', 'withheld']);
+    expect(agent.permissions).toEqual([]);
+  } finally {
+    setSystemTime();
+  }
 });
 
 test('a paired connection alone cannot change a notebook or be mixed with another transport', async () => {
@@ -103,7 +128,7 @@ test('only the full reviewed command crosses an asynchronous host decision', asy
     accountId,
     origin,
     topics,
-    token: 'test',
+    token: agentToken(accountId),
     access: 'draft',
     fetch: (async (input, init) => {
       bodies.push(await new Request(input, init).json());

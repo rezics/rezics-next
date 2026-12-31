@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { rezicsAgent } from '@rezics/client/agent';
 import { loadPolicy, localAgentHost, recentActivity } from './access.ts';
 import { prepareApproval } from './approve.ts';
+import { agentToken } from '../../packages/client/tests/agent-token.ts';
 
 test('terminal review uses the connection identity and cannot follow an assignment into another task', () => {
   const personalSession = {
@@ -62,7 +63,7 @@ test('a running host stops using a replaced approval even if the new file still 
     expect(() => loadPolicy(path)).toThrow('private');
     chmodSync(path, 0o600);
     const host = localAgentHost(path, activity)!;
-    const agent = rezicsAgent({ origin, accountId, host, topics: ['api'], token: 'test' });
+    const agent = rezicsAgent({ origin, accountId, host, topics: ['api'], token: agentToken(accountId) });
     await agent.call('rezics_destinations', {});
     const events = recentActivity(activity);
     expect(events.map(({ phase }) => phase)).toEqual(['started', 'returned']);

@@ -43,7 +43,7 @@ export class AgentError extends Error {
   }
 }
 
-/** Catch a stale terminal credential before opening private tools. Kernel still verifies and authorizes the JWT. */
+/** Check a host's account binding locally. Kernel still verifies and authorizes the JWT. */
 export function manualAgentToken(accountId: string | undefined, token: string): string {
   manualAgentTokenExpiry(accountId, token);
   return token;
@@ -56,9 +56,11 @@ export function manualAgentTokenExpiry(accountId: string | undefined, token: str
       accountId &&
       Value.Check(id, accountId) &&
       sub === accountId &&
-      (exp === undefined || (Number.isFinite(exp) && exp > Date.now() / 1000))
+      typeof exp === 'number' &&
+      Number.isSafeInteger(exp) &&
+      exp > Date.now() / 1000
     )
-      return exp === undefined ? Infinity : Math.floor(exp * 1000);
+      return exp * 1000;
   } catch {
     // Never expose token contents or decoder diagnostics.
   }
@@ -143,6 +145,7 @@ export function result<T>(response: { status: number; data: T | null }): T {
 export interface AgentOptions {
   origin?: string;
   accountId?: string;
+  /** Access JWT for this account. A renewing provider must keep the same reader through delivery. */
   token?: string | (() => Promise<string>);
   /** A paired, request-signing transport is mutually exclusive with raw credentials. */
   personalSession?: PersonalAgentSession;
@@ -229,8 +232,35 @@ export function reviewAgentProposal(proposal: unknown, tools: readonly AgentTool
   });
 }
 
+function credential(accountId: string | undefined, token: AgentOptions['token']) {
+  if (typeof token !== 'function') {
+    const expiresAt = accountId && token !== undefined ? manualAgentTokenExpiry(accountId, token) : Infinity;
+    return { token, expiresAt };
+  }
+  const renew = async () => {
+    let value: string | undefined;
+    try {
+      value = await token();
+    } catch {
+      // Provider exceptions can contain credentials, including those thrown as AgentError.
+    }
+    if (typeof value !== 'string' || !value)
+      throw new AgentError('Account authentication required.', {
+        code: 'authentication_required',
+        next: 'check_access',
+      });
+    return { value, expiresAt: accountId ? manualAgentTokenExpiry(accountId, value) : Infinity };
+  };
+  return { token: renew, expiresAt: Infinity };
+}
+
 /** One session, one trusted Kernel origin and one viewer. A tool can never supply transport options. */
-function connect(address: string, options: AgentOptions, current: () => boolean) {
+function connect(
+  address: string,
+  options: AgentOptions,
+  current: () => boolean,
+  token: ReturnType<typeof credential>['token'],
+) {
   let url: URL;
   try {
     url = new URL(address);
@@ -248,7 +278,6 @@ function connect(address: string, options: AgentOptions, current: () => boolean)
   )
     throw new AgentError('Expected an HTTPS Kernel origin or a loopback development origin.');
   const transport = options.personalSession?.fetch.bind(options.personalSession) ?? options.fetch ?? globalThis.fetch;
-  const token = options.token;
   return createKernelClient(url.origin, {
     ...(typeof token === 'string' && token ? { headers: { authorization: 'Bearer ' + token } } : {}),
     fetch: (async (input, init) => {
@@ -258,15 +287,16 @@ function connect(address: string, options: AgentOptions, current: () => boolean)
       // A bounded source can stop sibling lookups, including during host authentication.
       const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       caller?.throwIfAborted();
+      let expiresAt = Infinity;
       if (typeof token === 'function') {
-        const value = await token();
+        const renewed = await token();
         caller?.throwIfAborted();
-        if (!value) throw new AgentError('Account authentication required.');
-        headers.set('authorization', 'Bearer ' + value);
+        expiresAt = renewed.expiresAt;
+        headers.set('authorization', 'Bearer ' + renewed.value);
       }
-      if (!current()) throw noGrant();
+      if (!current() || Date.now() >= expiresAt) throw noGrant();
       const timeout = AbortSignal.timeout(30000);
-      return transport(input, {
+      const response = await transport(input, {
         ...init,
         headers,
         cache: 'no-store',
@@ -274,6 +304,8 @@ function connect(address: string, options: AgentOptions, current: () => boolean)
         credentials: 'omit',
         signal: caller ? AbortSignal.any([caller, timeout]) : timeout,
       });
+      if (Date.now() >= expiresAt) throw withheld();
+      return response;
     }) as typeof fetch,
   });
 }
@@ -311,11 +343,20 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
   if (accountId && !Value.Check(id, accountId)) throw new AgentError('Invalid account ID.');
   if (access !== 'read' && access !== 'draft' && access !== 'publish')
     throw new AgentError('Choose read, draft or publish access.');
-  const grant = agentAuthority(origin, accountId, paired, host);
+  const { token: bearer, expiresAt } = credential(accountId, token);
+  const grant = agentAuthority(origin, accountId, paired, host, expiresAt);
   if (!grant?.current()) throw noGrant();
   const authority = grant;
   const observe = host?.observe?.bind(host);
-  const client = origin ? connect(origin, options, authority.current) : undefined;
+  const client = origin ? connect(origin, options, authority.current, bearer) : undefined;
+  const verifyReader =
+    accountId && typeof bearer === 'function'
+      ? async () => {
+          if (!authority.current()) throw noGrant();
+          const renewed = await bearer();
+          if (!authority.current() || Date.now() >= renewed.expiresAt) throw noGrant();
+        }
+      : undefined;
   const allowed = new Map<string, AgentTool>();
   const accepts = new Map<string, (input: unknown) => boolean>();
   const byOperation = new Map<string, string[]>();
@@ -395,6 +436,9 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
     },
     async call(name: string, input: unknown) {
       const entry = lookup(name);
+      // A private operation can use local state without a request. Check both sides of that
+      // operation without sampling a provider for discovery, guides or other local tools.
+      const checkReader = entry.access === 'local' || entry.access === 'read' ? undefined : verifyReader;
       const callId = observe ? crypto.randomUUID() : '';
       const record = async (phase: AgentActivity['phase']) => {
         try {
@@ -409,17 +453,20 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
         }
       };
       let started = false;
+      let completed = false;
       try {
         // Preserve one input across host review and dispatch, even with an async consent dialog.
-        const request = host ? structuredClone(input) : input;
+        const request = host || checkReader ? structuredClone(input) : input;
         if (!accepts.get(name)?.(request)) throw noGrant();
-        if (authority.authorize && name !== 'rezics_capabilities' && name !== 'rezics_guide') {
-          if (!Value.Check(entry.spec.inputSchema, request))
-            throw new AgentError('Check the arguments before review.', {
-              code: 'invalid_arguments',
-              next: 'inspect_schema',
-            });
-          const accepted = await authority.authorize({
+        const authorize = name === 'rezics_capabilities' || name === 'rezics_guide' ? undefined : authority.authorize;
+        if ((authorize || checkReader) && !Value.Check(entry.spec.inputSchema, request))
+          throw new AgentError('Check the arguments before review.', {
+            code: 'invalid_arguments',
+            next: 'inspect_schema',
+          });
+        if (checkReader && (authorize || observe)) await checkReader();
+        if (authorize) {
+          const accepted = await authorize({
             tool: name,
             access: entry.access,
             operations: entry.operations.filter(context.allows),
@@ -431,16 +478,20 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
           await record('started');
           if (!authority.current() || !authority.canUse(entry)) throw noGrant();
         }
+        if (checkReader) await checkReader();
         started = true;
         const output = await entry.call(request);
-        if (!authority.current()) throw withheld();
+        completed = true;
+        if (checkReader) await checkReader();
+        else if (!authority.current()) throw withheld();
         if (observe) {
           await record('returned');
-          if (!authority.current()) throw withheld();
+          if (checkReader) await checkReader();
+          else if (!authority.current()) throw withheld();
         }
         return output;
       } catch (error) {
-        const stale = started && !authority.current();
+        const stale = completed || (started && !authority.current());
         if (observe) await record(!started ? 'denied' : stale ? 'withheld' : 'failed');
         if (stale) throw withheld();
         if (error instanceof AgentError) throw error;

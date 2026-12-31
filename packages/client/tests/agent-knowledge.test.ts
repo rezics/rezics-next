@@ -5,6 +5,7 @@ import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { AgentError, rezicsAgent } from '../src/agent/index.ts';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 const origin = 'https://kernel.test';
 const accountId = Bun.randomUUIDv7();
@@ -130,7 +131,7 @@ test('a confirmed draft copy keeps its exact source and destination on retry and
       request_id: crypto.randomUUID(),
     });
   }) as typeof fetch;
-  const options = { origin, accountId, token: 'test-only', topics: ['knowledge'] as const, fetch: fetcher };
+  const options = { origin, accountId, token: agentToken(accountId), topics: ['knowledge'] as const, fetch: fetcher };
   const agent = rezicsAgent({ ...options, access: 'draft' });
   await expect(rezicsAgent(options).call('knowledge_copy', input)).rejects.toThrow('disabled');
   await expect(agent.call('knowledge_copy', { ...input, copyConfirmed: false })).rejects.toThrow();
@@ -144,7 +145,7 @@ test('a confirmed draft copy keeps its exact source and destination on retry and
   for (const request of requests) {
     expect(request.method).toBe('POST');
     expect(request.url).toBe(origin + '/v1/knowledge/notebooks/' + notebookId + '/documents:copy');
-    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.headers.get('authorization')).toBe('Bearer ' + options.token);
     expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
     expect(await request.json()).toEqual({ source: { representation: 'public', ...selection }, ...placement });
   }
@@ -169,7 +170,7 @@ test('a retried Markdown draft sends the same bytes and keeps each public turn l
       { status: 201 },
     );
   }) as typeof fetch;
-  const agent = rezicsAgent({ origin, accountId, token: 'test-only', fetch: fetcher, access: 'draft' });
+  const agent = rezicsAgent({ origin, accountId, token: agentToken(accountId), fetch: fetcher, access: 'draft' });
   const placement = { parentPlacementId: null, expectedStructureRevisionId: crypto.randomUUID() };
   const key = crypto.randomUUID();
   const input = { notebookId, key, ...placement, content };
@@ -248,7 +249,7 @@ test('a preview needs the correct head and disclosed digest, then publication se
     writes.push(request);
     return Response.json({ documentId, publicationId, revisionId });
   }) as typeof fetch;
-  const options = { origin, accountId, token: 'test-only', fetch: fetcher };
+  const options = { origin, accountId, token: agentToken(accountId), fetch: fetcher };
   const agent = rezicsAgent({ ...options, access: 'publish' });
   const review = { notebookId, ...select };
   await expect(agent.call('knowledge_preview', review)).rejects.toThrow('review');
@@ -278,7 +279,7 @@ function host(replies: Response[], access: 'guest' | 'read' | 'draft' = 'read') 
   const agent = rezicsAgent({
     origin,
     topics: ['knowledge'],
-    ...(access !== 'guest' && { access, accountId, token: 'test-only' }),
+    ...(access !== 'guest' && { access, accountId, token: agentToken(accountId) }),
     fetch: (async (input, init) => {
       requests.push(new Request(input, init));
       const reply = replies.shift();

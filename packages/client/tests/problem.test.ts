@@ -3,6 +3,7 @@ import { decodeKernelFailure } from '@rezics/client';
 import { AgentError, rezicsAgent } from '@rezics/client/agent';
 import { PROBLEMS, PROBLEM_TYPE_BASE, type ProblemCode } from '@rezics/operations/problem';
 import { json, recordingClient } from './recording-client.ts';
+import { agentAccount } from './agent-token.ts';
 
 function problem(code: ProblemCode, effect_status: string) {
   return {
@@ -37,8 +38,7 @@ test('an Agent write distinguishes a lost reply, delayed refusal and applied eff
   const replies = [null, json(429, limited, { 'retry-after': '15' }), json(410, applied)];
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...agentAccount(),
     access: 'draft',
     fetch: (async () => {
       const reply = replies.shift();

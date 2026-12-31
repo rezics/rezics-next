@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-contract';
 import { rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 const accountId = Bun.randomUUIDv7();
 const collectionId = Bun.randomUUIDv7();
@@ -26,7 +27,7 @@ function host(replies: (Response | null)[], options: RezicsAgentOptions = {}) {
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
     accountId,
-    token: 'test-only',
+    token: agentToken(accountId),
     access: 'draft',
     topics: ['collections'],
     ...options,

@@ -3,6 +3,7 @@ import { PERSONAL_AGENT_CLIENT_ID, personalAgentAllows } from '@rezics/auth-cont
 import { rezicsAgent } from '@rezics/client/agent';
 import { emptyReadingPlan } from '@rezics/operations/reading-choice';
 import { json } from './recording-client.ts';
+import { agentAccount } from './agent-token.ts';
 
 function paired(scopes: string[], reply: (request: Request) => Response) {
   const sent: Request[] = [];
@@ -95,8 +96,7 @@ test('personal Collection editing can inspect an endorsement but only a separate
   expect(sent.map((request) => request.method)).toEqual(['GET']);
   const publisher = rezicsAgent({
     origin: 'https://kernel.test',
-    accountId: Bun.randomUUIDv7(),
-    token: 'test-only',
+    ...agentAccount(Bun.randomUUIDv7()),
     topics: ['library'],
     access: 'publish',
     host: { authorize: () => true },

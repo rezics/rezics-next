@@ -2,6 +2,7 @@ import { expect, setSystemTime, test } from 'bun:test';
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
 import { AgentError, rezicsAgent, type RezicsAgentOptions } from '../src/agent/index.ts';
 import { json } from './recording-client.ts';
+import { agentToken } from './agent-token.ts';
 
 const origin = 'https://kernel.test';
 const tag = '0193cb00-0001-7000-8000-000000000001';
@@ -193,7 +194,7 @@ test('identical Collection openings retain separate visits through preparation a
   expect(a).toMatch(/^[0-9a-f]{64}$/);
   expect(b).not.toBe(a);
   expect(JSON.stringify(first)).not.toContain(a);
-  const account = collectionHost([], { accountId: tag, token: 'test-only' });
+  const account = collectionHost([], { accountId: tag, token: agentToken(tag) });
   await expect(account.read({ cursor: first.cursor })).rejects.toThrow('Restart');
   expect(account.sent).toHaveLength(0);
   for (const change of [
@@ -234,6 +235,7 @@ test('identical Collection openings retain separate visits through preparation a
 });
 
 test('a lost or unmarked reply permits only a manual retry of the same visit and minimum waits survive rotation', async () => {
+  const tokens = Array.from({ length: 6 }, (_, n) => agentToken(tag, undefined, String(n)));
   let credentials = 0;
   const { sent, read } = collectionHost(
     [
@@ -244,7 +246,7 @@ test('a lost or unmarked reply permits only a manual retry of the same visit and
       preparing('1', 'collection'),
       preparing('1', 'collection'),
     ],
-    { accountId: tag, token: async () => 'test-' + ++credentials },
+    { accountId: tag, token: async () => tokens[credentials++]! },
   );
   const now = Date.now();
   setSystemTime(new Date(now));
@@ -263,7 +265,9 @@ test('a lost or unmarked reply permits only a manual retry of the same visit and
     await expect(read({ cursor })).rejects.toThrow('Wait');
     setSystemTime(new Date(now + 3000));
     await expect(read({ cursor })).rejects.toThrow('Restart');
-    expect(sent.map((r) => r.headers.get('authorization'))).toEqual([1, 2, 3, 4, 5].map((n) => 'Bearer test-' + n));
+    expect(sent.map((r) => r.headers.get('authorization'))).toEqual(
+      tokens.slice(0, 5).map((token) => 'Bearer ' + token),
+    );
     expect(new Set(sent.map((r) => r.headers.get('Search-Visit'))).size).toBe(1);
     const owner = (await read()) as { cursor: string };
     expect(owner).toMatchObject({ preparing: true, mode: 'owner', retryAfterSeconds: 1 });
@@ -284,7 +288,7 @@ test('a pending position retains the submitted properties and rejects an overlap
     {
       accountId: tag,
       token: async () => {
-        if (++calls !== 2) return 'first';
+        if (++calls !== 2) return agentToken(tag);
         waiting.resolve();
         return release.promise;
       },
@@ -303,7 +307,7 @@ test('a pending position retains the submitted properties and rejects an overlap
     await expect(read(same)).rejects.toThrow('already being read');
     expect(calls).toBe(2);
   } finally {
-    release.resolve('refreshed');
+    release.resolve(agentToken(tag, undefined, 'refreshed'));
   }
   expect(await pending).toMatchObject({ nextCursor: null });
   expect(await sent[1]!.json()).toMatchObject({ cursor: 'after', properties: ['schema:keywords'] });
@@ -339,7 +343,7 @@ test('each Subject workflow names installed operations and discovery links only 
   const all = rezicsAgent({
     origin,
     topics: ['subjects'],
-    token: 'test',
+    token: agentToken(tag),
     accountId: tag,
     access: 'publish',
     allowDiscard: true,

@@ -1,18 +1,20 @@
 import { expect, test } from 'bun:test';
 import { mcpSession } from './cli.ts';
 import { optionsFromEnvironment } from './environment.ts';
+import { agentAccount, agentToken } from '../../packages/client/tests/agent-token.ts';
 
 test('manual configuration rejects credentials for a different account before opening private tools', async () => {
   const accountId = crypto.randomUUID();
   const token = (sub?: string, exp?: unknown) =>
     'fixture.' + Buffer.from(JSON.stringify({ sub, exp })).toString('base64url') + '.fixture';
   const settings = { REZICS_ORIGIN: 'https://kernel.test', REZICS_ACCOUNT_ID: accountId };
-  const own = token(accountId);
+  const own = agentToken(accountId);
   const options = await optionsFromEnvironment({ ...settings, REZICS_ACCESS_TOKEN: own });
   expect(options).toMatchObject({ accountId, token: own });
   for (const credential of [
-    token(crypto.randomUUID()),
-    token(),
+    agentToken(crypto.randomUUID()),
+    token(undefined, Math.floor(Date.now() / 1000) + 60),
+    token(accountId),
     token(accountId, 1),
     token(accountId, 'later'),
     'malformed',
@@ -26,10 +28,10 @@ test('manual configuration rejects credentials for a different account before op
 
 test('one host serves the installed guides offline and denies a direct call outside the advertised topics', async () => {
   const requests: string[] = [];
+  const account = agentAccount();
   const handle = mcpSession({
     origin: 'https://kernel.test',
-    accountId: crypto.randomUUID(),
-    token: 'private-test-value',
+    ...account,
     access: 'publish',
     topics: ['knowledge'],
     fetch: (async (input) => {
@@ -60,7 +62,7 @@ test('one host serves the installed guides offline and denies a direct call outs
   expect(names).not.toContain('subject_create');
   expect((await rpc('tools/call', { name: 'subject_create', arguments: {} })).error.code).toBe(-32602);
   const index = await rpc('tools/call', { name: 'rezics_capabilities', arguments: {} });
-  expect(JSON.stringify(index)).not.toContain('private-test-value');
+  expect(JSON.stringify(index)).not.toContain(account.token);
   const capabilities = JSON.parse(index.result.content[0].text);
   expect(index.result.structuredContent).toEqual(capabilities);
   expect(capabilities.tools.map(({ name }: { name: string }) => name)).toEqual(names);
@@ -100,8 +102,7 @@ test('tool pages belong to one connected inventory and expire on withdrawal', as
   const connect = async () => {
     const handle = mcpSession({
       origin: 'https://kernel.test',
-      token: 'test',
-      accountId: crypto.randomUUID(),
+      ...agentAccount(),
       access: 'publish',
       topics: ['subjects', 'knowledge', 'library', 'feeds'],
       host: { isCurrent: () => active },

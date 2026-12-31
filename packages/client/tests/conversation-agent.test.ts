@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '../src/agent/index.ts';
 import { conversationAgent } from '../src/conversation-agent.ts';
+import { agentAccount } from './agent-token.ts';
 
 test('publication and private draft workflows resolve to separate operations under the current host grant', async () => {
   const origin = 'https://kernel.test';
   const agent = rezicsAgent({
     origin,
     topics: ['api', 'conversations'],
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...agentAccount(),
     fetch: (async () =>
       Response.json({
         paths: {
@@ -76,8 +76,7 @@ test('a conversation-only host can verify a developer after the preview and keep
 test('agent publication requires the publisher grant, exact review, explicit permission and a replay key', async () => {
   const sent: Request[] = [];
   const settings = {
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...agentAccount(),
     origin: 'https://kernel.test',
     fetch: (async (input, init) => {
       const request = new Request(input, init);
@@ -148,7 +147,7 @@ test('agent publication requires the publisher grant, exact review, explicit per
   const { key, id, ...body } = input;
   for (const request of sent.slice(1)) {
     expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
-    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.headers.get('authorization')).toBe('Bearer ' + settings.token);
     expect(request.redirect).toBe('error');
     expect(await request.json()).toEqual(body);
   }
@@ -163,8 +162,7 @@ test('private context pins the draft before revealing any selected text', async 
   });
   const agent = conversationAgent({
     origin: 'https://kernel.test',
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...agentAccount(),
     fetch: Object.assign(
       async () => Response.json({ ...(imported as object), id, revisionId, publicationId: null, publicId: null }),
       { preconnect: () => {} },
@@ -186,8 +184,7 @@ test('a search continues past the fiftieth matching message only within the sele
   const imported = await conversationAgent().call('conversation_import', { source });
   const agent = conversationAgent({
     origin: 'https://kernel.test',
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...agentAccount(),
     fetch: (async () => Response.json({ ...(imported as object), id, revisionId })) as typeof fetch,
   });
   const input = { id, revisionId, text: '[a]' };
