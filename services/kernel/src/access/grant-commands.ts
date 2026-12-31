@@ -84,7 +84,8 @@ export function createGrantCommands(config: {
   const productGateActions = new Set<string>(Object.values(PLATFORM_PRODUCT_GATES));
   function isDirectPlatformGateAction(action: string): boolean {
     return (
-      productGateActions.has(action) ||
+      // Economy keeps its existing grant writers. Only Account administration restricts it to a person.
+      (productGateActions.has(action) && action !== PLATFORM_PRODUCT_GATES.economy) ||
       action === 'gate:knowledge_collaboration' ||
       (action.startsWith('gate:') && requiresIndividualExposureGrants(action.slice(5)))
     );
@@ -110,7 +111,8 @@ export function createGrantCommands(config: {
     const actions = [...new Set(input.actions)].sort();
     const oldActions = previous ? [...new Set(previous.actions)].sort() : [];
     if (new Set([...actions, ...oldActions]).size > 1000) throw new GrantDeniedError();
-    const addsDirectPlatformGate = operation !== 'revoke' && actions.some(isDirectPlatformGateAction);
+    const addsDirectPlatformGate =
+      operation !== 'revoke' && (context.adminReview !== undefined || actions.some(isDirectPlatformGateAction));
     if (
       addsDirectPlatformGate &&
       (!isPlatformResource(input.resource) || subject.kind !== 'identity' || subject.role !== '')
@@ -128,7 +130,10 @@ export function createGrantCommands(config: {
       {
         resource: input.resource,
         actions: [...(selfRenunciation ? [] : [config.managementAction]), ...actions, ...oldActions],
-        ...(addsDirectPlatformGate ? { recipientAccountId: subject.id } : {}),
+        ...(addsDirectPlatformGate && {
+          recipientAccountId: subject.id,
+          requireHumanRecipient: actions.includes(PLATFORM_PRODUCT_GATES.platform_agent),
+        }),
         zoneGrantTarget: {
           ...(subject.kind === 'identity' && subject.role === '' ? { subjectAccountId: subject.id } : {}),
           addsGrant: operation !== 'revoke',

@@ -20,12 +20,16 @@ type Review =
   | { kind: 'lost'; quote: InferenceQuote; key: string }
   | { kind: 'receipt'; receipt: InferenceReceipt; accepted: boolean; replayed: boolean };
 
-type ReviewProps = {
-  task: InferenceTask;
+export type HostedSession = {
   accountId: string;
-  accept: (text: string) => boolean;
   current: () => boolean;
   request: (command: HostedCommand, signal: AbortSignal) => Promise<HostedResult>;
+};
+
+type ReviewProps = HostedSession & {
+  task: InferenceTask;
+  accept: (text: string) => boolean;
+  back?: () => void;
 };
 
 const reviewButton =
@@ -181,7 +185,7 @@ export function HostedPrompt({ prompt }: { prompt: string }) {
   );
 }
 
-export function HostedReview({ accountId, task, request, current, accept }: ReviewProps) {
+export function HostedReview({ accountId, task, request, current, accept, back }: ReviewProps) {
   const prompt = inferencePrompt(task);
   const [review, setReview] = useState<Review>({ kind: 'ready' });
   const [busy, setBusy] = useState<'run' | 'quote' | null>(null);
@@ -267,14 +271,24 @@ export function HostedReview({ accountId, task, request, current, accept }: Revi
         setReview({ kind: reply.kind === 'rejected' ? 'rejected' : 'unavailable' });
       }
     } finally {
-      pending.current = null;
-      if (!controller.signal.aborted && current()) setBusy(null);
+      if (pending.current === controller) {
+        pending.current = null;
+        if (current()) setBusy(null);
+      }
     }
   }
 
   function cancel() {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(null);
+    if (busy === 'run' && price) {
+      // The reservation may already have committed. Stopping the wait cannot undo it.
+      setReview({ kind: 'unconfirmed', quoteId: price.quoteId });
+      return;
+    }
     setReview({ kind: 'ready' });
-    queueMicrotask(() => quoteButton.current?.focus());
+    requestAnimationFrame(() => quoteButton.current?.focus());
   }
 
   const retry = review.kind === 'lost';
@@ -319,8 +333,12 @@ export function HostedReview({ accountId, task, request, current, accept }: Revi
             ) : (
               <p>{m.ai_hosted_hold()}</p>
             )}
-            {!busy && (
-              <div className="flex min-w-0 items-stretch gap-2">
+            {busy ? (
+              <Button type="button" variant="outline" className={reviewButton} onClick={cancel}>
+                {busy === 'run' ? m.ai_hosted_stop() : m.action_cancel()}
+              </Button>
+            ) : (
+              <div className="flex min-w-0 flex-wrap items-stretch gap-2">
                 {retry && <WalletLink />}
                 {expired && !retry ? (
                   <Button type="button" variant="outline" className={reviewButton} onClick={() => submit()}>
@@ -363,6 +381,16 @@ export function HostedReview({ accountId, task, request, current, accept }: Revi
             >
               {busy ? m.ai_hosted_quoting() : m.ai_hosted_quote()}
             </Button>
+            {back && !busy && (
+              <Button type="button" variant="ghost" className={reviewButton} onClick={back}>
+                {m.ai_shortlist_back()}
+              </Button>
+            )}
+            {busy && (
+              <Button type="button" variant="ghost" className={reviewButton} onClick={cancel}>
+                {m.action_cancel()}
+              </Button>
+            )}
           </>
         )}
       </div>

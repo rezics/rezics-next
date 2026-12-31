@@ -40,8 +40,10 @@ one output token cost 4 units. The other 36 become available in that same commit
 
 ## Authorize one request
 
-The caller and client need current account authority, the direct `gate:economy` grant and the specific
-hosted operation scope. A Wallet read grants no spending authority. Through the
+The [Platform Agent](../../../services/kernel/src/access/gates/README.md#platform-agent) requires
+the reader's current Website session, own-account authority and the specific hosted operation scope.
+Quote and reservation each lock and recheck both direct Global grants, `gate:platform_agent` and
+`gate:economy`. Wallet history needs no Platform Agent grant. A Wallet read grants no spending authority. Through the
 [typed meter](../../../services/kernel/src/economy/inference.ts), the hosted owner does the following.
 
 1. Quote a bounded request for the authenticated account. The [hosted request](../../../services/kernel/src/ai/run.ts)

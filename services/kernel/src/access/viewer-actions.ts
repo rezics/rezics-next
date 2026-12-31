@@ -1,3 +1,4 @@
+import { exposureGroups } from '@rezics/access';
 import { t } from 'elysia';
 import type { AccessWorkAccounting } from './work.ts';
 import type { Pool } from 'pg';
@@ -9,7 +10,7 @@ import { withViewerActionsReadSnapshot } from './viewer-actions-read-connection.
 import { viewerActionReadTime } from './read-bindings.ts';
 import { requiresExplicitExposureGrant } from './gates/catalogue.ts';
 import { authorizeExposureGroup } from './gates/admission.ts';
-import { fixedGlobalResourceId, parseExposure, type Exposure } from './gates/declaration.ts';
+import { fixedGlobalResourceId, parseExposure, parseRequiredGroups, type Exposure } from './gates/declaration.ts';
 import openGroups from './gates/open-groups.sql';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import type { createApp } from '../http/route-metadata.ts';
@@ -60,6 +61,7 @@ export type ViewerActionBinding = Readonly<{
   action: string;
   operationId: string;
   exposure: Exposure;
+  requiredGroups?: readonly string[];
   /** Token-scope advice is installed only by private, operation-specific projections.
    * The generic resource catalogue cannot declare it. */
   authority: 'resource' | 'own-account' | 'token-scope';
@@ -115,6 +117,7 @@ export function compileViewerActionBindings(
       throw new Error(`${route.method} ${route.path}: invalid x-account-authority`);
     if (typeof detail.operationId !== 'string') throw new Error(`${route.method} ${route.path}: missing operationId`);
     const exposure = parseExposure(detail);
+    const requiredGroups = parseRequiredGroups(detail['x-required-exposures'], detail.operationId, exposure);
     const sources = new Map((types as string[]).map((type) => [type, action]));
     if (alternatives !== undefined) {
       // An alternate source is selected by its native owner. Viewer advice can only
@@ -155,6 +158,7 @@ export function compileViewerActionBindings(
           action: sourceAction,
           operationId: detail.operationId,
           exposure,
+          ...(requiredGroups && { requiredGroups }),
           authority,
           ...(fixedResourceId === undefined ? {} : { fixedResourceId }),
           ...(accountAuthority === undefined ? {} : { accountAuthority: accountAuthority as AccountAuthorityKind }),
@@ -267,8 +271,7 @@ export async function readViewerActions(
     const groups = new Set<string>();
     for (const type of selected.keys())
       for (const binding of bindings.get(type) ?? [])
-        if (binding.exposure.kind === 'gate' && !requiresExplicitExposureGrant(binding.exposure.group))
-          groups.add(binding.exposure.group);
+        for (const group of exposureGroups(binding)) if (!requiresExplicitExposureGrant(group)) groups.add(group);
     const openings = await openGroups.run(deadlineClient(deps.pool, deadline), { groups: [...groups], at });
     const open = new Set(openings.map((row) => row.group));
     const owners = new Map<string, ViewerActionResource>();
@@ -282,28 +285,27 @@ export async function readViewerActions(
     return await withViewerActionsReadSnapshot(deps.pool, deadline, async (client) => {
       const gates = new Map<string, boolean>();
       for (const type of selected.keys())
-        for (const binding of bindings.get(type) ?? []) {
-          if (binding.exposure.kind !== 'gate') continue;
-          const group = binding.exposure.group;
-          for (const action of viewerActionBindingActions(binding)) {
-            const key = `${group}/${action}`;
-            if (actor.kind !== 'account' || !actor.scopes.includes(action)) continue;
-            if (!gates.has(key))
-              gates.set(
-                key,
-                open.has(group) ||
-                  (await authorizeExposureGroup({
-                    access: deps.access,
-                    actor,
-                    group,
-                    clientAction: action,
-                    context,
-                    at,
-                    client,
-                  })),
-              );
+        for (const binding of bindings.get(type) ?? [])
+          for (const group of exposureGroups(binding)) {
+            for (const action of viewerActionBindingActions(binding)) {
+              const key = `${group}/${action}`;
+              if (actor.kind !== 'account' || !actor.scopes.includes(action)) continue;
+              if (!gates.has(key))
+                gates.set(
+                  key,
+                  open.has(group) ||
+                    (await authorizeExposureGroup({
+                      access: deps.access,
+                      actor,
+                      group,
+                      clientAction: action,
+                      context,
+                      at,
+                      client,
+                    })),
+                );
+            }
           }
-        }
       const results = new Map<
         string,
         { error: 'not_found' } | { viewerActions: { action: string; operations: string[] }[] }
@@ -434,11 +436,7 @@ export async function readViewerActions(
                   : binding.authority === 'own-account'
                     ? ownAllowed.get(binding.action)
                     : allowed.get(binding.action)?.[id]?.allowed) ||
-              (binding.exposure.kind === 'gate' &&
-                !open.has(binding.exposure.group) &&
-                (actor.kind !== 'account' ||
-                  !actor.scopes.includes(action) ||
-                  !gates.get(`${binding.exposure.group}/${action}`)))
+              exposureGroups(binding).some((group) => !open.has(group) && !gates.get(`${group}/${action}`))
             )
               continue;
             const operations = entries.get(action) ?? new Set<string>();

@@ -32,6 +32,8 @@ function fixture(scenario: Args['scenario']) {
         device_authorization: false,
         realm_discussion_classification: i === 3,
         realm_book_labels: i === 2,
+        economy: i === 2 || i === 3,
+        platform_agent: i === 2,
       },
       revision: 'a'.repeat(43),
     }),
@@ -202,6 +204,27 @@ export const RealmProductAccess = {
     if (args.scenario === 'verify' || args.scenario === 'denied') return;
     await findReader(canvasElement);
     canvasElement.querySelector('ul.platform-admin-rows')?.scrollIntoView({ block: 'center' });
+  },
+};
+
+export const PlatformAgentAccess = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Review Platform Agent for @mina-lee. Cancel and allow Economy separately, then return to the agent review. Remove the agent and check that Economy stays available.',
+      },
+    },
+  },
+  play: async ({ canvasElement, args }: { canvasElement: HTMLElement; args: Args }) => {
+    if (args.scenario === 'verify' || args.scenario === 'denied') return;
+    await findReader(canvasElement);
+    const action = m.auth_admin_grant({ product: m.auth_admin_platform_agent() });
+    const allow = await waitFor(() => button(canvasElement, action));
+    allow.click();
+    await waitFor(() => button(canvasElement, m.auth_admin_confirm()));
+    if (!canvasElement.textContent?.includes(m.auth_admin_platform_agent_pending()))
+      throw new Error('Review must distinguish the missing Economy grant.');
   },
 };
 

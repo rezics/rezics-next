@@ -188,6 +188,24 @@ test('platform gates are granted and revoked through the ordinary grant routes',
   expect(still.rows[0].n).toBe(0);
 }, 60_000);
 
+test('ordinary Global delegation cannot extend Platform Agent to groups or automated accounts', async () => {
+  const body = grantBody(recipient.accountId, ['gate:platform_agent']);
+  for (const subject of [
+    { kind: 'active_accounts' },
+    { kind: 'organization', id: recipient.accountId, role: 'member' },
+  ])
+    expect(await call(staff.bearer, '/v1/grants', { ...body, subject })).toMatchObject({ status: 403 });
+
+  const automated = await person('gate_automated');
+  await pool.query('UPDATE access.account SET operator_account_id=$3 WHERE route=$1 AND account_id=$2', [
+    routeOf(automated.accountId),
+    automated.accountId,
+    staff.accountId,
+  ]);
+  await expectDenied(staff.bearer, automated.accountId, ['gate:platform_agent']);
+  await expectGranted(staff.bearer, automated.accountId, ['gate:economy']);
+}, 60_000);
+
 test('device authorization requires a direct Global grant and leaves other account sessions intact', async () => {
   const admit = createDeviceAuthorizationAdmission(pool);
   const request = (person: Person, epoch = decodeJwt(person.bearer).authn_epoch as number) => ({

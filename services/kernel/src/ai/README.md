@@ -1,4 +1,4 @@
-# Hosted model tasks
+# Platform Agent and hosted model tasks
 
 [Product contract](../../../../docs/capabilities/knowledge/ai.md) · [Account metering and recovery](../../../../docs/capabilities/economy/inference.md)
 · [Provider evidence](../../../../docs/research/product-visits/hosted-ai.md)
@@ -19,13 +19,19 @@ JSON output and between 16 and 32,768 output tokens. The operator chooses and ve
 model, region, upstream spend ceiling and rates before enabling the account gate. An account
 cap in Wallet units is independent of a provider-wide budget.
 
+Mounting the adapter opens no account. Follow [individual admission](../access/gates/README.md#platform-agent)
+for the two grants and their independent withdrawal. These reader tasks carry no staff
+permissions. The [Account procedure](../../../../apps/auth/home.md#platform-administration)
+continues to work with the adapter offline.
+
 Remove the provider binding to stop new inference. Keep the original book and receipt keys.
 Use the Economy recovery setting for outstanding obligations. A request already dispatched
 may still settle. Verify usage independently before resolving an uncertain reservation.
 
 ## Calling sequence
 
-1. The trusted client renders the shared `inferencePrompt(task)` and computes
+1. The Website probes the account's viewer actions for both operations without sending a
+   prompt. The trusted client renders the shared `inferencePrompt(task)` and computes
    `inferencePromptFingerprint` over the exact displayed text. A fresh ticket binds the
    result to the current product input. Private HTTP responses use `no-store`.
 2. `POST /v1/inference/quote` requires `inference:quote`. Send the task and fingerprint.
@@ -49,9 +55,16 @@ may still settle. Verify usage independently before resolving an uncertain reser
 
 ## Bounded operation
 
-Tasks admit at most 1,000 request characters, one selected book or twenty excerpts with
-closed field and array bounds. The [provider](provider.ts) allows at most 1 MiB for an
-encoded request, 512 KiB for a response and 16,384 UTF-16 units for the returned text.
+The four tasks accept up to 1,000 request characters. A plan takes only that request.
+An introduction adds one projected book. A comparison adds two to five numbered books.
+Feed tuning adds up to twenty numbered excerpts. All use the same
+[closed task contract](../../../../packages/operations/src/inference.ts). For a comparison,
+the book numbers must be a complete permutation. A reason must cite an available field or
+mark the evidence unknown. Only the reader can reorder the displayed matches, restore
+their original order or start a separate native queue change.
+
+The [provider](provider.ts) allows at most 1 MiB for an encoded request, 512 KiB for a
+response and 16,384 UTF-16 units for the returned text.
 The input allowance uses the encoded prompt byte count plus 512 tokens for fixed framing.
 It is an admission estimate. Out-of-range actual usage requires reconciliation.
 

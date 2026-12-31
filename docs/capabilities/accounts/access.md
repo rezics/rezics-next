@@ -142,7 +142,9 @@ lets a human who currently holds the direct Global `platform.governance` role ve
 one account, change product admission and inspect recorded operator activity. The role allows management.
 The [Realm pilot](../community/realm-classification.md#change-a-classification) uses this dedicated profile to
 grant discussion classification and book label access separately. The default Website session lacks
-these grant actions. A governor still needs a direct grant to use each grant-only product. The page cannot install or transfer
+these grant actions. [Platform Agent](../../../services/kernel/src/access/gates/README.md#platform-agent)
+and Economy are separate grants. Withdrawing Platform Agent leaves Wallet access unchanged.
+A governor still needs a direct grant to use each grant-only product. The page cannot install or transfer
 the governance role. [Native authority and data limits](../../../services/kernel/src/access/management-contract.md#platform-administration)
 
 After a recorded open or close the reviewer can explicitly select another operation during the same

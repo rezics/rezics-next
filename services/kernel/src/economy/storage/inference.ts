@@ -139,7 +139,7 @@ export async function quoteInference(tx: Query, config: Binding, task: Request<'
     typeof requestHash !== 'string' ||
     !digest.test(requestHash) ||
     task.model !== model ||
-    !['book_plan', 'book_preview', 'feed_tuning'].includes(purpose) ||
+    !['book_plan', 'book_shortlist', 'book_preview', 'feed_tuning'].includes(purpose) ||
     !Number.isInteger(maxInputTokens) ||
     maxInputTokens < 1 ||
     maxInputTokens > config.maxInputTokens ||

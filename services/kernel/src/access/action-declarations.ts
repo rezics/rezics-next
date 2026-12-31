@@ -13,6 +13,8 @@ export const PLATFORM_PRODUCT_GATES = Object.freeze({
   vault: 'gate:vault' satisfies typeof VAULT_GATE_ACTION,
   realm_discussion_classification: 'gate:realm_discussion_classification',
   realm_book_labels: 'gate:realm_book_labels',
+  economy: 'gate:economy',
+  platform_agent: 'gate:platform_agent',
 } as const satisfies { [K in AdminProduct]: `gate:${K}` });
 
 export const INTERNAL_ACTIONS: ActionCatalogue = new Map<string, ActionMetadata>([

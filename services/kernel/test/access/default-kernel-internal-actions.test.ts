@@ -305,6 +305,8 @@ test('internal actions are additive, keep identical route metadata and reject co
     'gate:vault',
     'gate:realm_discussion_classification',
     'gate:realm_book_labels',
+    'gate:economy',
+    'gate:platform_agent',
     'account:manage',
     'account:delete',
     'account:assign_reserved_handle',

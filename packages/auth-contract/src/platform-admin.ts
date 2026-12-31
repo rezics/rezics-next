@@ -40,6 +40,8 @@ const products = [
   'account_authenticator',
   'realm_discussion_classification',
   'realm_book_labels',
+  'economy',
+  'platform_agent',
 ] as const;
 export type AdminProduct = (typeof products)[number];
 export type AdminChange =

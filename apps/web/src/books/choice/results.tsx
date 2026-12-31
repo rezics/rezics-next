@@ -23,6 +23,7 @@ import { choiceCopy } from './copy';
 import { filterSummary } from './criteria';
 import type { ChoicePort } from './port';
 import { QueueAction } from './queue';
+import { CompareMatches } from './compare-matches';
 import { sourceLabel } from './source';
 
 function criteria() {
@@ -203,6 +204,7 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
     (value) => value === 'prefer',
   ).length;
   const [scan, update] = useState<Scan>(startReadingChoices);
+  const [revision, advance] = useState(0);
   const [status, setStatus] = useState<'reading' | 'idle' | 'failed' | 'waiting'>('reading');
   const task = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -215,6 +217,7 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
     const controller = new AbortController();
     const { signal } = controller;
     task.current = controller;
+    advance((value) => value + 1);
     setStatus('reading');
     const active = () => !signal.aborted && initial.current.current();
     try {
@@ -361,7 +364,15 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
           <h4 className="font-semibold">
             {copy.matches} · {scan.matches.length}
           </h4>
-          <Choices {...journey} rows={scan.matches} />
+          <CompareMatches
+            revision={revision}
+            rows={scan.matches}
+            port={port}
+            intent={journey.intent}
+            reading={status === 'reading'}
+          >
+            {(rows) => <Choices {...journey} rows={rows} />}
+          </CompareMatches>
         </section>
       ) : (
         status !== 'reading' && <p className="py-2 font-medium">{copy.empty}</p>

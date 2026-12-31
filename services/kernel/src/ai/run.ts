@@ -13,7 +13,7 @@ import { withRequestDeadline } from '../request/deadline.ts';
 import type { Admission, JobContext } from '../http/request.ts';
 import { inputTokenCeiling, type InferenceProvider } from './provider.ts';
 
-type Caller = { accountId: string; job: JobContext; admission: Admission };
+type Caller = { accountId: string; authnEpoch: number; job: JobContext; admission: Admission };
 type Approval = InferenceRequest & { quoteId: string; authorizedMaximum: string; idempotencyKey: string };
 type Answer = { receipt: InferenceReceipt; text: string | null; replayed: boolean };
 
@@ -43,18 +43,18 @@ async function prepare({ task, promptFingerprint }: InferenceRequest, meter: Inf
 export function hostedInference(meter: InferenceMeter, provider: InferenceProvider) {
   let active = 0;
   return {
-    quote({ accountId, job, admission }: Caller, input: InferenceRequest) {
+    quote({ accountId, authnEpoch, job, admission }: Caller, input: InferenceRequest) {
       return admission.run('normal', job, async () => {
         const { terms, requestHash, promptFingerprint } = await prepare(input, meter);
         if (terms.maxInputTokens > meter.maxInputTokens)
           throw new ProblemError('invalid_request', {
             detail: 'The request exceeds the installed model input budget.',
           });
-        const quote = await meter.quote({ accountId, deadline: job.deadline, requestHash, ...terms });
+        const quote = await meter.quote({ accountId, authnEpoch, deadline: job.deadline, requestHash, ...terms });
         return { ...quote, promptFingerprint };
       });
     },
-    async run({ accountId, job, admission }: Caller, input: Approval): Promise<Answer> {
+    async run({ accountId, authnEpoch, job, admission }: Caller, input: Approval): Promise<Answer> {
       if (active >= 8)
         throw new ProblemError('overloaded', { effectStatus: 'not_applied', headers: { 'retry-after': '1' } });
       active++;
@@ -62,7 +62,15 @@ export function hostedInference(meter: InferenceMeter, provider: InferenceProvid
         const { quoteId, authorizedMaximum, idempotencyKey } = input;
         const { terms, prompt, requestHash } = await prepare(input, meter);
         const { dispatch, receipt } = await admission.run('normal', job, () =>
-          meter.reserve({ accountId, deadline: job.deadline, quoteId, requestHash, authorizedMaximum, idempotencyKey }),
+          meter.reserve({
+            accountId,
+            authnEpoch,
+            deadline: job.deadline,
+            quoteId,
+            requestHash,
+            authorizedMaximum,
+            idempotencyKey,
+          }),
         );
         if (receipt.quoteId !== quoteId || receipt.maximum !== authorizedMaximum || receipt.purpose !== terms.purpose) {
           throw new ProblemError('dependency_unavailable');

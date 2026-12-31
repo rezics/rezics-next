@@ -81,6 +81,7 @@ export async function grantCommand<T>(
     /** A named recipient must be a real active native account.
      * Checked on its source connection before target checkout, including replay. */
     recipientAccountId?: string;
+    requireHumanRecipient?: boolean;
     /** Exact Zone grant target and identity recipient, when the mutation writes grant rows. */
     zoneGrantTarget?: Readonly<{ subjectAccountId?: string; addsGrant: boolean }>;
   },
@@ -119,10 +120,9 @@ export async function grantCommand<T>(
             const account = await accountRead.run(bounded, { route, account_id: options.recipientAccountId! });
             if (!account || account.kind !== 'actor' || account.state !== 'active' || account.fenced)
               throw options.denied();
-            if (
-              context.adminReview &&
-              (account.operatorAccountId !== null || account.transactionId !== context.adminReview.accountTransaction)
-            )
+            if ((context.adminReview || options.requireHumanRecipient) && account.operatorAccountId !== null)
+              throw options.denied();
+            if (context.adminReview && account.transactionId !== context.adminReview.accountTransaction)
               throw options.denied();
           });
         }

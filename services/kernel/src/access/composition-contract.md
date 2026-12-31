@@ -244,6 +244,7 @@ including the default kernel and native workflows. These actions have no default
 | `gate:device_authorization` | Device authorization checks the direct Global account grant in the native Account binding. |
 | `gate:vault` | `gates/vault-admission.ts` checks the direct Global account grant for hosted Sync. |
 | `gate:realm_discussion_classification` and `gate:realm_book_labels` | [Account administration](management-contract.md#platform-administration) checks each direct Global product grant independently. The Website client receives the mounted operation scopes separately. |
+| `gate:economy` and `gate:platform_agent` | [Account administration](management-contract.md#platform-administration) reviews and revokes these independent Global grants even when the optional provider is absent. |
 | `account:manage` | `agent-verification.ts` checks non-self status, request, withdrawal and release; `index.ts` checks the credential floor bridge; `workflow-approvals.ts` checks credentials, automation and operator changes; `lifecycle.ts` checks automated rename/deletion; `session-revocation.ts` checks own session revocation; `committed-deletion-work.ts` and `operator-fence-work.ts` compose management checks. |
 | `account:delete` | `lifecycle.ts` deletion and `workflow-approvals.ts` delete approval. Retains `replay: 'self-account-read'`. |
 | `account:assign_reserved_handle` | `lifecycle.ts` reserved-handle assignment. |

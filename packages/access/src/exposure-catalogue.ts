@@ -16,7 +16,7 @@ export type ExposureCatalogue = Readonly<{
   digestEntries: readonly string[];
 }>;
 
-export function exposureGroups(operation: ExposureOperation): readonly string[] {
+export function exposureGroups(operation: Pick<ExposureOperation, 'requiredGroups' | 'exposure'>): readonly string[] {
   return operation.requiredGroups ?? (operation.exposure.kind === 'gate' ? [operation.exposure.group] : []);
 }
 

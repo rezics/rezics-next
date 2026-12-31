@@ -15,6 +15,7 @@ const names = new Map<string, () => string>([
   ['economy', m.economy_navigation],
   ['library_portability', m.exposure_group_library_portability],
   ['messaging', m.nav_messages],
+  ['platform_agent', m.ai_platform_agent],
   ['payment_methods', m.payment_methods_title],
   ['personal_library', m.library_team_personal],
   ['private_files', m.exposure_group_private_files],

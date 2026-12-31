@@ -10,6 +10,7 @@ import type { AccessWorkAccounting } from '../work.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { decideExposure } from '@rezics/access';
+import { readNativeAccountStates } from '../account-authority.ts';
 import { accessClock } from '../access-clock.ts';
 import { hasPublicCollectionReader } from '../anonymous-subject-read.ts';
 import { authorizePlatformGate } from '../read-bindings.ts';
@@ -19,6 +20,7 @@ import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request
 import {
   GLOBAL_CONTEXT,
   KNOWLEDGE_COLLABORATION_GATE,
+  PLATFORM_AGENT_GATE,
   areExposureGroupsOpen,
   gateAuthorityActions,
   isExposureGroup,
@@ -68,6 +70,12 @@ export function exposureClientScope(
   operationId?: string,
 ): boolean {
   if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
+  if (group === PLATFORM_AGENT_GATE)
+    return (
+      actor.requestedBy === null &&
+      actor.clientId === WEBSITE_CLIENT_ID &&
+      (action === 'inference:quote' || action === 'inference:run')
+    );
   const hostedMediaScope = group && hostedMediaExposureScope(group);
   if (hostedMediaScope) return action === hostedMediaScope;
   if (group === 'application_data') return applicationDataClient(actor, action, operationId);
@@ -107,6 +115,18 @@ export async function authorizeExposureGroup(input: {
     }
     const read = async (connection: AccessClient) => {
       if (!(await readExplicitExposureGrant(connection, group, actor.accountId, at))) return false;
+      if (group === PLATFORM_AGENT_GATE) {
+        const [user] = await readNativeAccountStates(connection, [actor.accountId]);
+        return (
+          user?.kind === 'actor' &&
+          user.state === 'active' &&
+          !user.fenced &&
+          user.operatorAccountId === null &&
+          Number.isSafeInteger(actor.authnEpoch) &&
+          actor.authnEpoch > 0 &&
+          BigInt(user.minimumAuthnEpoch) === BigInt(actor.authnEpoch)
+        );
+      }
       return principalId === actor.accountId || readExplicitExposureGrant(connection, group, principalId, at);
     };
     const explicitlyAdmitted = client

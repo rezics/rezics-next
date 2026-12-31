@@ -76,7 +76,7 @@ function transactions(pool: Pool, { node, bookId }: Owner) {
   if (!isEconomyBookId(bookId) || !node.trim() || node.length > 255) throw new TypeError('Invalid inference owner');
   return async function run<I extends { accountId: string; deadline: number }, T>(
     caller: I,
-    authority: 'account' | 'settlement',
+    authority: 'history' | 'settlement' | { authnEpoch: number },
     work: (tx: Query, request: I) => Promise<T>,
   ): Promise<T> {
     const request = { ...caller };
@@ -84,8 +84,12 @@ function transactions(pool: Pool, { node, bookId }: Owner) {
     if (routeOf(accountId) === null) throw new ProblemError('forbidden');
     const database = createNativeEconomyDatabase(pool, deadline);
     const result = await database.transaction<T>(async (tx) => {
-      if (authority === 'account') {
-        const decision = await lockNativeEconomyAdmission(tx, { node, accountId });
+      if (authority !== 'settlement') {
+        const decision = await lockNativeEconomyAdmission(tx, {
+          node,
+          accountId,
+          ...(authority !== 'history' && { platformAgent: authority }),
+        });
         if (decision === 'unavailable') throw new ProblemError('dependency_unavailable');
         if (decision !== 'allowed') throw new ProblemError('platform_closed');
       }
@@ -101,7 +105,7 @@ export function createInferenceHistory(pool: Pool, owner: Owner): Pick<Inference
   const run = transactions(pool, owner);
   return {
     history: (input) =>
-      run(input, 'account', (tx, request) => pageInference(tx, { ...request, bookId, view: 'wallet' })),
+      run(input, 'history', (tx, request) => pageInference(tx, { ...request, bookId, view: 'wallet' })),
   };
 }
 
@@ -114,12 +118,13 @@ export function createNativeInferenceMeter(pool: Pool, policy: Owner & Inference
     maxInputTokens: config.maxInputTokens,
     maxOutputTokens: config.maxOutputTokens,
     ...createInferenceHistory(pool, config),
-    quote: (input) => run(input, 'account', (tx, request) => quoteInference(tx, config, request)),
+    quote: (input) =>
+      run(input, { authnEpoch: input.authnEpoch }, (tx, request) => quoteInference(tx, config, request)),
     async reserve(input) {
       // Once the reservation is ready for COMMIT a transport failure no longer
       // proves rollback. Keep the caller on the same quote and idempotency key.
       let prepared = false;
-      const result = await run(input, 'account', async (tx, request) => {
+      const result = await run(input, { authnEpoch: input.authnEpoch }, async (tx, request) => {
         const decision = await reserveInference(tx, config, request, receiptKeysFor(pool));
         prepared = typeof decision !== 'string';
         return decision;

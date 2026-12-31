@@ -47,7 +47,7 @@ async function requireHome(client: AccessClient, route: number) {
   if (row.writeState !== 'active') throw new CommandUnavailableError(row.writeState, home);
 }
 
-/** One optional handle claim and one exact subject, followed by five direct Global temporal keys. */
+/** One optional handle claim and one exact subject, followed by one direct Global key per product. */
 async function reviewAccount(client: AccessClient, time: AuthoritativeTime, identity: string) {
   let accountId = identity;
   let handle: string | undefined;
@@ -87,6 +87,8 @@ async function reviewAccount(client: AccessClient, time: AuthoritativeTime, iden
     account_authenticator: await grant(gates.account_authenticator),
     realm_discussion_classification: await grant(gates.realm_discussion_classification),
     realm_book_labels: await grant(gates.realm_book_labels),
+    economy: await grant(gates.economy),
+    platform_agent: await grant(gates.platform_agent),
   };
   const visible: AdminAccount = {
     accountId,
@@ -101,6 +103,8 @@ async function reviewAccount(client: AccessClient, time: AuthoritativeTime, iden
       account_authenticator: !!grants.account_authenticator,
       realm_discussion_classification: !!grants.realm_discussion_classification,
       realm_book_labels: !!grants.realm_book_labels,
+      economy: !!grants.economy,
+      platform_agent: !!grants.platform_agent,
     },
     revision: createHash('sha256')
       .update(JSON.stringify([accountId, account, governor, grants]))

@@ -412,6 +412,8 @@ test('the mounted Global grant review receives installed gates, covers group del
   expect(page.actions).toContain('realm:approve_claim');
   expect(page.actions).toContain('gate:any');
   expect(page.actions).toContain(action);
+  // Installed product controls survive removal of the optional hosted provider.
+  expect(page.actions).toContain('gate:platform_agent');
   const body = {
     resource: PLATFORM_RESOURCE,
     subject: { kind: 'account', id: competingClaimant().accountId },

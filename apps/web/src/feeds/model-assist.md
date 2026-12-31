@@ -17,7 +17,7 @@ can reveal private interests or members-only material. Check the text before sha
   **Preview suggestions**. Keep this panel open. If your browser blocks copying, select the prompt manually.
   An external provider may retain text or charge you according to its terms.
 
-- **Use OpenAI with Wallet** appears for an optional [hosted request](../../../../docs/capabilities/knowledge/ai.md).
+- **Platform Agent · OpenAI with Wallet** appears for an optional [hosted request](../../../../docs/capabilities/knowledge/ai.md).
   Inspect the prompt, account, price and maximum first. Only sending an approved quote
   can bill a Wallet. This path uses the same ticket and the same product validation.
 

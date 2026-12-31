@@ -12,6 +12,7 @@ const tokens = t.Integer({ minimum: 0, maximum: 2147483647 });
 const name = t.String({ minLength: 1, maxLength: 64 });
 export const inferencePurposeSchema = t.Union([
   t.Literal('book_plan'),
+  t.Literal('book_shortlist'),
   t.Literal('book_preview'),
   t.Literal('feed_tuning'),
 ]);

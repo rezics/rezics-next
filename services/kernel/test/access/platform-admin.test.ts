@@ -121,10 +121,8 @@ test('verified governor manages direct grants and lifecycle through Account, los
     ).toBe(400);
     // An independently granted product changes the revision even when the requested gate is still closed.
     const before = await review(accountId);
-    const change = async (
-      operation: 'grant' | 'revoke',
-      product: 'realm_book_labels' | 'realm_discussion_classification',
-    ) => expect((await admin({ ...(await review(accountId)), operation, product })).status).toBe(200);
+    const change = async (operation: 'grant' | 'revoke', product: keyof AdminAccount['grants']) =>
+      expect((await admin({ ...(await review(accountId)), operation, product })).status).toBe(200);
     await change('grant', 'realm_discussion_classification');
     expect((await admin({ ...before, operation: 'grant', product: 'realm_book_labels' })).status).toBe(409);
     expect((await lookup(accountId)).grants).toMatchObject({
@@ -138,6 +136,19 @@ test('verified governor manages direct grants and lifecycle through Account, los
       realm_book_labels: true,
     });
     await change('revoke', 'realm_book_labels');
+
+    // This installation has no hosted provider. A governor can still retire just the agent grant.
+    await change('grant', 'economy');
+    expect((await lookup(accountId)).grants).toMatchObject({ economy: true, platform_agent: false });
+    await change('grant', 'platform_agent');
+    const staleRemoval = await review(accountId);
+    await change('revoke', 'platform_agent');
+    await change('grant', 'platform_agent');
+    expect((await admin({ ...staleRemoval, operation: 'revoke', product: 'platform_agent' })).status).toBe(409);
+    expect((await lookup(accountId)).grants).toMatchObject({ economy: true, platform_agent: true });
+    await change('revoke', 'platform_agent');
+    expect((await lookup(accountId)).grants).toMatchObject({ economy: true, platform_agent: false });
+    await change('revoke', 'economy');
 
     const initial = await review('@Platform_member');
     expect(initial.accountId).toBe(accountId);
