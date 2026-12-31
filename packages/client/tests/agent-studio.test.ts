@@ -113,6 +113,25 @@ test('only a selected author host can follow sparse inventory and read beyond th
   expect(sent).toHaveLength(6);
 });
 
+test('a one-request draft read returns its approved page without offering a reusable visit', async () => {
+  const source = saved(revisionId, 'The last paragraph.');
+  const { sent, fetch } = transport(json(200, source));
+  const connection = session(fetch, host.accountId, ['agent_studio:read']);
+  const client = rezicsAgent({
+    topics,
+    personalSession: { ...connection, allows: (id) => sent.length === 0 && connection.allows(id) },
+  });
+  const input = { ...address, revisionId };
+  expect(await client.call('studio_document', input)).toMatchObject({
+    blocks: source.body.doc.content!.slice(0, 20),
+    nextBlock: 20,
+    visit: null,
+    continuation: expect.stringContaining('new connection'),
+  });
+  await expect(client.call('studio_document', input)).rejects.toThrow();
+  expect(sent).toHaveLength(1);
+});
+
 test('a retained comparison pages one change index, refreshes both disclosures and stops on later revocation', async () => {
   const opening = { catalogueId, documentId: catalogueId };
   const after = { ...saved(routed(), 'Final.', 'Later.', 40), ...opening, accountLabel: 'Writer' };

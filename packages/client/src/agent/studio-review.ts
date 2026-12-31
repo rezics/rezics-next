@@ -257,8 +257,13 @@ function reviewSession(context: AgentContext, lifetime: 'session' | 'call') {
     try {
       const { output, keep } = await read(current);
       if (current && (current !== session.current || Date.now() >= current.expires)) throw restart();
-      requireSelection(context.canAccess('private') && context.allows('manuscript.get_document'));
+      requireSelection(context.canAccess('private'));
       if (!keep) return { ...output, visit: null };
+      // A one-request connection can deliver its final page but cannot retain a live visit.
+      if (!context.allows('manuscript.get_document')) {
+        drop();
+        return { ...output, visit: null, continuation: 'Use a new connection to continue from this exact save.' };
+      }
       if (lifetime === 'call')
         return { ...output, visit: null, continuation: 'Use one MCP or SDK session for a multi-page review.' };
       const handle = current?.handle ?? crypto.randomUUID();
