@@ -1,3 +1,4 @@
+import { HostedOutlinePages } from './hosted-outline-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { RevisionReference } from './version-reference';
@@ -76,6 +77,7 @@ function Outline({
   return (
     <section
       className="studio-stack"
+      tabIndex={-1}
       aria-label={m.studio_draft_point_outline({}, options)}
       aria-busy={state.kind === 'loading'}
     >
@@ -93,7 +95,13 @@ function Outline({
         </div>
       ) : null}
       {state.kind === 'ready' ? (
-        <>
+        <HostedOutlinePages
+          section={m.studio_draft_point_outline({}, options)}
+          locale={locale}
+          window={window}
+          page={state.page}
+          busy={pagingLocked}
+        >
           {!state.page.items.length ? <p>{m.studio_draft_point_empty({}, options)}</p> : null}
           <ol className="studio-draft-list">
             {state.page.items.map((item) => (
@@ -227,19 +235,7 @@ function Outline({
               </li>
             ))}
           </ol>
-          <div className="studio-action-row">
-            {state.page.nextCursor !== null ? (
-              <Button className="ui-control" type="button" variant="outline" disabled={pagingLocked} onClick={() => void window.next()}>
-                {m.studio_draft_point_next({}, options)}
-              </Button>
-            ) : null}
-            {state.cursor !== null ? (
-              <Button className="ui-control" type="button" variant="outline" disabled={pagingLocked} onClick={() => void window.load(null)}>
-                {m.studio_draft_point_restart({}, options)}
-              </Button>
-            ) : null}
-          </div>
-        </>
+        </HostedOutlinePages>
       ) : null}
     </section>
   );

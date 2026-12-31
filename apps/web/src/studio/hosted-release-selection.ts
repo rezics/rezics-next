@@ -1,3 +1,4 @@
+import type { VersionMovement } from './version-navigation';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { HostedOutlineWindowNative, HostedRevision } from './hosted-contract';
 import { HostedOutlineWindow, type HostedOutlineWindowState } from './hosted-outline-window';
@@ -51,8 +52,10 @@ export class HostedReleaseSelectionWindow {
     this.changed(this.state);
   };
   load = () => this.window.load();
-  next = () => this.window.next();
-  first = () => this.window.load(null);
+  get navigation() {
+    return this.window.navigation;
+  }
+  move = (movement: VersionMovement) => this.window.move(movement);
   dispose = () => {
     this.unsubscribe();
     this.window.dispose();

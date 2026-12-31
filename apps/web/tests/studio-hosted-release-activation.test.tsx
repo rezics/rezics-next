@@ -768,12 +768,13 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
       { ...comparisonRequestAnchors, expectedViewer: owner.viewer, cursor: null },
       expect.any(AbortSignal),
     );
-    await act(async () => report.getByRole('button', { name: copy.next }).click());
+    await act(async () => report.getByRole('button', { name: /Next · Page 2/ }).click());
     expect(report.getByRole('alert').textContent).toBe(copy.failed);
     expect(getByRole(container, 'button', { name: activationCopy.en.start }).hasAttribute('disabled')).toBe(false);
     await act(async () => report.getByRole('button', { name: copy.retry }).click());
     expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'sparse-next', 'sparse-next']);
     expect(readComparison.mock.calls[1]![0]).toEqual(readComparison.mock.calls[2]![0]);
+    expect(report.getByRole('button', { name: /Previous · Page 1/ })).toBeDefined();
     const [added, replaced, removed, unavailable, details] = report.getAllByRole('listitem').map((row) => within(row));
     expect(added!.getByText(copy.added)).toBeDefined();
     expect(added!.getByText('ja')).toBeDefined();

@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useRef } from 'react';
@@ -86,7 +87,12 @@ export function HostedReleaseSelectionView({
         </div>
       ) : null}
       {outline ? (
-        <section className="min-w-0 space-y-3" aria-label={copy.page} aria-busy={outline.kind === 'loading'}>
+        <section
+          tabIndex={-1}
+          className="min-w-0 space-y-3"
+          aria-label={copy.page}
+          aria-busy={outline.kind === 'loading'}
+        >
           <h3>{copy.page}</h3>
           {outline.kind === 'loading' ? <p role="status">{copy.loading}</p> : null}
           {outline.kind === 'failed' ? (
@@ -176,8 +182,7 @@ export function HostedReleaseSelectionView({
                         ) : null}
                         {item.kind === 'chapter' && item.availability === 'available' ? (
                           <span className="block text-sm text-muted-foreground">
-                            {copy.defaultLanguage} ·{' '}
-                            <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
+                            {copy.defaultLanguage} · <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
                           </span>
                         ) : null}
                       </span>
@@ -235,26 +240,18 @@ export function HostedReleaseSelectionView({
                 >
                   {copy.add}
                 </Button>
-                {outline.page.nextCursor !== null ? (
-                  <Button
-                    className={control}
-                    variant="outline"
-                    disabled={!editable || choices.length > 0}
-                    onClick={() => void visit.loadSelectionPage('next')}
-                  >
-                    {copy.next}
-                  </Button>
-                ) : null}
-                {outline.cursor !== null ? (
-                  <Button
-                    className={control}
-                    variant="outline"
-                    disabled={!editable || choices.length > 0}
-                    onClick={() => void visit.loadSelectionPage('first')}
-                  >
-                    {copy.first}
-                  </Button>
-                ) : null}
+                {visit.selectionNavigation && (
+                  <VersionPages
+                    section={copy.page}
+                    navigation={visit.selectionNavigation}
+                    next={outline.page.nextCursor}
+                    busy={!editable || choices.length > 0}
+                    onMove={(movement, { trigger }) => {
+                      trigger.closest('section')?.focus({ preventScroll: true });
+                      void visit.loadSelectionPage(movement);
+                    }}
+                  />
+                )}
               </div>
             </>
           ) : null}

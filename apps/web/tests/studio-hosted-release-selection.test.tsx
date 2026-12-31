@@ -275,7 +275,7 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     });
     expect(calls[2]).toEqual(calls[1]);
     expect(String(calls[1]!.body.batchId).slice(24, 28)).toBe('12ab');
-    await act(async () => getByRole(container, 'button', { name: copy.next }).click());
+    await act(async () => getByRole(container, 'button', { name: /Next · Page 2 · Exact draft outline page/ }).click());
     expect(queryByRole(container, 'checkbox', { name: /Northern coast/ })).toBeNull();
     expect(getByText(container, copy.languageScope)).toBeDefined();
     const chapter = getByRole(container, 'checkbox', { name: /Tide pools/ });
@@ -368,7 +368,7 @@ test('locator-only resume keeps native counts, freezes retained input and explai
       root.render(<HostedReleasePreparationView visit={visit} locale="en" />);
       await visit.readProgress();
     });
-    expect(getByRole(container, 'button', { name: releaseSelectionCopy.en.next })).toBeDefined();
+    expect(getByRole(container, 'button', { name: /Next · Page 2 · Exact draft outline page/ })).toBeDefined();
     expect(getByText(container, '9,007,199,254,740,993')).toBeDefined();
     expect(selectionNative.readOutlineWindow).toHaveBeenCalledWith(
       {

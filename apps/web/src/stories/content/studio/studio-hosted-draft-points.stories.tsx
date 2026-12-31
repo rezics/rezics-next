@@ -214,9 +214,9 @@ async function prepare(scenario: Scenario, locale: Locale): Promise<HostedDraftP
   if (state.kind === 'active') await state.outline.load();
   if (scenario.startsWith('move-')) {
     visit.observe(id(23), 'move');
-    if (state.kind === 'active') await state.outline.next();
+    if (state.kind === 'active') await state.outline.move('next');
     visit.observe(id(24), 'parent');
-    if (state.kind === 'active') await state.outline.next();
+    if (state.kind === 'active') await state.outline.move('next');
     visit.observe(id(26), 'before');
     await visit.review();
     if (scenario !== 'move-review') await visit.submit();
